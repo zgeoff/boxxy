@@ -3,11 +3,13 @@ import type { AttemptRow, ItemId, SpawnRequest, WorkerKind } from '@boxxy/model'
 import { brandSchemas } from '@boxxy/model';
 import { buildMockGateReading } from '@boxxy/model/test-utils/build-mock-gate-reading';
 import { buildMockPhaseKind } from '@boxxy/model/test-utils/build-mock-phase-kind';
+import { buildMockV1AttemptRow } from '@boxxy/model/test-utils/build-mock-v1-attempt-row';
 import invariant from 'tiny-invariant';
 import { requestWake } from '../claims/request-wake.ts';
 import { resumeClaim } from '../claims/resume-claim.ts';
 import { closeOutAttempt } from '../closeouts/close-out-attempt.ts';
 import { forgetSessions } from '../sessions/forget-sessions.ts';
+import { buildMockClaimChange } from '../test-utils/build-mock-claim-change.ts';
 import { claimNextPick } from '../test-utils/claim-next-pick.ts';
 import { createTestDispatch } from '../test-utils/create-test-dispatch.ts';
 import { loadVerifyRules } from '../test-utils/load-verify-rules.ts';
@@ -1245,12 +1247,25 @@ test('it keeps the seats and the lease of a session that dropped while it waits 
   const seats = await ctx.heldSeats(attempt.id);
   const item = await ctx.readItem(attempt.item);
 
-  expect([after.state, after.droppedAt, seats.length, item.derived.state]).toStrictEqual([
-    'waking',
-    ctx.clock.now(),
-    1,
-    'running',
-  ]);
+  const secondClaim = buildMockV1AttemptRow({
+    item: attempt.item,
+    phase: attempt.phase,
+    state: 'starting',
+    number: attempt.number + 1,
+    leaseGen: attempt.leaseGen + 1,
+  });
+
+  const secondLease = await ctx.store.exclusive((tx) =>
+    tx.applyChange(buildMockClaimChange(secondClaim)),
+  );
+
+  expect([
+    after.state,
+    after.droppedAt,
+    seats.length,
+    item.derived.state,
+    secondLease,
+  ]).toStrictEqual(['waking', ctx.clock.now(), 1, 'running', { kind: 'lease-held' }]);
 });
 
 test('it tries to resume a dropped session in the tick that reads the drop', async () => {

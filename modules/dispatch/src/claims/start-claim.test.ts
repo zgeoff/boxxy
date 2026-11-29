@@ -32,23 +32,6 @@ async function setupTest() {
       return claimStarted();
     },
     claimStarted,
-    refuse: async (claim: Parameters<typeof startClaim>[0]['claim']) => {
-      dispatch.worker.failNext('start', {
-        kind: 'refused',
-        cause: 'capacity',
-        reason: 'no free slot',
-      });
-
-      await startClaim({
-        store: dispatch.store,
-        worker: dispatch.worker,
-        rules: dispatch.rules(),
-        claim,
-        now: dispatch.clock.now(),
-        newId: dispatch.newId,
-        backoff: dispatch.backoff,
-      });
-    },
     start: (claim: Parameters<typeof startClaim>[0]['claim']) =>
       startClaim({
         store: dispatch.store,
@@ -173,19 +156,25 @@ test('it gives an item one attempt, numbered 1, after refusals for capacity and 
   const ctx = await setupTest();
   const first = await ctx.claimBuild();
 
-  await ctx.refuse(first);
+  ctx.worker.failNext('start', { kind: 'refused', cause: 'capacity', reason: 'no free slot' });
+
+  await ctx.start(first);
 
   ctx.clock.advance(61_000);
 
   const second = await ctx.claimStarted();
 
-  await ctx.refuse(second);
+  ctx.worker.failNext('start', { kind: 'refused', cause: 'capacity', reason: 'no free slot' });
+
+  await ctx.start(second);
 
   ctx.clock.advance(61_000);
 
   const third = await ctx.claimStarted();
 
-  await ctx.refuse(third);
+  ctx.worker.failNext('start', { kind: 'refused', cause: 'capacity', reason: 'no free slot' });
+
+  await ctx.start(third);
 
   ctx.clock.advance(61_000);
 

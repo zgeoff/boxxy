@@ -58,9 +58,11 @@ leave it in place:
 
 - **atc refuses the wake for capacity.** The attempt is deleted as a spawn refused for capacity is,
   and the next claim tries the wake again, because a fresh spawn would meet the same lack of room.
-- **atc refuses the wake because the host is unreachable.** The attempt is deleted as a spawn
-  refused by an unreachable host is, and the next claim tries the wake again, because a fresh spawn
-  would meet the same host.
+- **atc refuses the wake because the host is unreachable.** The attempt meets the same end as a
+  spawn refused by an unreachable host
+  ([the host's refusals](./attempts.md#a-spawn-refused-by-an-unreachable-host)). While that end
+  deletes the attempt, the next claim tries the wake again, because a fresh spawn would meet the
+  same host.
 - **The wake gets no answer.** The attempt moves to `reconciling`, and a respawn from there wakes
   the kept session again, because a lost reply can leave the woken session running and a fresh spawn
   would run beside it.
@@ -102,11 +104,10 @@ for a host that atc cannot reach.
   in a capacity refusal row ([the refusal](./attempts.md#a-spawn-refused-for-capacity)).
 - **A wake of a sleeping attempt refused for capacity fails nothing.** The attempt sleeps again and
   keeps its wake request.
-- **A spawn refused because the host is unreachable also deletes the attempt,** until the host has
-  refused for the give-up time, which fails it
-  ([an unreachable host](./attempts.md#a-spawn-refused-by-an-unreachable-host)).
-- **The backoff lives in the runner's memory,** one end time per pool, and one count of unreachable
-  refusals in a row. A restart drops them, and the next refusal sets them again.
+- **A spawn refused because the host is unreachable also pauses the pool,** and
+  [an unreachable host](./attempts.md#a-spawn-refused-by-an-unreachable-host) owns when that refusal
+  deletes the attempt and when it fails it.
+- **The backoff lives in the runner's memory,** one end time per pool.
 - **The claim loop claims no item twice in one tick,** so it never resends a refused wake in the
   same tick. An error in the loop ends the loop, and the rest of the tick still runs.
 

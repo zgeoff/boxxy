@@ -63,7 +63,7 @@ ref. Every other evidence kind stores its bare ref.
 ## Capacity refusals
 
 The `capacity_refusals` table holds one row for each spawn that atc refused for capacity, or because
-the host was unreachable and had not yet refused for its give-up time
+the host was unreachable and had not refused for longer than its give-up time
 ([the refusals](./attempts.md#a-spawn-refused-by-an-unreachable-host)): its own ID, the ID of the
 attempt the spawn was for, the item, the phase, the pool, the time, and atc's refusal as JSON. The
 attempt row is gone, so the attempt ID names no stored row. The row is written in the change that
