@@ -50,9 +50,9 @@ POST with no CORS preflight, and DNS rebinding lets a page pass for the listener
 Each procedure is `<group>.<verb>`, and its MCP tool is `<group>_<verb>`. Each procedure sets its
 own tool name, so renaming a router key never renames a tool. An answer the caller acts on in its
 normal flow is one member of the procedure's output union, and each member has its own `kind`; a
-call that names something that doesn't exist throws a typed error. The server accepts the previous
-CLI version, because the CLI ships in the agent image, which can lag a server deploy, so a release
-never removes or renames anything the previous CLI sends or reads.
+call that names something that doesn't exist throws a typed error. The CLI ships in the agent image,
+which can lag a server deploy, so a release never removes or renames anything that the previous
+CLI's session commands send or read.
 
 Each tool lists the four MCP annotations, `readOnlyHint`, `destructiveHint`, `idempotentHint` and
 `openWorldHint`, because a client that finds none treats the tool as a write that deletes and
