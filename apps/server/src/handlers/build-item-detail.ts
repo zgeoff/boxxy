@@ -7,7 +7,6 @@ import { buildItemRow } from './build-item-row.ts';
 import { formatInstant } from './format-instant.ts';
 import { formatRefusal } from './format-refusal.ts';
 
-// How many attempts the short view lists.
 const shortAttemptCount = 3;
 
 const noteStates: ReadonlySet<string> = new Set(['held', 'waiting', 'blocked']);

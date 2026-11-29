@@ -137,7 +137,11 @@ test.each<[string, DerivedState, { at: string; text: string } | null]>([
   ['archived', { state: 'archived' }, null],
 ])('#buildItemDetail sets the latest note of a %s item', (_title, derived, expected) => {
   const note = buildMockNoteRow({ text: 'Ask first.', at: brandSchemas.instant.parse(1000) });
-  const rows = buildMockItemDetailRows({ item: { derived }, notes: [note] });
+
+  const rows = buildMockItemDetailRows({
+    item: { derived, filedAt: brandSchemas.instant.parse(2000) },
+    notes: [note],
+  });
 
   expect(buildItemDetail(rows, [])).toStrictEqual({
     item: {
@@ -149,7 +153,7 @@ test.each<[string, DerivedState, { at: string; text: string } | null]>([
       reason: null,
       ...derived,
       position: 'build, round 1',
-      filedAt: expect.any(String),
+      filedAt: '1970-01-01T00:00:02.000Z',
       labels: [],
       closedAt: null,
       latestNote: expected,
