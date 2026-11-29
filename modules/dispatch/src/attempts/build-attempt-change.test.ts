@@ -328,7 +328,18 @@ test.each<MoveCase>([
       overCap: false,
     },
     [
-      { op: 'update', table: 'attempts', set: { state: 'waking', holdGen: 3, wokenAt: 5000 } },
+      {
+        op: 'update',
+        table: 'attempts',
+        set: {
+          state: 'waking',
+          holdGen: 3,
+          wokenAt: 5000,
+          droppedAt: null,
+          resumeTriedAt: null,
+          resumeTries: 0,
+        },
+      },
       {
         op: 'take-seats',
         take: expect.objectContaining({ limits: ['workers'], holdGen: 3, overCap: false }),
@@ -346,10 +357,53 @@ test.each<MoveCase>([
       {
         op: 'update',
         table: 'attempts',
-        set: { state: 'running', wakeRequestedAt: null, atcSession: 'atc-1', caller: null },
+        set: {
+          state: 'running',
+          wakeRequestedAt: null,
+          atcSession: 'atc-1',
+          caller: null,
+          droppedAt: null,
+          resumeTriedAt: null,
+          resumeTries: 0,
+        },
       },
     ],
     ['boxxy.attempt.resumed'],
+  ],
+  [
+    'dropped from running with no mark',
+    'running',
+    { suspendRequestedAt: null, drops: 1, resumeTriedAt: brandSchemas.instant.parse(1000) },
+    { kind: 'dropped' },
+    [
+      {
+        op: 'update',
+        table: 'attempts',
+        set: {
+          state: 'waking',
+          wakeRequestedAt: 5000,
+          droppedAt: 5000,
+          drops: 2,
+          resumeTriedAt: null,
+          resumeTries: 0,
+        },
+      },
+    ],
+    [],
+  ],
+  [
+    'resume-tried from waking',
+    'waking',
+    { resumeTries: 1, resumeTriedAt: brandSchemas.instant.parse(1000) },
+    { kind: 'resume-tried' },
+    [
+      {
+        op: 'update',
+        table: 'attempts',
+        set: { state: 'waking', resumeTriedAt: 5000, resumeTries: 2 },
+      },
+    ],
+    [],
   ],
   [
     'wake-refused from waking',
@@ -499,6 +553,14 @@ test.each<[title: string, from: AttemptState, overrides: Partial<AttemptRow>, ev
     { kind: 'timed-out', afterMinutes: 90 },
   ],
   ['stalled in attended mode', 'running', { mode: 'attended' }, { kind: 'stalled' }],
+  [
+    'dropped from running with the suspend mark',
+    'running',
+    { suspendRequestedAt: brandSchemas.instant.parse(4000) },
+    { kind: 'dropped' },
+  ],
+  ['dropped from sleeping', 'sleeping', {}, { kind: 'dropped' }],
+  ['resume-tried from running', 'running', {}, { kind: 'resume-tried' }],
   [
     'started on a closing attempt that has a session',
     'closing',
@@ -721,6 +783,10 @@ test('#buildAttemptChange claims a new attempt with its lease, seats and decisio
     sleptAt: null,
     wakeRequestedAt: null,
     wokenAt: null,
+    droppedAt: null,
+    drops: 0,
+    resumeTriedAt: null,
+    resumeTries: 0,
     outcome: null,
     returnedOutcome: null,
     refusal: null,

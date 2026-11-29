@@ -79,6 +79,7 @@ export interface StartedSession {
 export interface ResumeClaimInput {
   readonly store: ClaimStore;
   readonly worker: WorkerKind;
+  readonly rules: LoadedRules;
   readonly claim: Extract<Claim, { kind: 'wake' }>;
   readonly now: Instant;
   readonly newId: NewId;

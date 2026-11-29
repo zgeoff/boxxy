@@ -242,7 +242,14 @@ export async function createTestDispatch(options: TestDispatchOptions = {}): Pro
         const reading = await worker.reconcile(attempt);
         const step = await readAttemptStep(store, rules, attempt);
 
-        const action = pickReadingAction({ attempt, reading, step, sleep: rules.sleep, now });
+        const action = pickReadingAction({
+          attempt,
+          reading,
+          step,
+          sleep: rules.sleep,
+          recovery: rules.recovery,
+          now,
+        });
 
         await actOnReading({ store, worker, rules, backoff, attempt, reading, action, now, newId });
       }

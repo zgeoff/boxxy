@@ -3,7 +3,6 @@ import { brandSchemas } from '@boxxy/model';
 import invariant from 'tiny-invariant';
 import { writeAttemptMove } from '../attempts/write-attempt-move.ts';
 import { writeSessionBind } from '../attempts/write-session-bind.ts';
-import { timeouts } from '../timeouts.ts';
 import type { ResumeClaimInput } from './types.ts';
 
 const secondMs = 1000;
@@ -23,7 +22,7 @@ export async function resumeClaim(input: ResumeClaimInput): Promise<RunnerFault 
   if (outcome.kind === 'refused' && outcome.cause === 'capacity') {
     input.backoff.hold(
       attempt.pool,
-      brandSchemas.instant.parse(input.now + timeouts.capacityBackoffSeconds * secondMs),
+      brandSchemas.instant.parse(input.now + input.rules.recovery.capacity.holdSeconds * secondMs),
     );
 
     await input.store.exclusive((tx) =>

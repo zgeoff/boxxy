@@ -191,6 +191,7 @@ async function runReadings(deps: TickDeps): Promise<number> {
         reading,
         step,
         sleep: deps.rules.sleep,
+        recovery: deps.rules.recovery,
         now: deps.now,
       });
 

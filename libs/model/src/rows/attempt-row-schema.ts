@@ -76,6 +76,10 @@ export const attemptRowSchema: z.ZodType<AttemptRow> = z.object({
   sleptAt: instantOrNullSchema,
   wakeRequestedAt: instantOrNullSchema,
   wokenAt: instantOrNullSchema,
+  droppedAt: instantOrNullSchema,
+  drops: countSchema,
+  resumeTriedAt: instantOrNullSchema,
+  resumeTries: countSchema,
   outcome: z
     .union([brandSchemas.outcomeName, z.enum(['lost', 'unsettleable', 'skipped'])])
     .nullable(),

@@ -24,8 +24,30 @@ async function setupTest() {
     return claim;
   };
 
+  const refusedHost = {
+    kind: 'refused',
+    cause: 'host-unavailable',
+    reason: 'host_unavailable (econnrefused): connection refused',
+    refusal: { code: 'host_unavailable', problem: 'econnrefused', message: 'connection refused' },
+  } as const;
+
   return {
     ...dispatch,
+    refusedHost,
+
+    // the seconds, from now, that the pool stays held
+    readHoldSeconds: (): number => {
+      const held = Array.from({ length: 120 }, (_, index) => index + 1).find(
+        (seconds) =>
+          dispatch.backoff.listHeld(
+            brandSchemas.instant.parse(dispatch.clock.now() + seconds * 1000),
+          ).length === 0,
+      );
+
+      invariant(held !== undefined, 'the hold ends within two minutes');
+
+      return held;
+    },
     claimBuild: async () => {
       await dispatch.seedItem({ phase: brandSchemas.phaseName.parse('build') });
 
@@ -202,15 +224,17 @@ test('it gives an item one attempt, numbered 1, after refusals for capacity and 
   ]);
 });
 
-test('it keeps the attempt of a spawn refused for another cause, with no refusal stored', async () => {
+test("it stores atc's refusal on the attempt of a spawn refused for another cause", async () => {
   const ctx = await setupTest();
   const claim = await ctx.claimBuild();
+
+  const refusal = { code: 'unknown_target', problem: null, message: 'no such target' };
 
   ctx.worker.failNext('start', {
     kind: 'refused',
     cause: 'other',
     reason: 'unknown_target: no such target',
-    refusal: { code: 'unknown_target', problem: null, message: 'no such target' },
+    refusal,
   });
 
   await ctx.start(claim);
@@ -218,7 +242,7 @@ test('it keeps the attempt of a spawn refused for another cause, with no refusal
   const after = await ctx.readAttempt(claim.attempt.id);
   const refusals = await ctx.readCapacityRefusals();
 
-  expect([after.state, after.refusal, refusals.count]).toStrictEqual(['failed', null, 0]);
+  expect([after.state, after.refusal, refusals.count]).toStrictEqual(['failed', refusal, 0]);
 });
 
 test('it settles a spawn refused for another cause as spawn-refused, with no backoff', async () => {
@@ -239,6 +263,7 @@ test('it settles a spawn refused for another cause as spawn-refused, with no bac
 
 test.each([
   ['capacity', 'host_unavailable: no free slot'],
+  ['host-unavailable', 'host_unavailable (econnrefused): connection refused'],
   ['other', 'unknown_target: no such target'],
 ] as const)('it returns a spawn refused for %s, with its reason', async (cause, reason) => {
   const ctx = await setupTest();
@@ -256,4 +281,123 @@ test.each([
     cause,
     reason,
   });
+});
+
+test('it deletes the attempt of a spawn refused by an unreachable host, and records the refusal', async () => {
+  const ctx = await setupTest();
+  const claim = await ctx.claimBuild();
+
+  ctx.worker.failNext('start', ctx.refusedHost);
+
+  await ctx.start(claim);
+
+  const attempts = await ctx.listAttempts(claim.attempt.item);
+  const refusals = await ctx.readCapacityRefusals();
+
+  expect([attempts, refusals.latest?.refusal, refusals.count]).toStrictEqual([
+    [],
+    ctx.refusedHost.refusal,
+    1,
+  ]);
+});
+
+test('it doubles the hold of the pool for each refusal of an unreachable host in a row, up to 60 seconds', async () => {
+  const ctx = await setupTest();
+
+  const holds: number[] = [];
+
+  let claim = await ctx.claimBuild();
+
+  for (let refusals = 0; refusals < 6; refusals += 1) {
+    ctx.worker.failNext('start', ctx.refusedHost);
+
+    await ctx.start(claim);
+
+    const seconds = ctx.readHoldSeconds();
+
+    holds.push(seconds);
+    ctx.clock.advance(seconds * 1000);
+
+    claim = await ctx.claimStarted();
+  }
+
+  expect(holds).toStrictEqual([5, 10, 20, 40, 60, 60]);
+});
+
+test('it starts the hold over at 5 seconds after a spawn that starts a session', async () => {
+  const ctx = await setupTest();
+  const first = await ctx.claimBuild();
+
+  ctx.worker.failNext('start', ctx.refusedHost);
+
+  await ctx.start(first);
+
+  ctx.clock.advance(5000);
+
+  const second = await ctx.claimStarted();
+
+  ctx.worker.failNext('start', ctx.refusedHost);
+
+  await ctx.start(second);
+
+  ctx.clock.advance(10_000);
+
+  const third = await ctx.claimStarted();
+
+  await ctx.start(third);
+  await ctx.seedItem({ phase: brandSchemas.phaseName.parse('build') });
+
+  const fourth = await ctx.claimStarted();
+
+  ctx.worker.failNext('start', ctx.refusedHost);
+
+  await ctx.start(fourth);
+
+  expect(ctx.readHoldSeconds()).toBe(5);
+});
+
+test("it fails the attempt as spawn-refused, with atc's refusal, once the host has refused for over 10 minutes", async () => {
+  const ctx = await setupTest();
+  const first = await ctx.claimBuild();
+
+  ctx.worker.failNext('start', ctx.refusedHost);
+
+  await ctx.start(first);
+
+  ctx.clock.advance(11 * 60_000);
+
+  const second = await ctx.claimStarted();
+
+  ctx.worker.failNext('start', ctx.refusedHost);
+
+  const fault = await ctx.start(second);
+  const after = await ctx.readAttempt(second.attempt.id);
+
+  expect([after.state, after.failure, after.refusal, fault?.kind]).toStrictEqual([
+    'failed',
+    'spawn-refused',
+    ctx.refusedHost.refusal,
+    'fault',
+  ]);
+});
+
+test('it keeps the attempt of a spawn that an unreachable host refuses just inside 10 minutes', async () => {
+  const ctx = await setupTest();
+  const first = await ctx.claimBuild();
+
+  ctx.worker.failNext('start', ctx.refusedHost);
+
+  await ctx.start(first);
+
+  ctx.clock.advance(10 * 60_000);
+
+  const second = await ctx.claimStarted();
+
+  ctx.worker.failNext('start', ctx.refusedHost);
+
+  await ctx.start(second);
+
+  const attempts = await ctx.listAttempts(second.attempt.item);
+
+  expect(attempts).toStrictEqual([]);
 });

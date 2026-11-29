@@ -19,7 +19,7 @@ type FailableMethod = 'start' | 'suspend' | 'resume' | 'stop' | 'forget' | 'resu
 export type FakeFailure =
   | {
       readonly kind: 'refused';
-      readonly cause: 'capacity' | 'other';
+      readonly cause: 'capacity' | 'host-unavailable' | 'other';
       readonly reason: string;
       readonly refusal?: RefusalDetail;
     }

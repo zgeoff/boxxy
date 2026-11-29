@@ -8,6 +8,7 @@ import type {
   LoadedRules,
   NewId,
   PipelineStep,
+  RecoveryRules,
   SessionReading,
   SleepRules,
   WakeSource,
@@ -36,7 +37,10 @@ export type ReadingAction =
   | { readonly kind: 'request-wake'; readonly by: WakeSource }
   | { readonly kind: 'wake-over-cap' }
 
-  // asks the worker to resume the woken session again
+  // the session of a running attempt ended with no request of boxxy's; the attempt waits to resume
+  | { readonly kind: 'drop' }
+
+  // asks the worker to resume the session of a waking attempt, after the move that counts the try
   | { readonly kind: 'resume' }
   | {
       readonly kind: 'close';
@@ -63,6 +67,7 @@ export interface ReadingInput<Reading extends SessionReading = SessionReading> {
   // the attempt's step in the item's pipeline; null when the rules lost the phase
   readonly step: PipelineStep | null;
   readonly sleep: SleepRules;
+  readonly recovery: RecoveryRules;
   readonly now: Instant;
 }
 

@@ -17,6 +17,7 @@ import { leverHeadMigration } from './lever-head-migration.ts';
 import { noticeKeysMigration } from './notice-keys-migration.ts';
 import { refusalMigration } from './refusal-migration.ts';
 import { renameRelationsMigration } from './rename-relations-migration.ts';
+import { resumeBackoffMigration } from './resume-backoff-migration.ts';
 import { runStoreMigrations } from './run-store-migrations.ts';
 import { runnerPauseMigration } from './runner-pause-migration.ts';
 import { shipWatchMigration } from './ship-watch-migration.ts';
@@ -58,6 +59,7 @@ async function setupTest() {
     migrateItemRef: () => itemRefMigration.up(db),
     migrateEvidenceHead: () => evidenceHeadMigration.up(db),
     migrateCapacityRefusals: () => capacityRefusalsMigration.up(db),
+    migrateResumeBackoff: () => resumeBackoffMigration.up(db),
     writeRaw: (statement: string, ...values: (number | string)[]) => {
       sqlite.query(statement).run(...values);
     },
@@ -669,4 +671,28 @@ test('it moves each no-capacity attempt into the capacity refusals and leaves th
     leases: [{ gen: 1 }, { gen: 2 }, { gen: 3 }],
     seats: [{ attempt: 'attempt-b' }],
   });
+});
+
+test('it gives an attempt stored before boxxy resumed dropped sessions no drops and no tries', async () => {
+  const ctx = await setupTest();
+
+  await ctx.createTables();
+  await ctx.renameRelations();
+  await ctx.migrateV1Tables();
+  await ctx.migrateNoticeKeys();
+  await ctx.migrateItemBody();
+  await ctx.migrateJobAttempts();
+  await ctx.migrateRefusal();
+  await ctx.migrateSkippedAttempts();
+
+  ctx.writeRaw(
+    "INSERT INTO attempts (id, item, phase, number, runner, recipe_hash, rules_version, pool, lease_gen, spawn_request, spawn_request_hash, state, claimed_at, fields, mode, round, hold_gen) VALUES ('attempt-a', 'item-a', 'build', 1, 'runner-1', 'hash-a', 'rules-a', 'build', 1, '{}', 'hash-b', 'running', ?, '{}', 'agent', 1, 1)",
+    1000,
+  );
+
+  await ctx.migrateResumeBackoff();
+
+  expect(
+    ctx.readRaw('SELECT dropped_at, drops, resume_tried_at, resume_tries FROM attempts'),
+  ).toStrictEqual([{ dropped_at: null, drops: 0, resume_tried_at: null, resume_tries: 0 }]);
 });

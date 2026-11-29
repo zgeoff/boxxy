@@ -538,7 +538,11 @@ test('it ends the tick and reads every live attempt when the host refuses a wake
   await ctx.wake(asleep.item);
   await ctx.tick();
 
-  const firstTries = ctx.worker.calls.filter((call) => call.method === 'resume').length;
+  const countTries = () =>
+    ctx.worker.calls.filter((call) => call.method === 'resume' && call.subject === asleep.id)
+      .length;
+
+  const firstTries = countTries();
 
   const after = await ctx.readAttempt(asleep.id);
   const otherAfter = await ctx.readAttempt(other.id);
@@ -546,7 +550,7 @@ test('it ends the tick and reads every live attempt when the host refuses a wake
 
   await ctx.tick();
 
-  const secondTries = ctx.worker.calls.filter((call) => call.method === 'resume').length;
+  const secondTries = countTries();
 
   expect([
     firstTries,
@@ -555,7 +559,7 @@ test('it ends the tick and reads every live attempt when the host refuses a wake
     otherAfter.state,
     woken.length,
     secondTries,
-  ]).toStrictEqual([1, 'sleeping', true, 'failed', 1, 1]);
+  ]).toStrictEqual([1, 'sleeping', true, 'waking', 1, 1]);
 });
 
 test('it discards a settle that the table picked before the session resumed', async () => {
@@ -592,7 +596,12 @@ test('it discards a settle that the table picked before the session resumed', as
     newId: ctx.newId,
   };
 
-  const action = pickReadingAction({ ...input, step: null, sleep: ctx.rules().sleep });
+  const action = pickReadingAction({
+    ...input,
+    step: null,
+    sleep: ctx.rules().sleep,
+    recovery: ctx.rules().recovery,
+  });
 
   await resumeClaim({ ...input, claim });
   await actOnReading({ ...input, action });
@@ -620,6 +629,7 @@ test('it discards a sleep that the table picked before the attempt slept, woke a
     reading,
     step: null,
     sleep: ctx.rules().sleep,
+    recovery: ctx.rules().recovery,
     now: ctx.clock.now(),
   });
 
@@ -663,6 +673,7 @@ test('it sends no second spawn for a respawn that the table picked before the st
     reading,
     step: null,
     sleep: ctx.rules().sleep,
+    recovery: ctx.rules().recovery,
     now,
   });
 
@@ -882,6 +893,7 @@ test('it hands the agent session to the rework when a reading first shows it aft
       reading,
       step: null,
       sleep: ctx.rules().sleep,
+      recovery: ctx.rules().recovery,
       now: ctx.clock.now(),
     }),
     now: ctx.clock.now(),
@@ -944,6 +956,7 @@ test('it hands the agent session to the rework when a reading first shows it aft
       reading,
       step: null,
       sleep: ctx.rules().sleep,
+      recovery: ctx.rules().recovery,
       now: ctx.clock.now(),
     }),
   });
@@ -985,6 +998,7 @@ test('it refuses the agent session of the kept session to a rework that runs on 
       reading,
       step: null,
       sleep: ctx.rules().sleep,
+      recovery: ctx.rules().recovery,
       now: ctx.clock.now(),
     }),
     now: ctx.clock.now(),
@@ -1149,5 +1163,89 @@ test('it records no fallback in the reconciled fact of a fresh verify whose star
 
   expect(reconciled).toStrictEqual([
     expect.objectContaining({ attempt: verify.id, resumeFallback: false }),
+  ]);
+});
+
+test('it resumes a session that ended while the host restarted, and ends running with no failure', async () => {
+  const ctx = await setupTest();
+  const attempt = await ctx.claimAgent();
+
+  ctx.worker.setSession(attempt.id, { state: 'ended' });
+  ctx.worker.failAlways('resume', { kind: 'unknown', reason: 'econnrefused' });
+
+  // the host is down for 30 seconds, and the runner ticks every 5
+  for (let seconds = 0; seconds <= 30; seconds += 5) {
+    await ctx.tick();
+    await ctx.forgetSessions();
+
+    ctx.clock.advance(5000);
+  }
+
+  const waking = await ctx.readAttempt(attempt.id);
+
+  ctx.worker.failAlways('resume', { kind: 'unknown', reason: 'still down' });
+  ctx.worker.setSession(attempt.id, { state: 'running' });
+
+  await ctx.tick();
+
+  const after = await ctx.readAttempt(attempt.id);
+  const settled = await ctx.listFacts('boxxy.attempt.settled');
+
+  expect([
+    waking.state,
+    after.state,
+    after.failure,
+    after.drops,
+    ctx.worker.calls.filter((call) => call.method === 'resume').length,
+    ctx.worker.calls.filter((call) => call.method === 'forget').length,
+    settled,
+  ]).toStrictEqual(['waking', 'running', null, 1, 3, 0, []]);
+});
+
+test('it settles a session that keeps ending, after the most drops the rules allow', async () => {
+  const ctx = await setupTest();
+  const attempt = await ctx.claimAgent();
+
+  for (let drops = 0; drops < 3; drops += 1) {
+    ctx.worker.setSession(attempt.id, { state: 'ended' });
+
+    await ctx.tick();
+
+    ctx.worker.setSession(attempt.id, { state: 'running' });
+
+    await ctx.tick();
+  }
+
+  const running = await ctx.readAttempt(attempt.id);
+
+  ctx.worker.setSession(attempt.id, { state: 'ended' });
+
+  await ctx.tick();
+
+  const after = await ctx.readAttempt(attempt.id);
+
+  expect([running.state, running.drops, after.state, after.failure]).toStrictEqual([
+    'running',
+    3,
+    'failed',
+    'closeout-missing',
+  ]);
+});
+
+test('it keeps the seats and the lease of a session that dropped while it waits to resume', async () => {
+  const ctx = await setupTest();
+  const attempt = await ctx.claimAgent();
+
+  ctx.worker.setSession(attempt.id, { state: 'ended' });
+
+  await ctx.tick();
+
+  const after = await ctx.readAttempt(attempt.id);
+  const seats = await ctx.heldSeats(attempt.id);
+
+  expect([after.state, after.droppedAt, seats.length]).toStrictEqual([
+    'waking',
+    ctx.clock.now(),
+    1,
   ]);
 });

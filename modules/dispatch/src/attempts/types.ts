@@ -77,6 +77,8 @@ export type AttemptMachineEvent =
         | 'suspend-refused'
         | 'slept'
         | 'wake-requested'
+        | 'dropped'
+        | 'resume-tried'
         | 'resumed'
         | 'wake-refused'
         | 'stray-stopped'
@@ -180,6 +182,12 @@ export type MoveEvent =
   | { readonly kind: 'suspend-refused' }
   | { readonly kind: 'slept'; readonly idleSince: Instant; readonly asked: boolean }
   | { readonly kind: 'wake-requested'; readonly by: WakeSource }
+
+  // the session of a running attempt ended with no request of boxxy's; the attempt waits to resume it
+  | { readonly kind: 'dropped' }
+
+  // a try to resume the session of a waking attempt, marked before the worker call
+  | { readonly kind: 'resume-tried' }
   | {
       readonly kind: 'woken';
       readonly pick: WakePick;

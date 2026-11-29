@@ -145,6 +145,31 @@ const propagationLineSchema = z.strictObject({
 
 const minutesSchema = z.int().positive();
 
+const recoverySchema = z
+  .strictObject({
+    resume: z
+      .strictObject({
+        giveUpMinutes: minutesSchema.default(10),
+        firstWaitSeconds: z.int().positive().default(5),
+        maxWaitSeconds: z.int().positive().default(60),
+        maxPerAttempt: z.int().positive().default(3),
+      })
+      .prefault({}),
+    hostUnavailable: z
+      .strictObject({
+        giveUpMinutes: minutesSchema.default(10),
+        firstWaitSeconds: z.int().positive().default(5),
+        maxWaitSeconds: z.int().positive().default(60),
+      })
+      .prefault({}),
+    capacity: z
+      .strictObject({
+        holdSeconds: z.int().positive().default(60),
+      })
+      .prefault({}),
+  })
+  .prefault({});
+
 export const rulesFileSchema = z
   .strictObject({
     version: z.literal(1),
@@ -167,6 +192,7 @@ export const rulesFileSchema = z
       afterUnattendedMinutes: minutesSchema,
       afterSilentMinutes: minutesSchema.default(45),
     }),
+    recovery: recoverySchema,
   })
   .superRefine((file, ctx) => {
     for (const issue of [

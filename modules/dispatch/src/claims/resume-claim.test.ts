@@ -52,6 +52,7 @@ async function setupTest() {
       resumeClaim({
         store: dispatch.store,
         worker: dispatch.worker,
+        rules: dispatch.rules(),
         claim,
         now: dispatch.clock.now(),
         newId: dispatch.newId,

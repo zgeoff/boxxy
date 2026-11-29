@@ -10,9 +10,9 @@ import type {
 import { brandSchemas } from '@boxxy/model';
 import { buildRefusal } from './build-refusal.ts';
 import { findCallerIdentity } from './find-caller-identity.ts';
-import { isCapacityRefusal } from './is-capacity-refusal.ts';
 import { isFolderTrusted } from './is-folder-trusted.ts';
 import { AtcCallError } from './mcp/atc-call-error.ts';
+import { pickRefusalCause } from './pick-refusal-cause.ts';
 import { toSessionReading } from './to-session-reading.ts';
 import type { AgentScope, AtcClient, AtcSession, AtcSpawnPlace } from './types.ts';
 
@@ -263,7 +263,7 @@ function toStartFailure(error: unknown): StartOutcome {
 
   return {
     kind: 'refused',
-    cause: isCapacityRefusal(error) ? 'capacity' : 'other',
+    cause: pickRefusalCause(error),
     reason: formatRefusalReason(error),
     refusal: buildRefusal(error),
   };

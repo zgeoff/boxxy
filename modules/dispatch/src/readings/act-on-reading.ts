@@ -190,8 +190,18 @@ function runAction(
     .with({ kind: 'wake-over-cap' }, () =>
       input.store.exclusive((tx) => writeWakeOverCap(tx, input, base)),
     )
+    .with({ kind: 'drop' }, async () => {
+      await writeMove({ kind: 'dropped' });
+    })
     .with({ kind: 'resume' }, async () => {
       if (!(await probeSeenRow(input))) {
+        return;
+      }
+
+      // the try is marked before the call, so a slow or failed call still spaces the next try
+      const marked = await writeMove({ kind: 'resume-tried' });
+
+      if (marked.kind !== 'applied') {
         return;
       }
 
