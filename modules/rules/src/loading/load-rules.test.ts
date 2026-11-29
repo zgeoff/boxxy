@@ -3391,12 +3391,6 @@ sleep: { afterIdleMinutes: 30, afterQuietMinutes: 60, afterUnattendedMinutes: 24
 });
 
 function setupTest() {
-  const defaults = {
-    resume: { giveUpMinutes: 10, firstWaitSeconds: 5, maxWaitSeconds: 60, maxPerAttempt: 3 },
-    hostUnavailable: { giveUpMinutes: 10, firstWaitSeconds: 5, maxWaitSeconds: 60 },
-    capacity: { holdSeconds: 60 },
-  };
-
   return {
     loadWithRecovery: (recovery: string) => {
       const concepts: Concept[] = [
@@ -3447,27 +3441,6 @@ function setupTest() {
 
       return result;
     },
-    defaults,
-
-    // the defaults with one key changed
-    withKey: (block: 'resume' | 'hostUnavailable' | 'capacity', key: string, value: number) => ({
-      ...defaults,
-      [block]: { ...defaults[block], [key]: value },
-    }),
-    readRecovery: (result: unknown): unknown => {
-      invariant(
-        typeof result === 'object' &&
-          result !== null &&
-          'kind' in result &&
-          result.kind === 'loaded' &&
-          'rules' in result &&
-          typeof result.rules === 'object' &&
-          result.rules !== null,
-        'the rules load',
-      );
-
-      return 'recovery' in result.rules ? result.rules.recovery : undefined;
-    },
   };
 }
 
@@ -3481,27 +3454,101 @@ test.each([
 ])('it gives the default recovery rules for %s', (_, recovery) => {
   const ctx = setupTest();
 
-  expect(ctx.readRecovery(ctx.loadWithRecovery(recovery))).toStrictEqual(ctx.defaults);
+  expect(ctx.loadWithRecovery(recovery)).toStrictEqual({
+    kind: 'loaded',
+    warnings: [],
+    rules: expect.objectContaining({
+      recovery: {
+        resume: { giveUpMinutes: 10, firstWaitSeconds: 5, maxWaitSeconds: 60, maxPerAttempt: 3 },
+        hostUnavailable: { giveUpMinutes: 10, firstWaitSeconds: 5, maxWaitSeconds: 60 },
+        capacity: { holdSeconds: 60 },
+      },
+    }),
+  });
 });
 
 test.each([
-  ['resume', 'giveUpMinutes', 3],
-  ['resume', 'firstWaitSeconds', 2],
-  ['resume', 'maxWaitSeconds', 30],
-  ['resume', 'maxPerAttempt', 1],
-  ['hostUnavailable', 'giveUpMinutes', 20],
-  ['hostUnavailable', 'firstWaitSeconds', 1],
-  ['hostUnavailable', 'maxWaitSeconds', 120],
-  ['capacity', 'holdSeconds', 15],
-] as const)(
-  'it loads the override of recovery.%s.%s and keeps the other defaults',
-  (block, key, value) => {
-    const ctx = setupTest();
-    const result = ctx.loadWithRecovery(`recovery: { ${block}: { ${key}: ${value} } }`);
+  [
+    'recovery.resume.giveUpMinutes',
+    'resume: { giveUpMinutes: 3 }',
+    {
+      resume: { giveUpMinutes: 3, firstWaitSeconds: 5, maxWaitSeconds: 60, maxPerAttempt: 3 },
+      hostUnavailable: { giveUpMinutes: 10, firstWaitSeconds: 5, maxWaitSeconds: 60 },
+      capacity: { holdSeconds: 60 },
+    },
+  ],
+  [
+    'recovery.resume.firstWaitSeconds',
+    'resume: { firstWaitSeconds: 2 }',
+    {
+      resume: { giveUpMinutes: 10, firstWaitSeconds: 2, maxWaitSeconds: 60, maxPerAttempt: 3 },
+      hostUnavailable: { giveUpMinutes: 10, firstWaitSeconds: 5, maxWaitSeconds: 60 },
+      capacity: { holdSeconds: 60 },
+    },
+  ],
+  [
+    'recovery.resume.maxWaitSeconds',
+    'resume: { maxWaitSeconds: 30 }',
+    {
+      resume: { giveUpMinutes: 10, firstWaitSeconds: 5, maxWaitSeconds: 30, maxPerAttempt: 3 },
+      hostUnavailable: { giveUpMinutes: 10, firstWaitSeconds: 5, maxWaitSeconds: 60 },
+      capacity: { holdSeconds: 60 },
+    },
+  ],
+  [
+    'recovery.resume.maxPerAttempt',
+    'resume: { maxPerAttempt: 1 }',
+    {
+      resume: { giveUpMinutes: 10, firstWaitSeconds: 5, maxWaitSeconds: 60, maxPerAttempt: 1 },
+      hostUnavailable: { giveUpMinutes: 10, firstWaitSeconds: 5, maxWaitSeconds: 60 },
+      capacity: { holdSeconds: 60 },
+    },
+  ],
+  [
+    'recovery.hostUnavailable.giveUpMinutes',
+    'hostUnavailable: { giveUpMinutes: 20 }',
+    {
+      resume: { giveUpMinutes: 10, firstWaitSeconds: 5, maxWaitSeconds: 60, maxPerAttempt: 3 },
+      hostUnavailable: { giveUpMinutes: 20, firstWaitSeconds: 5, maxWaitSeconds: 60 },
+      capacity: { holdSeconds: 60 },
+    },
+  ],
+  [
+    'recovery.hostUnavailable.firstWaitSeconds',
+    'hostUnavailable: { firstWaitSeconds: 1 }',
+    {
+      resume: { giveUpMinutes: 10, firstWaitSeconds: 5, maxWaitSeconds: 60, maxPerAttempt: 3 },
+      hostUnavailable: { giveUpMinutes: 10, firstWaitSeconds: 1, maxWaitSeconds: 60 },
+      capacity: { holdSeconds: 60 },
+    },
+  ],
+  [
+    'recovery.hostUnavailable.maxWaitSeconds',
+    'hostUnavailable: { maxWaitSeconds: 120 }',
+    {
+      resume: { giveUpMinutes: 10, firstWaitSeconds: 5, maxWaitSeconds: 60, maxPerAttempt: 3 },
+      hostUnavailable: { giveUpMinutes: 10, firstWaitSeconds: 5, maxWaitSeconds: 120 },
+      capacity: { holdSeconds: 60 },
+    },
+  ],
+  [
+    'recovery.capacity.holdSeconds',
+    'capacity: { holdSeconds: 15 }',
+    {
+      resume: { giveUpMinutes: 10, firstWaitSeconds: 5, maxWaitSeconds: 60, maxPerAttempt: 3 },
+      hostUnavailable: { giveUpMinutes: 10, firstWaitSeconds: 5, maxWaitSeconds: 60 },
+      capacity: { holdSeconds: 15 },
+    },
+  ],
+])('it loads the override of %s and keeps the other defaults', (_, block, recovery) => {
+  const ctx = setupTest();
 
-    expect(ctx.readRecovery(result)).toStrictEqual(ctx.withKey(block, key, value));
-  },
-);
+  expect(ctx.loadWithRecovery(`recovery: { ${block} }`)).toStrictEqual({
+    kind: 'loaded',
+    warnings: [],
+    rules: expect.objectContaining({ recovery }),
+  });
+});
 
 test.each([
   ['resume', 'giveUpMinutes'],
@@ -3512,26 +3559,64 @@ test.each([
   ['hostUnavailable', 'firstWaitSeconds'],
   ['hostUnavailable', 'maxWaitSeconds'],
   ['capacity', 'holdSeconds'],
-])('it rejects recovery.%s.%s that is not a positive integer', (block, key) => {
+])('it rejects recovery.%s.%s set to 0', (block, key) => {
   const ctx = setupTest();
-  const values = ['0', '-5', '2.5', '"ten"'];
 
-  const rejected = values.map((value) =>
-    ctx.loadWithRecovery(`recovery: { ${block}: { ${key}: ${value} } }`),
-  );
+  expect(ctx.loadWithRecovery(`recovery: { ${block}: { ${key}: 0 } }`)).toStrictEqual({
+    kind: 'rejected',
+    rejections: [
+      {
+        file: 'rules.yaml',
+        path: `recovery.${block}.${key}`,
+        reason: { kind: 'invalid', message: expect.any(String) },
+      },
+    ],
+  });
+});
 
-  expect(rejected).toStrictEqual(
-    values.map(() => ({
-      kind: 'rejected',
-      rejections: [
-        {
-          file: 'rules.yaml',
-          path: `recovery.${block}.${key}`,
-          reason: { kind: 'invalid', message: expect.any(String) },
-        },
-      ],
-    })),
-  );
+test.each([['-5'], ['2.5'], ['"ten"']])(
+  'it rejects a recovery value of %s that is not a positive integer',
+  (value) => {
+    const ctx = setupTest();
+
+    expect(ctx.loadWithRecovery(`recovery: { resume: { giveUpMinutes: ${value} } }`)).toStrictEqual(
+      {
+        kind: 'rejected',
+        rejections: [
+          {
+            file: 'rules.yaml',
+            path: 'recovery.resume.giveUpMinutes',
+            reason: { kind: 'invalid', message: expect.any(String) },
+          },
+        ],
+      },
+    );
+  },
+);
+
+test.each([
+  ['resume', 'giveUpMinutes'],
+  ['resume', 'firstWaitSeconds'],
+  ['resume', 'maxWaitSeconds'],
+  ['hostUnavailable', 'giveUpMinutes'],
+  ['hostUnavailable', 'firstWaitSeconds'],
+  ['hostUnavailable', 'maxWaitSeconds'],
+  ['capacity', 'holdSeconds'],
+])('it rejects recovery.%s.%s too large to convert to a time', (block, key) => {
+  const ctx = setupTest();
+
+  expect(
+    ctx.loadWithRecovery(`recovery: { ${block}: { ${key}: 9007199254740991 } }`),
+  ).toStrictEqual({
+    kind: 'rejected',
+    rejections: [
+      {
+        file: 'rules.yaml',
+        path: `recovery.${block}.${key}`,
+        reason: { kind: 'invalid', message: expect.any(String) },
+      },
+    ],
+  });
 });
 
 test.each([
@@ -3539,9 +3624,8 @@ test.each([
   ['hostUnavailable', 'hostUnavailable: { firstWaitSeconds: 61 }'],
 ])('it rejects recovery.%s with a first wait above its longest wait', (block, entry) => {
   const ctx = setupTest();
-  const result = ctx.loadWithRecovery(`recovery: { ${entry} }`);
 
-  expect(result).toStrictEqual({
+  expect(ctx.loadWithRecovery(`recovery: { ${entry} }`)).toStrictEqual({
     kind: 'rejected',
     rejections: [
       {
@@ -3555,7 +3639,14 @@ test.each([
 
 test('it accepts a first wait equal to its longest wait', () => {
   const ctx = setupTest();
-  const result = ctx.loadWithRecovery('recovery: { resume: { firstWaitSeconds: 60 } }');
 
-  expect(ctx.readRecovery(result)).toStrictEqual(ctx.withKey('resume', 'firstWaitSeconds', 60));
+  expect(ctx.loadWithRecovery('recovery: { resume: { firstWaitSeconds: 60 } }')).toStrictEqual({
+    kind: 'loaded',
+    warnings: [],
+    rules: expect.objectContaining({
+      recovery: expect.objectContaining({
+        resume: { giveUpMinutes: 10, firstWaitSeconds: 60, maxWaitSeconds: 60, maxPerAttempt: 3 },
+      }),
+    }),
+  });
 });

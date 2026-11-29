@@ -559,7 +559,7 @@ test('it ends the tick and reads every live attempt when the host refuses a wake
     otherAfter.state,
     woken.length,
     secondTries,
-  ]).toStrictEqual([1, 'sleeping', true, 'waking', 1, 1]);
+  ]).toStrictEqual([1, 'sleeping', true, 'sleeping', 1, 1]);
 });
 
 test('it discards a settle that the table picked before the session resumed', async () => {
@@ -1237,15 +1237,184 @@ test('it keeps the seats and the lease of a session that dropped while it waits 
   const attempt = await ctx.claimAgent();
 
   ctx.worker.setSession(attempt.id, { state: 'ended' });
+  ctx.worker.failAlways('resume', { kind: 'unknown', reason: 'econnrefused' });
 
   await ctx.tick();
 
   const after = await ctx.readAttempt(attempt.id);
   const seats = await ctx.heldSeats(attempt.id);
+  const item = await ctx.readItem(attempt.item);
 
-  expect([after.state, after.droppedAt, seats.length]).toStrictEqual([
+  expect([after.state, after.droppedAt, seats.length, item.derived.state]).toStrictEqual([
     'waking',
     ctx.clock.now(),
     1,
+    'running',
   ]);
+});
+
+test('it tries to resume a dropped session in the tick that reads the drop', async () => {
+  const ctx = await setupTest();
+  const attempt = await ctx.claimAgent();
+
+  ctx.worker.setSession(attempt.id, { state: 'ended' });
+
+  await ctx.tick();
+
+  const after = await ctx.readAttempt(attempt.id);
+
+  const tries = ctx.worker.calls.filter((call) => call.method === 'resume');
+
+  expect([after.state, tries.length]).toStrictEqual(['running', 1]);
+});
+
+test('it waits the first wait before a second try when the host refuses the first try of a dropped session', async () => {
+  const ctx = await setupTest();
+  const attempt = await ctx.claimAgent();
+
+  ctx.worker.setSession(attempt.id, { state: 'ended' });
+  ctx.worker.failAlways('resume', { kind: 'unknown', reason: 'econnrefused' });
+
+  await ctx.tick();
+  await ctx.tick();
+
+  const after = await ctx.readAttempt(attempt.id);
+
+  const tries = ctx.worker.calls.filter((call) => call.method === 'resume');
+
+  expect([tries.length, after.resumeTries]).toStrictEqual([1, 1]);
+});
+
+test('it makes one resume call in the tick of a wake whose session still reads suspended', async () => {
+  const ctx = await setupTest();
+  const attempt = await ctx.claimAttended();
+
+  ctx.worker.setSession(attempt.id, {
+    state: 'running',
+    attention: 'turn-ended',
+    lastActivityAt: ctx.clock.now(),
+    agentSession: ctx.agentSession('agent-session-1'),
+  });
+
+  ctx.clock.advance(31 * 60_000);
+
+  await ctx.tick();
+
+  ctx.worker.failAlways('resume', { kind: 'unknown', reason: 'econnrefused' });
+  ctx.worker.setSession(attempt.id, { state: 'suspended', asked: true });
+
+  await ctx.wake(attempt.item);
+  await ctx.tick();
+
+  const after = await ctx.readAttempt(attempt.id);
+
+  const tries = ctx.worker.calls.filter((call) => call.method === 'resume');
+
+  expect([after.state, tries.length, after.resumeTries]).toStrictEqual(['waking', 1, 1]);
+});
+
+test('it makes one resume call when the same due resume action is applied twice at one time', async () => {
+  const ctx = await setupTest();
+  const attempt = await ctx.claimAgent();
+
+  ctx.worker.setSession(attempt.id, { state: 'ended' });
+  ctx.worker.failAlways('resume', { kind: 'unknown', reason: 'econnrefused' });
+
+  await ctx.tick();
+
+  ctx.clock.advance(5000);
+
+  const waking = await ctx.readAttempt(attempt.id);
+  const reading = await ctx.worker.reconcile(waking);
+
+  for (let applications = 0; applications < 2; applications += 1) {
+    await actOnReading({
+      store: ctx.store,
+      worker: ctx.worker,
+      rules: ctx.rules(),
+      backoff: ctx.backoff,
+      attempt: waking,
+      reading,
+      action: { kind: 'resume' },
+      now: ctx.clock.now(),
+      newId: ctx.newId,
+    });
+  }
+
+  const after = await ctx.readAttempt(attempt.id);
+
+  const tries = ctx.worker.calls.filter((call) => call.method === 'resume');
+
+  expect([tries.length, after.resumeTries]).toStrictEqual([2, 2]);
+});
+
+test('it settles a dropped session as resume-lost when the host keeps refusing its resume for capacity', async () => {
+  const ctx = await setupTest();
+  const attempt = await ctx.claimAgent();
+
+  ctx.worker.setSession(attempt.id, { state: 'ended' });
+  ctx.worker.failAlways('resume', { kind: 'refused', cause: 'capacity', reason: 'no free slot' });
+
+  const droppedAt = ctx.clock.now();
+
+  await ctx.tick();
+
+  const asleep = await ctx.readAttempt(attempt.id);
+
+  ctx.clock.advance(11 * 60_000);
+
+  await ctx.tick();
+
+  const after = await ctx.readAttempt(attempt.id);
+
+  expect([asleep.state, asleep.droppedAt, after.state, after.failure]).toStrictEqual([
+    'sleeping',
+    droppedAt,
+    'failed',
+    'resume-lost',
+  ]);
+});
+
+test('it ends the refusals in a row of an unreachable host when a later reading confirms a spawn', async () => {
+  const ctx = await setupTest();
+
+  await ctx.seedItem({ phase: brandSchemas.phaseName.parse('build') });
+
+  ctx.worker.failNext('start', { kind: 'unknown', reason: 'the reply did not arrive' });
+
+  const attempt = await ctx.claimStarting();
+
+  invariant(attempt.pool !== null, 'a claimed attempt is in a pool');
+
+  ctx.backoff.noteHostRefusal(attempt.pool, ctx.clock.now());
+
+  await ctx.reconcileRunning(attempt);
+
+  const streak = ctx.backoff.noteHostRefusal(attempt.pool, ctx.clock.now());
+
+  expect(streak.count).toBe(1);
+});
+
+test('it respawns no second attempt into a pool that the first respawn of the tick put on hold', async () => {
+  const ctx = await setupTest();
+
+  await ctx.seedItem({ phase: brandSchemas.phaseName.parse('build') });
+
+  ctx.worker.failAlways('start', { kind: 'unknown', reason: 'the reply did not arrive' });
+
+  const first = await ctx.claimStarting();
+
+  await ctx.seedItem({ phase: brandSchemas.phaseName.parse('build') });
+
+  const second = await ctx.claimStarting();
+
+  ctx.worker.failAlways('start', { kind: 'refused', cause: 'capacity', reason: 'no free slot' });
+
+  await ctx.tick();
+
+  const starts = ctx.worker.calls.filter((call) => call.method === 'start');
+  const held = ctx.backoff.listHeld(ctx.clock.now());
+  const pool = brandSchemas.poolName.parse('build');
+
+  expect([starts.length, held, first.pool, second.pool]).toStrictEqual([3, [pool], pool, pool]);
 });

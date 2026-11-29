@@ -24,30 +24,8 @@ async function setupTest() {
     return claim;
   };
 
-  const refusedHost = {
-    kind: 'refused',
-    cause: 'host-unavailable',
-    reason: 'host_unavailable (econnrefused): connection refused',
-    refusal: { code: 'host_unavailable', problem: 'econnrefused', message: 'connection refused' },
-  } as const;
-
   return {
     ...dispatch,
-    refusedHost,
-
-    // the seconds, from now, that the pool stays held
-    readHoldSeconds: (): number => {
-      const held = Array.from({ length: 120 }, (_, index) => index + 1).find(
-        (seconds) =>
-          dispatch.backoff.listHeld(
-            brandSchemas.instant.parse(dispatch.clock.now() + seconds * 1000),
-          ).length === 0,
-      );
-
-      invariant(held !== undefined, 'the hold ends within two minutes');
-
-      return held;
-    },
     claimBuild: async () => {
       await dispatch.seedItem({ phase: brandSchemas.phaseName.parse('build') });
 
@@ -287,7 +265,12 @@ test('it deletes the attempt of a spawn refused by an unreachable host, and reco
   const ctx = await setupTest();
   const claim = await ctx.claimBuild();
 
-  ctx.worker.failNext('start', ctx.refusedHost);
+  ctx.worker.failNext('start', {
+    kind: 'refused',
+    cause: 'host-unavailable',
+    reason: 'host_unavailable (econnrefused): connection refused',
+    refusal: { code: 'host_unavailable', problem: 'econnrefused', message: 'connection refused' },
+  });
 
   await ctx.start(claim);
 
@@ -296,51 +279,89 @@ test('it deletes the attempt of a spawn refused by an unreachable host, and reco
 
   expect([attempts, refusals.latest?.refusal, refusals.count]).toStrictEqual([
     [],
-    ctx.refusedHost.refusal,
+    { code: 'host_unavailable', problem: 'econnrefused', message: 'connection refused' },
     1,
   ]);
 });
 
-test('it doubles the hold of the pool for each refusal of an unreachable host in a row, up to 60 seconds', async () => {
-  const ctx = await setupTest();
+test.each([
+  [1, 5],
+  [2, 10],
+  [3, 20],
+  [4, 40],
+  [5, 60],
+  [6, 60],
+])(
+  'it holds the pool for the refusal number %i of an unreachable host in a row for %i seconds',
+  async (refusals, holdSeconds) => {
+    const ctx = await setupTest();
+    let claim = await ctx.claimBuild();
 
-  const holds: number[] = [];
+    for (let earlier = 1; earlier < refusals; earlier += 1) {
+      ctx.worker.failNext('start', {
+        kind: 'refused',
+        cause: 'host-unavailable',
+        reason: 'host_unavailable (econnrefused): connection refused',
+        refusal: {
+          code: 'host_unavailable',
+          problem: 'econnrefused',
+          message: 'connection refused',
+        },
+      });
 
-  let claim = await ctx.claimBuild();
+      await ctx.start(claim);
 
-  for (let refusals = 0; refusals < 6; refusals += 1) {
-    ctx.worker.failNext('start', ctx.refusedHost);
+      ctx.clock.advance(60_000);
+
+      claim = await ctx.claimStarted();
+    }
+
+    ctx.worker.failNext('start', {
+      kind: 'refused',
+      cause: 'host-unavailable',
+      reason: 'host_unavailable (econnrefused): connection refused',
+      refusal: { code: 'host_unavailable', problem: 'econnrefused', message: 'connection refused' },
+    });
 
     await ctx.start(claim);
 
-    const seconds = ctx.readHoldSeconds();
+    const inside = brandSchemas.instant.parse(ctx.clock.now() + holdSeconds * 1000 - 1);
+    const atEnd = brandSchemas.instant.parse(ctx.clock.now() + holdSeconds * 1000);
 
-    holds.push(seconds);
-    ctx.clock.advance(seconds * 1000);
-
-    claim = await ctx.claimStarted();
-  }
-
-  expect(holds).toStrictEqual([5, 10, 20, 40, 60, 60]);
-});
+    expect([ctx.backoff.listHeld(inside), ctx.backoff.listHeld(atEnd)]).toStrictEqual([
+      claim.attempt.pool === null ? [] : [claim.attempt.pool],
+      [],
+    ]);
+  },
+);
 
 test('it starts the hold over at 5 seconds after a spawn that starts a session', async () => {
   const ctx = await setupTest();
   const first = await ctx.claimBuild();
 
-  ctx.worker.failNext('start', ctx.refusedHost);
+  ctx.worker.failNext('start', {
+    kind: 'refused',
+    cause: 'host-unavailable',
+    reason: 'host_unavailable (econnrefused): connection refused',
+    refusal: { code: 'host_unavailable', problem: 'econnrefused', message: 'connection refused' },
+  });
 
   await ctx.start(first);
 
-  ctx.clock.advance(5000);
+  ctx.clock.advance(60_000);
 
   const second = await ctx.claimStarted();
 
-  ctx.worker.failNext('start', ctx.refusedHost);
+  ctx.worker.failNext('start', {
+    kind: 'refused',
+    cause: 'host-unavailable',
+    reason: 'host_unavailable (econnrefused): connection refused',
+    refusal: { code: 'host_unavailable', problem: 'econnrefused', message: 'connection refused' },
+  });
 
   await ctx.start(second);
 
-  ctx.clock.advance(10_000);
+  ctx.clock.advance(60_000);
 
   const third = await ctx.claimStarted();
 
@@ -349,18 +370,34 @@ test('it starts the hold over at 5 seconds after a spawn that starts a session',
 
   const fourth = await ctx.claimStarted();
 
-  ctx.worker.failNext('start', ctx.refusedHost);
+  ctx.worker.failNext('start', {
+    kind: 'refused',
+    cause: 'host-unavailable',
+    reason: 'host_unavailable (econnrefused): connection refused',
+    refusal: { code: 'host_unavailable', problem: 'econnrefused', message: 'connection refused' },
+  });
 
   await ctx.start(fourth);
 
-  expect(ctx.readHoldSeconds()).toBe(5);
+  const inside = brandSchemas.instant.parse(ctx.clock.now() + 4999);
+  const atEnd = brandSchemas.instant.parse(ctx.clock.now() + 5000);
+
+  expect([ctx.backoff.listHeld(inside), ctx.backoff.listHeld(atEnd)]).toStrictEqual([
+    fourth.attempt.pool === null ? [] : [fourth.attempt.pool],
+    [],
+  ]);
 });
 
 test("it fails the attempt as spawn-refused, with atc's refusal, once the host has refused for over 10 minutes", async () => {
   const ctx = await setupTest();
   const first = await ctx.claimBuild();
 
-  ctx.worker.failNext('start', ctx.refusedHost);
+  ctx.worker.failNext('start', {
+    kind: 'refused',
+    cause: 'host-unavailable',
+    reason: 'host_unavailable (econnrefused): connection refused',
+    refusal: { code: 'host_unavailable', problem: 'econnrefused', message: 'connection refused' },
+  });
 
   await ctx.start(first);
 
@@ -368,7 +405,12 @@ test("it fails the attempt as spawn-refused, with atc's refusal, once the host h
 
   const second = await ctx.claimStarted();
 
-  ctx.worker.failNext('start', ctx.refusedHost);
+  ctx.worker.failNext('start', {
+    kind: 'refused',
+    cause: 'host-unavailable',
+    reason: 'host_unavailable (econnrefused): connection refused',
+    refusal: { code: 'host_unavailable', problem: 'econnrefused', message: 'connection refused' },
+  });
 
   const fault = await ctx.start(second);
   const after = await ctx.readAttempt(second.attempt.id);
@@ -376,7 +418,7 @@ test("it fails the attempt as spawn-refused, with atc's refusal, once the host h
   expect([after.state, after.failure, after.refusal, fault?.kind]).toStrictEqual([
     'failed',
     'spawn-refused',
-    ctx.refusedHost.refusal,
+    { code: 'host_unavailable', problem: 'econnrefused', message: 'connection refused' },
     'fault',
   ]);
 });
@@ -385,7 +427,12 @@ test('it keeps the attempt of a spawn that an unreachable host refuses just insi
   const ctx = await setupTest();
   const first = await ctx.claimBuild();
 
-  ctx.worker.failNext('start', ctx.refusedHost);
+  ctx.worker.failNext('start', {
+    kind: 'refused',
+    cause: 'host-unavailable',
+    reason: 'host_unavailable (econnrefused): connection refused',
+    refusal: { code: 'host_unavailable', problem: 'econnrefused', message: 'connection refused' },
+  });
 
   await ctx.start(first);
 
@@ -393,11 +440,168 @@ test('it keeps the attempt of a spawn that an unreachable host refuses just insi
 
   const second = await ctx.claimStarted();
 
-  ctx.worker.failNext('start', ctx.refusedHost);
+  ctx.worker.failNext('start', {
+    kind: 'refused',
+    cause: 'host-unavailable',
+    reason: 'host_unavailable (econnrefused): connection refused',
+    refusal: { code: 'host_unavailable', problem: 'econnrefused', message: 'connection refused' },
+  });
 
   await ctx.start(second);
 
   const attempts = await ctx.listAttempts(second.attempt.item);
 
   expect(attempts).toStrictEqual([]);
+});
+
+test('it starts a new hold when a refusal for capacity comes between two refusals of an unreachable host', async () => {
+  const ctx = await setupTest();
+  const first = await ctx.claimBuild();
+
+  ctx.worker.failNext('start', {
+    kind: 'refused',
+    cause: 'host-unavailable',
+    reason: 'host_unavailable (econnrefused): connection refused',
+    refusal: { code: 'host_unavailable', problem: 'econnrefused', message: 'connection refused' },
+  });
+
+  await ctx.start(first);
+
+  ctx.clock.advance(9 * 60_000 + 30_000);
+
+  const second = await ctx.claimStarted();
+
+  ctx.worker.failNext('start', { kind: 'refused', cause: 'capacity', reason: 'no free slot' });
+
+  await ctx.start(second);
+
+  ctx.clock.advance(60_000);
+
+  const third = await ctx.claimStarted();
+
+  ctx.worker.failNext('start', {
+    kind: 'refused',
+    cause: 'host-unavailable',
+    reason: 'host_unavailable (econnrefused): connection refused',
+    refusal: { code: 'host_unavailable', problem: 'econnrefused', message: 'connection refused' },
+  });
+
+  await ctx.start(third);
+
+  const attempts = await ctx.listAttempts(third.attempt.item);
+
+  const inside = brandSchemas.instant.parse(ctx.clock.now() + 4999);
+  const atEnd = brandSchemas.instant.parse(ctx.clock.now() + 5000);
+
+  expect([
+    attempts,
+    ctx.backoff.listHeld(inside).length,
+    ctx.backoff.listHeld(atEnd),
+  ]).toStrictEqual([[], 1, []]);
+});
+
+test('it holds the pool for the capacity time of the rules it is given at each claim', async () => {
+  const ctx = await setupTest();
+  const first = await ctx.claimBuild();
+
+  ctx.worker.failNext('start', { kind: 'refused', cause: 'capacity', reason: 'no free slot' });
+
+  await ctx.start(first);
+
+  ctx.clock.advance(60_000);
+
+  ctx.setRules({
+    ...ctx.rules(),
+    recovery: { ...ctx.rules().recovery, capacity: { holdSeconds: 15 } },
+  });
+
+  const second = await ctx.claimStarted();
+
+  ctx.worker.failNext('start', { kind: 'refused', cause: 'capacity', reason: 'no free slot' });
+
+  await ctx.start(second);
+
+  const inside = brandSchemas.instant.parse(ctx.clock.now() + 14_999);
+  const atEnd = brandSchemas.instant.parse(ctx.clock.now() + 15_000);
+
+  expect([ctx.backoff.listHeld(inside).length, ctx.backoff.listHeld(atEnd)]).toStrictEqual([1, []]);
+});
+
+test('it holds the pool for the unreachable-host waits of the rules it is given at each claim', async () => {
+  const ctx = await setupTest();
+  const first = await ctx.claimBuild();
+
+  ctx.worker.failNext('start', {
+    kind: 'refused',
+    cause: 'host-unavailable',
+    reason: 'host_unavailable (econnrefused): connection refused',
+    refusal: { code: 'host_unavailable', problem: 'econnrefused', message: 'connection refused' },
+  });
+
+  await ctx.start(first);
+
+  ctx.clock.advance(60_000);
+
+  ctx.setRules({
+    ...ctx.rules(),
+    recovery: {
+      ...ctx.rules().recovery,
+      hostUnavailable: { giveUpMinutes: 10, firstWaitSeconds: 2, maxWaitSeconds: 3 },
+    },
+  });
+
+  const second = await ctx.claimStarted();
+
+  ctx.worker.failNext('start', {
+    kind: 'refused',
+    cause: 'host-unavailable',
+    reason: 'host_unavailable (econnrefused): connection refused',
+    refusal: { code: 'host_unavailable', problem: 'econnrefused', message: 'connection refused' },
+  });
+
+  await ctx.start(second);
+
+  const inside = brandSchemas.instant.parse(ctx.clock.now() + 2999);
+  const atEnd = brandSchemas.instant.parse(ctx.clock.now() + 3000);
+
+  expect([ctx.backoff.listHeld(inside).length, ctx.backoff.listHeld(atEnd)]).toStrictEqual([1, []]);
+});
+
+test('it gives up on an unreachable host after the give-up time of the rules it is given at each claim', async () => {
+  const ctx = await setupTest();
+  const first = await ctx.claimBuild();
+
+  ctx.worker.failNext('start', {
+    kind: 'refused',
+    cause: 'host-unavailable',
+    reason: 'host_unavailable (econnrefused): connection refused',
+    refusal: { code: 'host_unavailable', problem: 'econnrefused', message: 'connection refused' },
+  });
+
+  await ctx.start(first);
+
+  ctx.clock.advance(2 * 60_000);
+
+  ctx.setRules({
+    ...ctx.rules(),
+    recovery: {
+      ...ctx.rules().recovery,
+      hostUnavailable: { giveUpMinutes: 1, firstWaitSeconds: 5, maxWaitSeconds: 60 },
+    },
+  });
+
+  const second = await ctx.claimStarted();
+
+  ctx.worker.failNext('start', {
+    kind: 'refused',
+    cause: 'host-unavailable',
+    reason: 'host_unavailable (econnrefused): connection refused',
+    refusal: { code: 'host_unavailable', problem: 'econnrefused', message: 'connection refused' },
+  });
+
+  await ctx.start(second);
+
+  const after = await ctx.readAttempt(second.attempt.id);
+
+  expect([after.state, after.failure]).toStrictEqual(['failed', 'spawn-refused']);
 });

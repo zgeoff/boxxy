@@ -174,26 +174,31 @@ the time of the drop. A `suspended` or `ended` reading of a waking attempt then 
 resume the session, whether the attempt dropped or woke from sleep. A `running` reading moves it to
 running again, and the drop leaves no failure.
 
-The rules file's optional `recovery.resume` block sets the pace. Every key is a positive integer,
-and `firstWaitSeconds` can't exceed `maxWaitSeconds`:
+The rules file's optional `recovery.resume` block sets the pace. Every key of the `recovery` block
+is a positive integer, with no more than a week of minutes or seconds, and a `firstWaitSeconds`
+can't exceed its `maxWaitSeconds`:
 
-| Key                | Default | Meaning                                                                          |
-| ------------------ | ------- | -------------------------------------------------------------------------------- |
-| `giveUpMinutes`    | 10      | the attempt settles as `resume-lost` this long after the drop, or after the wake |
-| `firstWaitSeconds` | 5       | the wait before the second try; each later wait doubles                          |
-| `maxWaitSeconds`   | 60      | the longest wait between two tries                                               |
-| `maxPerAttempt`    | 3       | how many times one attempt may drop and be resumed                               |
+| Key                | Default | Meaning                                                                                         |
+| ------------------ | ------- | ----------------------------------------------------------------------------------------------- |
+| `giveUpMinutes`    | 10      | the attempt settles as `resume-lost` this long after its drop, or, with no drop, after its wake |
+| `firstWaitSeconds` | 5       | the wait before the second try; each later wait doubles                                         |
+| `maxWaitSeconds`   | 60      | the longest wait between two tries                                                              |
+| `maxPerAttempt`    | 3       | how many times one attempt may drop and be resumed                                              |
 
-The first try comes at the next reading. The runner marks each try on the attempt row before it
-calls atc, so a call that fails or times out still spaces the next one, and a reading taken before
-the next try is due does nothing. An attempt that has dropped `maxPerAttempt` times settles on its
-next `ended` reading as it did before the drop existed, with `closeout-missing`, so a session that
-keeps exiting can't loop. The dispatch module reads these values from the rules of each tick, so a
-reload applies to the next reading. boxxy forgets a session only after its attempt settles, so a
-waking attempt keeps its session ([cleanup](./sessions.md#cleanup)).
+The first try comes at once: the tick that reads the drop makes it, and the claim that wakes a
+sleeping attempt makes the first try of that wake. The runner marks each try on the attempt row
+before it calls atc, so a call that fails or times out still spaces the next one, and a reading
+taken before the next try is due does nothing. A second application of the same due try finds the
+marked row and makes no call. An attempt that has dropped `maxPerAttempt` times settles on its next
+`ended` reading as it did before the drop existed, with `closeout-missing`, so a session that keeps
+exiting can't loop. The dispatch module reads these values from the rules of each tick, so a reload
+applies to the next reading. boxxy forgets a session only after its attempt settles, so a waking
+attempt keeps its session ([cleanup](./sessions.md#cleanup)).
 
 A resume that atc refuses for capacity sleeps the attempt again with its wake request, as a refused
-wake does ([capacity](./sessions.md#capacity-and-the-usage-limit)).
+wake does ([capacity](./sessions.md#capacity-and-the-usage-limit)). The sleep keeps the time of the
+drop, so the give-up time still counts from the drop: a refusal for capacity at or after it settles
+the attempt as `resume-lost`, and a resume that works clears the drop time.
 
 ## Close-outs and their limits
 
@@ -358,7 +363,7 @@ other failure:
 | `spawn-refused` | atc refused the spawn for a cause other than capacity, or the pool's host has refused as unreachable for longer than `giveUpMinutes`                      | yes                          |
 | `spawn-lost`    | no session appeared in time after the claim                                                                                                               | yes                          |
 | `session-lost`  | the session is absent                                                                                                                                     | yes                          |
-| `resume-lost`   | the session didn't run within `recovery.resume.giveUpMinutes` of its drop or its wake                                                                     | yes                          |
+| `resume-lost`   | the session didn't run within `recovery.resume.giveUpMinutes` of its drop, or of its wake when it never dropped                                           | yes                          |
 | `timed-out`     | an agent-mode attempt passed `timeoutMinutes`, or a job's read kept failing past it ([job attempts](../../design/boxxy/review-and-merge.md#job-attempts)) | yes                          |
 | `stalled`       | an agent-mode session showed no activity for `afterSilentMinutes`                                                                                         | yes                          |
 | `skill-missing` | a skill the recipe lists was missing after the fetch                                                                                                      | yes                          |
@@ -371,13 +376,13 @@ refused the spawn and why.
 
 ### A spawn refused for capacity
 
-A spawn that atc refuses for capacity, or because the host is unreachable
-([below](#a-spawn-refused-by-an-unreachable-host)), keeps no attempt. The claim writes the attempt
-before the spawn, because atc uses the attempt ID as its idempotency key, and the refusal then
-deletes it. In one store change, dispatch inserts a row in the `capacity_refusals` table
-([the store](./store.md#capacity-refusals)), releases the lease, deletes the attempt with the seats,
-bound sessions and decisions that belong only to it, and writes the `settled` fact. The attempt
-builder writes the deletion, as it writes every other change to an attempt.
+A spawn that atc refuses for capacity, or because the host is unreachable and has not yet refused
+for its give-up time ([below](#a-spawn-refused-by-an-unreachable-host)), keeps no attempt. The claim
+writes the attempt before the spawn, because atc uses the attempt ID as its idempotency key, and the
+refusal then deletes it. In one store change, dispatch inserts a row in the `capacity_refusals`
+table ([the store](./store.md#capacity-refusals)), releases the lease, deletes the attempt with the
+seats, bound sessions and decisions that belong only to it, and writes the `settled` fact. The
+attempt builder writes the deletion, as it writes every other change to an attempt.
 
 The released lease stays, so the item's next lease takes a new generation and a write under the
 refused attempt's lease is stale. A second refusal of the same claim finds no attempt and is refused
@@ -408,7 +413,9 @@ capacity does, so the refusal uses up no attempt and the item stays ready.
 
 The runner holds the pool back with a doubling wait: `recovery.hostUnavailable.firstWaitSeconds` for
 the first refusal in a row, then twice that, up to `maxWaitSeconds`. A spawn that starts a session
-resets the pool's count. The count and its start time live in the runner's memory, so a restart
+resets the pool's count, as does a refusal for any other cause, which shows that the host answered,
+and a spawn that a later reading confirms. A reconcile respawn goes into no pool that a refusal held
+back earlier in the tick. The count and its start time live in the runner's memory, so a restart
 starts over. When a pool's host has refused for longer than `giveUpMinutes` in a row, the next
 refusal fails the attempt as `spawn-refused`, with atc's refusal on its row. The loader refuses a
 block that sets a first wait above the longest wait. The key names and defaults are in the example

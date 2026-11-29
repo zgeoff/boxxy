@@ -497,6 +497,9 @@ function toAttemptGuard(attempt: AttemptRow): AttemptGuard {
     sessionStoppedAt: attempt.sessionStoppedAt,
     sessionForgottenAt: attempt.sessionForgottenAt,
     readAt: attempt.readAt,
+    droppedAt: attempt.droppedAt,
+    resumeTriedAt: attempt.resumeTriedAt,
+    resumeTries: attempt.resumeTries,
     actedAt: attempt.actedAt,
   };
 }

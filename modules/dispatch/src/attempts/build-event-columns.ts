@@ -35,7 +35,7 @@ export function buildEventColumns(
     .with({ kind: 'answered' }, (answered) => ({ actedAnswer: answered.answer }))
     .with({ kind: 'waited' }, (waited) => ({ readAt: now, waitReason: waited.reason }))
     .with({ kind: 'slept' }, () => ({ sleptAt: now }))
-    .with({ kind: 'woken' }, () => ({ wokenAt: now, droppedAt: null, ...noResumeTries }))
+    .with({ kind: 'woken' }, () => ({ wokenAt: now, ...noResumeTries }))
     .with({ kind: 'dropped' }, () => ({
       droppedAt: now,
       drops: attempt.drops + 1,

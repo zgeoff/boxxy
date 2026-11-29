@@ -335,7 +335,6 @@ test.each<MoveCase>([
           state: 'waking',
           holdGen: 3,
           wokenAt: 5000,
-          droppedAt: null,
           resumeTriedAt: null,
           resumeTries: 0,
         },
@@ -918,6 +917,9 @@ test('#buildAttemptChange settles a stray attempt under its live lease and marks
             sessionStoppedAt: null,
             sessionForgottenAt: null,
             readAt: null,
+            droppedAt: null,
+            resumeTriedAt: null,
+            resumeTries: 0,
             actedAt: null,
           },
           set: {

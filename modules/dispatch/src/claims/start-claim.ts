@@ -78,6 +78,11 @@ export async function startClaim(input: StartClaimInput): Promise<RunnerFault | 
           ? input.backoff.noteHostRefusal(pool, input.now)
           : null;
 
+      // any other refusal shows that the host answered, so the unreachable streak ends
+      if (refused.cause !== 'host-unavailable') {
+        input.backoff.clearHostRefusals(pool);
+      }
+
       const holdSeconds = pickHoldSeconds(refused.cause, input.rules.recovery, streak, input.now);
 
       if (holdSeconds !== null) {

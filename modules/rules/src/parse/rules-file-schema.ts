@@ -145,26 +145,31 @@ const propagationLineSchema = z.strictObject({
 
 const minutesSchema = z.int().positive();
 
+// The longest wait or give-up time of the recovery block: a week, so that a time derived from it
+// stays a valid instant.
+const recoverySecondsSchema = z.int().positive().max(604_800);
+const recoveryMinutesSchema = z.int().positive().max(10_080);
+
 const recoverySchema = z
   .strictObject({
     resume: z
       .strictObject({
-        giveUpMinutes: minutesSchema.default(10),
-        firstWaitSeconds: z.int().positive().default(5),
-        maxWaitSeconds: z.int().positive().default(60),
+        giveUpMinutes: recoveryMinutesSchema.default(10),
+        firstWaitSeconds: recoverySecondsSchema.default(5),
+        maxWaitSeconds: recoverySecondsSchema.default(60),
         maxPerAttempt: z.int().positive().default(3),
       })
       .prefault({}),
     hostUnavailable: z
       .strictObject({
-        giveUpMinutes: minutesSchema.default(10),
-        firstWaitSeconds: z.int().positive().default(5),
-        maxWaitSeconds: z.int().positive().default(60),
+        giveUpMinutes: recoveryMinutesSchema.default(10),
+        firstWaitSeconds: recoverySecondsSchema.default(5),
+        maxWaitSeconds: recoverySecondsSchema.default(60),
       })
       .prefault({}),
     capacity: z
       .strictObject({
-        holdSeconds: z.int().positive().default(60),
+        holdSeconds: recoverySecondsSchema.default(60),
       })
       .prefault({}),
   })

@@ -52,11 +52,15 @@ and has no attempt state of its own: it belongs to the item, and the attempt tha
 through the same claim and start as any other.
 
 The runner spawns a fresh session instead when the item has no kept session, or when atc refuses the
-wake for a cause other than capacity; the `started` fact records that fallback. Either way, the new
-session's start clears the kept session from the item. Two cases leave it in place:
+wake for a cause other than capacity or an unreachable host; the `started` fact records that
+fallback. Either way, the new session's start clears the kept session from the item. Three cases
+leave it in place:
 
 - **atc refuses the wake for capacity.** The attempt is deleted as a spawn refused for capacity is,
   and the next claim tries the wake again, because a fresh spawn would meet the same lack of room.
+- **atc refuses the wake because the host is unreachable.** The attempt is deleted as a spawn
+  refused by an unreachable host is, and the next claim tries the wake again, because a fresh spawn
+  would meet the same host.
 - **The wake gets no answer.** The attempt moves to `reconciling`, and a respawn from there wakes
   the kept session again, because a lost reply can leave the woken session running and a fresh spawn
   would run beside it.
@@ -88,18 +92,19 @@ and sends no fact, because the fact catalog has no type for cleanup.
 
 atc refuses a session when the worker target has no room, and the atc worker reports that refusal
 with the cause `capacity`. The same request would meet the same lack of room on the next tick, so
-the runner holds back the pool that the attempt came from for `recovery.capacity.holdSeconds` (60 by
-default), during which the claim starts no item from that pool and wakes none of its sleeping
-attempts. A host that atc cannot reach gets the same pause with a doubling wait
-([an unreachable host](./attempts.md#a-spawn-refused-by-an-unreachable-host)).
+the runner holds back the pool that the attempt came from, during which the claim starts no item
+from that pool and wakes none of its sleeping attempts.
+[Attempts](./attempts.md#a-spawn-refused-for-capacity) owns the length of the hold, and of the pause
+for a host that atc cannot reach.
 
 - **A spawn refused for capacity deletes the attempt,** so it counts against no `maxAttempts`, and
   the item stays ready. Waking a kept session counts as a spawn here. The runner stores atc's answer
   in a capacity refusal row ([the refusal](./attempts.md#a-spawn-refused-for-capacity)).
 - **A wake of a sleeping attempt refused for capacity fails nothing.** The attempt sleeps again and
   keeps its wake request.
-- **A spawn refused because the host is unreachable also deletes the attempt,** and holds the pool
-  back with a wait that doubles for each refusal in a row.
+- **A spawn refused because the host is unreachable also deletes the attempt,** until the host has
+  refused for the give-up time, which fails it
+  ([an unreachable host](./attempts.md#a-spawn-refused-by-an-unreachable-host)).
 - **The backoff lives in the runner's memory,** one end time per pool, and one count of unreachable
   refusals in a row. A restart drops them, and the next refusal sets them again.
 - **The claim loop claims no item twice in one tick,** so it never resends a refused wake in the
