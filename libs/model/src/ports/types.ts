@@ -502,9 +502,9 @@ export interface SessionFault {
   readonly holder: AttemptId;
 }
 
-// A spawn or a wake that the worker refused. A spawn refused for capacity or for an unreachable host
-// deletes the attempt, and one refused for another cause settles it as `spawn-refused`; a refused wake sleeps the attempt again for capacity, and otherwise leaves it
-// `waking` for the next reading. The runner logs the worker's reason, which no fact carries.
+// A refused spawn deletes the attempt for capacity, or for a host down less than its give-up time,
+// and otherwise settles it as `spawn-refused`. A refused wake sleeps the attempt again for
+// capacity, and otherwise leaves it `waking` for the next reading.
 export interface WorkerRefusal {
   readonly kind: 'fault';
   readonly fault: 'spawn-refused' | 'wake-refused';

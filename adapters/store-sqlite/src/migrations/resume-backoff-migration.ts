@@ -2,7 +2,7 @@ import { sql } from 'kysely';
 import type { Kysely } from 'kysely';
 import type { Migration } from 'kysely/migration';
 
-// An attempt stored before boxxy resumed dropped sessions has never dropped and never tried.
+// Adds the columns the resume backoff reads; each existing attempt starts with no drop and no try.
 const statements = [
   sql`ALTER TABLE attempts ADD COLUMN dropped_at INTEGER`,
   sql`ALTER TABLE attempts ADD COLUMN drops INTEGER NOT NULL DEFAULT 0`,

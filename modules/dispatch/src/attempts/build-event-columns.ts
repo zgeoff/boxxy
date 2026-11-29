@@ -4,7 +4,6 @@ import { P, match } from 'ts-pattern';
 import { getActionMember } from './get-action-member.ts';
 import type { AttemptFactType, MoveEvent } from './types.ts';
 
-// A wake, a drop and a resume each start the tries of the backoff over.
 const noResumeTries = { resumeTriedAt: null, resumeTries: 0 } as const;
 
 // The columns of the attempt row that hold a move's own data.
