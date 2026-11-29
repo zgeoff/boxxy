@@ -75,7 +75,7 @@ function toExitDetail(lastMsg: string | undefined): string | null {
     return null;
   }
 
-  const chars = [...lastMsg];
+  const chars = Array.from(new Intl.Segmenter().segment(lastMsg), (part) => part.segment);
 
   return chars.length <= exitDetailMaxChars
     ? lastMsg
