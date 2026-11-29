@@ -32,7 +32,8 @@ needs, so pepys can rebuild every item from the facts alone.
 
 The store's apply function is the only code that writes an outbox row, and it writes the change and
 every fact of the change together or not at all, so each change it makes has its facts in the
-outbox. A few writes skip that function and record no fact;
+outbox. A change can carry no fact: a session forget and the exit text an `ended` reading records
+carry none. A few writes skip that function and record no fact;
 [the store](../work/store.md#one-change-at-a-time) lists them.
 
 - **A resend is harmless.** Each fact gets its ID before the store applies the change, and every

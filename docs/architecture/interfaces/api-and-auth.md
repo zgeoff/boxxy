@@ -144,10 +144,10 @@ Every item view that the CLI, the MCP tools and `item.list` return carries the r
 beside `id`, and `item.file` answers with the `ref` of the item it filed beside its `item` ID.
 
 Every procedure that takes an item accepts either name: `item.get`, the commands on one item, the
-planning levers, `relation.add`, the `blockedBy` list of `item.file`, `item.signoff`, the reports
-and `attempt.getItem`. One resolver in the server turns the value into an ID. A value in the form
-`i-<n>` is looked up by its number, and any other value must be an ID. A reference that no item has
-gets the same `NOT_FOUND`, with the value as sent, as an ID that no item has.
+planning levers, the source of `relation.add`, the `blockedBy` list of `item.file`, `item.signoff`,
+the reports and `attempt.getItem`. One resolver in the server turns the value into an ID. A value in
+the form `i-<n>` is looked up by its number, and any other value must be an ID. A reference that no
+item has gets the same `NOT_FOUND`, with the value as sent, as an ID that no item has.
 
 The ID stays the name inside boxxy. The [facts](./facts-and-pepys.md), the relations and the attempt
 rows name an item by its ID, and `item.list` pages with `after`, a cursor over the ID. The close-out

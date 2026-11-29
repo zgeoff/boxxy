@@ -174,9 +174,10 @@ the time of the drop. A `suspended` or `ended` reading of a waking attempt then 
 resume the session, whether the attempt dropped or woke from sleep. A `running` reading moves it to
 running again, and the drop leaves no failure.
 
-The pace comes from the rules file's optional `recovery.resume` block. Every key of the `recovery`
-block is a positive integer, with no more than a week of minutes or seconds, and a
-`firstWaitSeconds` can't exceed its `maxWaitSeconds`:
+The pace comes from the `resume` block inside the rules file's optional `recovery` block. Every key
+in `recovery`, here and in its `hostUnavailable` and `capacity` blocks below, is a positive integer
+of no more than a week of minutes or seconds, and a `firstWaitSeconds` can't exceed its
+`maxWaitSeconds`. The keys of `recovery.resume`:
 
 | Key                | Default | Meaning                                                                                         |
 | ------------------ | ------- | ----------------------------------------------------------------------------------------------- |
