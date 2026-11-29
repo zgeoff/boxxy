@@ -43,7 +43,7 @@ export const corePaths = {
     'apps/cli/hook-plugin/**',
 
     // every journey files and reads items, and no journey runs the relation or auth commands
-    'apps/cli/src/commands/{all-commands,auth-commands,item-commands,parse-criterion-flag,read-findings,read-item-body,relation-commands}.ts',
+    'apps/cli/src/commands/{all-commands,auth-commands,item-commands,parse-criterion-flag,read-findings,read-item-body,relation-commands,to-listed-items,to-shown-item}.ts',
 
     // the server's package files and entry points, the access check on every call, the rules
     // loader, the outbox, and the test server that the harness runs
@@ -53,6 +53,6 @@ export const corePaths = {
 
     // the item handlers and what they import, the runner status that `doctor` reads, and the
     // handlers that no journey calls
-    'apps/server/src/handlers/{api,auth-handlers,build-acceptance,build-item-detail,build-item-row,build-owner-fact,build-runner-fact,collect-item-page,format-instant,format-position,format-refusal,item-handlers,outbox-handlers,pick-call-ids,read-item-ids,read-last-lever-seq,relation-handlers,resolve-item-id,rules-handlers,runner-handlers,signoff-item-handler,to-wire-json,write-levers}.ts',
+    'apps/server/src/handlers/{api,auth-handlers,build-acceptance,build-attempt-record,build-item-detail,build-item-record,build-item-row,build-owner-fact,build-runner-fact,collect-item-page,format-instant,format-position,format-refusal,item-handlers,outbox-handlers,pick-call-ids,read-item-ids,read-last-lever-seq,relation-handlers,resolve-item-id,rules-handlers,runner-handlers,signoff-item-handler,to-wire-json,write-levers}.ts',
   ],
 } as const;

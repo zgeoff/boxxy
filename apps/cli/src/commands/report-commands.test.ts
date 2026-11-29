@@ -161,9 +161,10 @@ async function setupTest() {
   };
 
   const acceptanceSchema = z.array(z.object({ id: z.string() }));
+  const derivedSchema = z.object({ state: z.string() });
 
   const showSchema = z.object({
-    item: z.object({ acceptance: acceptanceSchema, state: z.string() }),
+    item: z.object({ acceptance: acceptanceSchema, derived: derivedSchema }),
   });
 
   const v1Folder = await mkdtemp(join(tmpdir(), 'boxxy-test-v1-review-'));
@@ -490,7 +491,11 @@ test('it takes an item through triage, design, build, review, one rework round a
 
   const reviewed = await ctx.showItem(item);
 
-  expect([secondReview.outcome, secondReview.attempt.closeOut, reviewed.state]).toStrictEqual([
+  expect([
+    secondReview.outcome,
+    secondReview.attempt.closeOut,
+    reviewed.derived.state,
+  ]).toStrictEqual([
     'passed',
     { round: 2, cause: 'rework', reading: secondReading, unrelatedLines: 3 },
     'waiting',
@@ -522,7 +527,7 @@ test('it takes an item through triage, design, build, review, one rework round a
 
   expect({
     merged: watched.merged,
-    state: merged.state,
+    state: merged.derived.state,
     webhook: webhook.status,
   }).toStrictEqual({ merged: 1, state: 'done', webhook: 200 });
 

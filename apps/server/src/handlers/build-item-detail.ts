@@ -1,6 +1,8 @@
 import type { ItemGetInclude } from '@boxxy/contract';
 import type { AttemptRow, ItemDetailRows, NoteRow } from '@boxxy/model';
 import { toAttemptSummary } from '@boxxy/model';
+import { buildAttemptRecord } from './build-attempt-record.ts';
+import { buildItemRecord } from './build-item-record.ts';
 import { buildItemRow } from './build-item-row.ts';
 import { formatInstant } from './format-instant.ts';
 import { formatRefusal } from './format-refusal.ts';
@@ -19,10 +21,8 @@ export function buildItemDetail(detail: ItemDetailRows, include: readonly ItemGe
   const attemptCount = wants('attempts') ? detail.attempts.length : shortAttemptCount;
 
   const attempts = detail.attempts
-    .toSorted(
-      (first, second) => second.claimedAt - first.claimedAt || second.id.localeCompare(first.id),
-    )
-    .slice(0, attemptCount)
+    .slice(-attemptCount)
+    .toReversed()
     .map((attempt) => buildAttemptView(attempt, withSession));
 
   const omitted = {
@@ -90,6 +90,9 @@ export function buildItemDetail(detail: ItemDetailRows, include: readonly ItemGe
           })),
         }
       : {}),
+    ...(wants('record')
+      ? { record: { ...buildItemRecord(item), attempts: detail.attempts.map(buildAttemptRecord) } }
+      : {}),
     more: {
       ...(wants('acceptance') ? {} : { acceptance: omitted.acceptance }),
       ...(wants('notes') ? {} : { notes: omitted.notes }),
@@ -137,9 +140,11 @@ function buildLatestNote(notes: readonly NoteRow[]) {
     return null;
   }
 
+  const characters = [...latest.text];
+
   const text =
-    latest.text.length > latestNoteMaxChars
-      ? `${latest.text.slice(0, latestNoteMaxChars)}…`
+    characters.length > latestNoteMaxChars
+      ? `${characters.slice(0, latestNoteMaxChars).join('')}…`
       : latest.text;
 
   return { at: formatInstant(latest.at), text };

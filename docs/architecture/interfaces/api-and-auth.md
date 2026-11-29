@@ -111,13 +111,14 @@ body or a token never reaches the log.
 that an agent asking how an item is doing does not read its acceptance lists, body, evidence and
 revisions. Both take an optional `include`, an array of distinct names. Each name adds one part in
 full. A repeated or unknown name fails validation. The CLI's `item show` and `item list` name every
-part they can, so they print the whole item.
+part they need, and print the whole item as it was before the short views.
 
 - **An `item.list` row** holds `ref`, `id`, `title`, `kind`, `repo`, `state`, `reason`, `position`
   and `filedAt`. `state` and `reason` come from the item's derived state, and `reason` is null when
   that state has none. `position` is one line: `build, round 1` for a phase, `ended (reviewed)` for
   an end, and `hold (attempts used up), resumes at build, round 2` for a hold. `item.list` takes
-  only `outcome` and `acceptance` in `include`, and refuses any other name with `BAD_REQUEST`.
+  only `outcome`, `acceptance` and `record` in `include`, and refuses any other name with
+  `BAD_REQUEST`.
 - **The `item.get` short view** holds the row with `labels`, `closedAt` and `latestNote`, the latest
   3 attempts newest first, the `url` and `state` of each pull request, and `more`. `latestNote`
   holds the time and first 200 characters of the newest note, with an ellipsis when cut, while the

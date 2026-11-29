@@ -229,7 +229,7 @@ test('it closes the peer of a journey when the next journey files its item', asy
   const second = await ctx.showItemTitled('Sort the settings by name');
   const third = await ctx.showItem();
 
-  expect([first, second, third].map((shown) => shown.item.state)).toStrictEqual([
+  expect([first, second, third].map((shown) => shown.item.derived.state)).toStrictEqual([
     'archived',
     'archived',
     'ready',
@@ -274,7 +274,7 @@ test('it sends one notice to the registered session when an item holds', async (
   const shown = await ctx.showItem();
   const sent = await postControl(ctx.ctx, controlRoutes.readNotices, null);
 
-  expect({ reason: shown.item.reason, notices: sent.notices }).toStrictEqual({
+  expect({ reason: shown.item.derived.reason, notices: sent.notices }).toStrictEqual({
     reason: 'needs-owner',
     notices: [{ item: shown.item.id, reason: 'needs-owner', session: 'workbench.3.owner-notes' }],
   });
@@ -314,9 +314,9 @@ test('it lifts the hold of a blocked build and runs a passed review after the re
   const shown = await ctx.showItem();
 
   expect({
-    heldReason: held.item.reason,
+    heldReason: held.item.derived.reason,
     review: [review.phase, review.state, review.outcome],
-    reasonAfter: shown.item.reason,
+    reasonAfter: shown.item.derived.reason,
   }).toStrictEqual({
     heldReason: 'blocked',
     review: ['review', 'succeeded', 'passed'],

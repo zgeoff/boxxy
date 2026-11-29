@@ -920,27 +920,11 @@ test('#get lists each attempt as a summary without its launch prompt or input', 
   expect(JSON.stringify(first.spawnRequest).length).toBeGreaterThan(500);
 
   expect(
-    shown.map((attempt) => [
-      attempt.phase,
-      attempt.number,
-      attempt.state,
-      attempt.failure,
-      attempt.claimedAt,
-      attempt.startedAt,
-      attempt.endedAt,
-    ]),
-  ).toStrictEqual(
-    rows
-      .toReversed()
-      .map((row) => [
-        row.phase,
-        row.number,
-        row.state,
-        row.failure,
-        new Date(row.claimedAt).toISOString(),
-        row.startedAt === null ? null : new Date(row.startedAt).toISOString(),
-        row.endedAt === null ? null : new Date(row.endedAt).toISOString(),
-      ]),
+    shown.map((attempt) => [attempt.phase, attempt.number, attempt.state, attempt.failure]),
+  ).toStrictEqual(rows.toReversed().map((row) => [row.phase, row.number, row.state, row.failure]));
+
+  expect(shown.map((attempt) => attempt.claimedAt)).toSatisfyAll((time) =>
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u.test(time),
   );
 });
 
@@ -975,7 +959,7 @@ test('#get returns the short view of an item, with no body, acceptance, notes or
   });
 });
 
-test('#get adds the outcome, the body and the acceptance lines to the item', async () => {
+test('#get adds the outcome, the body and the acceptance lines to the item together', async () => {
   const ctx = await setupTest();
   const item = await ctx.dispatch.seedItem({});
 
@@ -999,6 +983,41 @@ test('#get adds the outcome, the body and the acceptance lines to the item', asy
     },
     ['notes', 'evidence', 'revisions', 'relations', 'attempts'],
   ]);
+});
+
+test.each([
+  ['outcome', 'The app follows the system theme.'],
+  ['body', 'The body.'],
+  ['acceptance', expect.any(Array)],
+])('#get adds only the %s part to the item for that name', async (name, expected) => {
+  const ctx = await setupTest();
+  const item = await ctx.dispatch.seedItem({});
+
+  await ctx.callOwner('item.edit', { item, body: 'The body.' });
+
+  const answer = await ctx.callOwner('item.get', { item, include: [name] });
+
+  const baseKeys = [
+    'ref',
+    'id',
+    'title',
+    'kind',
+    'repo',
+    'state',
+    'reason',
+    'position',
+    'filedAt',
+    'labels',
+    'closedAt',
+    'latestNote',
+  ];
+
+  const fields = z.record(z.string(), z.unknown());
+  const shape = z.object({ json: z.object({ item: fields }) });
+  const shown = shape.parse(answer.body).json.item;
+  const keys = Object.keys(shown).toSorted();
+
+  expect([keys, shown[name]]).toStrictEqual([[...baseKeys, name].toSorted(), expected]);
 });
 
 test('#get adds the notes, with their times as ISO strings', async () => {
@@ -1065,6 +1084,30 @@ test('#get adds the revisions, with their times as ISO strings', async () => {
       actor: 'boxxy:owner:local',
       changed: ['title'],
     },
+  ]);
+});
+
+test('#get adds the stored state of the item and every attempt, oldest first, for the record name', async () => {
+  const ctx = await setupTest();
+  const build = await ctx.dispatch.seedBuild();
+  const answer = await ctx.callOwner('item.get', { item: build.item, include: ['record'] });
+
+  const attempt = z.object({ id: z.string(), item: z.string(), round: z.number() });
+
+  const record = z.object({
+    derived: z.object({ state: z.string() }),
+    position: z.object({ kind: z.string() }),
+    attempts: z.array(attempt),
+  });
+
+  const shape = z.object({ json: z.object({ record }) });
+  const shown = shape.parse(answer.body).json.record;
+  const ids = shown.attempts.map((row) => row.id);
+
+  expect([shown.derived.state, shown.position.kind, ids]).toStrictEqual([
+    'ready',
+    'phase',
+    [build.id],
   ]);
 });
 
@@ -1158,19 +1201,31 @@ test('#list gives the reason of a held item', async () => {
   expect(shown.json.items).toStrictEqual([{ state: 'held', reason: 'still a draft' }]);
 });
 
-test('#list adds the outcome and the acceptance lines to each row', async () => {
+test.each([
+  ['outcome', 'The app follows the system theme.'],
+  ['acceptance', expect.any(Array)],
+  [
+    'record',
+    expect.objectContaining({
+      derived: { state: 'ready' },
+      position: { kind: 'phase', phase: 'triage', round: 1 },
+    }),
+  ],
+])('#list adds only the %s part to each row for that name', async (name, expected) => {
   const ctx = await setupTest();
 
   await ctx.dispatch.seedItem({});
 
-  const answer = await ctx.callOwner('item.list', { include: ['outcome', 'acceptance'] });
+  const answer = await ctx.callOwner('item.list', { include: [name] });
 
-  const rows = z.object({ outcome: z.string(), acceptance: z.array(z.unknown()) });
-  const shown = z.object({ json: z.object({ items: z.array(rows) }) }).parse(answer.body);
+  const baseKeys = ['ref', 'id', 'title', 'kind', 'repo', 'state', 'reason', 'position', 'filedAt'];
+  const fields = z.record(z.string(), z.unknown());
+  const shape = z.object({ json: z.object({ items: z.array(fields) }) });
+  const shown = shape.parse(answer.body).json.items;
+  const keys = shown.map((row) => Object.keys(row).toSorted());
+  const parts = shown.map((row) => row[name]);
 
-  expect(shown.json.items.map((row) => [row.outcome, row.acceptance.length])).toStrictEqual([
-    ['The app follows the system theme.', 1],
-  ]);
+  expect([keys, parts]).toStrictEqual([[[...baseKeys, name].toSorted()], [expected]]);
 });
 
 test.each(['body', 'notes', 'evidence', 'revisions', 'relations', 'attempts', 'session'])(

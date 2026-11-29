@@ -406,7 +406,7 @@ export const contract = {
 
     get: makeReadTool(
       'item_get',
-      'Returns a short view of one item: its state, position, labels, the latest 3 attempts, its pull requests and, while it is held, waiting or blocked, its latest note. `more` counts the parts the view leaves out; name the ones you want in `include`.',
+      'Returns a short view of one item: its state, position, labels, the latest 3 attempts, its pull requests and, while it is held, waiting or blocked, its latest note. `more` counts the parts the view leaves out; name the ones you want in `include`, such as `record` for the structured state and every attempt.',
     )
       .errors(notFound)
       .input(itemGetInput)
@@ -415,7 +415,7 @@ export const contract = {
     // 50 items per call at most, so one answer stays small for a model. `next` is the cursor.
     list: makeReadTool(
       'item_list',
-      'Lists items, newest first, one row each: reference, title, kind, repo, state, position and filing time. Name `outcome` or `acceptance` in `include` to add them to each row.',
+      'Lists items, newest first, one row each: reference, title, kind, repo, state, position and filing time. Name `outcome`, `acceptance` or `record` in `include` to add them to each row.',
     )
       .input(itemListInput)
       .output(itemViews.listOutput),

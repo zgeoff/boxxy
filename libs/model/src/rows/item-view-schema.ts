@@ -34,6 +34,17 @@ const itemViewObjectSchema = itemRowSchema.extend({
 
 export const itemViewSchema: z.ZodType<ItemView> = itemViewObjectSchema;
 
+// The fields of an item view that no short view or `include` name carries, apart from the times.
+export const itemStructureSchema = itemViewObjectSchema.pick({
+  derived: true,
+  position: true,
+  fields: true,
+  labels: true,
+  foundInAttempt: true,
+  filedBy: true,
+  closeReason: true,
+});
+
 // A worker session's views leave out the kept session, which names another session.
 export const sessionItemViewSchema: z.ZodType<SessionItemView> = itemViewObjectSchema.omit({
   keptSession: true,

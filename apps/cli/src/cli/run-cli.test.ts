@@ -114,36 +114,53 @@ test('it exits 1 and prints the error when no server answers at the address', as
 });
 
 test('it posts the command as a call to the RPC route and prints the answer as JSON', async () => {
-  const ctx = setupTest({ json: { id: 'i-1' }, status: 200 }, 'http://boxxy.test');
+  const ctx = setupTest({ json: { id: 'a-1' }, status: 200 }, 'http://boxxy.test');
 
-  const result = await ctx.run(['item', 'show', 'i-1']);
+  const result = await ctx.run(['attempt', 'get', 'a-1']);
 
   expect({ result, requests: ctx.requests }).toStrictEqual({
-    result: { exitCode: 0, stdout: '{\n  "id": "i-1"\n}\n', stderr: '' },
+    result: { exitCode: 0, stdout: '{\n  "id": "a-1"\n}\n', stderr: '' },
     requests: [
       {
-        url: 'http://boxxy.test/rpc/item/get',
+        url: 'http://boxxy.test/rpc/attempt/get',
         method: 'POST',
         headers: [],
-        body: {
-          json: {
-            item: 'i-1',
-            include: [
-              'outcome',
-              'body',
-              'acceptance',
-              'notes',
-              'evidence',
-              'revisions',
-              'relations',
-              'attempts',
-              'session',
-            ],
-          },
-        },
+        body: { json: { attempt: 'a-1' } },
       },
     ],
   });
+});
+
+test('it asks for every part of the item when item show sends its call', async () => {
+  const answer = {
+    item: { ref: 'i-1', id: 'a-1' },
+    attempts: [],
+    pullRequests: [],
+    more: {},
+    record: { derived: { state: 'ready' }, attempts: [] },
+  };
+
+  const ctx = setupTest({ json: answer, status: 200 }, 'http://boxxy.test');
+
+  await ctx.run(['item', 'show', 'i-1']);
+
+  expect(ctx.requests.map((request) => request.body)).toStrictEqual([
+    {
+      json: {
+        item: 'i-1',
+        include: [
+          'outcome',
+          'body',
+          'acceptance',
+          'notes',
+          'evidence',
+          'revisions',
+          'relations',
+          'record',
+        ],
+      },
+    },
+  ]);
 });
 
 test.each([
@@ -201,7 +218,7 @@ test('it exits 1 for a refused answer and still prints it', async () => {
     'http://boxxy.test',
   );
 
-  const result = await ctx.run(['item', 'show', 'i-1']);
+  const result = await ctx.run(['attempt', 'get', 'a-1']);
 
   expect(result.exitCode).toBe(1);
   expect(JSON.parse(result.stdout)).toStrictEqual({ kind: 'refused', reason: 'no' });

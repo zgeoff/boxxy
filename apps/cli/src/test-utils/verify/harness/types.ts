@@ -63,13 +63,15 @@ const attemptSchema = z.object({
 });
 
 // Only the fields a journey checks.
+const derivedSchema = z.object({ state: z.string(), reason: z.string().optional() });
+const positionSchema = z.object({ kind: z.string(), reason: z.string().optional() });
+
 const shownItemSchema = z.object({
   id: z.string(),
   ref: z.string().regex(/^i-[1-9][0-9]*$/u),
   title: z.string(),
-  state: z.string(),
-  reason: z.string().nullable(),
-  position: z.string(),
+  derived: derivedSchema,
+  position: positionSchema,
 });
 
 export const itemShowSchema = z.object({

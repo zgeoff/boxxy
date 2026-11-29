@@ -57,6 +57,7 @@ export { itemBodyMaxChars } from './rows/item-body-max-chars.ts';
 export { signoffFindingsMaxChars } from './rows/signoff-findings-max-chars.ts';
 
 export {
+  itemStructureSchema,
   itemViewSchema,
   sessionItemListViewSchema,
   sessionItemViewSchema,

@@ -1,4 +1,10 @@
-import { criterionSchema } from '@boxxy/model';
+import {
+  attemptSummarySchema,
+  brandSchemas,
+  callerIdentitySchema,
+  criterionSchema,
+  itemStructureSchema,
+} from '@boxxy/model';
 import { z } from 'zod';
 
 // A time on the wire: an ISO 8601 string in UTC.
@@ -26,9 +32,10 @@ const itemGetIncludes = [
   'relations',
   'attempts',
   'session',
+  'record',
 ] as const;
 
-const itemListIncludes = ['outcome', 'acceptance'] as const;
+const itemListIncludes = ['outcome', 'acceptance', 'record'] as const;
 
 export type ItemGetInclude = (typeof itemGetIncludes)[number];
 
@@ -40,7 +47,7 @@ const itemGetIncludeInput = z
   .refine(isDistinct, { message: 'include names must be distinct' })
   .optional()
   .describe(
-    'The larger parts to add to the short view: outcome, body, acceptance, notes, evidence, revisions, relations, attempts (all of them, not the latest 3) and session (the session, runner, pool and mode of each attempt).',
+    'The larger parts to add to the short view: outcome, body, acceptance, notes, evidence, revisions, relations, attempts (all of them, not the latest 3), session (the session, runner, pool and mode of each attempt) and record (the structured state and position of the item, and every attempt in full, oldest first).',
   );
 
 const itemListIncludeInput = z
@@ -48,7 +55,9 @@ const itemListIncludeInput = z
   .max(itemListIncludes.length)
   .refine(isDistinct, { message: 'include names must be distinct' })
   .optional()
-  .describe('The larger parts to add to each row: outcome and acceptance.');
+  .describe(
+    'The larger parts to add to each row: outcome, acceptance and record (the structured state and position of the item).',
+  );
 
 // One item as one line of facts, which `item_list` returns for each item.
 const itemRowView = z.object({
@@ -63,12 +72,33 @@ const itemRowView = z.object({
   filedAt: isoTime,
 });
 
+// The stored state of an item, with every time as an ISO string.
+const itemRecordView = itemStructureSchema.extend({
+  closedAt: isoTimeOrNull,
+  keptSession: z
+    .object({
+      atcSession: brandSchemas.atcSessionId,
+      target: z.string(),
+      attempt: brandSchemas.attemptId,
+      keptAt: isoTime,
+      caller: callerIdentitySchema.nullable(),
+    })
+    .nullable(),
+});
+
+const attemptRecordView = attemptSummarySchema.extend({
+  claimedAt: isoTime,
+  startedAt: isoTimeOrNull,
+  endedAt: isoTimeOrNull,
+});
+
 const itemListRowView = itemRowView.extend({
   outcome: z.string().optional(),
   acceptance: z.array(criterionSchema).optional(),
+  record: itemRecordView.optional(),
 });
 
-const itemGetItemView = itemListRowView.extend({
+const itemGetItemView = itemListRowView.omit({ record: true }).extend({
   body: z.string().optional(),
   labels: z.array(z.string()),
   closedAt: isoTimeOrNull,
@@ -157,6 +187,7 @@ const itemGetOutput = z.object({
   relations: z.array(relationView).optional(),
   evidence: z.array(evidenceView).optional(),
   revisions: z.array(revisionView).optional(),
+  record: itemRecordView.extend({ attempts: z.array(attemptRecordView) }).optional(),
   more: z
     .object({
       acceptance: count.optional(),
@@ -173,6 +204,10 @@ const itemListOutput = z.object({
   items: z.array(itemListRowView),
   next: z.string().min(1).max(64).nullable(),
 });
+
+export type ItemGetAnswer = z.infer<typeof itemGetOutput>;
+
+export type ItemListAnswer = z.infer<typeof itemListOutput>;
 
 // The input and output schemas of `item.get` and `item.list`.
 export const itemViews = {

@@ -1,5 +1,6 @@
 import type { ItemListInclude } from '@boxxy/contract';
 import type { ItemListView } from '@boxxy/model';
+import { buildItemRecord } from './build-item-record.ts';
 import { formatInstant } from './format-instant.ts';
 import { formatPosition } from './format-position.ts';
 
@@ -17,5 +18,6 @@ export function buildItemRow(item: ItemListView, include: readonly ItemListInclu
     filedAt: formatInstant(item.filedAt),
     ...(include.includes('outcome') ? { outcome: item.outcome } : {}),
     ...(include.includes('acceptance') ? { acceptance: [...item.acceptance] } : {}),
+    ...(include.includes('record') ? { record: buildItemRecord(item) } : {}),
   };
 }

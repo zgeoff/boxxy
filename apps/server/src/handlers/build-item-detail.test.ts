@@ -22,6 +22,25 @@ test('#buildItemDetail lists the latest 3 attempts, newest first, and counts the
   ]);
 });
 
+test('#buildItemDetail keeps the newest of attempts claimed at one time in the latest 3', () => {
+  const claimedAt = brandSchemas.instant.parse(1000);
+
+  const ids = [
+    '0192f6c0-0000-7000-8000-000000000002',
+    '0192f6c0-0000-7000-8000-000000000003',
+    '0192f6c0-0000-7000-8000-000000000004',
+    '0192f6c0-0000-7000-8000-000000000001',
+  ];
+
+  const attempts = ids.map((id, index) =>
+    buildMockV1AttemptRow({ id: brandSchemas.attemptId.parse(id), number: index + 1, claimedAt }),
+  );
+
+  const detail = buildItemDetail(buildMockItemDetailRows({ attempts }), []);
+
+  expect(detail.attempts.map((attempt) => attempt.number)).toStrictEqual([4, 3, 2]);
+});
+
 test('#buildItemDetail lists every attempt, newest first, for the attempts name', () => {
   const attempts = [1, 2, 3, 4, 5].map((number) =>
     buildMockV1AttemptRow({ number, claimedAt: brandSchemas.instant.parse(number * 1000) }),
@@ -77,6 +96,11 @@ test.each([
     { code: 'unknown_target', problem: null, message: 'no such target' },
     'unknown_target: no such target',
   ],
+  [
+    'a message over several lines',
+    { code: 'unknown_target', problem: null, message: 'no such\r\ntarget\n\nhere' },
+    'unknown_target: no such target here',
+  ],
 ])(
   '#buildItemDetail formats the refusal of an attempt with %s as one line',
   (_title, refusal, line) => {
@@ -94,19 +118,26 @@ test('#buildItemDetail gives a refusal of null for an attempt with none', () => 
   expect(detail.attempts.map((row) => row.refusal)).toStrictEqual([null]);
 });
 
-test.each<[string, DerivedState, boolean]>([
-  ['held', { state: 'held', reason: 'still a draft' }, true],
-  ['waiting', { state: 'waiting', reason: 'pull request open' }, true],
-  ['blocked', { state: 'blocked' }, true],
-  ['idea', { state: 'idea' }, false],
-  ['ready', { state: 'ready' }, false],
-  ['running', { state: 'running' }, false],
-  ['done', { state: 'done' }, false],
-  ['archived', { state: 'archived' }, false],
-])('#buildItemDetail sets the latest note of a %s item: %p', (_title, derived, isShown) => {
+test.each<[string, DerivedState, { at: string; text: string } | null]>([
+  [
+    'held',
+    { state: 'held', reason: 'still a draft' },
+    { at: '1970-01-01T00:00:01.000Z', text: 'Ask first.' },
+  ],
+  [
+    'waiting',
+    { state: 'waiting', reason: 'pull request open' },
+    { at: '1970-01-01T00:00:01.000Z', text: 'Ask first.' },
+  ],
+  ['blocked', { state: 'blocked' }, { at: '1970-01-01T00:00:01.000Z', text: 'Ask first.' }],
+  ['idea', { state: 'idea' }, null],
+  ['ready', { state: 'ready' }, null],
+  ['running', { state: 'running' }, null],
+  ['done', { state: 'done' }, null],
+  ['archived', { state: 'archived' }, null],
+])('#buildItemDetail sets the latest note of a %s item', (_title, derived, expected) => {
   const note = buildMockNoteRow({ text: 'Ask first.', at: brandSchemas.instant.parse(1000) });
   const rows = buildMockItemDetailRows({ item: { derived }, notes: [note] });
-  const expected = isShown ? { at: '1970-01-01T00:00:01.000Z', text: 'Ask first.' } : null;
 
   expect(buildItemDetail(rows, []).item.latestNote).toStrictEqual(expected);
 });
@@ -135,6 +166,7 @@ test('#buildItemDetail picks the note with the highest sequence as the latest', 
 test.each([
   ['200 characters', 'a'.repeat(200), 'a'.repeat(200)],
   ['201 characters', 'a'.repeat(201), `${'a'.repeat(200)}…`],
+  ['an emoji at the cut', `${'a'.repeat(199)}😀b`, `${'a'.repeat(199)}😀…`],
 ])(
   '#buildItemDetail cuts a note of %s to 200 with an ellipsis only when it is cut',
   (_title, text, shown) => {
@@ -271,5 +303,38 @@ test('#buildItemDetail gives each included part its times as ISO strings', () =>
     ['1970-01-01T00:00:03.000Z'],
     [['1970-01-01T00:00:01.000Z', '1970-01-01T00:00:04.000Z']],
     ['1970-01-01T00:00:06.000Z'],
+  ]);
+});
+
+test('#buildItemDetail adds the stored state of the item and every attempt, oldest first, for the record name', () => {
+  const attempts = [1, 2].map((number) =>
+    buildMockV1AttemptRow({
+      number,
+      round: 1,
+      claimedAt: brandSchemas.instant.parse(number * 1000),
+    }),
+  );
+
+  const rows = buildMockItemDetailRows({
+    item: { derived: { state: 'ready' }, labels: ['ui'] },
+    attempts,
+  });
+
+  const short = buildItemDetail(rows, []);
+  const full = buildItemDetail(rows, ['record']);
+
+  expect([
+    'record' in short,
+    full.record?.derived,
+    full.record?.labels,
+    full.record?.attempts.map((attempt) => [attempt.number, attempt.round, attempt.claimedAt]),
+  ]).toStrictEqual([
+    false,
+    { state: 'ready' },
+    ['ui'],
+    [
+      [1, 1, '1970-01-01T00:00:01.000Z'],
+      [2, 1, '1970-01-01T00:00:02.000Z'],
+    ],
   ]);
 });
