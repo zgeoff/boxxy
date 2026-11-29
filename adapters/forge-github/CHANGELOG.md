@@ -2,21 +2,19 @@
 
 ## [0.3.10](https://github.com/zgeoff/boxxy/compare/@boxxy/forge-github@0.3.9...@boxxy/forge-github@0.3.10) (2026-11-29)
 
-
 ### Miscellaneous Chores
 
-* **@boxxy/forge-github:** Synchronize boxxy versions
-
+- **@boxxy/forge-github:** Synchronize boxxy versions
 
 ### Dependencies
 
-* The following workspace dependencies were updated
-  * dependencies
-    * @boxxy/model bumped to 0.3.10
-  * devDependencies
-    * @boxxy/dispatch bumped to 0.3.10
-  * peerDependencies
-    * @boxxy/dispatch bumped to 0.3.10
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/model bumped to 0.3.10
+  - devDependencies
+    - @boxxy/dispatch bumped to 0.3.10
+  - peerDependencies
+    - @boxxy/dispatch bumped to 0.3.10
 
 ## [0.3.9](https://github.com/zgeoff/boxxy/compare/@boxxy/forge-github@0.3.8...@boxxy/forge-github@0.3.9) (2026-11-29)
 

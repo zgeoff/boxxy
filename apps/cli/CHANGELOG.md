@@ -2,25 +2,27 @@
 
 ## [0.3.10](https://github.com/zgeoff/boxxy/compare/@boxxy/cli@0.3.9...@boxxy/cli@0.3.10) (2026-11-29)
 
-
 ### Features
 
-* **dispatch:** record why a session ended, and iso runner times ([#332](https://github.com/zgeoff/boxxy/issues/332)) ([fb2eac1](https://github.com/zgeoff/boxxy/commit/fb2eac18f514b8bf837bef15d06806a24739eacc))
-* **server:** give item_get and item_list a short default view ([#330](https://github.com/zgeoff/boxxy/issues/330)) ([b52bc09](https://github.com/zgeoff/boxxy/commit/b52bc090ba5e75c2890d031a9db946df81250305))
-
+- **dispatch:** record why a session ended, and iso runner times
+  ([#332](https://github.com/zgeoff/boxxy/issues/332))
+  ([fb2eac1](https://github.com/zgeoff/boxxy/commit/fb2eac18f514b8bf837bef15d06806a24739eacc))
+- **server:** give item_get and item_list a short default view
+  ([#330](https://github.com/zgeoff/boxxy/issues/330))
+  ([b52bc09](https://github.com/zgeoff/boxxy/commit/b52bc090ba5e75c2890d031a9db946df81250305))
 
 ### Dependencies
 
-* The following workspace dependencies were updated
-  * dependencies
-    * @boxxy/contract bumped to 0.3.10
-    * @boxxy/model bumped to 0.3.10
-  * devDependencies
-    * @boxxy/auth-oauth bumped to 0.3.10
-    * @boxxy/dispatch bumped to 0.3.10
-    * @boxxy/rules bumped to 0.3.10
-    * @boxxy/server bumped to 0.3.10
-    * @boxxy/store-sqlite bumped to 0.3.10
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/contract bumped to 0.3.10
+    - @boxxy/model bumped to 0.3.10
+  - devDependencies
+    - @boxxy/auth-oauth bumped to 0.3.10
+    - @boxxy/dispatch bumped to 0.3.10
+    - @boxxy/rules bumped to 0.3.10
+    - @boxxy/server bumped to 0.3.10
+    - @boxxy/store-sqlite bumped to 0.3.10
 
 ## [0.3.9](https://github.com/zgeoff/boxxy/compare/@boxxy/cli@0.3.8...@boxxy/cli@0.3.9) (2026-11-29)
 
