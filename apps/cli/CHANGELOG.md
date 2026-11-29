@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.3.9](https://github.com/zgeoff/boxxy/compare/@boxxy/cli@0.3.8...@boxxy/cli@0.3.9) (2026-11-29)
+
+
+### Miscellaneous Chores
+
+* **@boxxy/cli:** Synchronize boxxy versions
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @boxxy/contract bumped to 0.3.9
+    * @boxxy/model bumped to 0.3.9
+  * devDependencies
+    * @boxxy/auth-oauth bumped to 0.3.9
+    * @boxxy/dispatch bumped to 0.3.9
+    * @boxxy/rules bumped to 0.3.9
+    * @boxxy/server bumped to 0.3.9
+    * @boxxy/store-sqlite bumped to 0.3.9
+
 ## [0.3.8](https://github.com/zgeoff/boxxy/compare/@boxxy/cli@0.3.7...@boxxy/cli@0.3.8) (2026-11-28)
 
 ### Features
