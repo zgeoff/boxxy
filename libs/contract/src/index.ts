@@ -9,3 +9,10 @@ export {
 
 export type { BoxxyClient } from './boxxy-client.ts';
 export { contract } from './contract.ts';
+
+export type {
+  ItemGetAnswer,
+  ItemGetInclude,
+  ItemListAnswer,
+  ItemListInclude,
+} from './items/item-views.ts';

@@ -69,7 +69,7 @@ async function setupTest() {
   const heldAttempt = z.object({ phase: z.string() });
 
   const heldRevision = z.object({
-    at: z.number(),
+    at: z.iso.datetime(),
     actor: z.string(),
     changed: z.array(z.string()),
   });
@@ -545,7 +545,13 @@ test('#item show lists each attempt as a summary without its launch prompt or in
   const attempt = await ctx.server.seedStartedAttempt(brandSchemas.phaseName.parse('build'));
   const shown = await ctx.run(['item', 'show', attempt.item]);
 
-  const shape = z.object({ attempts: z.array(attemptSummarySchema) });
+  const summary = attemptSummarySchema.extend({
+    claimedAt: z.iso.datetime(),
+    startedAt: z.iso.datetime().nullable(),
+    endedAt: z.iso.datetime().nullable(),
+  });
+
+  const shape = z.object({ attempts: z.array(summary) });
   const attempts = readJSONOutput(shown, shape).attempts;
 
   expect(
@@ -696,7 +702,7 @@ test('#item show lists the revisions of a held item that #item edit made', async
 
   expect([shown.item.derived.state, shown.revisions]).toStrictEqual([
     'held',
-    [{ at: expect.any(Number), actor: 'boxxy:owner:local', changed: ['labels', 'title'] }],
+    [{ at: '1970-01-01T00:16:40.000Z', actor: 'boxxy:owner:local', changed: ['labels', 'title'] }],
   ]);
 });
 
@@ -952,4 +958,103 @@ test('it exits 2 when item signoff gets both --findings and --findings-file', as
     stdout: '',
     stderr: 'error: give --findings or --findings-file, not both\n',
   });
+});
+
+test('#item show prints the whole item, with the stored state and the attempts oldest first', async () => {
+  const setup = await setupTest();
+
+  const ctx = setup.items;
+
+  const filed = await ctx.fileItem('--label', 'ui', '--body', 'The body.');
+  const first = await ctx.server.seedStartedAttempt(brandSchemas.phaseName.parse('build'));
+  const shown = await ctx.run(['item', 'show', filed.item]);
+
+  const anything = z.unknown();
+  const position = z.strictObject({ kind: z.string(), phase: z.string(), round: z.number() });
+  const attempt = z.strictObject({ id: z.string(), item: z.string(), round: z.number() }).loose();
+
+  const item = z.strictObject({
+    ref: z.string(),
+    id: z.string(),
+    kind: z.string(),
+    repo: z.string(),
+    title: z.string(),
+    outcome: z.string(),
+    body: z.string(),
+    acceptance: anything,
+    filedAt: z.iso.datetime(),
+    derived: z.strictObject({ state: z.string() }),
+    position,
+    fields: anything,
+    labels: z.array(z.string()),
+    foundInAttempt: anything,
+    filedBy: anything,
+    closedAt: anything,
+    closeReason: anything,
+    keptSession: anything,
+  });
+
+  const schema = z.strictObject({
+    item,
+    notes: anything,
+    attempts: z.array(attempt),
+    relations: anything,
+    evidence: anything,
+    pullRequests: anything,
+    revisions: anything,
+  });
+
+  const output = readJSONOutput(shown, schema);
+
+  expect({
+    derived: output.item.derived,
+    position: output.item.position,
+    labels: output.item.labels,
+    attempts: output.attempts.map((listed) => [listed.id, listed.item, listed.round]),
+  }).toStrictEqual({
+    derived: { state: 'running' },
+    position: { kind: 'phase', phase: 'triage', round: 1 },
+    labels: ['ui'],
+    attempts: [[first.id, first.item, 1]],
+  });
+});
+
+test('#item list prints each row with the stored state of its item', async () => {
+  const setup = await setupTest();
+
+  const ctx = setup.items;
+
+  await ctx.fileItem('--label', 'ui');
+
+  const listed = await ctx.run(['item', 'list']);
+
+  const position = z.strictObject({ kind: z.string(), phase: z.string(), round: z.number() });
+
+  const row = z.strictObject({
+    ref: z.string(),
+    id: z.string(),
+    kind: z.string(),
+    repo: z.string(),
+    title: z.string(),
+    outcome: z.string(),
+    acceptance: z.unknown(),
+    filedAt: z.iso.datetime(),
+    derived: z.strictObject({ state: z.string() }),
+    position,
+    fields: z.unknown(),
+    labels: z.array(z.string()),
+    foundInAttempt: z.unknown(),
+    filedBy: z.unknown(),
+    closedAt: z.unknown(),
+    closeReason: z.unknown(),
+    keptSession: z.unknown(),
+  });
+
+  const page = z.strictObject({ items: z.array(row), next: z.null() });
+  const output = readJSONOutput(listed, page);
+  const states = output.items.map((item) => [item.derived, item.position, item.labels]);
+
+  expect(states).toStrictEqual([
+    [{ state: 'ready' }, { kind: 'phase', phase: 'triage', round: 1 }, ['ui']],
+  ]);
 });

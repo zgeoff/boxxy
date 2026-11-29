@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { positionSchema } from '../pipeline/position-schema.ts';
-import type { ItemListView, ItemView, SessionItemListView, SessionItemView } from '../types.ts';
+import type { ItemView, SessionItemListView, SessionItemView } from '../types.ts';
 import { brandSchemas } from './brand-schemas.ts';
 import { itemRowSchema } from './item-row-schema.ts';
 
@@ -34,9 +34,15 @@ const itemViewObjectSchema = itemRowSchema.extend({
 
 export const itemViewSchema: z.ZodType<ItemView> = itemViewObjectSchema;
 
-// A row of `item.list` leaves out the body, which can be long.
-export const itemListViewSchema: z.ZodType<ItemListView> = itemViewObjectSchema.omit({
-  body: true,
+// The fields of an item view that no short view or `include` name carries, apart from the times.
+export const itemStructureSchema = itemViewObjectSchema.pick({
+  derived: true,
+  position: true,
+  fields: true,
+  labels: true,
+  foundInAttempt: true,
+  filedBy: true,
+  closeReason: true,
 });
 
 // A worker session's views leave out the kept session, which names another session.

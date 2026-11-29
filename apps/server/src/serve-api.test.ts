@@ -500,7 +500,7 @@ test('it gives the discriminated union of attempt_current one schema branch per 
   expect(schema.oneOf).toBeArrayOfSize(2);
 });
 
-test('it gives the item view of item_get, a schema typed as a core type, an object schema', async () => {
+test('it gives the item view of item_get as an object schema', async () => {
   const ctx = await setupTest();
 
   const objectSchema = z.object({ properties: z.record(z.string(), z.unknown()) }).loose();
@@ -511,7 +511,7 @@ test('it gives the item view of item_get, a schema typed as a core type, an obje
   const detail = objectSchema.parse(get?.outputSchema);
   const view = objectSchema.parse(detail.properties['item']);
 
-  expect(Object.keys(view.properties)).toIncludeAllMembers(['id', 'title', 'derived', 'position']);
+  expect(Object.keys(view.properties)).toIncludeAllMembers(['id', 'title', 'state', 'position']);
 });
 
 test.each([

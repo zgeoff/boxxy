@@ -1,9 +1,12 @@
+import type { ItemGetInclude } from '@boxxy/contract';
 import { makeAnswerRun } from '../cli/make-answer-run.ts';
 import { UsageError } from '../cli/usage-error.ts';
 import type { Command, CommandArgs } from '../types.ts';
 import { parseCriterionFlag, parseCriterionTags } from './parse-criterion-flag.ts';
 import { readFindings } from './read-findings.ts';
 import { readItemBody } from './read-item-body.ts';
+import { toListedItems } from './to-listed-items.ts';
+import { toShownItem } from './to-shown-item.ts';
 
 const designModes = ['agent', 'attended'] as const;
 const signoffVerdicts = ['approve', 'send-back'] as const;
@@ -18,6 +21,19 @@ const itemStates = [
   'done',
   'archived',
 ] as const;
+
+// The command shows the whole item, so it names every part that the short view leaves out. The
+// `record` part carries every attempt, so `attempts` and `session` are not named.
+const showIncludes: ItemGetInclude[] = [
+  'outcome',
+  'body',
+  'acceptance',
+  'notes',
+  'evidence',
+  'revisions',
+  'relations',
+  'record',
+];
 
 export const itemCommands: readonly Command[] = [
   {
@@ -170,7 +186,14 @@ export const itemCommands: readonly Command[] = [
     summary:
       'Shows one item with its body, position, notes, attempts without their prompts, relations and pull requests.',
     options: {},
-    run: makeAnswerRun((call) => call.client.item.get({ item: call.args.positional(0, 'item') })),
+    run: makeAnswerRun(async (call) => {
+      const answer = await call.client.item.get({
+        item: call.args.positional(0, 'item'),
+        include: showIncludes,
+      });
+
+      return toShownItem(answer);
+    }),
   },
   {
     path: ['attempt', 'get'],
@@ -195,8 +218,8 @@ export const itemCommands: readonly Command[] = [
       limit: { type: 'string' },
       after: { type: 'string' },
     },
-    run: makeAnswerRun((call) =>
-      call.client.item.list({
+    run: makeAnswerRun(async (call) => {
+      const answer = await call.client.item.list({
         state: pickListState(call.args),
         repo: call.args.string('repo'),
         phase: call.args.string('phase'),
@@ -204,8 +227,11 @@ export const itemCommands: readonly Command[] = [
         label: call.args.string('label'),
         limit: call.args.integer('limit'),
         after: call.args.string('after'),
-      }),
-    ),
+        include: ['outcome', 'acceptance', 'record'],
+      });
+
+      return toListedItems(answer);
+    }),
   },
 ];
 

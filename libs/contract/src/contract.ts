@@ -2,17 +2,11 @@ import {
   attemptSummarySchema,
   closeOutAnswerSchema,
   costToLandSchema,
-  evidenceRowSchema,
   itemBodyMaxChars,
-  itemListViewSchema,
-  itemRevisionSchema,
   itemViewSchema,
   limitFillSchema,
   loadRejectionSchema,
-  noteRowSchema,
   positionSchema,
-  pullRequestRowSchema,
-  relationRowSchema,
   stageTimeSchema,
 } from '@boxxy/model';
 import { oc } from '@orpc/contract';
@@ -24,6 +18,7 @@ import { attemptEvidenceOutput } from './evidence/attempt-evidence-output.ts';
 import { buildAttemptEvidenceInput } from './evidence/build-attempt-evidence-input.ts';
 import { itemReadContract } from './item-read-contract.ts';
 import { criterionDraftInput, criterionInput } from './items/criterion-input.ts';
+import { itemViews } from './items/item-views.ts';
 import { itemSignoffContract, signoffContract } from './items/signoff-contract.ts';
 import { noticesContract } from './notices-contract.ts';
 import { outboxStatusSchema } from './outbox-status-schema.ts';
@@ -63,6 +58,7 @@ const itemFiledOutput = z.object({
 
 const leverOutput = z.object({ lever: count });
 const itemInput = z.object({ item: itemId });
+const itemGetInput = z.object({ item: itemId, include: itemViews.getIncludeInput });
 const emptyInput = z.object({});
 
 // No field of a session or hook call names a session: the server takes it from the proven caller.
@@ -82,16 +78,6 @@ const pepysErrors = {
   PEPYS_NOT_CONFIGURED: { message: 'this boxxy server has no pepys address' },
   PEPYS_UNAVAILABLE: { message: 'pepys did not answer', data: pepysUnavailableData },
 };
-
-const itemDetail = z.object({
-  item: itemViewSchema,
-  notes: z.array(noteRowSchema),
-  attempts: z.array(attemptSummarySchema),
-  relations: z.array(relationRowSchema),
-  evidence: z.array(evidenceRowSchema),
-  pullRequests: z.array(pullRequestRowSchema),
-  revisions: z.array(itemRevisionSchema),
-});
 
 // How many facts of one item the outbox has not sent yet.
 const behind = z.object({ facts: count, oldestAt: instantOrNull });
@@ -184,9 +170,8 @@ const itemListInput = z.object({
   label: text50.optional().describe('Only items with this label.'),
   limit: z.number().int().min(1).max(50).default(20),
   after: id.optional().describe('The `next` value of the call before.'),
+  include: itemViews.listIncludeInput,
 });
-
-const itemListOutput = z.object({ items: z.array(itemListViewSchema), next: id.nullable() });
 
 const relationAddInput = z.object({
   source: itemId,
@@ -421,19 +406,19 @@ export const contract = {
 
     get: makeReadTool(
       'item_get',
-      'Returns one item with its position in the pipeline, its labels, notes, attempts, relations, evidence and pull requests.',
+      'Returns a short view of one item: its state, position, labels, the latest 3 attempts, its pull requests and, while it is held, waiting or blocked, its latest note. `more` counts the parts the view leaves out; name the ones you want in `include`, such as `record` for the structured state and every attempt.',
     )
       .errors(notFound)
-      .input(itemInput)
-      .output(itemDetail),
+      .input(itemGetInput)
+      .output(itemViews.getOutput),
 
     // 50 items per call at most, so one answer stays small for a model. `next` is the cursor.
     list: makeReadTool(
       'item_list',
-      'Lists items with their derived state and position, newest first.',
+      'Lists items, newest first, one row each: reference, title, kind, repo, state, position and filing time. Name `outcome`, `acceptance` or `record` in `include` to add them to each row.',
     )
       .input(itemListInput)
-      .output(itemListOutput),
+      .output(itemViews.listOutput),
   },
 
   signoff: signoffContract,

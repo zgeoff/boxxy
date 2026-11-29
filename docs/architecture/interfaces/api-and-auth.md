@@ -50,9 +50,9 @@ POST with no CORS preflight, and DNS rebinding lets a page pass for the listener
 Each procedure is `<group>.<verb>`, and its MCP tool is `<group>_<verb>`. Each procedure sets its
 own tool name, so renaming a router key never renames a tool. An answer the caller acts on in its
 normal flow is one member of the procedure's output union, and each member has its own `kind`; a
-call that names something that doesn't exist throws a typed error. The server accepts the previous
-CLI version, because the CLI ships in the agent image, which can lag a server deploy, so a release
-never removes or renames anything the previous CLI sends or reads.
+call that names something that doesn't exist throws a typed error. The CLI ships in the agent image,
+which can lag a server deploy, so a release never removes or renames anything that the previous
+CLI's session commands send or read.
 
 Each tool lists the four MCP annotations, `readOnlyHint`, `destructiveHint`, `idempotentHint` and
 `openWorldHint`, because a client that finds none treats the tool as a write that deletes and
@@ -71,13 +71,14 @@ needs it:
 - **The owner's agent** files and steers work, so the owner's `/mcp` lists every procedure that
   changes an item, every read, the runner's pause and resume, and the notice procedures. Only the
   owner can file, release or list held items, because a held item is the owner's draft.
-- **`item.get`, `runner.status` and `attempt.current` return each attempt as a summary:** its ID,
-  item, phase, number, round, mode, state, failure, refusal, pool, runner, atc session, claim, start
-  and end times, and outcome name. A summary leaves out the launch prompt, the input, the close-out
-  body, the field values and the caller, which can run to many kilobytes for each attempt.
+- **`runner.status` and `attempt.current` return each attempt as a summary:** its ID, item, phase,
+  number, round, mode, state, failure, refusal, pool, runner, atc session, claim, start and end
+  times, and outcome name. A summary leaves out the launch prompt, the input, the close-out body,
+  the field values and the caller, which can run to many kilobytes for each attempt.
   `attempt.current` still returns the attempt's `input` beside its summary. To read one attempt in
   full, call `attempt.get` with its attempt ID: it returns the launch prompt, input and close-out,
   takes the owner's `read` scope as `item.get` does, and answers `NOT_FOUND` for an unknown ID.
+  `item.get` has its own [short view](#the-short-views-of-item-reads).
 - **The owner's sign-off** has two procedures, both owner-only ([below](#the-owners-sign-off)).
 - **A session** gets five tools on its own endpoint, `/mcp/session`, so its tool list holds nothing
   that changes another item. `attempt.current` gives the session its attempt ID, phase, close-out
@@ -103,6 +104,34 @@ One root middleware runs the access check for every call, on `/rpc` and both MCP
 any handler runs, and handlers never repeat it. It also logs each internal error with the procedure
 and the `item` and `attempt` values of its input, and nothing else from the input, so a close-out
 body or a token never reaches the log.
+
+## The short views of item reads
+
+`item.get` and `item.list` answer with a short view by default, about 300 tokens for an item, so
+that an agent asking how an item is doing does not read its acceptance lists, body, evidence and
+revisions. Both take an optional `include`, an array of distinct names. Each name adds one part in
+full. A repeated or unknown name fails validation. The CLI's `item show` and `item list` name every
+part they need, and print the whole item as it was before the short views.
+
+- **An `item.list` row** holds `ref`, `id`, `title`, `kind`, `repo`, `state`, `reason`, `position`
+  and `filedAt`. `state` and `reason` come from the item's derived state, and `reason` is null when
+  that state has none. `position` is one line: `build, round 1` for a phase, `ended (reviewed)` for
+  an end, and `hold (attempts used up), resumes at build, round 2` for a hold. `item.list` takes
+  only `outcome`, `acceptance` and `record` in `include`, and refuses any other name with
+  `BAD_REQUEST`.
+- **The `item.get` short view** holds the row with `labels`, `closedAt` and `latestNote`, the latest
+  3 attempts newest first, the `url` and `state` of each pull request, and `more`. `latestNote`
+  holds the time and first 200 characters of the newest note, with an ellipsis when cut, while the
+  item is held, waiting or blocked, and is null in any other state. An attempt holds its ID, phase,
+  number, state, failure, outcome and times, and a `refusal` line of the form
+  `<code> (<problem>): <message>`, without the parentheses when the refusal has no problem.
+- **`more` counts every part the view leaves out:** `acceptance`, `notes`, `evidence`, `revisions`,
+  `relations` and `attempts` (the total). A part that `include` adds is absent from `more`.
+- **The names of `item.get`:** `outcome`, `body` and `acceptance` add those fields to `item`.
+  `notes`, `relations` and `revisions` add the lists of that name. `evidence` adds the evidence rows
+  and the whole pull request rows. `attempts` lists every attempt in place of the latest 3, and
+  `session` adds each attempt's `atcSession`, `runner`, `pool` and `mode`.
+- **Every time is an ISO 8601 string in UTC,** in the short view and in each added part.
 
 ## Naming an item
 
