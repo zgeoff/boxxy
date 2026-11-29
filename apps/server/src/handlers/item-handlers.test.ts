@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { closeOutAttempt, settleAttempt } from '@boxxy/dispatch';
 import { buildMockLeverChange } from '@boxxy/dispatch/test-utils/build-mock-lever-change';
 import { seedSignoffWait } from '@boxxy/dispatch/test-utils/seed-signoff-wait';
-import { attemptSummarySchema, brandSchemas } from '@boxxy/model';
+import { brandSchemas } from '@boxxy/model';
 import type { ItemId } from '@boxxy/model';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
@@ -12,7 +12,7 @@ import { createTestServer } from '../test-utils/create-test-server.ts';
 async function setupTest() {
   const server = await createTestServer();
 
-  const itemSchema = z.union([brandSchemas.itemId, z.object({ body: z.string() })]);
+  const itemSchema = z.union([brandSchemas.itemId, z.object({ body: z.string().optional() })]);
   const rowSchema = z.record(z.string(), z.unknown());
 
   const answerSchema = z.object({
@@ -65,7 +65,7 @@ async function setupTest() {
         status: answer.status,
         code: json.code ?? null,
         item: typeof json.item === 'string' ? json.item : null,
-        shownBody: typeof json.item === 'object' ? json.item.body : null,
+        shownBody: typeof json.item === 'object' ? (json.item.body ?? null) : null,
         listedKeys: Object.keys(json.items?.[0] ?? {}),
       };
     },
@@ -357,7 +357,7 @@ test('#get returns the body, and #list leaves it out', async () => {
 
   await ctx.callOwner('item.edit', { item, body: 'The body.' });
 
-  const shown = await ctx.readAnswer('item.get', { item });
+  const shown = await ctx.readAnswer('item.get', { item, include: ['body'] });
   const listed = await ctx.readAnswer('item.list', {});
 
   expect([shown.shownBody, listed.listedKeys.includes('body')]).toStrictEqual(['The body.', false]);
@@ -447,7 +447,7 @@ test('#get returns the tags of an acceptance line', async () => {
   const filed = answerSchema.parse(answer.body).json.item;
   const item = brandSchemas.itemId.parse(filed);
 
-  const shown = await ctx.callOwner('item.get', { item });
+  const shown = await ctx.callOwner('item.get', { item, include: ['acceptance'] });
 
   expect(JSON.stringify(shown.body)).toContain('"tags":["prod"]');
 });
@@ -901,7 +901,20 @@ test('#get lists each attempt as a summary without its launch prompt or input', 
   const rows = await ctx.deps.store.read((tx) => tx.listItemAttempts(first.item));
   const answer = await ctx.callOwner('item.get', { item: first.item });
 
-  const shape = z.object({ json: z.object({ attempts: z.array(attemptSummarySchema) }) });
+  const attemptSchema = z.strictObject({
+    id: z.string(),
+    phase: z.string(),
+    number: z.number(),
+    state: z.string(),
+    failure: z.string().nullable(),
+    refusal: z.string().nullable(),
+    outcome: z.string().nullable(),
+    claimedAt: z.string(),
+    startedAt: z.string().nullable(),
+    endedAt: z.string().nullable(),
+  });
+
+  const shape = z.object({ json: z.object({ attempts: z.array(attemptSchema) }) });
   const shown = shape.parse(answer.body).json.attempts;
 
   expect(JSON.stringify(first.spawnRequest).length).toBeGreaterThan(500);
@@ -917,14 +930,277 @@ test('#get lists each attempt as a summary without its launch prompt or input', 
       attempt.endedAt,
     ]),
   ).toStrictEqual(
-    rows.map((row) => [
-      row.phase,
-      row.number,
-      row.state,
-      row.failure,
-      row.claimedAt,
-      row.startedAt,
-      row.endedAt,
-    ]),
+    rows
+      .toReversed()
+      .map((row) => [
+        row.phase,
+        row.number,
+        row.state,
+        row.failure,
+        new Date(row.claimedAt).toISOString(),
+        row.startedAt === null ? null : new Date(row.startedAt).toISOString(),
+        row.endedAt === null ? null : new Date(row.endedAt).toISOString(),
+      ]),
   );
+});
+
+test('#get returns the short view of an item, with no body, acceptance, notes or relations', async () => {
+  const ctx = await setupTest();
+  const item = await ctx.dispatch.seedItem({});
+  const answer = await ctx.callOwner('item.get', { item });
+
+  expect(answer).toStrictEqual({
+    status: 200,
+    body: {
+      json: {
+        item: {
+          ref: 'i-1',
+          id: item,
+          title: 'Add a dark theme',
+          kind: 'core.issue',
+          repo: 'example/app',
+          state: 'ready',
+          reason: null,
+          position: 'triage, round 1',
+          filedAt: '1970-01-01T00:16:40.000Z',
+          labels: [],
+          closedAt: null,
+          latestNote: null,
+        },
+        attempts: [],
+        pullRequests: [],
+        more: { acceptance: 1, notes: 0, evidence: 0, revisions: 0, relations: 0, attempts: 0 },
+      },
+    },
+  });
+});
+
+test('#get adds the outcome, the body and the acceptance lines to the item', async () => {
+  const ctx = await setupTest();
+  const item = await ctx.dispatch.seedItem({});
+
+  await ctx.callOwner('item.edit', { item, body: 'The body.' });
+
+  const answer = await ctx.callOwner('item.get', {
+    item,
+    include: ['outcome', 'body', 'acceptance'],
+  });
+
+  const line = z.object({ text: z.string() });
+  const fields = z.object({ outcome: z.string(), body: z.string(), acceptance: z.array(line) });
+  const shape = z.object({ json: z.object({ item: fields.loose(), more: z.object({}).loose() }) });
+  const shown = shape.parse(answer.body).json;
+
+  expect([fields.parse(shown.item), Object.keys(shown.more)]).toStrictEqual([
+    {
+      outcome: 'The app follows the system theme.',
+      body: 'The body.',
+      acceptance: [{ text: expect.any(String) }],
+    },
+    ['notes', 'evidence', 'revisions', 'relations', 'attempts'],
+  ]);
+});
+
+test('#get adds the notes, with their times as ISO strings', async () => {
+  const ctx = await setupTest();
+  const item = await ctx.dispatch.seedItem({});
+
+  await ctx.callOwner('item.note', { item, text: 'Ask the owner first.' });
+
+  const answer = await ctx.callOwner('item.get', { item, include: ['notes'] });
+
+  const shape = z.object({ notes: z.array(z.unknown()) });
+  const shown = z.object({ json: shape }).parse(answer.body);
+
+  expect(shown.json.notes).toStrictEqual([
+    {
+      item,
+      seq: 1,
+      text: 'Ask the owner first.',
+      by: 'boxxy:owner:local',
+      at: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u),
+    },
+  ]);
+});
+
+test('#get adds the relations, with their times as ISO strings', async () => {
+  const ctx = await setupTest();
+  const source = await ctx.dispatch.seedItem({});
+  const target = await ctx.dispatch.seedItem({});
+
+  await ctx.callOwner('relation.add', { source, target, type: 'blocks' });
+
+  const answer = await ctx.callOwner('item.get', { item: target, include: ['relations'] });
+
+  const shape = z.object({ relations: z.array(z.unknown()) });
+  const shown = z.object({ json: shape }).parse(answer.body);
+
+  expect(shown.json.relations).toStrictEqual([
+    {
+      source,
+      target,
+      type: 'blocks',
+      addedBy: 'boxxy:owner:local',
+      addedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u),
+      removedAt: null,
+    },
+  ]);
+});
+
+test('#get adds the revisions, with their times as ISO strings', async () => {
+  const ctx = await setupTest();
+  const item = await ctx.dispatch.seedItem({});
+
+  await ctx.callOwner('item.edit', { item, title: 'Follow the OS theme' });
+
+  const answer = await ctx.callOwner('item.get', { item, include: ['revisions'] });
+
+  const shape = z.object({ revisions: z.array(z.unknown()) });
+  const shown = z.object({ json: shape }).parse(answer.body);
+
+  expect(shown.json.revisions).toStrictEqual([
+    {
+      seq: expect.any(Number),
+      at: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u),
+      actor: 'boxxy:owner:local',
+      changed: ['title'],
+    },
+  ]);
+});
+
+test('#get returns the url and state of a pull request, and with evidence the whole row', async () => {
+  const ctx = await setupTest();
+  const build = await ctx.dispatch.seedBuildWithPullRequest(ctx.forge, 7);
+  const short = await ctx.callOwner('item.get', { item: build.item });
+  const full = await ctx.callOwner('item.get', { item: build.item, include: ['evidence'] });
+
+  const pullRequest = z.record(z.string(), z.unknown());
+  const shape = z.object({ json: z.object({ pullRequests: z.array(pullRequest) }) });
+  const shortKeys = shape.parse(short.body).json.pullRequests.map((row) => Object.keys(row));
+  const fullKeys = shape.parse(full.body).json.pullRequests.map((row) => Object.keys(row));
+
+  expect([shortKeys, fullKeys]).toStrictEqual([
+    [['url', 'state']],
+    [
+      [
+        'url',
+        'state',
+        'repo',
+        'number',
+        'attempt',
+        'githubId',
+        'mergedAt',
+        'mergeCommit',
+        'checkedAt',
+      ],
+    ],
+  ]);
+});
+
+test('#get counts the parts that it leaves out in more, and none that it returns', async () => {
+  const ctx = await setupTest();
+  const item = await ctx.dispatch.seedItem({});
+
+  await ctx.callOwner('item.note', { item, text: 'First.' });
+  await ctx.callOwner('item.note', { item, text: 'Second.' });
+
+  const answer = await ctx.callOwner('item.get', { item, include: ['notes'] });
+
+  const shown = z.object({ json: z.object({ more: z.unknown() }) }).parse(answer.body);
+
+  expect(shown.json.more).toStrictEqual({
+    acceptance: 1,
+    evidence: 0,
+    revisions: 0,
+    relations: 0,
+    attempts: 0,
+  });
+});
+
+test('#list returns one short row for each item, with no outcome or acceptance', async () => {
+  const ctx = await setupTest();
+  const item = await ctx.dispatch.seedItem({});
+  const answer = await ctx.callOwner('item.list', {});
+
+  expect(answer).toStrictEqual({
+    status: 200,
+    body: {
+      json: {
+        items: [
+          {
+            ref: 'i-1',
+            id: item,
+            title: 'Add a dark theme',
+            kind: 'core.issue',
+            repo: 'example/app',
+            state: 'ready',
+            reason: null,
+            position: 'triage, round 1',
+            filedAt: '1970-01-01T00:16:40.000Z',
+          },
+        ],
+        next: null,
+      },
+    },
+  });
+});
+
+test('#list gives the reason of a held item', async () => {
+  const ctx = await setupTest();
+
+  await ctx.seed.held();
+
+  const answer = await ctx.callOwner('item.list', {});
+
+  const rows = z.object({ state: z.string(), reason: z.string().nullable() });
+  const shown = z.object({ json: z.object({ items: z.array(rows) }) }).parse(answer.body);
+
+  expect(shown.json.items).toStrictEqual([{ state: 'held', reason: 'still a draft' }]);
+});
+
+test('#list adds the outcome and the acceptance lines to each row', async () => {
+  const ctx = await setupTest();
+
+  await ctx.dispatch.seedItem({});
+
+  const answer = await ctx.callOwner('item.list', { include: ['outcome', 'acceptance'] });
+
+  const rows = z.object({ outcome: z.string(), acceptance: z.array(z.unknown()) });
+  const shown = z.object({ json: z.object({ items: z.array(rows) }) }).parse(answer.body);
+
+  expect(shown.json.items.map((row) => [row.outcome, row.acceptance.length])).toStrictEqual([
+    ['The app follows the system theme.', 1],
+  ]);
+});
+
+test.each(['body', 'notes', 'evidence', 'revisions', 'relations', 'attempts', 'session'])(
+  '#list refuses the include name %s as bad input',
+  async (name) => {
+    const ctx = await setupTest();
+    const answer = await ctx.callOwner('item.list', { include: [name] });
+
+    expect([answer.status, answer.body]).toStrictEqual([
+      400,
+      { json: expect.objectContaining({ code: 'BAD_REQUEST' }) },
+    ]);
+  },
+);
+
+test.each(['item.get', 'item.list'])(
+  'it refuses a repeated include name in %s',
+  async (procedure) => {
+    const ctx = await setupTest();
+    const item = await ctx.dispatch.seedItem({});
+    const answer = await ctx.callOwner(procedure, { item, include: ['outcome', 'outcome'] });
+
+    expect(answer.status).toBe(400);
+  },
+);
+
+test('#get refuses an include name that it does not know', async () => {
+  const ctx = await setupTest();
+  const item = await ctx.dispatch.seedItem({});
+  const answer = await ctx.callOwner('item.get', { item, include: ['prompt'] });
+
+  expect(answer.status).toBe(400);
 });

@@ -70,8 +70,10 @@ The owner's item commands have a few rules the usage lines don't show:
   findings of a send-back from `--findings <text>` or `--findings-file <path>`, where `-` reads
   stdin. Giving both exits 2. `signoff list` prints the items that wait, with the head to pass.
 - **`item show`** prints the item with its body and one revision per edit, each with its time and
-  the fields it set. It prints each attempt as a summary, without its launch prompt or input, and
-  `status` does the same for each live attempt and each stray.
+  the fields it set. It asks for every part that the
+  [short view](./api-and-auth.md#the-short-views-of-item-reads) leaves out, and prints each attempt
+  as a summary, without its launch prompt or input. `status` prints each live attempt and each stray
+  as a summary too. `item list` asks for the outcome and the acceptance lines of each item.
 - **`attempt get <attempt>`** is an owner command. To read one attempt in full, with its launch
   prompt, input and close-out, run it with the attempt ID. It exits 1 with `NOT_FOUND` for an
   unknown ID.

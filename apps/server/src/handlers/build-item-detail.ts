@@ -1,0 +1,146 @@
+import type { ItemGetInclude } from '@boxxy/contract';
+import type { AttemptRow, ItemDetailRows, NoteRow } from '@boxxy/model';
+import { toAttemptSummary } from '@boxxy/model';
+import { buildItemRow } from './build-item-row.ts';
+import { formatInstant } from './format-instant.ts';
+import { formatRefusal } from './format-refusal.ts';
+
+// How many attempts the short view lists.
+const shortAttemptCount = 3;
+
+const noteStates: ReadonlySet<string> = new Set(['held', 'waiting', 'blocked']);
+
+// The short view of one item, with the parts the caller named in `include`. `more` counts the
+// parts that are left out.
+export function buildItemDetail(detail: ItemDetailRows, include: readonly ItemGetInclude[]) {
+  const item = detail.item;
+  const wants = (name: ItemGetInclude) => include.includes(name);
+  const withSession = wants('session');
+  const attemptCount = wants('attempts') ? detail.attempts.length : shortAttemptCount;
+
+  const attempts = detail.attempts
+    .toSorted(
+      (first, second) => second.claimedAt - first.claimedAt || second.id.localeCompare(first.id),
+    )
+    .slice(0, attemptCount)
+    .map((attempt) => buildAttemptView(attempt, withSession));
+
+  const omitted = {
+    acceptance: item.acceptance.length,
+    notes: detail.notes.length,
+    evidence: detail.evidence.length,
+    revisions: detail.revisions.length,
+    relations: detail.relations.length,
+    attempts: detail.attempts.length,
+  };
+
+  return {
+    item: {
+      ...buildItemRow(
+        item,
+        include.filter((name) => name === 'outcome' || name === 'acceptance'),
+      ),
+      ...(wants('body') ? { body: item.body } : {}),
+      labels: [...item.labels],
+      closedAt: item.closedAt === null ? null : formatInstant(item.closedAt),
+      latestNote: noteStates.has(item.derived.state) ? buildLatestNote(detail.notes) : null,
+    },
+    attempts,
+    pullRequests: detail.pullRequests.map((pullRequest) =>
+      wants('evidence')
+        ? {
+            url: pullRequest.url,
+            state: pullRequest.state,
+            repo: pullRequest.repo,
+            number: pullRequest.number,
+            attempt: pullRequest.attempt,
+            githubId: pullRequest.githubId,
+            mergedAt: pullRequest.mergedAt === null ? null : formatInstant(pullRequest.mergedAt),
+            mergeCommit: pullRequest.mergeCommit,
+            checkedAt: formatInstant(pullRequest.checkedAt),
+          }
+        : { url: pullRequest.url, state: pullRequest.state },
+    ),
+    ...(wants('notes')
+      ? {
+          notes: detail.notes.map((note) => ({ ...note, at: formatInstant(note.at) })),
+        }
+      : {}),
+    ...(wants('relations')
+      ? {
+          relations: detail.relations.map((relation) => ({
+            ...relation,
+            addedAt: formatInstant(relation.addedAt),
+            removedAt: relation.removedAt === null ? null : formatInstant(relation.removedAt),
+          })),
+        }
+      : {}),
+    ...(wants('evidence')
+      ? {
+          evidence: detail.evidence.map((row) => ({ ...row, at: formatInstant(row.at) })),
+        }
+      : {}),
+    ...(wants('revisions')
+      ? {
+          revisions: detail.revisions.map((revision) => ({
+            seq: revision.seq,
+            at: formatInstant(revision.at),
+            actor: revision.actor,
+            changed: [...revision.changed],
+          })),
+        }
+      : {}),
+    more: {
+      ...(wants('acceptance') ? {} : { acceptance: omitted.acceptance }),
+      ...(wants('notes') ? {} : { notes: omitted.notes }),
+      ...(wants('evidence') ? {} : { evidence: omitted.evidence }),
+      ...(wants('revisions') ? {} : { revisions: omitted.revisions }),
+      ...(wants('relations') ? {} : { relations: omitted.relations }),
+      ...(wants('attempts') ? {} : { attempts: omitted.attempts }),
+    },
+  };
+}
+
+function buildAttemptView(attempt: AttemptRow, withSession: boolean) {
+  return {
+    id: attempt.id,
+    phase: attempt.phase,
+    number: attempt.number,
+    state: attempt.state,
+    failure: attempt.failure,
+    refusal: attempt.refusal === null ? null : formatRefusal(attempt.refusal),
+    outcome: toAttemptSummary(attempt).outcome,
+    claimedAt: formatInstant(attempt.claimedAt),
+    startedAt: attempt.startedAt === null ? null : formatInstant(attempt.startedAt),
+    endedAt: attempt.endedAt === null ? null : formatInstant(attempt.endedAt),
+    ...(withSession
+      ? {
+          atcSession: attempt.atcSession,
+          runner: attempt.runner,
+          pool: attempt.pool,
+          mode: attempt.mode,
+        }
+      : {}),
+  };
+}
+
+// The most characters of a note that the short view keeps.
+const latestNoteMaxChars = 200;
+
+function buildLatestNote(notes: readonly NoteRow[]) {
+  const latest = notes.reduce<NoteRow | null>(
+    (newest, note) => (newest === null || note.seq > newest.seq ? note : newest),
+    null,
+  );
+
+  if (latest === null) {
+    return null;
+  }
+
+  const text =
+    latest.text.length > latestNoteMaxChars
+      ? `${latest.text.slice(0, latestNoteMaxChars)}…`
+      : latest.text;
+
+  return { at: formatInstant(latest.at), text };
+}
