@@ -1,6 +1,7 @@
 import type { JsonValue } from '@boxxy/content-hash';
 import type { AnyNewFact, OutboxFact } from '../facts/types.ts';
 import type { ItemRevision, ItemWithLevers } from '../items/types.ts';
+import type { WaitNoticeMark } from '../items/wait-notice-mark.ts';
 import type { MergeUnit } from '../merge/types.ts';
 import type { HoldReason } from '../pipeline/types.ts';
 import type { Limit, LimitFill, SeatRelease, SeatTake, Snapshot } from '../planning/types.ts';
@@ -35,7 +36,6 @@ import type {
   NoticeRow,
   NoticeSessionRow,
   PhaseName,
-  PoolName,
   PullRequestRef,
   PullRequestRow,
   RefusalDetail,
@@ -43,7 +43,6 @@ import type {
   RepoName,
   RunnerId,
   RunnerRow,
-  WaitNoticeMark,
   WorkerKindName,
 } from '../types.ts';
 import type { CapacityRefusalRow, CapacityRefusals } from './capacity-refusals.ts';
@@ -334,10 +333,11 @@ export type StartOutcome =
       readonly caller: CallerIdentity | null;
     }
 
-  // `capacity`: the target has no free slot for a session
+  // `capacity`: the target has no free slot for a session; `host-unavailable`: atc cannot reach the
+  // target's host
   | {
       readonly kind: 'refused';
-      readonly cause: 'capacity' | 'other';
+      readonly cause: 'capacity' | 'host-unavailable' | 'other';
       readonly reason: string;
 
       // atc's own answer; absent when boxxy refused before it called atc
@@ -494,14 +494,6 @@ export interface CallerProof {
   prove: (request: Request) => Promise<CallerIdentity | null>;
 }
 
-// The pools that the runner gives no pick in, after the worker refused a session for capacity.
-export interface CapacityBackoff {
-  hold: (pool: PoolName, until: Instant) => void;
-
-  // each pool whose `until` is after `now`
-  listHeld: (now: Instant) => readonly PoolName[];
-}
-
 export interface SessionFault {
   readonly kind: 'fault';
   readonly fault: 'agent-session-owned';
@@ -510,15 +502,15 @@ export interface SessionFault {
   readonly holder: AttemptId;
 }
 
-// A spawn or a wake that the worker refused. A spawn refused for capacity deletes the attempt, and
-// one refused for another cause settles it as `spawn-refused`; a refused wake sleeps the attempt again for capacity, and otherwise leaves it
-// `waking` for the next reading. The runner logs the worker's reason, which no fact carries.
+// A refused spawn deletes the attempt for capacity, or for a host down less than its give-up time,
+// and otherwise settles it as `spawn-refused`. A refused wake sleeps the attempt again for
+// capacity, and otherwise leaves it `waking` for the next reading.
 export interface WorkerRefusal {
   readonly kind: 'fault';
   readonly fault: 'spawn-refused' | 'wake-refused';
   readonly attempt: AttemptId;
   readonly item: ItemId;
-  readonly cause: 'capacity' | 'other';
+  readonly cause: 'capacity' | 'host-unavailable' | 'other';
   readonly reason: string;
 }
 

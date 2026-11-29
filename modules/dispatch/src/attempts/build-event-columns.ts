@@ -4,6 +4,8 @@ import { P, match } from 'ts-pattern';
 import { getActionMember } from './get-action-member.ts';
 import type { AttemptFactType, MoveEvent } from './types.ts';
 
+const noResumeTries = { resumeTriedAt: null, resumeTries: 0 } as const;
+
 // The columns of the attempt row that hold a move's own data.
 export function buildEventColumns(
   event: MoveEvent,
@@ -32,10 +34,21 @@ export function buildEventColumns(
     .with({ kind: 'answered' }, (answered) => ({ actedAnswer: answered.answer }))
     .with({ kind: 'waited' }, (waited) => ({ readAt: now, waitReason: waited.reason }))
     .with({ kind: 'slept' }, () => ({ sleptAt: now }))
-    .with({ kind: 'woken' }, () => ({ wokenAt: now }))
+    .with({ kind: 'woken' }, () => ({ wokenAt: now, ...noResumeTries }))
+    .with({ kind: 'dropped' }, () => ({
+      droppedAt: now,
+      drops: attempt.drops + 1,
+      ...noResumeTries,
+    }))
+    .with({ kind: 'resume-tried' }, () => ({
+      resumeTriedAt: now,
+      resumeTries: attempt.resumeTries + 1,
+    }))
     .with({ kind: 'resumed' }, (resumed) => ({
       atcSession: resumed.atcSession,
       caller: resumed.caller,
+      droppedAt: null,
+      ...noResumeTries,
     }))
     .with({ kind: 'settled' }, (settled) => ({
       failure: settled.failure,

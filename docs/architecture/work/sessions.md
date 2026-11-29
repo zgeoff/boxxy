@@ -52,11 +52,17 @@ and has no attempt state of its own: it belongs to the item, and the attempt tha
 through the same claim and start as any other.
 
 The runner spawns a fresh session instead when the item has no kept session, or when atc refuses the
-wake for a cause other than capacity; the `started` fact records that fallback. Either way, the new
-session's start clears the kept session from the item. Two cases leave it in place:
+wake for a cause other than capacity or an unreachable host; the `started` fact records that
+fallback. Either way, the new session's start clears the kept session from the item. Three cases
+leave it in place:
 
 - **atc refuses the wake for capacity.** The attempt is deleted as a spawn refused for capacity is,
   and the next claim tries the wake again, because a fresh spawn would meet the same lack of room.
+- **atc refuses the wake because the host is unreachable.** The attempt meets the same end as a
+  spawn refused by an unreachable host
+  ([the host's refusals](./attempts.md#a-spawn-refused-by-an-unreachable-host)). While that end
+  deletes the attempt, the next claim tries the wake again, because a fresh spawn would meet the
+  same host.
 - **The wake gets no answer.** The attempt moves to `reconciling`, and a respawn from there wakes
   the kept session again, because a lost reply can leave the woken session running and a fresh spawn
   would run beside it.
@@ -88,16 +94,20 @@ and sends no fact, because the fact catalog has no type for cleanup.
 
 atc refuses a session when the worker target has no room, and the atc worker reports that refusal
 with the cause `capacity`. The same request would meet the same lack of room on the next tick, so
-the runner holds back the pool that the attempt came from for a fixed backoff, during which the
-claim starts no item from that pool and wakes none of its sleeping attempts.
+the runner holds back the pool that the attempt came from, during which the claim starts no item
+from that pool and wakes none of its sleeping attempts.
+[Attempts](./attempts.md#a-spawn-refused-for-capacity) owns the length of the hold, and of the pause
+for a host that atc cannot reach.
 
 - **A spawn refused for capacity deletes the attempt,** so it counts against no `maxAttempts`, and
   the item stays ready. Waking a kept session counts as a spawn here. The runner stores atc's answer
   in a capacity refusal row ([the refusal](./attempts.md#a-spawn-refused-for-capacity)).
 - **A wake of a sleeping attempt refused for capacity fails nothing.** The attempt sleeps again and
   keeps its wake request.
-- **The backoff lives in the runner's memory,** one end time per pool. A restart drops it, and the
-  next refusal sets it again.
+- **A spawn refused because the host is unreachable also pauses the pool,** and
+  [an unreachable host](./attempts.md#a-spawn-refused-by-an-unreachable-host) owns when that refusal
+  deletes the attempt and when it fails it.
+- **The backoff lives in the runner's memory,** one end time per pool.
 - **The claim loop claims no item twice in one tick,** so it never resends a refused wake in the
   same tick. An error in the loop ends the loop, and the rest of the tick still runs.
 
@@ -167,11 +177,13 @@ silent.
 
 atc returns a refused call's code, and sometimes a problem, in `structuredContent`, and the worker
 falls back to the `<code>: ` prefix of the text when that part is missing. A refused start or wake
-carries the cause `capacity` or `other`.
+carries the cause `capacity`, `host-unavailable` or `other`.
 
 - **`capacity`:** `host_unavailable` with the problem `ram_budget_exceeded`. atc's imp provider puts
   impd's error code there in lower case, and impd answers `RAM_BUDGET_EXCEEDED` when no budget is
   left for another imp.
+- **`host-unavailable`:** `host_unavailable` with any other problem or none, such as `econnrefused`
+  while impd restarts. The host may come back.
 - **`other`:** any other atc error code, a malformed result, or a JSON-RPC error that refuses the
   request before it runs (parse error, invalid request, method not found or invalid params), which
   the client codes as `protocol_error`.

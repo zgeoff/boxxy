@@ -186,7 +186,6 @@ export type {
   SessionMode,
   ShipRule,
   ItemShipped,
-  WaitNoticeMark,
   CapacityRefusalId,
   SkipReason,
   SnapshotHash,
@@ -326,7 +325,6 @@ export type {
   Release,
   Attention,
   CallerProof,
-  CapacityBackoff,
   ChangedFile,
   ChangedPathsReading,
   ClaimStore,
@@ -384,6 +382,8 @@ export type {
   WorkerShape,
 } from './ports/types.ts';
 
+export type { WaitNoticeMark } from './items/wait-notice-mark.ts';
+export type { CapacityBackoff, HostRefusalStreak } from './ports/capacity-backoff.ts';
 export type { CapacityRefusalRow, CapacityRefusals } from './ports/capacity-refusals.ts';
 export type { CheckedEvidenceRefusal } from './evidence/types.ts';
 export type { CostToLand, StageTime } from './reports/types.ts';
@@ -434,5 +434,6 @@ export type {
   WaitKind,
   WaitSubject,
   SkipEdge,
+  RecoveryRules,
   SleepRules,
 } from './rules/types.ts';

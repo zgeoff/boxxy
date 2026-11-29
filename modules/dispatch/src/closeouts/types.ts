@@ -86,7 +86,7 @@ export interface SettleAttemptInput {
   // false: settled by the give-up rule while the session still ran
   readonly sessionStopped: boolean;
 
-  // atc's answer, stored with the capacity refusal of an attempt that settles as `no-capacity`
+  // atc's answer, stored with the attempt that settles as `no-capacity` or `spawn-refused`
   readonly refusal?: RefusalDetail | undefined;
 
   // the guard columns of the row the caller decided on, when it read the row before the lock

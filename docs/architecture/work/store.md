@@ -62,16 +62,25 @@ ref. Every other evidence kind stores its bare ref.
 
 ## Capacity refusals
 
-The `capacity_refusals` table holds one row for each spawn that atc refused for capacity: its own
-ID, the ID of the attempt the spawn was for, the item, the phase, the pool, the time, and atc's
-refusal as JSON. The attempt row is gone, so the attempt ID names no stored row. The row is written
-in the change that deletes the attempt ([the refusal](./attempts.md#a-spawn-refused-for-capacity)),
-and nothing else reads the table but `runner.status`. `runner.status` counts the refusals since the
-latest attempt that started a session: a refusal at or after that attempt's start counts, so a
-refusal of the same tick counts too. Migration `0016-capacity-refusals` created it, moved each
-attempt stored with the failure `no-capacity` into it under the attempt's ID, and deleted those
-attempts with their seats, sessions and decisions. Their released leases stay, so a lease generation
-is never reused.
+The `capacity_refusals` table holds one row for each spawn that atc refused for capacity, or because
+the host was unreachable and had not refused for longer than its give-up time
+([the refusals](./attempts.md#a-spawn-refused-by-an-unreachable-host)): its own ID, the ID of the
+attempt the spawn was for, the item, the phase, the pool, the time, and atc's refusal as JSON. The
+attempt row is gone, so the attempt ID names no stored row. The row is written in the change that
+deletes the attempt ([the refusal](./attempts.md#a-spawn-refused-for-capacity)), and nothing else
+reads the table but `runner.status`. `runner.status` counts the refusals since the latest attempt
+that started a session: a refusal at or after that attempt's start counts, so a refusal of the same
+tick counts too. Migration `0016-capacity-refusals` created it, moved each attempt stored with the
+failure `no-capacity` into it under the attempt's ID, and deleted those attempts with their seats,
+sessions and decisions. Their released leases stay, so a lease generation is never reused.
+
+## Resume columns
+
+An attempt row holds the state that the [resume backoff](./attempts.md#resuming-a-dropped-session)
+needs: `dropped_at`, the time of the drop that the attempt is resuming from, which a resume clears;
+`drops`, how many times the session dropped; `resume_tried_at`, the time of the latest try to
+resume; and `resume_tries`, the tries since the drop or the wake. Migration `0017-resume-backoff`
+added them, with no drops and no tries on a stored attempt.
 
 ## Claims
 

@@ -290,25 +290,25 @@ test('#start answers capacity when the host has no RAM budget for another machin
   });
 });
 
-test('#start answers the cause other for a host atc cannot ready for another problem', async () => {
+test('#start answers host-unavailable for a host atc cannot reach', async () => {
   const ctx = setupTest();
   const attempt = buildMockV1AttemptRow().id;
 
   ctx.atc.failNext('atc_session_spawn', {
     kind: 'refusal',
     code: 'host_unavailable',
-    problem: 'impd_outdated',
+    problem: 'econnrefused',
   });
 
   const outcome = await ctx.worker.start(ctx.buildSpawnRequest(attempt, 'box'));
 
   expect(outcome).toStrictEqual({
     kind: 'refused',
-    cause: 'other',
-    reason: 'host_unavailable (impd_outdated): the fake atc refused the call',
+    cause: 'host-unavailable',
+    reason: 'host_unavailable (econnrefused): the fake atc refused the call',
     refusal: {
       code: 'host_unavailable',
-      problem: 'impd_outdated',
+      problem: 'econnrefused',
       message: 'the fake atc refused the call',
     },
   });
@@ -541,7 +541,7 @@ test('#resume answers started without an adopt when the session already runs', a
   ]);
 });
 
-test('#resume answers refused when atc cannot ready the host to wake', async () => {
+test('#resume answers host-unavailable when atc cannot ready the host to wake', async () => {
   const ctx = setupTest();
   const id = buildMockV1AttemptRow().id;
 
@@ -560,7 +560,7 @@ test('#resume answers refused when atc cannot ready the host to wake', async () 
 
   expect(outcome).toStrictEqual({
     kind: 'refused',
-    cause: 'other',
+    cause: 'host-unavailable',
     reason: 'host_unavailable: the fake atc refused the call',
     refusal: { code: 'host_unavailable', problem: null, message: 'the fake atc refused the call' },
   });

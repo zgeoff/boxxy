@@ -343,6 +343,18 @@ export interface AttemptRow {
   readonly sleptAt: Instant | null;
   readonly wakeRequestedAt: Instant | null;
   readonly wokenAt: Instant | null;
+
+  // when the session of a running attempt dropped, with no request of boxxy's; null once it runs
+  // again, and on an attempt that woke from sleep
+  readonly droppedAt: Instant | null;
+
+  // how many times the session of this attempt dropped
+  readonly drops: number;
+
+  // the latest try to resume a `waking` attempt's session, and how many tries since it dropped or
+  // woke; the backoff between tries reads both
+  readonly resumeTriedAt: Instant | null;
+  readonly resumeTries: number;
   readonly outcome: OutcomeName | EngineOutcome | null;
 
   // what the phase code returned, for an attempt settled as `closeout-unsettleable`
@@ -590,16 +602,6 @@ export type ShipRule =
       readonly release: { readonly prerelease?: boolean };
       readonly then?: { readonly repo: RepoName; readonly tag: string };
     };
-
-// The record that the owner got the notice for one stay of an item at a step that waits. One row
-// for each item and stay, so a second notice for the stay is refused.
-export interface WaitNoticeMark {
-  readonly itemId: ItemId;
-
-  // when the item's position became the step: the start of the stay
-  readonly since: Instant;
-  readonly noticedAt: Instant;
-}
 
 // The ship watch's record that an item's merge commit shipped. One row for each item and commit.
 export interface ItemShipped {

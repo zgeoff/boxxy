@@ -54,6 +54,7 @@ const loadRejectionReasonSchema: z.ZodType<LoadRejectionReason> = z.discriminate
   z.object({ kind: z.literal('unknown-criterion-tag'), phase, tag: z.string() }),
   z.object({ kind: z.literal('quiet-below-idle') }),
   z.object({ kind: z.literal('unattended-below-quiet') }),
+  z.object({ kind: z.literal('first-wait-above-max') }),
   z.object({
     kind: z.literal('engine-outcome-listed'),
     phase,

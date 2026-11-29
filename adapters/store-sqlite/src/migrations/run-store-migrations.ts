@@ -15,6 +15,7 @@ import { noticeKeysMigration } from './notice-keys-migration.ts';
 import { noticeSessionMigration } from './notice-session-migration.ts';
 import { refusalMigration } from './refusal-migration.ts';
 import { renameRelationsMigration } from './rename-relations-migration.ts';
+import { resumeBackoffMigration } from './resume-backoff-migration.ts';
 import { runnerPauseMigration } from './runner-pause-migration.ts';
 import { shipWatchMigration } from './ship-watch-migration.ts';
 import { skippedAttemptsMigration } from './skipped-attempts-migration.ts';
@@ -51,6 +52,7 @@ const migrations = {
   '0014-item-ref': itemRefMigration,
   '0015-evidence-head': evidenceHeadMigration,
   '0016-capacity-refusals': capacityRefusalsMigration,
+  '0017-resume-backoff': resumeBackoffMigration,
 };
 
 async function runMigrator(db: Kysely<StoreDatabase>): Promise<void> {

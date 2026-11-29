@@ -318,6 +318,29 @@ export interface SleepRules {
   readonly afterSilentMinutes: Minutes;
 }
 
+// How long boxxy keeps trying to bring work back after a session drops or a host refuses, and how
+// long it holds a pool back after a refusal for capacity.
+export interface RecoveryRules {
+  readonly resume: {
+    // since the drop, or the wake from sleep, with no running session
+    readonly giveUpMinutes: Minutes;
+
+    // the wait before the second try; each later wait doubles
+    readonly firstWaitSeconds: number;
+    readonly maxWaitSeconds: number;
+
+    // how many times one attempt may drop and be resumed
+    readonly maxPerAttempt: number;
+  };
+  readonly hostUnavailable: {
+    // since the pool's host first refused in a row
+    readonly giveUpMinutes: Minutes;
+    readonly firstWaitSeconds: number;
+    readonly maxWaitSeconds: number;
+  };
+  readonly capacity: { readonly holdSeconds: number };
+}
+
 export type ConceptEntry = `${string}@${number}`;
 
 export type PluginRef = string | Readonly<Record<string, JsonValue>>;
@@ -353,6 +376,7 @@ export interface LoadedRules {
   readonly propagation: readonly PropagationLine[];
   readonly recipes: ReadonlyMap<RecipeName, RecipeMaterial>;
   readonly sleep: SleepRules;
+  readonly recovery: RecoveryRules;
 
   // the tags an acceptance line may carry
   readonly criterionTags: readonly string[];
@@ -470,6 +494,9 @@ export type LoadRejectionReason =
   | { readonly kind: 'unknown-criterion-tag'; readonly phase: PhaseName; readonly tag: string }
   | { readonly kind: 'quiet-below-idle' }
   | { readonly kind: 'unattended-below-quiet' }
+
+  // a `recovery` block whose `firstWaitSeconds` is larger than its `maxWaitSeconds`
+  | { readonly kind: 'first-wait-above-max' }
   | {
       readonly kind: 'engine-outcome-listed';
       readonly phase: PhaseName;

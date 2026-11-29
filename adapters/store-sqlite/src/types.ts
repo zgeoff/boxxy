@@ -71,6 +71,10 @@ export interface StoreDatabase {
     slept_at: number | null;
     wake_requested_at: number | null;
     woken_at: number | null;
+    dropped_at: number | null;
+    drops: number;
+    resume_tried_at: number | null;
+    resume_tries: number;
     outcome: string | null;
     returned_outcome: string | null;
     strayed_at: number | null;

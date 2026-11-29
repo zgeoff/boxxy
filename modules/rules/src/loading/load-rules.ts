@@ -140,6 +140,7 @@ function buildLoadResult(
     ...collectScopeRejections(file, input.spawn ?? noSpawn),
     ...collectFilterRejections(file, registry),
     ...collectSleepRejections(file),
+    ...collectRecoveryRejections(file),
     ...prompts.rejections,
   ];
 
@@ -200,6 +201,7 @@ function buildLoadResult(
         ]),
       ),
       sleep: file.sleep,
+      recovery: file.recovery,
       criterionTags: file.criterionTags,
       skills: file.skills ?? null,
       merge: file.merge ?? null,
@@ -368,6 +370,27 @@ function collectSleepRejections(file: ParsedRulesFile): LoadRejection[] {
       : []),
     ...(sleep.afterUnattendedMinutes < sleep.afterQuietMinutes
       ? [buildRejection(['sleep', 'afterUnattendedMinutes'], { kind: 'unattended-below-quiet' })]
+      : []),
+  ];
+}
+
+function collectRecoveryRejections(file: ParsedRulesFile): LoadRejection[] {
+  const recovery = file.recovery;
+
+  return [
+    ...(recovery.resume.firstWaitSeconds > recovery.resume.maxWaitSeconds
+      ? [
+          buildRejection(['recovery', 'resume', 'firstWaitSeconds'], {
+            kind: 'first-wait-above-max',
+          }),
+        ]
+      : []),
+    ...(recovery.hostUnavailable.firstWaitSeconds > recovery.hostUnavailable.maxWaitSeconds
+      ? [
+          buildRejection(['recovery', 'hostUnavailable', 'firstWaitSeconds'], {
+            kind: 'first-wait-above-max',
+          }),
+        ]
       : []),
   ];
 }

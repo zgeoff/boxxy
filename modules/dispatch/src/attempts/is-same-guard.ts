@@ -13,6 +13,9 @@ const attemptGuardColumns = [
   'sessionStoppedAt',
   'sessionForgottenAt',
   'readAt',
+  'droppedAt',
+  'resumeTriedAt',
+  'resumeTries',
   'actedAt',
 ] as const satisfies readonly (keyof AttemptRow)[];
 

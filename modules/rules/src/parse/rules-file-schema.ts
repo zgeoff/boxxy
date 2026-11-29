@@ -145,6 +145,36 @@ const propagationLineSchema = z.strictObject({
 
 const minutesSchema = z.int().positive();
 
+// The longest wait or give-up time of the recovery block: a week, so that a time derived from it
+// stays a valid instant.
+const recoverySecondsSchema = z.int().positive().max(604_800);
+const recoveryMinutesSchema = z.int().positive().max(10_080);
+
+const recoverySchema = z
+  .strictObject({
+    resume: z
+      .strictObject({
+        giveUpMinutes: recoveryMinutesSchema.default(10),
+        firstWaitSeconds: recoverySecondsSchema.default(5),
+        maxWaitSeconds: recoverySecondsSchema.default(60),
+        maxPerAttempt: z.int().positive().default(3),
+      })
+      .prefault({}),
+    hostUnavailable: z
+      .strictObject({
+        giveUpMinutes: recoveryMinutesSchema.default(10),
+        firstWaitSeconds: recoverySecondsSchema.default(5),
+        maxWaitSeconds: recoverySecondsSchema.default(60),
+      })
+      .prefault({}),
+    capacity: z
+      .strictObject({
+        holdSeconds: recoverySecondsSchema.default(60),
+      })
+      .prefault({}),
+  })
+  .prefault({});
+
 export const rulesFileSchema = z
   .strictObject({
     version: z.literal(1),
@@ -167,6 +197,7 @@ export const rulesFileSchema = z
       afterUnattendedMinutes: minutesSchema,
       afterSilentMinutes: minutesSchema.default(45),
     }),
+    recovery: recoverySchema,
   })
   .superRefine((file, ctx) => {
     for (const issue of [
