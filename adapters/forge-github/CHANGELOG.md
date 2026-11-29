@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.3.9](https://github.com/zgeoff/boxxy/compare/@boxxy/forge-github@0.3.8...@boxxy/forge-github@0.3.9) (2026-11-29)
+
+### Miscellaneous Chores
+
+- **@boxxy/forge-github:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/model bumped to 0.3.9
+  - devDependencies
+    - @boxxy/dispatch bumped to 0.3.9
+  - peerDependencies
+    - @boxxy/dispatch bumped to 0.3.9
+
 ## [0.3.8](https://github.com/zgeoff/boxxy/compare/@boxxy/forge-github@0.3.7...@boxxy/forge-github@0.3.8) (2026-11-28)
 
 ### Miscellaneous Chores

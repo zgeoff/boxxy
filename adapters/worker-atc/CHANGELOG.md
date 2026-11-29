@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.3.9](https://github.com/zgeoff/boxxy/compare/@boxxy/worker-atc@0.3.8...@boxxy/worker-atc@0.3.9) (2026-11-29)
+
+### Bug Fixes
+
+- **worker-atc:** read the session states of atc 9
+  ([#327](https://github.com/zgeoff/boxxy/issues/327))
+  ([dda2a67](https://github.com/zgeoff/boxxy/commit/dda2a67fcf1aafb1bc4500c53693c23fb7a47332))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/model bumped to 0.3.9
+  - devDependencies
+    - @boxxy/dispatch bumped to 0.3.9
+
 ## [0.3.8](https://github.com/zgeoff/boxxy/compare/@boxxy/worker-atc@0.3.7...@boxxy/worker-atc@0.3.8) (2026-11-28)
 
 ### Miscellaneous Chores
