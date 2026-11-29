@@ -1,5 +1,33 @@
 # Changelog
 
+## [0.3.10](https://github.com/zgeoff/boxxy/compare/@boxxy/dispatch@0.3.9...@boxxy/dispatch@0.3.10) (2026-11-29)
+
+### Features
+
+- **dispatch:** record why a session ended, and iso runner times
+  ([#332](https://github.com/zgeoff/boxxy/issues/332))
+  ([fb2eac1](https://github.com/zgeoff/boxxy/commit/fb2eac18f514b8bf837bef15d06806a24739eacc))
+
+### Bug Fixes
+
+- **dispatch:** resume dropped sessions and back off an unreachable host
+  ([#329](https://github.com/zgeoff/boxxy/issues/329))
+  ([35b727f](https://github.com/zgeoff/boxxy/commit/35b727ff7492bf62419fe2411d1c53d1756d2913))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/closeout bumped to 0.3.10
+    - @boxxy/content-hash bumped to 0.3.10
+    - @boxxy/model bumped to 0.3.10
+    - @boxxy/planning bumped to 0.3.10
+    - @boxxy/prompt-template bumped to 0.3.10
+  - devDependencies
+    - @boxxy/rules bumped to 0.3.10
+  - peerDependencies
+    - @boxxy/rules bumped to 0.3.10
+
 ## [0.3.9](https://github.com/zgeoff/boxxy/compare/@boxxy/dispatch@0.3.8...@boxxy/dispatch@0.3.9) (2026-11-29)
 
 ### Miscellaneous Chores

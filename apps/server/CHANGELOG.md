@@ -1,5 +1,43 @@
 # Changelog
 
+## [0.3.10](https://github.com/zgeoff/boxxy/compare/@boxxy/server@0.3.9...@boxxy/server@0.3.10) (2026-11-29)
+
+### Features
+
+- **dispatch:** record why a session ended, and iso runner times
+  ([#332](https://github.com/zgeoff/boxxy/issues/332))
+  ([fb2eac1](https://github.com/zgeoff/boxxy/commit/fb2eac18f514b8bf837bef15d06806a24739eacc))
+- **server:** give item_get and item_list a short default view
+  ([#330](https://github.com/zgeoff/boxxy/issues/330))
+  ([b52bc09](https://github.com/zgeoff/boxxy/commit/b52bc090ba5e75c2890d031a9db946df81250305))
+
+### Bug Fixes
+
+- **dispatch:** resume dropped sessions and back off an unreachable host
+  ([#329](https://github.com/zgeoff/boxxy/issues/329))
+  ([35b727f](https://github.com/zgeoff/boxxy/commit/35b727ff7492bf62419fe2411d1c53d1756d2913))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/auth-oauth bumped to 0.3.10
+    - @boxxy/caller-proof-imp bumped to 0.3.10
+    - @boxxy/closeout bumped to 0.3.10
+    - @boxxy/content-hash bumped to 0.3.10
+    - @boxxy/contract bumped to 0.3.10
+    - @boxxy/dispatch bumped to 0.3.10
+    - @boxxy/forge-github bumped to 0.3.10
+    - @boxxy/model bumped to 0.3.10
+    - @boxxy/notifier-atc bumped to 0.3.10
+    - @boxxy/pepys bumped to 0.3.10
+    - @boxxy/planning bumped to 0.3.10
+    - @boxxy/review-noslop bumped to 0.3.10
+    - @boxxy/rules bumped to 0.3.10
+    - @boxxy/store-sqlite bumped to 0.3.10
+    - @boxxy/verifier-wringer bumped to 0.3.10
+    - @boxxy/worker-atc bumped to 0.3.10
+
 ## [0.3.9](https://github.com/zgeoff/boxxy/compare/@boxxy/server@0.3.8...@boxxy/server@0.3.9) (2026-11-29)
 
 ### Miscellaneous Chores

@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.3.10](https://github.com/zgeoff/boxxy/compare/@boxxy/pepys@0.3.9...@boxxy/pepys@0.3.10) (2026-11-29)
+
+### Features
+
+- **dispatch:** record why a session ended, and iso runner times
+  ([#332](https://github.com/zgeoff/boxxy/issues/332))
+  ([fb2eac1](https://github.com/zgeoff/boxxy/commit/fb2eac18f514b8bf837bef15d06806a24739eacc))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/model bumped to 0.3.10
+
 ## [0.3.9](https://github.com/zgeoff/boxxy/compare/@boxxy/pepys@0.3.8...@boxxy/pepys@0.3.9) (2026-11-29)
 
 ### Miscellaneous Chores
