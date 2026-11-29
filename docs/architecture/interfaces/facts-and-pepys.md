@@ -117,8 +117,9 @@ stream `facts.boxxy.runner`. These rules hold for both streams:
 - **Some outcomes show only on the `settled` fact.** A settle for `stalled`, `skill-missing` or a
   refused spawn writes no other fact. The fact of a refused spawn carries atc's code, cause and
   message in its `refusal` field; a fact written before the field reads as no refusal. Every
-  `settled` fact carries the attempt's `exitDetail`, atc's last text on why the session ended; a
-  fact written before the field reads as null.
+  `settled` fact carries the attempt's `exitDetail`, atc's last text on why the session ended. The
+  model reads a fact written before the field as null, and the pepys boundary reads it as a missing
+  field, which its `exitDetail?: string | null` type allows.
   - A spawn refused for capacity settles as `no-capacity`. So does a spawn refused by an unreachable
     host, until the host has refused for longer than its give-up time. The change that writes the
     fact deletes the attempt, so pepys holds the only full record of the attempt. The store keeps

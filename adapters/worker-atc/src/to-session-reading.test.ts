@@ -138,5 +138,10 @@ test.each([
     session: { state: 'exited', lifecycle: { harness: 'exited', desired: 'stop' }, lastMsg },
   });
 
-  expect(toSessionReading(read)).toMatchObject({ kind: 'ended', exitDetail: expected });
+  expect(toSessionReading(read)).toStrictEqual({
+    kind: 'ended',
+    atcSession: brandSchemas.atcSessionId.parse('s1-mock'),
+    agentSession: brandSchemas.agentSessionId.parse('agent-mock'),
+    exitDetail: expected,
+  });
 });

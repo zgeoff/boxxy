@@ -520,9 +520,9 @@ test('it reads a settled fact stored before the exit detail existed as one with 
     matched: [],
     frictionDropped: 0,
     skippedEffects: [],
-  };
+  } as const;
 
-  expect(workFactSchemas['boxxy.attempt.settled'].safeParse(stored).data).toMatchObject({
-    exitDetail: null,
-  });
+  const parsed: unknown = workFactSchemas['boxxy.attempt.settled'].safeParse(stored).data;
+
+  expect(parsed).toStrictEqual({ ...stored, exitDetail: null });
 });
