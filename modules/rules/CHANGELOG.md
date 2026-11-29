@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.3.10](https://github.com/zgeoff/boxxy/compare/@boxxy/rules@0.3.9...@boxxy/rules@0.3.10) (2026-11-29)
+
+
+### Bug Fixes
+
+* **dispatch:** resume dropped sessions and back off an unreachable host ([#329](https://github.com/zgeoff/boxxy/issues/329)) ([35b727f](https://github.com/zgeoff/boxxy/commit/35b727ff7492bf62419fe2411d1c53d1756d2913))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @boxxy/content-hash bumped to 0.3.10
+    * @boxxy/model bumped to 0.3.10
+    * @boxxy/prompt-template bumped to 0.3.10
+
 ## [0.3.9](https://github.com/zgeoff/boxxy/compare/@boxxy/rules@0.3.8...@boxxy/rules@0.3.9) (2026-11-29)
 
 ### Miscellaneous Chores
