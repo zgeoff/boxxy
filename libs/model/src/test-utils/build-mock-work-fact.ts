@@ -128,6 +128,7 @@ const defaultPayloads: { readonly [Type in MockedFactType]: () => WorkFacts[Type
     outcome: 'built',
     returnedOutcome: null,
     refusal: null,
+    exitDetail: null,
     closing: 'closed-out',
     asleep: false,
     sessionStopped: true,

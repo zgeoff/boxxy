@@ -10,6 +10,7 @@ import type { StoreDatabase } from '../types.ts';
 import { capacityRefusalsMigration } from './capacity-refusals-migration.ts';
 import { createTablesMigration } from './create-tables-migration.ts';
 import { evidenceHeadMigration } from './evidence-head-migration.ts';
+import { exitDetailMigration } from './exit-detail-migration.ts';
 import { itemBodyMigration } from './item-body-migration.ts';
 import { itemRefMigration } from './item-ref-migration.ts';
 import { jobAttemptsMigration } from './job-attempts-migration.ts';
@@ -60,6 +61,7 @@ async function setupTest() {
     migrateEvidenceHead: () => evidenceHeadMigration.up(db),
     migrateCapacityRefusals: () => capacityRefusalsMigration.up(db),
     migrateResumeBackoff: () => resumeBackoffMigration.up(db),
+    migrateExitDetail: () => exitDetailMigration.up(db),
     writeRaw: (statement: string, ...values: (number | string)[]) => {
       sqlite.query(statement).run(...values);
     },
@@ -695,4 +697,27 @@ test('it gives an attempt stored before boxxy resumed dropped sessions no drops 
   expect(
     ctx.readRaw('SELECT dropped_at, drops, resume_tried_at, resume_tries FROM attempts'),
   ).toStrictEqual([{ dropped_at: null, drops: 0, resume_tried_at: null, resume_tries: 0 }]);
+});
+
+test('it gives an attempt stored before boxxy kept the exit text no exit detail', async () => {
+  const ctx = await setupTest();
+
+  await ctx.createTables();
+  await ctx.renameRelations();
+  await ctx.migrateV1Tables();
+  await ctx.migrateNoticeKeys();
+  await ctx.migrateItemBody();
+  await ctx.migrateJobAttempts();
+  await ctx.migrateRefusal();
+  await ctx.migrateSkippedAttempts();
+  await ctx.migrateResumeBackoff();
+
+  ctx.writeRaw(
+    "INSERT INTO attempts (id, item, phase, number, runner, recipe_hash, rules_version, pool, lease_gen, spawn_request, spawn_request_hash, state, claimed_at, fields, mode, round, hold_gen) VALUES ('attempt-a', 'item-a', 'build', 1, 'runner-1', 'hash-a', 'rules-a', 'build', 1, '{}', 'hash-b', 'running', ?, '{}', 'agent', 1, 1)",
+    1000,
+  );
+
+  await ctx.migrateExitDetail();
+
+  expect(ctx.readRaw('SELECT exit_detail FROM attempts')).toStrictEqual([{ exit_detail: null }]);
 });

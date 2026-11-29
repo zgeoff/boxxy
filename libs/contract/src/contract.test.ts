@@ -254,10 +254,29 @@ test('it gives the CLI strings the flags that the inputs have', () => {
   ]);
 });
 
-test('it gives runner.status an outbox output that equals the model status type', () => {
+test('it gives runner.status an outbox output that is the model status with ISO times', () => {
   type WireOutbox = InferContractRouterOutputs<typeof contract>['runner']['status']['outbox'];
 
-  expectTypeOf<WireOutbox>().toEqualTypeOf<OutboxStatus>();
+  type LastError = NonNullable<OutboxStatus['lastError']>;
+
+  interface ModelWithISOTimes {
+    sink: OutboxStatus['sink'];
+    state: OutboxStatus['state'];
+    unsent: number;
+    parked: number;
+    lag: number | null;
+    failingSince: string | null;
+    nextTryAt: string | null;
+    lastError: {
+      kind: LastError['kind'];
+      status: number | null;
+      message: string;
+      at: string;
+    } | null;
+    lastStoredAt: string | null;
+  }
+
+  expectTypeOf<WireOutbox>().toEqualTypeOf<ModelWithISOTimes>();
 });
 
 test.each([

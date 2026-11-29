@@ -614,6 +614,25 @@ test('#get returns the attempt in full, with its launch prompt and input', async
   );
 });
 
+test('#get shows the exit detail of an attempt whose session ended', async () => {
+  const ctx = await setupTest();
+  const attempt = await ctx.seedStartedAttempt(brandSchemas.phaseName.parse('build'));
+
+  ctx.dispatch.worker.setSession(attempt.id, { state: 'ended', exitDetail: 'imp is stopped' });
+
+  await ctx.tick();
+
+  const response = await ctx.owner(
+    buildRPCRequest({ procedure: 'attempt.get', input: { attempt: attempt.id } }),
+  );
+
+  const body: unknown = await response.json();
+
+  const answer = z.object({ json: z.object({ exitDetail: z.string().nullable() }) }).parse(body);
+
+  expect(answer.json.exitDetail).toBe('imp is stopped');
+});
+
 test.each([['0192f0c5-1a2b-7c3d-8e4f-5a6b7c8d9e0f'], ['no-such-attempt']])(
   '#get answers NOT_FOUND for the unknown attempt %s',
   async (unknown) => {

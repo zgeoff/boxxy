@@ -41,6 +41,7 @@ test('it builds a settle under the live generations that releases the lease and 
           outcome: 'built',
           returnedOutcome: null,
           refusal: null,
+          exitDetail: null,
           closing: null,
           asleep: false,
           sessionStopped: true,

@@ -48,7 +48,13 @@ test('#status lists each live attempt as a summary without its launch prompt or 
   const attempt = await ctx.server.seedStartedAttempt(brandSchemas.phaseName.parse('build'));
   const result = await ctx.run(['status']);
 
-  const shape = z.object({ attempts: z.array(z.object({ attempt: attemptSummarySchema })) });
+  const record = attemptSummarySchema.extend({
+    claimedAt: z.iso.datetime(),
+    startedAt: z.iso.datetime().nullable(),
+    endedAt: z.iso.datetime().nullable(),
+  });
+
+  const shape = z.object({ attempts: z.array(z.object({ attempt: record })) });
   const live = readJSONOutput(result, shape).attempts;
 
   expect(live.map((entry) => [entry.attempt.id, entry.attempt.phase])).toStrictEqual([

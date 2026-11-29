@@ -85,6 +85,7 @@ export const attemptRowSchema: z.ZodType<AttemptRow> = z.object({
     .nullable(),
   returnedOutcome: z.string().nullable(),
   refusal: refusalDetailSchema.nullable(),
+  exitDetail: z.string().nullable(),
   strayedAt: instantOrNullSchema,
   sessionStoppedAt: instantOrNullSchema,
   sessionForgottenAt: instantOrNullSchema,

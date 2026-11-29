@@ -392,9 +392,15 @@ test('#status lists a live attempt and a stray as summaries without their launch
 
   await ctx.tick();
 
+  const record = attemptSummarySchema.extend({
+    claimedAt: z.iso.datetime(),
+    startedAt: z.iso.datetime().nullable(),
+    endedAt: z.iso.datetime().nullable(),
+  });
+
   const shape = z.object({
-    attempts: z.array(z.object({ attempt: attemptSummarySchema })),
-    strays: z.array(attemptSummarySchema),
+    attempts: z.array(z.object({ attempt: record })),
+    strays: z.array(record),
   });
 
   const answer = await ctx.call('runner.status', {});
@@ -410,4 +416,50 @@ test('#status lists a live attempt and a stray as summaries without their launch
     status.strays.map((entry) => [entry.id, entry.state, entry.failure]),
     [launchRequest.length > 200, JSON.stringify(answer).includes(launchRequest)],
   ]).toStrictEqual([[[live.id, live.state]], [[stray.id, 'succeeded', null]], [true, false]]);
+});
+
+test('#status shows every time as an ISO string', async () => {
+  const ctx = await setupTest();
+  const item = await ctx.dispatch.seedItem({});
+  const attempt = await ctx.seedStartedAttempt(brandSchemas.phaseName.parse('build'));
+
+  await ctx.call('runner.pause', { reason: 'the rules change is in review' });
+  await ctx.insertNotice(item);
+
+  ctx.notifier.failNext({ kind: 'refused', reason: 'session_dead' });
+
+  await ctx.tick();
+
+  const answer = await ctx.call('runner.status', {});
+
+  const time = z.iso.datetime();
+
+  const live = z.object({
+    id: z.string(),
+    claimedAt: time,
+    startedAt: time,
+    endedAt: z.null(),
+  });
+
+  const lastError = z.object({ at: time }).nullable();
+
+  const outbox = z.object({
+    failingSince: time.nullable(),
+    nextTryAt: time.nullable(),
+    lastStoredAt: time.nullable(),
+    lastError,
+  });
+
+  const runnerAttempt = z.object({ attempt: live, waitingSince: time.nullable() });
+
+  const shape = z.object({
+    pause: z.object({ since: time }),
+    attempts: z.array(runnerAttempt),
+    notices: z.object({ oldestUnsentAt: time }),
+    outbox,
+  });
+
+  const status = shape.parse(answer);
+
+  expect(status.attempts.map((entry) => entry.attempt.id)).toStrictEqual([attempt.id]);
 });

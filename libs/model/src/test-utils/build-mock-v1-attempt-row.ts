@@ -53,6 +53,7 @@ export function buildMockV1AttemptRow(overrides: Partial<AttemptRow> = {}): Atte
     outcome: null,
     returnedOutcome: null,
     refusal: null,
+    exitDetail: null,
     strayedAt: null,
     sessionStoppedAt: null,
     sessionForgottenAt: null,

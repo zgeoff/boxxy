@@ -40,7 +40,11 @@ export type FakeSession =
       readonly asked?: boolean;
       readonly agentSession?: AgentSessionId | null;
     }
-  | { readonly state: 'ended'; readonly agentSession?: AgentSessionId | null }
+  | {
+      readonly state: 'ended';
+      readonly agentSession?: AgentSessionId | null;
+      readonly exitDetail?: string | null;
+    }
   | { readonly state: 'absent' };
 
 export interface FakeWorkerCall {
@@ -68,6 +72,7 @@ interface Session {
   agentSession: AgentSessionId | null;
   usageLimitResetsAt: Instant | null;
   asked: boolean;
+  exitDetail: string | null;
 }
 
 // A worker host in memory. A started session runs and works, a stop suspends it as an imp
@@ -114,6 +119,7 @@ export function createFakeWorker(input: FakeWorkerInput): FakeWorker {
       agentSession: brandSchemas.agentSessionId.parse(`agent-${count}`),
       usageLimitResetsAt: null,
       asked: false,
+      exitDetail: null,
     };
 
     sessions.set(session.id, session);
@@ -304,6 +310,7 @@ function toReading(session: Session | null): SessionReading {
       kind: 'ended',
       atcSession: session.id,
       agentSession: session.agentSession,
+      exitDetail: session.exitDetail,
     }))
     .exhaustive();
 }

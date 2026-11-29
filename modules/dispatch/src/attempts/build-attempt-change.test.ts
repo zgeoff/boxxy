@@ -3,6 +3,7 @@ import { contentHash } from '@boxxy/content-hash';
 import type { AttemptRow, AttemptState } from '@boxxy/model';
 import { brandSchemas } from '@boxxy/model';
 import { buildMockV1AttemptRow } from '@boxxy/model/test-utils/build-mock-v1-attempt-row';
+import invariant from 'tiny-invariant';
 import { buildMockNewId } from '../test-utils/build-mock-new-id.ts';
 import { buildAttemptChange } from './build-attempt-change.ts';
 import type { MoveEvent } from './types.ts';
@@ -488,6 +489,16 @@ test.each<MoveCase>([
     ],
     ['boxxy.attempt.settled'],
   ],
+  ...(['starting', 'reconciling', 'running', 'sleeping', 'waking', 'closing'] as const).map(
+    (from): MoveCase => [
+      `exit-seen from ${from} that replaces an earlier exit detail`,
+      from,
+      { exitDetail: 'killed' },
+      { kind: 'exit-seen', exitDetail: 'imp is stopped' },
+      [{ op: 'update', table: 'attempts', set: { state: from, exitDetail: 'imp is stopped' } }],
+      [],
+    ],
+  ),
   ...(['succeeded', 'failed'] as const).map((from): MoveCase => [
     `stray-stopped from ${from} with a stray session`,
     from,
@@ -789,6 +800,7 @@ test('#buildAttemptChange claims a new attempt with its lease, seats and decisio
     outcome: null,
     returnedOutcome: null,
     refusal: null,
+    exitDetail: null,
     strayedAt: null,
     sessionStoppedAt: null,
     sessionForgottenAt: null,
@@ -956,6 +968,7 @@ test('#buildAttemptChange settles a stray attempt under its live lease and marks
             outcome: 'built',
             returnedOutcome: null,
             refusal: null,
+            exitDetail: null,
             closing: 'closed-out',
             asleep: false,
             sessionStopped: false,
@@ -1140,4 +1153,40 @@ test.each<
       change: expect.objectContaining({ writes: expect.arrayContaining([secondWrite]) }),
     },
   ]);
+});
+
+test('it keeps the exit detail of an attempt that settles, and puts it on the settled fact', () => {
+  const ctx = setupTest();
+  const attempt = buildMockV1AttemptRow({ state: 'running', exitDetail: 'killed' });
+
+  const built = buildAttemptChange({
+    ...ctx,
+    attempt,
+    event: {
+      kind: 'settled',
+      state: 'failed',
+      failure: 'session-lost',
+      outcome: 'lost',
+      returnedOutcome: null,
+      refusal: null,
+      sessionStopped: true,
+      criteria: [],
+      matched: [],
+      frictionDropped: 0,
+      skippedEffects: [],
+    },
+  });
+
+  invariant(built.kind === 'change', 'the settle is allowed');
+
+  const update = built.change.writes.find(
+    (write) => write.op === 'update' && write.table === 'attempts',
+  );
+
+  expect([
+    update !== undefined && 'set' in update && 'exitDetail' in update.set,
+    built.change.facts.map((fact) =>
+      'exitDetail' in fact.payload ? fact.payload.exitDetail : undefined,
+    ),
+  ]).toStrictEqual([false, ['killed']]);
 });

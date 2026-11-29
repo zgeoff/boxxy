@@ -79,6 +79,7 @@ export type AttemptMachineEvent =
         | 'wake-requested'
         | 'dropped'
         | 'resume-tried'
+        | 'exit-seen'
         | 'resumed'
         | 'wake-refused'
         | 'stray-stopped'
@@ -188,6 +189,7 @@ export type MoveEvent =
 
   // a try to resume the session of a waking attempt, marked before the worker call
   | { readonly kind: 'resume-tried' }
+  | { readonly kind: 'exit-seen'; readonly exitDetail: string | null }
   | {
       readonly kind: 'woken';
       readonly pick: WakePick;

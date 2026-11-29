@@ -7,6 +7,7 @@ import { takeWriteLock } from '../writes/take-write-lock.ts';
 import { capacityRefusalsMigration } from './capacity-refusals-migration.ts';
 import { createTablesMigration } from './create-tables-migration.ts';
 import { evidenceHeadMigration } from './evidence-head-migration.ts';
+import { exitDetailMigration } from './exit-detail-migration.ts';
 import { itemBodyMigration } from './item-body-migration.ts';
 import { itemRefMigration } from './item-ref-migration.ts';
 import { jobAttemptsMigration } from './job-attempts-migration.ts';
@@ -53,6 +54,7 @@ const migrations = {
   '0015-evidence-head': evidenceHeadMigration,
   '0016-capacity-refusals': capacityRefusalsMigration,
   '0017-resume-backoff': resumeBackoffMigration,
+  '0018-exit-detail': exitDetailMigration,
 };
 
 async function runMigrator(db: Kysely<StoreDatabase>): Promise<void> {

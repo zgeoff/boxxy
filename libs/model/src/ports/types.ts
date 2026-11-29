@@ -387,6 +387,9 @@ export type SessionReading =
       readonly kind: 'ended';
       readonly atcSession: AtcSessionId;
       readonly agentSession: AgentSessionId | null;
+
+      // the worker's short reason that the session ended; null when it gave none
+      readonly exitDetail: string | null;
     }
   | { readonly kind: 'absent' };
 

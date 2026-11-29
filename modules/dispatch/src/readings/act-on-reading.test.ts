@@ -1433,3 +1433,51 @@ test('it respawns no second attempt into a pool that the first respawn of the ti
 
   expect([starts.length, held, first.pool, second.pool]).toStrictEqual([3, [pool], pool, pool]);
 });
+
+test('it records the exit detail of an ended session, replaces it on a later reading and keeps it when the attempt settles', async () => {
+  const ctx = await setupTest();
+  const attempt = await ctx.claimAgent();
+
+  ctx.worker.setSession(attempt.id, { state: 'ended', exitDetail: 'killed' });
+  ctx.worker.failAlways('resume', { kind: 'unknown', reason: 'econnrefused' });
+
+  await ctx.tick();
+
+  const first = await ctx.readAttempt(attempt.id);
+
+  ctx.worker.setSession(attempt.id, { state: 'ended', exitDetail: 'imp is stopped' });
+
+  await ctx.tick();
+
+  const second = await ctx.readAttempt(attempt.id);
+
+  ctx.clock.advance(11 * 60_000);
+
+  await ctx.tick();
+
+  const settled = await ctx.readAttempt(attempt.id);
+  const facts = await ctx.listFacts('boxxy.attempt.settled');
+
+  expect([
+    first.exitDetail,
+    second.exitDetail,
+    settled.state,
+    settled.failure,
+    settled.exitDetail,
+  ]).toStrictEqual(['killed', 'imp is stopped', 'failed', 'resume-lost', 'imp is stopped']);
+
+  expect(facts).toMatchObject([{ payload: { exitDetail: 'imp is stopped' } }]);
+});
+
+test('it records no exit detail for a session that is running', async () => {
+  const ctx = await setupTest();
+  const attempt = await ctx.claimAgent();
+
+  ctx.worker.setSession(attempt.id, { state: 'running' });
+
+  await ctx.tick();
+
+  const after = await ctx.readAttempt(attempt.id);
+
+  expect(after.exitDetail).toBeNull();
+});

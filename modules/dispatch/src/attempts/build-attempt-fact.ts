@@ -153,6 +153,7 @@ export function buildAttemptFact(
         outcome: settled.outcome,
         returnedOutcome: settled.returnedOutcome,
         refusal: settled.refusal,
+        exitDetail: parts.before.exitDetail,
         closing: parts.before.closing,
         asleep: parts.before.state === 'sleeping',
         sessionStopped: settled.sessionStopped,

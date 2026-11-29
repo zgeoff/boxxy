@@ -34,6 +34,7 @@ export type FakeAtcFailure =
 export interface FakeSessionPatch {
   readonly lastAttachedAt?: number;
   readonly lastActivityAt?: number;
+  readonly lastMsg?: string;
   readonly harness?: Harness;
   readonly desired?: Desired;
   readonly host?: Readonly<Record<string, string>>;
@@ -67,6 +68,7 @@ interface FakeSession {
   desired: Desired;
   lastAttachedAt: number;
   lastActivityAt: number;
+  lastMsg: string;
   host: Readonly<Record<string, string>>;
   readonly messages: string[];
   readonly messageKeys: Map<string, string>;
@@ -151,6 +153,7 @@ export function createFakeAtc(input: FakeAtcInput): FakeAtc {
       desired: 'run',
       lastAttachedAt: now,
       lastActivityAt: now,
+      lastMsg: '',
       host: { name: `imp-${id}`, id: `imp-id-${id}`, issuer: 'https://broker.test' },
       messages: [],
       messageKeys: new Map(),
@@ -329,6 +332,7 @@ export function createFakeAtc(input: FakeAtcInput): FakeAtc {
 
       session.lastAttachedAt = patch.lastAttachedAt ?? session.lastAttachedAt;
       session.lastActivityAt = patch.lastActivityAt ?? session.lastActivityAt;
+      session.lastMsg = patch.lastMsg ?? session.lastMsg;
       session.harness = patch.harness ?? session.harness;
       session.desired = patch.desired ?? session.desired;
       session.host = patch.host ?? session.host;
@@ -356,7 +360,7 @@ function buildDescriptor(session: FakeSession): Readonly<Record<string, unknown>
     pinned: false,
     alive: session.harness === 'running',
     mode: 'pty',
-    lastMsg: '',
+    lastMsg: session.lastMsg,
     createdAt: session.createdAt,
     agentSessionID: session.agentSessionID,
     lastAttachedAt: session.lastAttachedAt,

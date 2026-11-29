@@ -215,6 +215,9 @@ export interface WorkFacts {
     // atc's answer when the attempt settled as `no-capacity`
     readonly refusal: RefusalDetail | null;
 
+    // the worker's last word on why the session ended; null when it gave none
+    readonly exitDetail: string | null;
+
     // null: the session was already gone
     readonly closing: ClosingCause | null;
     readonly asleep: boolean;

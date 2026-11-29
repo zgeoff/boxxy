@@ -87,6 +87,7 @@ export interface StoreDatabase {
     read_at: number | null;
     wait_reason: string | null;
     refusal: string | null;
+    exit_detail: string | null;
     skip_reason: string | null;
   };
   attempt_sessions: {

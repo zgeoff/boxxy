@@ -246,6 +246,7 @@ test.each([
       outcome: 'lost',
       returnedOutcome: null,
       refusal: null,
+      exitDetail: 'killed',
       closing: 'stalled',
       asleep: false,
       sessionStopped: true,
@@ -498,5 +499,30 @@ test('it reads the close-out fact of a v1 review as one with the reading of its 
       },
       unrelatedLines: null,
     },
+  });
+});
+
+test('it reads a settled fact stored before the exit detail existed as one with none', () => {
+  const stored = {
+    attempt: '0192f0c5-1a2b-7c3d-8e4f-5a6b7c8d9e0f',
+    phase: 'build',
+    round: 1,
+    state: 'failed',
+    failure: 'session-lost',
+    outcome: 'lost',
+    returnedOutcome: null,
+    refusal: null,
+    closing: null,
+    asleep: false,
+    sessionStopped: true,
+    endedAt: 1_762_300_000_000,
+    criteria: [],
+    matched: [],
+    frictionDropped: 0,
+    skippedEffects: [],
+  };
+
+  expect(workFactSchemas['boxxy.attempt.settled'].safeParse(stored).data).toMatchObject({
+    exitDetail: null,
   });
 });

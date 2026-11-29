@@ -250,9 +250,9 @@ const expediteInput = z.object({
 });
 
 const runnerAttempt = z.object({
-  attempt: attemptSummarySchema,
+  attempt: itemViews.attemptRecord,
   title: z.string(),
-  waitingSince: instantOrNull,
+  waitingSince: time.nullable(),
 });
 
 const rulesLastRejected = z.object({
@@ -279,7 +279,7 @@ const runnerStatusOutput = z.object({
   pause: runnerPause.nullable(),
   limits: z.array(limitFillSchema),
   attempts: z.array(runnerAttempt),
-  strays: z.array(attemptSummarySchema),
+  strays: z.array(itemViews.attemptRecord),
   capacityRefusals: capacityRefusalsSchema,
 
   // hold notices that the notifier has not sent; `lastError` is the reason of the most recent

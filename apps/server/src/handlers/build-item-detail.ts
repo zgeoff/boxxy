@@ -111,6 +111,7 @@ function buildAttemptView(attempt: AttemptRow, withSession: boolean) {
     state: attempt.state,
     failure: attempt.failure,
     refusal: attempt.refusal === null ? null : formatRefusal(attempt.refusal),
+    exitDetail: attempt.exitDetail,
     outcome: toAttemptSummary(attempt).outcome,
     claimedAt: formatInstant(attempt.claimedAt),
     startedAt: attempt.startedAt === null ? null : formatInstant(attempt.startedAt),
