@@ -43,6 +43,7 @@
     "@boxxy/model": "workspace:*",
     "@orpc/client": "catalog:",
     "@zgeoff/std": "catalog:",
+    "tiny-invariant": "catalog:",
     "ts-pattern": "catalog:",
     "zod": "catalog:"
   },
@@ -56,8 +57,7 @@
     "@wringer/gunshi": "catalog:",
     "@wringer/http": "catalog:",
     "@wringer/mcp": "catalog:",
-    "@zgeoff/testing": "catalog:",
-    "tiny-invariant": "catalog:"
+    "@zgeoff/testing": "catalog:"
   },
   "engines": {
     "bun": ">=1.3",
