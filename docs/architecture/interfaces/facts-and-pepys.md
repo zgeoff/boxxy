@@ -31,9 +31,9 @@ needs, so pepys can rebuild every item from the facts alone.
 ## The outbox
 
 The store's apply function is the only code that writes an outbox row, and it writes the change and
-every fact of the change together or not at all. A change made through that function therefore
-always has its facts in the outbox. [The store](../work/store.md#one-change-at-a-time) lists the few
-writes that skip it and record no fact.
+every fact of the change together or not at all, so each change it makes has its facts in the
+outbox. A few writes skip that function and record no fact;
+[the store](../work/store.md#one-change-at-a-time) lists them.
 
 - **A resend is harmless.** Each fact gets its ID before the store applies the change, and every
   send carries `event:boxxy:<fact ID>` as the event ID, so pepys drops a copy.
@@ -114,12 +114,15 @@ stream `facts.boxxy.runner`. These rules hold for both streams:
   after it read the result from GitHub at the pull request's head and the result passed
   ([evidence](../work/attempts.md#evidence)). It writes `head` on those two kinds and leaves the key
   out of every other fact. pepys accepts the new kinds first, as the rule for new fields above says.
-- **Some outcomes write no fact of their own.** A settle for `stalled`, `skill-missing` or a
-  capacity refusal shows only on the `settled` fact. A capacity refusal, and a refusal from an
-  unreachable host, carries atc's code, cause and message in the fact's `refusal` field, as does a
-  `spawn-refused` fact; a fact written before the field reads as no refusal. The attempt of a
-  capacity refusal is deleted from the store in the change that writes the fact, so pepys holds the
-  only record of it as an attempt.
+- **Some outcomes show only on the `settled` fact.** A settle for `stalled`, `skill-missing` or a
+  refused spawn writes no other fact. The fact of a refused spawn carries atc's code, cause and
+  message in its `refusal` field; a fact written before the field reads as no refusal.
+  - A spawn refused for capacity settles as `no-capacity`. So does a spawn refused by an unreachable
+    host, until the host has refused for longer than its give-up time. The change that writes the
+    fact deletes the attempt, so pepys holds the only full record of the attempt. The store keeps
+    only its row in `capacity_refusals`.
+  - A spawn refused by a host past its give-up time, or for any other cause, settles as
+    `spawn-refused`, and the store keeps the attempt.
 - **`boxxy.attempt.skipped` records a [skipped attempt](../work/attempts.md#skipped-attempts)**: the
   attempt, item, phase, round and reason. The fold passes it over, so a skipped attempt has no
   `boxxy_attempt` row and counts in no stage time.
