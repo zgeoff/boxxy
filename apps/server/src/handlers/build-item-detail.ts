@@ -139,7 +139,7 @@ function buildLatestNote(notes: readonly NoteRow[]) {
     return null;
   }
 
-  const characters = [...latest.text];
+  const characters = Array.from(new Intl.Segmenter().segment(latest.text), (part) => part.segment);
 
   const text =
     characters.length > latestNoteMaxChars

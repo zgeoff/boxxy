@@ -923,8 +923,9 @@ test('#get lists each attempt as a summary without its launch prompt or input', 
     shown.map((attempt) => [attempt.phase, attempt.number, attempt.state, attempt.failure]),
   ).toStrictEqual(rows.toReversed().map((row) => [row.phase, row.number, row.state, row.failure]));
 
-  expect(shown.map((attempt) => attempt.claimedAt)).toSatisfyAll((time) =>
-    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u.test(time),
+  expect(shown.map((attempt) => attempt.claimedAt)).toSatisfyAll(
+    (time: unknown) =>
+      typeof time === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u.test(time),
   );
 });
 
