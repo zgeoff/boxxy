@@ -152,8 +152,8 @@ The [bounds](./attempts.md#the-bounds-on-a-running-attempt) read a running sessi
 last activity to tell when an attended session waits for the owner or an agent-mode session falls
 silent.
 
-- **Attention** comes from atc's state: `running` gives `working`, `needs_you` gives `needs-input`,
-  and `done` gives `turn-ended`.
+- **Attention** comes from atc's state: `working` and `exited` give `working`, `blocked` and `error`
+  give `needs-input`, and `idle` and `done` give `turn-ended`.
 - **Last activity** is the later of atc's `lastActivityAt` and `lastAttachedAt`.
 - **A suspended reading records whether anyone asked for the sleep:** true unless
   `lifecycle.desired` is `run`, which atc keeps when the host slept by itself.

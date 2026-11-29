@@ -18,7 +18,7 @@ export function buildMockAtcSessionRead(
       id: 's1-mock',
       name: 'boxxy/mock-attempt',
       createdAt: 1_000_000,
-      state: 'running',
+      state: 'working',
       agentSessionID: 'agent-mock',
       lastAttachedAt: 1_000_000,
       host: { name: 'imp-mock', id: 'imp-id-mock', issuer: 'https://broker.test' },

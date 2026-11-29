@@ -87,7 +87,7 @@ test('it reads a session with only the fields boxxy reads', async () => {
       id: 's1-fake',
       name: 'boxxy/attempt-1',
       createdAt: expect.any(Number),
-      state: 'running',
+      state: 'working',
       agentSessionID: 'agent-1',
       lastAttachedAt: expect.any(Number),
       lifecycle: { desired: 'run', harness: 'running' },

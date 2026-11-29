@@ -283,7 +283,7 @@ export type SessionReading =
   | { kind: "running"; atcSession: AtcSessionId; agentSession: AgentSessionId | null }
   | { kind: "ended"; atcSession: AtcSessionId; agentSession: AgentSessionId | null }
   | { kind: "absent" }; // no session named `boxxy/<attempt_id>` in atc's session list
-// worker-atc maps atc's states: `done` and `exited` read as `ended`; `running`, `needs_you` and any
+// worker-atc maps atc's states: `done` and `exited` read as `ended`; `working`, `blocked` and any
 // state it doesn't know read as `running`, and an unknown state logs a warning. When the list holds
 // more than one session with the name, a live one wins, then the newest.
 

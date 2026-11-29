@@ -22,9 +22,11 @@ test('it reads a running agent process as a running session with its times and c
 });
 
 test.each([
-  ['running', 'working'],
-  ['needs_you', 'needs-input'],
+  ['working', 'working'],
+  ['blocked', 'needs-input'],
+  ['error', 'needs-input'],
   ['done', 'turn-ended'],
+  ['idle', 'turn-ended'],
 ] as const)('it reads the atc state %s of a running process as %s', (state, attention) => {
   const read = buildMockAtcSessionRead({ session: { state } });
 
