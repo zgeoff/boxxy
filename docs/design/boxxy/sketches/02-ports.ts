@@ -283,9 +283,12 @@ export type SessionReading =
   | { kind: "running"; atcSession: AtcSessionId; agentSession: AgentSessionId | null }
   | { kind: "ended"; atcSession: AtcSessionId; agentSession: AgentSessionId | null }
   | { kind: "absent" }; // no session named `boxxy/<attempt_id>` in atc's session list
-// worker-atc maps atc's states: `done` and `exited` read as `ended`; `running`, `needs_you` and any
-// state it doesn't know read as `running`, and an unknown state logs a warning. When the list holds
-// more than one session with the name, a live one wins, then the newest.
+// worker-atc reads the reading's kind from the session's lifecycle: `running` as `running`,
+// `suspended` as suspended and `exited` as `ended`. A live session's state sets only its attention:
+// `working` and `exited` give `working`, `blocked` and `error` give `needs-input`, and `idle` and
+// `done` give `turn-ended`, so a live session in state `done` stays `running`. A state atc has not
+// declared fails the parse as `malformed_answer`. When the list holds more than one session with
+// the name, a live one wins, then the newest.
 
 /** The reading shape every worker kind's `reconcile` returns, so the runner's table applies to all. */
 export type WorkerReading = { readonly kind: "running" | "ended" | "absent" };

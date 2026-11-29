@@ -34,7 +34,7 @@ Each row names the test that settles it, where one is known.
 
 | Point | The test |
 | --- | --- |
-| That an owner's attach moves atc's last-attached time for a stopped session, and that atc flags a session as waiting again after an attach while the prompt is still open. The adapter reads `session.lastAttachedAt` and `session.state` (`needs_you`) of `atc_session_get`. | Attach once to a scratch session, then read the session. |
+| That an owner's attach moves atc's last-attached time for a stopped session, and that atc flags a session as waiting again after an attach while the prompt is still open. The adapter reads `session.lastAttachedAt` and `session.state` (`blocked`) of `atc_session_get`. | Attach once to a scratch session, then read the session. |
 | Whether atc records a trail event during one long tool call. Without one, the quiet rule puts a working attended session to sleep. The adapter reads `lastActivityAt` of `atc_session_get`. | Run one tool call longer than the quiet time. |
 | Whether the owner's typing in an attached session moves any atc time: `lastActivityAt` or `session.lastAttachedAt` of `atc_session_get`. | The same attach. |
 | That a turn the agent starts by itself, for a scheduled wakeup or a finished background task, writes a hook event to atc, so its activity resets the stall clock. atc's feed shows the `Stop` event at each turn's end; whether Claude Code also fires `UserPromptSubmit` at its start is not checked. | Watch one agent-mode attempt that waits on a scheduled wakeup. |
@@ -42,7 +42,7 @@ Each row names the test that settles it, where one is known.
 | The usage limit is not detected through atc in v1: no agent harness reports that a session hit the account's limit, so atc has nothing to pass on, and the worker adapter's `usageLimitResetsAt` is always null. A session at the limit then ends as a stall, and the pool backoff never starts. It closes when atc reports the limit and its reset time on the session. | Run one session to the limit, then read it. |
 | Whether a rework prompt sent with `atc_message_send` lets the agent push. Claude Code shows a relayed message as one a plug-in sent, and its auto-mode classifier reads only the owner's prompts. | The forced rework round of the live proof. |
 | That an attempt's spawn name stays the session's name until the session appears in `atc_sessions_list`. The agent's own `/rename` replaces it. | Spawn, drop the answer, then list. |
-| That each folder in the worker adapter's trusted folders exists and is trusted in a fresh machine of its target. The list is the deployment's statement, and a spawn in a configured folder sends the folder alone, with no workspace source and no `trustClonedWorkspace`. | Spawn once in each listed folder on a new machine. |
+| That each folder in the worker adapter's trusted folders exists and is trusted in a fresh machine of its target. The deployment declares the list, and a spawn in a configured folder sends the folder alone, with no workspace source and no `trustClonedWorkspace`. | Spawn once in each listed folder on a new machine. |
 | That atc's daemon clones a private git source with the token in the environment variable that its `credentialRef` names, and trusts the clone on an imp target, so the first turn runs. | Spawn once from a private git source on a new imp. |
 | What `lifecycle.harness` reads between a daemon restart and the fleet restore. If it reads `exited`, the runner settles a running attempt. | Restart the daemon with one session running, then read it before the restore. |
 

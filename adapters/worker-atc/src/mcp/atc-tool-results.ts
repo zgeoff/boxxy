@@ -16,7 +16,7 @@ const sessionSchema = z.object({
   id: text,
   name: z.string().max(512),
   createdAt: time,
-  state: z.enum(['running', 'needs_you', 'done', 'exited']),
+  state: z.enum(['idle', 'working', 'blocked', 'done', 'error', 'exited']),
   agentSessionID: text.optional(),
   lastAttachedAt: time.optional(),
   lifecycle: lifecycleSchema.optional(),
