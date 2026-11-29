@@ -139,7 +139,25 @@ test.each<[string, DerivedState, { at: string; text: string } | null]>([
   const note = buildMockNoteRow({ text: 'Ask first.', at: brandSchemas.instant.parse(1000) });
   const rows = buildMockItemDetailRows({ item: { derived }, notes: [note] });
 
-  expect(buildItemDetail(rows, []).item.latestNote).toStrictEqual(expected);
+  expect(buildItemDetail(rows, [])).toStrictEqual({
+    item: {
+      ref: rows.item.ref,
+      id: rows.item.id,
+      title: rows.item.title,
+      kind: rows.item.kind,
+      repo: rows.item.repo,
+      reason: null,
+      ...derived,
+      position: 'build, round 1',
+      filedAt: expect.any(String),
+      labels: [],
+      closedAt: null,
+      latestNote: expected,
+    },
+    attempts: [],
+    pullRequests: [],
+    more: { acceptance: 1, notes: 1, evidence: 0, revisions: 0, relations: 0, attempts: 0 },
+  });
 });
 
 test('#buildItemDetail gives a latest note of null for a held item with no notes', () => {
