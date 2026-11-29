@@ -49,16 +49,16 @@ test('#atc_session_get refuses a lifecycle value atc has not declared', () => {
   expect(parsed.success).toBeFalse();
 });
 
-test('#atc_sessions_list reads a working and an idle session', () => {
-  const parsed = atcToolResults.atc_sessions_list.safeParse({
-    sessions: [
-      { id: 's1-fake', name: 'boxxy/attempt-1', createdAt: 1000, state: 'working' },
-      { id: 's2-fake', name: 'boxxy/attempt-2', createdAt: 1000, state: 'idle' },
-    ],
-  });
+test.each(['working', 'idle', 'blocked', 'done', 'error', 'exited'])(
+  '#atc_sessions_list reads a session in state %s',
+  (state) => {
+    const parsed = atcToolResults.atc_sessions_list.safeParse({
+      sessions: [{ id: 's1-fake', name: 'boxxy/attempt-1', createdAt: 1000, state }],
+    });
 
-  expect(parsed.success).toBeTrue();
-});
+    expect(parsed.success).toBeTrue();
+  },
+);
 
 test('#atc_session_spawn refuses a state atc 8 listed and atc 9 dropped', () => {
   const parsed = atcToolResults.atc_session_spawn.safeParse({
