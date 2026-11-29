@@ -88,16 +88,20 @@ and sends no fact, because the fact catalog has no type for cleanup.
 
 atc refuses a session when the worker target has no room, and the atc worker reports that refusal
 with the cause `capacity`. The same request would meet the same lack of room on the next tick, so
-the runner holds back the pool that the attempt came from for a fixed backoff, during which the
-claim starts no item from that pool and wakes none of its sleeping attempts.
+the runner holds back the pool that the attempt came from for `recovery.capacity.holdSeconds` (60 by
+default), during which the claim starts no item from that pool and wakes none of its sleeping
+attempts. A host that atc cannot reach gets the same pause with a doubling wait
+([an unreachable host](./attempts.md#a-spawn-refused-by-an-unreachable-host)).
 
 - **A spawn refused for capacity deletes the attempt,** so it counts against no `maxAttempts`, and
   the item stays ready. Waking a kept session counts as a spawn here. The runner stores atc's answer
   in a capacity refusal row ([the refusal](./attempts.md#a-spawn-refused-for-capacity)).
 - **A wake of a sleeping attempt refused for capacity fails nothing.** The attempt sleeps again and
   keeps its wake request.
-- **The backoff lives in the runner's memory,** one end time per pool. A restart drops it, and the
-  next refusal sets it again.
+- **A spawn refused because the host is unreachable also deletes the attempt,** and holds the pool
+  back with a wait that doubles for each refusal in a row.
+- **The backoff lives in the runner's memory,** one end time per pool, and one count of unreachable
+  refusals in a row. A restart drops them, and the next refusal sets them again.
 - **The claim loop claims no item twice in one tick,** so it never resends a refused wake in the
   same tick. An error in the loop ends the loop, and the rest of the tick still runs.
 
@@ -167,11 +171,13 @@ silent.
 
 atc returns a refused call's code, and sometimes a problem, in `structuredContent`, and the worker
 falls back to the `<code>: ` prefix of the text when that part is missing. A refused start or wake
-carries the cause `capacity` or `other`.
+carries the cause `capacity`, `host-unavailable` or `other`.
 
 - **`capacity`:** `host_unavailable` with the problem `ram_budget_exceeded`. atc's imp provider puts
   impd's error code there in lower case, and impd answers `RAM_BUDGET_EXCEEDED` when no budget is
   left for another imp.
+- **`host-unavailable`:** `host_unavailable` with any other problem or none, such as `econnrefused`
+  while impd restarts. The host may come back.
 - **`other`:** any other atc error code, a malformed result, or a JSON-RPC error that refuses the
   request before it runs (parse error, invalid request, method not found or invalid params), which
   the client codes as `protocol_error`.
