@@ -82,6 +82,10 @@ needs: `dropped_at`, the time of the drop that the attempt is resuming from, whi
 resume; and `resume_tries`, the tries since the drop or the wake. Migration `0017-resume-backoff`
 added them, with no drops and no tries on a stored attempt.
 
+An attempt row also holds `exit_detail`, atc's short text for why the session ended, which the
+latest `ended` reading sets and a settle keeps ([failures](./attempts.md#settle)). Migration
+`0018-exit-detail` added it, with no exit detail on a stored attempt.
+
 ## Claims
 
 A claim that `applyChange` refuses leaves no decision row. `claimNext` writes the planning decision

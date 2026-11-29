@@ -72,13 +72,15 @@ needs it:
   changes an item, every read, the runner's pause and resume, and the notice procedures. Only the
   owner can file, release or list held items, because a held item is the owner's draft.
 - **`runner.status` and `attempt.current` return each attempt as a summary:** its ID, item, phase,
-  number, round, mode, state, failure, refusal, pool, runner, atc session, claim, start and end
-  times, and outcome name. A summary leaves out the launch prompt, the input, the close-out body,
-  the field values and the caller, which can run to many kilobytes for each attempt.
-  `attempt.current` still returns the attempt's `input` beside its summary. To read one attempt in
-  full, call `attempt.get` with its attempt ID: it returns the launch prompt, input and close-out,
-  takes the owner's `read` scope as `item.get` does, and answers `NOT_FOUND` for an unknown ID.
-  `item.get` has its own [short view](#the-short-views-of-item-reads).
+  number, round, mode, state, failure, refusal, exit detail, pool, runner, atc session, claim, start
+  and end times, and outcome name. `runner.status` gives every time as an ISO 8601 string in UTC, as
+  `item.get` does: the attempts' times, `waitingSince`, the capacity refusal, the notices and the
+  outbox times, with `lag` the one number, in minutes. A summary leaves out the launch prompt, the
+  input, the close-out body, the field values and the caller, which can run to many kilobytes for
+  each attempt. `attempt.current` still returns the attempt's `input` beside its summary. To read
+  one attempt in full, call `attempt.get` with its attempt ID: it returns the launch prompt, input
+  and close-out, takes the owner's `read` scope as `item.get` does, and answers `NOT_FOUND` for an
+  unknown ID. `item.get` has its own [short view](#the-short-views-of-item-reads).
 - **The owner's sign-off** has two procedures, both owner-only ([below](#the-owners-sign-off)).
 - **A session** gets five tools on its own endpoint, `/mcp/session`, so its tool list holds nothing
   that changes another item. `attempt.current` gives the session its attempt ID, phase, close-out
@@ -123,8 +125,9 @@ part they need, and print the whole item as it was before the short views.
   3 attempts newest first, the `url` and `state` of each pull request, and `more`. `latestNote`
   holds the time and first 200 characters of the newest note, with an ellipsis when cut, while the
   item is held, waiting or blocked, and is null in any other state. An attempt holds its ID, phase,
-  number, state, failure, outcome and times, and a `refusal` line of the form
-  `<code> (<problem>): <message>`, without the parentheses when the refusal has no problem.
+  number, state, failure, outcome and times, a `refusal` line of the form
+  `<code> (<problem>): <message>`, without the parentheses when the refusal has no problem, and
+  `exitDetail`, atc's short text for why the session ended, null when there is none.
 - **`more` counts every part the view leaves out:** `acceptance`, `notes`, `evidence`, `revisions`,
   `relations` and `attempts` (the total). A part that `include` adds is absent from `more`.
 - **The names of `item.get`:** `outcome`, `body` and `acceptance` add those fields to `item`.

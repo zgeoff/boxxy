@@ -374,6 +374,12 @@ An attempt that fails as `spawn-refused` stores atc's refusal in its `refusal` c
 error code, the cause under that code and the message, so `item_get` and `attempt_get` show who
 refused the spawn and why.
 
+Each `ended` reading of a live attempt stores atc's short text for the exit, such as `killed` or
+`imp is <state>`, in the attempt's `exitDetail` column, and the latest reading wins. The settle
+never clears it, so an attempt that fails later as `resume-lost` or `closeout-missing` keeps atc's
+last word on why the session ended. `item_get`, `attempt_get` and the `settled` fact show it, and it
+is null when atc gave no text or no `ended` reading came.
+
 ### A spawn refused for capacity
 
 A spawn that atc refuses for capacity, or because the host is unreachable and has not yet refused
