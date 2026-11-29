@@ -363,6 +363,9 @@ export interface AttemptRow {
   // always null: a spawn refused for capacity keeps no attempt, and the refusal is stored in its
   // own row
   readonly refusal: RefusalDetail | null;
+
+  // atc's last word on why the session ended, from the latest `ended` reading; kept at the settle
+  readonly exitDetail: string | null;
   readonly strayedAt: Instant | null;
   readonly sessionStoppedAt: Instant | null;
   readonly sessionForgottenAt: Instant | null;

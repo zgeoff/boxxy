@@ -26,6 +26,7 @@ export const attemptSummarySchema = z.strictObject({
   ]),
   failure: z.string().nullable(),
   refusal: refusalDetailSchema.nullable(),
+  exitDetail: z.string().nullable(),
   pool: brandSchemas.poolName.nullable(),
   runner: brandSchemas.runnerId,
   atcSession: brandSchemas.atcSessionId.nullable(),

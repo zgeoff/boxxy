@@ -381,6 +381,7 @@ export interface BoxxyAttemptSettledPayload {
   outcome: string;
   returnedOutcome: string | null;
   refusal?: BoxxyAttemptSettledPayloadRefusal | null;
+  exitDetail?: string | null;
   closing: 'closed-out' | 'timed-out' | 'item-closed' | 'stalled' | 'skill-missing' | 'turn-ended' | 'usage-limit' | null;
   asleep: boolean;
   sessionStopped: boolean;
@@ -2825,66 +2826,73 @@ function decodeBoxxyAttemptSettledPayload(value: unknown): BoxxyAttemptSettledPa
     return undefined;
   }
 
-  const raw8 = 'closing' in value ? value.closing : undefined;
-  const field8 = raw8 === null ? null : raw8 === 'closed-out' || raw8 === 'timed-out' || raw8 === 'item-closed' || raw8 === 'stalled' || raw8 === 'skill-missing' || raw8 === 'turn-ended' || raw8 === 'usage-limit' ? raw8 : undefined;
+  const raw8 = 'exitDetail' in value ? value.exitDetail : undefined;
+  const field8 = raw8 === undefined ? undefined : raw8 === null ? null : typeof raw8 === 'string' ? raw8 : undefined;
 
-  if (field8 === undefined) {
+  if (raw8 !== undefined && field8 === undefined) {
     return undefined;
   }
 
-  const raw9 = 'asleep' in value ? value.asleep : undefined;
-  const field9 = typeof raw9 === 'boolean' ? raw9 : undefined;
+  const raw9 = 'closing' in value ? value.closing : undefined;
+  const field9 = raw9 === null ? null : raw9 === 'closed-out' || raw9 === 'timed-out' || raw9 === 'item-closed' || raw9 === 'stalled' || raw9 === 'skill-missing' || raw9 === 'turn-ended' || raw9 === 'usage-limit' ? raw9 : undefined;
 
   if (field9 === undefined) {
     return undefined;
   }
 
-  const raw10 = 'sessionStopped' in value ? value.sessionStopped : undefined;
+  const raw10 = 'asleep' in value ? value.asleep : undefined;
   const field10 = typeof raw10 === 'boolean' ? raw10 : undefined;
 
   if (field10 === undefined) {
     return undefined;
   }
 
-  const raw11 = 'endedAt' in value ? value.endedAt : undefined;
-  const field11 = typeof raw11 === 'number' ? raw11 : undefined;
+  const raw11 = 'sessionStopped' in value ? value.sessionStopped : undefined;
+  const field11 = typeof raw11 === 'boolean' ? raw11 : undefined;
 
   if (field11 === undefined) {
     return undefined;
   }
 
-  const raw12 = 'criteria' in value ? value.criteria : undefined;
-  const field12 = decodeBoxxyAttemptSettledPayloadCriteria(raw12);
+  const raw12 = 'endedAt' in value ? value.endedAt : undefined;
+  const field12 = typeof raw12 === 'number' ? raw12 : undefined;
 
   if (field12 === undefined) {
     return undefined;
   }
 
-  const raw13 = 'matched' in value ? value.matched : undefined;
-  const field13 = decodeBoxxyAttemptSettledPayloadMatched(raw13);
+  const raw13 = 'criteria' in value ? value.criteria : undefined;
+  const field13 = decodeBoxxyAttemptSettledPayloadCriteria(raw13);
 
   if (field13 === undefined) {
     return undefined;
   }
 
-  const raw14 = 'frictionDropped' in value ? value.frictionDropped : undefined;
-  const field14 = typeof raw14 === 'number' ? raw14 : undefined;
+  const raw14 = 'matched' in value ? value.matched : undefined;
+  const field14 = decodeBoxxyAttemptSettledPayloadMatched(raw14);
 
   if (field14 === undefined) {
     return undefined;
   }
 
-  const raw15 = 'skippedEffects' in value ? value.skippedEffects : undefined;
-  const field15 = decodeBoxxyAttemptSettledPayloadSkippedEffects(raw15);
+  const raw15 = 'frictionDropped' in value ? value.frictionDropped : undefined;
+  const field15 = typeof raw15 === 'number' ? raw15 : undefined;
 
   if (field15 === undefined) {
     return undefined;
   }
 
-  const raw16 = 'storeVersion' in value ? value.storeVersion : undefined;
-  const field16 = typeof raw16 === 'number' ? raw16 : undefined;
+  const raw16 = 'skippedEffects' in value ? value.skippedEffects : undefined;
+  const field16 = decodeBoxxyAttemptSettledPayloadSkippedEffects(raw16);
 
   if (field16 === undefined) {
+    return undefined;
+  }
+
+  const raw17 = 'storeVersion' in value ? value.storeVersion : undefined;
+  const field17 = typeof raw17 === 'number' ? raw17 : undefined;
+
+  if (field17 === undefined) {
     return undefined;
   }
 
@@ -2897,15 +2905,16 @@ function decodeBoxxyAttemptSettledPayload(value: unknown): BoxxyAttemptSettledPa
     outcome: field5,
     returnedOutcome: field6,
     ...(field7 === undefined ? {} : { refusal: field7 }),
-    closing: field8,
-    asleep: field9,
-    sessionStopped: field10,
-    endedAt: field11,
-    criteria: field12,
-    matched: field13,
-    frictionDropped: field14,
-    skippedEffects: field15,
-    storeVersion: field16,
+    ...(field8 === undefined ? {} : { exitDetail: field8 }),
+    closing: field9,
+    asleep: field10,
+    sessionStopped: field11,
+    endedAt: field12,
+    criteria: field13,
+    matched: field14,
+    frictionDropped: field15,
+    skippedEffects: field16,
+    storeVersion: field17,
   };
 }
 

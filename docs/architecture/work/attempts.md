@@ -102,9 +102,9 @@ These rules explain the less obvious cells:
 - **`ended` on a running attempt is a drop, not a settle.** The host can read a session as ended
   while it restarts, though the session and its work survive on the host's disk. boxxy waits for the
   host before it gives up on the work.
-- **`ended` on a sleeping attempt does nothing,** because a session on a local machine reads as
-  ended once boxxy suspends it. A session that truly ended while asleep fails at the wake as
-  `resume-lost`.
+- **`ended` on a sleeping attempt moves nothing,** because a session on a local machine reads as
+  ended once boxxy suspends it. It still records atc's exit text in the attempt's `exitDetail`. A
+  session that truly ended while asleep fails at the wake as `resume-lost`.
 - **A host can sleep on its own,** whether a local machine or an imp. The reading then shows
   `suspended`, and boxxy records the sleep and requests the wake at once.
 - **boxxy never puts a session to sleep before atc reports its agent session ID,** because atc can't
@@ -174,9 +174,10 @@ the time of the drop. A `suspended` or `ended` reading of a waking attempt then 
 resume the session, whether the attempt dropped or woke from sleep. A `running` reading moves it to
 running again, and the drop leaves no failure.
 
-The pace comes from the rules file's optional `recovery.resume` block. Every key of the `recovery`
-block is a positive integer, with no more than a week of minutes or seconds, and a
-`firstWaitSeconds` can't exceed its `maxWaitSeconds`:
+The pace comes from the `resume` block inside the rules file's optional `recovery` block. Every key
+in `recovery`, here and in its `hostUnavailable` and `capacity` blocks below, is a positive integer
+of no more than a week of minutes or seconds, and a `firstWaitSeconds` can't exceed its
+`maxWaitSeconds`. The keys of `recovery.resume`:
 
 | Key                | Default | Meaning                                                                                         |
 | ------------------ | ------- | ----------------------------------------------------------------------------------------------- |
@@ -373,6 +374,12 @@ other failure:
 An attempt that fails as `spawn-refused` stores atc's refusal in its `refusal` column, with the
 error code, the cause under that code and the message, so `item_get` and `attempt_get` show who
 refused the spawn and why.
+
+Each `ended` reading of a live attempt stores atc's short text for the exit, such as `killed` or
+`imp is <state>`, in the attempt's `exitDetail` column, and the latest reading wins. The settle
+never clears it, so an attempt that fails later as `resume-lost` or `closeout-missing` keeps atc's
+last word on why the session ended. `item_get`, `attempt_get` and the `settled` fact show it, and it
+is null when atc gave no text or no `ended` reading came.
 
 ### A spawn refused for capacity
 

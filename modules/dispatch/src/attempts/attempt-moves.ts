@@ -173,6 +173,13 @@ export const attemptMoves: readonly AttemptMove[] = [
     effects: [],
   },
   {
+    // atc's last word on why a live attempt's session ended; the latest reading wins
+    event: 'exit-seen',
+    from: liveStates,
+    to: 'same',
+    effects: [],
+  },
+  {
     // the wake is done, so a later sleep starts with no request
     event: 'resumed',
     from: ['waking'],

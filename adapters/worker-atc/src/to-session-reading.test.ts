@@ -120,5 +120,28 @@ test('it reads an exited process as ended', () => {
     kind: 'ended',
     atcSession: brandSchemas.atcSessionId.parse('s1-mock'),
     agentSession: brandSchemas.agentSessionId.parse('agent-mock'),
+    exitDetail: null,
+  });
+});
+
+test.each([
+  ['keeps the last message of an exited session', 'killed', 'killed'],
+  ['reads an empty last message as none', '', null],
+  ['keeps a last message of 200 characters whole', 'a'.repeat(200), 'a'.repeat(200)],
+  [
+    'cuts a last message of 201 characters to 200 with an ellipsis',
+    'a'.repeat(201),
+    `${'a'.repeat(199)}…`,
+  ],
+])('it %s as the exit detail', (_name, lastMsg, expected) => {
+  const read = buildMockAtcSessionRead({
+    session: { state: 'exited', lifecycle: { harness: 'exited', desired: 'stop' }, lastMsg },
+  });
+
+  expect(toSessionReading(read)).toStrictEqual({
+    kind: 'ended',
+    atcSession: brandSchemas.atcSessionId.parse('s1-mock'),
+    agentSession: brandSchemas.agentSessionId.parse('agent-mock'),
+    exitDetail: expected,
   });
 });

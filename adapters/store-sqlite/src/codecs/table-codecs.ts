@@ -96,6 +96,7 @@ export const tableCodecs: { readonly [T in TableName]: TableCodec<Tables[T]> } =
       'drops',
       'resumeTriedAt',
       'resumeTries',
+      'exitDetail',
     ],
     json: ['spawnRequest', 'caller', 'fields', 'input', 'closeOut', 'actedAnswer', 'refusal'],
     flags: [],

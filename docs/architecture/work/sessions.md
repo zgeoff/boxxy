@@ -165,6 +165,8 @@ silent.
 - **Attention** comes from atc's state: `working` and `exited` give `working`, `blocked` and `error`
   give `needs-input`, and `idle` and `done` give `turn-ended`.
 - **Last activity** is the later of atc's `lastActivityAt` and `lastAttachedAt`.
+- **An ended reading carries atc's `lastMsg` as its exit detail,** cut to 200 characters with an
+  ellipsis. A missing or empty `lastMsg` gives no exit detail.
 - **A suspended reading records whether anyone asked for the sleep:** true unless
   `lifecycle.desired` is `run`, which atc keeps when the host slept by itself.
 - **`no_such_session` reads as absent,** except on a spawn. After a daemon restart, atc refuses a

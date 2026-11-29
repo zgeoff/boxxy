@@ -14,6 +14,7 @@ export function toAttemptSummary(row: AttemptRow): AttemptSummary {
     state: row.state,
     failure: row.failure,
     refusal: row.refusal,
+    exitDetail: row.exitDetail,
     pool: row.pool,
     runner: row.runner,
     atcSession: row.atcSession,

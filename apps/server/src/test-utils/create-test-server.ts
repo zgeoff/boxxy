@@ -18,6 +18,7 @@ import type {
   ClaimStore,
   Clock,
   Notifier,
+  OutboxStatus,
   PepysReader,
   PhaseName,
   RepoName,
@@ -98,6 +99,10 @@ export interface TestServer {
   readonly owner: (request: Request) => Promise<Response>;
   readonly worker: (request: Request) => Promise<Response>;
 
+  // the status that the outbox reports from now on, in place of the off one that a server with no
+  // pepys section reports
+  readonly setOutboxStatus: (status: OutboxStatus) => void;
+
   // one runner tick at the clock's time
   readonly tick: () => Promise<TickReport>;
 
@@ -136,6 +141,8 @@ export async function createTestServer(options: TestServerOptions = {}): Promise
   const readings = new Map<AttemptId, SessionReading>();
 
   const noticeStatus: NoticeStatus = { lastError: null };
+  const offOutbox = createOffOutbox(dispatch.store, dispatch.clock);
+  const outboxStatus: { current: OutboxStatus | null } = { current: null };
   const logged: { message: string; fields: unknown }[] = [];
 
   const log: ServerLog = {
@@ -175,7 +182,14 @@ export async function createTestServer(options: TestServerOptions = {}): Promise
     forge,
     verifier: createWringerVerifier({ forge, gateCheck: verifyGateCheck }),
     review: { gate: dispatch.reviewGate, forge },
-    outbox: createOffOutbox(dispatch.store, dispatch.clock),
+    outbox: {
+      status: async () => {
+        const off = await offOutbox.status();
+
+        return outboxStatus.current ?? off;
+      },
+      nudge: offOutbox.nudge,
+    },
     repos: new Set(dispatch.spawn.repos.keys()),
     readings,
     noticeStatus,
@@ -200,6 +214,9 @@ export async function createTestServer(options: TestServerOptions = {}): Promise
     publicOrigin,
     owner: (request) => listeners.owner.handle(request),
     worker: (request) => listeners.worker.handle(request),
+    setOutboxStatus: (status) => {
+      outboxStatus.current = status;
+    },
     tick: () =>
       runTick({
         store: dispatch.store,

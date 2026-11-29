@@ -29,6 +29,9 @@ const sessionSchema = z.object({
 const readSessionSchema = sessionSchema.extend({
   lastAttachedAt: time,
   lifecycle: lifecycleSchema,
+
+  // atc's short text for why the session is in its state; any length parses, and the reading caps it
+  lastMsg: z.string().optional(),
 });
 
 // The structured result of each atc tool the adapter calls, by tool name.

@@ -26,7 +26,7 @@ function setupTest() {
   const ofKind: Record<SessionReading['kind'], SessionReading> = {
     running: buildMockRunningReading({ lastActivityAt: minute(0.5) }),
     suspended: { kind: 'suspended', atcSession, agentSession, asked: true },
-    ended: { kind: 'ended', atcSession, agentSession },
+    ended: { kind: 'ended', atcSession, agentSession, exitDetail: null },
     absent: { kind: 'absent' },
   };
 
@@ -354,6 +354,7 @@ test.each<
       kind: 'ended',
       atcSession: brandSchemas.atcSessionId.parse('atc-1'),
       agentSession: null,
+      exitDetail: null,
     },
     1,
     { kind: 'sleep', requestWake: false },
@@ -365,6 +366,7 @@ test.each<
       kind: 'ended',
       atcSession: brandSchemas.atcSessionId.parse('atc-1'),
       agentSession: null,
+      exitDetail: null,
     },
     10,
     { kind: 'settle', forced: 'resume-lost', sessionStopped: true },

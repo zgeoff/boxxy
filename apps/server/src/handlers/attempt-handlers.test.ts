@@ -593,6 +593,26 @@ test('#current answers the attempt as a summary and keeps the input beside it', 
   ]);
 });
 
+test('#current shows the exit detail of an attempt whose session ended', async () => {
+  const ctx = await setupTest();
+  const attempt = await ctx.seedStartedAttempt(brandSchemas.phaseName.parse('build'));
+
+  ctx.dispatch.worker.setSession(attempt.id, { state: 'ended', exitDetail: 'killed' });
+  ctx.dispatch.worker.failAlways('resume', { kind: 'unknown', reason: 'econnrefused' });
+
+  await ctx.tick();
+
+  ctx.callerProof.setCaller(attempt.caller);
+
+  const answer = await ctx.callSession('attempt.current', {});
+
+  const record = z.object({ exitDetail: z.string() });
+  const shape = z.object({ json: z.object({ attempt: record }) });
+  const current = shape.parse(answer.body).json;
+
+  expect(current.attempt.exitDetail).toBe('killed');
+});
+
 test('#get returns the attempt in full, with its launch prompt and input', async () => {
   const ctx = await setupTest();
   const attempt = await ctx.seedStartedAttempt(brandSchemas.phaseName.parse('build'));
@@ -612,6 +632,25 @@ test('#get returns the attempt in full, with its launch prompt and input', async
       input: attempt.input,
     }),
   );
+});
+
+test('#get shows the exit detail of an attempt whose session ended', async () => {
+  const ctx = await setupTest();
+  const attempt = await ctx.seedStartedAttempt(brandSchemas.phaseName.parse('build'));
+
+  ctx.dispatch.worker.setSession(attempt.id, { state: 'ended', exitDetail: 'imp is stopped' });
+
+  await ctx.tick();
+
+  const response = await ctx.owner(
+    buildRPCRequest({ procedure: 'attempt.get', input: { attempt: attempt.id } }),
+  );
+
+  const body: unknown = await response.json();
+
+  const answer = z.object({ json: z.object({ exitDetail: z.string().nullable() }) }).parse(body);
+
+  expect(answer.json.exitDetail).toBe('imp is stopped');
 });
 
 test.each([['0192f0c5-1a2b-7c3d-8e4f-5a6b7c8d9e0f'], ['no-such-attempt']])(

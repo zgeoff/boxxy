@@ -79,6 +79,7 @@ export function buildSkipChange(input: BuildSkipChangeInput): StoreChange {
     outcome: 'skipped',
     returnedOutcome: null,
     refusal: null,
+    exitDetail: null,
     strayedAt: null,
     sessionStoppedAt: null,
     sessionForgottenAt: null,

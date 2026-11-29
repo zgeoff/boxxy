@@ -51,6 +51,7 @@ export async function actOnReading(input: ActOnReadingInput): Promise<RunnerFaul
     faults.push(bindFault);
   }
 
+  await writeReadingExit(input, base);
   await runAction(input, input.action, base, faults);
 
   return faults;
@@ -81,6 +82,23 @@ function writeReadingBind(input: ActOnReadingInput, base: MoveBase): Promise<Ses
 
 function isReconciledStart(action: ReadingAction): boolean {
   return action.kind === 'move-to-running' && action.via === 'reconcile';
+}
+
+// An ended reading records atc's last word on why the session ended, before the action settles
+// the attempt, so the latest reading wins and a later settle keeps it. The write has no guard on
+// the row the runner read, so an item close that lands first cannot discard the reason.
+async function writeReadingExit(input: ActOnReadingInput, base: MoveBase): Promise<void> {
+  const reading = input.reading;
+
+  if (reading.kind !== 'ended' || reading.exitDetail === input.attempt.exitDetail) {
+    return;
+  }
+
+  const exitDetail = reading.exitDetail;
+
+  await input.store.exclusive((tx) =>
+    writeAttemptMove(tx, input.attempt.id, { kind: 'exit-seen', exitDetail }, base),
+  );
 }
 
 const hourMs = 3_600_000;

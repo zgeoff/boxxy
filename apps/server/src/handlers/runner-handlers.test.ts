@@ -392,9 +392,15 @@ test('#status lists a live attempt and a stray as summaries without their launch
 
   await ctx.tick();
 
+  const record = attemptSummarySchema.extend({
+    claimedAt: z.iso.datetime(),
+    startedAt: z.iso.datetime().nullable(),
+    endedAt: z.iso.datetime().nullable(),
+  });
+
   const shape = z.object({
-    attempts: z.array(z.object({ attempt: attemptSummarySchema })),
-    strays: z.array(attemptSummarySchema),
+    attempts: z.array(z.object({ attempt: record })),
+    strays: z.array(record),
   });
 
   const answer = await ctx.call('runner.status', {});
@@ -410,4 +416,103 @@ test('#status lists a live attempt and a stray as summaries without their launch
     status.strays.map((entry) => [entry.id, entry.state, entry.failure]),
     [launchRequest.length > 200, JSON.stringify(answer).includes(launchRequest)],
   ]).toStrictEqual([[[live.id, live.state]], [[stray.id, 'succeeded', null]], [true, false]]);
+});
+
+test('#status shows every time as an ISO string', async () => {
+  const ctx = await setupTest();
+
+  await ctx.dispatch.seedItem({
+    phase: brandSchemas.phaseName.parse('design'),
+    designMode: 'attended',
+  });
+
+  const claim = await ctx.dispatch.claim();
+
+  invariant(claim !== null, 'the attended item claims');
+
+  await ctx.call('runner.pause', { reason: 'the rules change is in review' });
+  await ctx.insertNotice(claim.attempt.item);
+
+  ctx.dispatch.worker.setSession(claim.attempt.id, {
+    state: 'running',
+    attention: 'turn-ended',
+    lastActivityAt: brandSchemas.instant.parse(1_030_000),
+  });
+
+  ctx.setOutboxStatus({
+    sink: 'pepys',
+    state: 'backing-off',
+    unsent: 2,
+    parked: 0,
+    lag: 3,
+    failingSince: 1_100_000,
+    nextTryAt: 1_200_000,
+    lastError: { kind: 'retry', status: 503, message: 'pepys is unavailable', at: 1_150_000 },
+    lastStoredAt: 900_000,
+  });
+
+  ctx.notifier.failNext({ kind: 'refused', reason: 'session_dead' });
+
+  await ctx.tick();
+
+  const answer = await ctx.call('runner.status', {});
+
+  const time = z.string();
+  const liveTimes = z.object({ claimedAt: time, startedAt: time, endedAt: z.null() });
+  const runnerAttempt = z.object({ attempt: liveTimes, waitingSince: time });
+
+  const shape = z.object({
+    pause: z.object({ since: time }),
+    attempts: z.array(runnerAttempt),
+    notices: z.object({ oldestUnsentAt: time }),
+    outbox: z.object({
+      failingSince: time,
+      nextTryAt: time,
+      lastStoredAt: time,
+      lastError: z.object({ at: time }),
+    }),
+  });
+
+  const status = shape.parse(answer);
+
+  expect(status).toStrictEqual({
+    pause: { since: '1970-01-01T00:16:41.000Z' },
+    attempts: [
+      {
+        attempt: {
+          claimedAt: '1970-01-01T00:16:41.000Z',
+          startedAt: '1970-01-01T00:16:41.000Z',
+          endedAt: null,
+        },
+        waitingSince: '1970-01-01T00:17:10.000Z',
+      },
+    ],
+    notices: { oldestUnsentAt: '1970-01-01T00:16:41.000Z' },
+    outbox: {
+      failingSince: '1970-01-01T00:18:20.000Z',
+      nextTryAt: '1970-01-01T00:20:00.000Z',
+      lastStoredAt: '1970-01-01T00:15:00.000Z',
+      lastError: { at: '1970-01-01T00:19:10.000Z' },
+    },
+  });
+});
+
+test('#status shows the exit detail of a live attempt whose session ended', async () => {
+  const ctx = await setupTest();
+  const attempt = await ctx.seedStartedAttempt(brandSchemas.phaseName.parse('build'));
+
+  ctx.dispatch.worker.setSession(attempt.id, { state: 'ended', exitDetail: 'imp is stopped' });
+  ctx.dispatch.worker.failAlways('resume', { kind: 'unknown', reason: 'econnrefused' });
+
+  await ctx.tick();
+
+  const answer = await ctx.call('runner.status', {});
+
+  const record = z.object({ exitDetail: z.string().nullable() });
+  const shape = z.object({ attempts: z.array(z.object({ attempt: record })) });
+  const status = shape.parse(answer);
+
+  expect(status.attempts.map((entry) => entry.attempt.exitDetail)).toStrictEqual([
+    'imp is stopped',
+  ]);
 });

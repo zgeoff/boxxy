@@ -135,13 +135,13 @@ export type Procedures = {
 
 export type RunnerStatus = {
   readonly pools: readonly { readonly name: PoolName; readonly slots: number; readonly held: number }[];
-  readonly attempts: readonly { readonly attempt: AttemptSummary; readonly title: string; readonly waitingSince: Instant | null }[]; // the live attempts, each as a summary
+  readonly attempts: readonly { readonly attempt: AttemptSummary; readonly title: string; readonly waitingSince: string | null }[]; // the live attempts, each as a summary; the time is an ISO 8601 string
   readonly strays: readonly AttemptSummary[]; // attempts that stopped without an outcome
   readonly paused: boolean;
   readonly outbox: {
     readonly unsent: number;
     readonly lag: Minutes | null; // the oldest unsent fact's age; null when every fact is sent
-    readonly lastError: { readonly kind: "unknown" | "rejected"; readonly message: string; readonly at: Instant } | null; // the latest failed send; a `rejected` one stops the sender
+    readonly lastError: { readonly kind: "unknown" | "rejected"; readonly message: string; readonly at: string } | null; // the latest failed send, its time an ISO 8601 string; a `rejected` one stops the sender
   };
   readonly rules: { readonly version: string; readonly commit: string; readonly lastRejected: { readonly commit: string; readonly rejections: readonly LoadRejection[] } | null };
 };

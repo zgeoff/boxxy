@@ -117,6 +117,10 @@ const attemptView = z.object({
   state: z.string(),
   failure: z.string().nullable(),
   refusal: z.string().nullable().describe('One line: "<code> (<problem>): <message>".'),
+  exitDetail: z
+    .string()
+    .nullable()
+    .describe("The agent host's last word on why the session ended, such as `killed`."),
   outcome: z.string().nullable(),
   claimedAt: isoTime,
   startedAt: isoTimeOrNull,
@@ -215,6 +219,7 @@ export const itemViews = {
   listIncludeInput: itemListIncludeInput,
   getOutput: itemGetOutput,
   listOutput: itemListOutput,
+  attemptRecord: attemptRecordView,
 };
 
 function isDistinct(names: readonly string[]): boolean {

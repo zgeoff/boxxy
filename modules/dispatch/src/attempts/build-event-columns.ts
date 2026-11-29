@@ -44,6 +44,7 @@ export function buildEventColumns(
       resumeTriedAt: now,
       resumeTries: attempt.resumeTries + 1,
     }))
+    .with({ kind: 'exit-seen' }, (seen) => ({ exitDetail: seen.exitDetail }))
     .with({ kind: 'resumed' }, (resumed) => ({
       atcSession: resumed.atcSession,
       caller: resumed.caller,

@@ -908,6 +908,7 @@ test('#get lists each attempt as a summary without its launch prompt or input', 
     state: z.string(),
     failure: z.string().nullable(),
     refusal: z.string().nullable(),
+    exitDetail: z.string().nullable(),
     outcome: z.string().nullable(),
     claimedAt: z.string(),
     startedAt: z.string().nullable(),
@@ -927,6 +928,23 @@ test('#get lists each attempt as a summary without its launch prompt or input', 
     (time: unknown) =>
       typeof time === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u.test(time),
   );
+});
+
+test('#get shows the exit detail of an attempt whose session ended', async () => {
+  const ctx = await setupTest();
+  const ended = await ctx.seedStartedAttempt(brandSchemas.phaseName.parse('build'));
+
+  ctx.dispatch.worker.setSession(ended.id, { state: 'ended', exitDetail: 'killed' });
+
+  await ctx.tick();
+
+  const answer = await ctx.callOwner('item.get', { item: ended.item });
+
+  const attemptShape = z.object({ exitDetail: z.string().nullable() });
+  const shape = z.object({ json: z.object({ attempts: z.array(attemptShape) }) });
+  const attempts = shape.parse(answer.body).json.attempts;
+
+  expect(attempts.map((attempt) => attempt.exitDetail)).toStrictEqual(['killed']);
 });
 
 test('#get returns the short view of an item, with no body, acceptance, notes or relations', async () => {

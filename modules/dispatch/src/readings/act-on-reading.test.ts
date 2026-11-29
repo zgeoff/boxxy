@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { AttemptRow, ItemId, SpawnRequest, WorkerKind } from '@boxxy/model';
-import { brandSchemas } from '@boxxy/model';
+import { brandSchemas, workFactSchemas } from '@boxxy/model';
 import { buildMockGateReading } from '@boxxy/model/test-utils/build-mock-gate-reading';
 import { buildMockPhaseKind } from '@boxxy/model/test-utils/build-mock-phase-kind';
 import { buildMockV1AttemptRow } from '@boxxy/model/test-utils/build-mock-v1-attempt-row';
@@ -1432,4 +1432,104 @@ test('it respawns no second attempt into a pool that the first respawn of the ti
   const pool = brandSchemas.poolName.parse('build');
 
   expect([starts.length, held, first.pool, second.pool]).toStrictEqual([3, [pool], pool, pool]);
+});
+
+test('it records the exit detail of an ended session', async () => {
+  const ctx = await setupTest();
+  const attempt = await ctx.claimAgent();
+
+  ctx.worker.setSession(attempt.id, { state: 'ended', exitDetail: 'killed' });
+  ctx.worker.failAlways('resume', { kind: 'unknown', reason: 'econnrefused' });
+
+  await ctx.tick();
+
+  const after = await ctx.readAttempt(attempt.id);
+
+  expect(after.exitDetail).toBe('killed');
+});
+
+test('it replaces the exit detail of an attempt when a later ended reading gives another', async () => {
+  const ctx = await setupTest();
+  const attempt = await ctx.claimAgent();
+
+  ctx.worker.setSession(attempt.id, { state: 'ended', exitDetail: 'killed' });
+  ctx.worker.failAlways('resume', { kind: 'unknown', reason: 'econnrefused' });
+
+  await ctx.tick();
+
+  ctx.worker.setSession(attempt.id, { state: 'ended', exitDetail: 'imp is stopped' });
+
+  await ctx.tick();
+
+  const after = await ctx.readAttempt(attempt.id);
+
+  expect(after.exitDetail).toBe('imp is stopped');
+});
+
+test('it keeps the exit detail of an attempt that settles as resume-lost', async () => {
+  const ctx = await setupTest();
+  const attempt = await ctx.claimAgent();
+
+  ctx.worker.setSession(attempt.id, { state: 'ended', exitDetail: 'imp is stopped' });
+  ctx.worker.failAlways('resume', { kind: 'unknown', reason: 'econnrefused' });
+
+  await ctx.tick();
+
+  ctx.clock.advance(11 * 60_000);
+
+  await ctx.tick();
+
+  const settled = await ctx.readAttempt(attempt.id);
+  const facts = await ctx.listFacts('boxxy.attempt.settled');
+
+  expect([
+    settled.state,
+    settled.failure,
+    settled.exitDetail,
+    facts.map((fact) => workFactSchemas['boxxy.attempt.settled'].parse(fact.payload).exitDetail),
+  ]).toStrictEqual(['failed', 'resume-lost', 'imp is stopped', ['imp is stopped']]);
+});
+
+test('it records the exit detail of an attempt whose item closed after the runner read it', async () => {
+  const ctx = await setupTest();
+  const attempt = await ctx.claimAgent();
+
+  ctx.worker.setSession(attempt.id, { state: 'ended', exitDetail: 'killed' });
+
+  const reading = await ctx.worker.reconcile(attempt);
+
+  await ctx.closeItem(attempt.item, 'no longer wanted');
+
+  await actOnReading({
+    store: ctx.store,
+    worker: ctx.worker,
+    rules: ctx.rules(),
+    backoff: ctx.backoff,
+    attempt,
+    reading,
+    action: { kind: 'nothing' },
+    now: ctx.clock.now(),
+    newId: ctx.newId,
+  });
+
+  const after = await ctx.readAttempt(attempt.id);
+
+  expect([after.state, after.closing, after.exitDetail]).toStrictEqual([
+    'closing',
+    'item-closed',
+    'killed',
+  ]);
+});
+
+test('it records no exit detail for a session that is running', async () => {
+  const ctx = await setupTest();
+  const attempt = await ctx.claimAgent();
+
+  ctx.worker.setSession(attempt.id, { state: 'running' });
+
+  await ctx.tick();
+
+  const after = await ctx.readAttempt(attempt.id);
+
+  expect(after.exitDetail).toBeNull();
 });
