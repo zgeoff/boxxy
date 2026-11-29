@@ -174,9 +174,9 @@ the time of the drop. A `suspended` or `ended` reading of a waking attempt then 
 resume the session, whether the attempt dropped or woke from sleep. A `running` reading moves it to
 running again, and the drop leaves no failure.
 
-The rules file's optional `recovery.resume` block sets the pace. Every key of the `recovery` block
-is a positive integer, with no more than a week of minutes or seconds, and a `firstWaitSeconds`
-can't exceed its `maxWaitSeconds`:
+The pace comes from the rules file's optional `recovery.resume` block. Every key of the `recovery`
+block is a positive integer, with no more than a week of minutes or seconds, and a
+`firstWaitSeconds` can't exceed its `maxWaitSeconds`:
 
 | Key                | Default | Meaning                                                                                         |
 | ------------------ | ------- | ----------------------------------------------------------------------------------------------- |
@@ -407,9 +407,9 @@ session. A burst of refusals therefore reads as one growing count with its cause
 
 atc answers `host_unavailable` for a host it cannot ready. With the problem `ram_budget_exceeded`
 that is a refusal for capacity. For any other problem, such as `econnrefused` while the host
-restarts, the worker reports the cause `host-unavailable`, and the claim treats it as a pause, not a
-failure. It records the refusal row, releases the lease and deletes the attempt as a refusal for
-capacity does, so the refusal uses up no attempt and the item stays ready.
+restarts, the worker reports the cause `host-unavailable`, and the claim treats it as a pause. It
+records the refusal row, releases the lease and deletes the attempt as a refusal for capacity does,
+so the refusal uses up no attempt and the item stays ready.
 
 The runner holds the pool back with a doubling wait: `recovery.hostUnavailable.firstWaitSeconds` for
 the first refusal in a row, then twice that, up to `maxWaitSeconds`. A spawn that starts a session

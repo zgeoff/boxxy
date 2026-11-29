@@ -1,11 +1,11 @@
 # Facts and pepys
 
-Every change boxxy makes to its store is also written down as a fact, and pepys, the event store,
-keeps those facts for good. The owner reads two reports built from them: what an item cost to land,
-and how long it spent in each stage. boxxy never asks pepys to decide anything. Claims, merges and
-item state all live in the boxxy store, so the runner works the same when pepys is down, behind or
-not configured. Read this doc before you add a fact type, change how facts are sent, or change what
-a report measures.
+Each change that the store's apply function makes is also written down as a fact, and pepys, the
+event store, keeps those facts for good. The owner reads two reports built from them: what an item
+cost to land, and how long it spent in each stage. boxxy never asks pepys to decide anything.
+Claims, merges and item state all live in the boxxy store, so the runner works the same when pepys
+is down, behind or not configured. Read this doc before you add a fact type, change how facts are
+sent, or change what a report measures.
 
 [Attempts](../work/attempts.md) covers the attempt lifecycle whose steps the facts record. The
 [review and merge design](../../design/boxxy/review-and-merge.md#facts-and-pepys) covers the review
@@ -31,8 +31,9 @@ needs, so pepys can rebuild every item from the facts alone.
 ## The outbox
 
 The store's apply function is the only code that writes an outbox row, and it writes the change and
-every fact of the change together or not at all. A state in the store therefore always has its fact
-in the outbox.
+every fact of the change together or not at all. A change made through that function therefore
+always has its facts in the outbox. [The store](../work/store.md#one-change-at-a-time) lists the few
+writes that skip it and record no fact.
 
 - **A resend is harmless.** Each fact gets its ID before the store applies the change, and every
   send carries `event:boxxy:<fact ID>` as the event ID, so pepys drops a copy.
