@@ -125,7 +125,22 @@ test('it posts the command as a call to the RPC route and prints the answer as J
         url: 'http://boxxy.test/rpc/item/get',
         method: 'POST',
         headers: [],
-        body: { json: { item: 'i-1' } },
+        body: {
+          json: {
+            item: 'i-1',
+            include: [
+              'outcome',
+              'body',
+              'acceptance',
+              'notes',
+              'evidence',
+              'revisions',
+              'relations',
+              'attempts',
+              'session',
+            ],
+          },
+        },
       },
     ],
   });

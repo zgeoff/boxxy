@@ -53,6 +53,6 @@ export const corePaths = {
 
     // the item handlers and what they import, the runner status that `doctor` reads, and the
     // handlers that no journey calls
-    'apps/server/src/handlers/{api,auth-handlers,build-acceptance,build-owner-fact,build-runner-fact,collect-item-page,item-handlers,outbox-handlers,pick-call-ids,read-item-ids,read-last-lever-seq,relation-handlers,resolve-item-id,rules-handlers,runner-handlers,signoff-item-handler,to-wire-json,write-levers}.ts',
+    'apps/server/src/handlers/{api,auth-handlers,build-acceptance,build-item-detail,build-item-row,build-owner-fact,build-runner-fact,collect-item-page,format-instant,format-position,format-refusal,item-handlers,outbox-handlers,pick-call-ids,read-item-ids,read-last-lever-seq,relation-handlers,resolve-item-id,rules-handlers,runner-handlers,signoff-item-handler,to-wire-json,write-levers}.ts',
   ],
 } as const;

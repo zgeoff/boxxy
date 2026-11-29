@@ -4,20 +4,21 @@ import { pickHoldState } from './pick-hold-state.ts';
 test.each([
   {
     title: 'held by a lever for the reason',
-    shown: { derived: { state: 'held', reason: 'owner stop' }, position: { kind: 'phase' } },
+    shown: { state: 'held', reason: 'owner stop', position: 'build, round 1' },
     expected: 'held',
   },
   {
     title: 'held by a lever for a different reason',
-    shown: { derived: { state: 'held', reason: 'owner stop' }, position: { kind: 'phase' } },
+    shown: { state: 'held', reason: 'owner stop', position: 'build, round 1' },
     reason: 'needs-owner',
     expected: 'held for another reason',
   },
   {
     title: 'held by a rules hold for the reason',
     shown: {
-      derived: { state: 'waiting', reason: 'needs-owner' },
-      position: { kind: 'hold', reason: 'needs-owner' },
+      state: 'waiting',
+      reason: 'needs-owner',
+      position: 'hold (needs-owner), resumes at build, round 1',
     },
     reason: 'needs-owner',
     expected: 'held',
@@ -25,22 +26,24 @@ test.each([
   {
     title: 'held by a rules hold for a different reason',
     shown: {
-      derived: { state: 'waiting', reason: 'blocked' },
-      position: { kind: 'hold', reason: 'blocked' },
+      state: 'waiting',
+      reason: 'blocked',
+      position: 'hold (blocked), resumes at build, round 1',
     },
     reason: 'needs-owner',
     expected: 'held for another reason',
   },
   {
     title: 'ready',
-    shown: { derived: { state: 'ready' }, position: { kind: 'phase' } },
+    shown: { state: 'ready', reason: null, position: 'build, round 1' },
     expected: 'lifted',
   },
   {
     title: 'waiting for a reason that is no hold',
     shown: {
-      derived: { state: 'waiting', reason: 'owner stop' },
-      position: { kind: 'end', reason: 'reviewed' },
+      state: 'waiting',
+      reason: 'owner stop',
+      position: 'ended (reviewed)',
     },
     expected: 'lifted',
   },

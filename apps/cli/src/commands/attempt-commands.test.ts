@@ -210,8 +210,9 @@ async function setupTest() {
     return [build.phase, build.outcome, build.atcSession];
   };
 
-  const derivedSchema = z.object({ state: z.string(), reason: z.string().optional() });
-  const showSchema = z.object({ item: z.object({ derived: derivedSchema }) });
+  const showSchema = z.object({
+    item: z.object({ state: z.string(), reason: z.string().nullable() }),
+  });
 
   return {
     ...cli,
@@ -241,7 +242,9 @@ async function setupTest() {
       readDerived: async (item: ItemId) => {
         const shown = await mergeCLI.run(['item', 'show', item]);
 
-        return readJSONOutput(shown, showSchema).item.derived;
+        const view = readJSONOutput(shown, showSchema).item;
+
+        return { state: view.state, ...(view.reason === null ? {} : { reason: view.reason }) };
       },
       countMergeFacts: async () => {
         const requested = await server.dispatch.listFacts('boxxy.merge.requested');

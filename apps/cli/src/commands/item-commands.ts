@@ -1,3 +1,4 @@
+import type { ItemGetInclude } from '@boxxy/contract';
 import { makeAnswerRun } from '../cli/make-answer-run.ts';
 import { UsageError } from '../cli/usage-error.ts';
 import type { Command, CommandArgs } from '../types.ts';
@@ -18,6 +19,19 @@ const itemStates = [
   'done',
   'archived',
 ] as const;
+
+// The command shows the whole item, so it names every part that the short view leaves out.
+const showIncludes: ItemGetInclude[] = [
+  'outcome',
+  'body',
+  'acceptance',
+  'notes',
+  'evidence',
+  'revisions',
+  'relations',
+  'attempts',
+  'session',
+];
 
 export const itemCommands: readonly Command[] = [
   {
@@ -170,7 +184,9 @@ export const itemCommands: readonly Command[] = [
     summary:
       'Shows one item with its body, position, notes, attempts without their prompts, relations and pull requests.',
     options: {},
-    run: makeAnswerRun((call) => call.client.item.get({ item: call.args.positional(0, 'item') })),
+    run: makeAnswerRun((call) =>
+      call.client.item.get({ item: call.args.positional(0, 'item'), include: showIncludes }),
+    ),
   },
   {
     path: ['attempt', 'get'],
@@ -204,6 +220,7 @@ export const itemCommands: readonly Command[] = [
         label: call.args.string('label'),
         limit: call.args.integer('limit'),
         after: call.args.string('after'),
+        include: ['outcome', 'acceptance'],
       }),
     ),
   },

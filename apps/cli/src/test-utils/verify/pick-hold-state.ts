@@ -1,16 +1,9 @@
-export interface ShownDerivedState {
-  readonly state: string;
-  readonly reason?: string | undefined;
-}
-
-export interface ShownPosition {
-  readonly kind: string;
-  readonly reason?: string | undefined;
-}
-
 export interface ShownHoldItem {
-  readonly derived: ShownDerivedState;
-  readonly position: ShownPosition;
+  readonly state: string;
+  readonly reason: string | null;
+
+  // the position line, such as "build, round 1" or "hold (needs-owner), resumes at build, round 1"
+  readonly position: string;
 }
 
 // A rules hold derives as `waiting`, like an open pull request does, so the position tells them
@@ -30,9 +23,9 @@ export function pickHoldState(
 }
 
 function findHeldReason(shown: ShownHoldItem): string | null {
-  if (shown.derived.state === 'held') {
-    return shown.derived.reason ?? null;
+  if (shown.state === 'held') {
+    return shown.reason;
   }
 
-  return shown.position.kind === 'hold' ? (shown.position.reason ?? null) : null;
+  return shown.state === 'waiting' && shown.position.startsWith('hold (') ? shown.reason : null;
 }
