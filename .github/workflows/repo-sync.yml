@@ -49,9 +49,7 @@ jobs:
       # hook-skill-gate left the manifest, and a name in skip keeps the copy that
       # .claude/settings.json runs; memory-cap is the copy of the memory cap that diet replaces
       skip: hook-skill-gate, memory-cap
-      include:
-        workflow-bun-pr, workflow-audit-fix, skill-testing, skill-code-style, skill-docs-writing,
-        skill-skill-writing, skill-ci-design, knip-runner
+      include: workflow-bun-pr, workflow-audit-fix, knip-runner
     secrets:
       REPO_SYNC_APP_CLIENT_ID: ${{ secrets.REPO_SYNC_APP_CLIENT_ID }}
       REPO_SYNC_APP_PRIVATE_KEY: ${{ secrets.REPO_SYNC_APP_PRIVATE_KEY }}
