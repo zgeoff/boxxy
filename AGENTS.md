@@ -38,8 +38,9 @@ The mistakes that cost most here:
 - When the task names a pull request or an issue it depends on, check with `gh` that the pull
   request has merged, or that the issue is closed as completed. When it isn't, stop: open no pull
   request, and name that work in your reply.
-- Load the skill for the work before you start it. The skills are in `.agents/skills/`, and
-  `.claude/skills` links to that folder:
+- Load the skill for the work before you start it. The shared skills are in your agent's own
+  install. This repo's own skills are in `.agents/skills/`, and `.claude/skills` links to that
+  folder:
 
   | Skill                               | Load before                                                   |
   | ----------------------------------- | ------------------------------------------------------------- |
@@ -49,9 +50,8 @@ The mistakes that cost most here:
   | `ci-design` and `project-ci-design` | changing a workflow, a job or a trigger                       |
   | `verify`                            | checking a change in the running app                          |
 
-- A sync job copies the shared skills in `.agents/skills/` from
-  [zgeoff/skills](https://github.com/zgeoff/skills) and overwrites local changes. Never edit them
-  here. When a skill is wrong, say so in your PR description.
+- The shared skills come from [zgeoff/skills](https://github.com/zgeoff/skills). When one is
+  wrong, say so in your PR description.
 - The repo owns `verify`, `project-testing` and `project-ci-design`, and you may edit them. The
   `project-` skills hold this repo's commands and the shared rules they replace.
 - After you change the `verify` skill, a feature file or its registry, run `bun verify lint`. When
