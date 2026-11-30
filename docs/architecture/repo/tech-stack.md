@@ -23,7 +23,7 @@ shared terms.
   MCP integration ([the listeners](../interfaces/api-and-auth.md#the-listeners)). It runs on Elysia
   2, the HTTP server, as pepys does, and the catalog pins the exact version of each.
 - **[zgeoff/tools](https://github.com/zgeoff/tools) holds the files every zgeoff repo shares,** such
-  as CI workflows, git hooks, skills and check scripts, and its repo-sync workflow copies them in
+  as CI workflows, git hooks and check scripts, and its repo-sync workflow copies them in
   ([what repo-sync delivers](#what-repo-sync-delivers)).
 - **The code splits into apps, modules, adapters, libs and deployed packages,** and turbo boundaries
   and the `zgeoff/import-zones` lint rule enforce the split ([layout](./layout.md)).
@@ -106,7 +106,7 @@ lists in `include`:
 
 - `.github/workflows/pr.yml`, whose `pr / checks` job the repo's GitHub ruleset requires;
 - `.github/workflows/audit-fix.yml` and `.github/workflows/repo-sync-guard.yml`;
-- the shared skills, and `scripts/run-knip.sh` for the dead-code check;
+- `scripts/run-knip.sh`, for the dead-code check;
 - the PR template, the issue templates, `.editorconfig` and `socket.yml`.
 
 `repo-sync.yml` lists `memory-cap` in `skip`, because diet replaces that entry, and the chex

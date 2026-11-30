@@ -271,7 +271,6 @@ status of the gate's name, because any token that may write statuses could post 
 waits for the checks that the base branch requires, and for the gate like any other check when the
 base branch's ruleset or the rules' `merge.checks` list it.
 
-The repo owns the `verify` skill, written from wringer's template with one feature file per feature,
-and the job that syncs shared skills from `zgeoff/skills` never writes it. Only the verify CLI
-imports wringer; the verifier adapter and two CLI merge tests import its core alone
-([import pins](./layout.md#import-pins)).
+The repo owns the `verify` skill, written from wringer's template with one feature file per feature.
+Only the verify CLI imports wringer; the verifier adapter and two CLI merge tests import its core
+alone ([import pins](./layout.md#import-pins)).
