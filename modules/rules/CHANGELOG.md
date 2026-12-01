@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.3.11](https://github.com/zgeoff/boxxy/compare/@boxxy/rules@0.3.10...@boxxy/rules@0.3.11) (2026-12-01)
+
+### Features
+
+- **dispatch:** give a retry what the failed attempt left
+  ([#377](https://github.com/zgeoff/boxxy/issues/377))
+  ([f465cbe](https://github.com/zgeoff/boxxy/commit/f465cbe1ccce966727abdef51f34c525df28afa6))
+
+### Bug Fixes
+
+- **cli:** point builders at test and live-check evidence only
+  ([#367](https://github.com/zgeoff/boxxy/issues/367))
+  ([5630a40](https://github.com/zgeoff/boxxy/commit/5630a403a0b8ce55a2df5e4e2a8d98cdda9247af))
+- **dispatch:** stop host failures from using up an item's attempts
+  ([#369](https://github.com/zgeoff/boxxy/issues/369))
+  ([5af3e78](https://github.com/zgeoff/boxxy/commit/5af3e781cca946c9673fac3fe68c4188ef79a7f2))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/content-hash bumped to 0.3.11
+    - @boxxy/model bumped to 0.3.11
+    - @boxxy/prompt-template bumped to 0.3.11
+
 ## [0.3.10](https://github.com/zgeoff/boxxy/compare/@boxxy/rules@0.3.9...@boxxy/rules@0.3.10) (2026-11-29)
 
 ### Bug Fixes

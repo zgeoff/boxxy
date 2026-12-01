@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.3.11](https://github.com/zgeoff/boxxy/compare/@boxxy/store-sqlite@0.3.10...@boxxy/store-sqlite@0.3.11) (2026-12-01)
+
+### Features
+
+- **dispatch:** give a retry what the failed attempt left
+  ([#377](https://github.com/zgeoff/boxxy/issues/377))
+  ([f465cbe](https://github.com/zgeoff/boxxy/commit/f465cbe1ccce966727abdef51f34c525df28afa6))
+- **dispatch:** save each attempt's transcript before cleanup forgets it
+  ([#373](https://github.com/zgeoff/boxxy/issues/373))
+  ([92bf3ce](https://github.com/zgeoff/boxxy/commit/92bf3ced3a7081641093be9d909e550b3e88b552))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/content-hash bumped to 0.3.11
+    - @boxxy/model bumped to 0.3.11
+  - devDependencies
+    - @boxxy/dispatch bumped to 0.3.11
+  - peerDependencies
+    - @boxxy/dispatch bumped to 0.3.11
+
 ## [0.3.10](https://github.com/zgeoff/boxxy/compare/@boxxy/store-sqlite@0.3.9...@boxxy/store-sqlite@0.3.10) (2026-11-29)
 
 ### Features
