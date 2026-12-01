@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.3.11](https://github.com/zgeoff/boxxy/compare/@boxxy/train@0.3.10...@boxxy/train@0.3.11) (2026-12-01)
+
+
+### Features
+
+* let a build cite a check that has not finished ([#379](https://github.com/zgeoff/boxxy/issues/379)) ([4b5f9fc](https://github.com/zgeoff/boxxy/commit/4b5f9fc2372e5726a0eb70ed66320bdc4dc5ab48))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @boxxy/model bumped to 0.3.11
+
 ## [0.3.10](https://github.com/zgeoff/boxxy/compare/@boxxy/train@0.3.9...@boxxy/train@0.3.10) (2026-11-29)
 
 ### Miscellaneous Chores

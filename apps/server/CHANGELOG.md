@@ -1,5 +1,36 @@
 # Changelog
 
+## [0.3.11](https://github.com/zgeoff/boxxy/compare/@boxxy/server@0.3.10...@boxxy/server@0.3.11) (2026-12-01)
+
+
+### Features
+
+* **dispatch:** give a retry what the failed attempt left ([#377](https://github.com/zgeoff/boxxy/issues/377)) ([f465cbe](https://github.com/zgeoff/boxxy/commit/f465cbe1ccce966727abdef51f34c525df28afa6))
+* **dispatch:** save each attempt's transcript before cleanup forgets it ([#373](https://github.com/zgeoff/boxxy/issues/373)) ([92bf3ce](https://github.com/zgeoff/boxxy/commit/92bf3ced3a7081641093be9d909e550b3e88b552))
+* let a build cite a check that has not finished ([#379](https://github.com/zgeoff/boxxy/issues/379)) ([4b5f9fc](https://github.com/zgeoff/boxxy/commit/4b5f9fc2372e5726a0eb70ed66320bdc4dc5ab48))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @boxxy/auth-oauth bumped to 0.3.11
+    * @boxxy/caller-proof-imp bumped to 0.3.11
+    * @boxxy/closeout bumped to 0.3.11
+    * @boxxy/content-hash bumped to 0.3.11
+    * @boxxy/contract bumped to 0.3.11
+    * @boxxy/dispatch bumped to 0.3.11
+    * @boxxy/forge-github bumped to 0.3.11
+    * @boxxy/model bumped to 0.3.11
+    * @boxxy/notifier-atc bumped to 0.3.11
+    * @boxxy/pepys bumped to 0.3.11
+    * @boxxy/planning bumped to 0.3.11
+    * @boxxy/review-noslop bumped to 0.3.11
+    * @boxxy/rules bumped to 0.3.11
+    * @boxxy/store-sqlite bumped to 0.3.11
+    * @boxxy/verifier-wringer bumped to 0.3.11
+    * @boxxy/worker-atc bumped to 0.3.11
+
 ## [0.3.10](https://github.com/zgeoff/boxxy/compare/@boxxy/server@0.3.9...@boxxy/server@0.3.10) (2026-11-29)
 
 ### Features

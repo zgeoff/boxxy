@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.3.11](https://github.com/zgeoff/boxxy/compare/@boxxy/auth-oauth@0.3.10...@boxxy/auth-oauth@0.3.11) (2026-12-01)
+
+
+### Miscellaneous Chores
+
+* **@boxxy/auth-oauth:** Synchronize boxxy versions
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @boxxy/contract bumped to 0.3.11
+
 ## [0.3.10](https://github.com/zgeoff/boxxy/compare/@boxxy/auth-oauth@0.3.9...@boxxy/auth-oauth@0.3.10) (2026-11-29)
 
 ### Miscellaneous Chores
