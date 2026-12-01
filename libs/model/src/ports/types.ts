@@ -340,8 +340,9 @@ export type StartOutcome =
       readonly cause: 'capacity' | 'host-unavailable' | 'other';
       readonly reason: string;
 
-      // atc's own answer; absent when boxxy refused before it called atc
-      readonly refusal?: RefusalDetail;
+      // atc's own answer, or boxxy's own code with a null problem when boxxy refused before it
+      // called atc
+      readonly refusal: RefusalDetail;
     }
   | { readonly kind: 'unknown'; readonly reason: string };
 
@@ -505,9 +506,9 @@ export interface SessionFault {
   readonly holder: AttemptId;
 }
 
-// A refused spawn deletes the attempt for capacity, or for a host down less than its give-up time,
-// and otherwise settles it as `spawn-refused`. A refused wake sleeps the attempt again for
-// capacity, and otherwise leaves it `waking` for the next reading.
+// A refused spawn deletes the attempt for capacity or a host down within its give-up time, settles
+// it `host-unavailable` past that time, and otherwise `spawn-refused`. A refused wake sleeps the
+// attempt again for capacity, and otherwise leaves it `waking` for the next reading.
 export interface WorkerRefusal {
   readonly kind: 'fault';
   readonly fault: 'spawn-refused' | 'wake-refused';

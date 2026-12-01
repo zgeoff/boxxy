@@ -1,11 +1,11 @@
 # Facts and pepys
 
-Each change that the store's apply function makes is also written down as a fact, and pepys, the
-event store, keeps those facts for good. The owner reads two reports built from them: what an item
-cost to land, and how long it spent in each stage. boxxy never asks pepys to decide anything.
-Claims, merges and item state all live in the boxxy store, so the runner works the same when pepys
-is down, behind or not configured. Read this doc before you add a fact type, change how facts are
-sent, or change what a report measures.
+The store's apply function writes almost every change it makes as a fact too, and pepys, the event
+store, keeps those facts for good. The owner reads two reports built from them: what an item cost to
+land, and how long it spent in each stage. boxxy never asks pepys to decide anything. Claims, merges
+and item state all live in the boxxy store, so the runner works the same when pepys is down, behind
+or not configured. Read this doc before you add a fact type, change how facts are sent, or change
+what a report measures.
 
 [Attempts](../work/attempts.md) covers the attempt lifecycle whose steps the facts record. The
 [review and merge design](../../design/boxxy/review-and-merge.md#facts-and-pepys) covers the review
@@ -23,10 +23,10 @@ flowchart LR
   plugin --> reports[the cost and stage-time reports]
 ```
 
-The store writes a change and its facts to the outbox in one transaction. The sender, a loop in the
-server, sends the unsent facts to pepys in store order. boxxy's plug-in inside pepys rebuilds each
-item's rows from its facts, and the two reports read those rows. The facts carry everything pepys
-needs, so pepys can rebuild every item from the facts alone.
+In one transaction, the store writes a change and adds its facts to the outbox. The sender, a loop
+in the server, sends the unsent facts to pepys in store order, except a parked fact (below). boxxy's
+plug-in inside pepys rebuilds each item's rows from its facts, and the two reports read those rows.
+The facts carry everything pepys needs, so pepys can rebuild every item from the facts alone.
 
 ## The outbox
 
@@ -125,8 +125,9 @@ stream `facts.boxxy.runner`. These rules hold for both streams:
     host, until the host has refused for longer than its give-up time. The change that writes the
     fact deletes the attempt, so pepys holds the only full record of the attempt. The store keeps
     only its row in `capacity_refusals`.
-  - A spawn refused by a host past its give-up time, or for any other cause, settles as
-    `spawn-refused`, and the store keeps the attempt.
+  - Once an unreachable host has refused for longer than its give-up time, its next refused spawn
+    settles as `host-unavailable`. A spawn refused for any other cause settles as `spawn-refused`.
+    The store keeps the attempt in both cases.
 - **`boxxy.attempt.skipped` records a [skipped attempt](../work/attempts.md#skipped-attempts)**: the
   attempt, item, phase, round and reason. The fold passes it over, so a skipped attempt has no
   `boxxy_attempt` row and counts in no stage time.

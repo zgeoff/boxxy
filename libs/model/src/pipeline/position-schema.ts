@@ -6,6 +6,7 @@ const holdReasonSchema = z.union([
   z.literal('attempts used up'),
   z.literal('rounds used up'),
   z.literal('outcome not in rules'),
+  z.literal('host failures used up'),
   brandSchemas.rulesHoldReason,
 ]);
 

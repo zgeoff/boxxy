@@ -121,7 +121,7 @@ recovery: # every key is optional and takes the value shown
     maxWaitSeconds: 60
     maxPerAttempt: 3 # how many times one attempt may drop and be resumed
   hostUnavailable:
-    giveUpMinutes: 10 # a host that refuses spawns this long in a row fails the next spawn as spawn-refused
+    giveUpMinutes: 10 # a host that refuses spawns this long in a row fails the next spawn as host-unavailable
     firstWaitSeconds: 5 # the wait before the next spawn on the pool; each later wait doubles
     maxWaitSeconds: 60
   capacity:

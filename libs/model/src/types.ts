@@ -275,6 +275,7 @@ export type ClosingCause =
 
 export type ForcedFailure =
   | 'spawn-refused'
+  | 'host-unavailable'
   | 'no-capacity'
   | 'spawn-lost'
   | 'session-lost'

@@ -21,6 +21,7 @@ export type HoldReason =
   | 'attempts used up'
   | 'rounds used up'
   | 'outcome not in rules'
+  | 'host failures used up'
   | RulesHoldReason;
 
 // the reason that a `{ hold: reason }` edge of the rules names, such as `declined`
@@ -34,8 +35,8 @@ export interface Settled {
   readonly outcome: string;
   readonly endedAt: Instant;
 
-  // An attempt that failed with `usage-limit` neither moves the item nor
-  // counts. Optional, so that a test's settled attempt may leave it out.
+  // An attempt that failed with `usage-limit` neither moves the item nor counts, and a host failure
+  // counts only toward the host failures in a row. Optional, so that a test may leave it out.
   readonly failure?: string | null;
 
   // The pull request a review attempt read, from its input. Absent on any other attempt, and null

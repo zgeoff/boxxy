@@ -50,6 +50,22 @@ test('it answers the next call of a method with the failure set for it, once', a
   expect([first.kind, second.kind]).toStrictEqual(['unknown', 'started']);
 });
 
+test('it answers a refused start set with no refusal with its reason under a fake code', async () => {
+  const ctx = setupTest();
+  const attempt = buildMockV1AttemptRow();
+
+  ctx.worker.failNext('start', { kind: 'refused', cause: 'other', reason: 'unknown target' });
+
+  const outcome = await ctx.worker.start(ctx.harness.buildSpawnRequest(attempt.id));
+
+  expect(outcome).toStrictEqual({
+    kind: 'refused',
+    cause: 'other',
+    reason: 'unknown target',
+    refusal: { code: 'fake_refused', problem: null, message: 'unknown target' },
+  });
+});
+
 test('it answers every call of a method with the failure set to stay', async () => {
   const ctx = setupTest();
   const attempt = buildMockV1AttemptRow();

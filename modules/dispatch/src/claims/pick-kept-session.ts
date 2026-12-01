@@ -1,4 +1,5 @@
 import type { AttemptRow, ItemView, KeptPick, PhaseName, Pipeline } from '@boxxy/model';
+import { hostFailures } from '@boxxy/model';
 
 interface KeptSessionInput {
   readonly item: ItemView;
@@ -42,7 +43,9 @@ function isResumeClaim(input: KeptSessionInput): boolean {
   );
 }
 
-// the failure that moves no item
+// the failures that move no item: a usage limit, and a host failure
 function isCounted(attempt: AttemptRow): boolean {
-  return attempt.failure !== 'usage-limit';
+  const uncounted: readonly (string | null)[] = ['usage-limit', ...hostFailures];
+
+  return !uncounted.includes(attempt.failure);
 }

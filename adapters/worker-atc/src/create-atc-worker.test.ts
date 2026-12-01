@@ -146,7 +146,16 @@ test.each([
     });
 
     expect([outcome, ctx.atc.calls]).toStrictEqual([
-      { kind: 'refused', cause: 'other', reason: 'git source credential not configured' },
+      {
+        kind: 'refused',
+        cause: 'other',
+        reason: 'git source credential not configured',
+        refusal: {
+          code: 'git_credential_not_configured',
+          problem: null,
+          message: 'git source credential not configured',
+        },
+      },
       [],
     ]);
   },
@@ -198,7 +207,12 @@ test.each([
   const outcome = await ctx.worker.start({ ...ctx.buildSpawnRequest(attempt, 'box'), ...change });
 
   expect([outcome, ctx.atc.calls]).toStrictEqual([
-    { kind: 'refused', cause: 'other', reason: 'agent not scoped' },
+    {
+      kind: 'refused',
+      cause: 'other',
+      reason: 'agent not scoped',
+      refusal: { code: 'agent_not_scoped', problem: null, message: 'agent not scoped' },
+    },
     [],
   ]);
 });
@@ -246,7 +260,12 @@ test('#resumeKept refuses a listed agent outside its scope and wakes nothing', a
   );
 
   expect([outcome, ctx.atc.calls]).toStrictEqual([
-    { kind: 'refused', cause: 'other', reason: 'agent not scoped' },
+    {
+      kind: 'refused',
+      cause: 'other',
+      reason: 'agent not scoped',
+      refusal: { code: 'agent_not_scoped', problem: null, message: 'agent not scoped' },
+    },
     [],
   ]);
 });
@@ -261,7 +280,16 @@ test('#start refuses a folder outside the target trusted folders and spawns noth
   });
 
   expect([outcome, ctx.atc.calls]).toStrictEqual([
-    { kind: 'refused', cause: 'other', reason: 'worker folder not trusted' },
+    {
+      kind: 'refused',
+      cause: 'other',
+      reason: 'worker folder not trusted',
+      refusal: {
+        code: 'folder_not_trusted',
+        problem: null,
+        message: 'worker folder not trusted',
+      },
+    },
     [],
   ]);
 });
@@ -539,6 +567,19 @@ test('#resume answers started without an adopt when the session already runs', a
     'started',
     ['atc_session_spawn', 'atc_session_get'],
   ]);
+});
+
+test('#resume refuses an attempt whose session atc does not list, with the no_such_session code', async () => {
+  const ctx = setupTest();
+
+  const outcome = await ctx.worker.resume(buildMockV1AttemptRow({ atcSession: null }));
+
+  expect(outcome).toStrictEqual({
+    kind: 'refused',
+    cause: 'other',
+    reason: 'no such session',
+    refusal: { code: 'no_such_session', problem: null, message: 'no such session' },
+  });
 });
 
 test('#resume answers host-unavailable when atc cannot ready the host to wake', async () => {

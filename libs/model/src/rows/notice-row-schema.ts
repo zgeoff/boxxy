@@ -20,7 +20,7 @@ const holdNoticeSchema = z.object({
   kind: z.literal('hold'),
   item: brandSchemas.itemId,
   reason: z.union([
-    z.enum(['attempts used up', 'rounds used up', 'outcome not in rules']),
+    z.enum(['attempts used up', 'rounds used up', 'outcome not in rules', 'host failures used up']),
     brandSchemas.rulesHoldReason,
   ]),
   pause: z.null(),

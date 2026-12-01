@@ -108,7 +108,7 @@ export { toMergeObservationJSON } from './merge/to-merge-observation-json.ts';
 export { workFactSchemas } from './facts/work-fact-schemas.ts';
 export { refineEvidenceHead } from './facts/refine-evidence-head.ts';
 export { costBases, phaseSteps, stageSteps } from './reports/constants.ts';
-export { engineHoldReasons, engineOutcomes } from './pipeline/constants.ts';
+export { engineHoldReasons, engineOutcomes, hostFailures } from './pipeline/constants.ts';
 
 export type {
   Actor,

@@ -698,3 +698,224 @@ test('it starts a new round for an item.retry at the sign-off hold, as at any ho
 
   expect(position).toStrictEqual({ kind: 'phase', phase: 'merge', round: 2 });
 });
+
+test('it leaves the item at build after two resume-lost builds on a step with maxAttempts 2', () => {
+  const position: unknown = findPosition({
+    pipeline: buildMockPipeline(),
+    attempts: [
+      buildMockSettled({ phase: 'triage', outcome: 'accepted', endedAt: 1000 }),
+      buildMockSettled({ phase: 'design', outcome: 'designed', endedAt: 2000 }),
+      buildMockSettled({ phase: 'build', outcome: 'lost', endedAt: 3000, failure: 'resume-lost' }),
+      buildMockSettled({ phase: 'build', outcome: 'lost', endedAt: 4000, failure: 'resume-lost' }),
+    ],
+    retries: [],
+  });
+
+  expect(position).toStrictEqual({ kind: 'phase', phase: 'build', round: 1 });
+});
+
+test.each([['spawn-lost'], ['session-lost'], ['resume-lost'], ['host-unavailable']])(
+  'it leaves the item at its phase after a %s build that follows a counted failure',
+  (failure) => {
+    const position: unknown = findPosition({
+      pipeline: buildMockPipeline(),
+      attempts: [
+        buildMockSettled({ phase: 'triage', outcome: 'accepted', endedAt: 1000 }),
+        buildMockSettled({ phase: 'design', outcome: 'designed', endedAt: 2000 }),
+        buildMockSettled({ phase: 'build', outcome: 'abandoned', endedAt: 3000 }),
+        buildMockSettled({ phase: 'build', outcome: 'lost', endedAt: 4000, failure }),
+      ],
+      retries: [],
+    });
+
+    expect(position).toStrictEqual({ kind: 'phase', phase: 'build', round: 1 });
+  },
+);
+
+test('it holds the item with host failures used up after five host failures in a row', () => {
+  const position: unknown = findPosition({
+    pipeline: buildMockPipeline(),
+    attempts: [
+      buildMockSettled({ phase: 'triage', outcome: 'accepted', endedAt: 1000 }),
+      buildMockSettled({ phase: 'design', outcome: 'designed', endedAt: 2000 }),
+      buildMockSettled({ phase: 'build', outcome: 'lost', endedAt: 3000, failure: 'spawn-lost' }),
+      buildMockSettled({ phase: 'build', outcome: 'lost', endedAt: 4000, failure: 'session-lost' }),
+      buildMockSettled({ phase: 'build', outcome: 'lost', endedAt: 5000, failure: 'resume-lost' }),
+      buildMockSettled({
+        phase: 'build',
+        outcome: 'lost',
+        endedAt: 6000,
+        failure: 'host-unavailable',
+      }),
+      buildMockSettled({ phase: 'build', outcome: 'lost', endedAt: 7000, failure: 'resume-lost' }),
+    ],
+    retries: [],
+  });
+
+  expect(position).toStrictEqual({
+    kind: 'hold',
+    reason: 'host failures used up',
+    // oxlint-disable-next-line unicorn/no-thenable -- `then` names the phase a hold resumes; the object is never awaited
+    then: 'build',
+    round: 1,
+  });
+});
+
+test('it leaves the item at its phase after four host failures, a closeout-missing, then four more', () => {
+  const position: unknown = findPosition({
+    pipeline: buildMockPipeline(),
+    attempts: [
+      buildMockSettled({ phase: 'triage', outcome: 'accepted', endedAt: 1000 }),
+      buildMockSettled({ phase: 'design', outcome: 'designed', endedAt: 2000 }),
+      ...[3, 4, 5, 6].map((turn) =>
+        buildMockSettled({
+          phase: 'build',
+          outcome: 'lost',
+          endedAt: turn * 1000,
+          failure: 'resume-lost',
+        }),
+      ),
+      buildMockSettled({
+        phase: 'build',
+        outcome: 'lost',
+        endedAt: 7000,
+        failure: 'closeout-missing',
+      }),
+      ...[8, 9, 10, 11].map((turn) =>
+        buildMockSettled({
+          phase: 'build',
+          outcome: 'lost',
+          endedAt: turn * 1000,
+          failure: 'resume-lost',
+        }),
+      ),
+    ],
+    retries: [],
+  });
+
+  expect(position).toStrictEqual({ kind: 'phase', phase: 'build', round: 1 });
+});
+
+test.each([
+  { between: 'a usage-limit', phase: 'build', failure: 'usage-limit' },
+  {
+    between: 'an attempt of a phase the rules dropped',
+    phase: 'retired',
+    failure: 'closeout-missing',
+  },
+])('it starts the count of host failures over after $between', (row) => {
+  const position: unknown = findPosition({
+    pipeline: buildMockPipeline(),
+    attempts: [
+      buildMockSettled({ phase: 'triage', outcome: 'accepted', endedAt: 1000 }),
+      buildMockSettled({ phase: 'design', outcome: 'designed', endedAt: 2000 }),
+      ...[3, 4, 5, 6].map((turn) =>
+        buildMockSettled({
+          phase: 'build',
+          outcome: 'lost',
+          endedAt: turn * 1000,
+          failure: 'resume-lost',
+        }),
+      ),
+      buildMockSettled({ phase: row.phase, outcome: 'lost', endedAt: 7000, failure: row.failure }),
+      buildMockSettled({ phase: 'build', outcome: 'lost', endedAt: 8000, failure: 'resume-lost' }),
+    ],
+    retries: [],
+  });
+
+  expect(position).toStrictEqual({ kind: 'phase', phase: 'build', round: 1 });
+});
+
+test('it holds with attempts used up when a second closeout-missing follows the first across host failures', () => {
+  const position: unknown = findPosition({
+    pipeline: buildMockPipeline(),
+    attempts: [
+      buildMockSettled({ phase: 'triage', outcome: 'accepted', endedAt: 1000 }),
+      buildMockSettled({ phase: 'design', outcome: 'designed', endedAt: 2000 }),
+      ...[3, 4, 5, 6].map((turn) =>
+        buildMockSettled({
+          phase: 'build',
+          outcome: 'lost',
+          endedAt: turn * 1000,
+          failure: 'resume-lost',
+        }),
+      ),
+      buildMockSettled({
+        phase: 'build',
+        outcome: 'lost',
+        endedAt: 7000,
+        failure: 'closeout-missing',
+      }),
+      ...[8, 9, 10, 11].map((turn) =>
+        buildMockSettled({
+          phase: 'build',
+          outcome: 'lost',
+          endedAt: turn * 1000,
+          failure: 'resume-lost',
+        }),
+      ),
+      buildMockSettled({
+        phase: 'build',
+        outcome: 'lost',
+        endedAt: 12_000,
+        failure: 'closeout-missing',
+      }),
+    ],
+    retries: [],
+  });
+
+  expect(position).toStrictEqual({
+    kind: 'hold',
+    reason: 'attempts used up',
+    // oxlint-disable-next-line unicorn/no-thenable -- `then` names the phase a hold resumes; the object is never awaited
+    then: 'build',
+    round: 1,
+  });
+});
+
+test('it starts the count of host failures over after an item.retry', () => {
+  const position: unknown = findPosition({
+    pipeline: buildMockPipeline(),
+    attempts: [
+      buildMockSettled({ phase: 'triage', outcome: 'accepted', endedAt: 1000 }),
+      buildMockSettled({ phase: 'design', outcome: 'designed', endedAt: 2000 }),
+      ...[3, 4, 5, 6, 8, 9, 10, 11].map((turn) =>
+        buildMockSettled({
+          phase: 'build',
+          outcome: 'lost',
+          endedAt: turn * 1000,
+          failure: 'resume-lost',
+        }),
+      ),
+    ],
+    retries: [{ at: brandSchemas.instant.parse(7000), phase: null }],
+  });
+
+  expect(position).toStrictEqual({ kind: 'phase', phase: 'build', round: 1 });
+});
+
+test('it still counts a spawn-refused build toward maxAttempts', () => {
+  const position: unknown = findPosition({
+    pipeline: buildMockPipeline(),
+    attempts: [
+      buildMockSettled({ phase: 'triage', outcome: 'accepted', endedAt: 1000 }),
+      buildMockSettled({ phase: 'design', outcome: 'designed', endedAt: 2000 }),
+      buildMockSettled({ phase: 'build', outcome: 'abandoned', endedAt: 3000 }),
+      buildMockSettled({
+        phase: 'build',
+        outcome: 'lost',
+        endedAt: 4000,
+        failure: 'spawn-refused',
+      }),
+    ],
+    retries: [],
+  });
+
+  expect(position).toStrictEqual({
+    kind: 'hold',
+    reason: 'attempts used up',
+    // oxlint-disable-next-line unicorn/no-thenable -- `then` names the phase a hold resumes; the object is never awaited
+    then: 'build',
+    round: 1,
+  });
+});
