@@ -409,9 +409,8 @@ with no write. The fact carries the failure `no-capacity`, the outcome `lost` an
 it did when the attempt stayed, so pepys sees no change. The refusal row holds what atc answered:
 its error code, the cause it names under that code (`ram_budget_exceeded`, for example), and its
 message, cut to 500 characters. All three are null when atc gave no answer. The attempt row is gone,
-so `item_get` shows no capacity refusal. The refusal changes nothing about scheduling or retries,
-and the item stays ready. The pool then gives no pick for `recovery.capacity.holdSeconds`, which
-defaults to 60.
+so `item_get` shows no capacity refusal. The refusal uses up no attempt, and the item stays ready.
+The pool then gives no pick for `recovery.capacity.holdSeconds`, which defaults to 60.
 
 The claim numbers an attempt one above the highest number among the item's attempts in that phase. A
 deleted attempt leaves no gap behind the latest one, so the next claim takes the number that the

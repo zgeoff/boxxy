@@ -294,7 +294,7 @@ that proves it, such as `ci / vm-boot`, for work that only CI can show, such as 
 host with KVM. Triage or design names the check when it writes the line, through the close-out that
 sets acceptance, and the owner can name one with `item file` or `item edit`. The server never checks
 that a check of that name exists. The builder cites nothing for such a line and never waits for its
-check: the merge step requires the check instead
+check, because the merge step requires the check
 ([owner sign-off at merge](#owner-sign-off-at-merge)).
 
 The server checks nothing about a `test`, `ci-run` or `live-check` citation. A `check` or `verdict`
