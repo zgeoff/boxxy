@@ -35,15 +35,14 @@ export interface ForgetReport {
   // the strays with no session whose lookup by the spawn name threw; tried again on the next tick
   readonly unread: readonly UnreadStray[];
 
-  // the sessions whose transcript copy threw or ran past its budget, or whose row store threw;
-  // cleanup forgot each of them all the same
+  // the sessions whose transcript copy threw or ran past its budget, or whose row store threw, and
+  // the strays with no session whose missing row's store threw; cleanup closed each all the same
   readonly unsaved: readonly UnsavedTranscript[];
 }
 
-export interface UnsavedTranscript {
-  readonly session: AtcSessionId;
-  readonly error: unknown;
-}
+export type UnsavedTranscript =
+  | { readonly session: AtcSessionId; readonly error: unknown }
+  | { readonly session: null; readonly attempt: AttemptId; readonly error: unknown };
 
 export interface UnreadStray {
   readonly attempt: AttemptId;

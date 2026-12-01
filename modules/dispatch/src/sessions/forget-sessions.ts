@@ -66,6 +66,8 @@ export async function forgetSessions(input: ForgetSessionsInput): Promise<Forget
       unread.push({ attempt: attempt.id, error: result.error });
     } else if (result.session !== null) {
       collect(result, result.session);
+    } else if (result.failure !== null) {
+      unsaved.push({ session: null, attempt: attempt.id, error: result.failure.error });
     }
   }
 
@@ -133,9 +135,9 @@ async function forgetAttempt(
   const session = read.session;
 
   if (session === null) {
-    await writeSessionlessForget(input, attempt, isStray);
+    const failure = await writeSessionlessForget(input, attempt, isStray);
 
-    return { kind: 'done', failure: null, session };
+    return { kind: 'done', failure, session };
   }
 
   if (isStray) {
@@ -195,12 +197,14 @@ async function readAttemptSession(
   }
 }
 
-// a stray whose session never appeared: nothing to stop, save or forget, and no transcript at all
+// A stray whose session never appeared: nothing to stop, save or forget, and no transcript at all.
+// The missing row has its own write, so a failed store of it never undoes the forget or stops the
+// pass.
 async function writeSessionlessForget(
   input: ForgetSessionsInput,
   attempt: AttemptRow,
   isStray: boolean,
-): Promise<void> {
+): Promise<TranscriptFailure | null> {
   await input.store.exclusive(async (tx) => {
     if (isStray) {
       await writeAttemptMove(
@@ -212,22 +216,30 @@ async function writeSessionlessForget(
     }
 
     await writeAttemptMove(tx, attempt.id, { kind: 'session-forgotten' }, buildBase(input));
+  });
 
-    await tx.applyChange(
-      buildTranscriptChange(
-        [
-          {
-            attempt: attempt.id,
-            state: 'missing',
-            path: null,
-            bytes: null,
-            rows: null,
-            savedAt: null,
-            error: 'no session appeared for the spawn',
-          },
-        ],
-        input.now,
+  try {
+    await input.store.exclusive((tx) =>
+      tx.applyChange(
+        buildTranscriptChange(
+          [
+            {
+              attempt: attempt.id,
+              state: 'missing',
+              path: null,
+              bytes: null,
+              rows: null,
+              savedAt: null,
+              error: 'no session appeared for the spawn',
+            },
+          ],
+          input.now,
+        ),
       ),
     );
-  });
+
+    return null;
+  } catch (error) {
+    return { error };
+  }
 }

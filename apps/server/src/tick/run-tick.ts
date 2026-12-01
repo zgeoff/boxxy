@@ -326,6 +326,7 @@ async function runForget(deps: TickDeps): Promise<number> {
       deps.log.warn('the save of the transcripts of done sessions failed; cleanup forgot them', {
         sessions: report.unsaved.map((unsaved) => ({
           session: unsaved.session,
+          attempt: unsaved.session === null ? unsaved.attempt : null,
           error: formatErrorChain(unsaved.error),
         })),
       });

@@ -463,7 +463,13 @@ test('it logs each session whose transcript save failed, with the error', async 
 
   expect([ctx.logged, ctx.loggedFields]).toStrictEqual([
     ['the save of the transcripts of done sessions failed; cleanup forgot them'],
-    [{ sessions: [{ session: failed.atcSession, error: 'Error: atc gave no answer' }] }],
+    [
+      {
+        sessions: [
+          { session: failed.atcSession, attempt: null, error: 'Error: atc gave no answer' },
+        ],
+      },
+    ],
   ]);
 });
 

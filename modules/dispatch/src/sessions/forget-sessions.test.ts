@@ -753,6 +753,44 @@ test('it forgets every session of the pass when the store of a transcript row th
   });
 });
 
+test('it closes the cleanup of a stray with no session when the store of its missing row throws', async () => {
+  const ctx = await setupTest();
+  const stray = await ctx.strayWithoutSession();
+
+  ctx.clock.advance(24 * ctx.hourMs + 1000);
+
+  const fault = new Error('the database or disk is full');
+
+  const full: ClaimStore = {
+    ...ctx.store,
+    exclusive: (work) =>
+      ctx.store.exclusive((tx) =>
+        work({
+          ...tx,
+          applyChange: (change) =>
+            change.writes.some(
+              (write) => write.op === 'insert' && write.table === 'attempt_transcripts',
+            )
+              ? Promise.reject(fault)
+              : tx.applyChange(change),
+        }),
+      ),
+  };
+
+  const report = await ctx.forgetOn(full);
+  const after = await ctx.readAttempt(stray.attempt.id);
+
+  expect([report, after.sessionForgottenAt]).toStrictEqual([
+    {
+      forgotten: [],
+      failed: [],
+      unread: [],
+      unsaved: [{ session: null, attempt: stray.attempt.id, error: fault }],
+    },
+    ctx.clock.now(),
+  ]);
+});
+
 test('it stops a stray, saves its transcript, then forgets its session', async () => {
   const ctx = await setupTest();
   const stray = await ctx.strayBuild();
