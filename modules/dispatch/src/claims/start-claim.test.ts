@@ -399,7 +399,7 @@ test('it starts the hold over at 5 seconds after a spawn that starts a session',
   ]);
 });
 
-test("it fails the attempt as spawn-refused, with atc's refusal, once the host has refused for over 10 minutes", async () => {
+test("it fails the attempt as host-unavailable, with atc's refusal, once the host has refused for over 10 minutes", async () => {
   const ctx = await setupTest();
   const first = await ctx.claimBuild();
 
@@ -428,7 +428,7 @@ test("it fails the attempt as spawn-refused, with atc's refusal, once the host h
 
   expect([after.state, after.failure, after.refusal, fault?.kind]).toStrictEqual([
     'failed',
-    'spawn-refused',
+    'host-unavailable',
     { code: 'host_unavailable', problem: 'econnrefused', message: 'connection refused' },
     'fault',
   ]);
@@ -614,5 +614,5 @@ test('it gives up on an unreachable host after the give-up time of the rules it 
 
   const after = await ctx.readAttempt(second.attempt.id);
 
-  expect([after.state, after.failure]).toStrictEqual(['failed', 'spawn-refused']);
+  expect([after.state, after.failure]).toStrictEqual(['failed', 'host-unavailable']);
 });

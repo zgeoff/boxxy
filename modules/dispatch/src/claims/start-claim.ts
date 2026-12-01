@@ -93,7 +93,7 @@ export async function startClaim(input: StartClaimInput): Promise<RunnerFault | 
         ...base,
         store: input.store,
         attempt: attempt.id,
-        forced: holdSeconds === null ? 'spawn-refused' : 'no-capacity',
+        forced: pickRefusedFailure(refused.cause, holdSeconds),
         sessionStopped: true,
         refusal: refused.refusal,
 
@@ -137,4 +137,17 @@ function pickHoldSeconds(
   return now - streak.since > host.giveUpMinutes * minuteMs
     ? null
     : Math.min(host.firstWaitSeconds * 2 ** (streak.count - 1), host.maxWaitSeconds);
+}
+
+// A refusal that holds the pool back keeps no attempt. An unreachable host past its give-up time
+// fails the attempt as a host failure; any other refusal fails it as `spawn-refused`.
+function pickRefusedFailure(
+  cause: 'capacity' | 'host-unavailable' | 'other',
+  holdSeconds: number | null,
+): 'no-capacity' | 'host-unavailable' | 'spawn-refused' {
+  if (holdSeconds !== null) {
+    return 'no-capacity';
+  }
+
+  return cause === 'host-unavailable' ? 'host-unavailable' : 'spawn-refused';
 }
