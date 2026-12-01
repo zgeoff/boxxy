@@ -50,10 +50,10 @@ An edge is one of these:
 - `{ end }` ends the pipeline with a reason.
 - `{ hold }` holds the item for the owner with a reason.
 
-Any edge that is an object takes `notify: true`. At settle, a `{ to }` or `{ end }` edge with
-`notify: true` writes a [notify notice](./notices.md#the-notify-notice), and the item moves on. A
-`{ hold }` edge with `notify`, and a `{ to }` edge past its `max`, write their hold notice only.
-`next` and `again` take no `notify`.
+Any edge that is an object accepts `notify: true`. At settle, boxxy writes a
+[notify notice](./notices.md#the-notify-notice) for a `{ to }` or `{ end }` edge with
+`notify: true`, and the item moves on. For a `{ hold }` edge with `notify`, and for a `{ to }` edge
+past its `max`, boxxy writes only the hold notice. `next` and `again` accept no `notify`.
 
 ## Step gates and skips
 
@@ -133,7 +133,7 @@ the item's position: a phase, an end or a hold.
 A rules change never touches a live attempt: the attempt settles by the phase kind loaded when it
 settles. An item between attempts stands wherever the new rules put it. It can move to another
 phase, leave a hold because a `maxAttempts` or `max` went up, or take a hold because one went down.
-That last case sends no notice, because boxxy writes hold notices only at settle. Run
+boxxy sends no notice for that last case, because it writes hold notices only at settle. Run
 `boxxy rules dry-run <file>` before a rules change merges: it prints each open item's position now
 and under the new rules, and writes nothing.
 
@@ -436,12 +436,11 @@ may replace it, and the claim never starts an `idea` item until the owner adds o
 `boxxy item retry --phase design`. The `blocked` state means another item is in the way; a `blocked`
 outcome is different, and makes the item `waiting`.
 
-At an end, the state reads whether the pull request merged, never a merge phase's outcome, so a
-merge by hand and a merge by boxxy both make the item `done`. A
+At an end, boxxy derives the state from whether the pull request merged, never from a merge phase's
+outcome, so a merge by hand and a merge by boxxy both make the item `done`. A
 [pull request link](../interfaces/github.md#linking-a-pull-request) comes from the agent's hook or
 the server's watch. The item's build pull requests are those linked to its succeeded builds, or,
 when no succeeded build linked one, those linked to any build. A link stays with the build that made
 it first, and a retry pushes to the same pull request, so a failed build's link can hold the pull
 request that merged. An item on hold stays `waiting` even when its pull request merges. When the
-pull request closed unmerged, the owner runs `boxxy item retry <item> --phase build` or closes the
-item.
+pull request closed unmerged, run `boxxy item retry <item> --phase build` or close the item.

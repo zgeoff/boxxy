@@ -14,16 +14,16 @@ makes.
 
 The rules file's `repos` section gives each repo one ship rule. A repo with no entry ships `none`.
 
-| `ships`                                             | The item has shipped when                                                                                                |
-| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `none`                                              | never: the repo has nothing to wait for                                                                                  |
-| `{ deploy-tag: { tag } }`                           | the commit that `tag` names contains the item's merge commit                                                             |
-| `{ release: { prerelease? } }`                      | a published release contains the merge commit                                                                            |
-| `{ release: { prerelease? }, then: { repo, tag } }` | a release contains it, and `then.tag` in the deploy repo contains a bump of a release published no earlier than that one |
+| `ships`                                             | The item has shipped when                                                                                                              |
+| --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `none`                                              | never: the repo has nothing to wait for                                                                                                |
+| `{ deploy-tag: { tag } }`                           | the commit that `tag` names contains the item's merge commit                                                                           |
+| `{ release: { prerelease? } }`                      | a published release contains the merge commit                                                                                          |
+| `{ release: { prerelease? }, then: { repo, tag } }` | a release contains the merge commit, and `then.tag` in the deploy repo contains a bump of a release published no earlier than that one |
 
-The merge commit is the one of the latest merged pull request, by merge time, among the item's
-[build pull requests](./pipeline.md#derived-item-state). An item with no merged pull request has
-none.
+The item's merge commit belongs to whichever of its
+[build pull requests](./pipeline.md#derived-item-state) merged last. An item with no merged pull
+request has no merge commit.
 
 ## The shipped wait
 
@@ -79,11 +79,11 @@ A forge call that throws writes nothing for the items that needed it, logs a war
 pass reads again.
 
 When an item ships, the pass writes one `item_shipped` row, keyed by item and commit, and the
-`boxxy.item.shipped` fact in one store change. The row holds the rule, the ref (the deploy tag, or
-the release tag for `release`), the release tag a bump named for a `release` with `then` (stored as
-the rule `release-then-deploy`), and when the watch saw the ship, which is not when it happened. A
-row that exists already for the item and commit is never written twice. A webhook never changes
-boxxy state: only the watch writes `item_shipped`.
+`boxxy.item.shipped` fact in one store change. The row holds the rule, the ref, and the time the
+watch saw the ship, not the time the ship happened. The ref is the deploy tag, or the release tag
+for `release`. For a `release` with `then`, the row stores the rule as `release-then-deploy` and
+also holds the release tag that the bump named. The pass never writes a second row for one item and
+commit. A webhook never changes boxxy state: only the watch writes `item_shipped`.
 
 The watch reads GitHub through the forge adapter, never pepys. boxxy reads pepys only for reports,
 through a reader that never retries, and pepys records no deploy for a repo that deploys its own
