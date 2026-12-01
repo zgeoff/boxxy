@@ -70,7 +70,7 @@ test('it says to close out without waiting for CI, and how to cite a verify verd
   const guide = formatSessionGuide({ phase: 'build', outcomes: ['built'] });
 
   expect(guide).toContain(
-    'Close out without waiting for CI: the merge step waits for every required check, and sends the work back when one fails. For a `bun verify` feature, use `live-check`, with the feature name in `--ref` and the verdict that `bun verify done` gave on your machine in `--observed`.',
+    'Close out without waiting for CI, and cite only the tests and live checks that you ran. For a `bun verify` feature, use `live-check`, with the feature name in `--ref` and the verdict that `bun verify done` gave on your machine in `--observed`.',
   );
 });
 

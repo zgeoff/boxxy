@@ -12,11 +12,11 @@ test.each([
   },
   {
     refusal: { reason: 'pull-request-closed' },
-    line: 'the pull request is closed or merged, so boxxy records no check or verdict for it: record a test or a live-check that you ran',
+    line: 'the pull request is closed, merged or gone, so boxxy records no check or verdict for it: record a test or a live-check that you ran',
   },
   {
     refusal: { reason: 'check-pending', check: 'pr / checks', head: 'abc' },
-    line: 'check "pr / checks" is still running at abc: do not wait for CI, because the merge step waits for every required check; record a test or a live-check that you ran, and close out',
+    line: 'check "pr / checks" is still running at abc: do not wait for CI; record a test or a live-check that you ran, and close out',
   },
   {
     refusal: { reason: 'check-failed', check: 'pr / checks', head: 'abc' },
@@ -32,7 +32,7 @@ test.each([
   },
   {
     refusal: { reason: 'verify-failed', feature: 'file-item', head: 'abc', note: 'no report' },
-    line: 'the verify gate failed at abc (no report): fix the report, then record the verdict that `bun verify done` gave on your machine as a live-check',
+    line: 'the verify gate did not pass at abc (no report): record the verdict that `bun verify done` gave on your machine as a live-check',
   },
   {
     refusal: { reason: 'verdict-missing', feature: 'file-item', head: 'abc' },

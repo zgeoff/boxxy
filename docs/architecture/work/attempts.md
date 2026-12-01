@@ -241,9 +241,9 @@ current head. The current head is null when the close-out has no open pull reque
 and the problem then carries the cause: the server has no forge (no `github` section in the config),
 the item has no linked pull request, GitHub no longer finds the pull request, or the pull request is
 closed or merged. Each cited `check` or `verdict` of that close-out gets the problem, and the CLI's
-line names the cause. The agent records the check or verdict again at the new head and cites the new
-ID. The parser never re-checks the citations of an earlier round's close-out, and no other evidence
-kind gets the problem.
+line names the cause. When the head moved, the CLI's line tells the agent to cite a `test` or a
+`live-check` that it ran in place of the stale evidence. The parser never re-checks the citations of
+an earlier round's close-out, and no other evidence kind gets the problem.
 
 The close-out parser returns every problem at once, except that a close-out which fails the schema
 gets only its schema problems. Each problem's path points at the index the agent sent. The parser

@@ -70,10 +70,9 @@ Run `boxxy attempt current` for the attempt ID and the JSON Schema of the close-
 test or a live check that you ran, record it with
 `boxxy attempt evidence --kind <test|live-check> --ref <what you checked>` and use the ID it prints.
 For a `bun verify` feature, use `live-check` with the feature name in `--ref`, and the verdict that
-`bun verify done` gave in `--observed`. Close out without waiting for CI: the merge step waits for
-every required check, and sends the work back when one fails. Before you end, send the close-out
-body as JSON on stdin to `boxxy attempt close-out`. When it prints problems, fix each one and send
-it again. The first valid close-out is final, and a session that ends without one fails.
+`bun verify done` gave in `--observed`. Close out without waiting for CI. Before you end, send the
+close-out body as JSON on stdin to `boxxy attempt close-out`. When it prints problems, fix each one
+and send it again. The first valid close-out is final, and a session that ends without one fails.
 
 When you wait for something, such as a background task, you may end your turn, but wake at least
 every 30 minutes to check on it. boxxy fails a session that shows no activity for longer than its

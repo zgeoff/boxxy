@@ -14,8 +14,8 @@ const recordInstead = 'record a test or a live-check that you ran';
 const recordVerdict =
   'record the verdict that `bun verify done` gave on your machine as a live-check';
 
-// One line for the agent to act on. A builder cites only the evidence it ran itself, so each line
-// points at a `test` or a `live-check`, and none tells it to wait for CI.
+// One line for the agent to act on. The rules repository's pipeline contract tells a builder never
+// to wait for CI, so each line points at a `test` or a `live-check`.
 export function describeCheckedRefusal(refusal: CheckedRefusal): string {
   const check = refusal.check ?? '';
   const feature = refusal.feature ?? '';
@@ -35,12 +35,12 @@ export function describeCheckedRefusal(refusal: CheckedRefusal): string {
     .with(
       'pull-request-closed',
       () =>
-        `the pull request is closed or merged, so boxxy records no check or verdict for it: ${recordInstead}`,
+        `the pull request is closed, merged or gone, so boxxy records no check or verdict for it: ${recordInstead}`,
     )
     .with(
       'check-pending',
       () =>
-        `check "${check}" is still running at ${head}: do not wait for CI, because the merge step waits for every required check; ${recordInstead}, and close out`,
+        `check "${check}" is still running at ${head}: do not wait for CI; ${recordInstead}, and close out`,
     )
     .with(
       'check-failed',
@@ -57,10 +57,7 @@ export function describeCheckedRefusal(refusal: CheckedRefusal): string {
       () =>
         `the verify gate has not finished at ${head}: do not wait for CI; ${recordVerdict}, and close out`,
     )
-    .with(
-      'verify-failed',
-      () => `the verify gate failed at ${head}${note}: fix the report, then ${recordVerdict}`,
-    )
+    .with('verify-failed', () => `the verify gate did not pass at ${head}${note}: ${recordVerdict}`)
     .with(
       'verdict-missing',
       () =>
