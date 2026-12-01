@@ -58,9 +58,9 @@ export const access = {
   'report.cost': buildOwnerRead('boxxy cost <item>'),
   'report.stageTimes': buildOwnerRead('boxxy times <item>'),
 
-  // An agent in a session needs what it works on, a place for evidence, the close-out, and a
-  // read of the other items of its repo. Five tools, on their own endpoint, so a session's tool
-  // list holds no command on another item.
+  // An agent in a session needs what it works on, a place for evidence and progress notes, the
+  // close-out, and a read of the other items of its repo. Six tools, on their own endpoint, so a
+  // session's tool list holds no command on another item.
   'attempt.current': {
     caller: 'session',
     actor: 'none',
@@ -73,6 +73,15 @@ export const access = {
     actor: 'boxxy:attempt:<id>',
     tool: 'session',
     cli: 'boxxy attempt evidence --kind --ref [--observed]',
+    scope: 'none',
+  },
+
+  // A note is a store row with no fact, so no fact names its actor.
+  'attempt.note': {
+    caller: 'session',
+    actor: 'none',
+    tool: 'session',
+    cli: 'boxxy attempt note --text',
     scope: 'none',
   },
   'attempt.closeOut': {

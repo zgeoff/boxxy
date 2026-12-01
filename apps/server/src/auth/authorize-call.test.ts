@@ -17,14 +17,19 @@ async function setupTest() {
   return {
     ...server,
 
-    // the rows a session or hook call could change: the attempts, the bound agent sessions and
-    // the outbox
+    // the rows a session or hook call could change: the attempts, their notes, the bound agent
+    // sessions and the outbox
     readCallState: () =>
-      server.deps.store.read(async (tx) => ({
-        live: await tx.listLiveAttempts(),
-        bound: await tx.findAttemptByAgentSession(brandSchemas.agentSessionId.parse('agent-1')),
-        facts: await tx.readUnsentFacts(10_000),
-      })),
+      server.deps.store.read(async (tx) => {
+        const live = await tx.listLiveAttempts();
+
+        return {
+          live,
+          notes: await Promise.all(live.map((attempt) => tx.listAttemptNotes(attempt.id))),
+          bound: await tx.findAttemptByAgentSession(brandSchemas.agentSessionId.parse('agent-1')),
+          facts: await tx.readUnsentFacts(10_000),
+        };
+      }),
   };
 }
 

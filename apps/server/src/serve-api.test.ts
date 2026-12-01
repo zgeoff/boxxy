@@ -358,7 +358,7 @@ test('it lists the 25 owner tools on /mcp', async () => {
   expect(tools.map((tool) => [tool.name])).toIncludeSameMembers(listOwnerTools());
 });
 
-test('it lists only the five session tools on /mcp/session', async () => {
+test('it lists only the six session tools on /mcp/session', async () => {
   const ctx = await setupTest();
   const tools = await ctx.listTools('worker', '/mcp/session');
 
@@ -368,6 +368,7 @@ test('it lists only the five session tools on /mcp/session', async () => {
     'attempt_evidence',
     'attempt_get_item',
     'attempt_list_items',
+    'attempt_note',
   ]);
 });
 

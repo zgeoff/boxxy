@@ -41,10 +41,11 @@ test('#listOwnerTools lists the 26 owner tools in snake case', () => {
   ]);
 });
 
-test('#listSessionProcedures lists the five session and two hook procedures', () => {
+test('#listSessionProcedures lists the six session and two hook procedures', () => {
   expect(listSessionProcedures()).toStrictEqual([
     ['attempt.current'],
     ['attempt.evidence'],
+    ['attempt.note'],
     ['attempt.closeOut'],
     ['attempt.listItems'],
     ['attempt.getItem'],
@@ -53,10 +54,11 @@ test('#listSessionProcedures lists the five session and two hook procedures', ()
   ]);
 });
 
-test('#listSessionTools lists the five session tools in snake case', () => {
+test('#listSessionTools lists the six session tools in snake case', () => {
   expect(listSessionTools()).toStrictEqual([
     ['attempt_current'],
     ['attempt_evidence'],
+    ['attempt_note'],
     ['attempt_close_out'],
     ['attempt_list_items'],
     ['attempt_get_item'],

@@ -13,6 +13,7 @@ import { oc } from '@orpc/contract';
 import { z } from 'zod';
 import { attemptGetContract } from './attempts/attempt-get-contract.ts';
 import { attemptTranscriptContract } from './attempts/attempt-transcript-contract.ts';
+import { buildAttemptNoteContract } from './attempts/build-attempt-note-contract.ts';
 import { authContract } from './auth-contract.ts';
 import { capacityRefusalsSchema } from './capacity-refusals-schema.ts';
 import { attemptEvidenceOutput } from './evidence/attempt-evidence-output.ts';
@@ -471,6 +472,7 @@ export const contract = {
     )
       .input(attemptEvidenceInput)
       .output(attemptEvidenceOutput),
+    ...buildAttemptNoteContract(sessionRef),
     ...itemReadContract,
 
     // A hook program calls it, as `boxxy hook session-start`, after it has fetched the skills.

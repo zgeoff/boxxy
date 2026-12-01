@@ -7,6 +7,7 @@ export function buildSessionInput(procedure: string, attempt: string): unknown {
     'attempt.getItem': { item: 'i-1' },
     'attempt.evidence': { session, kind: 'test', ref: 'bun test' },
     'attempt.closeOut': { session, closeOut: {} },
+    'attempt.note': { session, text: 'Wrote the parser.' },
     'attempt.bindSession': {
       session: { attempt, agentSession: 'agent-1', product: 'claude_code' },
       seenAt: '2026-11-01T09:00:00Z',

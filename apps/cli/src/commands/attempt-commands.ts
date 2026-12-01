@@ -67,6 +67,26 @@ export const attemptCommands: readonly Command[] = [
     },
   },
   {
+    path: ['attempt', 'note'],
+    procedure: 'attempt.note',
+    summary:
+      'Stores a progress note on the attempt of this session, and prints its number. If the attempt fails, the next attempt of the phase reads its notes.',
+    options: { text: { type: 'string' } },
+    run: async (call) => {
+      const text = call.args.requireString('text');
+
+      const attempt = await readCurrentAttempt(call.client);
+
+      if (attempt === null) {
+        return buildErrorResult(waitMessage, exitCodes.retryLater);
+      }
+
+      const answer = await call.client.attempt.note({ session: { attempt }, text });
+
+      return describeNoteAnswer(answer);
+    },
+  },
+  {
     path: ['attempt', 'close-out'],
     procedure: 'attempt.closeOut',
     summary: 'Sends the close-out, read as JSON from stdin. The first valid close-out is final.',
@@ -149,6 +169,29 @@ function describeEvidenceAnswer(answer: EvidenceAnswer): CLIResult {
       buildErrorResult('this attempt is over'),
     )
     .with({ kind: 'refused' }, (refused) => buildErrorResult(describeCheckedRefusal(refused)))
+    .exhaustive();
+}
+
+type NoteAnswer = Awaited<ReturnType<BoxxyClient['attempt']['note']>>;
+
+const storedNothing = 'boxxy stored nothing';
+
+function describeNoteAnswer(answer: NoteAnswer): CLIResult {
+  return match(answer)
+    .with({ kind: 'noted' }, (noted) => buildTextResult(String(noted.seq)))
+    .with({ kind: 'refused', reason: 'no-attempt' }, () => buildErrorResult(waitMessage))
+    .with({ kind: 'refused', reason: 'not-current' }, () =>
+      buildErrorResult('this attempt is over'),
+    )
+    .with({ kind: 'refused', reason: 'empty' }, () =>
+      buildErrorResult(`a note needs some text; ${storedNothing}`),
+    )
+    .with({ kind: 'refused', reason: 'too-long' }, () =>
+      buildErrorResult(`a note holds at most 2,000 characters; ${storedNothing}`),
+    )
+    .with({ kind: 'refused', reason: 'too-many' }, () =>
+      buildErrorResult(`this attempt holds 50 notes, the most it may hold; ${storedNothing}`),
+    )
     .exhaustive();
 }
 

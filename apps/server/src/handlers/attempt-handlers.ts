@@ -4,6 +4,7 @@ import {
   linkPullRequest,
   pickCallAttempt,
   recordEvidence,
+  writeAttemptNote,
 } from '@boxxy/dispatch';
 import type { CallRef, EvidenceDraft } from '@boxxy/dispatch';
 import type { AttemptRow, ItemView, LoadedRules, RepoName } from '@boxxy/model';
@@ -32,6 +33,7 @@ export const attemptHandlers = {
       ? await options.context.deps.store.read(async (tx) => ({
           attempt: await tx.readAttempt(attemptID.data),
           transcript: await tx.readAttemptTranscript(attemptID.data),
+          notes: await tx.listAttemptNotes(attemptID.data),
         }))
       : null;
 
@@ -39,7 +41,11 @@ export const attemptHandlers = {
       throw notFound({ data: { attempt: options.input.attempt } });
     }
 
-    return { ...read.attempt, transcript: buildTranscriptSummary(read.transcript) };
+    return {
+      ...read.attempt,
+      transcript: buildTranscriptSummary(read.transcript),
+      notes: read.notes.map((note) => ({ seq: note.seq, at: note.at, text: note.text })),
+    };
   }),
   transcript: attemptTranscriptHandler,
   current: api.attempt.current.handler(async (options) => {
@@ -201,6 +207,17 @@ export const attemptHandlers = {
       now: deps.clock.now(),
       newId: deps.newId,
     });
+  }),
+  note: api.attempt.note.handler((options) => {
+    const input = options.input;
+    const deps = options.context.deps;
+    const call = buildCallRef(options.context.call, input.session.attempt);
+
+    if (call === null) {
+      return noAttempt;
+    }
+
+    return writeAttemptNote({ store: deps.store, call, text: input.text, now: deps.clock.now() });
   }),
   bindSession: api.attempt.bindSession.handler(async (options) => {
     const input = options.input;
