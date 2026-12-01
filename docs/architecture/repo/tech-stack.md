@@ -115,11 +115,11 @@ so change it in zgeoff/tools. Its
 [downstream repo setup runbook](https://github.com/zgeoff/tools/blob/main/docs/runbooks/downstream-repo-setup.md)
 gives the one-time steps for a new repo.
 
-boxxy's `.claude/hooks/start.ts` is the start-up stub that the `hook-start` entry of zgeoff/tools
-delivers, and `.claude/settings.json` runs it before each edit and around each shell command. The
-stub hands each hook call to `@zgeoff/agent-hooks`. `.claude/skill-gate.json` maps boxxy's own file
-globs to skills, and the `skill-gate-rules` entry of zgeoff/tools lists boxxy in its `except`, so
-repo-sync never overwrites it.
+Repo-sync delivers `.claude/hooks/start.ts` through the `hook-start` entry of zgeoff/tools.
+`.claude/settings.json` runs this stub before each edit and around each shell command, and the stub
+hands each hook call to `@zgeoff/agent-hooks`. Edit boxxy's own gate rules in
+`.claude/skill-gate.json`: the `skill-gate-rules` entry of zgeoff/tools lists boxxy in its `except`,
+so repo-sync never overwrites that file.
 
 ## TypeScript and package manifests
 
