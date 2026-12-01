@@ -15,16 +15,8 @@ test.each([
     line: 'the pull request is closed, merged or gone, so boxxy records no check or verdict for it: record a test or a live-check that you ran',
   },
   {
-    refusal: { reason: 'check-pending', check: 'pr / checks', head: 'abc' },
-    line: 'check "pr / checks" is still running at abc: do not wait for CI; record a test or a live-check that you ran, and close out',
-  },
-  {
     refusal: { reason: 'check-failed', check: 'pr / checks', head: 'abc' },
     line: 'check "pr / checks" did not pass at abc: fix the cause and push, then record a test or a live-check that shows the fix',
-  },
-  {
-    refusal: { reason: 'check-missing', check: 'pr / checks', head: 'abc' },
-    line: 'no check run named "pr / checks" at abc, and a build cites no CI check: record a test or a live-check that you ran',
   },
   {
     refusal: { reason: 'verify-pending', feature: 'file-item', head: 'abc' },

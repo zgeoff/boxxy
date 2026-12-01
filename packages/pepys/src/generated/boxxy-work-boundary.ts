@@ -128,7 +128,6 @@ export interface BoxxyItemFiledPayloadAcceptanceItem {
   text: string;
   evidence: string[];
   tags?: string[];
-  check?: string;
 }
 
 export interface BoxxyItemFiledPayloadFields {
@@ -169,7 +168,6 @@ export interface BoxxyItemEditedPayloadAcceptanceItem {
   text: string;
   evidence: string[];
   tags?: string[];
-  check?: string;
 }
 
 export interface BoxxyItemEditedPayloadFields {
@@ -1081,19 +1079,11 @@ function decodeBoxxyItemFiledPayloadAcceptanceItem(value: unknown): BoxxyItemFil
     return undefined;
   }
 
-  const raw4 = 'check' in value ? value.check : undefined;
-  const field4 = raw4 === undefined ? undefined : typeof raw4 === 'string' ? raw4 : undefined;
-
-  if (raw4 !== undefined && field4 === undefined) {
-    return undefined;
-  }
-
   return {
     id: field0,
     text: field1,
     evidence: field2,
     ...(field3 === undefined ? {} : { tags: field3 }),
-    ...(field4 === undefined ? {} : { check: field4 }),
   };
 }
 
@@ -1418,19 +1408,11 @@ function decodeBoxxyItemEditedPayloadAcceptanceItem(value: unknown): BoxxyItemEd
     return undefined;
   }
 
-  const raw4 = 'check' in value ? value.check : undefined;
-  const field4 = raw4 === undefined ? undefined : typeof raw4 === 'string' ? raw4 : undefined;
-
-  if (raw4 !== undefined && field4 === undefined) {
-    return undefined;
-  }
-
   return {
     id: field0,
     text: field1,
     evidence: field2,
     ...(field3 === undefined ? {} : { tags: field3 }),
-    ...(field4 === undefined ? {} : { check: field4 }),
   };
 }
 

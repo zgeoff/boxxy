@@ -19,6 +19,7 @@ export function buildMockMergeObservation(
     mergeable: 'clean',
     checks: new Map([['pr / checks', 'success']]),
     baseRequired: [],
+    citedChecks: [],
     mergeCommit: null,
     review: {
       head,

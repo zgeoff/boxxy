@@ -288,20 +288,15 @@ example with `{{ ticket }}`.
 
 ## The build close-out
 
-A `built` close-out cites evidence for every line of the item's acceptance list that names no CI
-check, and the cited IDs join the list when the attempt settles. A line may name the CI check run
-that proves it, such as `ci / vm-boot`, for work that only CI can show, such as booting a VM on a
-host with KVM. Triage or design names the check when it writes the line, through the close-out that
-sets acceptance, and the owner can name one with `item file` or `item edit`. The server never checks
-that a check of that name exists. The builder cites nothing for such a line and never waits for its
-check, because the merge step requires the check
-([owner sign-off at merge](#owner-sign-off-at-merge)).
-
-The server checks nothing about a `test`, `ci-run` or `live-check` citation. A `check` or `verdict`
-citation is checked evidence: the server read the result from GitHub at the pull request's head when
-the agent recorded it, and refuses the close-out with `stale-evidence` when the head has moved
-since, or when no open pull request gives a head, such as a closed or merged one
-([evidence](./attempts.md#evidence)). The merge step never reads checked evidence again.
+A `built` close-out cites evidence for every line of the item's acceptance list, and the cited IDs
+join the list when the attempt settles. The server checks nothing about a `test`, `ci-run` or
+`live-check` citation. A `check` or `verdict` citation is checked evidence: the server read the
+result from GitHub at the pull request's head when the agent recorded it, and refuses the close-out
+with `stale-evidence` when the head has moved since, or when no open pull request gives a head, such
+as a closed or merged one ([evidence](./attempts.md#evidence)). A `check` citation may still be
+running, or have no run yet, when the builder records it, so a builder cites a check that only CI
+can run, such as one that boots a VM, without waiting for it. The merge step requires each check
+that the latest `built` close-out cites, and never reads the checked rows again.
 
 ## The review
 
@@ -373,10 +368,9 @@ pipelines:
   merge attempt, so one send-back sends the item back once. A verdict counts only at the head the
   job read.
 
-The required checks are the rules' `merge.checks`, the base branch's required checks, and each check
-that a line of the item's acceptance list names. The claim reads the named checks into the merge
-attempt's input, so an edit to the list during an attempt counts from the next attempt. A merge step
-with `criteria` reads only its tagged lines, so it leaves out the checks that the other lines name.
+The required checks are the rules' `merge.checks`, the base branch's required checks, and each
+`check` that the item's latest `built` close-out cites as evidence. The job reads the cited checks
+from the store on each read.
 
 The merge rule checks these in order, and the first that decides ends the attempt:
 

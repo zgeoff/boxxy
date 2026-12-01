@@ -18,6 +18,7 @@ import {
   toMergeObservationJSON,
 } from '@boxxy/model';
 import invariant from 'tiny-invariant';
+import { collectCitedChecks } from './collect-cited-checks.ts';
 import { isSignoffCovered } from './is-signoff-covered.ts';
 import { pickSignoffVerdict } from './pick-signoff-verdict.ts';
 import type { MergeJobDeps } from './types.ts';
@@ -81,6 +82,7 @@ export function createMergeJob(deps: MergeJobDeps): JobWorker {
           review: findLatestReview(detail.attempts),
           changedPaths,
           signoff: pickSignoffVerdict(detail.item.levers, detail.attempts),
+          citedChecks: collectCitedChecks(detail.attempts, detail.evidence),
           ...openState,
         };
 

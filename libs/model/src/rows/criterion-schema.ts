@@ -7,5 +7,4 @@ export const criterionSchema: z.ZodType<Criterion> = z.object({
   text: z.string().min(1),
   evidence: z.array(brandSchemas.factId),
   tags: z.array(z.string().min(1)).exactOptional(),
-  check: z.string().min(1).exactOptional(),
 });

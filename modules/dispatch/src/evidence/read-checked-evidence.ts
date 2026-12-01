@@ -1,6 +1,6 @@
 import { findPullRequestLink } from '@boxxy/closeout';
 import type { AttemptRow, CheckedEvidenceRefusal, CommitSha } from '@boxxy/model';
-import { pickCheckRefusal } from './pick-check-refusal.ts';
+import { pickCheckResult } from './pick-check-result.ts';
 import { pickVerdictRefusal } from './pick-verdict-refusal.ts';
 import type { RecordEvidenceInput } from './types.ts';
 
@@ -9,8 +9,9 @@ export interface CheckedDraft {
   readonly ref: string;
 }
 
+// `pending`: a check still going, or one with no run yet, at `head`
 export type CheckedReading =
-  | { readonly kind: 'passed'; readonly head: CommitSha }
+  | { readonly kind: 'passed' | 'pending'; readonly head: CommitSha }
   | { readonly kind: 'retry' }
   | { readonly kind: 'refused'; readonly refusal: CheckedEvidenceRefusal };
 
@@ -52,12 +53,15 @@ export async function readCheckedEvidence(
 
     const checks = await forge.readChecks(link.repo, head);
 
-    const verify = draft.kind === 'verdict' ? await verifier.readAt(ref, head) : null;
+    if (draft.kind === 'check') {
+      const result = pickCheckResult(draft.ref, head, checks.get(draft.ref));
 
-    const refusal =
-      verify === null
-        ? pickCheckRefusal(draft.ref, head, checks.get(draft.ref))
-        : pickVerdictRefusal(draft.ref, head, checks.get(input.gateCheck), verify);
+      return result.kind === 'refused' ? result : { kind: result.kind, head };
+    }
+
+    const verify = await verifier.readAt(ref, head);
+
+    const refusal = pickVerdictRefusal(draft.ref, head, checks.get(input.gateCheck), verify);
 
     return refusal === null ? { kind: 'passed', head } : { kind: 'refused', refusal };
   } catch {

@@ -11,8 +11,5 @@ export function missingCriteria(
     cited.filter((entry) => known.has(entry.evidence)).map((entry) => entry.criterion),
   );
 
-  return item.acceptance
-    .filter((criterion) => criterion.check === undefined)
-    .map((criterion) => criterion.id)
-    .filter((id) => !met.has(id));
+  return item.acceptance.map((criterion) => criterion.id).filter((id) => !met.has(id));
 }

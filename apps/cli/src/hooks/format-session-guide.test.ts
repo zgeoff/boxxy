@@ -70,7 +70,15 @@ test('it says to close out without waiting for CI, and how to cite a verify verd
   const guide = formatSessionGuide({ phase: 'build', outcomes: ['built'] });
 
   expect(guide).toContain(
-    'Close out without waiting for CI, and cite only the tests and live checks that you ran. For a `bun verify` feature, use `live-check`, with the feature name in `--ref` and the verdict that `bun verify done` gave on your machine in `--observed`.',
+    'Close out without waiting for CI. For a `bun verify` feature, use `live-check`, with the feature name in `--ref` and the verdict that `bun verify done` gave on your machine in `--observed`.',
+  );
+});
+
+test('it says how to cite a CI check that boxxy records while it runs', () => {
+  const guide = formatSessionGuide({ phase: 'build', outcomes: ['built'] });
+
+  expect(guide).toContain(
+    'To cite a CI check that proves a line, such as one only CI can run, record it with `--kind check --ref <check name>` once the pull request is open. boxxy records it while it runs, and the merge waits for it to pass.',
   );
 });
 
@@ -95,13 +103,5 @@ test('it names the evidence kind of a long log, and where its link goes', () => 
 
   expect(guide).toContain(
     'For a log too long for `--observed`, such as the raw runs of a benchmark, upload it to a place that outlives this machine. Then use `live-check`, with the link in `--ref` and what the log shows in `--observed`.',
-  );
-});
-
-test('it says to cite nothing for a line that names a CI check', () => {
-  const guide = formatSessionGuide({ phase: 'build', outcomes: ['built'] });
-
-  expect(guide).toContain(
-    'An acceptance line with a `check` field names the CI check that proves it: a build close-out cites nothing for that line, because boxxy requires the check at merge.',
   );
 });

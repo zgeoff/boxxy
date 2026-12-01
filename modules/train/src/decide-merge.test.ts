@@ -51,7 +51,6 @@ function setupTest() {
           checks: ['pr / checks'],
           signoff: [{ name: 'skills', paths: ['**/SKILL.md'], repos: null }],
         },
-        acceptanceChecks: [],
         deadlinePassed: false,
         acted: null,
         now: brandSchemas.instant.parse(1_900_000_000_000),
@@ -437,28 +436,29 @@ test.each([
     ] as const),
   ],
   ['missing', new Map([['pr / checks', 'success']] as const)],
-])('it waits for a check that an acceptance line names while it is %s', (_state, checks) => {
+])('it waits for a check that the build cited while it is %s', (_state, checks) => {
   const ctx = setupTest();
-  const observed = buildMockMergeObservation({ checks });
+  const observed = buildMockMergeObservation({ citedChecks: ['ci / vm-boot'], checks });
 
-  expect(ctx.decide({ observed, acceptanceChecks: ['ci / vm-boot'] })).toStrictEqual({
+  expect(ctx.decide({ observed })).toStrictEqual({
     kind: 'wait',
     reason: 'checks pending',
     pending: ['ci / vm-boot'],
   });
 });
 
-test('it finishes repair when a check that an acceptance line names is red', () => {
+test('it finishes repair when a check that the build cited is red', () => {
   const ctx = setupTest();
 
   const observed = buildMockMergeObservation({
+    citedChecks: ['ci / vm-boot'],
     checks: new Map([
       ['pr / checks', 'success'],
       ['ci / vm-boot', 'failure'],
     ]),
   });
 
-  expect(ctx.decide({ observed, acceptanceChecks: ['ci / vm-boot'] })).toStrictEqual({
+  expect(ctx.decide({ observed })).toStrictEqual({
     kind: 'finish',
     closeOut: toJSONValue(
       buildMockMergeCloseOut({

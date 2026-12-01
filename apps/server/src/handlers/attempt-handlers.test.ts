@@ -243,7 +243,7 @@ test('#evidence records a check that passed at the head of the linked pull reque
   ]);
 });
 
-test('#evidence answers why a check that is still running is refused', async () => {
+test('#evidence answers why a check that failed is refused', async () => {
   const ctx = await setupTest();
   const attempt = await ctx.seedStartedAttempt(brandSchemas.phaseName.parse('build'));
 
@@ -258,7 +258,7 @@ test('#evidence answers why a check that is still running is refused', async () 
     reading: { state: 'open', mergedAt: null, mergeCommit: null, commits: [], head },
   });
 
-  ctx.forge.seedChecks({ repo, head, checks: { 'pr / checks': 'pending' } });
+  ctx.forge.seedChecks({ repo, head, checks: { 'pr / checks': 'failure' } });
 
   await ctx.recordPullRequest(attempt.id, 'https://github.com/example/app/pull/7');
 
@@ -271,7 +271,7 @@ test('#evidence answers why a check that is still running is refused', async () 
   expect(answer).toStrictEqual({
     status: 200,
     body: {
-      json: { kind: 'refused', reason: 'check-pending', check: 'pr / checks', head },
+      json: { kind: 'refused', reason: 'check-failed', check: 'pr / checks', head },
     },
   });
 });

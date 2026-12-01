@@ -8,6 +8,5 @@ export function buildCriteria(acceptance: readonly CriterionDraft[]): Criterion[
     text: criterion.text,
     evidence: [],
     ...(criterion.tags === undefined ? {} : { tags: criterion.tags }),
-    ...(criterion.check === undefined ? {} : { check: criterion.check }),
   }));
 }

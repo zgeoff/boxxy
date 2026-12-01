@@ -153,16 +153,13 @@ test('it records a verdict when the gate passed and the report lists the feature
   ]);
 });
 
-test.each([
-  { state: 'pending', reason: 'check-pending' },
-  { state: 'failure', reason: 'check-failed' },
-] as const)('it refuses a check in $state and writes no row and no fact', async (row) => {
+test('it refuses a check that failed, and writes no row and no fact', async () => {
   const ctx = await setupTest();
   const attempt = await ctx.startBuild();
 
   await ctx.linkOpenPullRequest(attempt, ctx.firstHead);
 
-  ctx.putChecks(ctx.firstHead, { 'pr / checks': row.state });
+  ctx.putChecks(ctx.firstHead, { 'pr / checks': 'failure' });
 
   const answer = await ctx.record(attempt, { kind: 'check', ref: 'pr / checks' });
   const rows = await ctx.readEvidence(attempt);
@@ -170,7 +167,7 @@ test.each([
 
   expect(answer).toStrictEqual({
     kind: 'refused',
-    reason: row.reason,
+    reason: 'check-failed',
     check: 'pr / checks',
     head: ctx.firstHead,
   });
@@ -179,7 +176,39 @@ test.each([
   expect(facts).toStrictEqual([]);
 });
 
-test('it refuses a check that only a commit status carries as check-missing', async () => {
+test('it records a check still running at the head as pending', async () => {
+  const ctx = await setupTest();
+  const attempt = await ctx.startBuild();
+
+  await ctx.linkOpenPullRequest(attempt, ctx.firstHead);
+
+  ctx.putChecks(ctx.firstHead, { 'ci / vm-boot': 'pending' });
+
+  const answer = await ctx.record(attempt, { kind: 'check', ref: 'ci / vm-boot' });
+  const rows = await ctx.readEvidence(attempt);
+  const facts = await ctx.listFacts('boxxy.evidence.recorded');
+
+  expect(answer).toStrictEqual({ kind: 'recorded', factId: expect.any(String) });
+
+  expect(rows.map((row) => [row.kind, row.ref, row.observed, row.head])).toContainEqual([
+    'check',
+    'ci / vm-boot',
+    'pending',
+    ctx.firstHead,
+  ]);
+
+  expect(facts.map((fact) => fact.payload)).toStrictEqual([
+    {
+      attempt: attempt.id,
+      kind: 'check',
+      ref: 'ci / vm-boot',
+      observed: 'pending',
+      head: ctx.firstHead,
+    },
+  ]);
+});
+
+test('it records a check with no run at the head, such as one only a commit status carries, as pending', async () => {
   const ctx = await setupTest();
   const attempt = await ctx.startBuild();
 
@@ -189,17 +218,20 @@ test('it refuses a check that only a commit status carries as check-missing', as
     repo: ctx.repo,
     head: ctx.firstHead,
     checks: {},
-    statuses: { 'pr / checks': 'success' },
+    statuses: { 'ci / vm-boot': 'success' },
   });
 
-  const answer = await ctx.record(attempt, { kind: 'check', ref: 'pr / checks' });
+  const answer = await ctx.record(attempt, { kind: 'check', ref: 'ci / vm-boot' });
+  const rows = await ctx.readEvidence(attempt);
 
-  expect(answer).toStrictEqual({
-    kind: 'refused',
-    reason: 'check-missing',
-    check: 'pr / checks',
-    head: ctx.firstHead,
-  });
+  expect(answer).toStrictEqual({ kind: 'recorded', factId: expect.any(String) });
+
+  expect(rows.map((row) => [row.kind, row.ref, row.observed, row.head])).toContainEqual([
+    'check',
+    'ci / vm-boot',
+    'pending',
+    ctx.firstHead,
+  ]);
 });
 
 test('it refuses a verdict whose feature the report lacks as verdict-missing', async () => {

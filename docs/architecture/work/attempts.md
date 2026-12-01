@@ -264,10 +264,13 @@ checks nothing. `check` and `verdict` are checked kinds. A `check` names a CI ch
 `observed` with either, because the server reads the result itself.
 
 For a checked kind the server finds the pull request, reads its state and head from GitHub, and
-records the evidence only when the result passed at that head. The pull request is the item's latest
-linked one, so after a send-back the server reads the pull request an earlier round opened. The
-server builds the [verifier](../interfaces/github.md#the-checked-evidence-reads) beside the forge,
-and builds neither when the config has no `github` section.
+records the evidence when the result passed at that head. It also records a `check` that hasn't
+finished there, or has no run yet, with `observed` set to `pending`, so a builder never waits for
+CI. The merge step requires each cited check instead
+([the merge](./pipeline.md#owner-sign-off-at-merge)). The pull request is the item's latest linked
+one, so after a send-back the server reads the pull request an earlier round opened. The server
+builds the [verifier](../interfaces/github.md#the-checked-evidence-reads) beside the forge, and
+builds neither when the config has no `github` section.
 
 | Reading at the head                                                           | Answer                             |
 | ----------------------------------------------------------------------------- | ---------------------------------- |
@@ -276,9 +279,9 @@ and builds neither when the config has no `github` section.
 | the pull request is closed or merged, or GitHub does not find it              | `refused`, `pull-request-closed`   |
 | a GitHub call failed                                                          | `retry`, with nothing written      |
 | a `check` whose check run is `success`                                        | recorded                           |
-| a `check` whose check run is pending                                          | `refused`, `check-pending`         |
+| a `check` whose check run is pending                                          | recorded, `pending`                |
+| a `check` with no check run of that name, even when a commit status has it    | recorded, `pending`                |
 | a `check` whose check run is `failure` or `other`, such as cancelled          | `refused`, `check-failed`          |
-| a `check` with no check run of that name, even when a commit status has it    | `refused`, `check-missing`         |
 | a `verdict` when the gate's check run is pending or absent                    | `refused`, `verify-pending`        |
 | a `verdict` when the gate's check run is `other`, such as cancelled           | `refused`, `verify-failed`         |
 | a `verdict` when the gate failed or its report does not parse                 | `refused`, `verify-failed`, a note |
@@ -300,10 +303,10 @@ the same two reads, and the verifier then reads the checks a second time, with t
 body, through its own port, so a check run that changes between the two reads can differ between the
 gate state that decides the refusal and the state the verifier reported.
 
-Merge never reads checked evidence again: the required checks and the verify gate run at the merged
-head, so they cover a push after the close-out. To prove an acceptance line by a check that runs
-after the build, name the check on the line: the build then needs no evidence for it, and merge
-requires the check ([the build close-out](./pipeline.md#the-build-close-out)).
+Merge never reads a checked row's result again. It requires each check that the latest `built`
+close-out cites, beside the other required checks, and reads them all at the head it merges, so they
+cover a push after the close-out. A cited check that never reports holds the merge until its time
+limit, as any required check does, because the server never checks that a check of that name exists.
 
 ## Stopping a session and giving up
 

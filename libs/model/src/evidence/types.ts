@@ -7,7 +7,7 @@ export type CheckedEvidenceRefusal =
   | { readonly reason: 'no-forge' }
   | { readonly reason: 'no-pull-request' | 'pull-request-closed' }
   | {
-      readonly reason: 'check-pending' | 'check-failed' | 'check-missing';
+      readonly reason: 'check-failed';
       readonly check: string;
       readonly head: CommitSha;
     }

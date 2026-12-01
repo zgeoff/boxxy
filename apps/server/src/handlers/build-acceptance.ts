@@ -6,14 +6,10 @@ import type { ServerDeps } from '../types.ts';
 export interface CriterionDraft {
   readonly text: string;
   readonly tags?: readonly string[] | undefined;
-  readonly check?: string | undefined;
 }
 
-export interface CriterionEdit extends Omit<CriterionDraft, 'check'> {
+export interface CriterionEdit extends CriterionDraft {
   readonly id?: string | undefined;
-
-  // null clears the check of a kept criterion
-  readonly check?: string | null | undefined;
 }
 
 // A tag that the rules file does not list is refused, so no line holds a tag that no step reads.
@@ -35,7 +31,6 @@ export function buildCriterion(index: number, draft: CriterionDraft): Criterion 
     text: draft.text,
     evidence: [],
     ...buildTags(draft.tags),
-    ...buildCheck(draft.check),
   };
 }
 
@@ -54,7 +49,7 @@ export function buildAcceptance(
     if (entry.id === undefined) {
       next += 1;
 
-      built.push(buildCriterion(next, { ...entry, check: entry.check ?? undefined }));
+      built.push(buildCriterion(next, entry));
       continue;
     }
 
@@ -64,11 +59,10 @@ export function buildAcceptance(
       return null;
     }
 
-    const { tags: _tags, check: _check, ...rest } = kept;
+    const { tags: _tags, ...rest } = kept;
     const tags = entry.tags ?? kept.tags;
-    const check = entry.check === undefined ? kept.check : (entry.check ?? undefined);
 
-    built.push({ ...rest, text: entry.text, ...buildTags(tags), ...buildCheck(check) });
+    built.push({ ...rest, text: entry.text, ...buildTags(tags) });
   }
 
   return built;
@@ -77,8 +71,4 @@ export function buildAcceptance(
 // no field when the line has no tag, as a line filed before tags existed has none
 function buildTags(tags: readonly string[] | undefined): { tags?: readonly string[] } {
   return tags === undefined || tags.length === 0 ? {} : { tags };
-}
-
-function buildCheck(check: string | undefined): { check?: string } {
-  return check === undefined ? {} : { check };
 }

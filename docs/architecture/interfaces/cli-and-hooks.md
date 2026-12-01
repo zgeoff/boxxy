@@ -64,11 +64,8 @@ The owner's item commands have a few rules the usage lines don't show:
   value of `[c-3] new text` keeps criterion `c-3` and its evidence with new text, an unknown ID is
   refused, and a value without an ID adds a criterion. Leading `#tag` words after the ID, such as
   `[c-3] #prod new text`, tag the criterion. A tag the rules file's `criterionTags` doesn't list is
-  refused, and a value with no `#tag` word keeps the tags the criterion has. A leading
-  `{check: <name>}` before the tags, such as `[c-3] {check: ci / vm-boot} new text`, names the CI
-  check that proves the criterion, and a value with none keeps the check the criterion has. Only the
-  API clears a check, with `check: null`. `item file --acceptance` takes the same `{check: <name>}`
-  and `#tag` words.
+  refused, and a value with no `#tag` word keeps the tags the criterion has.
+  `item file --acceptance` takes the same `#tag` words.
 - **The sign-off:** `item signoff <item> --head <head> --verdict approve|send-back` takes the
   findings of a send-back from `--findings <text>` or `--findings-file <path>`, where `-` reads
   stdin. Giving both exits 2. `signoff list` prints the items that wait, with the head to pass.
