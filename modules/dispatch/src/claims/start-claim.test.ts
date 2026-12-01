@@ -228,6 +228,28 @@ test('it settles a spawn refused for another cause as spawn-refused, with no bac
   ]);
 });
 
+test("it settles a spawn that the worker's own check refuses as spawn-refused, with its refusal", async () => {
+  const ctx = await setupTest();
+  const claim = await ctx.claimBuild();
+
+  ctx.worker.failNext('start', {
+    kind: 'refused',
+    cause: 'other',
+    reason: 'agent not scoped',
+    refusal: { code: 'agent_not_scoped', problem: null, message: 'agent not scoped' },
+  });
+
+  await ctx.start(claim);
+
+  const after = await ctx.readAttempt(claim.attempt.id);
+
+  expect([after.state, after.failure, after.refusal]).toStrictEqual([
+    'failed',
+    'spawn-refused',
+    { code: 'agent_not_scoped', problem: null, message: 'agent not scoped' },
+  ]);
+});
+
 test.each([
   ['capacity', 'host_unavailable: no free slot'],
   ['host-unavailable', 'host_unavailable (econnrefused): connection refused'],

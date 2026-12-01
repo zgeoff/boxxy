@@ -340,8 +340,9 @@ export type StartOutcome =
       readonly cause: 'capacity' | 'host-unavailable' | 'other';
       readonly reason: string;
 
-      // atc's own answer; absent when boxxy refused before it called atc
-      readonly refusal?: RefusalDetail;
+      // atc's own answer, or boxxy's own code with a null problem when boxxy refused before it
+      // called atc
+      readonly refusal: RefusalDetail;
     }
   | { readonly kind: 'unknown'; readonly reason: string };
 

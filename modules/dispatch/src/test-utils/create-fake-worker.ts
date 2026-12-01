@@ -82,6 +82,13 @@ interface FakeWorkerInput {
   readonly clock: Clock;
 }
 
+const noSuchSession: StartOutcome = {
+  kind: 'refused',
+  cause: 'other',
+  reason: 'no such session',
+  refusal: { code: 'no_such_session', problem: null, message: 'no such session' },
+};
+
 export function createFakeWorker(input: FakeWorkerInput): FakeWorker {
   const sessions = new Map<AtcSessionId, Session>();
   const byAttempt = new Map<AttemptId, AtcSessionId>();
@@ -99,6 +106,21 @@ export function createFakeWorker(input: FakeWorkerInput): FakeWorker {
     once.delete(method);
 
     return failure;
+  };
+
+  // a start, a resume or a wake always carries a refusal; a test that sets none gets the reason
+  // under a fake code
+  const takeStartFailure = (method: FailableMethod): StartOutcome | null => {
+    const failure = takeFailure(method);
+
+    if (failure?.kind !== 'refused') {
+      return failure;
+    }
+
+    return {
+      ...failure,
+      refusal: failure.refusal ?? { code: 'fake_refused', problem: null, message: failure.reason },
+    };
   };
 
   const findSession = (attempt: AttemptRow): Session | null => {
@@ -147,7 +169,7 @@ export function createFakeWorker(input: FakeWorkerInput): FakeWorker {
     start: (request) => {
       calls.push({ method: 'start', subject: request.idempotencyKey });
 
-      const failure = takeFailure('start');
+      const failure = takeStartFailure('start');
 
       if (failure !== null) {
         return Promise.resolve(failure);
@@ -190,17 +212,14 @@ export function createFakeWorker(input: FakeWorkerInput): FakeWorker {
     resume: (attempt) => {
       calls.push({ method: 'resume', subject: attempt.id });
 
-      const failure = takeFailure('resume');
+      const failure = takeStartFailure('resume');
       const session = findSession(attempt);
 
       if (failure !== null) {
         return Promise.resolve(failure);
       }
 
-      const outcome: StartOutcome =
-        session === null
-          ? { kind: 'refused', cause: 'other', reason: 'no such session' }
-          : runSession(session);
+      const outcome: StartOutcome = session === null ? noSuchSession : runSession(session);
 
       return Promise.resolve(outcome);
     },
@@ -238,7 +257,7 @@ export function createFakeWorker(input: FakeWorkerInput): FakeWorker {
     resumeKept: (kept, request) => {
       calls.push({ method: 'resumeKept', subject: request.idempotencyKey });
 
-      const failure = takeFailure('resumeKept');
+      const failure = takeStartFailure('resumeKept');
       const session = sessions.get(kept.atcSession) ?? null;
 
       if (failure !== null) {
@@ -246,7 +265,7 @@ export function createFakeWorker(input: FakeWorkerInput): FakeWorker {
       }
 
       if (session === null) {
-        return Promise.resolve({ kind: 'refused', cause: 'other', reason: 'no such session' });
+        return Promise.resolve(noSuchSession);
       }
 
       byAttempt.set(request.idempotencyKey, session.id);

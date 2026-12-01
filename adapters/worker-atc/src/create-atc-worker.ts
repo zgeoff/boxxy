@@ -83,7 +83,7 @@ export function createAtcWorker(input: AtcWorkerInput): WorkerKind {
   return {
     start: async (request) => {
       if (!isAgentScoped(input.agents, request)) {
-        return { kind: 'refused', cause: 'other', reason: 'agent not scoped' };
+        return buildOwnRefusal('agent_not_scoped', 'agent not scoped');
       }
 
       // with a git source, atc verifies the clone and trusts that clone alone
@@ -91,11 +91,14 @@ export function createAtcWorker(input: AtcWorkerInput): WorkerKind {
         'cwd' in request &&
         !isFolderTrusted(input.trustedFolders[request.target] ?? [], request.cwd)
       ) {
-        return { kind: 'refused', cause: 'other', reason: 'worker folder not trusted' };
+        return buildOwnRefusal('folder_not_trusted', 'worker folder not trusted');
       }
 
       if ('source' in request && !isCredentialConfigured(input.credentialSources, request.source)) {
-        return { kind: 'refused', cause: 'other', reason: 'git source credential not configured' };
+        return buildOwnRefusal(
+          'git_credential_not_configured',
+          'git source credential not configured',
+        );
       }
 
       try {
@@ -158,7 +161,7 @@ export function createAtcWorker(input: AtcWorkerInput): WorkerKind {
         const session = await readSessionID(attempt);
 
         return session === null
-          ? { kind: 'refused', cause: 'other', reason: 'no such session' }
+          ? buildOwnRefusal('no_such_session', 'no such session')
           : await resumeSession(session);
       } catch (error) {
         return toStartFailure(error);
@@ -196,7 +199,7 @@ export function createAtcWorker(input: AtcWorkerInput): WorkerKind {
     },
     resumeKept: async (kept, request) => {
       if (!isAgentScoped(input.agents, request)) {
-        return { kind: 'refused', cause: 'other', reason: 'agent not scoped' };
+        return buildOwnRefusal('agent_not_scoped', 'agent not scoped');
       }
 
       const woken = await resumeSession(kept.atcSession);
@@ -310,6 +313,17 @@ function isAgentScoped(
     scope.phases.includes(request.phase) &&
     (scope.repos === undefined || scope.repos.includes(request.repo))
   );
+}
+
+// A refusal that boxxy makes before it calls atc, or for a session atc does not list. `code` is
+// boxxy's own, or atc's code for the same answer.
+function buildOwnRefusal(code: string, reason: string): StartOutcome {
+  return {
+    kind: 'refused',
+    cause: 'other',
+    reason,
+    refusal: { code, problem: null, message: reason },
+  };
 }
 
 function isCredentialConfigured(configured: readonly GitSource[], source: GitSource): boolean {
