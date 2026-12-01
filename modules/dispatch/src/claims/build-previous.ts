@@ -21,7 +21,7 @@ export interface PreviousParts {
   readonly transcript: AttemptTranscriptRow | null;
   readonly notes: readonly AttemptNoteRow[];
 
-  // the item's latest build pull request
+  // the pull request the attempt linked, else the latest build pull request of the item
   readonly pullRequest: PullRequestRow | null;
   readonly reading: PreviousReading;
 }

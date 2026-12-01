@@ -111,8 +111,8 @@ export interface Previous {
   // from its start, or its claim when it never started, to its end
   readonly ranMs: number | null;
 
-  // the item's latest build pull request; `state` and `head` as the forge read them, or the
-  // stored state and no head when the read failed
+  // the pull request the attempt linked, else the latest build pull request of the item; `state`
+  // and `head` as the forge read them, or the stored state and no head when the read failed
   readonly pullRequest: PreviousPullRequest | null;
 
   // the newest 30 commits of the pull request, newest first; null when there is no pull request,

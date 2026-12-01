@@ -1,7 +1,7 @@
 import type { Forge, ItemDetailRows, PhaseName, PullRequestRow, StoreTx } from '@boxxy/model';
-import { collectBuildPullRequests } from '@boxxy/model';
 import { buildPrevious } from './build-previous.ts';
 import { pickPreviousAttempt } from './pick-previous-attempt.ts';
+import { pickPreviousPullRequest } from './pick-previous-pull-request.ts';
 import type { Previous, PreviousReading } from './types.ts';
 
 export interface ReadPreviousInput {
@@ -24,8 +24,11 @@ export async function readPrevious(input: ReadPreviousInput): Promise<Previous |
   const transcript = await input.tx.readAttemptTranscript(attempt.id);
   const notes = await input.tx.listAttemptNotes(attempt.id);
 
-  const pullRequest =
-    collectBuildPullRequests(input.detail.attempts, input.detail.pullRequests).at(-1) ?? null;
+  const pullRequest = pickPreviousPullRequest(
+    attempt,
+    input.detail.attempts,
+    input.detail.pullRequests,
+  );
 
   const reading = await readCommits(input.forge, pullRequest);
 

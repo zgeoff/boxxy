@@ -1,6 +1,9 @@
 import { expect, test } from 'bun:test';
-import type { AttemptRow, ItemId } from '@boxxy/model';
+import type { AttemptRow, ItemDetailRows, ItemId } from '@boxxy/model';
 import { brandSchemas } from '@boxxy/model';
+import { buildMockItemDetailRows } from '@boxxy/model/test-utils/build-mock-item-detail-rows';
+import { buildMockV1AttemptRow } from '@boxxy/model/test-utils/build-mock-v1-attempt-row';
+import { buildMockV1PullRequestRow } from '@boxxy/model/test-utils/build-mock-v1-pull-request-row';
 import invariant from 'tiny-invariant';
 import { writeAttemptNote } from '../attempts/write-attempt-note.ts';
 import { linkPullRequest } from '../pull-requests/link-pull-request.ts';
@@ -8,6 +11,7 @@ import { buildMockLeverChange } from '../test-utils/build-mock-lever-change.ts';
 import { claimNextPick } from '../test-utils/claim-next-pick.ts';
 import { createFakeForge } from '../test-utils/create-fake-forge.ts';
 import { createTestDispatch } from '../test-utils/create-test-dispatch.ts';
+import { readPrevious } from './read-previous.ts';
 
 async function setupTest() {
   const dispatch = await createTestDispatch();
@@ -124,6 +128,10 @@ async function setupTest() {
         spawn: dispatch.spawn,
         forge,
       }),
+    readPreviousOf: (detail: ItemDetailRows) =>
+      dispatch.store.exclusive((tx) =>
+        readPrevious({ tx, forge: null, detail, phase: buildPhase }),
+      ),
     readPrevious: (attempt: AttemptRow) => {
       invariant(
         typeof attempt.input === 'object' && attempt.input !== null && 'previous' in attempt.input,
@@ -228,5 +236,36 @@ test('it claims with no commits and the reason when the forge read fails', async
     pullRequest: { number: 7, state: 'open', head: null },
     commits: null,
     commitsError: 'the fake forge is down',
+  });
+});
+
+test('it gives the pull request that the failed build linked, over an older one of a succeeded build', async () => {
+  const ctx = await setupTest();
+
+  const repo = brandSchemas.repoName.parse('example/app');
+  const succeeded = buildMockV1AttemptRow({ number: 1, state: 'succeeded' });
+
+  const failed = buildMockV1AttemptRow({
+    item: succeeded.item,
+    number: 2,
+    state: 'failed',
+    failure: 'stalled',
+  });
+
+  const detail = buildMockItemDetailRows({
+    attempts: [succeeded, failed],
+    pullRequests: [
+      buildMockV1PullRequestRow({ repo, number: 7, attempt: succeeded.id }),
+      buildMockV1PullRequestRow({ repo, number: 8, attempt: failed.id }),
+    ],
+  });
+
+  const previous = await ctx.readPreviousOf(detail);
+
+  expect(previous?.pullRequest).toStrictEqual({
+    url: 'https://github.com/example/app/pull/8',
+    number: 8,
+    state: 'open',
+    head: null,
   });
 });
