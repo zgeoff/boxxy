@@ -2,10 +2,11 @@
 
 ## [0.3.11](https://github.com/zgeoff/boxxy/compare/@boxxy/prompt-template@0.3.10...@boxxy/prompt-template@0.3.11) (2026-12-01)
 
-
 ### Features
 
-* **dispatch:** give a retry what the failed attempt left ([#377](https://github.com/zgeoff/boxxy/issues/377)) ([f465cbe](https://github.com/zgeoff/boxxy/commit/f465cbe1ccce966727abdef51f34c525df28afa6))
+- **dispatch:** give a retry what the failed attempt left
+  ([#377](https://github.com/zgeoff/boxxy/issues/377))
+  ([f465cbe](https://github.com/zgeoff/boxxy/commit/f465cbe1ccce966727abdef51f34c525df28afa6))
 
 ## [0.3.10](https://github.com/zgeoff/boxxy/compare/@boxxy/prompt-template@0.3.9...@boxxy/prompt-template@0.3.10) (2026-11-29)
 

@@ -2,33 +2,42 @@
 
 ## [0.3.11](https://github.com/zgeoff/boxxy/compare/@boxxy/cli@0.3.10...@boxxy/cli@0.3.11) (2026-12-01)
 
-
 ### Features
 
-* **dispatch:** give a retry what the failed attempt left ([#377](https://github.com/zgeoff/boxxy/issues/377)) ([f465cbe](https://github.com/zgeoff/boxxy/commit/f465cbe1ccce966727abdef51f34c525df28afa6))
-* **dispatch:** save each attempt's transcript before cleanup forgets it ([#373](https://github.com/zgeoff/boxxy/issues/373)) ([92bf3ce](https://github.com/zgeoff/boxxy/commit/92bf3ced3a7081641093be9d909e550b3e88b552))
-* let a build cite a check that has not finished ([#379](https://github.com/zgeoff/boxxy/issues/379)) ([4b5f9fc](https://github.com/zgeoff/boxxy/commit/4b5f9fc2372e5726a0eb70ed66320bdc4dc5ab48))
-
+- **dispatch:** give a retry what the failed attempt left
+  ([#377](https://github.com/zgeoff/boxxy/issues/377))
+  ([f465cbe](https://github.com/zgeoff/boxxy/commit/f465cbe1ccce966727abdef51f34c525df28afa6))
+- **dispatch:** save each attempt's transcript before cleanup forgets it
+  ([#373](https://github.com/zgeoff/boxxy/issues/373))
+  ([92bf3ce](https://github.com/zgeoff/boxxy/commit/92bf3ced3a7081641093be9d909e550b3e88b552))
+- let a build cite a check that has not finished
+  ([#379](https://github.com/zgeoff/boxxy/issues/379))
+  ([4b5f9fc](https://github.com/zgeoff/boxxy/commit/4b5f9fc2372e5726a0eb70ed66320bdc4dc5ab48))
 
 ### Bug Fixes
 
-* **cli:** point builders at test and live-check evidence only ([#367](https://github.com/zgeoff/boxxy/issues/367)) ([5630a40](https://github.com/zgeoff/boxxy/commit/5630a403a0b8ce55a2df5e4e2a8d98cdda9247af))
-* **contract:** name --limit and --after in the list usage lines ([#296](https://github.com/zgeoff/boxxy/issues/296)) ([401ba8f](https://github.com/zgeoff/boxxy/commit/401ba8fa5c7c5a7e274c0863e7d75510e9a190ef))
-* **model:** count the pull request of any build toward an ended item ([#366](https://github.com/zgeoff/boxxy/issues/366)) ([b800217](https://github.com/zgeoff/boxxy/commit/b80021792aff7eb13f0f8d4cd235359daad3afb0))
-
+- **cli:** point builders at test and live-check evidence only
+  ([#367](https://github.com/zgeoff/boxxy/issues/367))
+  ([5630a40](https://github.com/zgeoff/boxxy/commit/5630a403a0b8ce55a2df5e4e2a8d98cdda9247af))
+- **contract:** name --limit and --after in the list usage lines
+  ([#296](https://github.com/zgeoff/boxxy/issues/296))
+  ([401ba8f](https://github.com/zgeoff/boxxy/commit/401ba8fa5c7c5a7e274c0863e7d75510e9a190ef))
+- **model:** count the pull request of any build toward an ended item
+  ([#366](https://github.com/zgeoff/boxxy/issues/366))
+  ([b800217](https://github.com/zgeoff/boxxy/commit/b80021792aff7eb13f0f8d4cd235359daad3afb0))
 
 ### Dependencies
 
-* The following workspace dependencies were updated
-  * dependencies
-    * @boxxy/contract bumped to 0.3.11
-    * @boxxy/model bumped to 0.3.11
-  * devDependencies
-    * @boxxy/auth-oauth bumped to 0.3.11
-    * @boxxy/dispatch bumped to 0.3.11
-    * @boxxy/rules bumped to 0.3.11
-    * @boxxy/server bumped to 0.3.11
-    * @boxxy/store-sqlite bumped to 0.3.11
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/contract bumped to 0.3.11
+    - @boxxy/model bumped to 0.3.11
+  - devDependencies
+    - @boxxy/auth-oauth bumped to 0.3.11
+    - @boxxy/dispatch bumped to 0.3.11
+    - @boxxy/rules bumped to 0.3.11
+    - @boxxy/server bumped to 0.3.11
+    - @boxxy/store-sqlite bumped to 0.3.11
 
 ## [0.3.10](https://github.com/zgeoff/boxxy/compare/@boxxy/cli@0.3.9...@boxxy/cli@0.3.10) (2026-11-29)
 
