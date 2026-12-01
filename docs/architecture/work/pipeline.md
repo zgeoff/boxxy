@@ -50,9 +50,9 @@ An edge is one of these:
 - `{ end }` ends the pipeline with a reason.
 - `{ hold }` holds the item for the owner with a reason.
 
-Any edge that is an object takes `notify: true`. At settle, an edge with `notify: true` writes a
-[notify notice](./notices.md#the-notify-notice) and holds nothing. A `{ hold }` edge with `notify`
-writes its hold notice only. `next` and `again` take no `notify`.
+Any edge that is an object takes `notify: true`. At settle, a `{ to }` or `{ end }` edge with
+`notify: true` writes a [notify notice](./notices.md#the-notify-notice), and the item moves on. A
+`{ hold }` edge with `notify` writes its hold notice only. `next` and `again` take no `notify`.
 
 ## Step gates and skips
 
@@ -71,11 +71,10 @@ The claim checks `criteria` first, then `skipWhen`, then `waits`, and any one tr
 of the state code runs each wait and passes the answers in, so the state code names no wait kind. A
 step with `criteria` runs on the matching lines alone: the phase input and the launch prompt's
 `acceptance` list only the lines with the tag, and so does the close-out check of its attempt. An
-item with an empty acceptance list, which reads as an idea and which no step takes, has no tagged
-line, so a `criteria` gate skips its step. The tags an acceptance line may carry are the rules
-file's `criterionTags`. `item file`, `item edit` and a triage or design close-out that sets
-acceptance refuse a tag the list lacks, and a tag stays on its line in the item's state, its facts
-and `item show`.
+item with an empty acceptance list has no tagged line, so a `criteria` gate skips its step. The tags
+an acceptance line may carry are the rules file's `criterionTags`. `item file`, `item edit` and a
+triage or design close-out that sets acceptance refuse a tag the list lacks, and a tag stays on its
+line in the item's state, its facts and `item show`.
 
 A step with `waits` may also set `waitNoticeHours: <hours>`, the time that an item may wait at the
 step before the owner gets one notice ([the overdue wait](./notices.md#the-notify-notice)). It
@@ -133,7 +132,7 @@ the item's position: a phase, an end or a hold.
 A rules change never touches a live attempt: the attempt settles by the phase kind loaded when it
 settles. An item between attempts stands wherever the new rules put it. It can move to another
 phase, leave a hold because a `maxAttempts` or `max` went up, or take a hold because one went down.
-That last case sends no notice, because boxxy writes notices only at settle. Run
+That last case sends no notice, because boxxy writes hold notices only at settle. Run
 `boxxy rules dry-run <file>` before a rules change merges: it prints each open item's position now
 and under the new rules, and writes nothing.
 

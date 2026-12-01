@@ -14,12 +14,12 @@ makes.
 
 The rules file's `repos` section gives each repo one ship rule. A repo with no entry ships `none`.
 
-| `ships`                                             | The item has shipped when                                                                |
-| --------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `none`                                              | never: the repo has nothing to wait for                                                  |
-| `{ deploy-tag: { tag } }`                           | the commit that `tag` names contains the item's merge commit                             |
-| `{ release: { prerelease? } }`                      | a published release contains the merge commit                                            |
-| `{ release: { prerelease? }, then: { repo, tag } }` | a release contains it, and `then.tag` in the deploy repo contains a bump of that release |
+| `ships`                                             | The item has shipped when                                                                               |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `none`                                              | never: the repo has nothing to wait for                                                                 |
+| `{ deploy-tag: { tag } }`                           | the commit that `tag` names contains the item's merge commit                                            |
+| `{ release: { prerelease? } }`                      | a published release contains the merge commit                                                           |
+| `{ release: { prerelease? }, then: { repo, tag } }` | a release contains it, and `then.tag` in the deploy repo contains a bump of that release or a later one |
 
 The merge commit is the one of the latest merged pull request, by merge time, among the pull
 requests linked to the item's build attempts, failed ones included. An item with no merged pull
@@ -80,9 +80,10 @@ pass reads again.
 
 When an item ships, the pass writes one `item_shipped` row, keyed by item and commit, and the
 `boxxy.item.shipped` fact in one store change. The row holds the rule, the ref (the deploy tag, or
-the release tag for `release`), the release tag a bump named for `release-then-deploy`, and when the
-watch saw the ship, which is not when it happened. A row that exists already for the item and commit
-is never written twice. A webhook never changes boxxy state: only the watch writes `item_shipped`.
+the release tag for `release`), the release tag a bump named for a `release` with `then` (stored as
+the rule `release-then-deploy`), and when the watch saw the ship, which is not when it happened. A
+row that exists already for the item and commit is never written twice. A webhook never changes
+boxxy state: only the watch writes `item_shipped`.
 
 The watch reads GitHub through the forge adapter, never pepys. boxxy reads pepys only for reports,
 through a reader that never retries, and pepys records no deploy for a repo that deploys its own
