@@ -53,9 +53,8 @@ through the same claim and start as any other.
 
 The runner spawns a fresh session instead when the item has no kept session, or when atc refuses the
 wake for a cause other than capacity or an unreachable host; the `started` fact records that
-fallback. A rework build that fails with a usage limit or a [host failure](./attempts.md#settle)
-leaves the next claim waking the kept session again. Either way, the new session's start clears the
-kept session from the item. Three cases leave it in place:
+fallback. Either way, the new session's start clears the kept session from the item. Three cases
+leave it in place:
 
 - **atc refuses the wake for capacity.** The attempt is deleted as a spawn refused for capacity is,
   and the next claim tries the wake again, because a fresh spawn would meet the same lack of room.
@@ -67,6 +66,10 @@ kept session from the item. Three cases leave it in place:
 - **The wake gets no answer.** The attempt moves to `reconciling`, and a respawn from there wakes
   the kept session again, because a lost reply can leave the woken session running and a fresh spawn
   would run beside it.
+
+A rework build that fails with a usage limit or a [host failure](./attempts.md#settle) before any
+session starts also leaves the kept session in place, and the next claim wakes it again. A woken
+session that is lost later leaves no kept session, so the next build spawns a fresh one.
 
 boxxy forgets a kept session when the item is done or closed, or after a fixed number of hours,
 whichever comes first. It never forgets one whose latest attempt is still live.
