@@ -78,9 +78,9 @@ whichever comes first. It never forgets one whose latest attempt is still live.
 
 atc keeps a stopped session's record until boxxy forgets it, and on an imp target the forget also
 destroys the session's imp. Cleanup is the last session step of each tick. It forgets each kept
-session that is due, and the session of each settled attempt that isn't kept, on the first tick
-after the attempt settles, whatever its outcome. A stray's session waits for its stop (below). Only
-the kept session lets a later attempt carry on in the same session, so no other settled session
+session that is due. It forgets the session of each settled attempt that isn't kept on the first
+tick after the attempt settles, whatever its outcome. A stray's session waits for its stop (below).
+Only the kept session lets a later attempt carry on in the same session, so no other settled session
 waits. Cleanup never forgets the session of a live attempt, a sleeping one included, because the
 attempt still runs in it. A forget that atc doesn't confirm changes nothing, and cleanup tries again
 next tick.
@@ -193,10 +193,10 @@ run is `unknown`, which is no refusal.
 - **`host-unavailable`:** `host_unavailable` with any other problem or none, such as `econnrefused`
   while impd restarts. The host may come back.
 - **`other`:** any other atc error code, a malformed result, or a JSON-RPC error that refuses the
-  request before it runs (parse error, invalid request, method not found or invalid params), which
-  the client codes as `protocol_error`. The worker's own checks before a call refuse with `other`
-  too, with a code of their own, such as `agent_not_scoped` ([settle](./attempts.md#settle) lists
-  them).
+  request before it runs (parse error, invalid request, method not found or invalid params). The
+  client codes that JSON-RPC error as `protocol_error`. The worker's own checks before a call also
+  refuse with `other`, each with a code of its own, such as `agent_not_scoped`
+  ([settle](./attempts.md#settle) lists them).
 - **`unknown`:** a timeout, a dropped connection, an HTTP 5xx, any other JSON-RPC error,
   `outcome_unknown` or `idempotency_key_unknown`, because atc may have run the call.
 

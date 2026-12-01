@@ -114,11 +114,11 @@ the item's position: a phase, an end or a hold.
   reworked code has the build's round, and the reports count any attempt above round 1 as rework.
 - **The engine adds three outcomes.** `lost` is the outcome of an attempt that failed without an
   outcome of its phase, such as one with no valid close-out. `lost` acts as `again`, with two
-  exceptions. The engine skips a `usage-limit` failure, because that work never ran. A host failure
-  is an attempt that the host or atc lost: `spawn-lost`, `session-lost`, `resume-lost` or
-  `host-unavailable`. It moves the item nowhere and counts toward no `maxAttempts` and no edge
-  `max`, so an outage never uses up an item's attempts. Five host failures in a row at one phase
-  hold the item with `host failures used up`, so a session that keeps losing its host stops. Any
+  exceptions. The engine skips a `usage-limit` failure, because that work never ran. A host failure,
+  `spawn-lost`, `session-lost`, `resume-lost` or `host-unavailable`, means the host or atc lost the
+  attempt. It moves the item nowhere and counts toward no `maxAttempts` and no edge `max`, so an
+  outage never uses up an item's attempts. Five host failures in a row at one phase hold the item
+  with `host failures used up`, so an item whose sessions keep losing their host stops retrying. Any
   other settled attempt of the item, a retry or a sign-off starts the count again. A spawn refused
   for capacity leaves no attempt for the engine to read. `unsettleable` marks a close-out the phase
   code could not settle; it has no edge, so the item holds. `skipped` marks a step a

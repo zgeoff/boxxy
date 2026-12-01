@@ -6,8 +6,8 @@ failed. An attempt ends on a close-out, on a time bound, when its session is los
 other failures that [settle](#settle) lists, and never just because the agent's turn ended: agents
 end turns to wait for CI or a scheduled wakeup. The attempt keeps the lease on its phase until its
 session has stopped, so two sessions never work the same phase of an item. It keeps its seats too,
-except while it sleeps. Two attempts are the exception, one whose stop atc keeps refusing and one
-whose spawn never produced a session: after a give-up time each settles anyway
+except while it sleeps. Only two attempts settle before their session has stopped: one whose stop
+atc keeps refusing, and one whose spawn never produced a session. Each settles after a give-up time
 ([giving up](#stopping-a-session-and-giving-up)). Read this doc before you change how the runner
 reads sessions, puts them to sleep, wakes them or settles them.
 
@@ -374,9 +374,9 @@ other failure:
 | `item-closed`      | the owner closed the item                                                                                                                                 | yes, on a closed item        |
 | `usage-limit`      | the reading carried a reset time for the account's usage limit                                                                                            | no                           |
 
-`host-unavailable`, `spawn-lost`, `session-lost` and `resume-lost` are host failures: the host or
-atc lost the attempt, so it uses up none of the item's attempts. Five host failures in a row at one
-phase hold the item with `host failures used up`
+`host-unavailable`, `spawn-lost`, `session-lost` and `resume-lost` are host failures. The host or
+atc lost the attempt, so a host failure uses up none of the item's attempts. Five host failures in a
+row at one phase hold the item with `host failures used up`
 ([where an item stands](./pipeline.md#how-boxxy-decides-where-an-item-stands) owns the count).
 
 An attempt that fails as `spawn-refused` or `host-unavailable` stores the refusal in its `refusal`
@@ -430,11 +430,12 @@ records the refusal row, releases the lease and deletes the attempt as a refusal
 so the refusal uses up no attempt and the item stays ready.
 
 The runner holds the pool back with a doubling wait: `recovery.hostUnavailable.firstWaitSeconds` for
-the first refusal in a row, then twice that, up to `maxWaitSeconds`. A spawn that starts a session
-resets the pool's count, as does a refusal for any other cause, which shows that the host answered,
-and a spawn that a later reading confirms. A reconcile respawn goes into no pool that a refusal held
-back earlier in the tick. The count and its start time live in the runner's memory, so a restart
-starts over. When a pool's host has refused for longer than `recovery.hostUnavailable.giveUpMinutes`
-in a row, the next refusal fails the attempt as `host-unavailable`, with atc's refusal on its row,
-and the failure uses up none of the item's attempts. The loader refuses a block that sets a first
-wait above the longest wait. The key names and defaults are in the example rules file.
+the first refusal in a row, then twice that, up to `maxWaitSeconds`. The pool's count starts again
+when a spawn starts a session, when a later reading confirms a spawn, or when atc refuses for any
+other cause, which shows that the host answered. A reconcile respawn goes into no pool that a
+refusal held back earlier in the tick. The count and its start time live in the runner's memory, so
+a restart starts over. When a pool's host has refused for longer than
+`recovery.hostUnavailable.giveUpMinutes` in a row, the next refusal fails the attempt as
+`host-unavailable`, with atc's refusal on its row, and the failure uses up none of the item's
+attempts. The loader refuses a block that sets a first wait above the longest wait. The key names
+and defaults are in the example rules file.
