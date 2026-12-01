@@ -259,7 +259,7 @@ export interface WaitKind {
 export interface WaitSubject {
   readonly item: ItemRow;
 
-  // of the latest merged pull request, by `mergedAt`, among those linked to the item's succeeded builds
+  // of the latest merged pull request, by `mergedAt`, among the item's build pull requests
   readonly mergeCommit: CommitSha | null;
   readonly shipped: readonly ItemShipped[];
 }

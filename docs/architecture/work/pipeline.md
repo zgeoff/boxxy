@@ -50,9 +50,10 @@ An edge is one of these:
 - `{ end }` ends the pipeline with a reason.
 - `{ hold }` holds the item for the owner with a reason.
 
-Any edge that is an object takes `notify: true`. At settle, an edge with `notify: true` writes a
-[notify notice](./notices.md#the-notify-notice) and holds nothing. A `{ hold }` edge with `notify`
-writes its hold notice only. `next` and `again` take no `notify`.
+Any edge that is an object accepts `notify: true`, and `next` and `again` accept no `notify`. At
+settle, boxxy writes a [notify notice](./notices.md#the-notify-notice) for a `{ to }` or `{ end }`
+edge with `notify: true`, and the item moves on. For a `{ hold }` edge with `notify`, and for a
+`{ to }` edge past its `max`, boxxy writes only the hold notice.
 
 ## Step gates and skips
 
@@ -70,12 +71,11 @@ The claim checks `criteria` first, then `skipWhen`, then `waits`, and any one tr
 `waiting` with the reason `wait:<kind>`. A wait that says `holds` leaves the step to run. The caller
 of the state code runs each wait and passes the answers in, so the state code names no wait kind. A
 step with `criteria` runs on the matching lines alone: the phase input and the launch prompt's
-`acceptance` list only the lines with the tag, and so does the close-out check of its attempt. An
-item with an empty acceptance list, which reads as an idea and which no step takes, has no tagged
-line, so a `criteria` gate skips its step. The tags an acceptance line may carry are the rules
-file's `criterionTags`. `item file`, `item edit` and a triage or design close-out that sets
-acceptance refuse a tag the list lacks, and a tag stays on its line in the item's state, its facts
-and `item show`.
+`acceptance` list only the lines with the tag, and so does the close-out check of its attempt. A
+`criteria` gate skips its step when the item's acceptance list is empty, because no line carries the
+tag. The tags an acceptance line may carry are the rules file's `criterionTags`. `item file`,
+`item edit` and a triage or design close-out that sets acceptance refuse a tag the list lacks, and a
+tag stays on its line in the item's state, its facts and `item show`.
 
 A step with `waits` may also set `waitNoticeHours: <hours>`, the time that an item may wait at the
 step before the owner gets one notice ([the overdue wait](./notices.md#the-notify-notice)). It
@@ -130,12 +130,12 @@ the item's position: a phase, an end or a hold.
   the runs of each `{ to }` edge. `--phase <phase>` also moves the item to that phase. After a
   passed review, only `--phase build` or a sign-off send-back returns the item to build.
 
-A rules change never touches a live attempt: the attempt settles by the phase kind loaded when it
-settles. An item between attempts stands wherever the new rules put it. It can move to another
-phase, leave a hold because a `maxAttempts` or `max` went up, or take a hold because one went down.
-That last case sends no notice, because boxxy writes notices only at settle. Run
-`boxxy rules dry-run <file>` before a rules change merges: it prints each open item's position now
-and under the new rules, and writes nothing.
+A rules change never touches a live attempt, which settles by the phase kind loaded when it settles.
+An item between attempts stands wherever the new rules put it. It can move to another phase, leave a
+hold because a `maxAttempts` or `max` went up, or take a hold because one went down. boxxy sends no
+notice when an item takes a hold this way, because it writes hold notices only at settle. Before a
+rules change merges, run `boxxy rules dry-run <file>` to see each open item's position now and under
+the new rules. The dry run writes nothing.
 
 ## When an item needs the owner
 
@@ -423,7 +423,7 @@ requests and relations. The first row that matches wins:
 | `held`     | the owner filed it held, and hasn't released it                                                                            |
 | `running`  | it has a live attempt, sleeping or closing ones included                                                                   |
 | `waiting`  | its position is a hold, with the hold's reason                                                                             |
-| `done`     | its position is an end, and a pull request linked to a succeeded build has merged                                          |
+| `done`     | its position is an end, and one of its build pull requests has merged                                                      |
 | `waiting`  | its position is an end and nothing merged: `pull request open`, `no pull request linked` or `pull request closed unmerged` |
 | `idea`     | its phase needs an acceptance list and it has none                                                                         |
 | `waiting`  | its step has a [wait](./ship-watch.md#the-shipped-wait) that says waiting, with the reason `wait:<kind>`                   |
@@ -436,8 +436,11 @@ may replace it, and the claim never starts an `idea` item until the owner adds o
 `boxxy item retry --phase design`. The `blocked` state means another item is in the way; a `blocked`
 outcome is different, and makes the item `waiting`.
 
-At an end, the state reads whether the pull request merged, never a merge phase's outcome, so a
-merge by hand and a merge by boxxy both make the item `done`. A
+At an end, boxxy derives the state from whether a build pull request merged, never from a merge
+phase's outcome, so a merge by hand and a merge by boxxy both make the item `done`. A
 [pull request link](../interfaces/github.md#linking-a-pull-request) comes from the agent's hook or
-the server's watch. An item on hold stays `waiting` even when its pull request merges. When the pull
-request closed unmerged, the owner runs `boxxy item retry <item> --phase build` or closes the item.
+the server's watch. The item's build pull requests are those linked to its succeeded builds, or,
+when no succeeded build linked one, those linked to any build. A link stays with the build that made
+it first, and a retry pushes to the same pull request, so a failed build's link can hold the pull
+request that merged. An item on hold stays `waiting` even when its pull request merges. When the
+pull request is closed unmerged, run `boxxy item retry <item> --phase build` or close the item.

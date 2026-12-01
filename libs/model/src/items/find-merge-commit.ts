@@ -1,8 +1,8 @@
 import type { AttemptRow, CommitSha, PullRequestRow } from '../types.ts';
 import { collectBuildPullRequests } from './collect-build-pull-requests.ts';
 
-// The merge commit of the latest merged pull request, by `mergedAt`, among those linked to the
-// item's succeeded builds; null when none has merged.
+// The merge commit of the latest merged pull request, by `mergedAt`, among the item's build pull
+// requests; null when none has merged.
 export function findMergeCommit(
   attempts: readonly AttemptRow[],
   pullRequests: readonly PullRequestRow[],

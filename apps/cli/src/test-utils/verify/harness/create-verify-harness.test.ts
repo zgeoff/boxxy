@@ -320,6 +320,6 @@ test('it lifts the hold of a blocked build and runs a passed review after the re
   }).toStrictEqual({
     heldReason: 'blocked',
     review: ['review', 'succeeded', 'passed'],
-    reasonAfter: 'no pull request linked',
+    reasonAfter: 'pull request open',
   });
 });

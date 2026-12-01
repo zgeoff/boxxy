@@ -44,7 +44,7 @@ test('it finds no merge commit while no pull request has merged', () => {
   expect(commit).toBeNull();
 });
 
-test('it ignores a pull request that no succeeded build linked', () => {
+test('it finds the merge commit of a pull request that a failed build linked', () => {
   const ctx = setupTest();
   const failed = buildMockV1AttemptRow({ phase: ctx.build.phase, state: 'failed' });
 
@@ -55,7 +55,26 @@ test('it ignores a pull request that no succeeded build linked', () => {
     mergeCommit: brandSchemas.commitSha.parse('c'.repeat(40)),
   });
 
-  const commit = findMergeCommit([failed], [mergedRow]);
+  const commit = findMergeCommit([failed, ctx.build], [mergedRow]);
 
-  expect(commit).toBeNull();
+  expect(commit).toBe(brandSchemas.commitSha.parse('c'.repeat(40)));
+});
+
+test("it ignores a failed build's pull request when a succeeded build linked one", () => {
+  const ctx = setupTest();
+  const failed = buildMockV1AttemptRow({ phase: ctx.build.phase, state: 'failed' });
+
+  const failedRow = buildMockV1PullRequestRow({
+    attempt: failed.id,
+    state: 'merged',
+    mergedAt: brandSchemas.instant.parse(3000),
+    mergeCommit: brandSchemas.commitSha.parse('c'.repeat(40)),
+  });
+
+  const commit = findMergeCommit(
+    [failed, ctx.build],
+    [failedRow, ctx.buildMerged(2000, 'b'.repeat(40))],
+  );
+
+  expect(commit).toBe(brandSchemas.commitSha.parse('b'.repeat(40)));
 });
