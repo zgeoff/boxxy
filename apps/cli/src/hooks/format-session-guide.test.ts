@@ -102,6 +102,6 @@ test('it says to cite nothing for a line that names a CI check', () => {
   const guide = formatSessionGuide({ phase: 'build', outcomes: ['built'] });
 
   expect(guide).toContain(
-    'An acceptance line with a `check` field names the CI check that proves it: cite nothing for that line, because boxxy requires the check at merge.',
+    'An acceptance line with a `check` field names the CI check that proves it: a build close-out cites nothing for that line, because boxxy requires the check at merge.',
   );
 });

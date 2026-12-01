@@ -375,7 +375,8 @@ pipelines:
 
 The required checks are the rules' `merge.checks`, the base branch's required checks, and each check
 that a line of the item's acceptance list names. The claim reads the named checks into the merge
-attempt's input, so an edit to the list during an attempt counts from the next attempt.
+attempt's input, so an edit to the list during an attempt counts from the next attempt. A merge step
+with `criteria` reads only its tagged lines, so it requires only the checks that those lines name.
 
 The merge rule checks these in order, and the first that decides ends the attempt:
 

@@ -454,23 +454,40 @@ test('#edit keeps the check of a line that a later edit names with no check', as
   expect(edited?.acceptance[0]?.check).toBe('ci / vm-boot');
 });
 
-test('#edit clears the check of a line with a null check', async () => {
+test('#file stores the check that an acceptance line names', async () => {
   const ctx = await setupTest();
-  const item = await ctx.dispatch.seedItem({});
-  const seeded = await ctx.readItem(item);
 
-  const line = seeded?.acceptance[0];
-
-  invariant(line !== undefined, 'the seeded item has an acceptance line');
-
-  await ctx.callOwner('item.edit', {
-    item,
-    acceptance: [{ id: line.id, text: line.text, check: 'ci / vm-boot' }],
+  const answer = await ctx.readAnswer('item.file', {
+    repo: 'example/app',
+    title: 'Boot the VM',
+    outcome: 'The VM boots.',
+    acceptance: [{ text: 'The VM boots', check: 'ci / vm-boot' }],
   });
 
+  const stored = await ctx.readItem(brandSchemas.itemId.parse(answer.item));
+
+  const acceptance: unknown = stored?.acceptance;
+
+  expect(acceptance).toStrictEqual([
+    { id: 'a1', text: 'The VM boots', evidence: [], check: 'ci / vm-boot' },
+  ]);
+});
+
+test('#edit clears the check of a line with a null check', async () => {
+  const ctx = await setupTest();
+
+  const answer = await ctx.readAnswer('item.file', {
+    repo: 'example/app',
+    title: 'Boot the VM',
+    outcome: 'The VM boots.',
+    acceptance: [{ text: 'The VM boots', check: 'ci / vm-boot' }],
+  });
+
+  const item = brandSchemas.itemId.parse(answer.item);
+
   await ctx.callOwner('item.edit', {
     item,
-    acceptance: [{ id: line.id, text: line.text, check: null }],
+    acceptance: [{ id: 'a1', text: 'The VM boots', check: null }],
   });
 
   const edited = await ctx.readItem(item);
