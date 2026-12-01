@@ -12,7 +12,7 @@ test('it names the phase and each outcome of the close-out', () => {
   expect(guide).toContain('with one of these outcomes: accepted, duplicate, declined.');
 });
 
-test('it names the five session commands', () => {
+test('it names the six session commands', () => {
   const guide = formatSessionGuide({ phase: 'build', outcomes: ['built'] });
 
   const commands = new Set(guide.match(/boxxy attempt [a-z-]+/gu));
@@ -21,6 +21,7 @@ test('it names the five session commands', () => {
     'boxxy attempt current',
     'boxxy attempt list-items',
     'boxxy attempt show-item',
+    'boxxy attempt note',
     'boxxy attempt evidence',
     'boxxy attempt close-out',
   ]);
@@ -95,6 +96,17 @@ test('it names the evidence kind of a screenshot, a measurement and a diff', () 
 
   expect(guide).toContain(
     'For a screenshot, use `live-check`, with the page or command in `--ref` and what it shows in `--observed`. For a measurement, use `live-check`, with the command in `--ref` and the number and its unit in `--observed`, or `test` when a test asserts it. A diff is no evidence kind: cite the test or live check that shows what it changes.',
+  );
+});
+
+test('it says to store a progress note before a long step, and to run a long command in the background', () => {
+  const guide = formatSessionGuide({ phase: 'build', outcomes: ['built'] });
+
+  expect(guide).toContain(
+    [
+      'Before any long step, store a progress note with `boxxy attempt note --text <what you did and what is next>`. When this attempt fails, the next attempt reads your notes.',
+      'Run any command that may take more than a couple of minutes, such as a full test run, a typecheck or a commit hook, in the background: boxxy fails a session that sends no hook event for its silence limit.',
+    ].join('\n'),
   );
 });
 
