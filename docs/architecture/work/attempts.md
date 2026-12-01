@@ -6,9 +6,10 @@ failed. An attempt ends on a close-out, on a time bound, when its session is los
 other failures that [settle](#settle) lists, and never just because the agent's turn ended: agents
 end turns to wait for CI or a scheduled wakeup. The attempt keeps the lease on its phase until its
 session has stopped, so two sessions never work the same phase of an item. It keeps its seats too,
-except while it sleeps. The one exception is an attempt whose stop atc keeps refusing: after a
-give-up time it settles anyway ([giving up](#stopping-a-session-and-giving-up)). Read this doc
-before you change how the runner reads sessions, puts them to sleep, wakes them or settles them.
+except while it sleeps. Two attempts are the exception, one whose stop atc keeps refusing and one
+whose spawn never produced a session: after a give-up time each settles anyway
+([giving up](#stopping-a-session-and-giving-up)). Read this doc before you change how the runner
+reads sessions, puts them to sleep, wakes them or settles them.
 
 [The pipeline](./pipeline.md) covers what an outcome does to the item.
 [Agent sessions](./sessions.md) covers the session itself: keeping it for rework, cleaning it up,
@@ -363,7 +364,7 @@ other failure:
 | Failure            | Cause                                                                                                                                                     | Counts against `maxAttempts` |
 | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
 | `spawn-refused`    | atc or the worker refused the spawn for a cause other than capacity or an unreachable host                                                                | yes                          |
-| `host-unavailable` | the pool's host has refused as unreachable for longer than `giveUpMinutes`                                                                                | no, up to the cap            |
+| `host-unavailable` | the pool's host has refused as unreachable for longer than `recovery.hostUnavailable.giveUpMinutes`                                                       | no, up to the cap            |
 | `spawn-lost`       | no session appeared in time after the claim                                                                                                               | no, up to the cap            |
 | `session-lost`     | the session is absent                                                                                                                                     | no, up to the cap            |
 | `resume-lost`      | the session didn't run within `recovery.resume.giveUpMinutes` of its drop, or of its wake when it never dropped                                           | no, up to the cap            |
@@ -399,7 +400,7 @@ writes the attempt before the spawn, because atc uses the attempt ID as its idem
 refusal then deletes it. In one store change, dispatch inserts a row in the `capacity_refusals`
 table ([the store](./store.md#capacity-refusals)), releases the lease, deletes the attempt with the
 seats, bound sessions and decisions that belong only to it, and writes the `settled` fact. The
-attempt builder writes the deletion, as it writes every other change to an attempt.
+attempt builder writes the deletion, as it writes every change to an attempt except a skip.
 
 The released lease stays, so the item's next lease takes a new generation and a write under the
 refused attempt's lease is stale. A second refusal of the same claim finds no attempt and is refused
@@ -433,7 +434,7 @@ the first refusal in a row, then twice that, up to `maxWaitSeconds`. A spawn tha
 resets the pool's count, as does a refusal for any other cause, which shows that the host answered,
 and a spawn that a later reading confirms. A reconcile respawn goes into no pool that a refusal held
 back earlier in the tick. The count and its start time live in the runner's memory, so a restart
-starts over. When a pool's host has refused for longer than `giveUpMinutes` in a row, the next
-refusal fails the attempt as `host-unavailable`, with atc's refusal on its row, and the failure uses
-up none of the item's attempts. The loader refuses a block that sets a first wait above the longest
-wait. The key names and defaults are in the example rules file.
+starts over. When a pool's host has refused for longer than `recovery.hostUnavailable.giveUpMinutes`
+in a row, the next refusal fails the attempt as `host-unavailable`, with atc's refusal on its row,
+and the failure uses up none of the item's attempts. The loader refuses a block that sets a first
+wait above the longest wait. The key names and defaults are in the example rules file.

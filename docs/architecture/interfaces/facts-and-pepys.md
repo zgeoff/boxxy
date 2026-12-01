@@ -1,8 +1,8 @@
 # Facts and pepys
 
-Each change that the store's apply function makes is also written down as a fact, and pepys, the
-event store, keeps those facts for good. The owner reads two reports built from them: what an item
-cost to land, and how long it spent in each stage. boxxy never asks pepys to decide anything.
+Almost every change that the store's apply function makes is also written down as a fact, and pepys,
+the event store, keeps those facts for good. The owner reads two reports built from them: what an
+item cost to land, and how long it spent in each stage. boxxy never asks pepys to decide anything.
 Claims, merges and item state all live in the boxxy store, so the runner works the same when pepys
 is down, behind or not configured. Read this doc before you add a fact type, change how facts are
 sent, or change what a report measures.
@@ -24,9 +24,9 @@ flowchart LR
 ```
 
 The store writes a change and its facts to the outbox in one transaction. The sender, a loop in the
-server, sends the unsent facts to pepys in store order. boxxy's plug-in inside pepys rebuilds each
-item's rows from its facts, and the two reports read those rows. The facts carry everything pepys
-needs, so pepys can rebuild every item from the facts alone.
+server, sends the unsent facts to pepys in store order, except a parked fact (below). boxxy's
+plug-in inside pepys rebuilds each item's rows from its facts, and the two reports read those rows.
+The facts carry everything pepys needs, so pepys can rebuild every item from the facts alone.
 
 ## The outbox
 
