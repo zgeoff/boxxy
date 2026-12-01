@@ -933,6 +933,38 @@ test('it withholds the close of a declined triage, holds the item, and writes th
   expect(notices).toMatchObject([{ item: attempt.item, reason: 'declined', tries: 0 }]);
 });
 
+test('it holds the item for host failures used up at the fifth resume-lost build, and writes the notice', async () => {
+  const ctx = await setupTest();
+  let attempt = await ctx.claimAt('build');
+
+  for (let earlier = 1; earlier < 5; earlier += 1) {
+    await ctx.settle(attempt, 'resume-lost');
+
+    const claim = await ctx.claim();
+
+    invariant(claim !== null, 'the item stays at build after a host failure');
+
+    attempt = await ctx.readAttempt(claim.attempt.id);
+  }
+
+  await ctx.settle(attempt, 'resume-lost');
+
+  const detail = await ctx.readItem(attempt.item);
+  const notices = await ctx.listNotices();
+
+  const position: unknown = detail.item.position;
+
+  expect(position).toStrictEqual({
+    kind: 'hold',
+    reason: 'host failures used up',
+    // oxlint-disable-next-line unicorn/no-thenable -- `then` names the phase a hold resumes; the object is never awaited
+    then: 'build',
+    round: 2,
+  });
+
+  expect(notices).toMatchObject([{ item: attempt.item, reason: 'host failures used up' }]);
+});
+
 test('it holds a triage that needs the owner open at triage, and writes the notice', async () => {
   const ctx = await setupTest();
   const attempt = await ctx.claimAt('triage');

@@ -1,6 +1,7 @@
 import type { Pipeline } from '../rules/types.ts';
 import type { Instant, PhaseName } from '../types.ts';
 import { advance } from './advance.ts';
+import { hostFailures, maxHostFailuresInARow } from './constants.ts';
 import { findStep } from './find-step.ts';
 import { isSignoffHold } from './is-signoff-hold.ts';
 import { mergeByTime } from './merge-by-time.ts';
@@ -50,11 +51,16 @@ export function trackPosition(input: FindPositionInput): PositionSince {
   let counted: Settled[] = [];
   let round = 1;
 
+  // the host failures in a row at one phase; any other settled attempt or any lever ends the run
+  let hostRun: { readonly phase: PhaseName; readonly count: number } | null = null;
+
   for (const event of mergeByTime(input.attempts, input.retries)) {
     if (event.kind === 'retry') {
       if (input.now !== undefined && event.lever.at > input.now) {
         continue;
       }
+
+      hostRun = null;
 
       if (event.lever.signoff === true) {
         if (position.kind === 'hold' && isSignoffHold(pipeline, position)) {
@@ -100,6 +106,22 @@ export function trackPosition(input: FindPositionInput): PositionSince {
       continue;
     }
 
+    // a host failure moves the item nowhere and counts toward no `maxAttempts` and no edge `max`
+    if (isHostFailure(settled)) {
+      const count: number = hostRun?.phase === settled.phase ? hostRun.count + 1 : 1;
+
+      hostRun = { phase: settled.phase, count };
+
+      if (count >= maxHostFailuresInARow) {
+        // oxlint-disable-next-line unicorn/no-thenable -- `then` names the phase a hold resumes; the object is never awaited
+        position = { kind: 'hold', reason: 'host failures used up', then: settled.phase, round };
+        since = settled.endedAt;
+      }
+
+      continue;
+    }
+
+    hostRun = null;
     position = advance({ pipeline, settled, counted, round });
     since = settled.endedAt;
     round = position.kind === 'end' ? round : position.round;
@@ -111,6 +133,12 @@ export function trackPosition(input: FindPositionInput): PositionSince {
   }
 
   return { position, since };
+}
+
+function isHostFailure(settled: Settled): boolean {
+  const failures: readonly (string | null | undefined)[] = hostFailures;
+
+  return failures.includes(settled.failure);
 }
 
 function pickResumePhase(position: Position): PhaseName | null {
