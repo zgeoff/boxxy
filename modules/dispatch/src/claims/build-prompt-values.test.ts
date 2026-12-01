@@ -444,7 +444,7 @@ test('it renders the previous attempt in the example build prompt, under its hea
   expect(renderPromptTemplate(template, values)).toContain(
     [
       '## What the previous attempt left',
-      "A previous attempt left work. Check out its pull request's branch, read its commits, and continue\nfrom there. Never force-push over its commits unless you say why in the close-out.",
+      "A previous attempt left work. When it opened a pull request, check out that pull request's branch\nand read its commits, and continue from there. Never force-push over its commits unless you say why\nin the close-out.",
       'Attempt 1 failed: stalled, after 2 minutes.',
     ].join('\n\n'),
   );
