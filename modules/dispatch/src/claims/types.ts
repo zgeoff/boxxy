@@ -148,13 +148,13 @@ export interface PreviousCloseOut {
   readonly friction: readonly Friction[];
 }
 
-export interface PreviousNote {
+interface PreviousNote {
   readonly at: Instant;
   readonly text: string;
 }
 
 // `not-saved`: cleanup has not saved the transcript yet
-export interface PreviousTranscript {
+interface PreviousTranscript {
   readonly state: TranscriptState | 'not-saved';
   readonly command: string;
 }
