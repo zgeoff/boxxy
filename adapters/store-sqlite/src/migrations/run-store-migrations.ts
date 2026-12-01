@@ -4,6 +4,7 @@ import { lockWaitLimitMs } from '../constants.ts';
 import type { StoreDatabase } from '../types.ts';
 import { withTransaction } from '../with-transaction.ts';
 import { takeWriteLock } from '../writes/take-write-lock.ts';
+import { attemptNotesMigration } from './attempt-notes-migration.ts';
 import { attemptTranscriptsMigration } from './attempt-transcripts-migration.ts';
 import { capacityRefusalsMigration } from './capacity-refusals-migration.ts';
 import { createTablesMigration } from './create-tables-migration.ts';
@@ -57,6 +58,7 @@ const migrations = {
   '0017-resume-backoff': resumeBackoffMigration,
   '0018-exit-detail': exitDetailMigration,
   '0019-attempt-transcripts': attemptTranscriptsMigration,
+  '0020-attempt-notes': attemptNotesMigration,
 };
 
 async function runMigrator(db: Kysely<StoreDatabase>): Promise<void> {

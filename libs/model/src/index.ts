@@ -406,6 +406,7 @@ export type {
   TranscriptWorker,
 } from './transcripts/types.ts';
 
+export type { AttemptNoteRow } from './attempt-notes/types.ts';
 export { transcriptRowSchema } from './transcripts/transcript-row-schema.ts';
 export { sessionRecordSchema } from './transcripts/session-record-schema.ts';
 export type { CheckedEvidenceRefusal } from './evidence/types.ts';

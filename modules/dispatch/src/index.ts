@@ -7,6 +7,8 @@ export type { CallAttempt } from './attempts/pick-call-attempt.ts';
 export { stopStraySession } from './attempts/stop-stray-session.ts';
 export type { StopStraySessionInput } from './attempts/stop-stray-session.ts';
 export type { MoveResult } from './attempts/types.ts';
+export { writeAttemptNote } from './attempts/write-attempt-note.ts';
+export type { AttemptNoteAnswer, WriteAttemptNoteInput } from './attempts/write-attempt-note.ts';
 export { ClaimRaceError, claimNext } from './claims/claim-next.ts';
 export { requestWake } from './claims/request-wake.ts';
 export { resumeClaim } from './claims/resume-claim.ts';

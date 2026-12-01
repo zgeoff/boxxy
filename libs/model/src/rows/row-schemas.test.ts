@@ -67,6 +67,25 @@ test('it parses a saved attempt transcript row', () => {
   expect(parsed).toStrictEqual(row);
 });
 
+test('it parses an attempt note row', () => {
+  const row = {
+    attempt: '0192f0c4-7b1e-7a10-9d55-3f2a1c0e9b70',
+    seq: 1,
+    at: 5000,
+    text: 'Wrote the parser; next, the tests.',
+  };
+
+  const parsed: unknown = rowSchemas.attempt_notes.parse(row);
+
+  expect(parsed).toStrictEqual(row);
+});
+
+test('it rejects an attempt note row with no text', () => {
+  const row = { attempt: '0192f0c4-7b1e-7a10-9d55-3f2a1c0e9b70', seq: 1, at: 5000, text: '' };
+
+  expect(rowSchemas.attempt_notes.safeParse(row).success).toBe(false);
+});
+
 test('it rejects an attempt transcript row in a state it does not know', () => {
   const row = {
     attempt: '0192f0c4-7b1e-7a10-9d55-3f2a1c0e9b70',

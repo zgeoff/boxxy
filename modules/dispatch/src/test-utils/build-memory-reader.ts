@@ -129,6 +129,12 @@ export function buildMemoryReader(getLiveTables: () => MemoryTables): StoreReade
       Promise.resolve(getTables().attempts.find((attempt) => attempt.id === id) ?? null),
     listEvidence: (attempt) =>
       Promise.resolve(sortEvidence(getTables().evidence.filter((row) => row.attempt === attempt))),
+    listAttemptNotes: (attempt) =>
+      Promise.resolve(
+        getTables()
+          .attempt_notes.filter((row) => row.attempt === attempt)
+          .toSorted((first, second) => first.seq - second.seq),
+      ),
     listItemAttempts: (item) =>
       Promise.resolve(
         sortAttempts(getTables().attempts.filter((attempt) => attempt.item === item)),

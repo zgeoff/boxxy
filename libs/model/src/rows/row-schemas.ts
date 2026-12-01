@@ -1,5 +1,6 @@
 import type { z } from 'zod';
 import type { TableName, Tables } from '../ports/types.ts';
+import { attemptNoteRowSchema } from './attempt-note-row-schema.ts';
 import { attemptRowSchema } from './attempt-row-schema.ts';
 import { attemptSessionRowSchema } from './attempt-session-row-schema.ts';
 import { attemptTranscriptRowSchema } from './attempt-transcript-row-schema.ts';
@@ -35,4 +36,5 @@ export const rowSchemas: { readonly [T in TableName]: z.ZodType<Tables[T]> } = {
   wait_notices: waitNoticeMarkRowSchema,
   capacity_refusals: capacityRefusalRowSchema,
   attempt_transcripts: attemptTranscriptRowSchema,
+  attempt_notes: attemptNoteRowSchema,
 };
