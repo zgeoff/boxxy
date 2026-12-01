@@ -44,10 +44,10 @@ test('#listOwnerTools lists the 26 owner tools in snake case', () => {
 test('#listOwnerOnlyTools lists the 25 owner tools that no session calls', () => {
   const rows = listOwnerOnlyTools();
 
-  expect([rows.length, rows]).toStrictEqual([
-    25,
-    expect.not.arrayContaining([['attempt_transcript']]),
-  ]);
+  expect({
+    count: rows.length,
+    hasTranscript: rows.some(([tool]) => tool === 'attempt_transcript'),
+  }).toStrictEqual({ count: 25, hasTranscript: false });
 });
 
 test('#listSessionProcedures lists the six session and two hook procedures', () => {
