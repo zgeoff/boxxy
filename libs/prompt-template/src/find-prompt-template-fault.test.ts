@@ -17,6 +17,7 @@ function setupTest() {
           conclusion: value,
           findings: value,
           stopped: value,
+          previous: value,
           notes: value,
           security: value,
           repo: value,

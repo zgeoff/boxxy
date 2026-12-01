@@ -50,7 +50,7 @@ function setupTest() {
       attempt: {
         ...failedBuild,
         failure: 'blocked',
-        outcome: 'blocked',
+        outcome: brandSchemas.outcomeName.parse('blocked'),
         closeOut: {
           result: { kind: 'blocked', reason: 'Which theme API, the media query or the setting?' },
           criteria: [],

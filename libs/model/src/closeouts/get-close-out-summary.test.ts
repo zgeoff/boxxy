@@ -33,6 +33,6 @@ test.each([
     { kind: null, reason: null, friction: [] },
   ],
   ['no close-out', null, { kind: null, reason: null, friction: [] }],
-])('it summarizes %s', (_title, closeOut, expected) => {
+] as const)('it summarizes %s', (_title, closeOut, expected) => {
   expect(getCloseOutSummary(closeOut)).toStrictEqual(expected);
 });

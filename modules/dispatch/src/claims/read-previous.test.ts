@@ -130,7 +130,7 @@ async function setupTest() {
         'the input holds previous',
       );
 
-      return attempt.input.previous;
+      return attempt.input['previous'];
     },
   };
 }
