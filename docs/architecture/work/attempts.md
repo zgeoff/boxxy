@@ -305,8 +305,8 @@ gate state that decides the refusal and the state the verifier reported.
 
 Merge never reads a checked row's result again. It requires each check that the latest `built`
 close-out cites, beside the other required checks, and reads them all at the head it merges, so they
-cover a push after the close-out. A cited check that never reports holds the merge until its time
-limit, as any required check does, because the server never checks that a check of that name exists.
+cover a push after the close-out. The server never checks that a check of the cited name exists, so
+a cited check that never reports holds the merge until its time limit, as any required check does.
 
 ## Stopping a session and giving up
 

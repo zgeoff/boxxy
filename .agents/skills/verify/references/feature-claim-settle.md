@@ -6,8 +6,8 @@ session can read another item of its repo. A triage session reads other items to
 duplicate, with `boxxy attempt list-items` and `boxxy attempt show-item`.
 
 The journey then takes the item to a build that records evidence the server reads from GitHub. The
-build asks for a check that has no run and gets a refusal, then records the check `pr / checks` and
-the verdict `file-item`, and closes out `built` citing both. `action open-pull-request` opens the
+build records a check that has no run yet as pending, then records the check `pr / checks` and the
+verdict `file-item`, and closes out `built` citing all three. `action open-pull-request` opens the
 pull request, `action seed-checks` gives its head a passed check and a passed verify gate with a
 report that lists `file-item`, and `--pull-request opened` on the build's `action run-session` links
 it.

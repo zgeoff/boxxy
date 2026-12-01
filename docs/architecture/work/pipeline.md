@@ -296,7 +296,8 @@ with `stale-evidence` when the head has moved since, or when no open pull reques
 as a closed or merged one ([evidence](./attempts.md#evidence)). A `check` citation may still be
 running, or have no run yet, when the builder records it, so a builder cites a check that only CI
 can run, such as one that boots a VM, without waiting for it. The merge step requires each check
-that the latest `built` close-out cites, and never reads the checked rows again.
+that the latest `built` close-out cites. It reads the rows only for the names of those checks, and
+reads each check's result again at the head it merges.
 
 ## The review
 
@@ -370,7 +371,8 @@ pipelines:
 
 The required checks are the rules' `merge.checks`, the base branch's required checks, and each
 `check` that the item's latest `built` close-out cites as evidence. The job reads the cited checks
-from the store on each read.
+from the store on each read. For a cited check, only a check run counts, as at
+[evidence](./attempts.md#evidence), because a builder can post a commit status of any name.
 
 The merge rule checks these in order, and the first that decides ends the attempt:
 

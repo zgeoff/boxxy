@@ -1,7 +1,7 @@
 import type {
   AttemptRow,
   ChangedPaths,
-  CheckState,
+  CheckReading,
   CommitSha,
   GateRecord,
   JobReading,
@@ -18,6 +18,7 @@ import {
   toMergeObservationJSON,
 } from '@boxxy/model';
 import invariant from 'tiny-invariant';
+import { collectCheckStates } from './collect-check-states.ts';
 import { collectCitedChecks } from './collect-cited-checks.ts';
 import { isSignoffCovered } from './is-signoff-covered.ts';
 import { pickSignoffVerdict } from './pick-signoff-verdict.ts';
@@ -47,6 +48,7 @@ export function createMergeJob(deps: MergeJobDeps): JobWorker {
       invariant(detail !== null, `a live attempt belongs to a stored item: ${attempt.item}`);
 
       const isCovered = isSignoffCovered(ctx.rules.merge, ref.repo);
+      const citedChecks = collectCitedChecks(detail.attempts, detail.evidence);
 
       let reading = await deps.forge.readPullRequest(ref);
 
@@ -82,8 +84,9 @@ export function createMergeJob(deps: MergeJobDeps): JobWorker {
           review: findLatestReview(detail.attempts),
           changedPaths,
           signoff: pickSignoffVerdict(detail.item.levers, detail.attempts),
-          citedChecks: collectCitedChecks(detail.attempts, detail.evidence),
+          citedChecks,
           ...openState,
+          checks: collectCheckStates(openState.checks, citedChecks),
         };
 
         if (changedPaths.kind === 'not-read') {
@@ -118,7 +121,9 @@ function buildUnreadable(unreadable: UnreadableMerge): JobReading {
   return { kind: 'running', observed: toJSONValue(unreadable) };
 }
 
-type OpenState = Pick<MergeObservation, 'mergeable' | 'checks' | 'baseRequired' | 'verify'>;
+type OpenState = Pick<MergeObservation, 'mergeable' | 'baseRequired' | 'verify'> & {
+  readonly checks: ReadonlyMap<string, CheckReading>;
+};
 
 // The merge rule reads these only for an open pull request, so a merged or closed one makes no
 // more calls, and a base branch deleted after the merge throws nothing.
@@ -144,11 +149,7 @@ async function readOpenState(
     deps.verifier.readAt(ref, head),
   ]);
 
-  const states = new Map<string, CheckState>(
-    [...checks].map(([name, check]) => [name, check.state]),
-  );
-
-  return { mergeable, checks: states, baseRequired, verify };
+  return { mergeable, checks, baseRequired, verify };
 }
 
 // The forge's list of the changed paths. It throws when the forge cannot list them, so the read
