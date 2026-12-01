@@ -45,8 +45,8 @@ bun verify boxxy evidence --kind verdict --ref file-item --head 5e0f1a2b3c4d5e6f
   took the close-out, and two ticks settled the attempt. When one of these fails,
   `bun verify action run-session` exits 1 with `check-failed`. Read the evidence to find the step.
 - The build `succeeded` with the outcome `built`. In `bun verify action run-session`, the server
-  refused the check `nightly / lint` because no check run has that name, recorded `pr / checks` and
-  `file-item` at the pull request's head, and took a close-out that cites both. When one of these
-  fails, the action exits 1 with `check-failed`.
+  recorded the check `nightly / lint` as pending because no check run has that name yet, recorded
+  `pr / checks` and `file-item` at the pull request's head, and took a close-out that cites all
+  three. When one of these fails, the action exits 1 with `check-failed`.
 - Each `bun verify boxxy evidence` exits 0: the evidence row carries the head
   `5e0f1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b` that the server read.
