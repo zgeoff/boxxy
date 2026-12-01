@@ -85,7 +85,7 @@ function buildPullRequest(
 }
 
 const truncatedReason =
-  'the pull request holds more commits than the forge read returns, so its newest commits are unknown';
+  'the commit list from the forge does not end at the head of the pull request, so its newest commits are unknown';
 
 // GitHub lists a pull request's commits oldest first and stops at 250, so a list whose last commit
 // is not the head lacks the newest ones

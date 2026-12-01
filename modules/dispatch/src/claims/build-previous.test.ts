@@ -235,7 +235,7 @@ test.each([
       },
       commits: null,
       commitsError:
-        'the pull request holds more commits than the forge read returns, so its newest commits are unknown',
+        'the commit list from the forge does not end at the head of the pull request, so its newest commits are unknown',
       closeOut: null,
       notes: [],
       transcript: {
