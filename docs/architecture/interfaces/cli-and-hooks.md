@@ -1,12 +1,12 @@
 # The CLI and the hooks
 
-`boxxy`, the command in `@boxxy/cli`, is how people and agents call the server. The owner runs it at
+People and agents call the server through `boxxy`, the command in `@boxxy/cli`. The owner runs it at
 a terminal. An agent runs its `attempt` commands inside a session to read its task and send its
 close-out. A hook plug-in in the agent image runs two more commands for the agent: one installs the
 attempt's skills and binds the session when it starts, and one links each pull request the agent
 opens. The server makes every decision about items and attempts. A command checks its flags, calls
-the procedure it names and prints the answer. The `attempt` commands that run in a session look up
-the session's attempt first. Read this doc before you add a command, change a hook, or change what a
+the procedure it names and prints the answer. `attempt evidence` and `attempt close-out` look up the
+session's attempt first. Read this doc before you add a command, change a hook, or change what a
 session needs on its machine.
 
 [API and auth](./api-and-auth.md) covers the listeners the CLI reaches and who may call each
@@ -84,13 +84,14 @@ The owner's item commands have a few rules the usage lines don't show:
 The `attempt` commands, except `attempt get`, run inside a session and take no session argument,
 because the server finds the session from the [proven caller](./api-and-auth.md#the-proven-caller).
 `attempt evidence` and `attempt close-out` first call `attempt.current` for the attempt ID.
-`attempt evidence --kind check` and `--kind verdict` take a name in `--ref` and no `--observed`: the
-CLI exits 2 on one that has it. Each refusal of a `check` or `verdict` exits 1 and prints one line
-that tells the agent to record a `test` or a `live-check` that it ran, and never to wait for CI.
-`retry` exits 2. `attempt close-out` exits 2 on `retry` and prints each `stale-evidence` problem as
-a line, like any other problem. `attempt list-items` and `attempt show-item <item>` read other items
-of the session's own repo; `list-items` takes the flags of `item list` except `--repo` and `--held`.
-A session in an imp that runs `item list` or `item show` gets `FORBIDDEN`.
+`attempt evidence --kind check` and `--kind verdict` take a name in `--ref` and no `--observed`, and
+the CLI exits 2 when either gets `--observed`. Each refusal of a `check` or `verdict` exits 1 and
+prints one line that tells the agent to record a `test` or a `live-check` that it ran, and never to
+wait for CI. A `retry` answer exits 2. `attempt close-out` exits 2 on `retry` and prints each
+`stale-evidence` problem as a line, like any other problem. `attempt list-items` and
+`attempt show-item <item>` read other items of the session's own repo; `list-items` takes the flags
+of `item list` except `--repo` and `--held`. A session in an imp that runs `item list` or
+`item show` gets `FORBIDDEN`.
 
 Right after a session starts, the server may not have its attempt yet: the runner records the
 session's caller only once atc answers the spawn, and the agent can be quicker. An `attempt` command
@@ -117,10 +118,10 @@ The hook sets `reloadSkills` whenever the recipe lists a skill, because Claude C
 before the hook ends, and without the reload the agent's first prompt would run without them. It
 also puts a guide in `additionalContext`, because a recipe's prompt can leave out how to close out,
 and a session that ends without a valid close-out fails. The guide gives the phase, the outcomes its
-close-out can send, where the agent finds its task and input, and the session commands. It offers
-only the `test` and `live-check` evidence kinds, for a screenshot, a measurement, a long log and a
-`bun verify` verdict, and tells the agent to close out without waiting for CI, as the rules
-repository's pipeline contract asks.
+close-out can send, where the agent finds its task and input, and the session commands. The guide
+offers only the `test` and `live-check` evidence kinds, and the agent records a screenshot, a
+measurement, a long log or a `bun verify` verdict as one of them. The guide tells the agent to close
+out without waiting for CI, as the rules repository's pipeline contract asks.
 
 When a skill is missing, the server answers `skill-missing` and moves the attempt to `closing`, the
 runner settles it as failed with `skill-missing`, and the hook exits 1 naming the missing skills.
