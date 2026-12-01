@@ -56,7 +56,7 @@
       "@zgeoff/oxfmt-config": "0.1.2",
       "@zgeoff/oxlint-config": "0.11.4",
       "@zgeoff/rig": "0.3.3",
-      "@zgeoff/skill-gate": "0.2.44",
+      "@zgeoff/skill-gate": "0.2.45",
       "@zgeoff/std": "0.4.5",
       "@zgeoff/testing": "0.5.4",
       "elysia": "2.0.0-rc.5",
