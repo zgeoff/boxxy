@@ -46,10 +46,9 @@ jobs:
     uses: zgeoff/tools/.github/workflows/repo-sync.yml@0aafc01109888dad1ebd63cbbbf2f377a3d7e0da # main
     with:
       ref: ${{ github.event.client_payload.sha }}
-      # hook-skill-gate left the manifest, and a name in skip keeps the copy that
-      # .claude/settings.json runs; memory-cap is the copy of the memory cap that diet replaces
-      skip: hook-skill-gate, memory-cap
-      include: workflow-bun-pr, workflow-audit-fix, knip-runner
+      # memory-cap is the copy of the memory cap that diet replaces
+      skip: memory-cap
+      include: workflow-bun-pr, workflow-audit-fix, knip-runner, hook-start
     secrets:
       REPO_SYNC_APP_CLIENT_ID: ${{ secrets.REPO_SYNC_APP_CLIENT_ID }}
       REPO_SYNC_APP_PRIVATE_KEY: ${{ secrets.REPO_SYNC_APP_PRIVATE_KEY }}

@@ -3,7 +3,7 @@
   "synced": [
     ".editorconfig",
     ".github/workflows/pr.yml",
-    ".claude/hooks/skill-gate/skill-gate.ts",
+    ".claude/hooks/start.ts",
     ".github/ISSUE_TEMPLATE/**",
     ".github/PULL_REQUEST_TEMPLATE.md",
     ".github/workflows/audit-fix.yml",

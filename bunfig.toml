@@ -42,7 +42,6 @@ minimumReleaseAgeExcludes = [
   "@zgeoff/oxfmt-config",
   "@zgeoff/oxlint-config",
   "@zgeoff/rig",
-  "@zgeoff/skill-gate",
   "@zgeoff/std",
   "@zgeoff/testing",
   "cross-spawn",

@@ -114,6 +114,7 @@ export const ignoredPaths = [
   // the skills, the verify skill's feature map among them
   '.agents/**',
   '.claude/**',
+  '.codex/**',
   '.github/**',
   'scripts/**',
 
