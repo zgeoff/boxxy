@@ -24,6 +24,12 @@ import type { SettleAttemptInput } from './types.ts';
 // the same lock writes the notice row. A settle decided on an older row refuses, with no write.
 export function settleAttempt(input: SettleAttemptInput): Promise<MoveResult> {
   return input.store.exclusive(async (tx) => {
+    invariant(
+      input.refusal !== undefined ||
+        (input.forced !== 'spawn-refused' && input.forced !== 'host-unavailable'),
+      `a ${input.forced} settle carries the refusal: ${input.attempt}`,
+    );
+
     const attempt = await tx.readAttempt(input.attempt);
 
     // a refusal for capacity deletes its attempt, so a second refusal of the same claim finds none

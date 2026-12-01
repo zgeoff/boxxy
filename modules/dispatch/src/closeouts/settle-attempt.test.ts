@@ -1400,3 +1400,13 @@ test('it refuses a second settle for capacity once the first removed the attempt
 
   expect(result).toStrictEqual({ kind: 'refused', reason: 'attempt-removed' });
 });
+
+test.each([['spawn-refused'], ['host-unavailable']] as const)(
+  '#settleAttempt throws for a %s with no refusal',
+  async (forced) => {
+    const ctx = await setupTest();
+    const attempt = await ctx.claimAt('build');
+
+    expect(ctx.settle(attempt, forced)).rejects.toThrow(/refusal/u);
+  },
+);

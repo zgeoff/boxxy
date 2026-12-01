@@ -373,8 +373,9 @@ other failure:
 | `item-closed`      | the owner closed the item                                                                                                                                 | yes, on a closed item        |
 | `usage-limit`      | the reading carried a reset time for the account's usage limit                                                                                            | no                           |
 
-The last four rows are host failures: the host or atc lost the attempt, so it uses up none of the
-item's attempts. Five host failures in a row at one phase hold the item with `host failures used up`
+`host-unavailable`, `spawn-lost`, `session-lost` and `resume-lost` are host failures: the host or
+atc lost the attempt, so it uses up none of the item's attempts. Five host failures in a row at one
+phase hold the item with `host failures used up`
 ([where an item stands](./pipeline.md#how-boxxy-decides-where-an-item-stands) owns the count).
 
 An attempt that fails as `spawn-refused` or `host-unavailable` stores the refusal in its `refusal`

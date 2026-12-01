@@ -796,6 +796,36 @@ test('it leaves the item at its phase after four host failures, a closeout-missi
   expect(position).toStrictEqual({ kind: 'phase', phase: 'build', round: 1 });
 });
 
+test.each([
+  { between: 'a usage-limit', phase: 'build', failure: 'usage-limit' },
+  {
+    between: 'an attempt of a phase the rules dropped',
+    phase: 'retired',
+    failure: 'closeout-missing',
+  },
+])('it starts the count of host failures over after $between', (row) => {
+  const position: unknown = findPosition({
+    pipeline: buildMockPipeline(),
+    attempts: [
+      buildMockSettled({ phase: 'triage', outcome: 'accepted', endedAt: 1000 }),
+      buildMockSettled({ phase: 'design', outcome: 'designed', endedAt: 2000 }),
+      ...[3, 4, 5, 6].map((turn) =>
+        buildMockSettled({
+          phase: 'build',
+          outcome: 'lost',
+          endedAt: turn * 1000,
+          failure: 'resume-lost',
+        }),
+      ),
+      buildMockSettled({ phase: row.phase, outcome: 'lost', endedAt: 7000, failure: row.failure }),
+      buildMockSettled({ phase: 'build', outcome: 'lost', endedAt: 8000, failure: 'resume-lost' }),
+    ],
+    retries: [],
+  });
+
+  expect(position).toStrictEqual({ kind: 'phase', phase: 'build', round: 1 });
+});
+
 test('it holds with attempts used up when a second closeout-missing follows the first across host failures', () => {
   const position: unknown = findPosition({
     pipeline: buildMockPipeline(),

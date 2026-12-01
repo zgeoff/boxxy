@@ -78,3 +78,33 @@ test.each([
 
   expect(pick).toStrictEqual({ kind: row.picked });
 });
+
+test.each([['spawn-lost'], ['session-lost'], ['resume-lost'], ['host-unavailable']])(
+  'it wakes the kept session for a rework build after a %s build',
+  (failure) => {
+    const kept: KeptSession = {
+      atcSession: brandSchemas.atcSessionId.parse('atc-build-1'),
+      target: 'worker-host',
+      attempt: brandSchemas.attemptId.parse('0192f0c5-3c4d-7e5f-a061-7b8c9d0e1f2a'),
+      keptAt: brandSchemas.instant.parse(1000),
+      caller: null,
+    };
+
+    const pick = pickKeptSession({
+      item: buildMockV1ItemView({ keptSession: kept }),
+      attempts: [
+        buildMockSettledAttemptRow({
+          phase: 'review',
+          outcome: 'changes-requested',
+          endedAt: 2000,
+        }),
+        buildMockSettledAttemptRow({ phase: 'build', outcome: 'lost', failure, endedAt: 3000 }),
+      ],
+      pipeline: buildMockPipeline({ phases: ['build', 'review', 'verify'] }),
+      phase: brandSchemas.phaseName.parse('build'),
+      isBuilderSession: false,
+    });
+
+    expect(pick).toStrictEqual({ kind: 'kept', session: kept });
+  },
+);

@@ -97,17 +97,10 @@ export function trackPosition(input: FindPositionInput): PositionSince {
     }
 
     const settled = event.settled;
-
-    if (settled.failure === 'usage-limit') {
-      continue;
-    }
-
-    if (findStep(pipeline, settled.phase) === undefined) {
-      continue;
-    }
+    const isKnownStep = findStep(pipeline, settled.phase) !== undefined;
 
     // a host failure moves the item nowhere and counts toward no `maxAttempts` and no edge `max`
-    if (isHostFailure(settled)) {
+    if (isKnownStep && isHostFailure(settled)) {
       const count: number = hostRun?.phase === settled.phase ? hostRun.count + 1 : 1;
 
       hostRun = { phase: settled.phase, count };
@@ -122,6 +115,11 @@ export function trackPosition(input: FindPositionInput): PositionSince {
     }
 
     hostRun = null;
+
+    if (settled.failure === 'usage-limit' || !isKnownStep) {
+      continue;
+    }
+
     position = advance({ pipeline, settled, counted, round });
     since = settled.endedAt;
     round = position.kind === 'end' ? round : position.round;

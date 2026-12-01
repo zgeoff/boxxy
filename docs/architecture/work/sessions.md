@@ -53,8 +53,9 @@ through the same claim and start as any other.
 
 The runner spawns a fresh session instead when the item has no kept session, or when atc refuses the
 wake for a cause other than capacity or an unreachable host; the `started` fact records that
-fallback. Either way, the new session's start clears the kept session from the item. Three cases
-leave it in place:
+fallback. A rework build that fails with a usage limit or a [host failure](./attempts.md#settle)
+leaves the next claim waking the kept session again. Either way, the new session's start clears the
+kept session from the item. Three cases leave it in place:
 
 - **atc refuses the wake for capacity.** The attempt is deleted as a spawn refused for capacity is,
   and the next claim tries the wake again, because a fresh spawn would meet the same lack of room.
