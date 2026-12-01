@@ -2,6 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { settleAttempt } from '@boxxy/dispatch';
 import { loadVerifyJobRules } from '@boxxy/dispatch/test-utils/load-verify-job-rules';
 import { attemptSummarySchema, brandSchemas, toJSONValue } from '@boxxy/model';
 import type { AttemptRow, CheckState, CommitSha, ItemId } from '@boxxy/model';
@@ -525,6 +526,32 @@ test('#attempt note exits 2 and stores nothing for a caller that holds no attemp
   expect({ exitCode: result.exitCode, stderr: result.stderr, notes }).toStrictEqual({
     exitCode: 2,
     stderr: 'no attempt for this session yet; try again in 5 seconds\n',
+    notes: [],
+  });
+});
+
+test('#attempt note exits 1 and stores nothing once the attempt has settled', async () => {
+  const ctx = await setupTest();
+
+  const dispatch = ctx.server.dispatch;
+
+  await settleAttempt({
+    store: dispatch.store,
+    attempt: ctx.attempt.id,
+    forced: 'stalled',
+    sessionStopped: true,
+    rules: dispatch.rules(),
+    actor: `boxxy:runner:${dispatch.runner}`,
+    now: dispatch.clock.now(),
+    newId: dispatch.newId,
+  });
+
+  const result = await ctx.run(['attempt', 'note', '--text', 'Wrote the parser.']);
+  const notes = await ctx.server.deps.store.read((tx) => tx.listAttemptNotes(ctx.attempt.id));
+
+  expect({ exitCode: result.exitCode, stderr: result.stderr, notes }).toStrictEqual({
+    exitCode: 1,
+    stderr: 'this attempt is over\n',
     notes: [],
   });
 });

@@ -14,7 +14,7 @@ export interface WriteAttemptNoteInput {
 
 export type AttemptNoteAnswer =
   | { readonly kind: 'noted'; readonly seq: number }
-  | { readonly kind: 'refused'; readonly reason: 'no-attempt' | 'not-current' | NoteRefusal };
+  | { readonly kind: 'refused'; readonly reason: 'no-attempt' | NoteRefusal };
 
 // Stores a progress note on the attempt that the call names, in the store lock, so two notes of
 // one attempt never take the same number.
@@ -30,7 +30,7 @@ export function writeAttemptNote(input: WriteAttemptNoteInput): Promise<AttemptN
 
     const notes = await tx.listAttemptNotes(picked.attempt.id);
 
-    const refusal = pickNoteRefusal(input.text, notes.length);
+    const refusal = pickNoteRefusal(picked.attempt.state, input.text, notes.length);
 
     if (refusal !== null) {
       return { kind: 'refused', reason: refusal } as const;
