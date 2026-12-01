@@ -3,11 +3,11 @@
 An attempt is one try at one phase of one item. The runner claims it, starts its agent session
 through atc, reads that session on every tick, and finally settles the attempt as succeeded or
 failed. An attempt ends on a close-out, on a time bound, when its session is lost, or on one of the
-other failures that [settle](#settle) lists, and never just because the agent's turn ended: agents
-end turns to wait for CI or a scheduled wakeup. The attempt keeps the lease on its phase until its
-session has stopped, so two sessions never work the same phase of an item. It keeps its seats too,
-except while it sleeps. Only two attempts settle before their session has stopped: one whose stop
-atc keeps refusing, and one whose spawn never produced a session. Each settles after a give-up time
+other failures in [settle](#settle), and never just because the agent's turn ended: agents end turns
+to wait for CI or a scheduled wakeup. The attempt keeps the lease on its phase until its session has
+stopped, so two sessions never work the same phase of an item. It keeps its seats too, except while
+it sleeps. Only two kinds of attempt settle before their session has stopped: one whose stop atc
+keeps refusing, and one whose spawn never produced a session. Each settles after a give-up time
 ([giving up](#stopping-a-session-and-giving-up)). Read this doc before you change how the runner
 reads sessions, puts them to sleep, wakes them or settles them.
 
@@ -364,27 +364,27 @@ other failure:
 | Failure            | Cause                                                                                                                                                     | Counts against `maxAttempts` |
 | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
 | `spawn-refused`    | atc or the worker refused the spawn for a cause other than capacity or an unreachable host                                                                | yes                          |
-| `host-unavailable` | the pool's host has refused as unreachable for longer than `recovery.hostUnavailable.giveUpMinutes`                                                       | no, up to the cap            |
-| `spawn-lost`       | no session appeared in time after the claim                                                                                                               | no, up to the cap            |
-| `session-lost`     | the session is absent                                                                                                                                     | no, up to the cap            |
-| `resume-lost`      | the session didn't run within `recovery.resume.giveUpMinutes` of its drop, or of its wake when it never dropped                                           | no, up to the cap            |
+| `host-unavailable` | the pool's host has refused as unreachable for longer than `recovery.hostUnavailable.giveUpMinutes`                                                       | no, up to five in a row      |
+| `spawn-lost`       | no session appeared in time after the claim                                                                                                               | no, up to five in a row      |
+| `session-lost`     | the session is absent                                                                                                                                     | no, up to five in a row      |
+| `resume-lost`      | the session didn't run within `recovery.resume.giveUpMinutes` of its drop, or of its wake when it never dropped                                           | no, up to five in a row      |
 | `timed-out`        | an agent-mode attempt passed `timeoutMinutes`, or a job's read kept failing past it ([job attempts](../../design/boxxy/review-and-merge.md#job-attempts)) | yes                          |
 | `stalled`          | an agent-mode session showed no activity for `afterSilentMinutes`                                                                                         | yes                          |
 | `skill-missing`    | a skill the recipe lists was missing after the fetch                                                                                                      | yes                          |
 | `item-closed`      | the owner closed the item                                                                                                                                 | yes, on a closed item        |
 | `usage-limit`      | the reading carried a reset time for the account's usage limit                                                                                            | no                           |
 
-`host-unavailable`, `spawn-lost`, `session-lost` and `resume-lost` are host failures. The host or
-atc lost the attempt, so a host failure uses up none of the item's attempts. Five host failures in a
-row at one phase hold the item with `host failures used up`
-([where an item stands](./pipeline.md#how-boxxy-decides-where-an-item-stands) owns the count).
+`host-unavailable`, `spawn-lost`, `session-lost` and `resume-lost` are host failures. In each, the
+host or atc lost the attempt, so a host failure uses up none of the item's attempts. Five host
+failures in a row at one phase hold the item with `host failures used up`
+([where an item stands](./pipeline.md#how-boxxy-decides-where-an-item-stands) covers the count).
 
-An attempt that fails as `spawn-refused` or `host-unavailable` stores the refusal in its `refusal`
-column, with the error code, the cause under that code and the message, so `item_get` and
+When an attempt fails as `spawn-refused` or `host-unavailable`, boxxy stores the refusal's error
+code, the cause under that code and the message in the attempt's `refusal` column. `item_get` and
 `attempt_get` show who refused the spawn and why. A refusal from atc keeps atc's code. The worker's
 own checks before a spawn or a wake refuse with a code of their own and no cause:
 `agent_not_scoped`, `folder_not_trusted` or `git_credential_not_configured`. A resume of a session
-that atc no longer has refuses with `no_such_session`.
+that atc no longer has is refused with `no_such_session`.
 
 Each `ended` reading of a live attempt stores atc's short text for the exit, such as `killed` or
 `imp is <state>`, in the attempt's `exitDetail` column, and the latest reading wins. The settle
@@ -429,12 +429,12 @@ restarts, the worker reports the cause `host-unavailable`, and the claim treats 
 records the refusal row, releases the lease and deletes the attempt as a refusal for capacity does,
 so the refusal uses up no attempt and the item stays ready.
 
-The runner holds the pool back with a doubling wait: `recovery.hostUnavailable.firstWaitSeconds` for
-the first refusal in a row, then twice that, up to `maxWaitSeconds`. The pool's count starts again
-when a spawn starts a session, when a later reading confirms a spawn, or when atc refuses for any
-other cause, which shows that the host answered. A reconcile respawn goes into no pool that a
-refusal held back earlier in the tick. The count and its start time live in the runner's memory, so
-a restart starts over. When a pool's host has refused for longer than
+The runner holds the pool back for `recovery.hostUnavailable.firstWaitSeconds` after the first
+refusal in a row, and doubles the wait after each later one, up to `maxWaitSeconds`. The pool's
+count starts again when a spawn starts a session, when a later reading confirms a spawn, or when atc
+refuses for any other cause, which shows that the host answered. A reconcile respawn goes into no
+pool that a refusal held back earlier in the tick. The count and its start time live in the runner's
+memory, so a restart starts over. When a pool's host has refused for longer than
 `recovery.hostUnavailable.giveUpMinutes` in a row, the next refusal fails the attempt as
 `host-unavailable`, with atc's refusal on its row, and the failure uses up none of the item's
 attempts. The loader refuses a block that sets a first wait above the longest wait. The key names

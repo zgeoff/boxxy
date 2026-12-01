@@ -78,12 +78,12 @@ whichever comes first. It never forgets one whose latest attempt is still live.
 
 atc keeps a stopped session's record until boxxy forgets it, and on an imp target the forget also
 destroys the session's imp. Cleanup is the last session step of each tick. It forgets each kept
-session that is due. It forgets the session of each settled attempt that isn't kept on the first
-tick after the attempt settles, whatever its outcome. A stray's session waits for its stop (below).
-Only the kept session lets a later attempt carry on in the same session, so no other settled session
-waits. Cleanup never forgets the session of a live attempt, a sleeping one included, because the
-attempt still runs in it. A forget that atc doesn't confirm changes nothing, and cleanup tries again
-next tick.
+session that is due. On the first tick after an attempt settles, it forgets the attempt's session,
+whatever the outcome, unless the item keeps that session. A stray's session waits for its stop
+(below). Only the kept session lets a later attempt carry on in the same session, so no other
+settled session waits. Cleanup never forgets the session of a live attempt, a sleeping one included,
+because the attempt still runs in it. A forget that atc doesn't confirm changes nothing, and cleanup
+tries again next tick.
 
 atc refuses to forget a live session, so a stray's session needs a confirmed stop first. A stray is
 an attempt that settled while its session may still run
@@ -183,9 +183,9 @@ silent.
 ### Refusals
 
 atc returns a refused call's code, and sometimes a problem, in `structuredContent`, and the worker
-falls back to the `<code>: ` prefix of the text when that part is missing. A refused start or wake
-carries the cause `capacity`, `host-unavailable` or `other`. An answer to a call that atc may have
-run is `unknown`, which is no refusal.
+falls back to the `<code>: ` prefix of the text when `structuredContent` is missing. The worker
+gives a refused start or wake the cause `capacity`, `host-unavailable` or `other`. It marks an
+answer `unknown` when atc may have run the call, and an `unknown` answer is no refusal.
 
 - **`capacity`:** `host_unavailable` with the problem `ram_budget_exceeded`. atc's imp provider puts
   impd's error code there in lower case, and impd answers `RAM_BUDGET_EXCEEDED` when no budget is

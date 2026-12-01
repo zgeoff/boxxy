@@ -23,8 +23,8 @@ flowchart LR
   plugin --> reports[the cost and stage-time reports]
 ```
 
-The store writes a change, and its facts to the outbox, in one transaction. The sender, a loop in
-the server, sends the unsent facts to pepys in store order, except a parked fact (below). boxxy's
+In one transaction, the store writes a change and adds its facts to the outbox. The sender, a loop
+in the server, sends the unsent facts to pepys in store order, except a parked fact (below). boxxy's
 plug-in inside pepys rebuilds each item's rows from its facts, and the two reports read those rows.
 The facts carry everything pepys needs, so pepys can rebuild every item from the facts alone.
 
@@ -125,8 +125,9 @@ stream `facts.boxxy.runner`. These rules hold for both streams:
     host, until the host has refused for longer than its give-up time. The change that writes the
     fact deletes the attempt, so pepys holds the only full record of the attempt. The store keeps
     only its row in `capacity_refusals`.
-  - A spawn refused by a host past its give-up time settles as `host-unavailable`. A spawn refused
-    for any other cause settles as `spawn-refused`. The store keeps the attempt in both cases.
+  - Once an unreachable host has refused for longer than its give-up time, its next refused spawn
+    settles as `host-unavailable`. A spawn refused for any other cause settles as `spawn-refused`.
+    The store keeps the attempt in both cases.
 - **`boxxy.attempt.skipped` records a [skipped attempt](../work/attempts.md#skipped-attempts)**: the
   attempt, item, phase, round and reason. The fold passes it over, so a skipped attempt has no
   `boxxy_attempt` row and counts in no stage time.
