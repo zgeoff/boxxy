@@ -1,9 +1,9 @@
 # The store
 
-The boxxy store is one SQLite file that only the server opens. [The data](../overview.md#the-data)
-says what it holds and why claims live in it, and [Terms](../overview.md#terms) defines attempt,
-claim, lever, limit, seat and fact. This doc covers how a write lands, what refuses one, and the
-settings the store runs under.
+The boxxy store is one SQLite file that only the server writes. Read
+[the data](../overview.md#the-data) for what it holds and why claims live in it, and
+[Terms](../overview.md#terms) for what attempt, claim, lever, limit, seat and fact mean. Read on for
+how a write lands, what refuses one, and the settings the store runs under.
 
 ## One change at a time
 
@@ -73,6 +73,16 @@ that started a session: a refusal at or after that attempt's start counts, so a 
 tick counts too. Migration `0016-capacity-refusals` created it, moved each attempt stored with the
 failure `no-capacity` into it under the attempt's ID, and deleted those attempts with their seats,
 sessions and decisions. Their released leases stay, so a lease generation is never reused.
+
+## Attempt transcripts
+
+The `attempt_transcripts` table, from migration `0019`, holds one row, keyed by the attempt, for
+each attempt whose session has been through cleanup
+([saving the transcript](./sessions.md#saving-the-transcript)). `state` is `saved` or `missing`. A
+saved row holds the file's `path` inside the transcripts folder, its `bytes`, its `rows` and
+`saved_at`. A `missing` row holds the `error`. Rows of one kept session share one path, and a row,
+once written, never changes. Cleanup writes the rows through `applyChange` with no fact, because the
+fact catalog has no type for cleanup.
 
 ## Resume columns
 

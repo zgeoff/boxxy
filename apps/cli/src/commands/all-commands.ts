@@ -9,6 +9,7 @@ import { relationCommands } from './relation-commands.ts';
 import { reportCommands } from './report-commands.ts';
 import { runnerCommands } from './runner-commands.ts';
 import { signoffCommands } from './signoff-commands.ts';
+import { transcriptCommands } from './transcript-commands.ts';
 
 // One command for each procedure of the contract.
 export const allCommands: readonly Command[] = [
@@ -21,5 +22,6 @@ export const allCommands: readonly Command[] = [
   ...authCommands,
   ...reportCommands,
   ...attemptCommands,
+  ...transcriptCommands,
   ...hookCommands,
 ];

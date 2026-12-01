@@ -6,6 +6,7 @@ test('it lists the owner tools that take the read scope, by MCP tool name', () =
     'notices_show',
     'item_get',
     'attempt_get',
+    'attempt_transcript',
     'item_list',
     'runner_status',
     'report_cost',

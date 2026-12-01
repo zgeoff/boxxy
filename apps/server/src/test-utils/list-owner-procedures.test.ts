@@ -6,14 +6,15 @@ import {
   listSessionTools,
 } from './list-owner-procedures.ts';
 
-test('#listOwnerProcedures lists the 33 owner procedures', () => {
+test('#listOwnerProcedures lists the 34 owner procedures', () => {
   const rows = listOwnerProcedures();
 
   expect([rows.length, rows]).toStrictEqual([
-    33,
+    34,
     expect.arrayContaining([
       ['item.close'],
       ['attempt.get'],
+      ['attempt.transcript'],
       ['item.release'],
       ['runner.pause'],
       ['notices.register'],
@@ -23,14 +24,15 @@ test('#listOwnerProcedures lists the 33 owner procedures', () => {
   ]);
 });
 
-test('#listOwnerTools lists the 25 owner tools in snake case', () => {
+test('#listOwnerTools lists the 26 owner tools in snake case', () => {
   const rows = listOwnerTools();
 
   expect([rows.length, rows]).toStrictEqual([
-    25,
+    26,
     expect.arrayContaining([
       ['item_file'],
       ['attempt_get'],
+      ['attempt_transcript'],
       ['item_release'],
       ['notices_register'],
       ['notices_show'],

@@ -11,6 +11,8 @@ import { brandSchemas, findRecipeName, toAttemptSummary } from '@boxxy/model';
 import { verifyGateCheck } from '../constants.ts';
 import type { ProvenCall, ServerDeps } from '../types.ts';
 import { api } from './api.ts';
+import { attemptTranscriptHandler } from './attempt-transcript-handler.ts';
+import { buildTranscriptSummary } from './build-transcript-summary.ts';
 import { collectItemPage } from './collect-item-page.ts';
 import { resolveItemID } from './resolve-item-id.ts';
 import { toWireJSON } from './to-wire-json.ts';
@@ -26,16 +28,20 @@ export const attemptHandlers = {
     const notFound = options.errors.NOT_FOUND;
     const attemptID = brandSchemas.attemptId.safeParse(options.input.attempt);
 
-    const attempt = attemptID.success
-      ? await options.context.deps.store.read((tx) => tx.readAttempt(attemptID.data))
+    const read = attemptID.success
+      ? await options.context.deps.store.read(async (tx) => ({
+          attempt: await tx.readAttempt(attemptID.data),
+          transcript: await tx.readAttemptTranscript(attemptID.data),
+        }))
       : null;
 
-    if (attempt === null) {
+    if (read === null || read.attempt === null) {
       throw notFound({ data: { attempt: options.input.attempt } });
     }
 
-    return attempt;
+    return { ...read.attempt, transcript: buildTranscriptSummary(read.transcript) };
   }),
+  transcript: attemptTranscriptHandler,
   current: api.attempt.current.handler(async (options) => {
     const attempt = await readSessionAttempt(options.context.deps, options.context.call);
 

@@ -15,6 +15,7 @@ import { claimStoreSeatCases } from './claim-store-seat-cases.ts';
 import { claimStoreSessionCases } from './claim-store-session-cases.ts';
 import { claimStoreShippedCases } from './claim-store-shipped-cases.ts';
 import { claimStoreSkipCases } from './claim-store-skip-cases.ts';
+import { claimStoreTranscriptCases } from './claim-store-transcript-cases.ts';
 import type { ClaimStoreCase } from './types.ts';
 
 export const claimStoreContract: readonly ClaimStoreCase[] = [
@@ -32,6 +33,7 @@ export const claimStoreContract: readonly ClaimStoreCase[] = [
   ...claimStoreCapacityRefusalCases,
   ...claimStoreSessionCases,
   ...claimStoreSkipCases,
+  ...claimStoreTranscriptCases,
   ...claimStoreShippedCases,
   ...claimStoreOutboxCases,
   ...claimStoreRaceCases,

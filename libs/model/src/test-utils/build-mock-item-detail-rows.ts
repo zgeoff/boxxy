@@ -23,6 +23,7 @@ export function buildMockItemDetailRows(
     shipped: [],
     notes: [],
     revisions: [],
+    transcripts: [],
     ...rest,
   };
 }

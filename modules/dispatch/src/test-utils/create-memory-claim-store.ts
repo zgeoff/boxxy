@@ -76,6 +76,7 @@ function buildEmptyTables(): MemoryTables {
     item_shipped: [],
     wait_notices: [],
     capacity_refusals: [],
+    attempt_transcripts: [],
     outbox: [],
     limits: [],
     limit_seats: [],

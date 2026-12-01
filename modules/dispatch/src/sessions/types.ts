@@ -9,16 +9,21 @@ import type {
   KeptSession,
   LoadedRules,
   NewId,
+  TranscriptArchive,
   WorkerKind,
 } from '@boxxy/model';
 
 export interface ForgetSessionsInput {
   readonly store: ClaimStore;
   readonly worker: WorkerKind;
+  readonly archive: TranscriptArchive;
   readonly rules: LoadedRules;
   readonly actor: ActorRef;
   readonly now: Instant;
   readonly newId: NewId;
+
+  // a signal that aborts once the budget has passed, which bounds one session's transcript copy
+  readonly createCopySignal: (budgetMs: number) => AbortSignal;
 }
 
 // The sessions this tick forgot, and those whose forget the worker did not confirm. A failed
@@ -29,6 +34,15 @@ export interface ForgetReport {
 
   // the strays with no session whose lookup by the spawn name threw; tried again on the next tick
   readonly unread: readonly UnreadStray[];
+
+  // the sessions whose transcript copy threw or ran past its budget, or whose row store threw;
+  // cleanup forgot each of them all the same
+  readonly unsaved: readonly UnsavedTranscript[];
+}
+
+export interface UnsavedTranscript {
+  readonly session: AtcSessionId;
+  readonly error: unknown;
 }
 
 export interface UnreadStray {

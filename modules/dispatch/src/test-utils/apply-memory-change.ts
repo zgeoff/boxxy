@@ -247,6 +247,7 @@ const uniqueKeys: Readonly<Record<TableName, readonly UniqueKey[]>> = {
   item_shipped: [{ fields: ['itemId', 'commit'] }],
   wait_notices: [{ fields: ['itemId', 'since'] }],
   capacity_refusals: [{ fields: ['id'] }],
+  attempt_transcripts: [{ fields: ['attempt'] }],
 };
 
 function assertMemoryUnique(table: TableName, rows: readonly object[], row: object): void {

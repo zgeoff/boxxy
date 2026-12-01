@@ -385,6 +385,29 @@ export type {
 export type { WaitNoticeMark } from './items/wait-notice-mark.ts';
 export type { CapacityBackoff, HostRefusalStreak } from './ports/capacity-backoff.ts';
 export type { CapacityRefusalRow, CapacityRefusals } from './ports/capacity-refusals.ts';
+
+export type {
+  ArchiveFile,
+  SavedArchive,
+  TranscriptArchive,
+  TranscriptArchiveInput,
+} from './ports/transcript-archive.ts';
+
+export type {
+  AttemptTranscriptRow,
+  SessionRecord,
+  SessionRecordRead,
+  TranscriptHeader,
+  TranscriptRead,
+  TranscriptRow,
+  TranscriptState,
+  TranscriptStoreReader,
+  TranscriptTool,
+  TranscriptWorker,
+} from './transcripts/types.ts';
+
+export { transcriptRowSchema } from './transcripts/transcript-row-schema.ts';
+export { sessionRecordSchema } from './transcripts/session-record-schema.ts';
 export type { CheckedEvidenceRefusal } from './evidence/types.ts';
 export type { CostToLand, StageTime } from './reports/types.ts';
 export type { OutboxStatus } from './reports/outbox-status.ts';

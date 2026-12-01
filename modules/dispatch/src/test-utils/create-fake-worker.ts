@@ -8,13 +8,27 @@ import type {
   Instant,
   RefusalDetail,
   SessionReading,
+  SessionRecord,
+  SessionRecordRead,
   StartOutcome,
+  TranscriptRead,
+  TranscriptRow,
   WorkerKind,
 } from '@boxxy/model';
 import { brandSchemas } from '@boxxy/model';
+import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 
-type FailableMethod = 'start' | 'suspend' | 'resume' | 'stop' | 'forget' | 'resumeKept';
+// a failure of a read throws its reason, as a read with no answer does
+type FailableMethod =
+  | 'start'
+  | 'suspend'
+  | 'resume'
+  | 'stop'
+  | 'forget'
+  | 'resumeKept'
+  | 'readTranscript'
+  | 'readSessionRecord';
 
 export type FakeFailure =
   | {
@@ -50,7 +64,7 @@ export type FakeSession =
 export interface FakeWorkerCall {
   readonly method: keyof WorkerKind;
 
-  // the attempt the call was for, or the forgotten session
+  // the attempt the call was for, or the session that was forgotten or read
   readonly subject: string;
 }
 
@@ -61,6 +75,14 @@ export interface FakeWorker extends WorkerKind {
   setSession: (attempt: AttemptId, session: FakeSession) => void;
   failNext: (method: FailableMethod, failure: FakeFailure) => void;
   failAlways: (method: FailableMethod, failure: FakeFailure) => void;
+
+  // the conversation and the record that the session's reads answer; none until set
+  setTranscript: (session: AtcSessionId, rows: readonly TranscriptRow[]) => void;
+  setSessionRecord: (session: AtcSessionId, record: SessionRecord) => void;
+
+  // the session's transcript reads answer unsupported with the reason, as atc does for an agent
+  // whose transcript it cannot read
+  setTranscriptUnsupported: (session: AtcSessionId, reason: string) => void;
 }
 
 interface Session {
@@ -73,6 +95,9 @@ interface Session {
   usageLimitResetsAt: Instant | null;
   asked: boolean;
   exitDetail: string | null;
+  transcript: readonly TranscriptRow[];
+  unsupported: string | null;
+  record: SessionRecord | null;
 }
 
 // A worker host in memory. A started session runs and works, a stop suspends it as an imp
@@ -142,6 +167,9 @@ export function createFakeWorker(input: FakeWorkerInput): FakeWorker {
       usageLimitResetsAt: null,
       asked: false,
       exitDetail: null,
+      transcript: [],
+      unsupported: null,
+      record: null,
     };
 
     sessions.set(session.id, session);
@@ -272,6 +300,54 @@ export function createFakeWorker(input: FakeWorkerInput): FakeWorker {
 
       return Promise.resolve(runSession(session));
     },
+    readTranscript: (id) => {
+      calls.push({ method: 'readTranscript', subject: id });
+
+      const failure = takeFailure('readTranscript');
+      const session = sessions.get(id);
+
+      if (failure !== null) {
+        return Promise.reject(new Error(failure.reason));
+      }
+
+      return Promise.resolve(toTranscriptRead(session));
+    },
+    readSessionRecord: (id) => {
+      calls.push({ method: 'readSessionRecord', subject: id });
+
+      const failure = takeFailure('readSessionRecord');
+      const session = sessions.get(id);
+
+      if (failure !== null) {
+        return Promise.reject(new Error(failure.reason));
+      }
+
+      const read: SessionRecordRead =
+        session === undefined ? { kind: 'absent' } : { kind: 'read', record: session.record };
+
+      return Promise.resolve(read);
+    },
+    setTranscript: (id, rows) => {
+      const session = sessions.get(id);
+
+      invariant(session !== undefined, 'the fake worker holds the session');
+
+      session.transcript = rows;
+    },
+    setSessionRecord: (id, record) => {
+      const session = sessions.get(id);
+
+      invariant(session !== undefined, 'the fake worker holds the session');
+
+      session.record = record;
+    },
+    setTranscriptUnsupported: (id, reason) => {
+      const session = sessions.get(id);
+
+      invariant(session !== undefined, 'the fake worker holds the session');
+
+      session.unsupported = reason;
+    },
     setSession: (attempt, update) => {
       const id = byAttempt.get(attempt);
       const session = (id === undefined ? null : sessions.get(id)) ?? createSession();
@@ -332,4 +408,16 @@ function toReading(session: Session | null): SessionReading {
       exitDetail: session.exitDetail,
     }))
     .exhaustive();
+}
+
+function toTranscriptRead(session: Session | undefined): TranscriptRead {
+  if (session === undefined) {
+    return { kind: 'absent' };
+  }
+
+  if (session.unsupported !== null) {
+    return { kind: 'unsupported', reason: session.unsupported };
+  }
+
+  return { kind: 'read', rows: session.transcript };
 }

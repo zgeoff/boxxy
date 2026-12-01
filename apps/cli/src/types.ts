@@ -20,6 +20,9 @@ export interface CLIDeps {
   readonly runGit: (args: readonly string[], folder?: string) => Promise<GitResult>;
   readonly sleep: (durationMs: number) => Promise<void>;
   readonly now: () => number;
+
+  // prints the text to stdout at once, ahead of the command's result, for output that comes in parts
+  readonly writeStdout: (text: string) => Promise<void>;
 }
 
 export interface CLIResult {

@@ -3,14 +3,22 @@ import { brandSchemas } from '@boxxy/model';
 import { writeAttemptMove } from '../attempts/write-attempt-move.ts';
 import { timeouts } from '../timeouts.ts';
 import { buildKeptClear } from './build-kept-clear.ts';
+import { buildTranscriptChange } from './build-transcript-change.ts';
 import { isKeptDue } from './is-kept-due.ts';
-import type { ForgetReport, ForgetSessionsInput, UnreadStray } from './types.ts';
+import type { ForgetReport, ForgetSessionsInput, UnreadStray, UnsavedTranscript } from './types.ts';
+import type { TranscriptFailure } from './write-session-transcript.ts';
+import { writeSessionTranscript } from './write-session-transcript.ts';
 
 const hourMs = 3_600_000;
 
+interface SessionForget {
+  readonly kind: 'done' | 'failed';
+  readonly failure: TranscriptFailure | null;
+}
+
 // The cleanup of one runner tick: the sessions of settled attempts that are not kept, and the
-// kept sessions that are due. A forget the worker does not confirm changes nothing and is tried
-// again on the next tick.
+// kept sessions that are due. Each session's transcript is saved, or recorded missing, before its
+// forget. A forget the worker does not confirm is tried again on the next tick.
 export async function forgetSessions(input: ForgetSessionsInput): Promise<ForgetReport> {
   const strayCutoff = brandSchemas.instant.parse(
     Math.max(0, input.now - timeouts.strayHours * hourMs),
@@ -21,13 +29,20 @@ export async function forgetSessions(input: ForgetSessionsInput): Promise<Forget
     due: await tx.listSessionsToForget(strayCutoff),
   }));
 
-  const kept = rows.kept;
-  const due = rows.due;
   const forgotten: AtcSessionId[] = [];
   const failed: AtcSessionId[] = [];
   const unread: UnreadStray[] = [];
+  const unsaved: UnsavedTranscript[] = [];
 
-  for (const entry of kept) {
+  const collect = (result: SessionForget, session: AtcSessionId): void => {
+    (result.kind === 'done' ? forgotten : failed).push(session);
+
+    if (result.failure !== null) {
+      unsaved.push({ session, error: result.failure.error });
+    }
+  };
+
+  for (const entry of rows.kept) {
     const isDue = await input.store.read(async (tx) =>
       isKeptDue({
         kept: entry.kept,
@@ -38,34 +53,35 @@ export async function forgetSessions(input: ForgetSessionsInput): Promise<Forget
     );
 
     if (isDue) {
-      const done = await forgetKept(input, entry.item, entry.kept);
+      const result = await forgetKept(input, entry.item, entry.kept);
 
-      (done ? forgotten : failed).push(entry.kept.atcSession);
+      collect(result, entry.kept.atcSession);
     }
   }
 
-  for (const attempt of due) {
+  for (const attempt of rows.due) {
     const result = await forgetAttempt(input, attempt);
 
     if (result.kind === 'unread') {
       unread.push({ attempt: attempt.id, error: result.error });
     } else if (result.session !== null) {
-      (result.kind === 'done' ? forgotten : failed).push(result.session);
+      collect(result, result.session);
     }
   }
 
-  return { forgotten, failed, unread };
+  return { forgotten, failed, unread, unsaved };
 }
 
 async function forgetKept(
   input: ForgetSessionsInput,
   item: ItemId,
   kept: KeptSession,
-): Promise<boolean> {
+): Promise<SessionForget> {
+  const failure = await writeSessionTranscript({ ...input, session: kept.atcSession });
   const outcome = await input.worker.forget(kept.atcSession);
 
   if (outcome.kind !== 'forgotten' && outcome.kind !== 'absent') {
-    return false;
+    return { kind: 'failed', failure };
   }
 
   await input.store.exclusive(async (tx) => {
@@ -85,7 +101,7 @@ async function forgetKept(
     }
   });
 
-  return true;
+  return { kind: 'done', failure };
 }
 
 function buildBase(input: ForgetSessionsInput) {
@@ -97,12 +113,11 @@ interface SessionUnread {
   readonly error: unknown;
 }
 
-type AttemptForget =
-  | { readonly kind: 'done' | 'failed'; readonly session: AtcSessionId | null }
-  | SessionUnread;
+type AttemptForget = (SessionForget & { readonly session: AtcSessionId | null }) | SessionUnread;
 
 // atc refuses the forget of a live session, so a stray whose stop the runner never confirmed is
-// stopped first, and the confirmed stop is recorded before the forget.
+// stopped first. The stop is recorded before the transcript's save, so the save finds the attempt
+// by its session.
 async function forgetAttempt(
   input: ForgetSessionsInput,
   attempt: AttemptRow,
@@ -117,36 +132,41 @@ async function forgetAttempt(
 
   const session = read.session;
 
-  if (isStray && session !== null) {
+  if (session === null) {
+    await writeSessionlessForget(input, attempt, isStray);
+
+    return { kind: 'done', failure: null, session };
+  }
+
+  if (isStray) {
     const stop = await input.worker.stop({ ...attempt, atcSession: session });
 
     if (stop.kind !== 'stopped' && stop.kind !== 'absent') {
-      return { kind: 'failed', session };
+      return { kind: 'failed', failure: null, session };
     }
-  }
 
-  if (session !== null) {
-    const outcome = await input.worker.forget(session);
-
-    if (outcome.kind !== 'forgotten' && outcome.kind !== 'absent') {
-      return { kind: 'failed', session };
-    }
-  }
-
-  await input.store.exclusive(async (tx) => {
-    if (isStray) {
-      await writeAttemptMove(
+    await input.store.exclusive((tx) =>
+      writeAttemptMove(
         tx,
         attempt.id,
         { kind: 'stray-stopped', atcSession: session },
         buildBase(input),
-      );
-    }
+      ),
+    );
+  }
 
-    await writeAttemptMove(tx, attempt.id, { kind: 'session-forgotten' }, buildBase(input));
-  });
+  const failure = await writeSessionTranscript({ ...input, session });
+  const outcome = await input.worker.forget(session);
 
-  return { kind: 'done', session };
+  if (outcome.kind !== 'forgotten' && outcome.kind !== 'absent') {
+    return { kind: 'failed', failure, session };
+  }
+
+  await input.store.exclusive((tx) =>
+    writeAttemptMove(tx, attempt.id, { kind: 'session-forgotten' }, buildBase(input)),
+  );
+
+  return { kind: 'done', failure, session };
 }
 
 interface SessionRead {
@@ -173,4 +193,41 @@ async function readAttemptSession(
   } catch (error) {
     return { kind: 'unread', error };
   }
+}
+
+// a stray whose session never appeared: nothing to stop, save or forget, and no transcript at all
+async function writeSessionlessForget(
+  input: ForgetSessionsInput,
+  attempt: AttemptRow,
+  isStray: boolean,
+): Promise<void> {
+  await input.store.exclusive(async (tx) => {
+    if (isStray) {
+      await writeAttemptMove(
+        tx,
+        attempt.id,
+        { kind: 'stray-stopped', atcSession: null },
+        buildBase(input),
+      );
+    }
+
+    await writeAttemptMove(tx, attempt.id, { kind: 'session-forgotten' }, buildBase(input));
+
+    await tx.applyChange(
+      buildTranscriptChange(
+        [
+          {
+            attempt: attempt.id,
+            state: 'missing',
+            path: null,
+            bytes: null,
+            rows: null,
+            savedAt: null,
+            error: 'no session appeared for the spawn',
+          },
+        ],
+        input.now,
+      ),
+    );
+  });
 }

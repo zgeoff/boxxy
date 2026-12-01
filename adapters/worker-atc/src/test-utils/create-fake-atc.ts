@@ -54,6 +54,15 @@ export interface FakeAtc {
 
   // the next call of the tool answers the failure and changes nothing
   readonly failNext: (tool: AtcToolName, failure: FakeAtcFailure) => void;
+
+  // every later call of the tool answers the result as it is, and changes nothing
+  readonly answerAlways: (tool: AtcToolName, result: Readonly<Record<string, unknown>>) => void;
+
+  // the rows that the session's transcript read pages through, oldest first; none until set
+  readonly setTranscript: (session: string, rows: readonly unknown[]) => void;
+
+  // the record that `atc_session_get` answers for the session; null until set
+  readonly setSessionRecord: (session: string, record: unknown) => void;
 }
 
 interface FakeSession {
@@ -72,6 +81,8 @@ interface FakeSession {
   host: Readonly<Record<string, string>>;
   readonly messages: string[];
   readonly messageKeys: Map<string, string>;
+  transcript: readonly unknown[];
+  sessionRecord: unknown;
 }
 
 interface FakeAtcInput {
@@ -99,6 +110,12 @@ const spawnArgs = z.object({
 
 const forgetArgs = z.object({ session: z.string(), confirmToken: z.string().optional() });
 
+const transcriptArgs = z.object({
+  session: z.string(),
+  cursor: z.string().optional(),
+  limit: z.number().int().optional(),
+});
+
 const messageArgs = z.object({
   session: z.string(),
   text: z.string(),
@@ -112,6 +129,7 @@ export function createFakeAtc(input: FakeAtcInput): FakeAtc {
   const spawnKeys = new Map<string, string>();
   const confirmTokens = new Map<string, string>();
   const failures = new Map<AtcToolName, FakeAtcFailure>();
+  const fixedResults = new Map<AtcToolName, Readonly<Record<string, unknown>>>();
 
   const calls: { tool: AtcToolName; args: unknown }[] = [];
   let count = 0;
@@ -157,6 +175,8 @@ export function createFakeAtc(input: FakeAtcInput): FakeAtc {
       host: { name: `imp-${id}`, id: `imp-id-${id}`, issuer: 'https://broker.test' },
       messages: [],
       messageKeys: new Map(),
+      transcript: [],
+      sessionRecord: null,
     };
 
     sessions.set(id, session);
@@ -268,6 +288,22 @@ export function createFakeAtc(input: FakeAtcInput): FakeAtc {
     });
   };
 
+  // the cursor is the index of the next row; `more` is true when the page stopped at its limit
+  const readTranscript = (args: unknown): FakeAtcAnswer => {
+    const read = transcriptArgs.parse(args);
+
+    return withSession(args, (session) => {
+      const start = Number(read.cursor ?? '0');
+      const rows = session.transcript.slice(start, start + (read.limit ?? 50));
+
+      return buildResult({
+        rows,
+        cursor: String(start + rows.length),
+        more: rows.length === (read.limit ?? 50),
+      });
+    });
+  };
+
   const run = (tool: AtcToolName, args: unknown): FakeAtcAnswer =>
     match(tool)
       .returnType<FakeAtcAnswer>()
@@ -284,7 +320,7 @@ export function createFakeAtc(input: FakeAtcInput): FakeAtc {
             lastActivityAt: session.lastActivityAt,
             pending: null,
             result: null,
-            sessionRecord: null,
+            sessionRecord: session.sessionRecord,
           }),
         ),
       )
@@ -293,6 +329,7 @@ export function createFakeAtc(input: FakeAtcInput): FakeAtc {
       .with('atc_session_adopt', () => adopt(args))
       .with('atc_session_forget', () => forget(args))
       .with('atc_message_send', () => message(args))
+      .with('atc_transcript_read', () => readTranscript(args))
       .exhaustive();
 
   return {
@@ -301,6 +338,11 @@ export function createFakeAtc(input: FakeAtcInput): FakeAtc {
       calls.push({ tool, args });
 
       const failure = failures.get(tool);
+      const fixed = fixedResults.get(tool);
+
+      if (fixed !== undefined) {
+        return { kind: 'malformed', result: fixed };
+      }
 
       if (failure?.kind === 'refusal' || failure?.kind === 'malformed') {
         failures.delete(tool);
@@ -339,6 +381,27 @@ export function createFakeAtc(input: FakeAtcInput): FakeAtc {
     },
     failNext: (tool, failure) => {
       failures.set(tool, failure);
+    },
+    answerAlways: (tool, result) => {
+      fixedResults.set(tool, result);
+    },
+    setTranscript: (id, rows) => {
+      const session = sessions.get(id);
+
+      if (session === undefined) {
+        throw new Error(`the fake atc lists no session ${id}`);
+      }
+
+      session.transcript = rows;
+    },
+    setSessionRecord: (id, record) => {
+      const session = sessions.get(id);
+
+      if (session === undefined) {
+        throw new Error(`the fake atc lists no session ${id}`);
+      }
+
+      session.sessionRecord = record;
     },
   };
 }

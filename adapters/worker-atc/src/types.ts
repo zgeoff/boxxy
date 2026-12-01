@@ -13,6 +13,8 @@ export type AtcSession = AtcToolResult<'atc_session_spawn'>;
 // milliseconds, or its creation time when it has none.
 export type AtcSessionRead = AtcToolResult<'atc_session_get'>;
 
+export type AtcTranscriptPage = AtcToolResult<'atc_transcript_read'>;
+
 // atc's git workspace source: atc clones it into a folder it picks on the target, with the token
 // in the daemon's environment variable that `credentialRef` names
 interface AtcGitWorkspace {
@@ -42,6 +44,14 @@ interface AtcForgetInput {
   readonly confirmToken?: string;
 }
 
+interface AtcTranscriptInput {
+  readonly session: string;
+  readonly limit: number;
+
+  // the cursor the previous page returned; left out to read from the start
+  readonly cursor?: string;
+}
+
 interface AtcMessageInput {
   // the id or the name of the session that gets the message
   readonly session: string;
@@ -60,6 +70,9 @@ export interface AtcClient {
   readonly adoptSession: (session: string) => Promise<AtcToolResult<'atc_session_adopt'>>;
   readonly forgetSession: (input: AtcForgetInput) => Promise<AtcToolResult<'atc_session_forget'>>;
   readonly sendMessage: (input: AtcMessageInput) => Promise<AtcToolResult<'atc_message_send'>>;
+  readonly readTranscript: (
+    input: AtcTranscriptInput,
+  ) => Promise<AtcToolResult<'atc_transcript_read'>>;
 }
 
 // Where a credentialed agent may run; `repos` absent means any repo

@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { settleAttempt } from '@boxxy/dispatch';
 import { loadJobRules } from '@boxxy/dispatch/test-utils/load-job-rules';
 import { seedSignoffWait } from '@boxxy/dispatch/test-utils/seed-signoff-wait';
 import { attemptSummarySchema, brandSchemas } from '@boxxy/model';
@@ -549,6 +550,7 @@ test('#item show lists each attempt as a summary without its launch prompt or in
     claimedAt: z.iso.datetime(),
     startedAt: z.iso.datetime().nullable(),
     endedAt: z.iso.datetime().nullable(),
+    transcript: z.null(),
   });
 
   const shape = z.object({ attempts: z.array(summary) });
@@ -557,6 +559,42 @@ test('#item show lists each attempt as a summary without its launch prompt or in
   expect(
     attempts.map((listed) => [listed.id, listed.phase, listed.number, listed.state]),
   ).toStrictEqual([[attempt.id, attempt.phase, attempt.number, attempt.state]]);
+});
+
+test('#item show gives each attempt the transcript that cleanup saved for it', async () => {
+  const setup = await setupTest();
+
+  const ctx = setup.items;
+
+  const attempt = await ctx.server.seedStartedAttempt(brandSchemas.phaseName.parse('build'));
+
+  await settleAttempt({
+    store: ctx.server.dispatch.store,
+    attempt: attempt.id,
+    forced: 'stalled',
+    sessionStopped: true,
+    rules: ctx.server.dispatch.rules(),
+    actor: `boxxy:runner:${ctx.server.dispatch.runner}`,
+    now: ctx.server.dispatch.clock.now(),
+    newId: ctx.server.dispatch.newId,
+  });
+
+  await ctx.server.tick();
+
+  const shown = await ctx.run(['item', 'show', attempt.item]);
+
+  const listed = z.object({ transcript: z.unknown() });
+  const shape = z.object({ attempts: z.array(listed) });
+  const stalled = readJSONOutput(shown, shape).attempts.at(0);
+
+  expect(stalled).toStrictEqual({
+    transcript: {
+      state: 'saved',
+      bytes: expect.any(Number),
+      rows: 0,
+      savedAt: new Date(ctx.server.dispatch.clock.now()).toISOString(),
+    },
+  });
 });
 
 test('#item show exits 1 and names the item that does not exist', async () => {
