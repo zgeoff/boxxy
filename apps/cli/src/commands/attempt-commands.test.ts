@@ -424,13 +424,14 @@ test('#attempt evidence exits 2 for a kind that does not exist', async () => {
   });
 });
 
-test('#attempt evidence exits 1 and says to open a pull request when the item has none', async () => {
+test('#attempt evidence exits 1 and says to record a test or a live-check when the item has no pull request', async () => {
   const ctx = await setupTest();
   const result = await ctx.run(['attempt', 'evidence', '--kind', 'check', '--ref', 'pr / checks']);
 
   expect({ exitCode: result.exitCode, stderr: result.stderr }).toStrictEqual({
     exitCode: 1,
-    stderr: 'this item has no pull request yet: open one, then record the evidence again\n',
+    stderr:
+      'this item has no pull request yet, so boxxy records no check or verdict: record a test or a live-check that you ran\n',
   });
 });
 
