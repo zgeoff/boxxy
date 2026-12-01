@@ -10,6 +10,7 @@
         "@stylistic/eslint-plugin": "catalog:",
         "@tsconfig/strictest": "catalog:",
         "@types/bun": "catalog:",
+        "@zgeoff/agent-hooks": "catalog:",
         "@zgeoff/bun-test-extended": "catalog:",
         "@zgeoff/chex": "catalog:",
         "@zgeoff/commitlint-config": "catalog:",
@@ -18,7 +19,6 @@
         "@zgeoff/oxfmt-config": "catalog:",
         "@zgeoff/oxlint-config": "catalog:",
         "@zgeoff/rig": "catalog:",
-        "@zgeoff/skill-gate": "catalog:",
         "@zgeoff/testing": "catalog:",
         "knip": "catalog:",
         "lefthook": "catalog:",
@@ -444,6 +444,7 @@
     "@wringer/gunshi": "0.3.10",
     "@wringer/http": "0.1.9",
     "@wringer/mcp": "0.1.6",
+    "@zgeoff/agent-hooks": "0.3.11",
     "@zgeoff/bun-test-extended": "0.2.4",
     "@zgeoff/chex": "0.4.8",
     "@zgeoff/commitlint-config": "0.1.2",
@@ -454,7 +455,6 @@
     "@zgeoff/oxfmt-config": "0.1.2",
     "@zgeoff/oxlint-config": "0.11.4",
     "@zgeoff/rig": "0.3.3",
-    "@zgeoff/skill-gate": "0.2.45",
     "@zgeoff/std": "0.4.5",
     "@zgeoff/testing": "0.5.4",
     "elysia": "2.0.0-rc.5",
@@ -1124,8 +1124,6 @@
     "@zgeoff/oxlint-config": ["@zgeoff/oxlint-config@0.11.4", "", { "dependencies": { "@stylistic/eslint-plugin": "5.10.0" }, "peerDependencies": { "oxlint": ">=1.78.0" } }, "sha512-7NkvWHH8JrqKuCPOgYrHl5D9cxX/iWa69KE2h1Wm8ubctUPfIYx9OqAJ+wnlw+G4XIkcq42OJjIiUSvrY7LM6w=="],
 
     "@zgeoff/rig": ["@zgeoff/rig@0.3.3", "", { "dependencies": { "@zgeoff/diet": "0.3.3", "@zgeoff/std": "0.4.5", "gunshi": "1.0.0-rc.1", "ts-pattern": "5.9.2", "zod": "4.6.7" }, "bin": { "rig": "src/cli.ts" } }, "sha512-HR1VDdHghWxK6z950I96Ea2Ekkcw2kAA4RShhZ1CkmY/adfZfwhqU76Bq6zYBJ8Qz/cOzQXHpMvYWZdx3jKgXg=="],
-
-    "@zgeoff/skill-gate": ["@zgeoff/skill-gate@0.2.45", "", { "dependencies": { "@zgeoff/agent-hooks": "0.3.11" } }, "sha512-Um7PapbcZELbsTy+jyIwmhbIaYOm+yh2VyoNU6vhjF9flfHashO6AvTKDBXinTKUazbV8YyTxHWhyxnrQv4fBw=="],
 
     "@zgeoff/std": ["@zgeoff/std@0.4.5", "", {}, "sha512-Z2rD5v0OVXRZTa3Jh2I8zmx9znzvnAa/bC5Ai0NidPh+pfJGfDLmQIVZhshbGXPu/S/9SFdP/chDw+N5Pk/lzg=="],
 
