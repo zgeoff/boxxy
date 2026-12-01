@@ -96,8 +96,8 @@ first call `attempt.current` for the attempt ID. `attempt evidence --kind check`
 a `check` or `verdict`, `attempt evidence` exits 1 and prints one line that asks the agent to record
 a `test` or a `live-check` that it ran, and never to wait for CI. It exits 2 on a `retry` answer.
 `attempt close-out` exits 2 on `retry` and prints each `stale-evidence` problem as a line, like any
-other problem. `attempt note --text <text>` exits 1 when the server refuses the note, because the
-attempt is over, the text is empty or too long, or the attempt holds its most notes already.
+other problem. `attempt note --text <text>` exits 1 when the server refuses the note, which it does
+when the attempt is over, the text is empty or too long, or the attempt already holds 50 notes.
 `attempt list-items` and `attempt show-item <item>` read other items of the session's own repo;
 `list-items` takes the flags of `item list` except `--repo` and `--held`. A session in an imp that
 runs `item list` or `item show` gets `FORBIDDEN`.
@@ -131,10 +131,11 @@ close-out can send, where the agent finds its task and input, and the session co
 lists only the `test` and `live-check` evidence kinds, and the agent records a screenshot, a
 measurement, a long log or a `bun verify` verdict as one of them. The guide tells the agent to close
 out without waiting for CI, as the rules repository's pipeline contract asks. It also tells the
-agent to store a progress note with `attempt note` before any long step, because the next attempt
-reads the notes when this one fails, and to run any command that may take more than a couple of
-minutes in the background, because boxxy fails a session that sends no hook event for its silence
-limit.
+agent to store a progress note with `attempt note` before any long step, because the next attempt's
+prompt holds the notes when this attempt fails with no close-out. It tells the agent to run any
+command that may take more than a couple of minutes in the background, because boxxy fails a session
+that sends no hook event for
+[`afterSilentMinutes`](../work/attempts.md#the-bounds-on-a-running-attempt).
 
 When a skill is missing, the server answers `skill-missing` and moves the attempt to `closing`, the
 runner settles it as failed with `skill-missing`, and the hook exits 1 naming the missing skills.
@@ -220,8 +221,8 @@ come from the CLI's [GitHub release](../repo/release.md#the-cli-release-assets).
 The CLI's tests start the real server in-process, on the memory store with a fake atc worker, forge
 and clock, and run the CLI against it with no network. The test helper stands in for the imp broker:
 it sends each session or hook procedure to the worker listener with the worker token, and every
-other procedure to the owner listener. A test that runs a command as a session passes
-`{ from: 'session' }`, and the helper sends every procedure to the worker listener, as the imp
+other procedure to the owner listener. To run a command as a session, a test passes
+`{ from: 'session' }`, and the helper then sends every procedure to the worker listener, as the imp
 broker does. A test sets the proven caller and ticks the runner through the server's test helpers.
 These tests live beside the CLI code they drive, and reach the server only through its test helpers
 ([dependency rules](../repo/layout.md#dependency-rules)). The CLI's other tests use a fake `fetch`.

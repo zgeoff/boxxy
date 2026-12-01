@@ -289,23 +289,23 @@ example with `{{ ticket }}`.
 
 ### What a retry gets
 
-When the latest attempt of a phase that succeeded or failed has failed, the claim fills `previous`,
-so the next session carries on from that attempt's work instead of starting again. The claim reads
-it inside the store lock, as it reads the gates. `previous` holds:
+The claim looks at the phase's latest attempt that succeeded or failed, and fills `previous` when
+that attempt failed, so the next session can carry on from its work. The claim reads `previous`
+inside the store lock, as it reads the gates. `previous` holds:
 
 - the attempt's number, its failure, atc's exit text and how long it ran;
-- the pull request the failed attempt linked, or, when it linked none, the one the item's latest
-  linking build linked, with its state and head as GitHub gives them;
-- the newest 30 commits on that pull request, or the reason boxxy has none, which never stops the
-  claim. boxxy keeps no commits when the read fails, or when GitHub's list of the pull request's
-  commits does not end at its head;
+- the pull request the failed attempt linked, or else the pull request of the item's latest build
+  that linked one, with its state and head as GitHub gives them;
+- the newest 30 commits on that pull request, or the reason boxxy has none. boxxy keeps no commits
+  when the read fails, or when GitHub's list of the pull request's commits does not end at its head.
+  A failed read never stops the claim;
 - the outcome, reason and friction of the attempt's close-out, or the progress notes it stored with
   `boxxy attempt note` when it sent no close-out;
 - its [transcript](./sessions.md#saving-the-transcript) state, and the command that prints it.
 
 The input holds `previous` as an object, or null. The placeholder renders it as plain lines with no
 heading. The example build prompt puts it under its own heading. When `previous` names a pull
-request, the prompt asks the agent to continue on that branch, and never to force-push over its
+request, that prompt asks the agent to continue on that branch, and never to force-push over its
 commits without a reason in the close-out.
 
 ## The build close-out
