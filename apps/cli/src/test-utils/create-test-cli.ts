@@ -9,6 +9,10 @@ import type { CLIDeps, CLIResult } from '../types.ts';
 interface RunInput {
   readonly stdin?: string;
   readonly env?: Readonly<Record<string, string | undefined>>;
+
+  // `session`: the run is a session's, so the broker sends each of its requests to the worker
+  // listener, an owner procedure's too
+  readonly from?: 'session';
 }
 
 export interface TestCLI {
@@ -30,6 +34,7 @@ export async function createTestCLI(options: TestServerOptions = {}): Promise<Te
   const slept: number[] = [];
   const printed: string[] = [];
   const send = makeBrokerSend(server);
+  const sendFromSession = makeBrokerSend(server, 'session');
 
   return {
     server,
@@ -40,7 +45,7 @@ export async function createTestCLI(options: TestServerOptions = {}): Promise<Te
 
       const deps: CLIDeps = {
         env: { BOXXY_URL: 'http://boxxy.test', ...input.env },
-        send,
+        send: input.from === 'session' ? sendFromSession : send,
         readStdin: () => Promise.resolve(input.stdin ?? ''),
         readFile: (path) => readFile(path, 'utf8'),
         runGit,

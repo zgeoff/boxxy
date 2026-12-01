@@ -215,6 +215,12 @@ export interface StoreDatabase {
     saved_at: number | null;
     error: string | null;
   };
+  attempt_notes: {
+    attempt: string;
+    seq: number;
+    at: number;
+    text: string;
+  };
   notice_session: {
     id: number;
     gateway_id: string;

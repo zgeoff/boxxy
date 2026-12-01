@@ -1,4 +1,5 @@
 import type { JsonValue } from '@boxxy/content-hash';
+import type { AttemptNoteRow, AttemptNoteStoreReader } from '../attempt-notes/types.ts';
 import type { AnyNewFact, OutboxFact } from '../facts/types.ts';
 import type { ItemRevision, ItemWithLevers } from '../items/types.ts';
 import type { WaitNoticeMark } from '../items/wait-notice-mark.ts';
@@ -81,7 +82,7 @@ export interface ClaimStore {
 }
 
 // The item reads derive each item's position and state at `now`, from its rows and the rules given.
-export interface StoreReader extends OutboxReader, TranscriptStoreReader {
+export interface StoreReader extends OutboxReader, TranscriptStoreReader, AttemptNoteStoreReader {
   readSnapshot: (now: Instant, rules: ItemRules) => Promise<Snapshot>;
 
   // The ID of the item that has the short reference, or null when none has it.
@@ -283,6 +284,7 @@ export interface Tables {
   wait_notices: WaitNoticeMark;
   capacity_refusals: CapacityRefusalRow;
   attempt_transcripts: AttemptTranscriptRow;
+  attempt_notes: AttemptNoteRow;
 }
 
 export type TableName = keyof Tables;

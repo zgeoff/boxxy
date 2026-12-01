@@ -2,8 +2,8 @@ import {
   bindAttemptSession,
   closeOutCall,
   linkPullRequest,
-  pickCallAttempt,
   recordEvidence,
+  writeAttemptNote,
 } from '@boxxy/dispatch';
 import type { CallRef, EvidenceDraft } from '@boxxy/dispatch';
 import type { AttemptRow, ItemView, LoadedRules, RepoName } from '@boxxy/model';
@@ -14,6 +14,7 @@ import { api } from './api.ts';
 import { attemptTranscriptHandler } from './attempt-transcript-handler.ts';
 import { buildTranscriptSummary } from './build-transcript-summary.ts';
 import { collectItemPage } from './collect-item-page.ts';
+import { readSessionAttempt } from './read-session-attempt.ts';
 import { resolveItemID } from './resolve-item-id.ts';
 import { toWireJSON } from './to-wire-json.ts';
 
@@ -32,6 +33,7 @@ export const attemptHandlers = {
       ? await options.context.deps.store.read(async (tx) => ({
           attempt: await tx.readAttempt(attemptID.data),
           transcript: await tx.readAttemptTranscript(attemptID.data),
+          notes: await tx.listAttemptNotes(attemptID.data),
         }))
       : null;
 
@@ -39,7 +41,11 @@ export const attemptHandlers = {
       throw notFound({ data: { attempt: options.input.attempt } });
     }
 
-    return { ...read.attempt, transcript: buildTranscriptSummary(read.transcript) };
+    return {
+      ...read.attempt,
+      transcript: buildTranscriptSummary(read.transcript),
+      notes: read.notes.map((note) => ({ seq: note.seq, at: note.at, text: note.text })),
+    };
   }),
   transcript: attemptTranscriptHandler,
   current: api.attempt.current.handler(async (options) => {
@@ -202,6 +208,17 @@ export const attemptHandlers = {
       newId: deps.newId,
     });
   }),
+  note: api.attempt.note.handler((options) => {
+    const input = options.input;
+    const deps = options.context.deps;
+    const call = buildCallRef(options.context.call, input.session.attempt);
+
+    if (call === null) {
+      return noAttempt;
+    }
+
+    return writeAttemptNote({ store: deps.store, call, text: input.text, now: deps.clock.now() });
+  }),
   bindSession: api.attempt.bindSession.handler(async (options) => {
     const input = options.input;
     const context = options.context;
@@ -256,26 +273,6 @@ export const attemptHandlers = {
     });
   }),
 };
-
-// The latest attempt of the proven session, when its own row holds the proven caller.
-async function readSessionAttempt(
-  deps: ServerDeps,
-  call: ProvenCall | null,
-): Promise<AttemptRow | null> {
-  if (call === null) {
-    return null;
-  }
-
-  const latest = await deps.store.read((tx) => tx.findAttemptBySession(call.session));
-
-  if (latest === null) {
-    return null;
-  }
-
-  const picked = pickCallAttempt(latest, { ...call, attempt: latest.id });
-
-  return picked.kind === 'attempt' ? picked.attempt : null;
-}
 
 async function readCurrent(deps: ServerDeps, attempt: AttemptRow) {
   const rules = deps.rulesState().rules;

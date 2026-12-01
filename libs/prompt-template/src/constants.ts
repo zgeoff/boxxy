@@ -9,6 +9,7 @@ export const promptPlaceholders = [
   'conclusion',
   'findings',
   'stopped',
+  'previous',
   'notes',
   'security',
   'repo',

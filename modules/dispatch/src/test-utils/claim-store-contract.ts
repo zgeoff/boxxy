@@ -1,3 +1,4 @@
+import { claimStoreAttemptNoteCases } from './claim-store-attempt-note-cases.ts';
 import { claimStoreAttemptReaderCases } from './claim-store-attempt-reader-cases.ts';
 import { claimStoreCapacityRefusalCases } from './claim-store-capacity-refusal-cases.ts';
 import { claimStoreClaimCases } from './claim-store-claim-cases.ts';
@@ -34,6 +35,7 @@ export const claimStoreContract: readonly ClaimStoreCase[] = [
   ...claimStoreSessionCases,
   ...claimStoreSkipCases,
   ...claimStoreTranscriptCases,
+  ...claimStoreAttemptNoteCases,
   ...claimStoreShippedCases,
   ...claimStoreOutboxCases,
   ...claimStoreRaceCases,

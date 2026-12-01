@@ -26,3 +26,17 @@ test('#createTestCLI answers a session procedure with no attempt when no caller 
 
   expect(result.exitCode).toBe(1);
 });
+
+test('#createTestCLI sends an owner procedure of a session run to the worker listener', async () => {
+  const cli = await createTestCLI();
+  const attempt = await cli.server.seedStartedAttempt(brandSchemas.phaseName.parse('build'));
+
+  cli.server.callerProof.setCaller(attempt.caller);
+
+  const result = await cli.run(['status'], { from: 'session' });
+
+  expect({ exitCode: result.exitCode, stderr: result.stderr }).toStrictEqual({
+    exitCode: 1,
+    stderr: 'error: FORBIDDEN: Forbidden\n',
+  });
+});

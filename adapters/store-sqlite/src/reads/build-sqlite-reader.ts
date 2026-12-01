@@ -14,6 +14,7 @@ import { parseStoreRow } from '../codecs/parse-store-row.ts';
 import type { StoreDatabase } from '../types.ts';
 import { buildTranscriptReads } from './build-transcript-reads.ts';
 import { isLatestOfSession } from './is-latest-of-session.ts';
+import { readAttemptNotes } from './read-attempt-notes.ts';
 import { readCapacityRefusals } from './read-capacity-refusals.ts';
 import { readItemBehind } from './read-item-behind.ts';
 import { readItemIdByRef, readItemRef } from './read-item-id-by-ref.ts';
@@ -220,6 +221,7 @@ export function buildSQLiteReader(db: Kysely<StoreDatabase>): StoreReader {
 
       return rows.map((row) => parseStoreRow('evidence', row));
     },
+    listAttemptNotes: (attempt) => readAttemptNotes(db, attempt),
     listItemAttempts: async (item) => {
       const rows = await db
         .selectFrom('attempts')

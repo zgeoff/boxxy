@@ -94,6 +94,7 @@ test('it creates every table of the store schema in an empty file', async () => 
     .map((entry) => entry.name);
 
   expect(tables).toStrictEqual([
+    'attempt_notes',
     'attempt_sessions',
     'attempt_transcripts',
     'attempts',

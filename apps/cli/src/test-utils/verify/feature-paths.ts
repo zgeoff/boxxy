@@ -20,7 +20,7 @@ const session = [
   ...tick,
   'apps/cli/src/commands/{attempt-commands,describe-checked-refusal,describe-close-out-problem,hook-commands}.ts',
   'apps/cli/src/hooks/{build-skill-exclude,format-session-guide,install-skills,parse-hook-payload,pick-pull-request-url,run-post-tool-use-hook,run-session-start-hook,wait-for-attempt}.ts',
-  'apps/server/src/handlers/{attempt-handlers,attempt-transcript-handler}.ts',
+  'apps/server/src/handlers/{attempt-handlers,attempt-transcript-handler,read-session-attempt}.ts',
   'apps/server/src/transcripts/make-attempt-row-filter.ts',
 ];
 

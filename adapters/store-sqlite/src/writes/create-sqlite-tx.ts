@@ -35,6 +35,7 @@ export function createSQLiteTx(db: Kysely<StoreDatabase>): StoreTx {
     readLastLeaseGen: inTurn(reader.readLastLeaseGen),
     readAttempt: inTurn(reader.readAttempt),
     listEvidence: inTurn(reader.listEvidence),
+    listAttemptNotes: inTurn(reader.listAttemptNotes),
     listItemAttempts: inTurn(reader.listItemAttempts),
     listLiveAttempts: inTurn(reader.listLiveAttempts),
     listStrayAttempts: inTurn(reader.listStrayAttempts),

@@ -2,6 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { settleAttempt } from '@boxxy/dispatch';
 import { loadVerifyJobRules } from '@boxxy/dispatch/test-utils/load-verify-job-rules';
 import { attemptSummarySchema, brandSchemas, toJSONValue } from '@boxxy/model';
 import type { AttemptRow, CheckState, CommitSha, ItemId } from '@boxxy/model';
@@ -460,6 +461,100 @@ test.each(['check', 'verdict'])(
     });
   },
 );
+
+test('#attempt note stores the note, prints its number, and attempt get shows it', async () => {
+  const ctx = await setupTest();
+  const result = await ctx.run(['attempt', 'note', '--text', 'Wrote the parser; next, the tests.']);
+  const shown = await ctx.run(['attempt', 'get', ctx.attempt.id]);
+
+  const note = z.object({ seq: z.number(), text: z.string() });
+  const notes = readJSONOutput(shown, z.object({ notes: z.array(note) })).notes;
+
+  expect({ exitCode: result.exitCode, stdout: result.stdout, notes }).toStrictEqual({
+    exitCode: 0,
+    stdout: '1\n',
+    notes: [{ seq: 1, text: 'Wrote the parser; next, the tests.' }],
+  });
+});
+
+test('#attempt note exits 1 with one line for a note over 2,000 characters', async () => {
+  const ctx = await setupTest();
+  const result = await ctx.run(['attempt', 'note', '--text', 'x'.repeat(2001)]);
+
+  expect({ exitCode: result.exitCode, stderr: result.stderr }).toStrictEqual({
+    exitCode: 1,
+    stderr: 'a note holds at most 2,000 characters; boxxy stored nothing\n',
+  });
+});
+
+test('#attempt note exits 1 with one line for the 51st note of the attempt', async () => {
+  const ctx = await setupTest();
+
+  for (let index = 1; index <= 50; index += 1) {
+    await ctx.run(['attempt', 'note', '--text', `Step ${index} done.`]);
+  }
+
+  const result = await ctx.run(['attempt', 'note', '--text', 'One more step.']);
+
+  expect({ exitCode: result.exitCode, stderr: result.stderr }).toStrictEqual({
+    exitCode: 1,
+    stderr: 'this attempt holds 50 notes, the most it may hold; boxxy stored nothing\n',
+  });
+});
+
+test('#attempt note exits 1 with one line for an empty note', async () => {
+  const ctx = await setupTest();
+  const result = await ctx.run(['attempt', 'note', '--text', ' ']);
+
+  expect({ exitCode: result.exitCode, stderr: result.stderr }).toStrictEqual({
+    exitCode: 1,
+    stderr: 'a note needs some text; boxxy stored nothing\n',
+  });
+});
+
+test('#attempt note exits 2 and stores nothing for a caller that holds no attempt', async () => {
+  const ctx = await setupTest();
+
+  ctx.server.callerProof.setCaller({ issuer: 'fake-worker', subject: 'another-machine' });
+
+  const result = await ctx.run(['attempt', 'note', '--text', 'Wrote the parser.']);
+
+  ctx.server.callerProof.setCaller(ctx.attempt.caller);
+
+  const notes = await ctx.server.deps.store.read((tx) => tx.listAttemptNotes(ctx.attempt.id));
+
+  expect({ exitCode: result.exitCode, stderr: result.stderr, notes }).toStrictEqual({
+    exitCode: 2,
+    stderr: 'no attempt for this session yet; try again in 5 seconds\n',
+    notes: [],
+  });
+});
+
+test('#attempt note exits 1 and stores nothing once the attempt has settled', async () => {
+  const ctx = await setupTest();
+
+  const dispatch = ctx.server.dispatch;
+
+  await settleAttempt({
+    store: dispatch.store,
+    attempt: ctx.attempt.id,
+    forced: 'stalled',
+    sessionStopped: true,
+    rules: dispatch.rules(),
+    actor: `boxxy:runner:${dispatch.runner}`,
+    now: dispatch.clock.now(),
+    newId: dispatch.newId,
+  });
+
+  const result = await ctx.run(['attempt', 'note', '--text', 'Wrote the parser.']);
+  const notes = await ctx.server.deps.store.read((tx) => tx.listAttemptNotes(ctx.attempt.id));
+
+  expect({ exitCode: result.exitCode, stderr: result.stderr, notes }).toStrictEqual({
+    exitCode: 1,
+    stderr: 'this attempt is over\n',
+    notes: [],
+  });
+});
 
 test('#attempt list-items prints the items of the repo of the session that hold the text', async () => {
   const ctx = await setupTest();

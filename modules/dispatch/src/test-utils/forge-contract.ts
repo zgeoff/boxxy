@@ -129,6 +129,24 @@ export const forgeContract: readonly ForgeContractCase[] = [
     },
   ],
   [
+    '#readPullRequest gives the head GitHub reports when the commits it lists stop short of it',
+    async (harness) => {
+      const open = buildOpen(19, 2);
+
+      await harness.seed({ ...open, reading: { ...open.reading, head: buildSha(280) } });
+
+      const reading = await harness.forge.readPullRequest(buildRef(19));
+
+      return {
+        received:
+          reading === 'not-found'
+            ? reading
+            : [reading.head, reading.commits.map((commit) => commit.sha)],
+        expected: [buildSha(280), [buildSha(1), buildSha(2)]],
+      };
+    },
+  ],
+  [
     '#readPullRequest reads the base branch of a pull request into a branch with a slash in its name',
     async (harness) => {
       const open = buildOpen(11);

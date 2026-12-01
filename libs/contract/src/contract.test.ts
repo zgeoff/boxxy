@@ -68,10 +68,10 @@ function setupTest() {
   };
 }
 
-test('it holds exactly 41 procedures', () => {
+test('it holds exactly 42 procedures', () => {
   const ctx = setupTest();
 
-  expect(ctx.procedures).toHaveLength(41);
+  expect(ctx.procedures).toHaveLength(42);
 });
 
 test('it gives every procedure exactly one access row, and every access row a procedure', () => {
@@ -87,6 +87,7 @@ test('it gives every access row a valid caller, actor and tool', () => {
     owner: ['boxxy:owner:local', 'none'],
     session: ['none', 'boxxy:attempt:<id>'],
     hook: ['none', 'boxxy:hook:<id>'],
+    'owner-or-session': ['none'],
   };
 
   const invalid = [...ctx.rows].filter(
@@ -99,18 +100,33 @@ test('it gives every access row a valid caller, actor and tool', () => {
 
 test('it lists a procedure as a tool only on the endpoint of its caller', () => {
   const ctx = setupTest();
-  const invalid = [...ctx.rows].filter(([, row]) => row.tool !== 'none' && row.tool !== row.caller);
+
+  const tools = {
+    owner: ['owner', 'none'],
+    session: ['session', 'none'],
+    hook: ['none'],
+    'owner-or-session': ['owner', 'none'],
+  };
+
+  const invalid = [...ctx.rows].filter(([, row]) => !tools[row.caller].includes(row.tool));
 
   expect(invalid).toStrictEqual([]);
 });
 
-test('it lists 26 owner tools, 5 session tools and 10 procedures with no tool', () => {
+test('it gives the transcript read alone to both the owner and a session', () => {
+  const ctx = setupTest();
+  const shared = [...ctx.rows].filter(([, row]) => row.caller === 'owner-or-session');
+
+  expect(shared.map(([name]) => name)).toStrictEqual(['attempt.transcript']);
+});
+
+test('it lists 26 owner tools, 6 session tools and 10 procedures with no tool', () => {
   const ctx = setupTest();
   const rows = [...ctx.rows.values()];
 
   expect(
     ['owner', 'session', 'none'].map((tool) => rows.filter((row) => row.tool === tool).length),
-  ).toStrictEqual([26, 5, 10]);
+  ).toStrictEqual([26, 6, 10]);
 });
 
 test('it gives the procedures that file held, release or list held items to the owner alone', () => {
@@ -175,7 +191,7 @@ test('it gives each read tool the read scope', () => {
 
 test('it gives a session or hook procedure no scope', () => {
   const ctx = setupTest();
-  const rows = [...ctx.rows].filter(([, row]) => row.caller !== 'owner');
+  const rows = [...ctx.rows].filter(([, row]) => row.caller === 'session' || row.caller === 'hook');
 
   expect(rows.filter(([, row]) => row.scope !== 'none')).toStrictEqual([]);
 });

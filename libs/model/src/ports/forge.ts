@@ -89,7 +89,14 @@ export interface PullRequestReading {
 
   // GitHub's `head.sha`; the commit list is paged, so its last entry can be older
   readonly head: CommitSha;
-  readonly commits: readonly { readonly sha: CommitSha; readonly message: string }[];
+  readonly commits: readonly ForgeCommit[];
+}
+
+export interface ForgeCommit {
+  readonly sha: CommitSha;
+
+  // the whole message, first line and body
+  readonly message: string;
 }
 
 export type MergeMethod = 'merge' | 'squash' | 'rebase';

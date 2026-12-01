@@ -3,15 +3,17 @@ import { brandSchemas } from '@boxxy/model';
 import type { AttemptWindow } from '../transcripts/make-attempt-row-filter.ts';
 import { makeAttemptRowFilter } from '../transcripts/make-attempt-row-filter.ts';
 import { api } from './api.ts';
+import { readSessionAttempt } from './read-session-attempt.ts';
 
 const defaultLimit = 100;
 
-// The owner's read of an attempt's saved transcript, one page of rows at a time. The attempts of a
-// kept session share one file, so the read keeps only the attempt's rows. The cursor is the index
-// of the page's first row among them.
+// One page of an attempt's saved transcript, for the owner, or for a session when the attempt is
+// of the session's own item; any other attempt answers as one that does not exist. The attempts of
+// a kept session share one file, so the cursor counts only the attempt's rows.
 export const attemptTranscriptHandler = api.attempt.transcript.handler(async (options) => {
   const input = options.input;
-  const deps = options.context.deps;
+  const context = options.context;
+  const deps = context.deps;
   const notFound = options.errors.NOT_FOUND;
   const attemptID = brandSchemas.attemptId.safeParse(input.attempt);
 
@@ -22,7 +24,13 @@ export const attemptTranscriptHandler = api.attempt.transcript.handler(async (op
       }))
     : null;
 
-  if (read === null || read.attempt === null) {
+  const own = context.scope === 'worker' ? await readSessionAttempt(deps, context.call) : null;
+
+  if (
+    read === null ||
+    read.attempt === null ||
+    (context.scope === 'worker' && read.attempt.item !== own?.item)
+  ) {
     throw notFound({ data: { attempt: input.attempt } });
   }
 

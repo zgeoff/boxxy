@@ -43,6 +43,16 @@ Build this item to its design and acceptance list, and open a pull request.
 
 {{ notes }}
 {%- endif %}
+{%- if previous %}
+
+## What the previous attempt left
+
+A previous attempt left work. When the lines below name a pull request, check out its branch, read
+its commits, and continue from there. Never force-push over its commits unless you say why in the
+close-out.
+
+{{ previous }}
+{%- endif %}
 {%- if security %}
 
 ## Security

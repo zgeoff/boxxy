@@ -63,10 +63,10 @@ open-world only when it reaches a system outside boxxy: GitHub, or pepys for the
 is idempotent only when a repeat with the same input changes nothing, so a call that appends a fact
 each time is not.
 
-The contract's access table gives each procedure its caller (`owner`, `session` or `hook`), the
-actor its [fact](./facts-and-pepys.md) records, the MCP endpoint that lists it, its CLI usage line,
-and the scope the public listener requires. Each procedure belongs to the narrowest caller whose job
-needs it:
+The contract's access table holds each procedure's caller (`owner`, `session`, `hook` or
+`owner-or-session`), the actor its [fact](./facts-and-pepys.md) records, the MCP endpoint that lists
+it, its CLI usage line, and the scope the public listener requires. Each procedure belongs to the
+narrowest caller whose job needs it:
 
 - **The owner's agent** files and steers work, so the owner's `/mcp` lists every procedure that
   changes an item, every read, the runner's pause and resume, and the notice procedures. Only the
@@ -85,9 +85,11 @@ needs it:
   [transcript](../work/sessions.md#saving-the-transcript) with `limit` and `cursor`, where `cursor`
   is the last page's `next`. It answers `saved` with the header and the attempt's own rows, and
   `limit` and `cursor` count only those rows. Until cleanup saves the transcript it answers
-  `not-saved`, and when the save failed it answers `missing`.
+  `not-saved`, and when the save failed it answers `missing`. Its caller is `owner-or-session`, so a
+  retry's session can read the failed attempt's transcript that its prompt names. A session calls it
+  on the worker path for an attempt of its own item, and gets `NOT_FOUND` for any other attempt.
 - **The owner's sign-off** has two procedures, both owner-only ([below](#the-owners-sign-off)).
-- **A session** gets five tools on its own endpoint, `/mcp/session`, so its tool list holds nothing
+- **A session** gets six tools on its own endpoint, `/mcp/session`, so its tool list holds nothing
   that changes another item. `attempt.current` gives the session its attempt ID, phase, close-out
   schema, outcome names, skills and the item's notes. `attempt.evidence` records evidence such as a
   test run, a CI check or a `bun verify` feature. Its `kind` is `test`, `ci-run`, `live-check`,
@@ -97,8 +99,11 @@ needs it:
   evidence ID. The server reads a checked kind from GitHub before it records it, and the answer can
   be a refusal or `retry` ([evidence](../work/attempts.md#evidence)). `attempt.closeOut` sends the
   close-out, including any new work the session found, which settle drops when it duplicates an
-  existing item. It answers `retry` when a build close-out's head read fails. `attempt.listItems`
-  and `attempt.getItem` read other items of the session's repo
+  existing item. It answers `retry` when a build close-out's head read fails. `attempt.note` stores
+  a progress note of up to 2,000 characters on the session's live attempt, which holds at most 50
+  notes. When the attempt fails with no close-out, the next attempt's prompt holds its notes
+  ([a retry](../work/pipeline.md#what-a-retry-gets)). `attempt.note` writes no fact.
+  `attempt.listItems` and `attempt.getItem` read other items of the session's repo
   ([the session's reads](#a-sessions-view-of-other-items)).
 - **The hooks** call `attempt.bindSession`, which binds a session to its attempt, and
   `attempt.recordPullRequest`, which links a pull request. Neither is an MCP tool.

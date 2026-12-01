@@ -265,6 +265,7 @@ A session reads its whole task from its launch prompt. The claim renders it from
 | `findings`            | what sent the build back, from a [review](#the-review), a verify or the [owner](#owner-sign-off-at-merge); a build only |
 | `stopped`             | the question or reason where the latest attempt of this phase stopped; empty after any other close-out                  |
 | `notes`               | one `- <YYYY-MM-DD>: <text>` line per note, oldest first                                                                |
+| `previous`            | what the latest attempt of this phase left, when it failed ([a retry](#what-a-retry-gets)); empty otherwise             |
 | `security`            | `true` when the item has the security mark, else empty                                                                  |
 | `ticket`              | the whole item, `# <title>` then each non-empty section under its own heading; leaves out `security`                    |
 | `attempt_id`, `input` | the attempt's ID, and its input as JSON                                                                                 |
@@ -285,6 +286,27 @@ attempt of the same phase succeeded, such as a build that a review sent back. Wh
 kept session, the claim wakes it with this prompt, so the agent gets just the new findings.
 Otherwise a fresh session starts with it, so the rework template must carry the whole task, for
 example with `{{ ticket }}`.
+
+### What a retry gets
+
+The claim looks at the phase's latest attempt that succeeded or failed, and fills `previous` when
+that attempt failed, so the next session can carry on from its work. The claim reads `previous`
+inside the store lock, as it reads the gates. `previous` holds:
+
+- the attempt's number, its failure, atc's exit text and how long it ran;
+- the pull request the failed attempt linked, or else the pull request of the item's latest build
+  that linked one, with its state and head as GitHub gives them;
+- the newest 30 commits on that pull request, or the reason boxxy has none. boxxy keeps no commits
+  when the read fails, or when GitHub's list of the pull request's commits does not end at its head.
+  A failed read never stops the claim;
+- the outcome, reason and friction of the attempt's close-out, or the progress notes it stored with
+  `boxxy attempt note` when it sent no close-out;
+- its [transcript](./sessions.md#saving-the-transcript) state, and the command that prints it.
+
+The input holds `previous` as an object, or null. The placeholder renders it as plain lines with no
+heading. The example build prompt puts it under its own heading. When `previous` names a pull
+request, that prompt asks the agent to continue on that branch, and never to force-push over its
+commits without a reason in the close-out.
 
 ## The build close-out
 
