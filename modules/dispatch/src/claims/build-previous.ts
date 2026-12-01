@@ -6,6 +6,7 @@ import type {
   PullRequestRow,
 } from '@boxxy/model';
 import { getCloseOutSummary } from '@boxxy/model';
+import { match } from 'ts-pattern';
 import type {
   Previous,
   PreviousCloseOut,
@@ -41,8 +42,7 @@ export function buildPrevious(parts: PreviousParts): Previous {
     ranMs:
       attempt.endedAt === null ? null : attempt.endedAt - (attempt.startedAt ?? attempt.claimedAt),
     pullRequest: buildPullRequest(parts.pullRequest, reading),
-    commits: reading.kind === 'pull-request' ? collectNewestCommits(reading.commits) : null,
-    commitsError: reading.kind === 'failed' ? reading.reason : null,
+    ...buildCommits(reading),
     closeOut,
     notes: closeOut === null ? parts.notes.map((note) => ({ at: note.at, text: note.text })) : [],
     transcript: {
@@ -82,6 +82,23 @@ function buildPullRequest(
     state: isRead ? reading.state : row.state,
     head: isRead ? reading.head : null,
   };
+}
+
+const truncatedReason =
+  'the pull request holds more commits than the forge read returns, so its newest commits are unknown';
+
+// GitHub lists a pull request's commits oldest first and stops at 250, so a list whose last commit
+// is not the head lacks the newest ones
+function buildCommits(reading: PreviousReading): Pick<Previous, 'commits' | 'commitsError'> {
+  return match(reading)
+    .with({ kind: 'none' }, () => ({ commits: null, commitsError: null }))
+    .with({ kind: 'failed' }, (failed) => ({ commits: null, commitsError: failed.reason }))
+    .with({ kind: 'pull-request' }, (read) =>
+      read.commits.at(-1)?.sha === read.head
+        ? { commits: collectNewestCommits(read.commits), commitsError: null }
+        : { commits: null, commitsError: truncatedReason },
+    )
+    .exhaustive();
 }
 
 const maxCommits = 30;

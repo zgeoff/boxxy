@@ -30,6 +30,12 @@ function setupTest() {
 
   const note = (text: string) => ({ attempt, seq: 1, at: brandSchemas.instant.parse(5000), text });
 
+  // the commits numbered 1 to 280, oldest first, each SHA its number in hex
+  const steps = Array.from({ length: 280 }, (_unused, index) => ({
+    sha: brandSchemas.commitSha.parse((index + 1).toString(16).padStart(40, '0')),
+    message: `Step ${index + 1}`,
+  }));
+
   const parts = {
     stalled: {
       attempt: failedBuild,
@@ -88,11 +94,23 @@ function setupTest() {
       reading: {
         kind: 'pull-request',
         state: 'open',
-        head,
-        commits: Array.from({ length: 35 }, (_unused, index) => ({
-          sha: brandSchemas.commitSha.parse((index + 1).toString(16).padStart(40, '0')),
-          message: `Step ${index + 1}`,
-        })),
+        head: steps[34]?.sha ?? head,
+        commits: steps.slice(0, 35),
+      },
+    },
+
+    // GitHub lists at most 250 commits of a pull request, oldest first, so the list stops short of
+    // the head of a pull request with 280
+    truncatedRead: {
+      attempt: failedBuild,
+      transcript: null,
+      notes: [],
+      pullRequest,
+      reading: {
+        kind: 'pull-request',
+        state: 'open',
+        head: steps[279]?.sha ?? head,
+        commits: steps.slice(0, 250),
       },
     },
   } satisfies Record<string, PreviousParts>;
@@ -192,6 +210,32 @@ test.each([
       pullRequest: null,
       commits: null,
       commitsError: null,
+      closeOut: null,
+      notes: [],
+      transcript: {
+        state: 'not-saved',
+        command: 'boxxy attempt transcript 0192f0c4-7b1e-7a10-9d55-3f2a1c0e9b70',
+      },
+    },
+  ],
+  [
+    'a forge read whose commits stop short of the head, with the head and no commits',
+    'truncatedRead',
+    {
+      attempt: '0192f0c4-7b1e-7a10-9d55-3f2a1c0e9b70',
+      number: 2,
+      failure: 'stalled',
+      exitDetail: 'no hook event for 45 minutes',
+      ranMs: 2_400_000,
+      pullRequest: {
+        url: 'https://github.com/example/app/pull/7',
+        number: 7,
+        state: 'open',
+        head: '0000000000000000000000000000000000000118',
+      },
+      commits: null,
+      commitsError:
+        'the pull request holds more commits than the forge read returns, so its newest commits are unknown',
       closeOut: null,
       notes: [],
       transcript: {

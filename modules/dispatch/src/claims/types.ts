@@ -116,7 +116,7 @@ export interface Previous {
   readonly pullRequest: PreviousPullRequest | null;
 
   // the newest 30 commits of the pull request, newest first; null when there is no pull request,
-  // or when the forge read failed and `commitsError` says why
+  // or when the forge read failed or stopped short of the head, and `commitsError` says why
   readonly commits: readonly PreviousCommit[] | null;
   readonly commitsError: string | null;
 
