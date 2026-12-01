@@ -60,19 +60,17 @@ test('it says that the input is the input field of attempt current', () => {
   );
 });
 
-test('it names the evidence kinds that the evidence command takes', () => {
+test('it names only the evidence kinds that a session runs itself', () => {
   const guide = formatSessionGuide({ phase: 'build', outcomes: ['built'] });
 
-  expect(guide).toContain(
-    '`boxxy attempt evidence --kind <test|ci-run|live-check|check|verdict> --ref',
-  );
+  expect(guide).toContain('`boxxy attempt evidence --kind <test|live-check> --ref');
 });
 
-test('it says how to record a check and a verdict, and that a push makes them stale', () => {
+test('it says to close out without waiting for CI, and how to cite a verify verdict', () => {
   const guide = formatSessionGuide({ phase: 'build', outcomes: ['built'] });
 
   expect(guide).toContain(
-    'For a CI check, use `check`, with the check name in `--ref`, such as `pr / checks`. For a `bun verify` feature, use `verdict`, with the feature name in `--ref`. Send no `--observed` with either: boxxy reads the result from GitHub at the head of the pull request, records it only when it passed, and says why when it did not. After you push, the head changes, so record each one again and cite the new ID.',
+    'Close out without waiting for CI: the merge step waits for every required check, and sends the work back when one fails. For a `bun verify` feature, use `live-check`, with the feature name in `--ref` and the verdict that `bun verify done` gave on your machine in `--observed`.',
   );
 });
 
@@ -80,7 +78,7 @@ test('it says what --ref takes, and that the close-out cites the evidence ID', (
   const guide = formatSessionGuide({ phase: 'build', outcomes: ['built'] });
 
   expect(guide).toContain(
-    '`--ref` takes a test file and name, a CI run URL, or the URL or command of a live check. `boxxy attempt close-out` takes no `--ref`: its body cites the ID that `boxxy attempt evidence` printed.',
+    '`--ref` takes a test file and name, or the URL or command of a live check. `boxxy attempt close-out` takes no `--ref`: its body cites the ID that `boxxy attempt evidence` printed.',
   );
 });
 
@@ -88,7 +86,7 @@ test('it names the evidence kind of a screenshot, a measurement and a diff', () 
   const guide = formatSessionGuide({ phase: 'build', outcomes: ['built'] });
 
   expect(guide).toContain(
-    'For a screenshot, use `live-check`, with the page or command in `--ref` and what it shows in `--observed`. For a measurement, use `live-check`, with the command in `--ref` and the number and its unit in `--observed`, or `test` when a test asserts it. A diff is no evidence kind: cite the test or check that shows what it changes.',
+    'For a screenshot, use `live-check`, with the page or command in `--ref` and what it shows in `--observed`. For a measurement, use `live-check`, with the command in `--ref` and the number and its unit in `--observed`, or `test` when a test asserts it. A diff is no evidence kind: cite the test or live check that shows what it changes.',
   );
 });
 
