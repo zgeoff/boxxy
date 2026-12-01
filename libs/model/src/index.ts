@@ -44,6 +44,7 @@ export { collectWaitAnswers, pickWaitSkip } from './items/collect-wait-answers.t
 export { findMergeCommit } from './items/find-merge-commit.ts';
 export { designCloseOutSchema } from './closeouts/design-close-out-schema.ts';
 export { evidenceRowSchema } from './rows/evidence-row-schema.ts';
+export { getCloseOutSummary } from './closeouts/get-close-out-summary.ts';
 export { getLaunchSections } from './closeouts/get-launch-sections.ts';
 export { getRelationEnds } from './closeouts/get-relation-ends.ts';
 export { hasRelationPath } from './items/has-relation-path.ts';
@@ -407,6 +408,7 @@ export type {
 } from './transcripts/types.ts';
 
 export type { AttemptNoteRow } from './attempt-notes/types.ts';
+export type { ForgeCommit } from './ports/forge.ts';
 export { transcriptRowSchema } from './transcripts/transcript-row-schema.ts';
 export { sessionRecordSchema } from './transcripts/session-record-schema.ts';
 export type { CheckedEvidenceRefusal } from './evidence/types.ts';

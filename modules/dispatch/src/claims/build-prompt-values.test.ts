@@ -4,6 +4,25 @@ import { buildMockV1ItemView } from '@boxxy/model/test-utils/build-mock-v1-item-
 import { renderPromptTemplate } from '@boxxy/prompt-template';
 import { buildExampleLoadInput } from '@boxxy/rules/test-utils/build-example-load-input';
 import { buildPromptValues } from './build-prompt-values.ts';
+import type { Previous } from './types.ts';
+
+function setupTest() {
+  const previous: Previous = {
+    attempt: brandSchemas.attemptId.parse('0192f0c4-7b1e-7a10-9d55-3f2a1c0e9b70'),
+    number: 1,
+    failure: 'stalled',
+    exitDetail: null,
+    ranMs: 120_000,
+    pullRequest: null,
+    commits: null,
+    commitsError: null,
+    closeOut: null,
+    notes: [],
+    transcript: { state: 'not-saved', command: 'boxxy attempt transcript 0192f0c4' },
+  };
+
+  return { previous };
+}
 
 test('it builds every placeholder from the item, the notes and the phase input', () => {
   const item = buildMockV1ItemView({
@@ -56,6 +75,7 @@ test('it builds every placeholder from the item, the notes and the phase input',
     findings:
       'The review at e83c5163316f89bfbde7d9ab23ca2e25604af290 left findings open: high 1, medium 2, low 0.\n\nReply to each open finding.',
     stopped: '',
+    previous: '',
     notes: '- 1970-01-01: First\n- 1970-01-02: Second',
     security: '',
     ticket: expect.stringMatching(/^# Add a retry\n\nA failed upload sends again\.\n\n## Scope/u),
@@ -385,4 +405,58 @@ test('it renders a body that holds Liquid markup as written', () => {
   expect(renderPromptTemplate(template, values)).toContain(
     '# Fix the {{ title }} tag\n\nThe tag renders.\n\nThe page shows {% if design %}raw{% endif %} and {{ notes }}.\n\nThe attempt',
   );
+});
+
+test('it gives the failed previous attempt as the previous placeholder, and leaves it out of the ticket', () => {
+  const ctx = setupTest();
+  const item = buildMockV1ItemView({ title: 'T', outcome: 'O', body: '', acceptance: [] });
+
+  const values = buildPromptValues({
+    item,
+    attempt: 'att-1',
+    notes: [],
+    previous: ctx.previous,
+    input: {},
+  });
+
+  expect([values.previous, values.ticket]).toStrictEqual([
+    'Attempt 1 failed: stalled, after 2 minutes.\n\nPull request: none\n\nTranscript: not saved yet. Read it with `boxxy attempt transcript 0192f0c4`.',
+    '# T\n\nO',
+  ]);
+});
+
+test('it renders the previous attempt in the example build prompt, under its heading', () => {
+  const ctx = setupTest();
+  const item = buildMockV1ItemView({ title: 'T', outcome: 'O', body: '', acceptance: [] });
+
+  const values = buildPromptValues({
+    item,
+    attempt: 'att-1',
+    notes: [],
+    previous: ctx.previous,
+    input: {},
+  });
+
+  const template = new TextDecoder().decode(
+    buildExampleLoadInput().checkout.files.get('prompts/build-v1.md'),
+  );
+
+  expect(renderPromptTemplate(template, values)).toContain(
+    [
+      '## What the previous attempt left',
+      'A previous attempt left work. Check out its branch, read its commits and pull request, and continue\nfrom there. Never force-push over its commits unless you say why in the close-out.',
+      'Attempt 1 failed: stalled, after 2 minutes.',
+    ].join('\n\n'),
+  );
+});
+
+test('it renders the example build prompt with no previous section when no attempt failed', () => {
+  const item = buildMockV1ItemView({ title: 'T', outcome: 'O', body: '', acceptance: [] });
+  const values = buildPromptValues({ item, attempt: 'att-1', notes: [], input: {} });
+
+  const template = new TextDecoder().decode(
+    buildExampleLoadInput().checkout.files.get('prompts/build-v1.md'),
+  );
+
+  expect(renderPromptTemplate(template, values)).not.toContain('A previous attempt left work');
 });
