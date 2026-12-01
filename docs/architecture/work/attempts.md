@@ -235,15 +235,16 @@ on GitHub. A failed read answers `retry` and settles nothing, and the CLI exits 
 `retry`. A close-out that cites no `check` or `verdict` reads no head, so the context the parser
 gets holds a head only when the close-out cites checked evidence.
 
-The build phase kind gives each cited `check` or `verdict` whose recorded head differs from the head
-one `stale-evidence` problem: the criterion, the evidence ID, the head it was recorded at, and the
-current head. The current head is null when the close-out has no open pull request to read it from,
-and the problem then carries the cause: the server has no forge (no `github` section in the config),
-the item has no linked pull request, GitHub no longer finds the pull request, or the pull request is
-closed or merged. Each cited `check` or `verdict` of that close-out gets the problem, and the CLI's
-line names the cause. The agent records the check or verdict again at the new head and cites the new
-ID. The parser never re-checks the citations of an earlier round's close-out, and no other evidence
-kind gets the problem.
+In a build close-out, each cited `check` or `verdict` whose recorded head differs from the current
+head gets one `stale-evidence` problem. The problem holds the criterion, the evidence ID, the head
+the evidence was recorded at, and the current head. The current head is null when the close-out has
+no open pull request to read it from, because the server has no forge (no `github` section in the
+config), the item has no linked pull request, GitHub no longer finds the pull request, or the pull
+request is closed or merged. Then every cited `check` or `verdict` gets the problem, with that
+cause, and the CLI's line names the cause. When the head moved, the CLI's line tells the agent to
+cite a `test` or a `live-check` that it ran in place of the stale evidence. The parser never
+re-checks the citations of an earlier round's close-out, and no other evidence kind gets the
+problem.
 
 The close-out parser returns every problem at once, except that a close-out which fails the schema
 gets only its schema problems. Each problem's path points at the index the agent sent. The parser

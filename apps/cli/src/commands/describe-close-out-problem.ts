@@ -22,7 +22,7 @@ export function describeCloseOutProblem(problem: CloseOutProblem): string {
 
       return found.head === null
         ? `${recorded}, but ${describeNoHeadCause(found.cause)}`
-        : `${recorded}, and the pull request head is now ${found.head}: record the check or verdict again, and cite the new evidence`;
+        : `${recorded}, and the pull request head is now ${found.head}: cite a test or a live-check that you ran in its place`;
     })
     .with({ kind: 'no-acceptance' }, () => 'the close-out lists no acceptance criterion')
     .with({ kind: 'unknown-item' }, (found) => `unknown item ${found.item}`)

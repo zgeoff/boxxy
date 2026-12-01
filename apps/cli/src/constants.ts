@@ -4,7 +4,7 @@ import manifest from '../package.json' with { type: 'json' };
 // which has no package.json beside it.
 export const packageVersion: string = manifest.version;
 
-// the evidence kinds that `attempt evidence --kind` takes, which the session guide names too
+// the evidence kinds that `attempt evidence --kind` takes
 export const evidenceKinds = ['test', 'ci-run', 'live-check', 'check', 'verdict'] as const;
 
 // 2 means the command line is wrong, or the server has no attempt for this session yet
