@@ -52,7 +52,8 @@ An edge is one of these:
 
 Any edge that is an object takes `notify: true`. At settle, a `{ to }` or `{ end }` edge with
 `notify: true` writes a [notify notice](./notices.md#the-notify-notice), and the item moves on. A
-`{ hold }` edge with `notify` writes its hold notice only. `next` and `again` take no `notify`.
+`{ hold }` edge with `notify`, and a `{ to }` edge past its `max`, write their hold notice only.
+`next` and `again` take no `notify`.
 
 ## Step gates and skips
 

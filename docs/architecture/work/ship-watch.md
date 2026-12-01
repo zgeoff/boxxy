@@ -14,12 +14,12 @@ makes.
 
 The rules file's `repos` section gives each repo one ship rule. A repo with no entry ships `none`.
 
-| `ships`                                             | The item has shipped when                                                                               |
-| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `none`                                              | never: the repo has nothing to wait for                                                                 |
-| `{ deploy-tag: { tag } }`                           | the commit that `tag` names contains the item's merge commit                                            |
-| `{ release: { prerelease? } }`                      | a published release contains the merge commit                                                           |
-| `{ release: { prerelease? }, then: { repo, tag } }` | a release contains it, and `then.tag` in the deploy repo contains a bump of that release or a later one |
+| `ships`                                             | The item has shipped when                                                                                                |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `none`                                              | never: the repo has nothing to wait for                                                                                  |
+| `{ deploy-tag: { tag } }`                           | the commit that `tag` names contains the item's merge commit                                                             |
+| `{ release: { prerelease? } }`                      | a published release contains the merge commit                                                                            |
+| `{ release: { prerelease? }, then: { repo, tag } }` | a release contains it, and `then.tag` in the deploy repo contains a bump of a release published no earlier than that one |
 
 The merge commit is the one of the latest merged pull request, by merge time, among the item's
 [build pull requests](./pipeline.md#derived-item-state). An item with no merged pull request has
