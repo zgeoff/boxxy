@@ -4,6 +4,9 @@ export interface DecideMergeInput {
   readonly observed: MergeReading;
   readonly rules: MergeRules;
 
+  // the checks that the item's acceptance lines name, required beside the rules' and the base's
+  readonly acceptanceChecks: readonly string[];
+
   // the merge step's time limit, from the attempt's claim, has passed
   readonly deadlinePassed: boolean;
 

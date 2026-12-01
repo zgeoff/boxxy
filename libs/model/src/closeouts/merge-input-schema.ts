@@ -11,4 +11,7 @@ export const mergeInputSchema = z.object({
       url: z.string().min(1),
     })
     .nullable(),
+
+  // an attempt claimed before acceptance lines named checks stored none
+  acceptanceChecks: z.array(z.string().min(1)).default([]),
 }) satisfies z.ZodType<MergeInput>;

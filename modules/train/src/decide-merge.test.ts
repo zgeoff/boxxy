@@ -51,6 +51,7 @@ function setupTest() {
           checks: ['pr / checks'],
           signoff: [{ name: 'skills', paths: ['**/SKILL.md'], repos: null }],
         },
+        acceptanceChecks: [],
         deadlinePassed: false,
         acted: null,
         now: brandSchemas.instant.parse(1_900_000_000_000),
@@ -417,6 +418,54 @@ test('it finishes repair when a check that the base branch requires is red', () 
         head: observed.head,
         required: ['pr / checks', 'verify / gate'],
         failed: ['verify / gate'],
+        cause: 'checks-red',
+        mergeCommit: null,
+        reason: null,
+        byBoxxy: false,
+        verify: observed.verify,
+      }),
+    ),
+  });
+});
+
+test.each([
+  [
+    'pending',
+    new Map([
+      ['pr / checks', 'success'],
+      ['ci / vm-boot', 'pending'],
+    ] as const),
+  ],
+  ['missing', new Map([['pr / checks', 'success']] as const)],
+])('it waits for a check that an acceptance line names while it is %s', (_state, checks) => {
+  const ctx = setupTest();
+  const observed = buildMockMergeObservation({ checks });
+
+  expect(ctx.decide({ observed, acceptanceChecks: ['ci / vm-boot'] })).toStrictEqual({
+    kind: 'wait',
+    reason: 'checks pending',
+    pending: ['ci / vm-boot'],
+  });
+});
+
+test('it finishes repair when a check that an acceptance line names is red', () => {
+  const ctx = setupTest();
+
+  const observed = buildMockMergeObservation({
+    checks: new Map([
+      ['pr / checks', 'success'],
+      ['ci / vm-boot', 'failure'],
+    ]),
+  });
+
+  expect(ctx.decide({ observed, acceptanceChecks: ['ci / vm-boot'] })).toStrictEqual({
+    kind: 'finish',
+    closeOut: toJSONValue(
+      buildMockMergeCloseOut({
+        outcome: 'repair',
+        head: observed.head,
+        required: ['pr / checks', 'ci / vm-boot'],
+        failed: ['ci / vm-boot'],
         cause: 'checks-red',
         mergeCommit: null,
         reason: null,

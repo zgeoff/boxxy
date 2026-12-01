@@ -39,3 +39,20 @@ test('it counts a criterion as missing when its cited evidence is not among the 
 
   expect(missing).toStrictEqual(['a1']);
 });
+
+test('it needs no evidence for a criterion that names a CI check', () => {
+  const item = buildMockV1ItemView({
+    acceptance: [
+      {
+        id: brandSchemas.criterionId.parse('a1'),
+        text: 'The VM boots',
+        evidence: [],
+        check: 'ci / vm-boot',
+      },
+    ],
+  });
+
+  const missing: unknown = missingCriteria(item, [], []);
+
+  expect(missing).toStrictEqual([]);
+});

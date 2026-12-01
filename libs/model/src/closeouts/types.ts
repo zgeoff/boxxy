@@ -335,12 +335,14 @@ export interface CloseOutWorld {
 export interface CriterionDraft {
   readonly text: string;
   readonly tags?: readonly string[];
+  readonly check?: string;
 }
 
 export interface CriterionText {
   readonly id: CriterionId;
   readonly text: string;
   readonly tags?: readonly string[];
+  readonly check?: string;
 }
 
 // The input of a triage or a design attempt: the item's acceptance list, which may be empty, and
@@ -410,9 +412,11 @@ export interface VerifyInput {
   readonly session: 'builder' | 'fresh';
 }
 
-// The input of a merge attempt: the item's latest pull request, null when it has none.
+// The input of a merge attempt: the item's latest pull request, null when it has none, and the
+// checks that its acceptance lines name, as the claim read them.
 export interface MergeInput {
   readonly pullRequest: PullRequestLink | null;
+  readonly acceptanceChecks: readonly string[];
 }
 
 // The input of a live attempt: the item's merged pull request and commit, the ship watch's row for

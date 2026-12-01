@@ -6,12 +6,24 @@ import { buildMockV1ItemView } from '@boxxy/model/test-utils/build-mock-v1-item-
 import { buildMockV1PullRequestRow } from '@boxxy/model/test-utils/build-mock-v1-pull-request-row';
 import { merge } from './merge.ts';
 
-test('it gives a merge the latest pull request of the item', () => {
+test('it gives a merge the latest pull request of the item and the checks its lines name', () => {
   const older = buildMockV1PullRequestRow({ number: 3 });
   const latest = buildMockV1PullRequestRow({ number: 4 });
 
+  const item = buildMockV1ItemView({
+    acceptance: [
+      { id: brandSchemas.criterionId.parse('a1'), text: 'The tests pass', evidence: [] },
+      {
+        id: brandSchemas.criterionId.parse('a2'),
+        text: 'The VM boots',
+        evidence: [],
+        check: 'ci / vm-boot',
+      },
+    ],
+  });
+
   const input = merge.input({
-    item: buildMockV1ItemView(),
+    item,
     attempt: buildMockV1AttemptRow().id,
     history: [],
     retries: [],
@@ -22,6 +34,7 @@ test('it gives a merge the latest pull request of the item', () => {
 
   expect(input).toStrictEqual({
     pullRequest: { repo: latest.repo, number: latest.number, url: latest.url },
+    acceptanceChecks: ['ci / vm-boot'],
   });
 });
 

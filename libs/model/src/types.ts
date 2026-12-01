@@ -121,6 +121,10 @@ export interface Criterion {
 
   // each one in the rules file's `criterionTags`; absent on a line with none
   readonly tags?: readonly string[];
+
+  // the CI check run that proves the line: the build cites no evidence for it, and merge
+  // requires it
+  readonly check?: string;
 }
 
 export type DesignMode = 'agent' | 'attended';

@@ -301,8 +301,9 @@ body, through its own port, so a check run that changes between the two reads ca
 gate state that decides the refusal and the state the verifier reported.
 
 Merge never reads checked evidence again: the required checks and the verify gate run at the merged
-head, so they cover a push after the close-out. To guard an acceptance line's check through merge,
-make that check required.
+head, so they cover a push after the close-out. To prove an acceptance line by a check that runs
+after the build, name the check on the line: the build then needs no evidence for it, and merge
+requires the check ([the build close-out](./pipeline.md#the-build-close-out)).
 
 ## Stopping a session and giving up
 

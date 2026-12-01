@@ -2,7 +2,7 @@ import type { ItemGetInclude } from '@boxxy/contract';
 import { makeAnswerRun } from '../cli/make-answer-run.ts';
 import { UsageError } from '../cli/usage-error.ts';
 import type { Command, CommandArgs } from '../types.ts';
-import { parseCriterionFlag, parseCriterionTags } from './parse-criterion-flag.ts';
+import { parseCriterionDraft, parseCriterionFlag } from './parse-criterion-flag.ts';
 import { readFindings } from './read-findings.ts';
 import { readItemBody } from './read-item-body.ts';
 import { toListedItems } from './to-listed-items.ts';
@@ -63,7 +63,7 @@ export const itemCommands: readonly Command[] = [
         title: call.args.requireString('title'),
         outcome: call.args.requireString('outcome'),
         body: await readItemBody(call),
-        acceptance: call.args.strings('acceptance').map((entry) => parseCriterionTags(entry)),
+        acceptance: call.args.strings('acceptance').map((entry) => parseCriterionDraft(entry)),
         blockedBy: call.args.strings('blocked-by'),
         labels: call.args.strings('label'),
         kind: call.args.string('kind'),

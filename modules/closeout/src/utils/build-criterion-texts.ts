@@ -6,5 +6,6 @@ export function buildCriterionTexts(item: ItemView): CriterionText[] {
     id: criterion.id,
     text: criterion.text,
     ...(criterion.tags === undefined ? {} : { tags: criterion.tags }),
+    ...(criterion.check === undefined ? {} : { check: criterion.check }),
   }));
 }

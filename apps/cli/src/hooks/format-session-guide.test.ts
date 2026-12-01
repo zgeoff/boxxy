@@ -97,3 +97,11 @@ test('it names the evidence kind of a long log, and where its link goes', () => 
     'For a log too long for `--observed`, such as the raw runs of a benchmark, upload it to a place that outlives this machine. Then use `live-check`, with the link in `--ref` and what the log shows in `--observed`.',
   );
 });
+
+test('it says to cite nothing for a line that names a CI check', () => {
+  const guide = formatSessionGuide({ phase: 'build', outcomes: ['built'] });
+
+  expect(guide).toContain(
+    'An acceptance line with a `check` field names the CI check that proves it: cite nothing for that line, because boxxy requires the check at merge.',
+  );
+});

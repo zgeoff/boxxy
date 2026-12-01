@@ -1,4 +1,11 @@
-import type { AttemptRow, MergeCloseOut, MergeInput, MergeRequest, Rules } from '@boxxy/model';
+import type {
+  AttemptRow,
+  Criterion,
+  MergeCloseOut,
+  MergeInput,
+  MergeRequest,
+  Rules,
+} from '@boxxy/model';
 import {
   brandSchemas,
   definePhase,
@@ -25,7 +32,10 @@ export const merge = definePhase({
   ],
   needsAcceptance: true,
   input: (ctx) => {
-    const input: MergeInput = { pullRequest: findPullRequestLink(ctx.pullRequests) };
+    const input: MergeInput = {
+      pullRequest: findPullRequestLink(ctx.pullRequests),
+      acceptanceChecks: collectAcceptanceChecks(ctx.item.acceptance),
+    };
 
     return toJSONValue(input);
   },
@@ -35,6 +45,7 @@ export const merge = definePhase({
     return decideMerge({
       observed: mergeReadingSchema.parse(ctx.observed),
       rules: ctx.rules.merge,
+      acceptanceChecks: mergeInputSchema.parse(ctx.attempt.input).acceptanceChecks,
       deadlinePassed: ctx.deadlinePassed,
       acted: findMergeRequest(ctx.attempt),
       now: ctx.now,
@@ -72,6 +83,10 @@ export const merge = definePhase({
 
 function hasSignoffRules(rules: Rules): boolean {
   return (rules.merge?.signoff.length ?? 0) > 0;
+}
+
+function collectAcceptanceChecks(acceptance: readonly Criterion[]): string[] {
+  return [...new Set(acceptance.flatMap((criterion) => criterion.check ?? []))];
 }
 
 // the last request that the runner marked on the attempt row, with the forge's answer once one came

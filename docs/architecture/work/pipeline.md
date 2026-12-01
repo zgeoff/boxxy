@@ -288,13 +288,20 @@ example with `{{ ticket }}`.
 
 ## The build close-out
 
-A `built` close-out cites evidence for every line of the item's acceptance list, and the cited IDs
-join the list when the attempt settles. The server checks nothing about a `test`, `ci-run` or
-`live-check` citation. A `check` or `verdict` citation is checked evidence: the server read the
-result from GitHub at the pull request's head when the agent recorded it, and refuses the close-out
-with `stale-evidence` when the head has moved since, or when no open pull request gives a head, such
-as a closed or merged one ([evidence](./attempts.md#evidence)). The merge step never reads checked
-evidence again.
+A `built` close-out cites evidence for every line of the item's acceptance list that names no CI
+check, and the cited IDs join the list when the attempt settles. A line may name the CI check run
+that proves it, such as `ci / vm-boot`, for work that only CI can show, such as booting a VM on a
+host with KVM. Triage or design names the check when it writes the line, through the close-out that
+sets acceptance, and the owner can name one with `item file` or `item edit`. The server never checks
+that a check of that name exists. The builder cites nothing for such a line and never waits for its
+check: the merge step requires the check instead
+([owner sign-off at merge](#owner-sign-off-at-merge)).
+
+The server checks nothing about a `test`, `ci-run` or `live-check` citation. A `check` or `verdict`
+citation is checked evidence: the server read the result from GitHub at the pull request's head when
+the agent recorded it, and refuses the close-out with `stale-evidence` when the head has moved
+since, or when no open pull request gives a head, such as a closed or merged one
+([evidence](./attempts.md#evidence)). The merge step never reads checked evidence again.
 
 ## The review
 
@@ -366,14 +373,19 @@ pipelines:
   merge attempt, so one send-back sends the item back once. A verdict counts only at the head the
   job read.
 
+The required checks are the rules' `merge.checks`, the base branch's required checks, and each check
+that a line of the item's acceptance list names. The claim reads the named checks into the merge
+attempt's input, so an edit to the list during an attempt counts from the next attempt.
+
 The merge rule checks these in order, and the first that decides ends the attempt:
 
 1. The pull request merged or closed: `merged` or `closed`.
 2. A send-back verdict at the current head: `changes-requested`.
 3. The review doesn't cover the current head: `stale`, back to review. The owner so never reads a
    head that no review covers.
-4. A conflict or a red check: `repair`.
-5. A pending check or an unknown mergeable state: the job waits.
+4. A conflict or a red required check: `repair`.
+5. A pending required check or an unknown mergeable state: the job waits, and finishes `stalled`
+   once the merge step's time limit passes. A required check that never reports stays pending.
 6. The forge refused the merge: `refused`.
 7. A sign-off rule matched, or the list is `truncated`, and no approval at the current head:
    `needs-signoff`.

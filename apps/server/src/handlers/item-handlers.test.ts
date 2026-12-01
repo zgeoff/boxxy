@@ -433,6 +433,51 @@ test('#edit sets a tag, keeps it when a later edit names the line with no tags, 
   expect([kept?.text, kept?.tags, refused.status]).toStrictEqual(['A new text', ['prod'], 400]);
 });
 
+test('#edit keeps the check of a line that a later edit names with no check', async () => {
+  const ctx = await setupTest();
+  const item = await ctx.dispatch.seedItem({});
+  const seeded = await ctx.readItem(item);
+
+  const line = seeded?.acceptance[0];
+
+  invariant(line !== undefined, 'the seeded item has an acceptance line');
+
+  await ctx.callOwner('item.edit', {
+    item,
+    acceptance: [{ id: line.id, text: line.text, check: 'ci / vm-boot' }],
+  });
+
+  await ctx.callOwner('item.edit', { item, acceptance: [{ id: line.id, text: 'A new text' }] });
+
+  const edited = await ctx.readItem(item);
+
+  expect(edited?.acceptance[0]?.check).toBe('ci / vm-boot');
+});
+
+test('#edit clears the check of a line with a null check', async () => {
+  const ctx = await setupTest();
+  const item = await ctx.dispatch.seedItem({});
+  const seeded = await ctx.readItem(item);
+
+  const line = seeded?.acceptance[0];
+
+  invariant(line !== undefined, 'the seeded item has an acceptance line');
+
+  await ctx.callOwner('item.edit', {
+    item,
+    acceptance: [{ id: line.id, text: line.text, check: 'ci / vm-boot' }],
+  });
+
+  await ctx.callOwner('item.edit', {
+    item,
+    acceptance: [{ id: line.id, text: line.text, check: null }],
+  });
+
+  const edited = await ctx.readItem(item);
+
+  expect(edited?.acceptance[0]?.check).toBeUndefined();
+});
+
 test('#get returns the tags of an acceptance line', async () => {
   const ctx = await setupTest();
 
