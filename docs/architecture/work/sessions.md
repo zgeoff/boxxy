@@ -86,8 +86,9 @@ whatever the outcome, unless the item keeps that session. A stray's session wait
 Cleanup saves each session's transcript in the same pass, right before the forget
 ([saving the transcript](#saving-the-transcript)). It never forgets the session of a live attempt, a
 sleeping one included, because the attempt still runs in it. When atc doesn't confirm a forget, the
-session stays, its transcript rows stay as stored, and cleanup tries the forget again next tick
-without copying again.
+session stays, its transcript rows stay as stored, and cleanup tries the forget again next tick. It
+copies the transcript again only when an attempt of the session still has no row, such as when the
+store of the rows failed.
 
 atc refuses to forget a live session, so a stray's session needs a confirmed stop first. A stray is
 an attempt that settled while its session may still run
