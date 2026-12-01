@@ -206,6 +206,26 @@ test('it derives done from a merged pull request that a failed build linked and 
   expect(state).toStrictEqual({ state: 'done' });
 });
 
+test("it ignores a failed build's merged pull request when a succeeded build linked one that closed", () => {
+  const ctx = setupTest();
+  const item = buildMockV1ItemView();
+  const failed = buildMockV1AttemptRow({ item: item.id, number: 1, state: 'failed' });
+  const succeeded = buildMockV1AttemptRow({ item: item.id, number: 2, state: 'succeeded' });
+
+  const state = deriveItemState({
+    ...ctx.base,
+    item,
+    position: ctx.endPosition,
+    attempts: [failed, succeeded],
+    pullRequests: [
+      buildMockV1PullRequestRow({ attempt: failed.id, number: 10, state: 'merged' }),
+      buildMockV1PullRequestRow({ attempt: succeeded.id, number: 11, state: 'closed' }),
+    ],
+  });
+
+  expect(state).toStrictEqual({ state: 'waiting', reason: 'pull request closed unmerged' });
+});
+
 test('it ignores a merged pull request of a succeeded attempt of another phase', () => {
   const ctx = setupTest();
   const item = buildMockV1ItemView();
