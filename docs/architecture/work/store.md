@@ -84,6 +84,14 @@ saved row holds the file's `path` inside the transcripts folder, its `bytes`, it
 once written, never changes. Cleanup writes the rows through `applyChange` with no fact, because the
 fact catalog has no type for cleanup.
 
+## Attempt notes
+
+The `attempt_notes` table, from migration `0020`, holds the progress notes a session stores with
+`attempt.note`: one row per note, keyed by the attempt and `seq`, which counts each attempt's notes
+from 1, with the note's time `at` and its `text`. The server writes them through `applyChange` with
+no fact, because a fact type would need a pepys release first. `attempt get` returns them oldest
+first, and a retry reads them ([a retry](./pipeline.md#what-a-retry-gets)).
+
 ## Resume columns
 
 An attempt row holds the state that the [resume backoff](./attempts.md#resuming-a-dropped-session)

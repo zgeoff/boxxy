@@ -47,7 +47,7 @@ Build this item to its design and acceptance list, and open a pull request.
 
 ## What the previous attempt left
 
-A previous attempt left work. Check out its branch, read its commits and pull request, and continue
+A previous attempt left work. Check out its pull request's branch, read its commits, and continue
 from there. Never force-push over its commits unless you say why in the close-out.
 
 {{ previous }}

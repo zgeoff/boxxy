@@ -37,10 +37,11 @@ them, and `boxxy --version` prints the CLI's version.
 
 A command prints the server's answer as JSON on stdout, including a `refused`, `rejected` or `fault`
 answer. A few print less: `attempt evidence` prints the evidence ID, or one line that says what to
-do in place of a `check` or `verdict` refusal, `attempt close-out` prints the ID of the fact it
-recorded and one stderr line per problem the parser found, `auth enroll` prints the one-time link,
-and `auth clients add` prints the client ID. A typed error prints `error: <code>: <message>` on
-stderr. A script branches on the exit code:
+do in place of a `check` or `verdict` refusal, `attempt note` prints the note's number, or one line
+that names a refusal, `attempt close-out` prints the ID of the fact it recorded and one stderr line
+per problem the parser found, `auth enroll` prints the one-time link, and `auth clients add` prints
+the client ID. A typed error prints `error: <code>: <message>` on stderr. A script branches on the
+exit code:
 
 | Exit | When                                                                                                                                                                                              |
 | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -94,9 +95,11 @@ first call `attempt.current` for the attempt ID. `attempt evidence --kind check`
 a `check` or `verdict`, `attempt evidence` exits 1 and prints one line that asks the agent to record
 a `test` or a `live-check` that it ran, and never to wait for CI. It exits 2 on a `retry` answer.
 `attempt close-out` exits 2 on `retry` and prints each `stale-evidence` problem as a line, like any
-other problem. `attempt list-items` and `attempt show-item <item>` read other items of the session's
-own repo; `list-items` takes the flags of `item list` except `--repo` and `--held`. A session in an
-imp that runs `item list` or `item show` gets `FORBIDDEN`.
+other problem. `attempt note --text <text>` exits 1 when the server refuses the note, because the
+attempt is over, the text is empty or too long, or the attempt holds its most notes already.
+`attempt list-items` and `attempt show-item <item>` read other items of the session's own repo;
+`list-items` takes the flags of `item list` except `--repo` and `--held`. A session in an imp that
+runs `item list` or `item show` gets `FORBIDDEN`.
 
 Right after a session starts, the server may not have its attempt yet, because the runner records
 the session's caller only once atc answers the spawn, and the agent can be quicker. An `attempt`
@@ -126,7 +129,11 @@ and a session that ends without a valid close-out fails. The guide gives the pha
 close-out can send, where the agent finds its task and input, and the session commands. The guide
 lists only the `test` and `live-check` evidence kinds, and the agent records a screenshot, a
 measurement, a long log or a `bun verify` verdict as one of them. The guide tells the agent to close
-out without waiting for CI, as the rules repository's pipeline contract asks.
+out without waiting for CI, as the rules repository's pipeline contract asks. It also tells the
+agent to store a progress note with `attempt note` before any long step, because the next attempt
+reads the notes when this one fails, and to run any command that may take more than a couple of
+minutes in the background, because boxxy fails a session that sends no hook event for its silence
+limit.
 
 When a skill is missing, the server answers `skill-missing` and moves the attempt to `closing`, the
 runner settles it as failed with `skill-missing`, and the hook exits 1 naming the missing skills.
