@@ -4,9 +4,8 @@ import { pickCallAttempt } from '../attempts/pick-call-attempt.ts';
 import { readCheckedEvidence } from './read-checked-evidence.ts';
 import type { EvidenceDraft, RecordEvidenceInput, RecordEvidenceResult } from './types.ts';
 
-// A `check` or `verdict` is read from the forge outside the store lock, and recorded only when it
-// passed at the pull request's head. The write checks the call again in the lock, because a newer
-// attempt can take the session while the forge answers.
+// A `check` or `verdict` is read from the forge outside the store lock. The write checks the call
+// again in the lock, because a newer attempt can take the session while the forge answers.
 export async function recordEvidence(input: RecordEvidenceInput): Promise<RecordEvidenceResult> {
   const latest = await input.store.read((tx) => tx.findAttemptBySession(input.call.session));
 
@@ -19,7 +18,9 @@ export async function recordEvidence(input: RecordEvidenceInput): Promise<Record
   const draft = input.draft;
 
   if (draft.kind !== 'check' && draft.kind !== 'verdict') {
-    return writeEvidence(input, draft, null);
+    const observed = 'observed' in draft ? draft.observed : null;
+
+    return writeEvidence(input, draft, null, observed);
   }
 
   const reading = await readCheckedEvidence(input, picked.attempt, draft);
@@ -32,7 +33,9 @@ export async function recordEvidence(input: RecordEvidenceInput): Promise<Record
     return { kind: 'refused', ...reading.refusal };
   }
 
-  return writeEvidence(input, draft, reading.head);
+  const observed = reading.kind === 'pending' ? 'pending' : null;
+
+  return writeEvidence(input, draft, reading.head, observed);
 }
 
 // Writes under the attempt's lease, so the evidence of a settled attempt is refused. A session
@@ -41,6 +44,7 @@ function writeEvidence(
   input: RecordEvidenceInput,
   draft: EvidenceDraft,
   head: CommitSha | null,
+  observed: string | null,
 ): Promise<RecordEvidenceResult> {
   return input.store.exclusive(async (tx) => {
     const latest = await tx.findAttemptBySession(input.call.session);
@@ -64,7 +68,6 @@ function writeEvidence(
     }
 
     const factId = brandSchemas.factId.parse(input.newId());
-    const observed = 'observed' in draft ? draft.observed : null;
 
     const result = await tx.applyChange({
       at: input.now,

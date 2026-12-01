@@ -264,10 +264,13 @@ checks nothing. `check` and `verdict` are checked kinds. A `check` names a CI ch
 `observed` with either, because the server reads the result itself.
 
 For a checked kind the server finds the pull request, reads its state and head from GitHub, and
-records the evidence only when the result passed at that head. The pull request is the item's latest
-linked one, so after a send-back the server reads the pull request an earlier round opened. The
-server builds the [verifier](../interfaces/github.md#the-checked-evidence-reads) beside the forge,
-and builds neither when the config has no `github` section.
+records the evidence when the result passed at that head. It also records a `check` that hasn't
+finished there, or has no run yet, with `observed` set to `pending`, so a builder never waits for
+CI. The merge step requires each cited check instead
+([the merge](./pipeline.md#owner-sign-off-at-merge)). The pull request is the item's latest linked
+one, so after a send-back the server reads the pull request an earlier round opened. The server
+builds the [verifier](../interfaces/github.md#the-checked-evidence-reads) beside the forge, and
+builds neither when the config has no `github` section.
 
 | Reading at the head                                                           | Answer                             |
 | ----------------------------------------------------------------------------- | ---------------------------------- |
@@ -276,9 +279,9 @@ and builds neither when the config has no `github` section.
 | the pull request is closed or merged, or GitHub does not find it              | `refused`, `pull-request-closed`   |
 | a GitHub call failed                                                          | `retry`, with nothing written      |
 | a `check` whose check run is `success`                                        | recorded                           |
-| a `check` whose check run is pending                                          | `refused`, `check-pending`         |
+| a `check` whose check run is pending                                          | recorded, `pending`                |
+| a `check` with no check run of that name, even when a commit status has it    | recorded, `pending`                |
 | a `check` whose check run is `failure` or `other`, such as cancelled          | `refused`, `check-failed`          |
-| a `check` with no check run of that name, even when a commit status has it    | `refused`, `check-missing`         |
 | a `verdict` when the gate's check run is pending or absent                    | `refused`, `verify-pending`        |
 | a `verdict` when the gate's check run is `other`, such as cancelled           | `refused`, `verify-failed`         |
 | a `verdict` when the gate failed or its report does not parse                 | `refused`, `verify-failed`, a note |
@@ -300,9 +303,10 @@ the same two reads, and the verifier then reads the checks a second time, with t
 body, through its own port, so a check run that changes between the two reads can differ between the
 gate state that decides the refusal and the state the verifier reported.
 
-Merge never reads checked evidence again: the required checks and the verify gate run at the merged
-head, so they cover a push after the close-out. To guard an acceptance line's check through merge,
-make that check required.
+Merge never reads a checked row's result again. It requires each check that the latest `built`
+close-out cites, beside the other required checks, and reads them all at the head it merges, so they
+cover a push after the close-out. The server never checks that a check of the cited name exists, so
+a cited check that never reports holds the merge until its time limit, as any required check does.
 
 ## Stopping a session and giving up
 
@@ -408,9 +412,8 @@ with no write. The fact carries the failure `no-capacity`, the outcome `lost` an
 it did when the attempt stayed, so pepys sees no change. The refusal row holds what atc answered:
 its error code, the cause it names under that code (`ram_budget_exceeded`, for example), and its
 message, cut to 500 characters. All three are null when atc gave no answer. The attempt row is gone,
-so `item_get` shows no capacity refusal. The refusal changes nothing about scheduling or retries,
-and the item stays ready. The pool then gives no pick for `recovery.capacity.holdSeconds`, which
-defaults to 60.
+so `item_get` shows no capacity refusal. The refusal uses up no attempt, and the item stays ready.
+The pool then gives no pick for `recovery.capacity.holdSeconds`, which defaults to 60.
 
 The claim numbers an attempt one above the highest number among the item's attempts in that phase. A
 deleted attempt leaves no gap behind the latest one, so the next claim takes the number that the

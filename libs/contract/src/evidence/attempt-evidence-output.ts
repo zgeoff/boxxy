@@ -10,7 +10,7 @@ const checkedRefusal = z.union([
   }),
   z.object({
     kind: z.literal('refused'),
-    reason: z.enum(['check-pending', 'check-failed', 'check-missing']),
+    reason: z.literal('check-failed'),
     check: z.string(),
     head,
   }),

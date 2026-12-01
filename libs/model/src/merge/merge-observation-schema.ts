@@ -36,6 +36,9 @@ export const mergeObservationSchema = z.object({
   mergeable: z.enum(['clean', 'conflict', 'unknown']),
   checks: checksSchema,
   baseRequired: z.array(z.string().min(1)),
+
+  // an observation stored before builds cited checks has none
+  citedChecks: z.array(z.string().min(1)).default([]),
   mergeCommit: brandSchemas.commitSha.nullable(),
   review: z
     .object({

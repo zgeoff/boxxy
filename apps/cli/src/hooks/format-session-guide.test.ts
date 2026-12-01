@@ -70,7 +70,15 @@ test('it says to close out without waiting for CI, and how to cite a verify verd
   const guide = formatSessionGuide({ phase: 'build', outcomes: ['built'] });
 
   expect(guide).toContain(
-    'Close out without waiting for CI, and cite only the tests and live checks that you ran. For a `bun verify` feature, use `live-check`, with the feature name in `--ref` and the verdict that `bun verify done` gave on your machine in `--observed`.',
+    'Close out without waiting for CI. For a `bun verify` feature, use `live-check`, with the feature name in `--ref` and the verdict that `bun verify done` gave on your machine in `--observed`.',
+  );
+});
+
+test('it says how to cite a CI check that boxxy records while it runs', () => {
+  const guide = formatSessionGuide({ phase: 'build', outcomes: ['built'] });
+
+  expect(guide).toContain(
+    'To cite a CI check that proves a line, such as one only CI can run, record it with `--kind check --ref <check name>` once the pull request is open. boxxy records it while it runs, and the merge waits for it to pass.',
   );
 });
 

@@ -38,19 +38,9 @@ export function describeCheckedRefusal(refusal: CheckedRefusal): string {
         `the pull request is closed, merged or gone, so boxxy records no check or verdict for it: ${recordInstead}`,
     )
     .with(
-      'check-pending',
-      () =>
-        `check "${check}" is still running at ${head}: do not wait for CI; ${recordInstead}, and close out`,
-    )
-    .with(
       'check-failed',
       () =>
         `check "${check}" did not pass at ${head}: fix the cause and push, then record a test or a live-check that shows the fix`,
-    )
-    .with(
-      'check-missing',
-      () =>
-        `no check run named "${check}" at ${head}, and a build cites no CI check: ${recordInstead}`,
     )
     .with(
       'verify-pending',

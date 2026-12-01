@@ -17,7 +17,7 @@ const maxSignoffPaths = 50;
 
 // The merge rule: one step for each read of a merge attempt. It checks the rows of the merge
 // table from the top, and the first match wins. A merge needs a passed review at the head and
-// every required check green; the base branch's own rules say which checks those are.
+// every required check green: the rules', the base branch's and those the build cited.
 export function decideMerge(input: DecideMergeInput): JobStep {
   const observed = input.observed;
 
@@ -26,7 +26,9 @@ export function decideMerge(input: DecideMergeInput): JobStep {
     return buildBlocked(observed);
   }
 
-  const required = [...new Set([...input.rules.checks, ...observed.baseRequired])];
+  const required = [
+    ...new Set([...input.rules.checks, ...observed.baseRequired, ...observed.citedChecks]),
+  ];
 
   const matched = matchSignoffRules(
     input.rules.signoff,
