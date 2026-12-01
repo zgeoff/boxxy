@@ -374,10 +374,7 @@ function buildClaimedEvent(parts: ClaimedParts): {
     session: material.recipe.session ?? null,
   });
 
-  invariant(
-    typeof kindInput === 'object' && kindInput !== null && !Array.isArray(kindInput),
-    `the input of a phase kind is an object: ${parts.pick.phase}`,
-  );
+  invariant(isJsonRecord(kindInput), `the input of a phase kind is an object: ${parts.pick.phase}`);
 
   const phaseInput: JsonValue = { ...kindInput, previous: toJSONValue(parts.previous) };
 
@@ -427,6 +424,11 @@ function buildClaimedEvent(parts: ClaimedParts): {
       decision: { ...parts.draft, item: item.id, kind: 'start', pool: parts.pick.pool },
     },
   };
+}
+
+// Array.isArray narrows no readonly array out of a union, so the check needs its own guard
+function isJsonRecord(value: JsonValue): value is Readonly<Record<string, JsonValue>> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 interface SpawnParts {
