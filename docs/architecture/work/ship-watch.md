@@ -14,14 +14,14 @@ makes.
 
 The rules file's `repos` section gives each repo one ship rule. A repo with no entry ships `none`.
 
-| `ships`                                             | The item has shipped when                                                                                                              |
-| --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `none`                                              | never: the repo has nothing to wait for                                                                                                |
-| `{ deploy-tag: { tag } }`                           | the commit that `tag` names contains the item's merge commit                                                                           |
-| `{ release: { prerelease? } }`                      | a published release contains the merge commit                                                                                          |
-| `{ release: { prerelease? }, then: { repo, tag } }` | a release contains the merge commit, and `then.tag` in the deploy repo contains a bump of a release published no earlier than that one |
+| `ships`                                             | The item has shipped when                                                                                                                        |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `none`                                              | never: the repo has nothing to wait for                                                                                                          |
+| `{ deploy-tag: { tag } }`                           | the commit that `tag` names contains the item's merge commit                                                                                     |
+| `{ release: { prerelease? } }`                      | a published release contains the merge commit                                                                                                    |
+| `{ release: { prerelease? }, then: { repo, tag } }` | a release contains the merge commit, and `then.tag` in the deploy repo contains a bump of a release published no earlier than the item's release |
 
-The item's merge commit belongs to whichever of its
+The item's merge commit is the merge commit of whichever of its
 [build pull requests](./pipeline.md#derived-item-state) merged last. An item with no merged pull
 request has no merge commit.
 
@@ -83,7 +83,7 @@ When an item ships, the pass writes one `item_shipped` row, keyed by item and co
 watch saw the ship, not the time the ship happened. The ref is the deploy tag, or the release tag
 for `release`. For a `release` with `then`, the row stores the rule as `release-then-deploy` and
 also holds the release tag that the bump named. The pass never writes a second row for one item and
-commit. A webhook never changes boxxy state: only the watch writes `item_shipped`.
+commit. Only the watch writes `item_shipped`, and a webhook never changes boxxy state.
 
 The watch reads GitHub through the forge adapter, never pepys. boxxy reads pepys only for reports,
 through a reader that never retries, and pepys records no deploy for a repo that deploys its own
