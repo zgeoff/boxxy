@@ -63,10 +63,10 @@ open-world only when it reaches a system outside boxxy: GitHub, or pepys for the
 is idempotent only when a repeat with the same input changes nothing, so a call that appends a fact
 each time is not.
 
-The contract's access table gives each procedure its caller (`owner`, `session` or `hook`), the
-actor its [fact](./facts-and-pepys.md) records, the MCP endpoint that lists it, its CLI usage line,
-and the scope the public listener requires. Each procedure belongs to the narrowest caller whose job
-needs it:
+The contract's access table gives each procedure its caller (`owner`, `session`, `hook` or
+`owner-or-session`), the actor its [fact](./facts-and-pepys.md) records, the MCP endpoint that lists
+it, its CLI usage line, and the scope the public listener requires. Each procedure belongs to the
+narrowest caller whose job needs it:
 
 - **The owner's agent** files and steers work, so the owner's `/mcp` lists every procedure that
   changes an item, every read, the runner's pause and resume, and the notice procedures. Only the
@@ -85,7 +85,9 @@ needs it:
   [transcript](../work/sessions.md#saving-the-transcript) with `limit` and `cursor`, where `cursor`
   is the last page's `next`. It answers `saved` with the header and the attempt's own rows, and
   `limit` and `cursor` count only those rows. Until cleanup saves the transcript it answers
-  `not-saved`, and when the save failed it answers `missing`.
+  `not-saved`, and when the save failed it answers `missing`. Its caller is `owner-or-session`,
+  because a retry's prompt names the failed attempt's transcript. A session calls it on the worker
+  path for an attempt of its own item, and gets `NOT_FOUND` for any other attempt.
 - **The owner's sign-off** has two procedures, both owner-only ([below](#the-owners-sign-off)).
 - **A session** gets six tools on its own endpoint, `/mcp/session`, so its tool list holds nothing
   that changes another item. `attempt.current` gives the session its attempt ID, phase, close-out

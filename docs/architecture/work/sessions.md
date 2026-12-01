@@ -130,12 +130,12 @@ cleanup records the transcript `missing` with atc's reason.
   forgets the session and goes on with the rest of the pass.
 - **Files stay until someone removes them.**
 
-The owner reads a transcript with `boxxy attempt transcript <attempt>`
-([the CLI](../interfaces/cli-and-hooks.md#commands)) or the `attempt_transcript` tool, and
-`attempt get` and `item show` give each attempt's `transcript` state. A read of a shared file
-returns only the attempt's own rows: each row timed from the attempt's start up to, but not
-including, its end, and each row with no time whose last timed row before it falls in that window.
-When the attempt never started, the window opens at its claim.
+The owner, or a session of the same item, reads a transcript with
+`boxxy attempt transcript <attempt>` ([the CLI](../interfaces/cli-and-hooks.md#commands)) or the
+`attempt_transcript` tool, and `attempt get` and `item show` give each attempt's `transcript` state.
+A read of a shared file returns only the attempt's own rows: each row timed from the attempt's start
+up to, but not including, its end, and each row with no time whose last timed row before it falls in
+that window. When the attempt never started, the window opens at its claim.
 
 ## Capacity and the usage limit
 

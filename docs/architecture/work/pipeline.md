@@ -294,17 +294,19 @@ so the next session carries on from that attempt's work instead of starting agai
 it inside the store lock, as it reads the gates. `previous` holds:
 
 - the attempt's number, its failure, atc's exit text and how long it ran;
-- the item's latest build pull request, with its state and head as GitHub gives them;
-- the newest 30 commits on that pull request, or the reason the read failed, which never stops the
-  claim;
-- the attempt's close-out, or the progress notes it stored with `boxxy attempt note` when it sent no
-  close-out;
+- the pull request the failed attempt linked, or, when it linked none, the one the item's latest
+  linking build linked, with its state and head as GitHub gives them;
+- the newest 30 commits on that pull request, or the reason boxxy has none, which never stops the
+  claim. boxxy keeps no commits when the read fails, or when GitHub's list of the pull request's
+  commits stops short of its head;
+- the outcome, reason and friction of the attempt's close-out, or the progress notes it stored with
+  `boxxy attempt note` when it sent no close-out;
 - its [transcript](./sessions.md#saving-the-transcript) state, and the command that prints it.
 
 The input holds `previous` as an object, or null. The placeholder renders it as plain lines with no
-heading. The example build prompt puts it under its own heading, and asks the agent to continue on
-the pull request's branch and never to force-push over its commits without a reason in the
-close-out.
+heading. The example build prompt puts it under its own heading. When the previous attempt opened a
+pull request, the prompt asks the agent to continue on that branch, and never to force-push over its
+commits without a reason in the close-out.
 
 ## The build close-out
 

@@ -80,15 +80,16 @@ The owner's item commands have a few rules the usage lines don't show:
 - **`attempt get <attempt>`** is an owner command. To read one attempt in full, with its launch
   prompt, input and close-out, run it with the attempt ID. It exits 1 with `NOT_FOUND` for an
   unknown ID.
-- **`attempt transcript <attempt>`** is an owner command. It prints the attempt's saved
+- **`attempt transcript <attempt>`** runs as the owner, or inside a session for an attempt of the
+  session's own item. It prints the attempt's saved
   [transcript](../work/sessions.md#saving-the-transcript) as JSON lines, the header first, then the
   attempt's own rows, and prints each page as it arrives. When a later page fails, the lines already
-  printed stay on stdout. It exits 1 when the transcript is `missing` or the attempt is unknown, and
-  2 when cleanup has not saved it yet.
+  printed stay on stdout. It exits 1 when the transcript is `missing`, or the attempt is unknown or
+  belongs to another item, and 2 when cleanup has not saved it yet.
 - **`plan defer --until`** takes an ISO 8601 time with an offset, which the server checks.
 
-The `attempt` commands, except `attempt get` and `attempt transcript`, run inside a session and take
-no session argument, because the server finds the session from the
+The `attempt` commands, except `attempt get` and `attempt transcript`, run only inside a session and
+take no session argument, because the server finds the session from the
 [proven caller](./api-and-auth.md#the-proven-caller). `attempt evidence` and `attempt close-out`
 first call `attempt.current` for the attempt ID. `attempt evidence --kind check` and
 `--kind verdict` take a name in `--ref`, and exit 2 when given `--observed`. When the server refuses
@@ -219,7 +220,8 @@ come from the CLI's [GitHub release](../repo/release.md#the-cli-release-assets).
 The CLI's tests start the real server in-process, on the memory store with a fake atc worker, forge
 and clock, and run the CLI against it with no network. The test helper stands in for the imp broker:
 it sends each session or hook procedure to the worker listener with the worker token, and every
-other procedure to the owner listener. A test sets the proven caller and ticks the runner through
-the server's test helpers. These tests live beside the CLI code they drive, and reach the server
-only through its test helpers ([dependency rules](../repo/layout.md#dependency-rules)). The CLI's
-other tests use a fake `fetch`.
+other procedure to the owner listener. A test that runs a command as a session passes
+`{ from: 'session' }`, and the helper sends every procedure to the worker listener, as the imp
+broker does. A test sets the proven caller and ticks the runner through the server's test helpers.
+These tests live beside the CLI code they drive, and reach the server only through its test helpers
+([dependency rules](../repo/layout.md#dependency-rules)). The CLI's other tests use a fake `fetch`.
