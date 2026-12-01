@@ -913,6 +913,7 @@ test('#get lists each attempt as a summary without its launch prompt or input', 
     claimedAt: z.string(),
     startedAt: z.string().nullable(),
     endedAt: z.string().nullable(),
+    transcript: z.null(),
   });
 
   const shape = z.object({ json: z.object({ attempts: z.array(attemptSchema) }) });

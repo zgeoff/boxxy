@@ -43,6 +43,7 @@ import { makeProposedRulesLoader } from '../rules/load-server-rules.ts';
 import { makePublicMcpServe, serveApi } from '../serve-api.ts';
 import type { TickReport } from '../tick/run-tick.ts';
 import { runTick } from '../tick/run-tick.ts';
+import { createTranscriptArchive } from '../transcripts/create-transcript-archive.ts';
 import type { NoticeStatus, ServerDeps, ServerLog } from '../types.ts';
 import type { FakeCallerProof } from './create-fake-caller-proof.ts';
 import { createFakeCallerProof } from './create-fake-caller-proof.ts';
@@ -60,6 +61,10 @@ export interface TestServerOptions {
 
   // the memory store when left out
   readonly store?: ClosableClaimStore;
+
+  // the folder that holds the transcripts, which the caller removes; a temp folder that the test
+  // removes when it ends, when left out
+  readonly transcriptsFolder?: string;
 
   // a server that this one replaces, as after a restart: it carries on that server's store, clock
   // and IDs, and builds everything else again, the review gate and the forge among them
@@ -151,6 +156,9 @@ export async function createTestServer(options: TestServerOptions = {}): Promise
     },
   };
 
+  const transcripts = await resolveTranscriptsFolder(options.transcriptsFolder);
+
+  const archive = createTranscriptArchive(transcripts);
   const publicOrigin = 'https://boxxy.test';
   const depsHolder: { current: ServerDeps | null } = { current: null };
 
@@ -165,6 +173,7 @@ export async function createTestServer(options: TestServerOptions = {}): Promise
 
   const deps: ServerDeps = {
     store: dispatch.store,
+    archive,
     runner: dispatch.runner,
     rulesState: () => ({ rules: dispatch.rules(), lastRejected: null }),
     loadProposedRules: makeProposedRulesLoader(
@@ -220,6 +229,7 @@ export async function createTestServer(options: TestServerOptions = {}): Promise
     tick: () =>
       runTick({
         store: dispatch.store,
+        archive,
         runner: dispatch.runner,
         workers: new Map([
           [atcWorkerName, { shape: 'session', worker: dispatch.worker }],
@@ -254,6 +264,19 @@ export async function createTestServer(options: TestServerOptions = {}): Promise
       return dispatch.readAttempt(claim.attempt.id);
     },
   };
+}
+
+// the caller's folder, or a temp folder that the test removes when it ends
+async function resolveTranscriptsFolder(given: string | undefined): Promise<string> {
+  if (given !== undefined) {
+    return given;
+  }
+
+  const folder = await mkdtemp(join(tmpdir(), 'boxxy-test-transcripts-'));
+
+  onTestFinished(() => rm(folder, { recursive: true, force: true }));
+
+  return folder;
 }
 
 async function startTestPublicDoor(

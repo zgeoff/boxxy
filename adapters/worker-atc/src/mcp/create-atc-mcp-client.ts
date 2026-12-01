@@ -78,6 +78,7 @@ export function createAtcMcpClient(input: AtcMcpClientInput): AtcClient {
     forgetSession: (forget) =>
       call('atc_session_forget', { ...forget }, results.atc_session_forget),
     sendMessage: (message) => call('atc_message_send', { ...message }, results.atc_message_send),
+    readTranscript: (page) => call('atc_transcript_read', { ...page }, results.atc_transcript_read),
   };
 }
 

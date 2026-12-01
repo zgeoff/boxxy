@@ -132,6 +132,18 @@ test('#failNext answers the failure once and then the call as it is', () => {
   });
 });
 
+test('#answerAlways answers the result on every later call', () => {
+  const ctx = setupTest();
+
+  ctx.atc.answerAlways('atc_sessions_list', { sessions: 'stuck' });
+  ctx.atc.answer('atc_sessions_list', {});
+
+  expect(ctx.atc.answer('atc_sessions_list', {})).toStrictEqual({
+    kind: 'malformed',
+    result: { sessions: 'stuck' },
+  });
+});
+
 test('#takeGatewayFailure answers the gateway failure that the next failure sets', () => {
   const ctx = setupTest();
 
@@ -150,4 +162,40 @@ test('#takeGatewayFailure answers null once the gateway failure is taken', () =>
   ctx.atc.takeGatewayFailure('atc_sessions_list', {});
 
   expect(ctx.atc.takeGatewayFailure('atc_sessions_list', {})).toBeNull();
+});
+
+test('#atc_transcript_read answers a page from the cursor, with more set when it stops at the limit', () => {
+  const ctx = setupTest();
+
+  const rows = [
+    { role: 'user', text: 'one', tools: [], at: 1 },
+    { role: 'assistant', text: 'two', tools: [], at: 2 },
+    { role: 'user', text: 'three', tools: [], at: 3 },
+  ];
+
+  ctx.atc.answer('atc_session_spawn', { target: 'box', cwd: '/tmp/boxxy-test/repo', name: 'a' });
+  ctx.atc.setTranscript('s1-fake', rows);
+
+  const answer = ctx.atc.answer('atc_transcript_read', {
+    session: 's1-fake',
+    cursor: '1',
+    limit: 2,
+  });
+
+  expect(answer).toStrictEqual({
+    kind: 'result',
+    result: { rows: [rows[1], rows[2]], cursor: '3', more: true },
+  });
+});
+
+test('#atc_session_get answers the session record that the test set', () => {
+  const ctx = setupTest();
+  const record = { session: 's1-fake', target: 'box' };
+
+  ctx.atc.answer('atc_session_spawn', { target: 'box', cwd: '/tmp/boxxy-test/repo', name: 'a' });
+  ctx.atc.setSessionRecord('s1-fake', record);
+
+  const answer = ctx.atc.answer('atc_session_get', { session: 's1-fake' });
+
+  expect(answer).toMatchObject({ kind: 'result', result: { sessionRecord: record } });
 });

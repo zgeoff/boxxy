@@ -44,6 +44,8 @@ import type { FakeInstantClock } from './create-fake-instant-clock.ts';
 import { createFakeInstantClock } from './create-fake-instant-clock.ts';
 import type { FakeReviewGate } from './create-fake-review-gate.ts';
 import { createFakeReviewGate } from './create-fake-review-gate.ts';
+import type { FakeTranscriptArchive } from './create-fake-transcript-archive.ts';
+import { createFakeTranscriptArchive } from './create-fake-transcript-archive.ts';
 import type { FakeWorker } from './create-fake-worker.ts';
 import { createFakeWorker } from './create-fake-worker.ts';
 import { createMemoryClaimStore } from './create-memory-claim-store.ts';
@@ -75,6 +77,9 @@ export interface TestDispatch {
   readonly store: ClosableClaimStore;
   readonly clock: FakeInstantClock;
   readonly worker: FakeWorker;
+
+  // where cleanup writes the transcripts of the sessions it forgets
+  readonly archive: FakeTranscriptArchive;
 
   // the gate that the review phase kind of the rules is built on
   readonly reviewGate: FakeReviewGate;
@@ -143,6 +148,7 @@ export async function createTestDispatch(options: TestDispatchOptions = {}): Pro
   const store = options.restartOf?.store ?? options.store ?? createMemoryClaimStore();
   const clock = options.restartOf?.clock ?? createFakeInstantClock();
   const worker = createFakeWorker({ clock });
+  const archive = createFakeTranscriptArchive();
   const backoff = createFakeBackoff();
   const newId = options.restartOf?.newId ?? buildMockNewId();
   const runner = brandSchemas.runnerId.parse('runner-1');
@@ -190,6 +196,7 @@ export async function createTestDispatch(options: TestDispatchOptions = {}): Pro
     store,
     clock,
     worker,
+    archive,
     reviewGate,
     backoff,
     newId,

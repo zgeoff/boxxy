@@ -200,4 +200,9 @@ export const tableCodecs: { readonly [T in TableName]: TableCodec<Tables[T]> } =
     json: ['refusal'],
     flags: [],
   },
+  attempt_transcripts: {
+    fields: ['attempt', 'state', 'path', 'bytes', 'rows', 'savedAt', 'error'],
+    json: [],
+    flags: [],
+  },
 };

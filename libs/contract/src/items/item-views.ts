@@ -110,6 +110,20 @@ const itemGetItemView = itemListRowView.omit({ record: true }).extend({
     ),
 });
 
+const count = z.number().int().nonnegative();
+
+const transcriptView = z
+  .object({
+    state: z.enum(['saved', 'missing']),
+    bytes: count.nullable(),
+    rows: count.nullable(),
+    savedAt: isoTimeOrNull,
+  })
+  .nullable()
+  .describe(
+    "The transcript saved when boxxy forgot the attempt's session: its state, the gzipped size, its message count and when it was saved. Read it with attempt_transcript. Null until boxxy forgets the session.",
+  );
+
 const attemptView = z.object({
   id: z.string(),
   phase: z.string(),
@@ -129,6 +143,7 @@ const attemptView = z.object({
   runner: z.string().optional(),
   pool: z.string().nullable().optional(),
   mode: z.enum(['agent', 'attended']).optional(),
+  transcript: transcriptView,
 });
 
 const pullRequestView = z.object({
@@ -181,7 +196,7 @@ const revisionView = z.object({
   changed: z.array(z.string()),
 });
 
-const count = z.number().int().nonnegative();
+const recordAttemptView = attemptRecordView.extend({ transcript: transcriptView });
 
 const itemGetOutput = z.object({
   item: itemGetItemView,
@@ -191,7 +206,7 @@ const itemGetOutput = z.object({
   relations: z.array(relationView).optional(),
   evidence: z.array(evidenceView).optional(),
   revisions: z.array(revisionView).optional(),
-  record: itemRecordView.extend({ attempts: z.array(attemptRecordView) }).optional(),
+  record: itemRecordView.extend({ attempts: z.array(recordAttemptView) }).optional(),
   more: z
     .object({
       acceptance: count.optional(),

@@ -2,6 +2,7 @@ import type { AtcSessionId, AttemptId, AttemptRow, SpawnRequest, WorkerKind } fr
 import { brandSchemas, toJSONValue } from '@boxxy/model';
 import { buildMockV1AttemptRow } from '@boxxy/model/test-utils/build-mock-v1-attempt-row';
 import invariant from 'tiny-invariant';
+import { readTranscriptRows } from './read-transcript-rows.ts';
 
 // What a worker adapter's test gives each case: the worker, and a spawn request on a target the
 // test owns, for a new attempt ID each call.
@@ -22,6 +23,46 @@ export type WorkerContractCase = readonly [
 
 // The behaviour of the worker port that dispatch relies on. Every adapter and the fake pass it.
 export const workerContract: readonly WorkerContractCase[] = [
+  [
+    '#readTranscript reads absent for a session that the worker forgot',
+    async (harness) => {
+      const attempt = await startAttempt(harness);
+
+      await harness.worker.stop(attempt);
+      await harness.worker.forget(getSession(attempt));
+
+      return {
+        received: await harness.worker.readTranscript(getSession(attempt)),
+        expected: { kind: 'absent' },
+      };
+    },
+  ],
+  [
+    '#readSessionRecord reads absent for a session that the worker forgot',
+    async (harness) => {
+      const attempt = await startAttempt(harness);
+
+      await harness.worker.stop(attempt);
+      await harness.worker.forget(getSession(attempt));
+
+      return {
+        received: await harness.worker.readSessionRecord(getSession(attempt)),
+        expected: { kind: 'absent' },
+      };
+    },
+  ],
+  [
+    '#readTranscript reads a started session with no conversation yet as no rows',
+    async (harness) => {
+      const attempt = await startAttempt(harness);
+      const read = await harness.worker.readTranscript(getSession(attempt));
+
+      return {
+        received: [read.kind, await readTranscriptRows(read)],
+        expected: ['read', []],
+      };
+    },
+  ],
   [
     '#start starts a session that reads as running on the same atc session',
     async (harness) => {
@@ -177,13 +218,13 @@ function findStartedSession(
   return outcome.kind === 'started' ? outcome.atcSession : null;
 }
 
-// a stop sleeps the host of an imp target, and ends the process of a local one
-function isStopped(kind: string): boolean {
-  return kind === 'suspended' || kind === 'ended';
-}
-
 function getSession(attempt: AttemptRow): AtcSessionId {
   invariant(attempt.atcSession !== null, 'the worker started a session');
 
   return attempt.atcSession;
+}
+
+// a stop sleeps the host of an imp target, and ends the process of a local one
+function isStopped(kind: string): boolean {
+  return kind === 'suspended' || kind === 'ended';
 }

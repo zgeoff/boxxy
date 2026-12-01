@@ -42,11 +42,11 @@ recorded and one stderr line per problem the parser found, `auth enroll` prints 
 and `auth clients add` prints the client ID. A typed error prints `error: <code>: <message>` on
 stderr. A script branches on the exit code:
 
-| Exit | When                                                                                                       |
-| ---- | ---------------------------------------------------------------------------------------------------------- |
-| 0    | the server did what the command asked                                                                      |
-| 1    | the server answered `refused`, `rejected` or `fault`, or threw a typed error                               |
-| 2    | the command line is wrong, `BOXXY_URL` is missing, or an `attempt` command found no attempt or got `retry` |
+| Exit | When                                                                                                                                                                                              |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0    | the server did what the command asked                                                                                                                                                             |
+| 1    | the server answered `refused`, `rejected` or `fault`, or threw a typed error                                                                                                                      |
+| 2    | the command line is wrong, `BOXXY_URL` is missing, a session's `attempt` command found no attempt for the session or got `retry`, or `attempt transcript` ran before cleanup saved the transcript |
 
 A command checks `BOXXY_URL` before it reads stdin. The hooks set their own exit codes, below.
 
@@ -79,18 +79,24 @@ The owner's item commands have a few rules the usage lines don't show:
 - **`attempt get <attempt>`** is an owner command. To read one attempt in full, with its launch
   prompt, input and close-out, run it with the attempt ID. It exits 1 with `NOT_FOUND` for an
   unknown ID.
+- **`attempt transcript <attempt>`** is an owner command. It prints the attempt's saved
+  [transcript](../work/sessions.md#saving-the-transcript) as JSON lines, the header first, then the
+  attempt's own rows, and prints each page as it arrives. When a later page fails, the lines already
+  printed stay on stdout. It exits 1 when the transcript is `missing` or the attempt is unknown, and
+  2 when cleanup has not saved it yet.
 - **`plan defer --until`** takes an ISO 8601 time with an offset, which the server checks.
 
-The `attempt` commands, except `attempt get`, run inside a session and take no session argument,
-because the server finds the session from the [proven caller](./api-and-auth.md#the-proven-caller).
-`attempt evidence` and `attempt close-out` first call `attempt.current` for the attempt ID.
-`attempt evidence --kind check` and `--kind verdict` take a name in `--ref`, and exit 2 when given
-`--observed`. Each refusal of a `check` or `verdict` exits 1 and prints one line that tells the
-agent to record a `test` or a `live-check` that it ran, and never to wait for CI. A `retry` answer
-exits 2. `attempt close-out` exits 2 on `retry` and prints each `stale-evidence` problem as a line,
-like any other problem. `attempt list-items` and `attempt show-item <item>` read other items of the
-session's own repo; `list-items` takes the flags of `item list` except `--repo` and `--held`. A
-session in an imp that runs `item list` or `item show` gets `FORBIDDEN`.
+The `attempt` commands, except `attempt get` and `attempt transcript`, run inside a session and take
+no session argument, because the server finds the session from the
+[proven caller](./api-and-auth.md#the-proven-caller). `attempt evidence` and `attempt close-out`
+first call `attempt.current` for the attempt ID. `attempt evidence --kind check` and
+`--kind verdict` take a name in `--ref`, and exit 2 when given `--observed`. When the server refuses
+a `check` or `verdict`, `attempt evidence` exits 1 and prints one line that asks the agent to record
+a `test` or a `live-check` that it ran, and never to wait for CI. It exits 2 on a `retry` answer.
+`attempt close-out` exits 2 on `retry` and prints each `stale-evidence` problem as a line, like any
+other problem. `attempt list-items` and `attempt show-item <item>` read other items of the session's
+own repo; `list-items` takes the flags of `item list` except `--repo` and `--held`. A session in an
+imp that runs `item list` or `item show` gets `FORBIDDEN`.
 
 Right after a session starts, the server may not have its attempt yet, because the runner records
 the session's caller only once atc answers the spawn, and the agent can be quicker. An `attempt`

@@ -67,9 +67,11 @@ leave it in place:
   the kept session again, because a lost reply can leave the woken session running and a fresh spawn
   would run beside it.
 
-A rework build that fails with a usage limit or a [host failure](./attempts.md#settle) before any
-session starts also leaves the kept session in place, and the next claim wakes it again. A woken
-session that is lost later leaves no kept session, so the next build spawns a fresh one.
+A rework build that fails with a [host failure](./attempts.md#settle) before any session starts, or
+with `usage-limit` from a worker that reports a reset time
+([the usage limit](#capacity-and-the-usage-limit)), also leaves the kept session in place, and the
+next claim wakes it again. A woken session that is lost later leaves no kept session, so the next
+build spawns a fresh one.
 
 boxxy forgets a kept session when the item is done or closed, or after a fixed number of hours,
 whichever comes first. It never forgets one whose latest attempt is still live.
@@ -80,10 +82,13 @@ atc keeps a stopped session's record until boxxy forgets it, and on an imp targe
 destroys the session's imp. Cleanup is the last session step of each tick. It forgets each kept
 session that is due. On the first tick after an attempt settles, it forgets the attempt's session,
 whatever the outcome, unless the item keeps that session. A stray's session waits for its stop
-(below). Only the kept session lets a later attempt carry on in the same session, so no other
-settled session waits. Cleanup never forgets the session of a live attempt, a sleeping one included,
-because the attempt still runs in it. A forget that atc doesn't confirm changes nothing, and cleanup
-tries again next tick.
+(below). No other settled session waits, because only a kept session can carry a later attempt.
+Cleanup saves each session's transcript in the same pass, right before the forget
+([saving the transcript](#saving-the-transcript)). It never forgets the session of a live attempt, a
+sleeping one included, because the attempt still runs in it. When atc doesn't confirm a forget, the
+session stays, its transcript rows stay as stored, and cleanup tries the forget again next tick. It
+copies the transcript again only when an attempt of the session still has no row, such as when
+storing the rows failed.
 
 atc refuses to forget a live session, so a stray's session needs a confirmed stop first. A stray is
 an attempt that settled while its session may still run
@@ -94,6 +99,43 @@ stray's session before it has stopped.
 
 boxxy records each forget on the attempt row as `session-forgotten`, a move of the attempt machine,
 and sends no fact, because the fact catalog has no type for cleanup.
+
+### Saving the transcript
+
+Cleanup saves a session's transcript before it forgets the session, because the forget destroys an
+imp and with it the only copy. The save is best effort: a transcript that can't be read or written
+is lost, and the forget goes ahead in the same tick, because a transcript must never hold up
+cleanup. Cleanup streams the conversation from `atc_transcript_read` into the file a page at a time,
+and reads the session's record from `atc_session_get`, which names its branches, worktrees and pull
+requests. atc summarises each tool call, so the file holds the user and assistant messages and each
+tool's name and input, never a tool's output. atc reads the transcripts of Claude and
+Claude-compatible agents only. For any other agent, such as Codex, it answers `unsupported`, and
+cleanup records the transcript `missing` with atc's reason.
+
+- **Each atc session gets one file.** The server writes it gzipped, through the `TranscriptArchive`
+  port, to `transcripts/<atc session id>.jsonl.gz` in the store file's folder. It writes a temp file
+  and renames it into place, so a reader never sees half a file, and removes the temp file when the
+  write fails. It creates the folder and the files readable by the server's user alone. A later save
+  of the same session, after a rework, overwrites the file. The file's first line holds the atc
+  session, the session record and the exit text. Each later line is one row: the role, the text, the
+  tools and the row's time, `at`.
+- **Each attempt gets one store row.** A kept session can carry several attempts, and each gets its
+  own [transcript row](./store.md#attempt-transcripts), all pointing at the same file. A save stores
+  a row only for an attempt that has none.
+- **A failed save is `missing`.** When the read or the write fails, or the copy runs past its time
+  budget in [`timeouts.ts`](../../../modules/dispatch/src/timeouts.ts), cleanup stores each
+  attempt's row as `missing` with the reason, logs it, and forgets the session. It records `missing`
+  the same way when atc reads the session as absent or `unsupported`, and when a stray's session
+  never appeared. When storing the row fails too, cleanup logs the error, stores nothing, and still
+  forgets the session and goes on with the rest of the pass.
+- **Files stay until someone removes them.**
+
+The owner reads a transcript with `boxxy attempt transcript <attempt>`
+([the CLI](../interfaces/cli-and-hooks.md#commands)) or the `attempt_transcript` tool, and
+`attempt get` and `item show` give each attempt's `transcript` state. A read of a shared file
+returns only the attempt's own rows: each row timed from the attempt's start up to, but not
+including, its end, and each row with no time whose last timed row before it falls in that window.
+When the attempt never started, the window opens at its claim.
 
 ## Capacity and the usage limit
 
@@ -141,6 +183,7 @@ any field.
 | suspend             | `atc_session_get`, `atc_session_stop`                     |
 | resume              | `atc_session_get`, `atc_session_adopt`, `atc_session_get` |
 | stop                | `atc_session_stop`, which keeps the session's record      |
+| read a transcript   | `atc_transcript_read`, then `atc_session_get`             |
 | forget              | `atc_session_forget`                                      |
 | wake a kept session | the resume tools, then `atc_message_send`                 |
 

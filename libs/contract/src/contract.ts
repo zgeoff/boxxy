@@ -12,6 +12,7 @@ import {
 import { oc } from '@orpc/contract';
 import { z } from 'zod';
 import { attemptGetContract } from './attempts/attempt-get-contract.ts';
+import { attemptTranscriptContract } from './attempts/attempt-transcript-contract.ts';
 import { authContract } from './auth-contract.ts';
 import { capacityRefusalsSchema } from './capacity-refusals-schema.ts';
 import { attemptEvidenceOutput } from './evidence/attempt-evidence-output.ts';
@@ -442,6 +443,7 @@ export const contract = {
 
   attempt: {
     ...attemptGetContract,
+    ...attemptTranscriptContract,
 
     // No input: it answers with the latest attempt of the proven caller's session, which is how
     // every session learns its attempt ID, and `closeOut` names the close-out that attempt takes.

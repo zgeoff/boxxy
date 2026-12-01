@@ -10,5 +10,6 @@ export function buildMockCLIDeps(env: CLIDeps['env']): CLIDeps {
     runGit: () => Promise.resolve({ exitCode: 0, output: '' }),
     sleep: () => Promise.resolve(),
     now: () => 0,
+    writeStdout: () => Promise.resolve(),
   };
 }

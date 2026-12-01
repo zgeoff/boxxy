@@ -67,6 +67,7 @@ async function setupTest() {
 
   const buildDeps = (worker: WorkerKind = dispatch.worker): TickDeps => ({
     store: gatedStore,
+    archive: dispatch.archive,
     runner: dispatch.runner,
     workers: new Map([
       [brandSchemas.workerKindName.parse('atc.session'), { shape: 'session', worker }],
@@ -432,6 +433,44 @@ test('it sends the stop of a stray session again and records it once the session
 
   expect(report.strays).toBe(1);
   expect(after.sessionStoppedAt).toBe(ctx.dispatch.clock.now());
+});
+
+test('it logs each session whose transcript save failed, with the error', async () => {
+  const ctx = await setupTest();
+
+  await ctx.dispatch.seedItem({ phase: brandSchemas.phaseName.parse('build') });
+
+  const claim = await ctx.dispatch.claim();
+
+  invariant(claim !== null, 'the claim picks the seeded item');
+
+  await settleAttempt({
+    store: ctx.dispatch.store,
+    attempt: claim.attempt.id,
+    forced: 'stalled',
+    sessionStopped: true,
+    rules: ctx.dispatch.rules(),
+    actor: `boxxy:runner:${ctx.dispatch.runner}`,
+    now: ctx.dispatch.clock.now(),
+    newId: ctx.dispatch.newId,
+  });
+
+  const failed = await ctx.dispatch.readAttempt(claim.attempt.id);
+
+  ctx.dispatch.worker.failNext('readTranscript', { kind: 'unknown', reason: 'atc gave no answer' });
+
+  await runTick(ctx.buildDeps());
+
+  expect([ctx.logged, ctx.loggedFields]).toStrictEqual([
+    ['the save of the transcripts of done sessions failed; cleanup forgot them'],
+    [
+      {
+        sessions: [
+          { session: failed.atcSession, attempt: null, error: 'Error: atc gave no answer' },
+        ],
+      },
+    ],
+  ]);
 });
 
 test('it logs each session whose forget the worker refused', async () => {

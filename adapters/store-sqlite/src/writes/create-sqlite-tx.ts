@@ -41,6 +41,8 @@ export function createSQLiteTx(db: Kysely<StoreDatabase>): StoreTx {
     readCapacityRefusals: inTurn(reader.readCapacityRefusals),
     listSucceededAttemptsWithoutPullRequest: inTurn(reader.listSucceededAttemptsWithoutPullRequest),
     findAttemptBySession: inTurn(reader.findAttemptBySession),
+    listSessionAttempts: inTurn(reader.listSessionAttempts),
+    readAttemptTranscript: inTurn(reader.readAttemptTranscript),
     findAttemptByAgentSession: inTurn(reader.findAttemptByAgentSession),
     findSessionByCaller: inTurn(reader.findSessionByCaller),
     readPullRequestRow: inTurn(reader.readPullRequestRow),

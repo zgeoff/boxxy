@@ -10,6 +10,7 @@ export const timeouts: DispatchTimeouts = {
   keptSessionHours: 24,
   usageLimitBackoffHours: 24,
   strayHours: 24,
+  transcriptCopySeconds: 90,
   jobReadSeconds: 30,
   actRetryMinutes: 5,
   pausedNoticeHours: 2,

@@ -115,10 +115,12 @@ async function setupTest() {
       forgetSessions({
         store: dispatch.store,
         worker: dispatch.worker,
+        archive: dispatch.archive,
         rules: dispatch.rules(),
         actor: `boxxy:runner:${dispatch.runner}`,
         now: dispatch.clock.now(),
         newId: dispatch.newId,
+        createCopySignal: () => new AbortController().signal,
       }),
     readItem: async (item: ItemId) => {
       const view = await dispatch.store.read((tx) =>

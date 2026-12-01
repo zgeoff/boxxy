@@ -8,6 +8,11 @@ import type { Limit, LimitFill, SeatRelease, SeatTake, Snapshot } from '../plann
 import type { CostToLand, StageTime } from '../reports/types.ts';
 import type { ItemRules, LoadedRules } from '../rules/types.ts';
 import type {
+  AttemptTranscriptRow,
+  TranscriptStoreReader,
+  TranscriptWorker,
+} from '../transcripts/types.ts';
+import type {
   ActorRef,
   AgentSessionId,
   AtcSessionId,
@@ -76,7 +81,7 @@ export interface ClaimStore {
 }
 
 // The item reads derive each item's position and state at `now`, from its rows and the rules given.
-export interface StoreReader extends OutboxReader {
+export interface StoreReader extends OutboxReader, TranscriptStoreReader {
   readSnapshot: (now: Instant, rules: ItemRules) => Promise<Snapshot>;
 
   // The ID of the item that has the short reference, or null when none has it.
@@ -195,6 +200,9 @@ export interface ItemDetailRows {
 
   // the item's `boxxy.item.edited` facts from the outbox, oldest first
   readonly revisions: readonly ItemRevision[];
+
+  // the transcript row of each attempt that has one, in the order of the attempts
+  readonly transcripts: readonly AttemptTranscriptRow[];
 }
 
 // The bookkeeping writes run outside `StoreChange`: they write no fact and move no store version.
@@ -274,6 +282,7 @@ export interface Tables {
   item_shipped: ItemShipped;
   wait_notices: WaitNoticeMark;
   capacity_refusals: CapacityRefusalRow;
+  attempt_transcripts: AttemptTranscriptRow;
 }
 
 export type TableName = keyof Tables;
@@ -307,7 +316,7 @@ export type RowWrite =
   | { readonly op: 'remove-attempt'; readonly attempt: AttemptId };
 
 // The worker port: one adapter per kind of worker host, such as atc.
-export interface WorkerKind {
+export interface WorkerKind extends TranscriptWorker {
   start: (request: SpawnRequest) => Promise<StartOutcome>;
   reconcile: (attempt: AttemptRow) => Promise<SessionReading>;
 

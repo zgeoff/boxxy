@@ -95,6 +95,7 @@ test('it reads a session with only the fields boxxy reads', async () => {
       host: { name: 'imp-s1-fake', id: 'imp-id-s1-fake', issuer: 'https://broker.test' },
     },
     lastActivityAt: expect.any(Number),
+    sessionRecord: null,
   });
 });
 

@@ -1,9 +1,10 @@
 import type { ItemGetInclude } from '@boxxy/contract';
-import type { AttemptRow, ItemDetailRows, NoteRow } from '@boxxy/model';
+import type { AttemptRow, AttemptTranscriptRow, ItemDetailRows, NoteRow } from '@boxxy/model';
 import { toAttemptSummary } from '@boxxy/model';
 import { buildAttemptRecord } from './build-attempt-record.ts';
 import { buildItemRecord } from './build-item-record.ts';
 import { buildItemRow } from './build-item-row.ts';
+import { buildTranscriptSummary } from './build-transcript-summary.ts';
 import { formatInstant } from './format-instant.ts';
 import { formatRefusal } from './format-refusal.ts';
 
@@ -22,7 +23,7 @@ export function buildItemDetail(detail: ItemDetailRows, include: readonly ItemGe
   const attempts = detail.attempts
     .slice(-attemptCount)
     .toReversed()
-    .map((attempt) => buildAttemptView(attempt, withSession));
+    .map((attempt) => buildAttemptView(attempt, detail.transcripts, withSession));
 
   const omitted = {
     acceptance: item.acceptance.length,
@@ -90,7 +91,15 @@ export function buildItemDetail(detail: ItemDetailRows, include: readonly ItemGe
         }
       : {}),
     ...(wants('record')
-      ? { record: { ...buildItemRecord(item), attempts: detail.attempts.map(buildAttemptRecord) } }
+      ? {
+          record: {
+            ...buildItemRecord(item),
+            attempts: detail.attempts.map((attempt) => ({
+              ...buildAttemptRecord(attempt),
+              transcript: buildTranscriptView(attempt, detail.transcripts),
+            })),
+          },
+        }
       : {}),
     more: {
       ...(wants('acceptance') ? {} : { acceptance: omitted.acceptance }),
@@ -103,7 +112,11 @@ export function buildItemDetail(detail: ItemDetailRows, include: readonly ItemGe
   };
 }
 
-function buildAttemptView(attempt: AttemptRow, withSession: boolean) {
+function buildAttemptView(
+  attempt: AttemptRow,
+  transcripts: readonly AttemptTranscriptRow[],
+  withSession: boolean,
+) {
   return {
     id: attempt.id,
     phase: attempt.phase,
@@ -116,6 +129,7 @@ function buildAttemptView(attempt: AttemptRow, withSession: boolean) {
     claimedAt: formatInstant(attempt.claimedAt),
     startedAt: attempt.startedAt === null ? null : formatInstant(attempt.startedAt),
     endedAt: attempt.endedAt === null ? null : formatInstant(attempt.endedAt),
+    transcript: buildTranscriptView(attempt, transcripts),
     ...(withSession
       ? {
           atcSession: attempt.atcSession,
@@ -125,6 +139,17 @@ function buildAttemptView(attempt: AttemptRow, withSession: boolean) {
         }
       : {}),
   };
+}
+
+// the attempt's transcript row without its file name, with its save time as an ISO string
+function buildTranscriptView(attempt: AttemptRow, transcripts: readonly AttemptTranscriptRow[]) {
+  const summary = buildTranscriptSummary(
+    transcripts.find((row) => row.attempt === attempt.id) ?? null,
+  );
+
+  return summary === null
+    ? null
+    : { ...summary, savedAt: summary.savedAt === null ? null : formatInstant(summary.savedAt) };
 }
 
 // The most characters of a note that the short view keeps.

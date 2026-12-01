@@ -16,6 +16,10 @@ export interface TestCLI {
 
   // the milliseconds the CLI asked to sleep, in order; the sleeps return at once
   readonly slept: readonly number[];
+
+  // each text the CLI printed before its command answered, in order; a run's result holds them
+  // too, ahead of its own stdout
+  readonly printed: readonly string[];
   readonly run: (argv: readonly string[], input?: RunInput) => Promise<CLIResult>;
 }
 
@@ -24,12 +28,16 @@ export async function createTestCLI(options: TestServerOptions = {}): Promise<Te
   const server = await createTestServer(options);
 
   const slept: number[] = [];
+  const printed: string[] = [];
   const send = makeBrokerSend(server);
 
   return {
     server,
     slept,
-    run: (argv, input = {}) => {
+    printed,
+    run: async (argv, input = {}) => {
+      const start = printed.length;
+
       const deps: CLIDeps = {
         env: { BOXXY_URL: 'http://boxxy.test', ...input.env },
         send,
@@ -42,9 +50,16 @@ export async function createTestCLI(options: TestServerOptions = {}): Promise<Te
           return Promise.resolve();
         },
         now: () => Date.parse('2026-11-01T09:00:00Z'),
+        writeStdout: (text) => {
+          printed.push(text);
+
+          return Promise.resolve();
+        },
       };
 
-      return runCLI(deps, argv);
+      const result = await runCLI(deps, argv);
+
+      return { ...result, stdout: printed.slice(start).join('') + result.stdout };
     },
   };
 }

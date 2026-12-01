@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { brandSchemas } from '@boxxy/model';
 import type { DerivedState } from '@boxxy/model';
+import { buildMockAttemptTranscriptRow } from '@boxxy/model/test-utils/build-mock-attempt-transcript-row';
 import { buildMockEvidenceRow } from '@boxxy/model/test-utils/build-mock-evidence-row';
 import { buildMockItemDetailRows } from '@boxxy/model/test-utils/build-mock-item-detail-rows';
 import { buildMockNoteRow } from '@boxxy/model/test-utils/build-mock-note-row';
@@ -63,6 +64,31 @@ test('#buildItemDetail gives each attempt its times as ISO strings', () => {
 
   expect(detail.attempts.map((row) => [row.claimedAt, row.startedAt, row.endedAt])).toStrictEqual([
     ['1970-01-01T00:00:01.000Z', '1970-01-01T00:00:02.000Z', '1970-01-01T00:00:03.000Z'],
+  ]);
+});
+
+test('#buildItemDetail gives each attempt its transcript with the save time as an ISO string', () => {
+  const saved = buildMockV1AttemptRow({ number: 1 });
+  const pending = buildMockV1AttemptRow({ number: 2 });
+
+  const transcript = buildMockAttemptTranscriptRow({
+    attempt: saved.id,
+    bytes: 2048,
+    rows: 10,
+    savedAt: brandSchemas.instant.parse(4000),
+  });
+
+  const rows = buildMockItemDetailRows({ attempts: [saved, pending], transcripts: [transcript] });
+  const detail = buildItemDetail(rows, []);
+
+  expect(detail.attempts.map((row) => row.transcript)).toStrictEqual([
+    null,
+    {
+      state: 'saved',
+      bytes: 2048,
+      rows: 10,
+      savedAt: '1970-01-01T00:00:04.000Z',
+    },
   ]);
 });
 

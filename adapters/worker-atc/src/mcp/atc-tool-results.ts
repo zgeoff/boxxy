@@ -1,3 +1,4 @@
+import { transcriptRowSchema } from '@boxxy/model';
 import { z } from 'zod';
 
 // atc ids and names are short; the cap keeps a hostile answer from putting a large text in a row.
@@ -34,10 +35,20 @@ const readSessionSchema = sessionSchema.extend({
   lastMsg: z.string().optional(),
 });
 
+// atc's largest transcript page
+export const transcriptPageMaxRows = 200;
+
 // The structured result of each atc tool the adapter calls, by tool name.
 export const atcToolResults = {
   atc_sessions_list: z.object({ sessions: z.array(sessionSchema).max(10_000) }),
-  atc_session_get: z.object({ session: readSessionSchema, lastActivityAt: time }),
+
+  // the record is read only by the record read, which parses it, so a record atc changes never
+  // fails a reading
+  atc_session_get: z.object({
+    session: readSessionSchema,
+    lastActivityAt: time,
+    sessionRecord: z.unknown().optional(),
+  }),
   atc_session_spawn: sessionSchema,
   atc_session_stop: z.object({ stopped: z.boolean() }),
   atc_session_adopt: z.object({ adopted: z.boolean() }),
@@ -48,4 +59,11 @@ export const atcToolResults = {
     z.object({ forgotten: z.literal(true) }),
   ]),
   atc_message_send: z.object({ message: text, status: z.string().max(64) }),
+
+  // `more` is true when the page stopped at its limit or its size cap, even at the end of the log
+  atc_transcript_read: z.object({
+    rows: z.array(transcriptRowSchema).max(transcriptPageMaxRows),
+    cursor: z.string().max(4096),
+    more: z.boolean(),
+  }),
 } as const;

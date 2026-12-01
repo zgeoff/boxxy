@@ -206,6 +206,15 @@ export interface StoreDatabase {
     at: number;
     refusal: string | null;
   };
+  attempt_transcripts: {
+    attempt: string;
+    state: string;
+    path: string | null;
+    bytes: number | null;
+    rows: number | null;
+    saved_at: number | null;
+    error: string | null;
+  };
   notice_session: {
     id: number;
     gateway_id: string;

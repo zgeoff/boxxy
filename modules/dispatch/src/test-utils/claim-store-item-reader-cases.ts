@@ -480,6 +480,7 @@ export const claimStoreItemReaderCases: readonly ClaimStoreCase[] = [
           shipped: [],
           notes: [note],
           revisions: [],
+          transcripts: [],
         },
       };
     },

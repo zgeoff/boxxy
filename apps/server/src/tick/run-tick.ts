@@ -28,6 +28,7 @@ import type {
   RunnerFault,
   RunnerId,
   SessionReading,
+  TranscriptArchive,
   WorkerKind,
   WorkerKindName,
   WorkerRegistry,
@@ -41,6 +42,9 @@ import type { NoticeStatus, ServerLog } from '../types.ts';
 
 export interface TickDeps {
   readonly store: ClaimStore;
+
+  // where cleanup saves each session's transcript before it forgets the session
+  readonly archive: TranscriptArchive;
   readonly runner: RunnerId;
 
   // each worker the server built, by the name a phase kind gives
@@ -309,11 +313,22 @@ async function runForget(deps: TickDeps): Promise<number> {
       ...deps,
       worker: getSessionWorker(deps.workers),
       actor: runnerActor(deps),
+      createCopySignal: (budgetMs) => AbortSignal.timeout(budgetMs),
     });
 
     if (report.failed.length > 0) {
       deps.log.warn('the worker did not confirm the forget of done sessions', {
         sessions: report.failed,
+      });
+    }
+
+    if (report.unsaved.length > 0) {
+      deps.log.warn('the save of the transcripts of done sessions failed; cleanup forgot them', {
+        sessions: report.unsaved.map((unsaved) => ({
+          session: unsaved.session,
+          attempt: unsaved.session === null ? unsaved.attempt : null,
+          error: formatErrorChain(unsaved.error),
+        })),
       });
     }
 

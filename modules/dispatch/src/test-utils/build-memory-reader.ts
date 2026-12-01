@@ -91,6 +91,9 @@ export function buildMemoryReader(getLiveTables: () => MemoryTables): StoreReade
           .filter((fact) => fact.entity === `boxxy:item:${id}` && fact.type === 'boxxy.item.edited')
           .toSorted((first, second) => first.seq - second.seq)
           .map((fact) => buildItemRevision(fact)),
+        transcripts: attempts.flatMap((attempt) =>
+          tables.attempt_transcripts.filter((row) => row.attempt === attempt.id),
+        ),
       };
 
       return Promise.resolve(detail);
@@ -184,6 +187,14 @@ export function buildMemoryReader(getLiveTables: () => MemoryTables): StoreReade
       Promise.resolve(
         sortAttempts(getTables().attempts).findLast((attempt) => attempt.atcSession === session) ??
           null,
+      ),
+    listSessionAttempts: (session) =>
+      Promise.resolve(
+        sortAttempts(getTables().attempts.filter((attempt) => attempt.atcSession === session)),
+      ),
+    readAttemptTranscript: (attempt) =>
+      Promise.resolve(
+        getTables().attempt_transcripts.find((row) => row.attempt === attempt) ?? null,
       ),
     findAttemptByAgentSession: (session) => {
       const tables = getTables();
