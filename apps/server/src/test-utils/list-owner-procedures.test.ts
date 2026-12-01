@@ -1,20 +1,20 @@
 import { expect, test } from 'bun:test';
 import {
+  listOwnerOnlyTools,
   listOwnerProcedures,
   listOwnerTools,
   listSessionProcedures,
   listSessionTools,
 } from './list-owner-procedures.ts';
 
-test('#listOwnerProcedures lists the 34 owner procedures', () => {
+test('#listOwnerProcedures lists the 33 procedures of the owner alone', () => {
   const rows = listOwnerProcedures();
 
   expect([rows.length, rows]).toStrictEqual([
-    34,
+    33,
     expect.arrayContaining([
       ['item.close'],
       ['attempt.get'],
-      ['attempt.transcript'],
       ['item.release'],
       ['runner.pause'],
       ['notices.register'],
@@ -38,6 +38,15 @@ test('#listOwnerTools lists the 26 owner tools in snake case', () => {
       ['notices_show'],
       ['report_stage_times'],
     ]),
+  ]);
+});
+
+test('#listOwnerOnlyTools lists the 25 owner tools that no session calls', () => {
+  const rows = listOwnerOnlyTools();
+
+  expect([rows.length, rows]).toStrictEqual([
+    25,
+    expect.not.arrayContaining([['attempt_transcript']]),
   ]);
 });
 
