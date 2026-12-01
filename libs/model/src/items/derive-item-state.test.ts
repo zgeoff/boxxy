@@ -189,20 +189,21 @@ test('it derives waiting on no pull request linked at an end with none', () => {
   expect(state).toStrictEqual({ state: 'waiting', reason: 'no pull request linked' });
 });
 
-test('it ignores a merged pull request of a failed build attempt', () => {
+test('it derives done from a merged pull request that a failed build linked and a later build pushed to', () => {
   const ctx = setupTest();
   const item = buildMockV1ItemView();
-  const attempt = buildMockV1AttemptRow({ item: item.id, state: 'failed' });
+  const failed = buildMockV1AttemptRow({ item: item.id, number: 1, state: 'failed' });
+  const succeeded = buildMockV1AttemptRow({ item: item.id, number: 2, state: 'succeeded' });
 
   const state = deriveItemState({
     ...ctx.base,
     item,
     position: ctx.endPosition,
-    attempts: [attempt],
-    pullRequests: [buildMockV1PullRequestRow({ attempt: attempt.id, state: 'merged' })],
+    attempts: [failed, succeeded],
+    pullRequests: [buildMockV1PullRequestRow({ attempt: failed.id, state: 'merged' })],
   });
 
-  expect(state).toStrictEqual({ state: 'waiting', reason: 'no pull request linked' });
+  expect(state).toStrictEqual({ state: 'done' });
 });
 
 test('it ignores a merged pull request of a succeeded attempt of another phase', () => {

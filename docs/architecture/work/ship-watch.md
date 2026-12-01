@@ -22,7 +22,8 @@ The rules file's `repos` section gives each repo one ship rule. A repo with no e
 | `{ release: { prerelease? }, then: { repo, tag } }` | a release contains it, and `then.tag` in the deploy repo contains a bump of that release |
 
 The merge commit is the one of the latest merged pull request, by merge time, among the pull
-requests linked to the item's succeeded builds. An item with no merged pull request has none.
+requests linked to the item's build attempts, failed ones included. An item with no merged pull
+request has none.
 
 ## The shipped wait
 

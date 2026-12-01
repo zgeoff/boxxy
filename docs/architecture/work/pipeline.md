@@ -423,7 +423,7 @@ requests and relations. The first row that matches wins:
 | `held`     | the owner filed it held, and hasn't released it                                                                            |
 | `running`  | it has a live attempt, sleeping or closing ones included                                                                   |
 | `waiting`  | its position is a hold, with the hold's reason                                                                             |
-| `done`     | its position is an end, and a pull request linked to a succeeded build has merged                                          |
+| `done`     | its position is an end, and a pull request linked to a build attempt has merged                                            |
 | `waiting`  | its position is an end and nothing merged: `pull request open`, `no pull request linked` or `pull request closed unmerged` |
 | `idea`     | its phase needs an acceptance list and it has none                                                                         |
 | `waiting`  | its step has a [wait](./ship-watch.md#the-shipped-wait) that says waiting, with the reason `wait:<kind>`                   |
@@ -439,5 +439,8 @@ outcome is different, and makes the item `waiting`.
 At an end, the state reads whether the pull request merged, never a merge phase's outcome, so a
 merge by hand and a merge by boxxy both make the item `done`. A
 [pull request link](../interfaces/github.md#linking-a-pull-request) comes from the agent's hook or
-the server's watch. An item on hold stays `waiting` even when its pull request merges. When the pull
-request closed unmerged, the owner runs `boxxy item retry <item> --phase build` or closes the item.
+the server's watch. The state counts the pull requests of every build attempt, a failed one
+included: a link stays with the build that made it first, and a retry pushes to the same pull
+request, so a failed build's row can hold the pull request that merged. An item on hold stays
+`waiting` even when its pull request merges. When the pull request closed unmerged, the owner runs
+`boxxy item retry <item> --phase build` or closes the item.
