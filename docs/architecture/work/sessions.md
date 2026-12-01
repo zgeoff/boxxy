@@ -87,8 +87,8 @@ Cleanup saves each session's transcript in the same pass, right before the forge
 ([saving the transcript](#saving-the-transcript)). It never forgets the session of a live attempt, a
 sleeping one included, because the attempt still runs in it. When atc doesn't confirm a forget, the
 session stays, its transcript rows stay as stored, and cleanup tries the forget again next tick. It
-copies the transcript again only when an attempt of the session still has no row, such as when the
-store of the rows failed.
+copies the transcript again only when an attempt of the session still has no row, such as when
+storing the rows failed.
 
 atc refuses to forget a live session, so a stray's session needs a confirmed stop first. A stray is
 an attempt that settled while its session may still run
@@ -105,10 +105,10 @@ and sends no fact, because the fact catalog has no type for cleanup.
 Cleanup saves a session's transcript before it forgets the session, because the forget destroys an
 imp and with it the only copy. The save is best effort: a transcript that can't be read or written
 is lost, and the forget goes ahead in the same tick, because a transcript must never hold up
-cleanup. It streams the conversation from `atc_transcript_read` into the file a page at a time, and
-reads the session's record from `atc_session_get`, which names its branches, worktrees and pull
-requests. atc summarises each tool call, so the archive holds the user and assistant messages and
-each tool's name and input, never a tool's output. atc reads the transcripts of Claude and
+cleanup. Cleanup streams the conversation from `atc_transcript_read` into the file a page at a time,
+and reads the session's record from `atc_session_get`, which names its branches, worktrees and pull
+requests. atc summarises each tool call, so the file holds the user and assistant messages and each
+tool's name and input, never a tool's output. atc reads the transcripts of Claude and
 Claude-compatible agents only. For any other agent, such as Codex, it answers `unsupported`, and
 cleanup records the transcript `missing` with atc's reason.
 
@@ -128,14 +128,14 @@ cleanup records the transcript `missing` with atc's reason.
   the same way when atc reads the session as absent or `unsupported`, and when a stray's session
   never appeared. When storing the row fails too, cleanup logs the error, stores nothing, and still
   forgets the session and goes on with the rest of the pass.
-- **Files stay until someone removes them.** Nothing expires a transcript.
+- **Files stay until someone removes them.**
 
 The owner reads a transcript with `boxxy attempt transcript <attempt>`
 ([the CLI](../interfaces/cli-and-hooks.md#commands)) or the `attempt_transcript` tool, and
-`attempt get` and `item show` give each attempt's `transcript` state. The read picks the attempt's
-own part of a shared file: the rows whose time falls from the attempt's start, or its claim when it
-never started, up to but not including its end, and each row with no time whose last timed row
-before it falls in that window.
+`attempt get` and `item show` give each attempt's `transcript` state. A read of a shared file
+returns only the attempt's own rows: each row timed from the attempt's start up to, but not
+including, its end, and each row with no time whose last timed row before it falls in that window.
+When the attempt never started, the window opens at its claim.
 
 ## Capacity and the usage limit
 

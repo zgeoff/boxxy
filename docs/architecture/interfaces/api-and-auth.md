@@ -83,8 +83,9 @@ needs it:
   unknown ID. `item.get` has its own [short view](#the-short-views-of-item-reads).
   `attempt.transcript`, with the same scope, pages through an attempt's saved
   [transcript](../work/sessions.md#saving-the-transcript) with `limit` and `cursor`, where `cursor`
-  is the last page's `next`. It answers `saved` with the header and the attempt's own rows, which
-  the rows and the cursor count, or `missing` or `not-saved`.
+  is the last page's `next`. It answers `saved` with the header and the attempt's own rows, and
+  `limit` and `cursor` count only those rows. Until cleanup saves the transcript it answers
+  `not-saved`, and when the save failed it answers `missing`.
 - **The owner's sign-off** has two procedures, both owner-only ([below](#the-owners-sign-off)).
 - **A session** gets five tools on its own endpoint, `/mcp/session`, so its tool list holds nothing
   that changes another item. `attempt.current` gives the session its attempt ID, phase, close-out
