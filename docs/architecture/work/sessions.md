@@ -188,7 +188,9 @@ carries the cause `capacity`, `host-unavailable` or `other`.
   while impd restarts. The host may come back.
 - **`other`:** any other atc error code, a malformed result, or a JSON-RPC error that refuses the
   request before it runs (parse error, invalid request, method not found or invalid params), which
-  the client codes as `protocol_error`.
+  the client codes as `protocol_error`. The worker's own checks before a call refuse with `other`
+  too, with a code of their own, such as `agent_not_scoped` ([settle](./attempts.md#settle) lists
+  them).
 - **`unknown`:** a timeout, a dropped connection, an HTTP 5xx, any other JSON-RPC error,
   `outcome_unknown` or `idempotency_key_unknown`, because atc may have run the call.
 

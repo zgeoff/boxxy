@@ -360,21 +360,29 @@ close-out with the outcome `blocked` or `abandoned` fails with the outcome name
 ([the phase kinds](../../design/boxxy/close-outs.md#the-v1-phase-kinds)). The runner sets every
 other failure:
 
-| Failure         | Cause                                                                                                                                                     | Counts against `maxAttempts` |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
-| `spawn-refused` | atc refused the spawn for a cause other than capacity, or the pool's host has refused as unreachable for longer than `giveUpMinutes`                      | yes                          |
-| `spawn-lost`    | no session appeared in time after the claim                                                                                                               | yes                          |
-| `session-lost`  | the session is absent                                                                                                                                     | yes                          |
-| `resume-lost`   | the session didn't run within `recovery.resume.giveUpMinutes` of its drop, or of its wake when it never dropped                                           | yes                          |
-| `timed-out`     | an agent-mode attempt passed `timeoutMinutes`, or a job's read kept failing past it ([job attempts](../../design/boxxy/review-and-merge.md#job-attempts)) | yes                          |
-| `stalled`       | an agent-mode session showed no activity for `afterSilentMinutes`                                                                                         | yes                          |
-| `skill-missing` | a skill the recipe lists was missing after the fetch                                                                                                      | yes                          |
-| `item-closed`   | the owner closed the item                                                                                                                                 | yes, on a closed item        |
-| `usage-limit`   | the reading carried a reset time for the account's usage limit                                                                                            | no                           |
+| Failure            | Cause                                                                                                                                                     | Counts against `maxAttempts` |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| `spawn-refused`    | atc or the worker refused the spawn for a cause other than capacity or an unreachable host                                                                | yes                          |
+| `host-unavailable` | the pool's host has refused as unreachable for longer than `giveUpMinutes`                                                                                | no, up to the cap            |
+| `spawn-lost`       | no session appeared in time after the claim                                                                                                               | no, up to the cap            |
+| `session-lost`     | the session is absent                                                                                                                                     | no, up to the cap            |
+| `resume-lost`      | the session didn't run within `recovery.resume.giveUpMinutes` of its drop, or of its wake when it never dropped                                           | no, up to the cap            |
+| `timed-out`        | an agent-mode attempt passed `timeoutMinutes`, or a job's read kept failing past it ([job attempts](../../design/boxxy/review-and-merge.md#job-attempts)) | yes                          |
+| `stalled`          | an agent-mode session showed no activity for `afterSilentMinutes`                                                                                         | yes                          |
+| `skill-missing`    | a skill the recipe lists was missing after the fetch                                                                                                      | yes                          |
+| `item-closed`      | the owner closed the item                                                                                                                                 | yes, on a closed item        |
+| `usage-limit`      | the reading carried a reset time for the account's usage limit                                                                                            | no                           |
 
-An attempt that fails as `spawn-refused` stores atc's refusal in its `refusal` column, with the
-error code, the cause under that code and the message, so `item_get` and `attempt_get` show who
-refused the spawn and why.
+The last four rows are host failures: the host or atc lost the attempt, so it uses up none of the
+item's attempts. Five host failures in a row at one phase hold the item with `host failures used up`
+([where an item stands](./pipeline.md#how-boxxy-decides-where-an-item-stands) owns the count).
+
+An attempt that fails as `spawn-refused` or `host-unavailable` stores the refusal in its `refusal`
+column, with the error code, the cause under that code and the message, so `item_get` and
+`attempt_get` show who refused the spawn and why. A refusal from atc keeps atc's code. The worker's
+own checks before a spawn or a wake refuse with a code of their own and no cause:
+`agent_not_scoped`, `folder_not_trusted` or `git_credential_not_configured`. A resume of a session
+that atc no longer has refuses with `no_such_session`.
 
 Each `ended` reading of a live attempt stores atc's short text for the exit, such as `killed` or
 `imp is <state>`, in the attempt's `exitDetail` column, and the latest reading wins. The settle
@@ -425,6 +433,6 @@ resets the pool's count, as does a refusal for any other cause, which shows that
 and a spawn that a later reading confirms. A reconcile respawn goes into no pool that a refusal held
 back earlier in the tick. The count and its start time live in the runner's memory, so a restart
 starts over. When a pool's host has refused for longer than `giveUpMinutes` in a row, the next
-refusal fails the attempt as `spawn-refused`, with atc's refusal on its row. The loader refuses a
-block that sets a first wait above the longest wait. The key names and defaults are in the example
-rules file.
+refusal fails the attempt as `host-unavailable`, with atc's refusal on its row, and the failure uses
+up none of the item's attempts. The loader refuses a block that sets a first wait above the longest
+wait. The key names and defaults are in the example rules file.

@@ -125,8 +125,8 @@ stream `facts.boxxy.runner`. These rules hold for both streams:
     host, until the host has refused for longer than its give-up time. The change that writes the
     fact deletes the attempt, so pepys holds the only full record of the attempt. The store keeps
     only its row in `capacity_refusals`.
-  - A spawn refused by a host past its give-up time, or for any other cause, settles as
-    `spawn-refused`, and the store keeps the attempt.
+  - A spawn refused by a host past its give-up time settles as `host-unavailable`, and one refused
+    for any other cause as `spawn-refused`. The store keeps the attempt in both cases.
 - **`boxxy.attempt.skipped` records a [skipped attempt](../work/attempts.md#skipped-attempts)**: the
   attempt, item, phase, round and reason. The fold passes it over, so a skipped attempt has no
   `boxxy_attempt` row and counts in no stage time.

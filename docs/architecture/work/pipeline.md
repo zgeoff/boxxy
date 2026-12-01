@@ -113,16 +113,21 @@ the item's position: a phase, an end or a hold.
   `boxxy item retry --phase`, and each retry that lifts a `rounds used up` hold. A review of
   reworked code has the build's round, and the reports count any attempt above round 1 as rework.
 - **The engine adds three outcomes.** `lost` is the outcome of an attempt that failed without an
-  outcome of its phase, such as one with no valid close-out. `lost` acts as `again`. One exception:
-  the engine skips a `usage-limit` failure, because that work never ran. A spawn refused for
-  capacity leaves no attempt for the engine to read. `unsettleable` marks a close-out the phase code
-  could not settle; it has no edge, so the item holds. `skipped` marks a step a
+  outcome of its phase, such as one with no valid close-out. `lost` acts as `again`, with two
+  exceptions. The engine skips a `usage-limit` failure, because that work never ran. A host failure
+  is an attempt that the host or atc lost: `spawn-lost`, `session-lost`, `resume-lost` or
+  `host-unavailable`. It moves the item nowhere and counts toward no `maxAttempts` and no edge
+  `max`, so an outage never uses up an item's attempts. Five host failures in a row at one phase
+  hold the item with `host failures used up`, so a session that keeps losing its host stops. Any
+  other settled attempt of the item, a retry or a sign-off starts the count again. A spawn refused
+  for capacity leaves no attempt for the engine to read. `unsettleable` marks a close-out the phase
+  code could not settle; it has no edge, so the item holds. `skipped` marks a step a
   [gate](#step-gates-and-skips) skipped, and takes the step's `skip` edge.
-- **The engine adds three holds:** `attempts used up`, `rounds used up` and `outcome not in rules`.
-  When a newer phase kind drops an outcome, an item whose stored outcome lost its edge holds with
-  `outcome not in rules`. It never falls through to `next`, so no item skips a phase unchecked. The
-  loader refuses a rules-file hold with one of these reasons, so a report can tell an engine hold
-  from a rules hold.
+- **The engine adds four holds:** `attempts used up`, `rounds used up`, `host failures used up` and
+  `outcome not in rules`. When a newer phase kind drops an outcome, an item whose stored outcome
+  lost its edge holds with `outcome not in rules`. It never falls through to `next`, so no item
+  skips a phase unchecked. The loader refuses a rules-file hold with one of these reasons, so a
+  report can tell an engine hold from a rules hold.
 - **A sign-off lever moves an item from the sign-off hold to the merge step,** and at any other
   position moves nothing ([owner sign-off at merge](#owner-sign-off-at-merge)). It keeps the item's
   round and the count of each `{ to }` edge.
