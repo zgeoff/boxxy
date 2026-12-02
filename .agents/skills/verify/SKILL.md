@@ -5,7 +5,7 @@ description:
   against a local boxxy, and records the verdict. Load it before you check a change in the running
   app, run the journey of a feature, or put the verdicts in a PR.'
 metadata:
-  wringer-template: 'sha256:c276ebe8d896'
+  wringer-template: 'sha256:412d4d5d3314'
   wringer-command: bun verify
 ---
 
@@ -66,8 +66,8 @@ Read a feature's file before you run its journey.
 ## Check a change
 
 1. Run `bun verify report`. In `data.report.features`, a feature shows `changed: true` when a file
-   that matches its `paths` in the [registry](#edit-the-skill-and-the-registry) differs from the
-   default branch, committed or not.
+   that its `entries` import, or that matches its `extra` or `paths`, in the
+   [registry](#edit-the-skill-and-the-registry) differs from the default branch, committed or not.
 2. Pick the target your task names. When it names none, take the first launch target in the
    [Targets](#targets) table. Run the commands in its row. `up` or `attach` starts a run, which
    lasts until `down` or `detach`. Expect from `up` or `attach`: `ok: true`, and the app's endpoints
@@ -88,8 +88,9 @@ Read a feature's file before you run its journey.
      `done` for this feature. List it in your reply with the end state you expected and the `data`
      you got.
 6. Record the verdict:
-   - Finish each edit to a file that matches the feature's `paths` first. An edit after `done` makes
-     the verdict `stale`. A commit alone leaves the verdict as it was.
+   - Finish each edit to a file the feature owns first, so the verdict covers your final code. An
+     edit after `done` makes the verdict `stale`. The gate still passes a stale verdict, and the
+     report marks it verified at an earlier state. A commit alone leaves the verdict as it was.
    - Once the end state matches in step 5, run `bun verify done`. Expect: `ok: true`. `done` records
      a verdict for the feature that `use --feature` set.
    - `done` checks only that a journey command succeeded after `doctor`, and never reads the end
@@ -97,8 +98,9 @@ Read a feature's file before you run its journey.
 7. Repeat steps 4 to 6 for each feature with `changed: true`, and for each feature your task names,
    in the order of the table in [References](#references). When the [Targets](#targets) section says
    to run a feature's journey last, run it after every other journey.
-8. Run `bun verify report --human` to read the report. Expect: `verified` on each changed feature
-   you did not skip in step 5. Repeat steps 4 to 6 for each `stale` feature.
+8. Run `bun verify report --human` to read the report. Expect: each changed feature you did not skip
+   in step 5 shows as verified, or as verified at an earlier state. Repeat steps 4 to 6 for each
+   feature with no verdict.
 9. Push the branch, and open a PR for it when none is open. Without an open PR, `publish` fails and
    writes nothing.
 10. Check that `CLOUD_FILES_URL` and `CLOUD_FILES_TOKEN_REF` are set. When either is empty, stop and
@@ -122,7 +124,19 @@ Read a feature's file before you run its journey.
 ## Read the envelope
 
 Each command prints one JSON envelope as its last line, or text with `--human`. A streaming command,
-such as `doctor`, prints JSON event lines before the envelope. Read these fields:
+such as `doctor`, prints JSON event lines before the envelope.
+
+Add `--brief` to print one short line and no event lines. Use it when you only need to know whether
+the command passed. The line holds:
+
+- `<command> ok=<true|false>`;
+- `error.code` and `error.message` on failure, or `data` on success, each cut at 200 characters;
+- `truncatedPath`, when the data was too large;
+- `evidence=<count>`.
+
+`--brief` leaves out `error.hint`. Run the command again without `--brief` to read the hint.
+
+Read these fields:
 
 - `ok`, then `data` on success, or `error.code`, `error.message` and `error.hint` on failure;
 - `evidence`: the files the command kept, under `.wringer/`;
@@ -183,10 +197,11 @@ core globs in `core-paths.ts`, the rest in `feature-paths.ts`.
 
 <!-- /repo -->
 
-In the registry, map each file your change adds: add a glob that matches it to a feature's `paths`,
-to `.shared()` or to `.ignore()`. The gate fails on a changed file that no glob matches. Add a file
-that the running app never reads, such as a test, to `.ignore()`. `bun verify features` lists the
-globs.
+In the registry, map each file your change adds. A file that a feature's entry imports needs no
+edit. Add any other file to a feature's `extra`, to `.shared()` or to `.ignore()`. The gate fails on
+a changed file that no feature owns and no glob matches. Add a file that the running app never
+reads, such as a test, to `.ignore()`. `bun verify features` lists each feature's entries and how
+many files they reach, and `bun verify features --feature <name>` lists those files.
 
 When a change to a feature breaks its journey, fix the journey in the same PR. Before you edit this
 skill or a feature file, read [Edit the skill](references/edit-the-skill.md). After you change this
