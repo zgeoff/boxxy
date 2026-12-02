@@ -30,7 +30,7 @@ The mistakes that cost the most time:
 ## Key rules
 
 - [Check a change](#check-a-change): for each changed feature, run its journey, check the end state,
-  then `done`; then push and publish with the upload token read in a subshell.
+  then `done`; then push and publish with the upload token read in a subshell (step 10).
 - [Read the envelope](#read-the-envelope): branch on the exit code and `error.code`, never on the
   message, which can change in any release.
 - [Targets](#targets): check a change on a launch target, a target whose app `bun verify up` starts
@@ -44,6 +44,7 @@ The mistakes that cost the most time:
 - [Exit codes](references/exit-codes.md): when a command fails, what to do for its exit code and
   `error.code`.
 - [Edit the skill](references/edit-the-skill.md): before you edit this skill or a feature file.
+- [Publish the report](references/publish.md): step 10, the upload token and the `publish` command.
 
 Read a feature's file before you run its journey.
 
@@ -103,23 +104,9 @@ Read a feature's file before you run its journey.
    feature with no verdict.
 9. Push the branch, and open a PR for it when none is open. Without an open PR, `publish` fails and
    writes nothing.
-10. Check that `CLOUD_FILES_URL` and `CLOUD_FILES_TOKEN_REF` are set. When either is empty, stop and
-    report it as a blocker. `CLOUD_FILES_URL` is the file host that takes the local target's
-    evidence files. `CLOUD_FILES_TOKEN_REF` is the 1Password `op://` reference to the upload token.
-    Never run `op read` on its own: it prints the token.
-11. Publish the report, even when you skipped a feature. Read the token in a subshell, so it never
-    sits in your shell. Because `&&` joins them, a failed `op read` stops the command before
-    `publish` runs:
-
-    ```bash
-    (CLOUD_FILES_TOKEN="$(op read "$CLOUD_FILES_TOKEN_REF")" && export CLOUD_FILES_TOKEN && bun verify publish)
-    ```
-
-    To write to a PR other than the branch's own, add `--pr <number>`. When `op read` fails, stop
-    and report it as a blocker. Expect: `ok: true`, and `data.action` of `created`, `replaced` or
-    `unchanged`. It writes the report into the PR's description, the only report the gate reads.
-
-12. End the run: `bun verify down` after `up`, or `bun verify detach` after `attach`.
+10. Publish the report with the upload token, even when you skipped a feature. Follow
+    [Publish the report](references/publish.md). When it names a blocker, stop and report it.
+11. End the run: `bun verify down` after `up`, or `bun verify detach` after `attach`.
 
 ## Read the envelope
 
