@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.12](https://github.com/zgeoff/boxxy/compare/@boxxy/prompt-template@0.3.11...@boxxy/prompt-template@0.3.12) (2026-12-02)
+
+### Features
+
+- **dispatch:** gate a design step on the item's design mode
+  ([#389](https://github.com/zgeoff/boxxy/issues/389))
+  ([e42afab](https://github.com/zgeoff/boxxy/commit/e42afab9d78531ce8c0d56bc5a4ba265bb70cca9))
+
 ## [0.3.11](https://github.com/zgeoff/boxxy/compare/@boxxy/prompt-template@0.3.10...@boxxy/prompt-template@0.3.11) (2026-12-01)
 
 ### Features

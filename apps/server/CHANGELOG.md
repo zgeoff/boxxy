@@ -1,5 +1,34 @@
 # Changelog
 
+## [0.3.12](https://github.com/zgeoff/boxxy/compare/@boxxy/server@0.3.11...@boxxy/server@0.3.12) (2026-12-02)
+
+### Features
+
+- **dispatch:** gate a design step on the item's design mode
+  ([#389](https://github.com/zgeoff/boxxy/issues/389))
+  ([e42afab](https://github.com/zgeoff/boxxy/commit/e42afab9d78531ce8c0d56bc5a4ba265bb70cca9))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/auth-oauth bumped to 0.3.12
+    - @boxxy/caller-proof-imp bumped to 0.3.12
+    - @boxxy/closeout bumped to 0.3.12
+    - @boxxy/content-hash bumped to 0.3.12
+    - @boxxy/contract bumped to 0.3.12
+    - @boxxy/dispatch bumped to 0.3.12
+    - @boxxy/forge-github bumped to 0.3.12
+    - @boxxy/model bumped to 0.3.12
+    - @boxxy/notifier-atc bumped to 0.3.12
+    - @boxxy/pepys bumped to 0.3.12
+    - @boxxy/planning bumped to 0.3.12
+    - @boxxy/review-noslop bumped to 0.3.12
+    - @boxxy/rules bumped to 0.3.12
+    - @boxxy/store-sqlite bumped to 0.3.12
+    - @boxxy/verifier-wringer bumped to 0.3.12
+    - @boxxy/worker-atc bumped to 0.3.12
+
 ## [0.3.11](https://github.com/zgeoff/boxxy/compare/@boxxy/server@0.3.10...@boxxy/server@0.3.11) (2026-12-01)
 
 ### Features
