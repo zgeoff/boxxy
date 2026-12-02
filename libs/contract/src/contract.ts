@@ -112,7 +112,7 @@ const itemFileInput = z.object({
     .array(criterionDraftInput)
     .max(30)
     .default([])
-    .describe('One check per entry. Triage writes the list when it is empty.'),
+    .describe('One check per entry. When it is empty, triage or the design writes the list.'),
   kind: id.optional().describe('The item kind. Triage sets it when absent.'),
   designMode: designMode
     .optional()

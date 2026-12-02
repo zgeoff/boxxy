@@ -34,6 +34,7 @@ function setupTest() {
         kinds: new Set(),
         relationTypes: new Set(),
         criterionTags: new Set(),
+        pipelines: new Map(),
       },
       input: null,
     }),

@@ -82,6 +82,7 @@ test('it copies the grader from the attempt input into the close-out', () => {
       kinds: new Set(),
       relationTypes: new Set(),
       criterionTags: new Set(),
+      pipelines: new Map(),
     },
     input: { pullRequest: null, head: null, session: 'builder' },
   });
@@ -112,6 +113,7 @@ test('it rejects a close-out that names its own grader', () => {
         kinds: new Set(),
         relationTypes: new Set(),
         criterionTags: new Set(),
+        pipelines: new Map(),
       },
       input: { pullRequest: null, head: null, session: 'fresh' },
     },

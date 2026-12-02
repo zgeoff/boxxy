@@ -479,8 +479,12 @@ requests and relations. The first row that matches wins:
 | `ready`    | anything else                                                                                                              |
 
 A held item is the owner's draft: `boxxy item release` starts it at triage. Build, review, verify
-and merge need an acceptance list. An `accepted` triage must leave one and a `designed` close-out
-may replace it, and the claim never starts an `idea` item until the owner adds one or runs
+and merge need an acceptance list. An `accepted` triage must leave one, unless the item goes next to
+a design step that no gate can skip, because the design writes the list. The item goes next to the
+step that the triage step's `accepted` edge names in its kind's pipeline, or to the first step when
+that pipeline has no triage step. No gate can skip a step with no `criteria` and no `waits`, whose
+`skipWhen` names only a design mode other than the item's. A `designed` close-out may replace the
+list. The claim never starts an `idea` item until the owner adds one or runs
 `boxxy item retry --phase design`. The `blocked` state means another item is in the way; a `blocked`
 outcome is different, and makes the item `waiting`.
 

@@ -24,7 +24,11 @@ export function describeCloseOutProblem(problem: CloseOutProblem): string {
         ? `${recorded}, but ${describeNoHeadCause(found.cause)}`
         : `${recorded}, and the pull request head is now ${found.head}: cite a test or a live-check that you ran in its place`;
     })
-    .with({ kind: 'no-acceptance' }, () => 'the close-out lists no acceptance criterion')
+    .with(
+      { kind: 'no-acceptance' },
+      () =>
+        'the close-out lists no acceptance criterion, and the item does not go to a design next that would write them: send the list in `set.acceptance`',
+    )
     .with({ kind: 'unknown-item' }, (found) => `unknown item ${found.item}`)
     .with({ kind: 'unknown-kind' }, (found) => `unknown item kind ${found.itemKind}`)
     .with(

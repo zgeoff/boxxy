@@ -63,6 +63,7 @@ function setupTest() {
       kinds: new Set([brandSchemas.itemKindName.parse('bug')]),
       relationTypes: new Set([brandSchemas.relationTypeName.parse('relates-to')]),
       criterionTags: new Set(['prod']),
+      pipelines: new Map(),
       ...overrides,
     },
     input: toJSONValue(input),

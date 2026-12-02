@@ -27,6 +27,7 @@ test('it accepts a designed close-out with the design text and the place of the 
       kinds: new Set(),
       relationTypes: new Set(),
       criterionTags: new Set(),
+      pipelines: new Map(),
     },
     input: null,
   });
@@ -52,6 +53,7 @@ test('it returns both problems of a blocked close-out with no reason and a bad f
       kinds: new Set(),
       relationTypes: new Set(),
       criterionTags: new Set(),
+      pipelines: new Map(),
     },
     input: null,
   });
@@ -213,6 +215,7 @@ test('it returns the problems of open item links that name an unknown key, a rep
       kinds: new Set([brandSchemas.itemKindName.parse('core.issue')]),
       relationTypes: new Set([brandSchemas.relationTypeName.parse('blocks')]),
       criterionTags: new Set(),
+      pipelines: new Map(),
     },
     input: null,
   });
@@ -256,6 +259,7 @@ test('it returns the relation problems of a blocked close-out', () => {
       kinds: new Set(),
       relationTypes: new Set([brandSchemas.relationTypeName.parse('blocks')]),
       criterionTags: new Set(),
+      pipelines: new Map(),
     },
     input: null,
   });
@@ -292,6 +296,7 @@ test('it refuses relations with an abandoned design', () => {
       kinds: new Set(),
       relationTypes: new Set(),
       criterionTags: new Set(),
+      pipelines: new Map(),
     },
     input: null,
   });
@@ -433,6 +438,7 @@ test('it refuses a design close-out whose acceptance list holds a tag the rules 
       kinds: new Set(),
       relationTypes: new Set(),
       criterionTags: new Set(['prod']),
+      pipelines: new Map(),
     },
     input: null,
   });

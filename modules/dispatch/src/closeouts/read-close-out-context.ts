@@ -57,5 +57,6 @@ function buildWorld(rules: LoadedRules, items: readonly CloseOutContext['item'][
     kinds: new Set(rules.kinds.keys()),
     relationTypes: new Set(rules.relationTypes.keys()),
     criterionTags: new Set(rules.criterionTags),
+    pipelines: new Map([...rules.kinds].map(([kind, kindRules]) => [kind, kindRules.pipeline])),
   };
 }
