@@ -75,7 +75,10 @@ test.each<{ problem: CloseOutProblem; line: string }>([
     },
     line: `evidence 0192f0c4-7b1e-7a10-9d55-3f2a1c0e9b77 for criterion a1 was recorded at ${'1'.repeat(40)}, but GitHub no longer finds the pull request`,
   },
-  { problem: { kind: 'no-acceptance' }, line: 'the close-out lists no acceptance criterion' },
+  {
+    problem: { kind: 'no-acceptance' },
+    line: 'the close-out lists no acceptance criterion, and the item does not go to a design next that would write them: send the list in `set.acceptance`',
+  },
   { problem: { kind: 'unknown-item', item: 'i-9' }, line: 'unknown item i-9' },
   { problem: { kind: 'unknown-kind', itemKind: 'epic' }, line: 'unknown item kind epic' },
   {

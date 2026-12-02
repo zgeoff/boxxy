@@ -88,6 +88,7 @@ test('it refuses a merge close-out with a field that the merge close-out has no 
         kinds: new Set(),
         relationTypes: new Set(),
         criterionTags: new Set(),
+        acceptedSteps: new Map(),
       },
       input: { pullRequest: null },
     },

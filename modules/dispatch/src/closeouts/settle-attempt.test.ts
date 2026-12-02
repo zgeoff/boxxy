@@ -148,6 +148,34 @@ test('it applies the item changes of an accepted triage in the settle change', a
   ]);
 });
 
+test('it sends an item that triage accepts with no acceptance list on to a design that renders its prompt', async () => {
+  const ctx = await setupTest();
+  const item = await ctx.seedItem({ acceptance: [] });
+  const triage = await ctx.claim();
+
+  invariant(triage?.attempt.item === item, 'the claim picks the seeded triage item');
+
+  const triageAttempt = await ctx.readAttempt(triage.attempt.id);
+
+  await ctx.closeAndSettle(triageAttempt, {
+    result: { kind: 'accepted' },
+    relations: [],
+    friction: [],
+  });
+
+  const design = await ctx.claim();
+
+  invariant(design?.kind === 'start', 'the claim starts a session');
+
+  const received: unknown = [
+    design.attempt.item,
+    design.attempt.phase,
+    design.spawn.prompt.includes('## Acceptance'),
+  ];
+
+  expect(received).toStrictEqual([item, 'design', false]);
+});
+
 test('it keeps the attended design mode the owner set after a triage close-out asked for agent', async () => {
   const ctx = await setupTest();
   const attempt = await ctx.claimAt('triage');

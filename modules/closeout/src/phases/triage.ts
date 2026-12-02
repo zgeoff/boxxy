@@ -2,7 +2,9 @@ import type {
   AcceptanceInput,
   CloseOutContext,
   CloseOutProblem,
+  DesignMode,
   Effect,
+  PipelineStep,
   TriageCloseOut,
 } from '@boxxy/model';
 import {
@@ -21,6 +23,7 @@ import { collectCriterionTagProblems } from '../utils/collect-criterion-tag-prob
 import { collectOpenItemProblems } from '../utils/collect-open-item-problems.ts';
 import { collectRelationProblems } from '../utils/collect-relation-problems.ts';
 import { findStoppedReason } from '../utils/find-stopped-reason.ts';
+import { design } from './design.ts';
 
 const triageBodySchema = triageCloseOutSchema.omit({ frictionDropped: true });
 
@@ -61,6 +64,9 @@ const designModeDowngradeMessage =
 function collectTriageProblems(closeOut: TriageCloseOut, ctx: CloseOutContext): CloseOutProblem[] {
   const acceptance = closeOut.set?.acceptance ?? ctx.item.acceptance;
   const kind = closeOut.set?.kind;
+  const ownerMode = getDesignMode(ctx.item.fields);
+  const designMode = ownerMode === 'attended' ? ownerMode : (closeOut.set?.designMode ?? ownerMode);
+  const next = ctx.world.acceptedSteps.get(kind ?? ctx.item.kind);
   const duplicateOf = closeOut.result.kind === 'duplicate' ? [closeOut.result.of] : [];
   const parts = closeOut.result.kind === 'split' ? closeOut.result.openItems : [];
 
@@ -70,7 +76,9 @@ function collectTriageProblems(closeOut: TriageCloseOut, ctx: CloseOutContext): 
   }));
 
   return [
-    ...(closeOut.result.kind === 'accepted' && acceptance.length === 0
+    ...(closeOut.result.kind === 'accepted' &&
+    acceptance.length === 0 &&
+    !isDesignNext(next, designMode)
       ? [{ kind: 'no-acceptance' as const }]
       : []),
     ...(kind !== undefined && !ctx.world.kinds.has(kind)
@@ -89,6 +97,22 @@ function collectTriageProblems(closeOut: TriageCloseOut, ctx: CloseOutContext): 
       })),
     ...collectRelationProblems(closeOut.relations, implied, ctx),
   ];
+}
+
+// The design writes the acceptance list, so an accepted item may go to it with none. A gate that
+// could skip the design would send the item on to a step that needs the list.
+function isDesignNext(step: PipelineStep | undefined, designMode: DesignMode): boolean {
+  if (step?.phase !== design.name) {
+    return false;
+  }
+
+  return (
+    step.criteria === undefined &&
+    (step.waits ?? []).length === 0 &&
+    (step.skipWhen ?? []).every(
+      (condition) => 'designMode' in condition && condition.designMode !== designMode,
+    )
+  );
 }
 
 function collectTriageEffects(closeOut: TriageCloseOut): Effect[] {

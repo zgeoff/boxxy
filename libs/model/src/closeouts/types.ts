@@ -1,6 +1,7 @@
 import type { JsonValue } from '@boxxy/content-hash';
 import type { MergeOutcome, VerifyReading } from '../merge/types.ts';
 import type { GateReading, RoundCause, SeverityCounts } from '../ports/types.ts';
+import type { PipelineStep } from '../rules/types.ts';
 import type {
   AttemptId,
   CommitSha,
@@ -44,7 +45,8 @@ export interface TriageCloseOut {
     readonly kind?: ItemKindName;
     readonly designMode?: DesignMode;
 
-    // required with `accepted` when the item has no acceptance list (`no-acceptance`)
+    // Required with `accepted` when the item has no acceptance list (`no-acceptance`), unless the
+    // item goes to a design step next that no gate skips, because the design writes the list.
     readonly acceptance?: readonly CriterionDraft[];
 
     // the whole new body, in place of the item's body
@@ -329,6 +331,10 @@ export interface CloseOutWorld {
 
   // the tags that the rules file lists for an acceptance line
   readonly criterionTags: ReadonlySet<string>;
+
+  // The step the item stands at once the attempt settles `accepted` and sets each kind, by kind.
+  // A kind that leaves the item at an end or a hold has no entry.
+  readonly acceptedSteps: ReadonlyMap<ItemKindName, PipelineStep>;
 }
 
 // One line of an acceptance list that a close-out sets
