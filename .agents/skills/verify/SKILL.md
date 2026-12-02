@@ -102,8 +102,8 @@ Read a feature's file before you run its journey.
    feature with no verdict.
 9. Push the branch, and open a PR for it when none is open. Without an open PR, `publish` fails and
    writes nothing.
-10. Publish the report with the upload token, even when you skipped a feature. Follow
-    [Publish the report](references/publish.md). When it names a blocker, stop and report it.
+10. Publish the report, even when you skipped a feature, as
+    [Publish the report](references/publish.md) says.
 11. End the run: `bun verify down` after `up`, or `bun verify detach` after `attach`.
 
 ## Read the envelope
