@@ -62,17 +62,11 @@ async function setupTest() {
     await runGit(repo, env, ['commit', '--quiet', '--message', 'change']);
   };
 
-  // A report whose claims all sit at the zero fingerprint fails the gate as stale, and the failure
-  // names each feature's own fingerprint in the tree.
-  const readFingerprints = async () => {
-    const claimed = buildReportBody({
-      fingerprint: older,
-      featureFingerprints: Object.fromEntries(featureNames.map((name) => [name, older])),
-    });
-
+  // The gate prints the fingerprint of the whole change, even when it fails.
+  const readFingerprint = async () => {
     const bodyFile = join(runnerTemp, 'probe-body.md');
 
-    await writeFile(bodyFile, claimed);
+    await writeFile(bodyFile, '');
 
     const result = await $`bun verify gate --base origin/main --body-file ${bodyFile}`
       .cwd(repo)
@@ -81,21 +75,8 @@ async function setupTest() {
       .quiet();
 
     const data = findField(JSON.parse(result.stdout.toString()), 'data');
-    const failing = findField(data, 'failing');
-    const featureFingerprints: Record<string, string> = {};
 
-    for (const failure of Array.isArray(failing) ? failing : []) {
-      const reason = String(findField(failure, 'reason'));
-
-      featureFingerprints[String(findField(failure, 'name'))] = reason.slice(
-        reason.indexOf('tree at ') + 'tree at '.length,
-      );
-    }
-
-    return {
-      fingerprint: String(findField(data, 'fingerprint')),
-      featureFingerprints,
-    };
+    return String(findField(data, 'fingerprint'));
   };
 
   // Writes the event GitHub writes for a pull request into main, then runs the step's script.
@@ -122,7 +103,7 @@ async function setupTest() {
     return { exitCode: result.exitCode, annotations };
   };
 
-  return { commitChange, featureNames, older, readFingerprints, runGate };
+  return { commitChange, featureNames, older, readFingerprint, runGate };
 }
 
 test('it fails a change to a mapped path when the body holds no report', async () => {
@@ -176,21 +157,37 @@ test('it passes a change to a mapped path when the report holds a verdict of eac
 
   await ctx.commitChange({ 'apps/cli/src/main.ts': "console.log('boxxy, changed');\n" });
 
-  const fingerprints = await ctx.readFingerprints();
+  const fingerprint = await ctx.readFingerprint();
 
-  const body = buildReportBody(fingerprints);
+  const body = buildReportBody({
+    fingerprint,
+    featureFingerprints: Object.fromEntries(ctx.featureNames.map((name) => [name, fingerprint])),
+  });
 
   const gate = await ctx.runGate(body);
 
   expect(gate).toStrictEqual({ exitCode: 0, annotations: [] });
 });
 
-test('it fails a change to a mapped path when the report holds claims at an older fingerprint', async () => {
+test('it passes a change to a mapped path when the report holds a stale verdict of each feature', async () => {
   const ctx = await setupTest();
 
   await ctx.commitChange({ 'apps/cli/src/main.ts': "console.log('boxxy, changed');\n" });
 
-  const tree = await ctx.readFingerprints();
+  const body = buildReportBody({
+    fingerprint: ctx.older,
+    featureFingerprints: Object.fromEntries(ctx.featureNames.map((name) => [name, ctx.older])),
+  });
+
+  const gate = await ctx.runGate(body);
+
+  expect(gate).toStrictEqual({ exitCode: 0, annotations: [] });
+});
+
+test('it fails a change to a mapped path when the report holds no claim for some of its features', async () => {
+  const ctx = await setupTest();
+
+  await ctx.commitChange({ 'apps/cli/src/main.ts': "console.log('boxxy, changed');\n" });
 
   const body = buildReportBody({
     fingerprint: ctx.older,
@@ -201,11 +198,9 @@ test('it fails a change to a mapped path when the report holds claims at an olde
 
   expect(gate).toStrictEqual({
     exitCode: 1,
-    annotations: ctx.featureNames.map((name) =>
-      name === 'file-item' || name === 'claim-settle'
-        ? `::error title=verify gate::${name}: verdict at ${ctx.older}, tree at ${tree.featureFingerprints[name]}`
-        : `::error title=verify gate::${name}: no claim in the data comment`,
-    ),
+    annotations: ctx.featureNames
+      .filter((name) => name !== 'file-item' && name !== 'claim-settle')
+      .map((name) => `::error title=verify gate::${name}: no claim in the data comment`),
   });
 });
 
