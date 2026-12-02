@@ -461,6 +461,11 @@ function buildStep(step: ParsedStep): PipelineStep {
 
 function toSkipCondition(condition: Readonly<Record<string, unknown>>): SkipCondition {
   const check = condition['checkPassed'];
+  const designMode = condition['designMode'];
+
+  if (designMode === 'agent' || designMode === 'attended') {
+    return { designMode };
+  }
 
   invariant(typeof check === 'string', 'the loader refuses a skip condition it does not read');
 

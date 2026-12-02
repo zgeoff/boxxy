@@ -19,6 +19,8 @@ test('it writes each value in place of its name, with or without spaces in the b
       repo: 'acme/app',
       item_ref: 'i-1',
       attempt_id: 'att-1',
+      kind: '',
+      design_mode: 'agent',
       input: '{}',
     }),
   ).toBe('Add a retry: A failed upload sends again.');
@@ -45,6 +47,8 @@ test.each([
       repo: 'acme/app',
       item_ref: 'i-1',
       attempt_id: 'att-1',
+      kind: '',
+      design_mode: 'agent',
       input: '{}',
     }),
   ).toBe(expected);
@@ -68,6 +72,8 @@ test('it writes a value that holds Liquid markup as text, never running it', () 
       repo: 'acme/app',
       item_ref: 'i-1',
       attempt_id: 'att-1',
+      kind: '',
+      design_mode: 'agent',
       input: '{}',
     }),
   ).toBe('Keep {{ title }} and {% if design %}this{% endif %} and {%- raw -%}.');
@@ -91,6 +97,8 @@ test('it writes a value with HTML characters unescaped', () => {
       repo: 'acme/app',
       item_ref: 'i-1',
       attempt_id: 'att-1',
+      kind: '',
+      design_mode: 'agent',
       input: '{}',
     }),
   ).toBe('Use `a < b && c > "d"`.');

@@ -60,11 +60,12 @@ edge with `notify: true`, and the item moves on. For a `{ hold }` edge with `not
 A step may gate its attempt. The claim checks the gates before it starts the step, and the first
 gate that says skip settles the step as skipped, with no session, pool, seat or lease.
 
-| Step field                          | The step is skipped when                                                         | Reason recorded            |
-| ----------------------------------- | -------------------------------------------------------------------------------- | -------------------------- |
-| `criteria: { tagged: t }`           | no acceptance line of the item carries the tag `t`                               | `no-criteria-tagged:<tag>` |
-| `skipWhen: [{ checkPassed: name }]` | the latest run of the check `name` at the head of the item's pull request passed | `check-passed:<name>`      |
-| `waits: [kind]`                     | a [wait kind](./ship-watch.md#the-shipped-wait) the server registers says `skip` | `wait-skip:<kind>`         |
+| Step field                          | The step is skipped when                                                                   | Reason recorded            |
+| ----------------------------------- | ------------------------------------------------------------------------------------------ | -------------------------- |
+| `criteria: { tagged: t }`           | no acceptance line of the item carries the tag `t`                                         | `no-criteria-tagged:<tag>` |
+| `skipWhen: [{ checkPassed: name }]` | the latest run of the check `name` at the head of the item's pull request passed           | `check-passed:<name>`      |
+| `skipWhen: [{ designMode: mode }]`  | the item's design mode is `mode`, `agent` or `attended`; an item that sets none is `agent` | `design-mode:<mode>`       |
+| `waits: [kind]`                     | a [wait kind](./ship-watch.md#the-shipped-wait) the server registers says `skip`           | `wait-skip:<kind>`         |
 
 The claim checks `criteria` first, then `skipWhen`, then `waits`, and any one true condition of
 `skipWhen` skips. A wait that says `waiting` leaves the item where it is, and the item's state is
@@ -77,6 +78,10 @@ tag. The tags an acceptance line may carry are the rules file's `criterionTags`.
 `item edit` and a triage or design close-out that sets acceptance refuse a tag the list lacks, and a
 tag stays on its line in the item's state, its facts and `item show`.
 
+To run a design step only for an attended design, set `skipWhen: [{ designMode: agent }]` with
+`skip: next`. Every other item goes straight to the next step. The skip writes one skipped attempt,
+with no session, and the kind still needs a `design` recipe for it.
+
 A step with `waits` may also set `waitNoticeHours: <hours>`, the time that an item may wait at the
 step before the owner gets one notice ([the overdue wait](./notices.md#the-notify-notice)). It
 applies to every wait kind of the step, and a step that leaves it out takes the `waitNoticeHours`
@@ -85,10 +90,11 @@ timeout of the dispatch module. It never skips or holds the item.
 A skip comes after a retry lever filed at its own instant, and a retry lever stamped after the
 claim's time moves nothing, so a skip always moves the item on. A step with a gate has a `skip`
 edge: `next`, `{ end }` or `{ hold }`, never `again` or `{ to }`. A skipped attempt follows that
-edge, counts toward no `maxAttempts` and no `max`, and a tag added after the step skipped doesn't
-bring it back: `boxxy item retry <item> --phase <phase>` does. A claim that finds the runner paused,
-or an item whose repo is missing from `spawn.repos`, records no skip. With no GitHub forge
-configured a `checkPassed` condition never skips, and a forge error reads as not passed.
+edge, counts toward no `maxAttempts` and no `max`. A tag or an attended design mode set after the
+step skipped doesn't bring it back: `boxxy item retry <item> --phase <phase>` does. A claim that
+finds the runner paused, or an item whose repo is missing from `spawn.repos`, records no skip. With
+no GitHub forge configured a `checkPassed` condition never skips, and a forge error reads as not
+passed. A `designMode` condition reads the item alone, and needs no forge.
 
 The loader refuses a gate or a wait with no `skip` edge, a condition or a wait kind it doesn't know,
 a wait whose `after` outcome no earlier step's phase kind has, a `criteria.tagged` tag that
@@ -150,9 +156,10 @@ notice ([notices](./notices.md)). An agent asks the owner a question the same wa
 `blocked` with the question as its reason, or `needs-owner` at triage. The owner reads the question
 with `boxxy item show`, answers with `boxxy item note`, and runs `boxxy item retry`.
 
-The next attempt gets the question in `{{ stopped }}` and the answer in `{{ notes }}`, and sees
-nothing else of the last attempt's work. The example prompts therefore tell a blocked agent to put
-its progress in the reason too.
+The next attempt gets the question in `{{ stopped }}` and the answer in `{{ notes }}`. A blocked
+attempt fails, so the next attempt also gets what it left in `{{ previous }}`
+([what a retry gets](#what-a-retry-gets)). A `needs-owner` triage succeeds, and its next attempt
+gets only the question and the answer.
 
 A close-out can also ask for changes, such as filing new items, adding relations or closing the
 item. When its edge is a hold, settle files the new items but withholds every change to the item
@@ -163,9 +170,11 @@ to this one, so a blocked design or build still waits on that item after the ret
 
 An item's design runs in `agent` mode by default. In `attended` mode the owner works with the agent
 in its session, and the agent closes out when the owner is done. The owner sets `designMode` when
-filing or editing the item, or a triage close-out sets it. An attended design takes its seats even
-when the owner is away, so it sleeps and gives them back after `sleep.afterUnattendedMinutes` with
-no owner attached.
+filing or editing the item, or a triage close-out sets it. A triage close-out may move an item from
+`agent` to `attended`, and boxxy refuses one that moves an `attended` item to `agent`, because only
+the owner lowers it. When the owner raises the item to `attended` after the close-out, the settle
+skips the close-out's `agent`. An attended design takes its seats even when the owner is away, so it
+sleeps and gives them back after `sleep.afterUnattendedMinutes` with no owner attached.
 
 A limit caps how many attempts run at once. It has a name, a maximum and a filter on the phase and
 the item's fields. The claim starts an attempt only when every limit that counts it has a free seat,
@@ -269,6 +278,8 @@ A session reads its whole task from its launch prompt. The claim renders it from
 | `security`            | `true` when the item has the security mark, else empty                                                                  |
 | `ticket`              | the whole item, `# <title>` then each non-empty section under its own heading; leaves out `security`                    |
 | `attempt_id`, `input` | the attempt's ID, and its input as JSON                                                                                 |
+| `kind`                | the item's kind, which only triage changes; empty for `core.idea`, the kind of an item filed with none                  |
+| `design_mode`         | the item's design mode, `agent` or `attended`; `agent` for an item that sets none                                       |
 
 Every placeholder but `ticket` gives its content only, with no heading. A template author needs four
 rules:

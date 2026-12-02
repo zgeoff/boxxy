@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { brandSchemas } from '@boxxy/model';
-import type { TriageCloseOut } from '@boxxy/model';
+import type { DesignMode, ItemFields, TriageCloseOut } from '@boxxy/model';
 import { buildMockSettledAttemptRow } from '@boxxy/model/test-utils/build-mock-settled-attempt-row';
 import { buildMockV1AttemptRow } from '@boxxy/model/test-utils/build-mock-v1-attempt-row';
 import { buildMockV1ItemView } from '@boxxy/model/test-utils/build-mock-v1-item-view';
@@ -572,3 +572,53 @@ test('it settles an accepted close-out with the tags of each acceptance line', (
     frictionDropped: 0,
   });
 });
+
+test.each<[string, ItemFields, DesignMode | undefined, boolean]>([
+  ['attended to agent', { designMode: 'attended' }, 'agent', true],
+  ['attended to attended', { designMode: 'attended' }, 'attended', false],
+  ['attended, left out', { designMode: 'attended' }, undefined, false],
+  ['agent to attended', { designMode: 'agent' }, 'attended', false],
+  ['unset to attended', {}, 'attended', false],
+  ['unset to agent', {}, 'agent', false],
+])(
+  'it refuses a move of the design mode only from attended to agent: %s',
+  (_title, fields, designMode, refused) => {
+    const item = buildMockV1ItemView({ fields });
+
+    const raw = {
+      result: { kind: 'accepted' },
+      ...(designMode === undefined ? {} : { set: { designMode } }),
+      relations: [],
+      friction: [],
+    };
+
+    const parsed: unknown = triage.closeOut.parse(raw, {
+      item,
+      attempt: buildMockV1AttemptRow().id,
+      evidence: [],
+      head: null,
+      world: {
+        items: new Set([item.id]),
+        kinds: new Set(),
+        relationTypes: new Set(),
+        criterionTags: new Set(),
+      },
+      input: null,
+    });
+
+    const expected = refused
+      ? {
+          kind: 'invalid',
+          problems: [
+            {
+              kind: 'phase-rule',
+              message:
+                'the owner set this item to an attended design, and triage may not change it to `agent`: leave `designMode` out of `set`, and when you think the item needs no design with the owner, say why in Context',
+            },
+          ],
+        }
+      : { kind: 'valid', closeOut: { ...raw, frictionDropped: 0 } };
+
+    expect(parsed).toStrictEqual(expected);
+  },
+);

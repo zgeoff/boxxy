@@ -23,6 +23,8 @@ function setupTest() {
           repo: value,
           item_ref: 'i-1',
           attempt_id: value,
+          kind: value,
+          design_mode: value,
           input: value,
         });
 
@@ -178,7 +180,7 @@ test.each([
 
 test('it lists the placeholders when a name is unknown', () => {
   expect(findPromptTemplateFault('{{ owner }}')).toBe(
-    'the template names "owner", which is not a placeholder; the placeholders are ticket, title, outcome, body, acceptance, design, conclusion, findings, stopped, previous, notes, security, repo, item_ref, attempt_id, input',
+    'the template names "owner", which is not a placeholder; the placeholders are ticket, title, outcome, body, acceptance, design, conclusion, findings, stopped, previous, notes, security, repo, item_ref, attempt_id, input, kind, design_mode',
   );
 });
 

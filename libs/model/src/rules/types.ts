@@ -21,6 +21,7 @@ import type {
   AttemptRow,
   CommitSha,
   ConceptPin,
+  DesignMode,
   EngineOutcome,
   Instant,
   ItemKindName,
@@ -278,10 +279,9 @@ export interface CriteriaGate {
   readonly tagged: string;
 }
 
-// the latest run of the named check at the pull request's head passed
-export interface SkipCondition {
-  readonly checkPassed: string;
-}
+// `checkPassed`: the latest run of the named check at the pull request's head passed.
+// `designMode`: the item's design mode is the one named; an item that sets none is in `agent`.
+export type SkipCondition = { readonly checkPassed: string } | { readonly designMode: DesignMode };
 
 export type Edge =
   | 'next'

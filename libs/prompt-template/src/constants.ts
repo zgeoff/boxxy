@@ -16,6 +16,8 @@ export const promptPlaceholders = [
   'item_ref',
   'attempt_id',
   'input',
+  'kind',
+  'design_mode',
 ] as const;
 
 // The tags a template may use. A tag that binds a name, such as `assign`, would let a branch that
