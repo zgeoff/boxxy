@@ -2,17 +2,15 @@
 
 ## [0.3.12](https://github.com/zgeoff/boxxy/compare/@boxxy/train@0.3.11...@boxxy/train@0.3.12) (2026-12-02)
 
-
 ### Miscellaneous Chores
 
-* **@boxxy/train:** Synchronize boxxy versions
-
+- **@boxxy/train:** Synchronize boxxy versions
 
 ### Dependencies
 
-* The following workspace dependencies were updated
-  * dependencies
-    * @boxxy/model bumped to 0.3.12
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/model bumped to 0.3.12
 
 ## [0.3.11](https://github.com/zgeoff/boxxy/compare/@boxxy/train@0.3.10...@boxxy/train@0.3.11) (2026-12-01)
 

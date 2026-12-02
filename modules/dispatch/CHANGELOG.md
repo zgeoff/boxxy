@@ -2,25 +2,25 @@
 
 ## [0.3.12](https://github.com/zgeoff/boxxy/compare/@boxxy/dispatch@0.3.11...@boxxy/dispatch@0.3.12) (2026-12-02)
 
-
 ### Features
 
-* **dispatch:** gate a design step on the item's design mode ([#389](https://github.com/zgeoff/boxxy/issues/389)) ([e42afab](https://github.com/zgeoff/boxxy/commit/e42afab9d78531ce8c0d56bc5a4ba265bb70cca9))
-
+- **dispatch:** gate a design step on the item's design mode
+  ([#389](https://github.com/zgeoff/boxxy/issues/389))
+  ([e42afab](https://github.com/zgeoff/boxxy/commit/e42afab9d78531ce8c0d56bc5a4ba265bb70cca9))
 
 ### Dependencies
 
-* The following workspace dependencies were updated
-  * dependencies
-    * @boxxy/closeout bumped to 0.3.12
-    * @boxxy/content-hash bumped to 0.3.12
-    * @boxxy/model bumped to 0.3.12
-    * @boxxy/planning bumped to 0.3.12
-    * @boxxy/prompt-template bumped to 0.3.12
-  * devDependencies
-    * @boxxy/rules bumped to 0.3.12
-  * peerDependencies
-    * @boxxy/rules bumped to 0.3.12
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/closeout bumped to 0.3.12
+    - @boxxy/content-hash bumped to 0.3.12
+    - @boxxy/model bumped to 0.3.12
+    - @boxxy/planning bumped to 0.3.12
+    - @boxxy/prompt-template bumped to 0.3.12
+  - devDependencies
+    - @boxxy/rules bumped to 0.3.12
+  - peerDependencies
+    - @boxxy/rules bumped to 0.3.12
 
 ## [0.3.11](https://github.com/zgeoff/boxxy/compare/@boxxy/dispatch@0.3.10...@boxxy/dispatch@0.3.11) (2026-12-01)
 
