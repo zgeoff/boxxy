@@ -9,6 +9,7 @@ import type {
 } from '@boxxy/model';
 import invariant from 'tiny-invariant';
 import { filterTaggedCriteria } from '../claims/filter-tagged-criteria.ts';
+import { collectAcceptedSteps } from './collect-accepted-steps.ts';
 
 // the time of the read, and the head of the item's pull request when the call read it
 interface CloseOutReadAt {
@@ -36,6 +37,15 @@ export async function readCloseOutContext(
 
   const items = await tx.listItems({}, now, rules);
 
+  const acceptedSteps = collectAcceptedSteps({
+    kinds: rules.kinds,
+    kind: item.kind,
+    attempt,
+    attempts: await tx.listItemAttempts(item.id),
+    levers: items.find((each) => each.id === item.id)?.levers ?? [],
+    now,
+  });
+
   return {
     // the attempt saw only the lines its step's `criteria` gate tagged, so it answers for those
     item: filterTaggedCriteria(item, step),
@@ -43,10 +53,13 @@ export async function readCloseOutContext(
     evidence: await tx.listEvidence(attempt.id),
     head: at.head,
     ...(at.noHeadCause ? { noHeadCause: at.noHeadCause } : {}),
-    world: buildWorld(
-      rules,
-      items.map((each) => each.id),
-    ),
+    world: {
+      ...buildWorld(
+        rules,
+        items.map((each) => each.id),
+      ),
+      acceptedSteps,
+    },
     input: attempt.input,
   };
 }
@@ -57,6 +70,5 @@ function buildWorld(rules: LoadedRules, items: readonly CloseOutContext['item'][
     kinds: new Set(rules.kinds.keys()),
     relationTypes: new Set(rules.relationTypes.keys()),
     criterionTags: new Set(rules.criterionTags),
-    pipelines: new Map([...rules.kinds].map(([kind, kindRules]) => [kind, kindRules.pipeline])),
   };
 }

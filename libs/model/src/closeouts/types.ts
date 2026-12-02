@@ -1,7 +1,7 @@
 import type { JsonValue } from '@boxxy/content-hash';
 import type { MergeOutcome, VerifyReading } from '../merge/types.ts';
 import type { GateReading, RoundCause, SeverityCounts } from '../ports/types.ts';
-import type { Pipeline } from '../rules/types.ts';
+import type { PipelineStep } from '../rules/types.ts';
 import type {
   AttemptId,
   CommitSha,
@@ -332,8 +332,9 @@ export interface CloseOutWorld {
   // the tags that the rules file lists for an acceptance line
   readonly criterionTags: ReadonlySet<string>;
 
-  // the pipeline of each kind of the rules loaded now
-  readonly pipelines: ReadonlyMap<ItemKindName, Pipeline>;
+  // The step the item stands at once the attempt settles `accepted` and sets each kind, by kind.
+  // A kind that leaves the item at an end or a hold has no entry.
+  readonly acceptedSteps: ReadonlyMap<ItemKindName, PipelineStep>;
 }
 
 // One line of an acceptance list that a close-out sets

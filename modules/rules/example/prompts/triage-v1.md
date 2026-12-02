@@ -38,8 +38,9 @@ other repos never show.
 
 Decide whether boxxy takes it on, and close out with one of these results:
 
-- `accepted` when boxxy should do the work. Give an accepted item an acceptance list, unless its
-  kind goes to a design next: the design writes the list. Accept no criterion that only a release or
+- `accepted` when boxxy should do the work. Give an accepted item an acceptance list. Leave the list
+  out only when the item goes next to a design that runs for its design mode, because the design
+  writes the list; boxxy refuses the close-out otherwise. Accept no criterion that only a release or
   a live run can prove.
 - `duplicate`, with the other item in `of`, when another item asks for the same work.
 - `needs-owner`, with the question in `question`, when only the owner can decide, such as a choice

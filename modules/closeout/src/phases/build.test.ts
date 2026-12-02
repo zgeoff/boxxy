@@ -35,7 +35,7 @@ test('it accepts a built close-out that cites the attempt evidence for every cri
       kinds: new Set([brandSchemas.itemKindName.parse('core.issue')]),
       relationTypes: new Set(),
       criterionTags: new Set(),
-      pipelines: new Map(),
+      acceptedSteps: new Map(),
     },
     input: null,
   });
@@ -70,7 +70,7 @@ test('it rejects an open item of a kind the rules lack, once for each kind', () 
       kinds: new Set([brandSchemas.itemKindName.parse('core.issue')]),
       relationTypes: new Set(),
       criterionTags: new Set(),
-      pipelines: new Map(),
+      acceptedSteps: new Map(),
     },
     input: null,
   });
@@ -105,7 +105,7 @@ test('it accepts a blocked close-out that cites no evidence', () => {
       kinds: new Set(),
       relationTypes: new Set(),
       criterionTags: new Set(),
-      pipelines: new Map(),
+      acceptedSteps: new Map(),
     },
     input: null,
   });
@@ -142,7 +142,7 @@ test('it rejects a relation to an item the store lacks and a relation named twic
       kinds: new Set(),
       relationTypes: new Set([brandSchemas.relationTypeName.parse('blocks')]),
       criterionTags: new Set(),
-      pipelines: new Map(),
+      acceptedSteps: new Map(),
     },
     input: null,
   });
@@ -199,7 +199,7 @@ test('it rejects a close-out that fails the schema, with the path of the bad fie
       kinds: new Set(),
       relationTypes: new Set(),
       criterionTags: new Set(),
-      pipelines: new Map(),
+      acceptedSteps: new Map(),
     },
     input: null,
   });
@@ -234,7 +234,7 @@ test('it rejects a close-out that cites a criterion the item lacks', () => {
       kinds: new Set(),
       relationTypes: new Set(),
       criterionTags: new Set(),
-      pipelines: new Map(),
+      acceptedSteps: new Map(),
     },
     input: null,
   });
@@ -270,7 +270,7 @@ test('it rejects a close-out that cites evidence of another attempt', () => {
       kinds: new Set(),
       relationTypes: new Set(),
       criterionTags: new Set(),
-      pipelines: new Map(),
+      acceptedSteps: new Map(),
     },
     input: null,
   });
@@ -308,7 +308,7 @@ test('it rejects a built close-out with a criterion that has no evidence', () =>
       kinds: new Set(),
       relationTypes: new Set(),
       criterionTags: new Set(),
-      pipelines: new Map(),
+      acceptedSteps: new Map(),
     },
     input: null,
   });
@@ -350,7 +350,7 @@ test('it returns all three problems of a close-out that has three', () => {
       kinds: new Set(),
       relationTypes: new Set(),
       criterionTags: new Set(),
-      pipelines: new Map(),
+      acceptedSteps: new Map(),
     },
     input: null,
   });
@@ -386,7 +386,7 @@ test('it returns every schema problem of a close-out at once', () => {
       kinds: new Set(),
       relationTypes: new Set(),
       criterionTags: new Set(),
-      pipelines: new Map(),
+      acceptedSteps: new Map(),
     },
     input: null,
   });
@@ -425,7 +425,7 @@ test('it rejects a friction entry whose target kind is outside the list, at its 
       kinds: new Set(),
       relationTypes: new Set(),
       criterionTags: new Set(),
-      pipelines: new Map(),
+      acceptedSteps: new Map(),
     },
     input: null,
   });
@@ -461,7 +461,7 @@ test('it drops each friction entry with no target and counts it in frictionDropp
       kinds: new Set(),
       relationTypes: new Set(),
       criterionTags: new Set(),
-      pipelines: new Map(),
+      acceptedSteps: new Map(),
     },
     input: null,
   });
@@ -500,7 +500,7 @@ test('it sets frictionDropped itself and ignores a count the agent sends', () =>
       kinds: new Set(),
       relationTypes: new Set(),
       criterionTags: new Set(),
-      pipelines: new Map(),
+      acceptedSteps: new Map(),
     },
     input: null,
   });
@@ -525,7 +525,7 @@ test('it rejects a close-out that is not an object', () => {
       kinds: new Set(),
       relationTypes: new Set(),
       criterionTags: new Set(),
-      pipelines: new Map(),
+      acceptedSteps: new Map(),
     },
     input: null,
   });
@@ -551,7 +551,7 @@ test('it rejects a close-out whose friction is not a list', () => {
       kinds: new Set(),
       relationTypes: new Set(),
       criterionTags: new Set(),
-      pipelines: new Map(),
+      acceptedSteps: new Map(),
     },
     input: null,
   });
@@ -584,7 +584,7 @@ test('it rejects a close-out with a key that no build close-out has', () => {
       kinds: new Set(),
       relationTypes: new Set(),
       criterionTags: new Set(),
-      pipelines: new Map(),
+      acceptedSteps: new Map(),
     },
     input: null,
   });
