@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.3.13](https://github.com/zgeoff/boxxy/compare/@boxxy/caller-proof-imp@0.3.12...@boxxy/caller-proof-imp@0.3.13) (2026-12-02)
+
+### Miscellaneous Chores
+
+- **@boxxy/caller-proof-imp:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/model bumped to 0.3.13
+  - devDependencies
+    - @boxxy/dispatch bumped to 0.3.13
+
 ## [0.3.12](https://github.com/zgeoff/boxxy/compare/@boxxy/caller-proof-imp@0.3.11...@boxxy/caller-proof-imp@0.3.12) (2026-12-02)
 
 ### Miscellaneous Chores

@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.3.13](https://github.com/zgeoff/boxxy/compare/@boxxy/closeout@0.3.12...@boxxy/closeout@0.3.13) (2026-12-02)
+
+### Bug Fixes
+
+- **closeout:** let triage leave the acceptance list to design
+  ([#391](https://github.com/zgeoff/boxxy/issues/391))
+  ([9c5989e](https://github.com/zgeoff/boxxy/commit/9c5989e278fb37bc4581bb05d05aa41ecc4d3011))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/model bumped to 0.3.13
+    - @boxxy/train bumped to 0.3.13
+  - devDependencies
+    - @boxxy/planning bumped to 0.3.13
+    - @boxxy/rules bumped to 0.3.13
+
 ## [0.3.12](https://github.com/zgeoff/boxxy/compare/@boxxy/closeout@0.3.11...@boxxy/closeout@0.3.12) (2026-12-02)
 
 ### Features
