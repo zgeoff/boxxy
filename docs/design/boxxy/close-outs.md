@@ -30,7 +30,7 @@ to the fact that shows it. boxxy never reads this evidence to decide that an ite
 
 ### openItems
 
-Each open item is work the agent found and did not do. It holds `kind`, `title`, `body` and an optional `security`. `kind` is any item kind the rules know, and the parser refuses another as `unknown-kind`. `security: true` gives the filed item the [security mark](../../architecture/work/pipeline.md#what-an-item-records). boxxy files each open item through dedupe. When an open item matches an open item of the same repo and kind whose title is equal after normalising, boxxy files nothing and links the existing item to the attempt: the attempt's settle fact lists it. An item filed from an open item records the attempt that reported it as `found-in` ([slice 1](../../architecture/work/attempts.md#close-outs-and-their-limits)).
+Each open item is work the agent found and did not do. It holds `kind`, `title`, `body`, an optional `security` and an optional `acceptance` list. `kind` is any item kind the rules know, and the parser refuses another as `unknown-kind`. `security: true` gives the filed item the [security mark](../../architecture/work/pipeline.md#what-an-item-records). boxxy files each open item through dedupe. When an open item matches an open item of the same repo and kind whose title is equal after normalising, boxxy files nothing and links the existing item to the attempt: the attempt's settle fact lists it. An item filed from an open item records the attempt that reported it as `found-in` ([slice 1](../../architecture/work/attempts.md#close-outs-and-their-limits)).
 
 ### relations
 
@@ -111,7 +111,7 @@ A triage result is one of five, and each has one use:
 | `accepted` | nothing | boxxy does the work | nothing past `set` and the relations |
 | `duplicate` | `of`, the other item | another item asks for the same work | to close the item, with the `duplicate-of` relation |
 | `declined` | `reason` | boxxy refuses the work | to close the item, with the reason |
-| `needs-owner` | `question` | only the owner can decide, such as a choice of scope | nothing. The rules hold the item, the owner reads the question with `boxxy item get`, answers with `boxxy item edit` or `boxxy item note`, and runs `boxxy item retry`, which runs triage again |
+| `needs-owner` | `question` | only the owner can decide, such as a choice of scope | nothing. The rules hold the item, the owner reads the question with `boxxy item show`, answers with `boxxy item edit` or `boxxy item note`, and runs `boxxy item retry`, which runs triage again |
 | `split` | `openItems`, one part at least, in the shape of the build field | the item holds several pieces of work that can each be done alone | to file each part through the dedupe of open items, and to close the item with the reason `split`. When the close applies, the dedupe leaves the item out, so a part with the item's title still files |
 
 Each part of a split holds the triage attempt in `foundInAttempt`. The parts get their IDs in the settle, so no relation draft can name them. The rules' edge decides the item's end: a hold edge withholds the close, and the parts still file.

@@ -157,9 +157,10 @@ notice ([notices](./notices.md)). An agent asks the owner a question the same wa
 `blocked` with the question as its reason, or `needs-owner` at triage. The owner reads the question
 with `boxxy item show`, answers with `boxxy item note`, and runs `boxxy item retry`.
 
-The next attempt gets the question in `{{ stopped }}` and the answer in `{{ notes }}`, and sees
-nothing else of the last attempt's work. The example prompts therefore tell a blocked agent to put
-its progress in the reason too.
+The next attempt gets the question in `{{ stopped }}` and the answer in `{{ notes }}`. A blocked
+attempt fails, so the next attempt also gets what it left in `{{ previous }}`
+([what a retry gets](#what-a-retry-gets)). A `needs-owner` triage succeeds, and its next attempt
+gets only the question and the answer.
 
 A close-out can also ask for changes, such as filing new items, adding relations or closing the
 item. When its edge is a hold, settle files the new items but withholds every change to the item
