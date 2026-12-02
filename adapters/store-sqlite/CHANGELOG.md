@@ -2,22 +2,20 @@
 
 ## [0.3.13](https://github.com/zgeoff/boxxy/compare/@boxxy/store-sqlite@0.3.12...@boxxy/store-sqlite@0.3.13) (2026-12-02)
 
-
 ### Miscellaneous Chores
 
-* **@boxxy/store-sqlite:** Synchronize boxxy versions
-
+- **@boxxy/store-sqlite:** Synchronize boxxy versions
 
 ### Dependencies
 
-* The following workspace dependencies were updated
-  * dependencies
-    * @boxxy/content-hash bumped to 0.3.13
-    * @boxxy/model bumped to 0.3.13
-  * devDependencies
-    * @boxxy/dispatch bumped to 0.3.13
-  * peerDependencies
-    * @boxxy/dispatch bumped to 0.3.13
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/content-hash bumped to 0.3.13
+    - @boxxy/model bumped to 0.3.13
+  - devDependencies
+    - @boxxy/dispatch bumped to 0.3.13
+  - peerDependencies
+    - @boxxy/dispatch bumped to 0.3.13
 
 ## [0.3.12](https://github.com/zgeoff/boxxy/compare/@boxxy/store-sqlite@0.3.11...@boxxy/store-sqlite@0.3.12) (2026-12-02)
 
