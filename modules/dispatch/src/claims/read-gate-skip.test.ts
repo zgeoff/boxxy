@@ -62,6 +62,17 @@ async function setupTest(
         spawn: dispatch.spawn,
         forge,
       }),
+    claimWithoutForge: () =>
+      claimNext({
+        store: dispatch.store,
+        runner: dispatch.runner,
+        rules: dispatch.rules(),
+        now: dispatch.clock.now(),
+        newId: dispatch.newId,
+        backoff: dispatch.backoff,
+        spawn: dispatch.spawn,
+        forge: null,
+      }),
     claimAt: (now: ReturnType<typeof dispatch.clock.now>) =>
       claimNext({
         store: dispatch.store,
@@ -307,7 +318,7 @@ test.each<[string, DesignMode | undefined, SkipReason[], string]>([
       ...(designMode === undefined ? {} : { designMode }),
     });
 
-    const result = await ctx.claim();
+    const result = await ctx.claimWithoutForge();
 
     const received: unknown = [
       result.skips.map((skip) => skip.reason),

@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { AttemptRow, Edge, Effect, ForcedFailure, ItemId, LoadedRules } from '@boxxy/model';
 import { brandSchemas } from '@boxxy/model';
+import { buildMockFactId } from '@boxxy/model/test-utils/build-mock-fact-id';
 import { buildMockPhaseKind } from '@boxxy/model/test-utils/build-mock-phase-kind';
 import { createFakeNotifier } from '@boxxy/model/test-utils/create-fake-notifier';
 import invariant from 'tiny-invariant';
@@ -144,6 +145,54 @@ test('it applies the item changes of an accepted triage in the settle change', a
     ['The app reads dark at night.'],
     [[other, 'relates-to']],
     1,
+  ]);
+});
+
+test('it keeps the attended design mode the owner set after a triage close-out asked for agent', async () => {
+  const ctx = await setupTest();
+  const attempt = await ctx.claimAt('triage');
+
+  await ctx.closeOut(attempt, {
+    result: { kind: 'accepted' },
+    set: { designMode: 'agent' },
+    relations: [],
+    friction: [],
+  });
+
+  await ctx.store.exclusive((tx) =>
+    tx.applyChange({
+      at: ctx.clock.now(),
+      writes: [
+        {
+          op: 'update',
+          table: 'items',
+          key: { id: attempt.item },
+          expect: {},
+          set: { fields: { designMode: 'attended' } },
+        },
+      ],
+      facts: [
+        {
+          id: buildMockFactId(),
+          type: 'boxxy.item.edited',
+          entity: `boxxy:item:${attempt.item}`,
+          actor: 'boxxy:owner:local',
+          payload: { fields: { designMode: 'attended' }, byAttempt: null },
+        },
+      ],
+    }),
+  );
+
+  await ctx.settle(attempt);
+
+  const detail = await ctx.readItem(attempt.item);
+  const [settled] = await ctx.listFacts('boxxy.attempt.settled');
+
+  const received: unknown = [detail.item.fields, settled?.payload];
+
+  expect(received).toMatchObject([
+    { designMode: 'attended' },
+    { skippedEffects: [{ effect: 'set-field', reason: 'the owner set an attended design' }] },
   ]);
 });
 

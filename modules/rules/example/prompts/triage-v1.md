@@ -26,6 +26,10 @@ Triage this item.
 {{ notes }}
 {%- endif %}
 
+The item was filed with {% if kind %}the kind `{{ kind }}`{% else %}no kind{% endif %} and the
+design mode `{{ design_mode }}`. Set `designMode: attended` in `set` when the owner must settle the
+design; never set `agent` on an `attended` item.
+
 Before you decide, look for other items of this repo that ask for the same work or overlap it. Run
 `boxxy attempt list-items --text <word>` once for each key word of the title and the outcome, and
 add `--state done` to find work that has landed. Read each likely match with

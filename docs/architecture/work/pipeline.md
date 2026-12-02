@@ -173,8 +173,9 @@ An item's design runs in `agent` mode by default. In `attended` mode the owner w
 in its session, and the agent closes out when the owner is done. The owner sets `designMode` when
 filing or editing the item, or a triage close-out sets it. A triage close-out may move an item from
 `agent` to `attended`, and boxxy refuses one that moves an `attended` item to `agent`, because only
-the owner lowers it. An attended design takes its seats even when the owner is away, so it sleeps
-and gives them back after `sleep.afterUnattendedMinutes` with no owner attached.
+the owner lowers it. When the owner raises the item to `attended` after the close-out, the settle
+skips the close-out's `agent`. An attended design takes its seats even when the owner is away, so it
+sleeps and gives them back after `sleep.afterUnattendedMinutes` with no owner attached.
 
 A limit caps how many attempts run at once. It has a name, a maximum and a filter on the phase and
 the item's fields. The claim starts an attempt only when every limit that counts it has a free seat,
@@ -278,7 +279,7 @@ A session reads its whole task from its launch prompt. The claim renders it from
 | `security`            | `true` when the item has the security mark, else empty                                                                  |
 | `ticket`              | the whole item, `# <title>` then each non-empty section under its own heading; leaves out `security`                    |
 | `attempt_id`, `input` | the attempt's ID, and its input as JSON                                                                                 |
-| `kind`                | the item's kind; empty for an item filed with none, whose kind is `core.idea` until triage sets one                     |
+| `kind`                | the item's kind, which only triage changes; empty for `core.idea`, the kind of an item filed with none                  |
 | `design_mode`         | the item's design mode, `agent` or `attended`; `agent` for an item that sets none                                       |
 
 Every placeholder but `ticket` gives its content only, with no heading. A template author needs four

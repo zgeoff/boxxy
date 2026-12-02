@@ -279,6 +279,23 @@ test.each<[string, string, ItemFields, string]>([
   },
 );
 
+test('it renders the kind and the design mode in the example triage prompt', () => {
+  const item = buildMockV1ItemView({
+    kind: brandSchemas.itemKindName.parse('core.idea'),
+    fields: { designMode: 'attended' },
+  });
+
+  const values = buildPromptValues({ item, attempt: 'att-1', notes: [], input: {} });
+
+  const template = new TextDecoder().decode(
+    buildExampleLoadInput().checkout.files.get('prompts/triage-v1.md'),
+  );
+
+  expect(renderPromptTemplate(template, values)).toContain(
+    'The item was filed with no kind and the\ndesign mode `attended`.',
+  );
+});
+
 test('it gives the security placeholder the text true for an item with the security mark', () => {
   const item = buildMockV1ItemView({ fields: { security: true } });
   const values = buildPromptValues({ item, attempt: 'att-1', notes: [], input: {} });

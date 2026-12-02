@@ -1,4 +1,5 @@
 import type {
+  DesignMode,
   Forge,
   ItemView,
   PipelineStep,
@@ -8,6 +9,7 @@ import type {
   WaitedAnswer,
 } from '@boxxy/model';
 import { getDesignMode, pickWaitSkip } from '@boxxy/model';
+import { P, match } from 'ts-pattern';
 import { filterTaggedCriteria } from './filter-tagged-criteria.ts';
 
 interface ReadGateSkipInput {
@@ -51,15 +53,27 @@ async function readConditionSkip(
   condition: SkipCondition,
   input: ReadGateSkipInput,
 ): Promise<SkipReason | null> {
-  if ('designMode' in condition) {
-    const mode = getDesignMode(input.item.fields);
+  const reason = await match(condition)
+    .with({ designMode: P.string }, (gate) => pickDesignModeSkip(gate.designMode, input.item))
+    .with({ checkPassed: P.string }, (gate) => readCheckPassedSkip(gate.checkPassed, input))
+    .exhaustive();
 
-    return mode === condition.designMode ? `design-mode:${mode}` : null;
-  }
+  return reason;
+}
 
-  const passed = await probeCheckPassed(condition.checkPassed, input);
+function pickDesignModeSkip(skipped: DesignMode, item: ItemView): SkipReason | null {
+  const mode = getDesignMode(item.fields);
 
-  return passed ? `check-passed:${condition.checkPassed}` : null;
+  return mode === skipped ? `design-mode:${mode}` : null;
+}
+
+async function readCheckPassedSkip(
+  check: string,
+  input: ReadGateSkipInput,
+): Promise<SkipReason | null> {
+  const passed = await probeCheckPassed(check, input);
+
+  return passed ? `check-passed:${check}` : null;
 }
 
 // A forge that throws reads as not passed: the step runs, and the next claim reads again.

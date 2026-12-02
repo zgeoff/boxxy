@@ -10,7 +10,7 @@ import type {
   RelationTypeName,
   RowWrite,
 } from '@boxxy/model';
-import { brandSchemas, getRelationEnds, hasRelationPath } from '@boxxy/model';
+import { brandSchemas, getDesignMode, getRelationEnds, hasRelationPath } from '@boxxy/model';
 import invariant from 'tiny-invariant';
 import { buildStateFact } from '../pull-requests/build-state-fact.ts';
 import type { EffectContext, EffectHandlers, EffectPlan } from './types.ts';
@@ -125,6 +125,11 @@ export const effectHandlers: EffectHandlers = {
 
     if (closed !== null) {
       return { kind: 'skip', effect, reason: closed };
+    }
+
+    // the close-out check ran before the owner may have raised the item to an attended design
+    if (effect.value === 'agent' && getDesignMode(ctx.item.fields) === 'attended') {
+      return { kind: 'skip', effect, reason: 'the owner set an attended design' };
     }
 
     return buildEditPlan(effect, ctx, {
