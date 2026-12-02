@@ -78,10 +78,9 @@ tag. The tags an acceptance line may carry are the rules file's `criterionTags`.
 `item edit` and a triage or design close-out that sets acceptance refuse a tag the list lacks, and a
 tag stays on its line in the item's state, its facts and `item show`.
 
-A `designMode` condition puts a design step in a pipeline that runs it only for an attended design:
-`skipWhen: [{ designMode: agent }]` with `skip: next` sends every other item straight to the next
-step. The skip writes one skipped attempt, with no session, and the kind still needs a `design`
-recipe for it.
+To run a design step only for an attended design, set `skipWhen: [{ designMode: agent }]` with
+`skip: next`. Every other item goes straight to the next step. The skip writes one skipped attempt,
+with no session, and the kind still needs a `design` recipe for it.
 
 A step with `waits` may also set `waitNoticeHours: <hours>`, the time that an item may wait at the
 step before the owner gets one notice ([the overdue wait](./notices.md#the-notify-notice)). It
