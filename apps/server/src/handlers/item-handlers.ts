@@ -14,7 +14,7 @@ import type {
   RelationRow,
   StoreReader,
 } from '@boxxy/model';
-import { brandSchemas, heldLeverKind, releaseLeverKind } from '@boxxy/model';
+import { brandSchemas, heldLeverKind, releaseLeverKind, untriagedKind } from '@boxxy/model';
 import { ORPCError } from '@orpc/server';
 import type { ServerDeps } from '../types.ts';
 import { api } from './api.ts';
@@ -29,9 +29,6 @@ import { signoffItemHandler } from './signoff-item-handler.ts';
 import { writeLevers } from './write-levers.ts';
 
 const owner = 'boxxy:owner:local';
-
-// the kind of an item filed with none; triage sets the real one
-const untriagedKind = 'core.idea';
 
 // The owner's commands and reads on one item. A command writes one store change with its facts,
 // or nothing; a read writes nothing.

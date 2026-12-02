@@ -296,6 +296,7 @@ export type EngineOutcome = 'lost' | 'unsettleable' | 'skipped';
 export type SkipReason =
   | `no-criteria-tagged:${string}`
   | `check-passed:${string}`
+  | `design-mode:${DesignMode}`
   | `wait-skip:${string}`;
 
 // each field holds a list of values, never one string

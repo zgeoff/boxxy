@@ -1,5 +1,6 @@
 import type { LoadRejection } from '@boxxy/model';
 import { engineHoldReasons } from '@boxxy/model';
+import { match } from 'ts-pattern';
 import type { ParsedRulesFile, ParsedStep } from '../parse/rules-file-schema.ts';
 import { buildRejection } from './build-rejection.ts';
 
@@ -61,7 +62,7 @@ function collectStepGateRejections(
   ];
 }
 
-const checkPassedCondition = 'checkPassed';
+const designModes: ReadonlySet<unknown> = new Set(['agent', 'attended']);
 
 function collectConditionRejections(
   step: ParsedStep,
@@ -69,25 +70,35 @@ function collectConditionRejections(
   path: readonly PropertyKey[],
 ): LoadRejection[] {
   const [name] = Object.keys(condition);
+  const value = name === undefined ? undefined : condition[name];
 
-  if (name !== checkPassedCondition) {
-    return [
+  return match(name)
+    .returnType<LoadRejection[]>()
+    .with('checkPassed', () =>
+      typeof value === 'string' && value !== ''
+        ? []
+        : [
+            buildRejection([...path, 'checkPassed'], {
+              kind: 'invalid',
+              message: 'checkPassed names a check, as a non-empty string',
+            }),
+          ],
+    )
+    .with('designMode', () =>
+      designModes.has(value)
+        ? []
+        : [
+            buildRejection([...path, 'designMode'], {
+              kind: 'invalid',
+              message: 'designMode names a design mode, agent or attended',
+            }),
+          ],
+    )
+    .otherwise(() => [
       buildRejection(path, {
         kind: 'unknown-skip-condition',
         phase: step.phase,
         condition: name ?? '',
       }),
-    ];
-  }
-
-  const check = condition[name];
-
-  return typeof check === 'string' && check !== ''
-    ? []
-    : [
-        buildRejection([...path, name], {
-          kind: 'invalid',
-          message: 'checkPassed names a check, as a non-empty string',
-        }),
-      ];
+    ]);
 }

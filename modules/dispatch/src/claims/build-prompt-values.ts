@@ -1,4 +1,4 @@
-import { getLaunchSections } from '@boxxy/model';
+import { getDesignMode, getLaunchSections, untriagedKind } from '@boxxy/model';
 import type { Design, ItemView, JsonValue, NoteRow, SentBack } from '@boxxy/model';
 import type { PromptValues } from '@boxxy/prompt-template';
 import { match } from 'ts-pattern';
@@ -49,6 +49,8 @@ export function buildPromptValues(parts: PromptValueParts): PromptValues {
     body: item.body,
     repo: item.repo,
     item_ref: item.ref,
+    kind: item.kind === untriagedKind ? '' : item.kind,
+    design_mode: getDesignMode(item.fields),
     attempt_id: parts.attempt,
     acceptance,
     design,

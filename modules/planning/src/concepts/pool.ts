@@ -1,5 +1,5 @@
 import type { Concept } from '@boxxy/model';
-import { defineSignal } from '@boxxy/model';
+import { defineSignal, getDesignMode } from '@boxxy/model';
 import { z } from 'zod';
 
 export const pool: Concept = {
@@ -17,7 +17,6 @@ export const pool: Concept = {
     { name: 'kind', value: (item) => item.kind },
     { name: 'repo', value: (item) => item.repo },
 
-    // an item that sets no design mode runs in agent mode
-    { name: 'designMode', value: (item) => item.fields.designMode ?? 'agent' },
+    { name: 'designMode', value: (item) => getDesignMode(item.fields) },
   ],
 };

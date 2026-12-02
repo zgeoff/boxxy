@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { brandSchemas } from '@boxxy/model';
+import type { ItemFields } from '@boxxy/model';
 import { buildMockV1ItemView } from '@boxxy/model/test-utils/build-mock-v1-item-view';
 import { renderPromptTemplate } from '@boxxy/prompt-template';
 import { buildExampleLoadInput } from '@boxxy/rules/test-utils/build-example-load-input';
@@ -68,6 +69,8 @@ test('it builds every placeholder from the item, the notes and the phase input',
     body: '## Scope\n\nThe upload row only.',
     repo: item.repo,
     item_ref: item.ref,
+    kind: 'core.issue',
+    design_mode: 'agent',
     attempt_id: 'att-1',
     acceptance: '- a1: It retries',
     design: 'One button.\n\n```ts\nretry();\n```\n\nLocation: docs/design/retry.md',
@@ -243,6 +246,38 @@ test('it builds each empty section as the empty string', () => {
 
   expect(values.ticket).toBe('# T\n\nO');
 });
+
+test.each<[string, string, ItemFields, string]>([
+  [
+    'no kind and no design mode',
+    'core.idea',
+    {},
+    'The request was filed with no kind and the design mode `agent`.',
+  ],
+  [
+    'a kind and the attended design mode',
+    'bug',
+    { designMode: 'attended' },
+    'The request was filed with the kind `bug` and the design mode `attended`.',
+  ],
+  [
+    'a kind and the agent design mode',
+    'core.issue',
+    { designMode: 'agent' },
+    'The request was filed with the kind `core.issue` and the design mode `agent`.',
+  ],
+])(
+  'it renders the kind and the design mode of an item filed with %s',
+  (_title, kind, fields, sentence) => {
+    const item = buildMockV1ItemView({ kind: brandSchemas.itemKindName.parse(kind), fields });
+    const values = buildPromptValues({ item, attempt: 'att-1', notes: [], input: {} });
+
+    const template =
+      'The request was filed with {% if kind %}the kind `{{ kind }}`{% else %}no kind{% endif %} and the design mode `{{ design_mode }}`.';
+
+    expect(renderPromptTemplate(template, values)).toBe(sentence);
+  },
+);
 
 test('it gives the security placeholder the text true for an item with the security mark', () => {
   const item = buildMockV1ItemView({ fields: { security: true } });

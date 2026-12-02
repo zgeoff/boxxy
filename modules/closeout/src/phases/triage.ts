@@ -5,7 +5,13 @@ import type {
   Effect,
   TriageCloseOut,
 } from '@boxxy/model';
-import { brandSchemas, definePhase, toJSONValue, triageCloseOutSchema } from '@boxxy/model';
+import {
+  brandSchemas,
+  definePhase,
+  getDesignMode,
+  toJSONValue,
+  triageCloseOutSchema,
+} from '@boxxy/model';
 import { match } from 'ts-pattern';
 import type { z } from 'zod';
 import { buildSchemaParser } from '../build-schema-parser.ts';
@@ -48,6 +54,10 @@ export const triage = definePhase({
   }),
 });
 
+// The owner routes an item to an attended design, and triage may raise the mode but never lower it.
+const designModeDowngradeMessage =
+  'the owner set this item to an attended design, and triage may not change it to `agent`: leave `designMode` out of `set`, and when you think the item needs no design with the owner, say why in Context';
+
 function collectTriageProblems(closeOut: TriageCloseOut, ctx: CloseOutContext): CloseOutProblem[] {
   const acceptance = closeOut.set?.acceptance ?? ctx.item.acceptance;
   const kind = closeOut.set?.kind;
@@ -65,6 +75,9 @@ function collectTriageProblems(closeOut: TriageCloseOut, ctx: CloseOutContext): 
       : []),
     ...(kind !== undefined && !ctx.world.kinds.has(kind)
       ? [{ kind: 'unknown-kind' as const, itemKind: kind }]
+      : []),
+    ...(getDesignMode(ctx.item.fields) === 'attended' && closeOut.set?.designMode === 'agent'
+      ? [{ kind: 'phase-rule' as const, message: designModeDowngradeMessage }]
       : []),
     ...collectCriterionTagProblems(closeOut.set?.acceptance ?? [], ctx),
     ...collectOpenItemProblems(parts, ctx),

@@ -6,7 +6,13 @@ import type {
   Effect,
   RelationDraft,
 } from '@boxxy/model';
-import { brandSchemas, definePhase, designCloseOutSchema, toJSONValue } from '@boxxy/model';
+import {
+  brandSchemas,
+  definePhase,
+  designCloseOutSchema,
+  getDesignMode,
+  toJSONValue,
+} from '@boxxy/model';
 import { match } from 'ts-pattern';
 import type { z } from 'zod';
 import { buildSchemaParser } from '../build-schema-parser.ts';
@@ -28,7 +34,7 @@ export const design = definePhase({
   worker: brandSchemas.workerKindName.parse('atc.session'),
   outcomes: ['designed', 'blocked', 'abandoned'],
   needsAcceptance: false,
-  mode: (item) => (item.fields.designMode === 'attended' ? 'attended' : 'agent'),
+  mode: (item) => getDesignMode(item.fields),
   input: (ctx) =>
     toJSONValue({
       acceptance: buildCriterionTexts(ctx.item),

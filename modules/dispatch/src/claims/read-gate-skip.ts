@@ -7,7 +7,7 @@ import type {
   SkipReason,
   WaitedAnswer,
 } from '@boxxy/model';
-import { pickWaitSkip } from '@boxxy/model';
+import { getDesignMode, pickWaitSkip } from '@boxxy/model';
 import { filterTaggedCriteria } from './filter-tagged-criteria.ts';
 
 interface ReadGateSkipInput {
@@ -25,7 +25,7 @@ interface ReadGateSkipInput {
 }
 
 // The reason the step skips, or null when no gate says skip. The gates run in a fixed order,
-// `criteria`, then `skipWhen`, then the waits, and the first that says skip settles the step.
+// `criteria`, then `skipWhen` in its order, then the waits, and the first that says skip settles the step.
 export async function readGateSkip(input: ReadGateSkipInput): Promise<SkipReason | null> {
   const criteria = input.step.criteria;
 
@@ -37,21 +37,33 @@ export async function readGateSkip(input: ReadGateSkipInput): Promise<SkipReason
   }
 
   for (const condition of input.step.skipWhen ?? []) {
-    const passed = await probeCondition(condition, input);
+    const reason = await readConditionSkip(condition, input);
 
-    if (passed) {
-      return `check-passed:${condition.checkPassed}`;
+    if (reason !== null) {
+      return reason;
     }
   }
 
   return pickWaitSkip(input.waits);
 }
 
-// A forge that throws reads as not passed: the step runs, and the next claim reads again.
-async function probeCondition(
+async function readConditionSkip(
   condition: SkipCondition,
   input: ReadGateSkipInput,
-): Promise<boolean> {
+): Promise<SkipReason | null> {
+  if ('designMode' in condition) {
+    const mode = getDesignMode(input.item.fields);
+
+    return mode === condition.designMode ? `design-mode:${mode}` : null;
+  }
+
+  const passed = await probeCheckPassed(condition.checkPassed, input);
+
+  return passed ? `check-passed:${condition.checkPassed}` : null;
+}
+
+// A forge that throws reads as not passed: the step runs, and the next claim reads again.
+async function probeCheckPassed(check: string, input: ReadGateSkipInput): Promise<boolean> {
   const latest = input.pullRequests.at(-1);
 
   if (input.forge === null || latest === undefined) {
@@ -71,7 +83,7 @@ async function probeCondition(
 
     const checks = await input.forge.readChecks(latest.repo, head);
 
-    return checks.get(condition.checkPassed)?.state === 'success';
+    return checks.get(check)?.state === 'success';
   } catch {
     return false;
   }

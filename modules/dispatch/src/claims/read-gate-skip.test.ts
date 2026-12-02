@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { Criterion } from '@boxxy/model';
+import type { Criterion, DesignMode, SkipReason } from '@boxxy/model';
 import { brandSchemas } from '@boxxy/model';
 import invariant from 'tiny-invariant';
 import { buildMockPauseChange } from '../test-utils/build-mock-pause-change.ts';
@@ -12,7 +12,7 @@ import { seedMergedItem, seededMergeCommit } from '../test-utils/seed-merged-ite
 import { claimNext } from './claim-next.ts';
 
 async function setupTest(
-  gates: { review?: string[]; verifyProd?: boolean } = {},
+  gates: { design?: string[]; review?: string[]; verifyProd?: boolean } = {},
   repos?: Parameters<typeof createTestDispatch>[0],
 ) {
   const dispatch = await createTestDispatch(repos);
@@ -25,6 +25,7 @@ async function setupTest(
       resume: false,
       gates: {
         criterionTags: ['prod', 'qa'],
+        ...(gates.design === undefined ? {} : { design: gates.design }),
         ...(gates.review === undefined ? {} : { review: gates.review }),
         ...(gates.verifyProd === true
           ? {
@@ -287,6 +288,34 @@ test.each([
     const skippedReasons = reason === undefined ? [] : [reason];
 
     expect(received).toStrictEqual([skippedReasons, phase, built.item]);
+  },
+);
+
+test.each<[string, DesignMode | undefined, SkipReason[], string]>([
+  ['no design mode', undefined, ['design-mode:agent'], 'build'],
+  ['the agent design mode', 'agent', ['design-mode:agent'], 'build'],
+  ['the attended design mode', 'attended', [], 'design'],
+])(
+  'it skips a step gated on the agent design mode for an item with %s, and runs it otherwise',
+  async (_title, designMode, reasons, phase) => {
+    const ctx = await setupTest({
+      design: ['      skipWhen: [{ designMode: agent }]', '      skip: next'],
+    });
+
+    const item = await ctx.seedItem({
+      phase: brandSchemas.phaseName.parse('design'),
+      ...(designMode === undefined ? {} : { designMode }),
+    });
+
+    const result = await ctx.claim();
+
+    const received: unknown = [
+      result.skips.map((skip) => skip.reason),
+      result.pick?.attempt.phase,
+      result.pick?.attempt.item,
+    ];
+
+    expect(received).toStrictEqual([reasons, phase, item]);
   },
 );
 

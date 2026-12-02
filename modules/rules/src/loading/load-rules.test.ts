@@ -3046,7 +3046,7 @@ test.each([
   [
     'an unknown placeholder',
     'Build {{ title }}.\n\n{% if design %}{{ desgin }}{% endif %}\n',
-    'the template names "desgin", which is not a placeholder; the placeholders are ticket, title, outcome, body, acceptance, design, conclusion, findings, stopped, previous, notes, security, repo, item_ref, attempt_id, input',
+    'the template names "desgin", which is not a placeholder; the placeholders are ticket, title, outcome, body, acceptance, design, conclusion, findings, stopped, previous, notes, security, repo, item_ref, attempt_id, input, kind, design_mode',
   ],
   [
     'a syntax error',

@@ -13,10 +13,11 @@ export interface VerifyRulesInput {
   // false: no edge of the pipeline carries `resume: true`, so only the grader keeps a session
   readonly resume: boolean;
 
-  // criterion tags for the file, and the gate lines of the review and verify steps, each line
-  // indented as a key of the step
+  // criterion tags for the file, and the gate lines of the design, review and verify steps, each
+  // line indented as a key of the step
   readonly gates?: {
     readonly criterionTags: readonly string[];
+    readonly design?: readonly string[];
     readonly review?: readonly string[];
     readonly verify?: readonly string[];
   };
@@ -108,6 +109,7 @@ function buildVerifyRulesText(text: string, input: VerifyRulesInput): string {
 function buildGateReplacements(
   gates: NonNullable<VerifyRulesInput['gates']>,
 ): readonly (readonly [string, string])[] {
+  const design = (gates.design ?? []).map((line) => `${line}\n`).join('');
   const review = (gates.review ?? []).map((line) => `${line}\n`).join('');
   const verify = (gates.verify ?? []).map((line) => `${line}\n`).join('');
 
@@ -115,6 +117,10 @@ function buildGateReplacements(
     [
       'criterionTags: [prod] # the only tags that an acceptance line may carry\n',
       `criterionTags: [${gates.criterionTags.join(', ')}]\n`,
+    ],
+    [
+      '      timeoutMinutes: 90 # the clock of an agent-mode attempt; an attended one sleeps instead\n',
+      `      timeoutMinutes: 90\n${design}`,
     ],
     ['      timeoutMinutes: 45\n', `      timeoutMinutes: 45\n${review}`],
     [
