@@ -24,13 +24,11 @@ The mistakes that cost the most time:
   that touches the app fails with exit code 3.
 - **Editing the app's code while `up` runs it.** The next app command fails with `doctor-required`:
   run `up --restart`, `doctor`, then the journey.
-- **Running `done` before you check the end state.** `done` checks only that one journey command
-  succeeded.
 
 ## Key rules
 
 - [Check a change](#check-a-change): for each changed feature, run its journey, check the end state,
-  then `done`; then push and publish with the upload token read in a subshell (step 10).
+  then `done`; then push and publish.
 - [Read the envelope](#read-the-envelope): branch on the exit code and `error.code`, never on the
   message, which can change in any release.
 - [Targets](#targets): check a change on a launch target, a target whose app `bun verify up` starts
@@ -44,7 +42,7 @@ The mistakes that cost the most time:
 - [Exit codes](references/exit-codes.md): when a command fails, what to do for its exit code and
   `error.code`.
 - [Edit the skill](references/edit-the-skill.md): before you edit this skill or a feature file.
-- [Publish the report](references/publish.md): step 10, the upload token and the `publish` command.
+- [Publish the report](references/publish.md): step 10, with the upload token read in a subshell.
 
 Read a feature's file before you run its journey.
 
