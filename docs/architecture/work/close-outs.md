@@ -17,7 +17,7 @@ applies the effects, read [settle](./attempts.md#settle).
 ## The phase kinds
 
 boxxy has seven phase kinds: `triage`, `design`, `build`, `review`, `verify`, `merge` and `live`.
-[The pipeline](./pipeline.md#phases-and-edges) gives their order, and each item runs the ones its
+For their order, read [the pipeline](./pipeline.md#phases-and-edges). Each item runs the ones its
 rules file sets. `phaseKinds` in `modules/closeout/` lists every kind that needs no port, for the
 rules loader. The server adds the review phase kind, because the review's parser and settle read
 through its review gate. `libs/model/src/closeouts/types.ts` holds each close-out body and each
@@ -71,10 +71,9 @@ the parser sets, and may carry `relations`.
 - **`result`** records how the attempt ended, from the agent's side. It never records a merge or a
   green build, because boxxy reads those from GitHub and CI.
 - **`criteria`** cites evidence for each acceptance line. Each line of an item's acceptance list
-  holds an ID, its text, the IDs of its evidence and optional tags.
-  [The build close-out](./pipeline.md#the-build-close-out) lists the citations the server checks.
-  boxxy never reads the evidence to decide that an item is done
-  ([derived item state](./pipeline.md#derived-item-state)).
+  holds an ID, its text, the IDs of its evidence and optional tags. For the citations the server
+  checks, read [the build close-out](./pipeline.md#the-build-close-out). boxxy never reads the
+  evidence to decide that an item is done ([derived item state](./pipeline.md#derived-item-state)).
 - **`openItems`** lists work the agent found and did not do. Each entry holds `kind`, `title`,
   `body`, an optional `security` and an optional `acceptance` list. `kind` is any item kind the
   rules know, and the parser refuses another as `unknown-kind`. `security: true` gives the filed
