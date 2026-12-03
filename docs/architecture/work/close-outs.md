@@ -6,7 +6,7 @@ what only it knows, such as how its work ended and the work it found and did not
 everything else from facts: commits, pull requests, CI results, review findings, tokens and time.
 Two close-outs have no agent behind them. The runner writes the merge close-out from the job's
 finish, and the server builds the review close-out from the review tool's raw result. A close-out
-has no free-text `learnings` or `intent` field, because nothing acts on free text.
+has no free-text `learnings` or `intent` field, because nothing would act on either field.
 
 Each phase kind brings its own close-out type, a parser for it, and a settle rule that turns a
 parsed close-out into an outcome and a list of effects. The parser runs when the agent sends the

@@ -61,7 +61,7 @@ export declare function dedupeOpenItems(entries: readonly OpenItem[], open: read
 /** Lowercases, trims, and collapses each run of whitespace to one space. Slice 1. */
 export declare function normaliseTitle(title: string): string;
 
-// ── Other phase kinds (later; close-outs.md "Phase kinds not built yet") ───────────────────────
+// ── Other phase kinds (later; close-outs.md "Close-out constraints not built yet") ───────────────────────
 
 /** Triage carries a typed `size`, which cohort keys and the forecast read. Later. */
 export type TriageCloseOut = {

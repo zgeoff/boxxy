@@ -248,12 +248,13 @@ cite a `test` or a `live-check` that it ran in place of the stale evidence. The 
 re-checks the citations of an earlier round's close-out, and no other evidence kind gets the
 problem.
 
-The close-out parser returns every problem at once, except that a close-out which fails the schema
-gets only its schema problems. Each problem's path points at the index the agent sent. The parser
-drops a friction entry whose target is missing or null, counts it, and ignores any `frictionDropped`
-count the agent sends. Before settle files an open item, it matches the item against the repo's open
-items of the same kind by title, trimmed, lowercased and with its whitespace collapsed. Two entries
-in one close-out with the same title file only the first.
+The close-out parser returns every problem of the first step that fails, and skips the steps after
+it ([how a parser reads a close-out](./close-outs.md#how-a-parser-reads-a-close-out)). Each
+problem's path points at the index the agent sent. The parser drops a friction entry whose target is
+missing or null, counts it, and ignores any `frictionDropped` count the agent sends. Before settle
+files an open item, it matches the item against the repo's open items of the same kind by title,
+trimmed, lowercased and with its whitespace collapsed. Two entries in one close-out with the same
+title file only the first.
 
 ## Evidence
 
@@ -362,8 +363,9 @@ which no edge matches. The item holds, and `boxxy item retry <item> --phase <pha
 
 A failure the runner sets wins over any close-out the attempt holds, and such a settle applies no
 effects, so it files none of the close-out's open items. An attempt fails with `closeout-missing`
-when it settles with no close-out and none of the failures below. A design, build or verify
-close-out with the outcome `blocked` or `abandoned` fails with the outcome name
+when it settles with no close-out and none of the failures below. A close-out's own settle sets the
+failure of a failed outcome, such as a `blocked` build or a review that ended other than passed or
+blocked on findings
 ([the phase kinds](./close-outs.md#what-each-parser-refuses-and-each-settle-asks-for)). The runner
 sets every other failure:
 

@@ -1,6 +1,7 @@
 # 0009: Close-outs hold what only the agent knows
 
 Date: 2026-11-04
+Updated: 2026-12-03
 
 ## Decision
 
@@ -33,3 +34,7 @@ as prose that agents wrote by hand, with the status field falling behind (measur
 Each close-out field here is either derived from facts or typed so that boxxy can act on it: a
 criterion ties to evidence, an open item becomes an item, and friction becomes a proposal for a
 named fix.
+
+## Changes
+
+- 2026-12-03: boxxy rejects a close-out that doesn't parse, and the attempt stays open for the agent to send it again. An item is done when it reaches the end of its pipeline and one of its build pull requests has merged, and boxxy never reads the evidence to decide it. The runner writes the merge close-out, and the server builds the review close-out, so neither has an agent behind it.

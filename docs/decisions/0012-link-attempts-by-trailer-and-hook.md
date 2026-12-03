@@ -10,7 +10,7 @@ request](../architecture/interfaces/github.md#linking-a-pull-request) and
 [the pull request watch](../architecture/interfaces/github.md#the-pull-request-watch) describe both
 links.
 
-- **Commits:** each commit carries a trailer with the attempt id.
+- **Commits:** a commit links to its attempt by a trailer with the attempt id.
 - **PRs:** a PostToolUse hook that sees `gh pr create` records the PR against the attempt, from the
   command's own output.
 
