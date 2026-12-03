@@ -218,12 +218,12 @@ noslop's result. The store, the facts and the phase inputs read it as a `ReviewC
 change to the stored data. pepys reads only its `unrelatedLines`, which comes out null. The review
 parser still refuses that shape, so a session can never send it.
 
-| Stored field                              | Read as                                                                                                                                                               |
-| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `verdict` `passed`                        | a `passed` reading with no open finding                                                                                                                               |
-| `verdict` `changes-requested`             | a reading blocked on `open-findings`. Each finding counts as `high`, because the old shape kept no severity and each finding sent the item back                       |
-| the findings' `path`s                     | `findingPaths`, which the next review's `unrelatedLines` reads                                                                                                        |
-| the findings' titles, places and bodies   | `answerHint`, which the next build's launch prompt shows while that review is the newest reason the item came back, because the review tool never held those findings |
-| `noslop.head`, `noslop.reviewID`          | the reading's `head` and `ref`                                                                                                                                        |
-| no round, cause, cost or `unrelatedLines` | `round` and `cause` null, no calls, `unrelatedLines` null                                                                                                             |
-| `noslop.report`, the counts, `friction`   | dropped. The settle of that review already recorded the friction as proposals                                                                                         |
+| Stored field                              | Read as                                                                                                                                                            |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `verdict` `passed`                        | a `passed` reading with no open finding                                                                                                                            |
+| `verdict` `changes-requested`             | a reading blocked on `open-findings`. Each finding counts as `high`, because the old shape kept no severity and each finding sent the item back                    |
+| the findings' `path`s                     | `findingPaths`, which the next review's `unrelatedLines` reads                                                                                                     |
+| the findings' titles, places and bodies   | `answerHint`, because the review tool never held those findings. The next build's launch prompt shows it while that review is the newest reason the item came back |
+| `noslop.head`, `noslop.reviewID`          | the reading's `head` and `ref`                                                                                                                                     |
+| no round, cause, cost or `unrelatedLines` | `round` and `cause` null, no calls, `unrelatedLines` null                                                                                                          |
+| `noslop.report`, the counts, `friction`   | dropped. The settle of that review already recorded the friction as proposals                                                                                      |

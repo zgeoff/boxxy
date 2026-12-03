@@ -158,8 +158,8 @@ and under the new rules, and writes nothing.
 A hold stops the item until the owner acts, and the settle that leaves an item on hold writes a
 notice ([notices](./notices.md)). An agent asks the owner a question the same way: it closes out
 `blocked` with the question as its reason, or `needs-owner` at triage. The owner reads the question
-with `boxxy item show`, answers with `boxxy item note`, or with `boxxy item edit` when the answer
-changes the item, and runs `boxxy item retry`.
+with `boxxy item show`, answers with `boxxy item note`, and runs `boxxy item retry`. When the answer
+changes the item, the owner answers with `boxxy item edit` instead.
 
 The next attempt gets the question in `{{ stopped }}` and the answer in `{{ notes }}`. A blocked
 attempt fails, so the next attempt also gets what it left in `{{ previous }}`
