@@ -23,8 +23,8 @@ flowchart LR
   plugin --> reports[the cost and stage-time reports]
 ```
 
-The store writes a change and its facts to the outbox in one transaction. The sender, a loop in the
-server, sends the unsent facts to pepys in store order, except a parked fact (below). boxxy's
+In one transaction, the store writes a change and adds its facts to the outbox. The sender, a loop
+in the server, sends the unsent facts to pepys in store order, except a parked fact (below). boxxy's
 plug-in inside pepys rebuilds each item's rows from its facts, and the two reports read those rows.
 The facts carry everything pepys needs to rebuild every item.
 

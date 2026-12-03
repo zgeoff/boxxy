@@ -54,8 +54,8 @@ and start as any other.
 
 The runner spawns a fresh session instead when the item has no kept session, or when atc refuses the
 wake for a cause other than capacity or an unreachable host; the `started` fact records that
-fallback. Either way, the new session's start clears the kept session from the item. It stays on the
-item in these cases:
+fallback. Either way, the new session's start clears the kept session from the item. The kept
+session stays on the item in these cases:
 
 - **atc refuses the wake for capacity.** The attempt is deleted as a spawn refused for capacity is,
   and the next claim tries the wake again, because a fresh spawn would meet the same lack of room.

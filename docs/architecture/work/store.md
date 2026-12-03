@@ -2,7 +2,7 @@
 
 The boxxy store is one SQLite file that only the server writes. For what it holds and why claims
 live in it, read [The data](../overview.md#the-data). For the meaning of attempt, claim, lever,
-limit, seat and fact, read [Terms](../overview.md#terms). This doc covers how a write lands, what
+limit, seat and fact, read [Terms](../overview.md#terms). Read on for how a write lands, what
 refuses one, and the settings the store runs under.
 
 ## One change at a time

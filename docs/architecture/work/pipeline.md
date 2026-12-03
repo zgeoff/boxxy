@@ -50,10 +50,10 @@ An edge is one of these:
 - `{ end }` ends the pipeline with a reason.
 - `{ hold }` holds the item for the owner with a reason.
 
-Any edge that is an object takes `notify: true`. At settle, a `{ to }` or `{ end }` edge with
-`notify: true` writes a [notify notice](./notices.md#the-notify-notice) and holds nothing. A
-`{ hold }` edge with `notify`, and a `{ to }` edge past its `max`, write only the hold notice.
-`next` and `again` take no `notify`.
+Any edge that is an object takes `notify: true`. At settle, boxxy writes a
+[notify notice](./notices.md#the-notify-notice) for a `{ to }` or `{ end }` edge with
+`notify: true`, and holds nothing. For a `{ hold }` edge with `notify`, and for a `{ to }` edge past
+its `max`, boxxy writes only the hold notice. `next` and `again` take no `notify`.
 
 ## Step gates and skips
 
