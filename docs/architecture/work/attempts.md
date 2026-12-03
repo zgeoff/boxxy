@@ -13,10 +13,9 @@ reads sessions, puts them to sleep, wakes them or settles them.
 
 [The pipeline](./pipeline.md) covers what an outcome does to the item.
 [Agent sessions](./sessions.md) covers the session itself: keeping it for rework, cleaning it up,
-and the atc adapter. The [close-outs design](../../design/boxxy/close-outs.md) covers each phase
-kind's close-out, and the [job attempts design](../../design/boxxy/review-and-merge.md#job-attempts)
-covers attempts with no session, such as a merge. The [overview](../overview.md#terms) defines the
-shared terms.
+and the atc adapter. [Close-outs](./close-outs.md) covers each phase kind's close-out, and the
+[job attempts design](../../design/boxxy/review-and-merge.md#job-attempts) covers attempts with no
+session, such as a merge. The [overview](../overview.md#terms) defines the shared terms.
 
 ## The states
 
@@ -352,9 +351,9 @@ would throw and roll back the whole settle, and the attempt would sit in `closin
 
 When the item is about to hold, settle withholds each effect that changes the item itself: the
 close, a relation, and a new kind, field, acceptance list or body. It still files new items, records
-each [friction](../../design/boxxy/close-outs.md#friction) proposal, and adds a `blocks` relation
-from another item to this one. The `settled` fact lists each withheld effect with its reason, and
-settle writes the hold's [notice](./notices.md) in the same change.
+each [friction](./close-outs.md#the-build-close-out) proposal, and adds a `blocks` relation from
+another item to this one. The `settled` fact lists each withheld effect with its reason, and settle
+writes the hold's [notice](./notices.md) in the same change.
 
 Settle never throws on stored data. The phase kind loaded now can differ from the one that accepted
 the close-out, so its settle rule runs inside a catch. When it throws, or returns an outcome its
@@ -365,8 +364,8 @@ A failure the runner sets wins over any close-out the attempt holds, and such a 
 effects, so it files none of the close-out's open items. An attempt fails with `closeout-missing`
 when it settles with no close-out and none of the failures below. A design, build or verify
 close-out with the outcome `blocked` or `abandoned` fails with the outcome name
-([the phase kinds](../../design/boxxy/close-outs.md#the-v1-phase-kinds)). The runner sets every
-other failure:
+([the phase kinds](./close-outs.md#what-each-parser-refuses-and-each-settle-asks-for)). The runner
+sets every other failure:
 
 | Failure            | Cause                                                                                                                                                     | Counts against `maxAttempts` |
 | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |

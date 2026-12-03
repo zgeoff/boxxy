@@ -339,7 +339,7 @@ export type FaultRecord = {
   readonly error: string;
 };
 
-// ── Evidence and pull requests (slice 1, close-outs.md "Linking attempts to commits and PRs") ──
+// ── Evidence and pull requests (slice 1, architecture/interfaces/github.md "Linking a pull request") ──
 
 export type EvidenceSource = "hook" | "trailer" | "agent" | "watch"; // `watch`: the PR watch
 
@@ -412,7 +412,7 @@ export type LoadedRecipe = Omit<RecipeMaterial, "pluginFolderHash">;
 /** A recipe with its hash, as claimNext computes it. */
 export type ResolvedRecipe = RecipeMaterial & { readonly hash: RecipeHash };
 
-// ── The build close-out's shape (slice 1, close-outs.md "The build close-out") ─────────────────
+// ── The build close-out's shape (slice 1, architecture/work/close-outs.md "The build close-out") ──
 // The shape and its zod schema live here; the parser, the criteria check and the dedupe are in
 // @boxxy/closeout (06-closeouts.ts).
 

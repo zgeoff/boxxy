@@ -6,7 +6,7 @@ Date: 2026-11-04
 
 An attempt's close-out holds only what the agent alone knows. Commits, PRs, CI, findings, tokens
 and time come from facts. Each phase kind brings its own typed close-out, and an attempt whose
-close-out doesn't parse fails. The [close-out design](../design/boxxy/close-outs.md) defines each
+close-out doesn't parse fails. The [close-outs doc](../architecture/work/close-outs.md) defines each
 field.
 
 - `result`: what the attempt did.

@@ -1,12 +1,14 @@
 # 0012: Link attempts to commits by trailer and to PRs by hook
 
 Date: 2026-11-04
+Updated: 2026-12-03
 
 ## Decision
 
-boxxy links an attempt to its commits and PRs only from evidence. The
-[close-out design](../design/boxxy/close-outs.md#linking-attempts-to-commits-and-prs) describes both
-links. Both mechanisms are proposed.
+boxxy links an attempt to its commits and PRs only from evidence. [Linking a pull
+request](../architecture/interfaces/github.md#linking-a-pull-request) and
+[the pull request watch](../architecture/interfaces/github.md#the-pull-request-watch) describe both
+links.
 
 - **Commits:** each commit carries a trailer with the attempt id.
 - **PRs:** a PostToolUse hook that sees `gh pr create` records the PR against the attempt, from the
@@ -27,3 +29,7 @@ this link. Entire's commit trailer keeps its link through rebase, cherry-pick an
 so a trailer survives the merge train's rebases (see [0011](./0011-merge-train-rules.md)). The
 hook reads the PR number from the command that created it, so the link points to the attempt that
 opened the PR.
+
+## Changes
+
+- 2026-12-03: both links are built. boxxy never writes the trailer itself: an agent adds it only when its recipe's prompt includes `{{ attempt_id }}`.

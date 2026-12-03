@@ -46,5 +46,5 @@ The package runs on [Bun](https://bun.sh) 1.3 or newer.
 
 ## Documentation
 
-Read the [close-outs design](../../docs/design/boxxy/close-outs.md#the-v1-phase-kinds) for what each
-phase kind checks and settles. The shapes live in `@boxxy/model`.
+Read [close-outs](../../docs/architecture/work/close-outs.md) for what each phase kind checks and
+settles. The shapes live in `@boxxy/model`.

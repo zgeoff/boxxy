@@ -72,7 +72,7 @@ and the registry lists the kinds and the plug-ins of each kind:
 | signal, gate, pool gate, waiver, admission, view, pool filter field | [planning](./planning.md#concepts) |
 | item kind, link type, pipeline phase | [core model](./core-model.md) |
 | worker kind (`start`, `reconcile`) | [core model](./core-model.md#workers) |
-| close-out per phase kind | [close-outs](./close-outs.md) |
+| close-out per phase kind | [close-outs](../../architecture/work/close-outs.md) |
 | metric, cohort key | [measurement](./measurement.md) |
 | capacity source | [capacity](./capacity.md) |
 | batch-size rule | [merge train](./merge-train.md) |

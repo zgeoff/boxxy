@@ -149,7 +149,7 @@ export type Settlement = {
 
 /**
  * Turns a phase's latest close-out into the attempt's end state. Pure. Slice 1 (the build rule);
- * one per phase kind later. Owner: architecture/work/attempts.md (settle steps), close-outs.md.
+ * one per phase kind later. Owner: architecture/work/attempts.md (settle steps), architecture/work/close-outs.md.
  */
 export interface SettleRule<Out = unknown> {
   // `forced`: a reason the runner settles with, which wins over the close-out's state. `openItems`

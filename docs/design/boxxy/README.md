@@ -27,8 +27,7 @@ Each design doc below covers work that is not fully built. Keep
   levers, explain and the proposed forecast.
 - [Dispatch](./dispatch.md): `claimNext` in one transaction, leases and generation numbers, the benchmark,
   faults and reconcile.
-- [Close-outs](./close-outs.md): the typed outcome of an attempt, what is derived from facts, and
-  links to commits and PRs.
+- [Close-outs](./close-outs.md): the close-out constraints and derived facts that are not built yet.
 - [Measurement](./measurement.md): spend capture, queries, experiments and the verdict.
 - [Capacity](./capacity.md): capacity sources, the router and the pacing gate.
 - [Merge train](./merge-train.md): review and merge, stacks as units, batching and the conflict
