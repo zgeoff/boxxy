@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   changes:
-    uses: zgeoff/tools/.github/workflows/paths-changed.yml@7e3db6a8f9009dd6ce9522441be0720c54ed2b73 # main
+    uses: zgeoff/tools/.github/workflows/paths-changed.yml@a769b37a570a5ba76391db451b575702132af620 # main
     with:
       paths: |
         .github/workflows/npm-packages.yml
