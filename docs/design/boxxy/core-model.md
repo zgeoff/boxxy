@@ -118,9 +118,9 @@ An attempt records:
 - **Its basis.** The item fields, the decisions it relies on, its recipe and its read positions at
   start ([changes while an attempt runs](#changes-while-an-attempt-runs)).
 - **Its close-out.** A typed outcome per phase kind. boxxy rejects a close-out that doesn't parse,
-  and the attempt stays open for the agent to send it again ([close-outs](./close-outs.md)).
+  and the attempt stays open for the agent to send it again ([close-outs](../../architecture/work/close-outs.md)).
 - **Its commits and PRs.** boxxy links them from evidence, never by guess
-  ([close-outs](./close-outs.md#linking-attempts-to-commits-and-prs)).
+  ([linking a pull request](../../architecture/interfaces/github.md#linking-a-pull-request)).
 
 Once the attempt settles, its record never changes. Late outcomes, such as a revert, a follow-up fix, an escaped
 defect or a review reply, attach as new facts. A crash or an unknown spawn result puts the attempt in

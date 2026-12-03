@@ -13,10 +13,9 @@ reads sessions, puts them to sleep, wakes them or settles them.
 
 [The pipeline](./pipeline.md) covers what an outcome does to the item.
 [Agent sessions](./sessions.md) covers the session itself: keeping it for rework, cleaning it up,
-and the atc adapter. The [close-outs design](../../design/boxxy/close-outs.md) covers each phase
-kind's close-out, and the [job attempts design](../../design/boxxy/review-and-merge.md#job-attempts)
-covers attempts with no session, such as a merge. The [overview](../overview.md#terms) defines the
-shared terms.
+and the atc adapter. [Close-outs](./close-outs.md) covers each phase kind's close-out, and the
+[job attempts design](../../design/boxxy/review-and-merge.md#job-attempts) covers attempts with no
+session, such as a merge. The [overview](../overview.md#terms) defines the shared terms.
 
 ## The states
 
@@ -238,23 +237,22 @@ close-outs, a body that cites no checked evidence, and a resend of a recorded cl
 on GitHub. A failed read answers `retry` and settles nothing, and the CLI exits as for an evidence
 `retry`. The parser's context holds the head only when the close-out cites checked evidence.
 
-In a build close-out, each cited `check` or `verdict` whose recorded head differs from the current
-head gets one `stale-evidence` problem. The problem holds the criterion, the evidence ID, the head
-the evidence was recorded at, and the current head. The current head is null when the close-out has
-no open pull request to read it from, because the server has no forge (no `github` section in the
-config), the item has no linked pull request, GitHub no longer finds the pull request, or the pull
-request is closed or merged. Then every cited `check` or `verdict` gets the problem, with that
-cause, and the CLI's line names the cause. When the head moved, the CLI's line tells the agent to
-cite a `test` or a `live-check` that it ran in place of the stale evidence. The parser never
-re-checks the citations of an earlier round's close-out, and no other evidence kind gets the
-problem.
+In a `built` build close-out, each cited `check` or `verdict` whose recorded head differs from the
+current head gets one `stale-evidence` problem. The problem holds the criterion, the evidence ID,
+the head the evidence was recorded at, and the current head. The current head is null when the
+close-out has no open pull request to read it from, because the server has no forge (no `github`
+section in the config), the item has no linked pull request, GitHub no longer finds the pull
+request, or the pull request is closed or merged. Then every cited `check` or `verdict` gets the
+problem, with that cause, and the CLI's line names the cause. When the head moved, the CLI's line
+tells the agent to cite a `test` or a `live-check` that it ran in place of the stale evidence. The
+parser never re-checks the citations of an earlier round's close-out, and no other evidence kind
+gets the problem.
 
-The close-out parser returns every problem at once, except that a close-out which fails the schema
-gets only its schema problems. Each problem's path points at the index the agent sent. The parser
-drops a friction entry whose target is missing or null, counts it, and ignores any `frictionDropped`
-count the agent sends. Before settle files an open item, it matches the item against the repo's open
-items of the same kind by title, trimmed, lowercased and with its whitespace collapsed. Two entries
-in one close-out with the same title file only the first.
+For the steps the close-out parser runs and the problems it returns, read
+[how a parser reads a close-out](./close-outs.md#how-a-parser-reads-a-close-out). Before settle
+files an open item, it matches the item against the repo's open items of the same kind by title,
+trimmed, lowercased and with its whitespace collapsed. When two entries in one close-out share a
+kind and a title, settle files only the first.
 
 ## Evidence
 
@@ -352,9 +350,9 @@ would throw and roll back the whole settle, and the attempt would sit in `closin
 
 When the item is about to hold, settle withholds each effect that changes the item itself: the
 close, a relation, and a new kind, field, acceptance list or body. It still files new items, records
-each [friction](../../design/boxxy/close-outs.md#friction) proposal, and adds a `blocks` relation
-from another item to this one. The `settled` fact lists each withheld effect with its reason, and
-settle writes the hold's [notice](./notices.md) in the same change.
+each [friction](./close-outs.md#the-build-close-out) proposal, and adds a `blocks` relation from
+another item to this one. The `settled` fact lists each withheld effect with its reason, and settle
+writes the hold's [notice](./notices.md) in the same change.
 
 Settle never throws on stored data. The phase kind loaded now can differ from the one that accepted
 the close-out, so its settle rule runs inside a catch. When it throws, or returns an outcome its
@@ -363,10 +361,11 @@ which no edge matches. The item holds, and `boxxy item retry <item> --phase <pha
 
 A failure the runner sets wins over any close-out the attempt holds, and such a settle applies no
 effects, so it files none of the close-out's open items. An attempt fails with `closeout-missing`
-when it settles with no close-out and none of the failures below. A design, build or verify
-close-out with the outcome `blocked` or `abandoned` fails with the outcome name
-([the phase kinds](../../design/boxxy/close-outs.md#the-v1-phase-kinds)). The runner sets every
-other failure:
+when it settles with no close-out and none of the failures below. A close-out's own settle sets the
+failure of a failed outcome, such as a `blocked` build or a review that ended other than passed or
+blocked on findings
+([the phase kinds](./close-outs.md#what-each-parser-refuses-and-each-settle-asks-for)). The runner
+sets every other failure:
 
 | Failure            | Cause                                                                                                                                                     | Counts against `maxAttempts` |
 | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |

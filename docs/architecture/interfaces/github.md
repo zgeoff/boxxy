@@ -73,9 +73,11 @@ then follows each open pull request:
    per commit. When the pull request has merged or closed, it moves the row and writes
    `boxxy.pull_request.merged` or `boxxy.pull_request.closed`.
 
-boxxy never writes the trailer itself. An agent adds it only when its recipe's prompt includes
-`{{ attempt_id }}` ([the launch prompt](../work/pipeline.md#the-launch-prompt)). The example build
-prompt doesn't, so for a build without the trailer, only the hook can link its pull request.
+boxxy never writes the trailer itself. An agent adds it when it has the attempt ID, from
+`{{ attempt_id }}` in its recipe's prompt
+([the launch prompt](../work/pipeline.md#the-launch-prompt)) or from `attempt.current`. The example
+build prompt has no `{{ attempt_id }}`. Only the hook can link the pull request of a build without
+the trailer.
 
 A merge job's settle records the merge too. The settle and the watch each update the row only while
 it is open, so whichever comes first moves it, and each merge gets one `boxxy.pull_request.merged`
