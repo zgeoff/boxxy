@@ -6,11 +6,12 @@ session can read another item of its repo. A triage session reads other items to
 duplicate, with `boxxy attempt list-items` and `boxxy attempt show-item`.
 
 The journey then takes the item to a build that records evidence the server reads from GitHub. The
-build records a check that has no run yet as pending, then records the check `pr / checks` and the
-verdict `file-item`, and closes out `built` citing all three. `action open-pull-request` opens the
-pull request, `action seed-checks` gives its head a passed check and a passed verify gate with a
-report that lists `file-item`, and `--pull-request opened` on the build's `action run-session` links
-it.
+build records a check that has no run yet as pending. It then records the check `pr / checks` and
+the verdict `file-item`, and closes out `built` citing all three, through
+`--close-out built-checked`. `action open-pull-request` opens the pull request. `action seed-checks`
+gives its head a passed check and a passed verify gate, with a report that lists `file-item`.
+`--pull-request opened` on the build's `action run-session` links the pull request to the build's
+close-out.
 
 The owner reaches the feature with `boxxy item file` alone: boxxy does the rest on its runner ticks.
 `action file-closed-item` files a closed item, which exists only for the session to find. The
