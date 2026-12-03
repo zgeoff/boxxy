@@ -7,11 +7,9 @@ and writes only what only it knows ([decision 0009](../../decisions/0009-close-o
 boxxy derives everything else, such as commits, PRs, CI results, findings, tokens and time, from
 facts. The runner writes the merge close-out, and the server builds the review close-out from the
 review tool's result. Each phase kind brings its own close-out type. boxxy rejects a close-out that doesn't parse,
-and the attempt stays open for the agent to send it again. The close-out has no free-text `learnings` or `intent` field. Read this doc before you change a close-out type, a parser or a settle, and describe what you build in the architecture doc that owns it, as AGENTS.md says.
+and the attempt stays open for the agent to send it again. The close-out has no free-text `learnings` or `intent` field.
 
 ## The build close-out
-
-The field names and the friction targets are decided. The shape inside each field is proposed.
 
 [`06-closeouts.ts`](./sketches/06-closeouts.ts) holds the shape, `BuildCloseOut`, with four fields:
 `result`, `criteria`, `openItems` and `friction`. The v1 build close-out also takes an optional
@@ -151,5 +149,4 @@ boxxy never links by time window or file overlap: matching sessions to commits b
 shared files links the wrong session (research). A PR named in an atc session's scope doesn't prove
 that the session opened it either.
 
-How the trailer gets onto each commit is open. One candidate is a commit-message hook in the
-attempt's workspace that reads the attempt id from the environment the worker set at spawn.
+The agent adds the trailer itself, as [the pull request watch](../../architecture/interfaces/github.md#the-pull-request-watch) describes.
