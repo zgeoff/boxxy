@@ -1,14 +1,14 @@
 # The CLI and the hooks
 
-`boxxy`, the command in `@boxxy/cli`, is how people and agents call the server. The owner runs it at
+People and agents call the server through `boxxy`, the command in `@boxxy/cli`. The owner runs it at
 a terminal. An agent runs its `attempt` commands inside a session to read its task and send its
 close-out. A hook plug-in in the agent image runs two more commands for the agent: one installs the
 attempt's skills and binds the session when it starts, and one links each pull request the agent
-opens. The server makes every decision about the work. An owner or `attempt` command reads its
-flags, calls the procedure it names and prints the answer, and the `attempt` commands look up the
-session's attempt first. The two hook commands do more on the session's machine, as their sections
-say. Read this doc before you add a command, change a hook, or change what a session needs on its
-machine.
+opens. The server makes every decision about items and attempts. An owner or `attempt` command reads
+its flags, calls the procedure it names and prints the answer, and `attempt evidence` and
+`attempt close-out` look up the session's attempt first. The two hook commands do more on the
+session's machine, as their sections say. Read this doc before you add a command, change a hook, or
+change what a session needs on its machine.
 
 [API and auth](./api-and-auth.md) covers the listeners the CLI reaches and who may call each
 procedure. [Attempts](../work/attempts.md) covers the attempt a session's commands act on.
@@ -41,6 +41,7 @@ answer. These commands print less:
 
 - `attempt evidence` prints the evidence ID, or, in place of a `check` or `verdict` refusal, one
   line on what to do.
+- `attempt note` prints the note's number, or one line that names a refusal.
 - `attempt close-out` prints the ID of the fact it recorded, and one stderr line per problem the
   parser found.
 - `auth enroll` prints the one-time link.
@@ -48,11 +49,11 @@ answer. These commands print less:
 
 A typed error prints `error: <code>: <message>` on stderr. In a script, branch on the exit code:
 
-| Exit | When                                                                                                       |
-| ---- | ---------------------------------------------------------------------------------------------------------- |
-| 0    | the server did what the command asked                                                                      |
-| 1    | the server answered `refused`, `rejected` or `fault`, or threw a typed error                               |
-| 2    | the command line is wrong, `BOXXY_URL` is missing, or an `attempt` command found no attempt or got `retry` |
+| Exit | When                                                                                                                                                                                              |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0    | the server did what the command asked                                                                                                                                                             |
+| 1    | the server answered `refused`, `rejected` or `fault`, or threw a typed error                                                                                                                      |
+| 2    | the command line is wrong, `BOXXY_URL` is missing, a session's `attempt` command found no attempt for the session or got `retry`, or `attempt transcript` ran before cleanup saved the transcript |
 
 A command checks `BOXXY_URL` before it reads stdin. The hooks set their own exit codes, below.
 
@@ -75,19 +76,36 @@ The owner's item commands have a few rules the usage lines don't show:
   the findings of a send-back from `--findings <text>` or `--findings-file <path>`, where `-` reads
   stdin. Giving both exits 2. `signoff list` prints the items that wait, with the head to pass.
 - **`item show`** prints the item with its body and one revision per edit, each with its time and
-  the fields it set.
+  the fields it set. It asks for every part that the
+  [short view](./api-and-auth.md#the-short-views-of-item-reads) leaves out, and prints the item with
+  its structured state and position, and each attempt as a summary, oldest first, without its launch
+  prompt or input. `status` prints each live attempt and each stray as a summary too. `item list`
+  prints each item the same way, with its outcome and acceptance lines. Both print every time as an
+  ISO 8601 string.
+- **`attempt get <attempt>`** is an owner command. To read one attempt in full, with its launch
+  prompt, input and close-out, run it with the attempt ID. It exits 1 with `NOT_FOUND` for an
+  unknown ID.
+- **`attempt transcript <attempt>`** runs as the owner, or inside a session for an attempt of the
+  session's own item. It prints the attempt's saved
+  [transcript](../work/sessions.md#saving-the-transcript) as JSON lines, the header first, then the
+  attempt's own rows, and prints each page as it arrives. When a later page fails, the lines already
+  printed stay on stdout. It exits 1 when the transcript is `missing`, or the attempt is unknown or
+  belongs to another item, and 2 when cleanup has not saved it yet.
 - **`plan defer --until`** takes an ISO 8601 time with an offset, which the server checks.
 
-The `attempt` commands run inside a session and take no session argument, because the server finds
-the session from the [proven caller](./api-and-auth.md#the-proven-caller). `attempt evidence` and
-`attempt close-out` first call `attempt.current` for the attempt ID. `attempt evidence --kind check`
-and `--kind verdict` take a name in `--ref` and no `--observed`: the CLI exits 2 on one that has it.
-Each refusal of a `check` or `verdict` exits 1 and prints one line on what to do, such as wait for
-the check, and `retry` exits 2. `attempt close-out` exits 2 on `retry` and prints each
-`stale-evidence` problem as a line, like any other problem. `attempt list-items` and
-`attempt show-item <item>` read other items of the session's own repo; `list-items` takes the flags
-of `item list` except `--repo` and `--held`. A session that runs `item list` or `item show` gets
-`FORBIDDEN`.
+The `attempt` commands, except `attempt get` and `attempt transcript`, run only inside a session and
+take no session argument, because the server finds the session from the
+[proven caller](./api-and-auth.md#the-proven-caller). `attempt evidence` and `attempt close-out`
+first call `attempt.current` for the attempt ID. `attempt evidence --kind check` and
+`--kind verdict` take a name in `--ref`, and exit 2 when given `--observed`. When the server refuses
+a `check` or `verdict`, `attempt evidence` exits 1 and prints one line that asks the agent to record
+a `test` or a `live-check` that it ran, and never to wait for CI. It exits 2 on a `retry` answer.
+`attempt close-out` exits 2 on `retry` and prints each `stale-evidence` problem as a line, like any
+other problem. `attempt note --text <text>` exits 1 when the server refuses the note, which it does
+when the attempt is over, the text is empty or too long, or the attempt already holds 50 notes.
+`attempt list-items` and `attempt show-item <item>` read other items of the session's own repo;
+`list-items` takes the flags of `item list` except `--repo` and `--held`. A session in an imp that
+runs `item list` or `item show` gets `FORBIDDEN`.
 
 Right after a session starts, the server may not have its attempt yet: the runner records the
 session's caller only once atc answers the spawn, and the agent can be quicker. An `attempt` command
@@ -114,8 +132,15 @@ The hook sets `reloadSkills` whenever the recipe lists a skill, because Claude C
 before the hook ends, and without the reload the agent's first prompt would run without them. It
 also puts a guide in `additionalContext`, because a recipe's prompt can leave out how to close out,
 and a session that ends without a valid close-out fails. The guide gives the phase, the outcomes its
-close-out can send, where the agent finds its task and input, the session commands, and the evidence
-kinds for a screenshot, a measurement and a long log, and for a CI check and a `bun verify` feature.
+close-out can send, where the agent finds its task and input, and the session commands. The guide
+lists only the `test` and `live-check` evidence kinds, and the agent records a screenshot, a
+measurement, a long log or a `bun verify` verdict as one of them. The guide tells the agent to close
+out without waiting for CI, as the rules repository's pipeline contract asks. It also tells the
+agent to store a progress note with `attempt note` before any long step, because the next attempt's
+prompt holds the notes when this attempt fails with no close-out. It tells the agent to run any
+command that may take more than a couple of minutes in the background, because boxxy fails a session
+that sends no hook event for
+[`afterSilentMinutes`](../work/attempts.md#the-bounds-on-a-running-attempt).
 
 When a skill is missing, the server answers `skill-missing` and moves the attempt to `closing`, the
 runner settles it as failed with `skill-missing`, and the hook exits 1 naming the missing skills.
@@ -206,7 +231,8 @@ come from the CLI's [GitHub release](../repo/release.md#the-cli-release-assets).
 The CLI's tests start the real server in-process, on the memory store with a fake atc worker, forge
 and clock, and run the CLI against it with no network. The test helper stands in for the imp broker:
 it sends each session or hook procedure to the worker listener with the worker token, and every
-other procedure to the owner listener. A test sets the proven caller and ticks the runner through
-the server's test helpers. These tests live beside the CLI code they drive, and reach the server
-only through its test helpers ([dependency rules](../repo/layout.md#dependency-rules)). The CLI's
-other tests use a fake `fetch`.
+other procedure to the owner listener. To run a command as a session, a test passes
+`{ from: 'session' }`, and the helper then sends every procedure to the worker listener, as the imp
+broker does. A test sets the proven caller and ticks the runner through the server's test helpers.
+These tests live beside the CLI code they drive, and reach the server only through its test helpers
+([dependency rules](../repo/layout.md#dependency-rules)). The CLI's other tests use a fake `fetch`.

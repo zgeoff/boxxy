@@ -92,6 +92,11 @@ export const tableCodecs: { readonly [T in TableName]: TableCodec<Tables[T]> } =
       'waitReason',
       'refusal',
       'skipReason',
+      'droppedAt',
+      'drops',
+      'resumeTriedAt',
+      'resumeTries',
+      'exitDetail',
     ],
     json: ['spawnRequest', 'caller', 'fields', 'input', 'closeOut', 'actedAnswer', 'refusal'],
     flags: [],
@@ -187,6 +192,21 @@ export const tableCodecs: { readonly [T in TableName]: TableCodec<Tables[T]> } =
   },
   wait_notices: {
     fields: ['itemId', 'since', 'noticedAt'],
+    json: [],
+    flags: [],
+  },
+  capacity_refusals: {
+    fields: ['id', 'attempt', 'item', 'phase', 'pool', 'at', 'refusal'],
+    json: ['refusal'],
+    flags: [],
+  },
+  attempt_transcripts: {
+    fields: ['attempt', 'state', 'path', 'bytes', 'rows', 'savedAt', 'error'],
+    json: [],
+    flags: [],
+  },
+  attempt_notes: {
+    fields: ['attempt', 'seq', 'at', 'text'],
     json: [],
     flags: [],
   },

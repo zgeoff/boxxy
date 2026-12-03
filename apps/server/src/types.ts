@@ -17,6 +17,7 @@ import type {
   ReviewGate,
   RunnerId,
   SessionReading,
+  TranscriptArchive,
   Verifier,
 } from '@boxxy/model';
 
@@ -51,6 +52,9 @@ export interface ServerLog {
 // What every handler reads. The server builds it once; the tests build it on fakes.
 export interface ServerDeps {
   readonly store: ClaimStore;
+
+  // the transcripts of the sessions that cleanup forgot
+  readonly archive: TranscriptArchive;
   readonly runner: RunnerId;
   readonly rulesState: () => RulesState;
 

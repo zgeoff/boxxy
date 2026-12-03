@@ -1,5 +1,120 @@
 # Changelog
 
+## [0.3.13](https://github.com/zgeoff/boxxy/compare/@boxxy/rules@0.3.12...@boxxy/rules@0.3.13) (2026-12-02)
+
+### Bug Fixes
+
+- **closeout:** let triage leave the acceptance list to design
+  ([#391](https://github.com/zgeoff/boxxy/issues/391))
+  ([9c5989e](https://github.com/zgeoff/boxxy/commit/9c5989e278fb37bc4581bb05d05aa41ecc4d3011))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/content-hash bumped to 0.3.13
+    - @boxxy/model bumped to 0.3.13
+    - @boxxy/prompt-template bumped to 0.3.13
+
+## [0.3.12](https://github.com/zgeoff/boxxy/compare/@boxxy/rules@0.3.11...@boxxy/rules@0.3.12) (2026-12-02)
+
+### Features
+
+- **dispatch:** gate a design step on the item's design mode
+  ([#389](https://github.com/zgeoff/boxxy/issues/389))
+  ([e42afab](https://github.com/zgeoff/boxxy/commit/e42afab9d78531ce8c0d56bc5a4ba265bb70cca9))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/content-hash bumped to 0.3.12
+    - @boxxy/model bumped to 0.3.12
+    - @boxxy/prompt-template bumped to 0.3.12
+
+## [0.3.11](https://github.com/zgeoff/boxxy/compare/@boxxy/rules@0.3.10...@boxxy/rules@0.3.11) (2026-12-01)
+
+### Features
+
+- **dispatch:** give a retry what the failed attempt left
+  ([#377](https://github.com/zgeoff/boxxy/issues/377))
+  ([f465cbe](https://github.com/zgeoff/boxxy/commit/f465cbe1ccce966727abdef51f34c525df28afa6))
+
+### Bug Fixes
+
+- **cli:** point builders at test and live-check evidence only
+  ([#367](https://github.com/zgeoff/boxxy/issues/367))
+  ([5630a40](https://github.com/zgeoff/boxxy/commit/5630a403a0b8ce55a2df5e4e2a8d98cdda9247af))
+- **dispatch:** stop host failures from using up an item's attempts
+  ([#369](https://github.com/zgeoff/boxxy/issues/369))
+  ([5af3e78](https://github.com/zgeoff/boxxy/commit/5af3e781cca946c9673fac3fe68c4188ef79a7f2))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/content-hash bumped to 0.3.11
+    - @boxxy/model bumped to 0.3.11
+    - @boxxy/prompt-template bumped to 0.3.11
+
+## [0.3.10](https://github.com/zgeoff/boxxy/compare/@boxxy/rules@0.3.9...@boxxy/rules@0.3.10) (2026-11-29)
+
+### Bug Fixes
+
+- **dispatch:** resume dropped sessions and back off an unreachable host
+  ([#329](https://github.com/zgeoff/boxxy/issues/329))
+  ([35b727f](https://github.com/zgeoff/boxxy/commit/35b727ff7492bf62419fe2411d1c53d1756d2913))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/content-hash bumped to 0.3.10
+    - @boxxy/model bumped to 0.3.10
+    - @boxxy/prompt-template bumped to 0.3.10
+
+## [0.3.9](https://github.com/zgeoff/boxxy/compare/@boxxy/rules@0.3.8...@boxxy/rules@0.3.9) (2026-11-29)
+
+### Miscellaneous Chores
+
+- **@boxxy/rules:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/content-hash bumped to 0.3.9
+    - @boxxy/model bumped to 0.3.9
+    - @boxxy/prompt-template bumped to 0.3.9
+
+## [0.3.8](https://github.com/zgeoff/boxxy/compare/@boxxy/rules@0.3.7...@boxxy/rules@0.3.8) (2026-11-28)
+
+### Miscellaneous Chores
+
+- **@boxxy/rules:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/content-hash bumped to 0.3.8
+    - @boxxy/model bumped to 0.3.8
+    - @boxxy/prompt-template bumped to 0.3.8
+
+## [0.3.7](https://github.com/zgeoff/boxxy/compare/@boxxy/rules@0.3.6...@boxxy/rules@0.3.7) (2026-11-28)
+
+### Miscellaneous Chores
+
+- **@boxxy/rules:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/content-hash bumped to 0.3.7
+    - @boxxy/model bumped to 0.3.7
+    - @boxxy/prompt-template bumped to 0.3.7
+
 ## [0.3.6](https://github.com/zgeoff/boxxy/compare/@boxxy/rules@0.3.5...@boxxy/rules@0.3.6) (2026-11-22)
 
 ### Features

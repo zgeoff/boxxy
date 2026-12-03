@@ -5,7 +5,7 @@ test('it builds a session whose agent runs and works', () => {
   const read = buildMockAtcSessionRead();
 
   expect([read.session.state, read.session.lifecycle.harness]).toStrictEqual([
-    'running',
+    'working',
     'running',
   ]);
 });

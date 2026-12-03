@@ -17,6 +17,7 @@ const mergeAnswerSchema = z.discriminatedUnion('kind', [
 export const skipReasonSchema: z.ZodType<SkipReason> = z.union([
   z.templateLiteral(['no-criteria-tagged:', z.string()]),
   z.templateLiteral(['check-passed:', z.string()]),
+  z.templateLiteral(['design-mode:', z.enum(['agent', 'attended'])]),
   z.templateLiteral(['wait-skip:', z.string()]),
 ]);
 
@@ -76,11 +77,16 @@ export const attemptRowSchema: z.ZodType<AttemptRow> = z.object({
   sleptAt: instantOrNullSchema,
   wakeRequestedAt: instantOrNullSchema,
   wokenAt: instantOrNullSchema,
+  droppedAt: instantOrNullSchema,
+  drops: countSchema,
+  resumeTriedAt: instantOrNullSchema,
+  resumeTries: countSchema,
   outcome: z
     .union([brandSchemas.outcomeName, z.enum(['lost', 'unsettleable', 'skipped'])])
     .nullable(),
   returnedOutcome: z.string().nullable(),
   refusal: refusalDetailSchema.nullable(),
+  exitDetail: z.string().nullable(),
   strayedAt: instantOrNullSchema,
   sessionStoppedAt: instantOrNullSchema,
   sessionForgottenAt: instantOrNullSchema,

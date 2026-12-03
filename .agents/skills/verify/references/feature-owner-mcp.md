@@ -38,8 +38,7 @@ Each field below sits under `data`.
   `inReadTools: true`, and every other tool has `false`.
 - `mcp call item_file` gives `isError: false`, and the new item's ID in `structuredContent.item`.
 - `mcp call item_get` gives `isError: false`, and an item object in `structuredContent.item` with
-  that `id`, a `ref` of the form `i-<n>`, the `title` `Show the queue depth`, and `derived.state`
-  `held`.
+  that `id`, a `ref` of the form `i-<n>`, the `title` `Show the queue depth`, and `state` `held`.
 - `mcp call item_get` with the short reference gives `isError: false`, and the same item, with the
   same `id`.
 - `mcp call item_list` gives `isError: false`, and `structuredContent.items` holds that item.

@@ -1,11 +1,18 @@
 import type { JsonValue } from '@boxxy/content-hash';
+import type { AttemptNoteRow, AttemptNoteStoreReader } from '../attempt-notes/types.ts';
 import type { AnyNewFact, OutboxFact } from '../facts/types.ts';
 import type { ItemRevision, ItemWithLevers } from '../items/types.ts';
+import type { WaitNoticeMark } from '../items/wait-notice-mark.ts';
 import type { MergeUnit } from '../merge/types.ts';
 import type { HoldReason } from '../pipeline/types.ts';
 import type { Limit, LimitFill, SeatRelease, SeatTake, Snapshot } from '../planning/types.ts';
 import type { CostToLand, StageTime } from '../reports/types.ts';
 import type { ItemRules, LoadedRules } from '../rules/types.ts';
+import type {
+  AttemptTranscriptRow,
+  TranscriptStoreReader,
+  TranscriptWorker,
+} from '../transcripts/types.ts';
 import type {
   ActorRef,
   AgentSessionId,
@@ -35,7 +42,6 @@ import type {
   NoticeRow,
   NoticeSessionRow,
   PhaseName,
-  PoolName,
   PullRequestRef,
   PullRequestRow,
   RefusalDetail,
@@ -43,9 +49,9 @@ import type {
   RepoName,
   RunnerId,
   RunnerRow,
-  WaitNoticeMark,
   WorkerKindName,
 } from '../types.ts';
+import type { CapacityRefusalRow, CapacityRefusals } from './capacity-refusals.ts';
 import type { MergeAnswer, MergeMethod } from './forge.ts';
 
 export type {
@@ -76,7 +82,7 @@ export interface ClaimStore {
 }
 
 // The item reads derive each item's position and state at `now`, from its rows and the rules given.
-export interface StoreReader extends OutboxReader {
+export interface StoreReader extends OutboxReader, TranscriptStoreReader, AttemptNoteStoreReader {
   readSnapshot: (now: Instant, rules: ItemRules) => Promise<Snapshot>;
 
   // The ID of the item that has the short reference, or null when none has it.
@@ -195,6 +201,9 @@ export interface ItemDetailRows {
 
   // the item's `boxxy.item.edited` facts from the outbox, oldest first
   readonly revisions: readonly ItemRevision[];
+
+  // the transcript row of each attempt that has one, in the order of the attempts
+  readonly transcripts: readonly AttemptTranscriptRow[];
 }
 
 // The bookkeeping writes run outside `StoreChange`: they write no fact and move no store version.
@@ -273,6 +282,9 @@ export interface Tables {
   notices: NoticeRow;
   item_shipped: ItemShipped;
   wait_notices: WaitNoticeMark;
+  capacity_refusals: CapacityRefusalRow;
+  attempt_transcripts: AttemptTranscriptRow;
+  attempt_notes: AttemptNoteRow;
 }
 
 export type TableName = keyof Tables;
@@ -298,10 +310,15 @@ export type RowWrite =
   | { readonly op: 'take-seats'; readonly take: SeatTake }
 
   // the attempt's held seats of that hold generation; none held is no refusal
-  | { readonly op: 'release-seats'; readonly release: SeatRelease };
+  | { readonly op: 'release-seats'; readonly release: SeatRelease }
+
+  // Deletes the attempt with every row that belongs only to it: its seats, bound sessions and
+  // decisions. Its lease stays, released, so the next lease of the item and phase takes a new
+  // generation. A stored attempt that is not there is no refusal.
+  | { readonly op: 'remove-attempt'; readonly attempt: AttemptId };
 
 // The worker port: one adapter per kind of worker host, such as atc.
-export interface WorkerKind {
+export interface WorkerKind extends TranscriptWorker {
   start: (request: SpawnRequest) => Promise<StartOutcome>;
   reconcile: (attempt: AttemptRow) => Promise<SessionReading>;
 
@@ -319,18 +336,6 @@ export interface WorkerKind {
   resumeKept: (kept: KeptSession, request: SpawnRequest) => Promise<StartOutcome>;
 }
 
-// The attempts that settled as `no-capacity`, counted back to the latest attempt that started a
-// session.
-export interface CapacityRefusals {
-  // null when no attempt settled as `no-capacity`; `refusal` is null for one stored without it
-  readonly latest: {
-    readonly attempt: AttemptId;
-    readonly at: Instant;
-    readonly refusal: RefusalDetail | null;
-  } | null;
-  readonly count: number;
-}
-
 export type StartOutcome =
   | {
       readonly kind: 'started';
@@ -339,14 +344,16 @@ export type StartOutcome =
       readonly caller: CallerIdentity | null;
     }
 
-  // `capacity`: the target has no free slot for a session
+  // `capacity`: the target has no free slot for a session; `host-unavailable`: atc cannot reach the
+  // target's host
   | {
       readonly kind: 'refused';
-      readonly cause: 'capacity' | 'other';
+      readonly cause: 'capacity' | 'host-unavailable' | 'other';
       readonly reason: string;
 
-      // atc's own answer; absent when boxxy refused before it called atc
-      readonly refusal?: RefusalDetail;
+      // atc's own answer, or boxxy's own code with a null problem when boxxy refused before it
+      // called atc
+      readonly refusal: RefusalDetail;
     }
   | { readonly kind: 'unknown'; readonly reason: string };
 
@@ -392,6 +399,9 @@ export type SessionReading =
       readonly kind: 'ended';
       readonly atcSession: AtcSessionId;
       readonly agentSession: AgentSessionId | null;
+
+      // the worker's short reason that the session ended; null when it gave none
+      readonly exitDetail: string | null;
     }
   | { readonly kind: 'absent' };
 
@@ -499,14 +509,6 @@ export interface CallerProof {
   prove: (request: Request) => Promise<CallerIdentity | null>;
 }
 
-// The pools that the runner gives no pick in, after the worker refused a session for capacity.
-export interface CapacityBackoff {
-  hold: (pool: PoolName, until: Instant) => void;
-
-  // each pool whose `until` is after `now`
-  listHeld: (now: Instant) => readonly PoolName[];
-}
-
 export interface SessionFault {
   readonly kind: 'fault';
   readonly fault: 'agent-session-owned';
@@ -515,15 +517,15 @@ export interface SessionFault {
   readonly holder: AttemptId;
 }
 
-// A spawn or a wake that the worker refused. A refused spawn settles the attempt as `no-capacity`
-// or `spawn-refused`; a refused wake sleeps the attempt again for capacity, and otherwise leaves it
-// `waking` for the next reading. The runner logs the worker's reason, which no fact carries.
+// A refused spawn deletes the attempt for capacity or a host down within its give-up time, settles
+// it `host-unavailable` past that time, and otherwise `spawn-refused`. A refused wake sleeps the
+// attempt again for capacity, and otherwise leaves it `waking` for the next reading.
 export interface WorkerRefusal {
   readonly kind: 'fault';
   readonly fault: 'spawn-refused' | 'wake-refused';
   readonly attempt: AttemptId;
   readonly item: ItemId;
-  readonly cause: 'capacity' | 'other';
+  readonly cause: 'capacity' | 'host-unavailable' | 'other';
   readonly reason: string;
 }
 

@@ -61,6 +61,9 @@ export interface MergeObservation {
 
   // the base branch's required status checks; can be empty
   readonly baseRequired: readonly string[];
+
+  // the checks that the item's latest `built` close-out cites as evidence; can be empty
+  readonly citedChecks: readonly string[];
   readonly mergeCommit: CommitSha | null;
 
   // the latest settled review of the item, from its close-out

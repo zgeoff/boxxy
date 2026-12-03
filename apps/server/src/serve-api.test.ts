@@ -4,7 +4,11 @@ import { z } from 'zod';
 import { buildMCPRequest } from './test-utils/build-mcp-request.ts';
 import { buildRPCRequest } from './test-utils/build-rpc-request.ts';
 import { createTestServer } from './test-utils/create-test-server.ts';
-import { listOwnerProcedures, listOwnerTools } from './test-utils/list-owner-procedures.ts';
+import {
+  listOwnerOnlyTools,
+  listOwnerProcedures,
+  listOwnerTools,
+} from './test-utils/list-owner-procedures.ts';
 import { readMCPAnswer } from './test-utils/read-mcp-answer.ts';
 
 async function setupTest() {
@@ -31,7 +35,12 @@ async function setupTest() {
       return z
         .array(
           z
-            .object({ name: z.string(), inputSchema: z.unknown(), outputSchema: z.unknown() })
+            .object({
+              name: z.string(),
+              inputSchema: z.unknown(),
+              outputSchema: z.unknown(),
+              annotations: z.unknown(),
+            })
             .loose(),
         )
         .parse(answer.result?.['tools']);
@@ -297,7 +306,7 @@ test.each(listOwnerProcedures())(
   },
 );
 
-test.each(listOwnerTools())(
+test.each(listOwnerOnlyTools())(
   'it refuses the worker token on the owner tool %s on /mcp with FORBIDDEN',
   async (name) => {
     const ctx = await setupTest();
@@ -326,6 +335,28 @@ test.each(listOwnerTools())(
   },
 );
 
+test('it refuses the worker token with no proven caller on the attempt_transcript tool on /mcp', async () => {
+  const ctx = await setupTest();
+
+  const response = await ctx.owner(
+    buildMCPRequest({
+      path: '/mcp',
+      method: 'tools/call',
+      params: { name: 'attempt_transcript', arguments: {} },
+      token: ctx.workerToken,
+    }),
+  );
+
+  const answer = await readMCPAnswer(response);
+
+  expect(answer.result).toStrictEqual({
+    content: [
+      { type: 'text', text: '{"defined":false,"code":"UNAUTHORIZED","message":"Unauthorized"}' },
+    ],
+    isError: true,
+  });
+});
+
 test.each(listOwnerTools())(
   'it answers the owner tool %s on /mcp/session as a tool that does not exist',
   async (name) => {
@@ -346,14 +377,14 @@ test.each(listOwnerTools())(
   },
 );
 
-test('it lists the 24 owner tools on /mcp', async () => {
+test('it lists the 25 owner tools on /mcp', async () => {
   const ctx = await setupTest();
   const tools = await ctx.listTools('owner', '/mcp');
 
   expect(tools.map((tool) => [tool.name])).toIncludeSameMembers(listOwnerTools());
 });
 
-test('it lists only the five session tools on /mcp/session', async () => {
+test('it lists only the six session tools on /mcp/session', async () => {
   const ctx = await setupTest();
   const tools = await ctx.listTools('worker', '/mcp/session');
 
@@ -363,6 +394,7 @@ test('it lists only the five session tools on /mcp/session', async () => {
     'attempt_evidence',
     'attempt_get_item',
     'attempt_list_items',
+    'attempt_note',
   ]);
 });
 
@@ -495,7 +527,7 @@ test('it gives the discriminated union of attempt_current one schema branch per 
   expect(schema.oneOf).toBeArrayOfSize(2);
 });
 
-test('it gives the item view of item_get, a schema typed as a core type, an object schema', async () => {
+test('it gives the item view of item_get as an object schema', async () => {
   const ctx = await setupTest();
 
   const objectSchema = z.object({ properties: z.record(z.string(), z.unknown()) }).loose();
@@ -506,5 +538,41 @@ test('it gives the item view of item_get, a schema typed as a core type, an obje
   const detail = objectSchema.parse(get?.outputSchema);
   const view = objectSchema.parse(detail.properties['item']);
 
-  expect(Object.keys(view.properties)).toIncludeAllMembers(['id', 'title', 'derived', 'position']);
+  expect(Object.keys(view.properties)).toIncludeAllMembers(['id', 'title', 'state', 'position']);
+});
+
+test.each([
+  [
+    'item_list',
+    { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  ],
+  [
+    'item_close',
+    { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+  ],
+  [
+    'report_cost',
+    { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+  ],
+  [
+    'item_note',
+    { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  ],
+])('it lists the annotations of %s on /mcp', async (name, annotations) => {
+  const ctx = await setupTest();
+  const tools = await ctx.listTools('owner', '/mcp');
+
+  expect(tools.find((tool) => tool.name === name)?.annotations).toStrictEqual(annotations);
+});
+
+test('it lists the annotations of attempt_evidence on /mcp/session as reaching outside boxxy', async () => {
+  const ctx = await setupTest();
+  const tools = await ctx.listTools('worker', '/mcp/session');
+
+  expect(tools.find((tool) => tool.name === 'attempt_evidence')?.annotations).toStrictEqual({
+    readOnlyHint: false,
+    destructiveHint: false,
+    idempotentHint: false,
+    openWorldHint: true,
+  });
 });

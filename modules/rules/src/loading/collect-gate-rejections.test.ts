@@ -90,6 +90,23 @@ test('it loads a step with its gates and skip edge', () => {
   expect(step).toStrictEqual(expected);
 });
 
+test('it loads a skipWhen condition on the design mode', () => {
+  const ctx = setupTest();
+
+  const result = ctx.load(
+    '',
+    '    - { phase: verify, maxAttempts: 1, timeoutMinutes: 30, skipWhen: [{ designMode: agent }], skip: next, on: { verified: next } }',
+  );
+
+  invariant(result.kind === 'loaded', 'the rules load');
+
+  const kind = brandSchemas.itemKindName.parse('core.issue');
+  const step = result.rules.kinds.get(kind)?.pipeline.steps[1];
+  const received: unknown = [step?.skipWhen, step?.skip];
+
+  expect(received).toStrictEqual([[{ designMode: 'agent' }], 'next']);
+});
+
 test.each([
   {
     title: 'a gate with no skip edge',
@@ -111,6 +128,13 @@ test.each([
     step: '    - { phase: verify, maxAttempts: 1, timeoutMinutes: 30, skipWhen: [{ branchMerged: main }], skip: next, on: { verified: next } }',
     path: 'pipelines.standard[1].skipWhen[0]',
     reason: { kind: 'unknown-skip-condition', phase: 'verify', condition: 'branchMerged' },
+  },
+  {
+    title: 'a designMode condition that names no design mode',
+    head: 'criterionTags: [prod]',
+    step: '    - { phase: verify, maxAttempts: 1, timeoutMinutes: 30, skipWhen: [{ designMode: owner }], skip: next, on: { verified: next } }',
+    path: 'pipelines.standard[1].skipWhen[0].designMode',
+    reason: { kind: 'invalid', message: 'designMode names a design mode, agent or attended' },
   },
   {
     title: 'a criteria tag the file does not list',

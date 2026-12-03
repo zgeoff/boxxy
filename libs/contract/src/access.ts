@@ -2,7 +2,7 @@
 // is the actor that the fact of a write records. `tool` is the MCP endpoint that lists the
 // procedure: `owner` is `/mcp`, `session` is `/mcp/session`.
 
-export type Caller = 'owner' | 'session' | 'hook';
+export type Caller = 'owner' | 'session' | 'hook' | 'owner-or-session';
 
 // What a token of the public door must hold to call a procedure. `read` is for a procedure that
 // changes nothing, and `write` for one that changes state. `none` is a procedure the public door
@@ -21,7 +21,7 @@ export interface Access {
 
 export const access = {
   // The owner's agent files and steers work for the owner: every command on an item, every read,
-  // the runner's two switches, the notice session and the sign-off at merge, 24 tools. `rules.dryRun` is a read that is
+  // the runner's two switches, the notice session and the sign-off at merge, 26 tools. `rules.dryRun` is a read that is
   // CLI only. Only this path files a held item, releases one or lists the held items.
   'item.file': buildOwnerWrite(
     'boxxy item file --repo --title --outcome [--body | --body-file] [--acceptance]… [--kind] [--design-mode] [--blocked-by]… [--label]… [--security] [--held <reason>]',
@@ -48,17 +48,28 @@ export const access = {
   'plan.expedite': buildOwnerWrite('boxxy expedite <item>… --reason [--expires]'),
   'plan.unexpedite': buildOwnerWrite('boxxy unexpedite <item>'),
   'item.get': buildOwnerRead('boxxy item show <item>'),
+  'attempt.get': buildOwnerRead('boxxy attempt get <attempt>'),
+
+  // A retry's prompt names the failed attempt's transcript, so a session reads the transcripts of
+  // its own item's attempts too.
+  'attempt.transcript': {
+    caller: 'owner-or-session',
+    actor: 'none',
+    tool: 'owner',
+    cli: 'boxxy attempt transcript <attempt>',
+    scope: 'read',
+  },
   'signoff.list': buildOwnerRead('boxxy signoff list'),
   'item.list': buildOwnerRead(
-    'boxxy item list [--state | --held] [--repo] [--phase] [--text] [--label]',
+    'boxxy item list [--state | --held] [--repo] [--phase] [--text] [--label] [--limit] [--after]',
   ),
   'runner.status': buildOwnerRead('boxxy status'),
   'report.cost': buildOwnerRead('boxxy cost <item>'),
   'report.stageTimes': buildOwnerRead('boxxy times <item>'),
 
-  // An agent in a session needs what it works on, a place for evidence, the close-out, and a
-  // read of the other items of its repo. Five tools, on their own endpoint, so a session's tool
-  // list holds no command on another item.
+  // An agent in a session needs what it works on, a place for evidence and progress notes, the
+  // close-out, and a read of the other items of its repo. Six tools, on their own endpoint, so a
+  // session's tool list holds no command on another item.
   'attempt.current': {
     caller: 'session',
     actor: 'none',
@@ -73,6 +84,15 @@ export const access = {
     cli: 'boxxy attempt evidence --kind --ref [--observed]',
     scope: 'none',
   },
+
+  // A note is a store row with no fact, so no fact names its actor.
+  'attempt.note': {
+    caller: 'session',
+    actor: 'none',
+    tool: 'session',
+    cli: 'boxxy attempt note --text',
+    scope: 'none',
+  },
   'attempt.closeOut': {
     caller: 'session',
     actor: 'boxxy:attempt:<id>',
@@ -84,7 +104,7 @@ export const access = {
     caller: 'session',
     actor: 'none',
     tool: 'session',
-    cli: 'boxxy attempt list-items [--state] [--phase] [--text] [--label]',
+    cli: 'boxxy attempt list-items [--state] [--phase] [--text] [--label] [--limit] [--after]',
     scope: 'none',
   },
   'attempt.getItem': {

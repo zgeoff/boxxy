@@ -1,5 +1,121 @@
 # Changelog
 
+## [0.3.13](https://github.com/zgeoff/boxxy/compare/@boxxy/worker-atc@0.3.12...@boxxy/worker-atc@0.3.13) (2026-12-02)
+
+### Miscellaneous Chores
+
+- **@boxxy/worker-atc:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/model bumped to 0.3.13
+  - devDependencies
+    - @boxxy/dispatch bumped to 0.3.13
+
+## [0.3.12](https://github.com/zgeoff/boxxy/compare/@boxxy/worker-atc@0.3.11...@boxxy/worker-atc@0.3.12) (2026-12-02)
+
+### Miscellaneous Chores
+
+- **@boxxy/worker-atc:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/model bumped to 0.3.12
+  - devDependencies
+    - @boxxy/dispatch bumped to 0.3.12
+
+## [0.3.11](https://github.com/zgeoff/boxxy/compare/@boxxy/worker-atc@0.3.10...@boxxy/worker-atc@0.3.11) (2026-12-01)
+
+### Features
+
+- **dispatch:** save each attempt's transcript before cleanup forgets it
+  ([#373](https://github.com/zgeoff/boxxy/issues/373))
+  ([92bf3ce](https://github.com/zgeoff/boxxy/commit/92bf3ced3a7081641093be9d909e550b3e88b552))
+
+### Bug Fixes
+
+- **dispatch:** stop host failures from using up an item's attempts
+  ([#369](https://github.com/zgeoff/boxxy/issues/369))
+  ([5af3e78](https://github.com/zgeoff/boxxy/commit/5af3e781cca946c9673fac3fe68c4188ef79a7f2))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/model bumped to 0.3.11
+  - devDependencies
+    - @boxxy/dispatch bumped to 0.3.11
+
+## [0.3.10](https://github.com/zgeoff/boxxy/compare/@boxxy/worker-atc@0.3.9...@boxxy/worker-atc@0.3.10) (2026-11-29)
+
+### Features
+
+- **dispatch:** record why a session ended, and iso runner times
+  ([#332](https://github.com/zgeoff/boxxy/issues/332))
+  ([fb2eac1](https://github.com/zgeoff/boxxy/commit/fb2eac18f514b8bf837bef15d06806a24739eacc))
+
+### Bug Fixes
+
+- **dispatch:** resume dropped sessions and back off an unreachable host
+  ([#329](https://github.com/zgeoff/boxxy/issues/329))
+  ([35b727f](https://github.com/zgeoff/boxxy/commit/35b727ff7492bf62419fe2411d1c53d1756d2913))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/model bumped to 0.3.10
+  - devDependencies
+    - @boxxy/dispatch bumped to 0.3.10
+
+## [0.3.9](https://github.com/zgeoff/boxxy/compare/@boxxy/worker-atc@0.3.8...@boxxy/worker-atc@0.3.9) (2026-11-29)
+
+### Bug Fixes
+
+- **worker-atc:** read the session states of atc 9
+  ([#327](https://github.com/zgeoff/boxxy/issues/327))
+  ([dda2a67](https://github.com/zgeoff/boxxy/commit/dda2a67fcf1aafb1bc4500c53693c23fb7a47332))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/model bumped to 0.3.9
+  - devDependencies
+    - @boxxy/dispatch bumped to 0.3.9
+
+## [0.3.8](https://github.com/zgeoff/boxxy/compare/@boxxy/worker-atc@0.3.7...@boxxy/worker-atc@0.3.8) (2026-11-28)
+
+### Miscellaneous Chores
+
+- **@boxxy/worker-atc:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/model bumped to 0.3.8
+  - devDependencies
+    - @boxxy/dispatch bumped to 0.3.8
+
+## [0.3.7](https://github.com/zgeoff/boxxy/compare/@boxxy/worker-atc@0.3.6...@boxxy/worker-atc@0.3.7) (2026-11-28)
+
+### Miscellaneous Chores
+
+- **@boxxy/worker-atc:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/model bumped to 0.3.7
+  - devDependencies
+    - @boxxy/dispatch bumped to 0.3.7
+
 ## [0.3.6](https://github.com/zgeoff/boxxy/compare/@boxxy/worker-atc@0.3.5...@boxxy/worker-atc@0.3.6) (2026-11-22)
 
 ### Miscellaneous Chores

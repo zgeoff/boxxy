@@ -1,5 +1,116 @@
 # Changelog
 
+## [0.3.13](https://github.com/zgeoff/boxxy/compare/@boxxy/contract@0.3.12...@boxxy/contract@0.3.13) (2026-12-02)
+
+### Bug Fixes
+
+- **closeout:** let triage leave the acceptance list to design
+  ([#391](https://github.com/zgeoff/boxxy/issues/391))
+  ([9c5989e](https://github.com/zgeoff/boxxy/commit/9c5989e278fb37bc4581bb05d05aa41ecc4d3011))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/model bumped to 0.3.13
+
+## [0.3.12](https://github.com/zgeoff/boxxy/compare/@boxxy/contract@0.3.11...@boxxy/contract@0.3.12) (2026-12-02)
+
+### Miscellaneous Chores
+
+- **@boxxy/contract:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/model bumped to 0.3.12
+
+## [0.3.11](https://github.com/zgeoff/boxxy/compare/@boxxy/contract@0.3.10...@boxxy/contract@0.3.11) (2026-12-01)
+
+### Features
+
+- **dispatch:** give a retry what the failed attempt left
+  ([#377](https://github.com/zgeoff/boxxy/issues/377))
+  ([f465cbe](https://github.com/zgeoff/boxxy/commit/f465cbe1ccce966727abdef51f34c525df28afa6))
+- **dispatch:** save each attempt's transcript before cleanup forgets it
+  ([#373](https://github.com/zgeoff/boxxy/issues/373))
+  ([92bf3ce](https://github.com/zgeoff/boxxy/commit/92bf3ced3a7081641093be9d909e550b3e88b552))
+- let a build cite a check that has not finished
+  ([#379](https://github.com/zgeoff/boxxy/issues/379))
+  ([4b5f9fc](https://github.com/zgeoff/boxxy/commit/4b5f9fc2372e5726a0eb70ed66320bdc4dc5ab48))
+
+### Bug Fixes
+
+- **contract:** name --limit and --after in the list usage lines
+  ([#296](https://github.com/zgeoff/boxxy/issues/296))
+  ([401ba8f](https://github.com/zgeoff/boxxy/commit/401ba8fa5c7c5a7e274c0863e7d75510e9a190ef))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/model bumped to 0.3.11
+
+## [0.3.10](https://github.com/zgeoff/boxxy/compare/@boxxy/contract@0.3.9...@boxxy/contract@0.3.10) (2026-11-29)
+
+### Features
+
+- **dispatch:** record why a session ended, and iso runner times
+  ([#332](https://github.com/zgeoff/boxxy/issues/332))
+  ([fb2eac1](https://github.com/zgeoff/boxxy/commit/fb2eac18f514b8bf837bef15d06806a24739eacc))
+- **server:** give item_get and item_list a short default view
+  ([#330](https://github.com/zgeoff/boxxy/issues/330))
+  ([b52bc09](https://github.com/zgeoff/boxxy/commit/b52bc090ba5e75c2890d031a9db946df81250305))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/model bumped to 0.3.10
+
+## [0.3.9](https://github.com/zgeoff/boxxy/compare/@boxxy/contract@0.3.8...@boxxy/contract@0.3.9) (2026-11-29)
+
+### Miscellaneous Chores
+
+- **@boxxy/contract:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/model bumped to 0.3.9
+
+## [0.3.8](https://github.com/zgeoff/boxxy/compare/@boxxy/contract@0.3.7...@boxxy/contract@0.3.8) (2026-11-28)
+
+### Features
+
+- **api:** return attempt summaries and add attempt get for the full row
+  ([#315](https://github.com/zgeoff/boxxy/issues/315))
+  ([dc30b65](https://github.com/zgeoff/boxxy/commit/dc30b65de0920b37706bcd756a06c71fd1af08df))
+- **dispatch:** delete the attempt of a spawn refused for capacity
+  ([#317](https://github.com/zgeoff/boxxy/issues/317))
+  ([0363488](https://github.com/zgeoff/boxxy/commit/036348894af5a545706aa711044a642a74936526))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/model bumped to 0.3.8
+
+## [0.3.7](https://github.com/zgeoff/boxxy/compare/@boxxy/contract@0.3.6...@boxxy/contract@0.3.7) (2026-11-28)
+
+### Bug Fixes
+
+- **mcp:** declare what each tool does ([#314](https://github.com/zgeoff/boxxy/issues/314))
+  ([22c30b1](https://github.com/zgeoff/boxxy/commit/22c30b1040f576fb7bc0781d3553e43ba8eab635))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/model bumped to 0.3.7
+
 ## [0.3.6](https://github.com/zgeoff/boxxy/compare/@boxxy/contract@0.3.5...@boxxy/contract@0.3.6) (2026-11-22)
 
 ### Features

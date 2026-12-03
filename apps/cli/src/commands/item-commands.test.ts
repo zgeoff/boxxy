@@ -1,7 +1,8 @@
 import { expect, test } from 'bun:test';
+import { settleAttempt } from '@boxxy/dispatch';
 import { loadJobRules } from '@boxxy/dispatch/test-utils/load-job-rules';
 import { seedSignoffWait } from '@boxxy/dispatch/test-utils/seed-signoff-wait';
-import { brandSchemas } from '@boxxy/model';
+import { attemptSummarySchema, brandSchemas } from '@boxxy/model';
 import { buildMockGateReading } from '@boxxy/model/test-utils/build-mock-gate-reading';
 import { renderReportComment } from '@wringer/core';
 import invariant from 'tiny-invariant';
@@ -41,8 +42,9 @@ async function setupTest() {
     relations: z.array(relation),
   });
 
-  const shownAttempt = z.object({ spawnRequest: z.object({ prompt: z.string() }) });
-  const shownAttemptsSchema = z.object({ attempts: z.array(shownAttempt) });
+  const attemptRef = z.object({ id: z.string() });
+  const shownAttemptsSchema = z.object({ attempts: z.array(attemptRef) });
+  const fullAttemptSchema = z.object({ spawnRequest: z.object({ prompt: z.string() }) });
   const listedItem = z.object({ labels });
   const listedSchema = z.object({ items: z.array(listedItem), next: z.string().nullable() });
 
@@ -68,7 +70,7 @@ async function setupTest() {
   const heldAttempt = z.object({ phase: z.string() });
 
   const heldRevision = z.object({
-    at: z.number(),
+    at: z.iso.datetime(),
     actor: z.string(),
     changed: z.array(z.string()),
   });
@@ -151,7 +153,15 @@ async function setupTest() {
         },
         argv,
       ),
-    items: { ...cli, fileItem, filedSchema, shownSchema, shownAttemptsSchema, listedSchema },
+    items: {
+      ...cli,
+      fileItem,
+      filedSchema,
+      shownSchema,
+      shownAttemptsSchema,
+      fullAttemptSchema,
+      listedSchema,
+    },
     held: {
       ...heldCLI,
       fileItem: fileHeldItem,
@@ -464,9 +474,11 @@ test.each([
 
     const shown = await ctx.run(['item', 'show', blocked.item]);
 
-    const attempts = readJSONOutput(shown, ctx.shownAttemptsSchema).attempts;
+    const latest = readJSONOutput(shown, ctx.shownAttemptsSchema).attempts.at(-1);
 
-    expect(attempts.at(-1)?.spawnRequest.prompt).toContain(
+    const full = await ctx.run(['attempt', 'get', latest?.id ?? '']);
+
+    expect(readJSONOutput(full, ctx.fullAttemptSchema).spawnRequest.prompt).toContain(
       [
         '## Where the last attempt stopped',
         'Light or dark by default? The toggle is settled.',
@@ -524,6 +536,65 @@ test('#item wake answers not-sleeping for an item with no sleeping attempt', asy
   const result = await ctx.run(['item', 'wake', filed.item]);
 
   expect(readJSONOutput(result, z.json())).toStrictEqual({ kind: 'not-sleeping' });
+});
+
+test('#item show lists each attempt as a summary without its launch prompt or input', async () => {
+  const setup = await setupTest();
+
+  const ctx = setup.items;
+
+  const attempt = await ctx.server.seedStartedAttempt(brandSchemas.phaseName.parse('build'));
+  const shown = await ctx.run(['item', 'show', attempt.item]);
+
+  const summary = attemptSummarySchema.extend({
+    claimedAt: z.iso.datetime(),
+    startedAt: z.iso.datetime().nullable(),
+    endedAt: z.iso.datetime().nullable(),
+    transcript: z.null(),
+  });
+
+  const shape = z.object({ attempts: z.array(summary) });
+  const attempts = readJSONOutput(shown, shape).attempts;
+
+  expect(
+    attempts.map((listed) => [listed.id, listed.phase, listed.number, listed.state]),
+  ).toStrictEqual([[attempt.id, attempt.phase, attempt.number, attempt.state]]);
+});
+
+test('#item show gives each attempt the transcript that cleanup saved for it', async () => {
+  const setup = await setupTest();
+
+  const ctx = setup.items;
+
+  const attempt = await ctx.server.seedStartedAttempt(brandSchemas.phaseName.parse('build'));
+
+  await settleAttempt({
+    store: ctx.server.dispatch.store,
+    attempt: attempt.id,
+    forced: 'stalled',
+    sessionStopped: true,
+    rules: ctx.server.dispatch.rules(),
+    actor: `boxxy:runner:${ctx.server.dispatch.runner}`,
+    now: ctx.server.dispatch.clock.now(),
+    newId: ctx.server.dispatch.newId,
+  });
+
+  await ctx.server.tick();
+
+  const shown = await ctx.run(['item', 'show', attempt.item]);
+
+  const listed = z.object({ transcript: z.unknown() });
+  const shape = z.object({ attempts: z.array(listed) });
+  const stalled = readJSONOutput(shown, shape).attempts.at(0);
+
+  expect(stalled).toStrictEqual({
+    transcript: {
+      state: 'saved',
+      bytes: expect.any(Number),
+      rows: 0,
+      savedAt: new Date(ctx.server.dispatch.clock.now()).toISOString(),
+    },
+  });
 });
 
 test('#item show exits 1 and names the item that does not exist', async () => {
@@ -669,7 +740,7 @@ test('#item show lists the revisions of a held item that #item edit made', async
 
   expect([shown.item.derived.state, shown.revisions]).toStrictEqual([
     'held',
-    [{ at: expect.any(Number), actor: 'boxxy:owner:local', changed: ['labels', 'title'] }],
+    [{ at: '1970-01-01T00:16:40.000Z', actor: 'boxxy:owner:local', changed: ['labels', 'title'] }],
   ]);
 });
 
@@ -753,7 +824,7 @@ test('it merges a reviewed pull request at its head through the server tick, and
   });
 });
 
-test('#item show and #status show why atc refused a spawn for capacity', async () => {
+test('#status shows why atc refused a spawn for capacity, and #item show lists no attempt for it', async () => {
   const setup = await setupTest();
 
   const ctx = setup.held;
@@ -778,7 +849,7 @@ test('#item show and #status show why atc refused a spawn for capacity', async (
     readJSONOutput(shown, ctx.refusedShownSchema).attempts,
     readJSONOutput(status, ctx.capacityStatusSchema).capacityRefusals,
   ]).toStrictEqual([
-    [{ failure: 'no-capacity', refusal }],
+    [],
     {
       latest: {
         at: new Date(ctx.server.dispatch.clock.now()).toISOString(),
@@ -925,4 +996,103 @@ test('it exits 2 when item signoff gets both --findings and --findings-file', as
     stdout: '',
     stderr: 'error: give --findings or --findings-file, not both\n',
   });
+});
+
+test('#item show prints the whole item, with the stored state and the attempts oldest first', async () => {
+  const setup = await setupTest();
+
+  const ctx = setup.items;
+
+  const filed = await ctx.fileItem('--label', 'ui', '--body', 'The body.');
+  const first = await ctx.server.seedStartedAttempt(brandSchemas.phaseName.parse('build'));
+  const shown = await ctx.run(['item', 'show', filed.item]);
+
+  const anything = z.unknown();
+  const position = z.strictObject({ kind: z.string(), phase: z.string(), round: z.number() });
+  const attempt = z.strictObject({ id: z.string(), item: z.string(), round: z.number() }).loose();
+
+  const item = z.strictObject({
+    ref: z.string(),
+    id: z.string(),
+    kind: z.string(),
+    repo: z.string(),
+    title: z.string(),
+    outcome: z.string(),
+    body: z.string(),
+    acceptance: anything,
+    filedAt: z.iso.datetime(),
+    derived: z.strictObject({ state: z.string() }),
+    position,
+    fields: anything,
+    labels: z.array(z.string()),
+    foundInAttempt: anything,
+    filedBy: anything,
+    closedAt: anything,
+    closeReason: anything,
+    keptSession: anything,
+  });
+
+  const schema = z.strictObject({
+    item,
+    notes: anything,
+    attempts: z.array(attempt),
+    relations: anything,
+    evidence: anything,
+    pullRequests: anything,
+    revisions: anything,
+  });
+
+  const output = readJSONOutput(shown, schema);
+
+  expect({
+    derived: output.item.derived,
+    position: output.item.position,
+    labels: output.item.labels,
+    attempts: output.attempts.map((listed) => [listed.id, listed.item, listed.round]),
+  }).toStrictEqual({
+    derived: { state: 'running' },
+    position: { kind: 'phase', phase: 'triage', round: 1 },
+    labels: ['ui'],
+    attempts: [[first.id, first.item, 1]],
+  });
+});
+
+test('#item list prints each row with the stored state of its item', async () => {
+  const setup = await setupTest();
+
+  const ctx = setup.items;
+
+  await ctx.fileItem('--label', 'ui');
+
+  const listed = await ctx.run(['item', 'list']);
+
+  const position = z.strictObject({ kind: z.string(), phase: z.string(), round: z.number() });
+
+  const row = z.strictObject({
+    ref: z.string(),
+    id: z.string(),
+    kind: z.string(),
+    repo: z.string(),
+    title: z.string(),
+    outcome: z.string(),
+    acceptance: z.unknown(),
+    filedAt: z.iso.datetime(),
+    derived: z.strictObject({ state: z.string() }),
+    position,
+    fields: z.unknown(),
+    labels: z.array(z.string()),
+    foundInAttempt: z.unknown(),
+    filedBy: z.unknown(),
+    closedAt: z.unknown(),
+    closeReason: z.unknown(),
+    keptSession: z.unknown(),
+  });
+
+  const page = z.strictObject({ items: z.array(row), next: z.null() });
+  const output = readJSONOutput(listed, page);
+  const states = output.items.map((item) => [item.derived, item.position, item.labels]);
+
+  expect(states).toStrictEqual([
+    [{ state: 'ready' }, { kind: 'phase', phase: 'triage', round: 1 }, ['ui']],
+  ]);
 });

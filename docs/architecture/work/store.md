@@ -1,9 +1,9 @@
 # The store
 
-The boxxy store is one SQLite file that only the server opens. For what it holds and why claims live
-in it, read [The data](../overview.md#the-data). For the meaning of attempt, claim, lever, limit,
-seat and fact, read [Terms](../overview.md#terms). This doc covers how a write lands, what refuses
-one, and the settings the store runs under.
+The boxxy store is one SQLite file that only the server writes. For what it holds and why claims
+live in it, read [The data](../overview.md#the-data). For the meaning of attempt, claim, lever,
+limit, seat and fact, read [Terms](../overview.md#terms). This doc covers how a write lands, what
+refuses one, and the settings the store runs under.
 
 ## One change at a time
 
@@ -60,6 +60,51 @@ table is not allowed, and an extra index cannot loosen the table's own constrain
 writes a checked row's `ref` as `<name>@<head>`, and `parseStoreRow` strips the head on every read.
 A tool that opens the SQLite file directly, such as a SQL console on a backup, sees the qualified
 ref. Every other evidence kind stores its bare ref.
+
+## Capacity refusals
+
+The `capacity_refusals` table holds one row for each spawn that atc refused for capacity, or because
+the host was unreachable and had not refused for longer than its give-up time
+([the refusals](./attempts.md#a-spawn-refused-by-an-unreachable-host)): its own ID, the ID of the
+attempt the spawn was for, the item, the phase, the pool, the time, and atc's refusal as JSON. The
+attempt row is gone, so the attempt ID names no stored row. The row is written in the change that
+deletes the attempt ([the refusal](./attempts.md#a-spawn-refused-for-capacity)), and nothing else
+reads the table but `runner.status`. `runner.status` counts the refusals since the latest attempt
+that started a session: a refusal at or after that attempt's start counts, so a refusal of the same
+tick counts too. Migration `0016-capacity-refusals` created it, moved each attempt stored with the
+failure `no-capacity` into it under the attempt's ID, and deleted those attempts with their seats,
+sessions and decisions. Their released leases stay, so a lease generation is never reused.
+
+## Attempt transcripts
+
+The `attempt_transcripts` table, from migration `0019`, holds one row, keyed by the attempt, for
+each attempt whose session has been through cleanup
+([saving the transcript](./sessions.md#saving-the-transcript)). `state` is `saved` or `missing`. A
+saved row holds the file's `path` inside the transcripts folder, its `bytes`, its `rows` and
+`saved_at`. A `missing` row holds the `error`. Rows of one kept session share one path, and a row,
+once written, never changes. Cleanup writes the rows through `applyChange` with no fact, because the
+fact catalog has no type for cleanup.
+
+## Attempt notes
+
+The `attempt_notes` table, from migration `0020`, holds the progress notes a session stores with
+`attempt.note`. Each note is one row, keyed by the attempt and `seq`, with the note's time `at` and
+its `text`. `seq` counts each attempt's notes from 1. The server writes them through `applyChange`
+with no fact, because a fact type would need a pepys release first. `attempt get` returns them
+oldest first, and the claim reads them into a retry's prompt
+([a retry](./pipeline.md#what-a-retry-gets)).
+
+## Resume columns
+
+An attempt row holds the state that the [resume backoff](./attempts.md#resuming-a-dropped-session)
+needs: `dropped_at`, the time of the drop that the attempt is resuming from, which a resume clears;
+`drops`, how many times the session dropped; `resume_tried_at`, the time of the latest try to
+resume; and `resume_tries`, the tries since the drop or the wake. Migration `0017-resume-backoff`
+added them, with no drops and no tries on a stored attempt.
+
+An attempt row also holds `exit_detail`, atc's short text for why the session ended, which the
+latest `ended` reading sets and a settle keeps ([failures](./attempts.md#settle)). Migration
+`0018-exit-detail` added it, with no exit detail on a stored attempt.
 
 ## Claims
 

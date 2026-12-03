@@ -6,12 +6,12 @@ test('#atc_session_spawn reads a session that carries no lifecycle and no attach
     id: 's1-fake',
     name: 'boxxy/attempt-1',
     createdAt: 1000,
-    state: 'running',
+    state: 'working',
   });
 
   expect(parsed).toStrictEqual({
     success: true,
-    data: { id: 's1-fake', name: 'boxxy/attempt-1', createdAt: 1000, state: 'running' },
+    data: { id: 's1-fake', name: 'boxxy/attempt-1', createdAt: 1000, state: 'working' },
   });
 });
 
@@ -24,7 +24,7 @@ test.each([
       id: 's1-fake',
       name: 'boxxy/attempt-1',
       createdAt: 1000,
-      state: 'running',
+      state: 'working',
       ...fields,
     },
     lastActivityAt: 1000,
@@ -39,11 +39,33 @@ test('#atc_session_get refuses a lifecycle value atc has not declared', () => {
       id: 's1-fake',
       name: 'boxxy/attempt-1',
       createdAt: 1000,
-      state: 'running',
+      state: 'working',
       lastAttachedAt: 1000,
       lifecycle: { desired: 'run', harness: 'hibernating' },
     },
     lastActivityAt: 1000,
+  });
+
+  expect(parsed.success).toBeFalse();
+});
+
+test.each(['working', 'idle', 'blocked', 'done', 'error', 'exited'])(
+  '#atc_sessions_list reads a session in state %s',
+  (state) => {
+    const parsed = atcToolResults.atc_sessions_list.safeParse({
+      sessions: [{ id: 's1-fake', name: 'boxxy/attempt-1', createdAt: 1000, state }],
+    });
+
+    expect(parsed.success).toBeTrue();
+  },
+);
+
+test('#atc_session_spawn refuses a state atc 8 listed and atc 9 dropped', () => {
+  const parsed = atcToolResults.atc_session_spawn.safeParse({
+    id: 's1-fake',
+    name: 'boxxy/attempt-1',
+    createdAt: 1000,
+    state: 'needs_you',
   });
 
   expect(parsed.success).toBeFalse();

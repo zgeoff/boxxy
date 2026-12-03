@@ -1,5 +1,51 @@
 # Changelog
 
+## [0.3.13](https://github.com/zgeoff/boxxy/compare/@boxxy/prompt-template@0.3.12...@boxxy/prompt-template@0.3.13) (2026-12-02)
+
+### Miscellaneous Chores
+
+- **@boxxy/prompt-template:** Synchronize boxxy versions
+
+## [0.3.12](https://github.com/zgeoff/boxxy/compare/@boxxy/prompt-template@0.3.11...@boxxy/prompt-template@0.3.12) (2026-12-02)
+
+### Features
+
+- **dispatch:** gate a design step on the item's design mode
+  ([#389](https://github.com/zgeoff/boxxy/issues/389))
+  ([e42afab](https://github.com/zgeoff/boxxy/commit/e42afab9d78531ce8c0d56bc5a4ba265bb70cca9))
+
+## [0.3.11](https://github.com/zgeoff/boxxy/compare/@boxxy/prompt-template@0.3.10...@boxxy/prompt-template@0.3.11) (2026-12-01)
+
+### Features
+
+- **dispatch:** give a retry what the failed attempt left
+  ([#377](https://github.com/zgeoff/boxxy/issues/377))
+  ([f465cbe](https://github.com/zgeoff/boxxy/commit/f465cbe1ccce966727abdef51f34c525df28afa6))
+
+## [0.3.10](https://github.com/zgeoff/boxxy/compare/@boxxy/prompt-template@0.3.9...@boxxy/prompt-template@0.3.10) (2026-11-29)
+
+### Miscellaneous Chores
+
+- **@boxxy/prompt-template:** Synchronize boxxy versions
+
+## [0.3.9](https://github.com/zgeoff/boxxy/compare/@boxxy/prompt-template@0.3.8...@boxxy/prompt-template@0.3.9) (2026-11-29)
+
+### Miscellaneous Chores
+
+- **@boxxy/prompt-template:** Synchronize boxxy versions
+
+## [0.3.8](https://github.com/zgeoff/boxxy/compare/@boxxy/prompt-template@0.3.7...@boxxy/prompt-template@0.3.8) (2026-11-28)
+
+### Miscellaneous Chores
+
+- **@boxxy/prompt-template:** Synchronize boxxy versions
+
+## [0.3.7](https://github.com/zgeoff/boxxy/compare/@boxxy/prompt-template@0.3.6...@boxxy/prompt-template@0.3.7) (2026-11-28)
+
+### Miscellaneous Chores
+
+- **@boxxy/prompt-template:** Synchronize boxxy versions
+
 ## [0.3.6](https://github.com/zgeoff/boxxy/compare/@boxxy/prompt-template@0.3.5...@boxxy/prompt-template@0.3.6) (2026-11-22)
 
 ### Miscellaneous Chores

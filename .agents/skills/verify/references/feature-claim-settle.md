@@ -6,8 +6,8 @@ session can read another item of its repo. A triage session reads other items to
 duplicate, with `boxxy attempt list-items` and `boxxy attempt show-item`.
 
 The journey then takes the item to a build that records evidence the server reads from GitHub. The
-build asks for a check that has no run and gets a refusal. It then records the check `pr / checks`
-and the verdict `file-item`, and closes out `built` citing both, as `--close-out built-checked`
+build records a check that has no run yet as pending. It then records the check `pr / checks` and
+the verdict `file-item`, and closes out `built` citing all three, as `--close-out built-checked`
 asks. `action open-pull-request` opens the pull request. `action seed-checks` gives its head a
 passed check and a passed verify gate, with a report that lists `file-item`. `--pull-request opened`
 on the build's `action run-session` links the pull request to the build's close-out.
@@ -45,8 +45,8 @@ bun verify boxxy evidence --kind verdict --ref file-item --head 5e0f1a2b3c4d5e6f
   took the close-out, and two ticks settled the attempt. When one of these fails,
   `bun verify action run-session` exits 1 with `check-failed`. Read the evidence to find the step.
 - The build `succeeded` with the outcome `built`. In `bun verify action run-session`, the server
-  refused the check `nightly / lint` because no check run has that name, recorded `pr / checks` and
-  `file-item` at the pull request's head, and took a close-out that cites both. When one of these
-  fails, the action exits 1 with `check-failed`.
+  recorded the check `nightly / lint` as pending because no check run has that name yet, recorded
+  `pr / checks` and `file-item` at the pull request's head, and took a close-out that cites all
+  three. When one of these fails, the action exits 1 with `check-failed`.
 - Each `bun verify boxxy evidence` exits 0: the evidence row carries the head
   `5e0f1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b` that the server read.

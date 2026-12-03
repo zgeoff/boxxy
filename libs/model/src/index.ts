@@ -3,6 +3,9 @@ export { brandSchemas, itemRefPattern } from './rows/brand-schemas.ts';
 export { buildAppliedChange, type ChangeAssignments } from './dispatch/build-applied-change.ts';
 export { advance } from './pipeline/advance.ts';
 export { attemptRowSchema } from './rows/attempt-row-schema.ts';
+export { attemptSummarySchema } from './rows/attempt-summary-schema.ts';
+export type { AttemptSummary } from './rows/attempt-summary-schema.ts';
+export { toAttemptSummary } from './rows/to-attempt-summary.ts';
 export { attemptSessionRowSchema } from './rows/attempt-session-row-schema.ts';
 export { buildCloseOutSchema } from './closeouts/build-close-out-schema.ts';
 export { buildItemRevision } from './items/build-item-revision.ts';
@@ -35,12 +38,14 @@ export { findRecipeName } from './rules/find-recipe-name.ts';
 export { defineSignal } from './planning/define-signal.ts';
 export { deriveItemState } from './items/derive-item-state.ts';
 export type { WaitedAnswer } from './items/derive-item-state.ts';
-export { buildPhase, shippedWaitName } from './items/constants.ts';
+export { buildPhase, shippedWaitName, untriagedKind } from './items/constants.ts';
+export { getDesignMode } from './items/get-design-mode.ts';
 export { collectBuildPullRequests } from './items/collect-build-pull-requests.ts';
 export { collectWaitAnswers, pickWaitSkip } from './items/collect-wait-answers.ts';
 export { findMergeCommit } from './items/find-merge-commit.ts';
 export { designCloseOutSchema } from './closeouts/design-close-out-schema.ts';
 export { evidenceRowSchema } from './rows/evidence-row-schema.ts';
+export { getCloseOutSummary } from './closeouts/get-close-out-summary.ts';
 export { getLaunchSections } from './closeouts/get-launch-sections.ts';
 export { getRelationEnds } from './closeouts/get-relation-ends.ts';
 export { hasRelationPath } from './items/has-relation-path.ts';
@@ -54,7 +59,7 @@ export { itemBodyMaxChars } from './rows/item-body-max-chars.ts';
 export { signoffFindingsMaxChars } from './rows/signoff-findings-max-chars.ts';
 
 export {
-  itemListViewSchema,
+  itemStructureSchema,
   itemViewSchema,
   sessionItemListViewSchema,
   sessionItemViewSchema,
@@ -105,7 +110,7 @@ export { toMergeObservationJSON } from './merge/to-merge-observation-json.ts';
 export { workFactSchemas } from './facts/work-fact-schemas.ts';
 export { refineEvidenceHead } from './facts/refine-evidence-head.ts';
 export { costBases, phaseSteps, stageSteps } from './reports/constants.ts';
-export { engineHoldReasons, engineOutcomes } from './pipeline/constants.ts';
+export { engineHoldReasons, engineOutcomes, hostFailures } from './pipeline/constants.ts';
 
 export type {
   Actor,
@@ -183,7 +188,7 @@ export type {
   SessionMode,
   ShipRule,
   ItemShipped,
-  WaitNoticeMark,
+  CapacityRefusalId,
   SkipReason,
   SnapshotHash,
   SourceName,
@@ -322,7 +327,6 @@ export type {
   Release,
   Attention,
   CallerProof,
-  CapacityBackoff,
   ChangedFile,
   ChangedPathsReading,
   ClaimStore,
@@ -366,7 +370,6 @@ export type {
   SeverityCounts,
   SpawnRequest,
   StartOutcome,
-  CapacityRefusals,
   StopOutcome,
   StoreChange,
   StoreReader,
@@ -381,6 +384,34 @@ export type {
   WorkerShape,
 } from './ports/types.ts';
 
+export type { WaitNoticeMark } from './items/wait-notice-mark.ts';
+export type { CapacityBackoff, HostRefusalStreak } from './ports/capacity-backoff.ts';
+export type { CapacityRefusalRow, CapacityRefusals } from './ports/capacity-refusals.ts';
+
+export type {
+  ArchiveFile,
+  SavedArchive,
+  TranscriptArchive,
+  TranscriptArchiveInput,
+} from './ports/transcript-archive.ts';
+
+export type {
+  AttemptTranscriptRow,
+  SessionRecord,
+  SessionRecordRead,
+  TranscriptHeader,
+  TranscriptRead,
+  TranscriptRow,
+  TranscriptState,
+  TranscriptStoreReader,
+  TranscriptTool,
+  TranscriptWorker,
+} from './transcripts/types.ts';
+
+export type { AttemptNoteRow } from './attempt-notes/types.ts';
+export type { ForgeCommit } from './ports/forge.ts';
+export { transcriptRowSchema } from './transcripts/transcript-row-schema.ts';
+export { sessionRecordSchema } from './transcripts/session-record-schema.ts';
 export type { CheckedEvidenceRefusal } from './evidence/types.ts';
 export type { CostToLand, StageTime } from './reports/types.ts';
 export type { OutboxStatus } from './reports/outbox-status.ts';
@@ -430,5 +461,6 @@ export type {
   WaitKind,
   WaitSubject,
   SkipEdge,
+  RecoveryRules,
   SleepRules,
 } from './rules/types.ts';

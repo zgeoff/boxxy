@@ -152,6 +152,11 @@ test('it loads the example rules file', () => {
         afterUnattendedMinutes: 240,
         afterSilentMinutes: 45,
       },
+      recovery: {
+        resume: { giveUpMinutes: 10, firstWaitSeconds: 5, maxWaitSeconds: 60, maxPerAttempt: 3 },
+        hostUnavailable: { giveUpMinutes: 10, firstWaitSeconds: 5, maxWaitSeconds: 60 },
+        capacity: { holdSeconds: 60 },
+      },
       skills: { source: 'example/skills', ref: '4f1c9e07a2b35d68c0e1f7a9b3d5c2e8f6a4b1d0' },
       relationTypes: new Map([
         ['blocks', { name: 'blocks' }],
@@ -3041,7 +3046,7 @@ test.each([
   [
     'an unknown placeholder',
     'Build {{ title }}.\n\n{% if design %}{{ desgin }}{% endif %}\n',
-    'the template names "desgin", which is not a placeholder; the placeholders are ticket, title, outcome, body, acceptance, design, conclusion, findings, stopped, notes, security, repo, item_ref, attempt_id, input',
+    'the template names "desgin", which is not a placeholder; the placeholders are ticket, title, outcome, body, acceptance, design, conclusion, findings, stopped, previous, notes, security, repo, item_ref, attempt_id, input, kind, design_mode',
   ],
   [
     'a syntax error',
@@ -3383,4 +3388,501 @@ sleep: { afterIdleMinutes: 30, afterQuietMinutes: 60, afterUnattendedMinutes: 24
   invariant(result.kind === 'loaded', 'the rules file loads');
 
   expect(result.rules.sleep.afterSilentMinutes).toBe(row.minutes);
+});
+
+test.each([
+  ['no recovery block', ''],
+  ['an empty recovery block', 'recovery: {}'],
+  [
+    'empty blocks inside the recovery block',
+    'recovery: { resume: {}, hostUnavailable: {}, capacity: {} }',
+  ],
+])('it gives the default recovery rules for %s', (_, recovery) => {
+  const concepts: Concept[] = [
+    {
+      name: 'pool',
+      version: 1,
+      signals: [defineSignal({ name: 'oldest', params: z.object({}), value: () => null })],
+    },
+  ];
+
+  const result: unknown = loadRules({
+    workers: [brandSchemas.workerKindName.parse('atc.session')],
+    checkout: {
+      commit: '3f2a1c0',
+      files: new Map([
+        [
+          'rules.yaml',
+          new TextEncoder().encode(`
+version: 1
+concepts: [pool@1]
+pipelines:
+  standard:
+    - { phase: build, maxAttempts: 2, timeoutMinutes: 180, on: { built: next } }
+kinds:
+  core.issue: { pipeline: standard, recipes: { build: build-v1 } }
+recipes:
+  build-v1: { agent: claude, model: example-model, effort: high, prompt: prompts/build-v1.md, source: subscription, skills: [] }
+relationTypes: [blocks]
+limits:
+  - { name: workers, max: 7, counts: {} }
+pools:
+  - { name: build, takes: {}, order: [oldest] }
+sleep: { afterIdleMinutes: 30, afterQuietMinutes: 60, afterUnattendedMinutes: 240 }
+${recovery}
+`),
+        ],
+        ['prompts/build-v1.md', new TextEncoder().encode('Build {{title}}.\n')],
+      ]),
+    },
+    concepts,
+    phases: [buildMockPhaseKind({ name: 'build', outcomes: ['built'] })],
+    pins: new Map<string, ConceptPin>([
+      ['pool', { ref: 'pool@1', sourceHash: contentHash('pool source') }],
+    ]),
+  });
+
+  expect(result).toStrictEqual({
+    kind: 'loaded',
+    warnings: [],
+    rules: expect.objectContaining({
+      recovery: {
+        resume: { giveUpMinutes: 10, firstWaitSeconds: 5, maxWaitSeconds: 60, maxPerAttempt: 3 },
+        hostUnavailable: { giveUpMinutes: 10, firstWaitSeconds: 5, maxWaitSeconds: 60 },
+        capacity: { holdSeconds: 60 },
+      },
+    }),
+  });
+});
+
+test.each([
+  [
+    'recovery.resume.giveUpMinutes',
+    'resume: { giveUpMinutes: 3 }',
+    {
+      resume: { giveUpMinutes: 3, firstWaitSeconds: 5, maxWaitSeconds: 60, maxPerAttempt: 3 },
+      hostUnavailable: { giveUpMinutes: 10, firstWaitSeconds: 5, maxWaitSeconds: 60 },
+      capacity: { holdSeconds: 60 },
+    },
+  ],
+  [
+    'recovery.resume.firstWaitSeconds',
+    'resume: { firstWaitSeconds: 2 }',
+    {
+      resume: { giveUpMinutes: 10, firstWaitSeconds: 2, maxWaitSeconds: 60, maxPerAttempt: 3 },
+      hostUnavailable: { giveUpMinutes: 10, firstWaitSeconds: 5, maxWaitSeconds: 60 },
+      capacity: { holdSeconds: 60 },
+    },
+  ],
+  [
+    'recovery.resume.maxWaitSeconds',
+    'resume: { maxWaitSeconds: 30 }',
+    {
+      resume: { giveUpMinutes: 10, firstWaitSeconds: 5, maxWaitSeconds: 30, maxPerAttempt: 3 },
+      hostUnavailable: { giveUpMinutes: 10, firstWaitSeconds: 5, maxWaitSeconds: 60 },
+      capacity: { holdSeconds: 60 },
+    },
+  ],
+  [
+    'recovery.resume.maxPerAttempt',
+    'resume: { maxPerAttempt: 1 }',
+    {
+      resume: { giveUpMinutes: 10, firstWaitSeconds: 5, maxWaitSeconds: 60, maxPerAttempt: 1 },
+      hostUnavailable: { giveUpMinutes: 10, firstWaitSeconds: 5, maxWaitSeconds: 60 },
+      capacity: { holdSeconds: 60 },
+    },
+  ],
+  [
+    'recovery.hostUnavailable.giveUpMinutes',
+    'hostUnavailable: { giveUpMinutes: 20 }',
+    {
+      resume: { giveUpMinutes: 10, firstWaitSeconds: 5, maxWaitSeconds: 60, maxPerAttempt: 3 },
+      hostUnavailable: { giveUpMinutes: 20, firstWaitSeconds: 5, maxWaitSeconds: 60 },
+      capacity: { holdSeconds: 60 },
+    },
+  ],
+  [
+    'recovery.hostUnavailable.firstWaitSeconds',
+    'hostUnavailable: { firstWaitSeconds: 1 }',
+    {
+      resume: { giveUpMinutes: 10, firstWaitSeconds: 5, maxWaitSeconds: 60, maxPerAttempt: 3 },
+      hostUnavailable: { giveUpMinutes: 10, firstWaitSeconds: 1, maxWaitSeconds: 60 },
+      capacity: { holdSeconds: 60 },
+    },
+  ],
+  [
+    'recovery.hostUnavailable.maxWaitSeconds',
+    'hostUnavailable: { maxWaitSeconds: 120 }',
+    {
+      resume: { giveUpMinutes: 10, firstWaitSeconds: 5, maxWaitSeconds: 60, maxPerAttempt: 3 },
+      hostUnavailable: { giveUpMinutes: 10, firstWaitSeconds: 5, maxWaitSeconds: 120 },
+      capacity: { holdSeconds: 60 },
+    },
+  ],
+  [
+    'recovery.capacity.holdSeconds',
+    'capacity: { holdSeconds: 15 }',
+    {
+      resume: { giveUpMinutes: 10, firstWaitSeconds: 5, maxWaitSeconds: 60, maxPerAttempt: 3 },
+      hostUnavailable: { giveUpMinutes: 10, firstWaitSeconds: 5, maxWaitSeconds: 60 },
+      capacity: { holdSeconds: 15 },
+    },
+  ],
+])('it loads the override of %s and keeps the other defaults', (_, block, recovery) => {
+  const concepts: Concept[] = [
+    {
+      name: 'pool',
+      version: 1,
+      signals: [defineSignal({ name: 'oldest', params: z.object({}), value: () => null })],
+    },
+  ];
+
+  const result: unknown = loadRules({
+    workers: [brandSchemas.workerKindName.parse('atc.session')],
+    checkout: {
+      commit: '3f2a1c0',
+      files: new Map([
+        [
+          'rules.yaml',
+          new TextEncoder().encode(`
+version: 1
+concepts: [pool@1]
+pipelines:
+  standard:
+    - { phase: build, maxAttempts: 2, timeoutMinutes: 180, on: { built: next } }
+kinds:
+  core.issue: { pipeline: standard, recipes: { build: build-v1 } }
+recipes:
+  build-v1: { agent: claude, model: example-model, effort: high, prompt: prompts/build-v1.md, source: subscription, skills: [] }
+relationTypes: [blocks]
+limits:
+  - { name: workers, max: 7, counts: {} }
+pools:
+  - { name: build, takes: {}, order: [oldest] }
+sleep: { afterIdleMinutes: 30, afterQuietMinutes: 60, afterUnattendedMinutes: 240 }
+recovery: { ${block} }
+`),
+        ],
+        ['prompts/build-v1.md', new TextEncoder().encode('Build {{title}}.\n')],
+      ]),
+    },
+    concepts,
+    phases: [buildMockPhaseKind({ name: 'build', outcomes: ['built'] })],
+    pins: new Map<string, ConceptPin>([
+      ['pool', { ref: 'pool@1', sourceHash: contentHash('pool source') }],
+    ]),
+  });
+
+  expect(result).toStrictEqual({
+    kind: 'loaded',
+    warnings: [],
+    rules: expect.objectContaining({ recovery }),
+  });
+});
+
+test.each([
+  ['resume', 'giveUpMinutes'],
+  ['resume', 'firstWaitSeconds'],
+  ['resume', 'maxWaitSeconds'],
+  ['resume', 'maxPerAttempt'],
+  ['hostUnavailable', 'giveUpMinutes'],
+  ['hostUnavailable', 'firstWaitSeconds'],
+  ['hostUnavailable', 'maxWaitSeconds'],
+  ['capacity', 'holdSeconds'],
+])('it rejects recovery.%s.%s set to 0', (block, key) => {
+  const concepts: Concept[] = [
+    {
+      name: 'pool',
+      version: 1,
+      signals: [defineSignal({ name: 'oldest', params: z.object({}), value: () => null })],
+    },
+  ];
+
+  const result: unknown = loadRules({
+    workers: [brandSchemas.workerKindName.parse('atc.session')],
+    checkout: {
+      commit: '3f2a1c0',
+      files: new Map([
+        [
+          'rules.yaml',
+          new TextEncoder().encode(`
+version: 1
+concepts: [pool@1]
+pipelines:
+  standard:
+    - { phase: build, maxAttempts: 2, timeoutMinutes: 180, on: { built: next } }
+kinds:
+  core.issue: { pipeline: standard, recipes: { build: build-v1 } }
+recipes:
+  build-v1: { agent: claude, model: example-model, effort: high, prompt: prompts/build-v1.md, source: subscription, skills: [] }
+relationTypes: [blocks]
+limits:
+  - { name: workers, max: 7, counts: {} }
+pools:
+  - { name: build, takes: {}, order: [oldest] }
+sleep: { afterIdleMinutes: 30, afterQuietMinutes: 60, afterUnattendedMinutes: 240 }
+recovery: { ${block}: { ${key}: 0 } }
+`),
+        ],
+        ['prompts/build-v1.md', new TextEncoder().encode('Build {{title}}.\n')],
+      ]),
+    },
+    concepts,
+    phases: [buildMockPhaseKind({ name: 'build', outcomes: ['built'] })],
+    pins: new Map<string, ConceptPin>([
+      ['pool', { ref: 'pool@1', sourceHash: contentHash('pool source') }],
+    ]),
+  });
+
+  expect(result).toStrictEqual({
+    kind: 'rejected',
+    rejections: [
+      {
+        file: 'rules.yaml',
+        path: `recovery.${block}.${key}`,
+        reason: { kind: 'invalid', message: expect.any(String) },
+      },
+    ],
+  });
+});
+
+test.each([['-5'], ['2.5'], ['"ten"']])(
+  'it rejects a recovery value of %s that is not a positive integer',
+  (value) => {
+    const concepts: Concept[] = [
+      {
+        name: 'pool',
+        version: 1,
+        signals: [defineSignal({ name: 'oldest', params: z.object({}), value: () => null })],
+      },
+    ];
+
+    const result: unknown = loadRules({
+      workers: [brandSchemas.workerKindName.parse('atc.session')],
+      checkout: {
+        commit: '3f2a1c0',
+        files: new Map([
+          [
+            'rules.yaml',
+            new TextEncoder().encode(`
+version: 1
+concepts: [pool@1]
+pipelines:
+  standard:
+    - { phase: build, maxAttempts: 2, timeoutMinutes: 180, on: { built: next } }
+kinds:
+  core.issue: { pipeline: standard, recipes: { build: build-v1 } }
+recipes:
+  build-v1: { agent: claude, model: example-model, effort: high, prompt: prompts/build-v1.md, source: subscription, skills: [] }
+relationTypes: [blocks]
+limits:
+  - { name: workers, max: 7, counts: {} }
+pools:
+  - { name: build, takes: {}, order: [oldest] }
+sleep: { afterIdleMinutes: 30, afterQuietMinutes: 60, afterUnattendedMinutes: 240 }
+recovery: { resume: { giveUpMinutes: ${value} } }
+`),
+          ],
+          ['prompts/build-v1.md', new TextEncoder().encode('Build {{title}}.\n')],
+        ]),
+      },
+      concepts,
+      phases: [buildMockPhaseKind({ name: 'build', outcomes: ['built'] })],
+      pins: new Map<string, ConceptPin>([
+        ['pool', { ref: 'pool@1', sourceHash: contentHash('pool source') }],
+      ]),
+    });
+
+    expect(result).toStrictEqual({
+      kind: 'rejected',
+      rejections: [
+        {
+          file: 'rules.yaml',
+          path: 'recovery.resume.giveUpMinutes',
+          reason: { kind: 'invalid', message: expect.any(String) },
+        },
+      ],
+    });
+  },
+);
+
+test.each([
+  ['resume', 'giveUpMinutes'],
+  ['resume', 'firstWaitSeconds'],
+  ['resume', 'maxWaitSeconds'],
+  ['hostUnavailable', 'giveUpMinutes'],
+  ['hostUnavailable', 'firstWaitSeconds'],
+  ['hostUnavailable', 'maxWaitSeconds'],
+  ['capacity', 'holdSeconds'],
+])('it rejects recovery.%s.%s too large to convert to a time', (block, key) => {
+  const concepts: Concept[] = [
+    {
+      name: 'pool',
+      version: 1,
+      signals: [defineSignal({ name: 'oldest', params: z.object({}), value: () => null })],
+    },
+  ];
+
+  const result: unknown = loadRules({
+    workers: [brandSchemas.workerKindName.parse('atc.session')],
+    checkout: {
+      commit: '3f2a1c0',
+      files: new Map([
+        [
+          'rules.yaml',
+          new TextEncoder().encode(`
+version: 1
+concepts: [pool@1]
+pipelines:
+  standard:
+    - { phase: build, maxAttempts: 2, timeoutMinutes: 180, on: { built: next } }
+kinds:
+  core.issue: { pipeline: standard, recipes: { build: build-v1 } }
+recipes:
+  build-v1: { agent: claude, model: example-model, effort: high, prompt: prompts/build-v1.md, source: subscription, skills: [] }
+relationTypes: [blocks]
+limits:
+  - { name: workers, max: 7, counts: {} }
+pools:
+  - { name: build, takes: {}, order: [oldest] }
+sleep: { afterIdleMinutes: 30, afterQuietMinutes: 60, afterUnattendedMinutes: 240 }
+recovery: { ${block}: { ${key}: 9007199254740991 } }
+`),
+        ],
+        ['prompts/build-v1.md', new TextEncoder().encode('Build {{title}}.\n')],
+      ]),
+    },
+    concepts,
+    phases: [buildMockPhaseKind({ name: 'build', outcomes: ['built'] })],
+    pins: new Map<string, ConceptPin>([
+      ['pool', { ref: 'pool@1', sourceHash: contentHash('pool source') }],
+    ]),
+  });
+
+  expect(result).toStrictEqual({
+    kind: 'rejected',
+    rejections: [
+      {
+        file: 'rules.yaml',
+        path: `recovery.${block}.${key}`,
+        reason: { kind: 'invalid', message: expect.any(String) },
+      },
+    ],
+  });
+});
+
+test.each([
+  ['resume', 'resume: { firstWaitSeconds: 61 }'],
+  ['hostUnavailable', 'hostUnavailable: { firstWaitSeconds: 61 }'],
+])('it rejects recovery.%s with a first wait above its longest wait', (block, entry) => {
+  const concepts: Concept[] = [
+    {
+      name: 'pool',
+      version: 1,
+      signals: [defineSignal({ name: 'oldest', params: z.object({}), value: () => null })],
+    },
+  ];
+
+  const result: unknown = loadRules({
+    workers: [brandSchemas.workerKindName.parse('atc.session')],
+    checkout: {
+      commit: '3f2a1c0',
+      files: new Map([
+        [
+          'rules.yaml',
+          new TextEncoder().encode(`
+version: 1
+concepts: [pool@1]
+pipelines:
+  standard:
+    - { phase: build, maxAttempts: 2, timeoutMinutes: 180, on: { built: next } }
+kinds:
+  core.issue: { pipeline: standard, recipes: { build: build-v1 } }
+recipes:
+  build-v1: { agent: claude, model: example-model, effort: high, prompt: prompts/build-v1.md, source: subscription, skills: [] }
+relationTypes: [blocks]
+limits:
+  - { name: workers, max: 7, counts: {} }
+pools:
+  - { name: build, takes: {}, order: [oldest] }
+sleep: { afterIdleMinutes: 30, afterQuietMinutes: 60, afterUnattendedMinutes: 240 }
+recovery: { ${entry} }
+`),
+        ],
+        ['prompts/build-v1.md', new TextEncoder().encode('Build {{title}}.\n')],
+      ]),
+    },
+    concepts,
+    phases: [buildMockPhaseKind({ name: 'build', outcomes: ['built'] })],
+    pins: new Map<string, ConceptPin>([
+      ['pool', { ref: 'pool@1', sourceHash: contentHash('pool source') }],
+    ]),
+  });
+
+  expect(result).toStrictEqual({
+    kind: 'rejected',
+    rejections: [
+      {
+        file: 'rules.yaml',
+        path: `recovery.${block}.firstWaitSeconds`,
+        reason: { kind: 'first-wait-above-max' },
+      },
+    ],
+  });
+});
+
+test('it accepts a first wait equal to its longest wait', () => {
+  const concepts: Concept[] = [
+    {
+      name: 'pool',
+      version: 1,
+      signals: [defineSignal({ name: 'oldest', params: z.object({}), value: () => null })],
+    },
+  ];
+
+  const result: unknown = loadRules({
+    workers: [brandSchemas.workerKindName.parse('atc.session')],
+    checkout: {
+      commit: '3f2a1c0',
+      files: new Map([
+        [
+          'rules.yaml',
+          new TextEncoder().encode(`
+version: 1
+concepts: [pool@1]
+pipelines:
+  standard:
+    - { phase: build, maxAttempts: 2, timeoutMinutes: 180, on: { built: next } }
+kinds:
+  core.issue: { pipeline: standard, recipes: { build: build-v1 } }
+recipes:
+  build-v1: { agent: claude, model: example-model, effort: high, prompt: prompts/build-v1.md, source: subscription, skills: [] }
+relationTypes: [blocks]
+limits:
+  - { name: workers, max: 7, counts: {} }
+pools:
+  - { name: build, takes: {}, order: [oldest] }
+sleep: { afterIdleMinutes: 30, afterQuietMinutes: 60, afterUnattendedMinutes: 240 }
+recovery: { resume: { firstWaitSeconds: 60 } }
+`),
+        ],
+        ['prompts/build-v1.md', new TextEncoder().encode('Build {{title}}.\n')],
+      ]),
+    },
+    concepts,
+    phases: [buildMockPhaseKind({ name: 'build', outcomes: ['built'] })],
+    pins: new Map<string, ConceptPin>([
+      ['pool', { ref: 'pool@1', sourceHash: contentHash('pool source') }],
+    ]),
+  });
+
+  expect(result).toStrictEqual({
+    kind: 'loaded',
+    warnings: [],
+    rules: expect.objectContaining({
+      recovery: expect.objectContaining({
+        resume: { giveUpMinutes: 10, firstWaitSeconds: 60, maxWaitSeconds: 60, maxPerAttempt: 3 },
+      }),
+    }),
+  });
 });

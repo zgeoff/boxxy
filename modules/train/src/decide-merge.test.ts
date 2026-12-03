@@ -427,6 +427,55 @@ test('it finishes repair when a check that the base branch requires is red', () 
   });
 });
 
+test.each([
+  [
+    'pending',
+    new Map([
+      ['pr / checks', 'success'],
+      ['ci / vm-boot', 'pending'],
+    ] as const),
+  ],
+  ['missing', new Map([['pr / checks', 'success']] as const)],
+])('it waits for a check that the build cited while it is %s', (_state, checks) => {
+  const ctx = setupTest();
+  const observed = buildMockMergeObservation({ citedChecks: ['ci / vm-boot'], checks });
+
+  expect(ctx.decide({ observed })).toStrictEqual({
+    kind: 'wait',
+    reason: 'checks pending',
+    pending: ['ci / vm-boot'],
+  });
+});
+
+test('it finishes repair when a check that the build cited is red', () => {
+  const ctx = setupTest();
+
+  const observed = buildMockMergeObservation({
+    citedChecks: ['ci / vm-boot'],
+    checks: new Map([
+      ['pr / checks', 'success'],
+      ['ci / vm-boot', 'failure'],
+    ]),
+  });
+
+  expect(ctx.decide({ observed })).toStrictEqual({
+    kind: 'finish',
+    closeOut: toJSONValue(
+      buildMockMergeCloseOut({
+        outcome: 'repair',
+        head: observed.head,
+        required: ['pr / checks', 'ci / vm-boot'],
+        failed: ['ci / vm-boot'],
+        cause: 'checks-red',
+        mergeCommit: null,
+        reason: null,
+        byBoxxy: false,
+        verify: observed.verify,
+      }),
+    ),
+  });
+});
+
 test('it finishes refused when the forge refused the merge of this clean, green head', () => {
   const ctx = setupTest();
   const observed = buildMockMergeObservation();

@@ -1,11 +1,11 @@
 # Facts and pepys
 
-Every change boxxy makes to its store is also written down as a fact, and pepys, the event store,
-keeps those facts for good. The owner reads two reports built from them: what an item cost to land,
-and how long it spent in each stage. boxxy never asks pepys to decide anything. Claims, merges and
-item state all live in the boxxy store, so the runner works the same when pepys is down, behind or
-not configured. Read this doc before you add a fact type, change how facts are sent, or change what
-a report measures.
+The store's apply function writes almost every change it makes as a fact too, and pepys, the event
+store, keeps those facts for good. The owner reads two reports built from them: what an item cost to
+land, and how long it spent in each stage. boxxy never asks pepys to decide anything. Claims, merges
+and item state all live in the boxxy store, so the runner works the same when pepys is down, behind
+or not configured. Read this doc before you add a fact type, change how facts are sent, or change
+what a report measures.
 
 Read [Attempts](../work/attempts.md) for the attempt lifecycle whose steps the facts record, and the
 [review and merge design](../../design/boxxy/review-and-merge.md#facts-and-pepys) for the review and
@@ -24,15 +24,17 @@ flowchart LR
 ```
 
 The store writes a change and its facts to the outbox in one transaction. The sender, a loop in the
-server, sends the unsent facts to pepys in store order. boxxy's plug-in inside pepys rebuilds each
-item's rows from its facts, and the two reports read those rows. The facts carry everything pepys
-needs to rebuild every item.
+server, sends the unsent facts to pepys in store order, except a parked fact (below). boxxy's
+plug-in inside pepys rebuilds each item's rows from its facts, and the two reports read those rows.
+The facts carry everything pepys needs to rebuild every item.
 
 ## The outbox
 
 The store's apply function is the only code that writes an outbox row, and it writes the change and
-every fact of the change together or not at all. A state in the store therefore always has its fact
-in the outbox.
+every fact of the change together or not at all, so each change it makes has its facts in the
+outbox. A change can carry no fact: a session forget and the exit text an `ended` reading records
+carry none. A few writes skip that function and record no fact;
+[the store](../work/store.md#one-change-at-a-time) lists them.
 
 - **A resend is harmless.** Each fact gets its ID before the store applies the change, and every
   send carries `event:boxxy:<fact ID>` as the event ID, so pepys drops a copy.
@@ -114,9 +116,19 @@ stream `facts.boxxy.runner`. Each rule below names the facts it covers:
   ([evidence](../work/attempts.md#evidence)). It writes `head` on those two kinds and leaves the key
   out of every other evidence fact. Ship the pepys release that accepts the new kinds first, as the
   rule for new fields above says.
-- **Some outcomes have no fact of their own.** A settle for `stalled`, `skill-missing` or a capacity
-  refusal shows only on the `settled` fact. A capacity refusal carries atc's code, cause and message
-  in the fact's `refusal` field; a fact written before the field reads as no refusal.
+- **Some outcomes show only on the `settled` fact.** A settle for `stalled`, `skill-missing` or a
+  refused spawn writes no other fact. The fact of a refused spawn carries atc's code, cause and
+  message in its `refusal` field; a fact written before the field reads as no refusal. Every
+  `settled` fact carries the attempt's `exitDetail`, atc's last text on why the session ended. The
+  model reads a fact written before the field as null, and the pepys boundary reads it as a missing
+  field, which its `exitDetail?: string | null` type allows.
+  - A spawn refused for capacity settles as `no-capacity`. So does a spawn refused by an unreachable
+    host, until the host has refused for longer than its give-up time. The change that writes the
+    fact deletes the attempt, so pepys holds the only full record of the attempt. The store keeps
+    only its row in `capacity_refusals`.
+  - Once an unreachable host has refused for longer than its give-up time, its next refused spawn
+    settles as `host-unavailable`. A spawn refused for any other cause settles as `spawn-refused`.
+    The store keeps the attempt in both cases.
 - **`boxxy.attempt.skipped` records a [skipped attempt](../work/attempts.md#skipped-attempts)**: the
   attempt, item, phase, round and reason. The fold passes it over, so a skipped attempt has no
   `boxxy_attempt` row and counts in no stage time.

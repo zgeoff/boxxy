@@ -140,6 +140,7 @@ function buildLoadResult(
     ...collectScopeRejections(file, input.spawn ?? noSpawn),
     ...collectFilterRejections(file, registry),
     ...collectSleepRejections(file),
+    ...collectRecoveryRejections(file),
     ...prompts.rejections,
   ];
 
@@ -200,6 +201,7 @@ function buildLoadResult(
         ]),
       ),
       sleep: file.sleep,
+      recovery: file.recovery,
       criterionTags: file.criterionTags,
       skills: file.skills ?? null,
       merge: file.merge ?? null,
@@ -372,6 +374,27 @@ function collectSleepRejections(file: ParsedRulesFile): LoadRejection[] {
   ];
 }
 
+function collectRecoveryRejections(file: ParsedRulesFile): LoadRejection[] {
+  const recovery = file.recovery;
+
+  return [
+    ...(recovery.resume.firstWaitSeconds > recovery.resume.maxWaitSeconds
+      ? [
+          buildRejection(['recovery', 'resume', 'firstWaitSeconds'], {
+            kind: 'first-wait-above-max',
+          }),
+        ]
+      : []),
+    ...(recovery.hostUnavailable.firstWaitSeconds > recovery.hostUnavailable.maxWaitSeconds
+      ? [
+          buildRejection(['recovery', 'hostUnavailable', 'firstWaitSeconds'], {
+            kind: 'first-wait-above-max',
+          }),
+        ]
+      : []),
+  ];
+}
+
 interface RulesVersionInput {
   readonly commit: string;
   readonly files: readonly TreeFile[];
@@ -438,6 +461,11 @@ function buildStep(step: ParsedStep): PipelineStep {
 
 function toSkipCondition(condition: Readonly<Record<string, unknown>>): SkipCondition {
   const check = condition['checkPassed'];
+  const designMode = condition['designMode'];
+
+  if (designMode === 'agent' || designMode === 'attended') {
+    return { designMode };
+  }
 
   invariant(typeof check === 'string', 'the loader refuses a skip condition it does not read');
 

@@ -1,9 +1,29 @@
 import { expect, test } from 'bun:test';
 import { brandSchemas } from '@boxxy/model';
+import type { ItemFields } from '@boxxy/model';
 import { buildMockV1ItemView } from '@boxxy/model/test-utils/build-mock-v1-item-view';
 import { renderPromptTemplate } from '@boxxy/prompt-template';
 import { buildExampleLoadInput } from '@boxxy/rules/test-utils/build-example-load-input';
 import { buildPromptValues } from './build-prompt-values.ts';
+import type { Previous } from './types.ts';
+
+function setupTest() {
+  const previous: Previous = {
+    attempt: brandSchemas.attemptId.parse('0192f0c4-7b1e-7a10-9d55-3f2a1c0e9b70'),
+    number: 1,
+    failure: 'stalled',
+    exitDetail: null,
+    ranMs: 120_000,
+    pullRequest: null,
+    commits: null,
+    commitsError: null,
+    closeOut: null,
+    notes: [],
+    transcript: { state: 'not-saved', command: 'boxxy attempt transcript 0192f0c4' },
+  };
+
+  return { previous };
+}
 
 test('it builds every placeholder from the item, the notes and the phase input', () => {
   const item = buildMockV1ItemView({
@@ -49,6 +69,8 @@ test('it builds every placeholder from the item, the notes and the phase input',
     body: '## Scope\n\nThe upload row only.',
     repo: item.repo,
     item_ref: item.ref,
+    kind: 'core.issue',
+    design_mode: 'agent',
     attempt_id: 'att-1',
     acceptance: '- a1: It retries',
     design: 'One button.\n\n```ts\nretry();\n```\n\nLocation: docs/design/retry.md',
@@ -56,6 +78,7 @@ test('it builds every placeholder from the item, the notes and the phase input',
     findings:
       'The review at e83c5163316f89bfbde7d9ab23ca2e25604af290 left findings open: high 1, medium 2, low 0.\n\nReply to each open finding.',
     stopped: '',
+    previous: '',
     notes: '- 1970-01-01: First\n- 1970-01-02: Second',
     security: '',
     ticket: expect.stringMatching(/^# Add a retry\n\nA failed upload sends again\.\n\n## Scope/u),
@@ -224,6 +247,55 @@ test('it builds each empty section as the empty string', () => {
   expect(values.ticket).toBe('# T\n\nO');
 });
 
+test.each<[string, string, ItemFields, string]>([
+  [
+    'no kind and no design mode',
+    'core.idea',
+    {},
+    'The request was filed with no kind and the design mode `agent`.',
+  ],
+  [
+    'a kind and the attended design mode',
+    'bug',
+    { designMode: 'attended' },
+    'The request was filed with the kind `bug` and the design mode `attended`.',
+  ],
+  [
+    'a kind and the agent design mode',
+    'core.issue',
+    { designMode: 'agent' },
+    'The request was filed with the kind `core.issue` and the design mode `agent`.',
+  ],
+])(
+  'it renders the kind and the design mode of an item filed with %s',
+  (_title, kind, fields, sentence) => {
+    const item = buildMockV1ItemView({ kind: brandSchemas.itemKindName.parse(kind), fields });
+    const values = buildPromptValues({ item, attempt: 'att-1', notes: [], input: {} });
+
+    const template =
+      'The request was filed with {% if kind %}the kind `{{ kind }}`{% else %}no kind{% endif %} and the design mode `{{ design_mode }}`.';
+
+    expect(renderPromptTemplate(template, values)).toBe(sentence);
+  },
+);
+
+test('it renders the kind and the design mode in the example triage prompt', () => {
+  const item = buildMockV1ItemView({
+    kind: brandSchemas.itemKindName.parse('core.idea'),
+    fields: { designMode: 'attended' },
+  });
+
+  const values = buildPromptValues({ item, attempt: 'att-1', notes: [], input: {} });
+
+  const template = new TextDecoder().decode(
+    buildExampleLoadInput().checkout.files.get('prompts/triage-v1.md'),
+  );
+
+  expect(renderPromptTemplate(template, values)).toContain(
+    'The item was filed with no kind and the\ndesign mode `attended`.',
+  );
+});
+
 test('it gives the security placeholder the text true for an item with the security mark', () => {
   const item = buildMockV1ItemView({ fields: { security: true } });
   const values = buildPromptValues({ item, attempt: 'att-1', notes: [], input: {} });
@@ -385,4 +457,58 @@ test('it renders a body that holds Liquid markup as written', () => {
   expect(renderPromptTemplate(template, values)).toContain(
     '# Fix the {{ title }} tag\n\nThe tag renders.\n\nThe page shows {% if design %}raw{% endif %} and {{ notes }}.\n\nThe attempt',
   );
+});
+
+test('it gives the failed previous attempt as the previous placeholder, and leaves it out of the ticket', () => {
+  const ctx = setupTest();
+  const item = buildMockV1ItemView({ title: 'T', outcome: 'O', body: '', acceptance: [] });
+
+  const values = buildPromptValues({
+    item,
+    attempt: 'att-1',
+    notes: [],
+    previous: ctx.previous,
+    input: {},
+  });
+
+  expect([values.previous, values.ticket]).toStrictEqual([
+    'Attempt 1 failed: stalled, after 2 minutes.\n\nPull request: none\n\nTranscript: not saved yet. Read it with `boxxy attempt transcript 0192f0c4`.',
+    '# T\n\nO',
+  ]);
+});
+
+test('it renders the previous attempt in the example build prompt, under its heading', () => {
+  const ctx = setupTest();
+  const item = buildMockV1ItemView({ title: 'T', outcome: 'O', body: '', acceptance: [] });
+
+  const values = buildPromptValues({
+    item,
+    attempt: 'att-1',
+    notes: [],
+    previous: ctx.previous,
+    input: {},
+  });
+
+  const template = new TextDecoder().decode(
+    buildExampleLoadInput().checkout.files.get('prompts/build-v1.md'),
+  );
+
+  expect(renderPromptTemplate(template, values)).toContain(
+    [
+      '## What the previous attempt left',
+      'A previous attempt left work. When the lines below name a pull request, check out its branch, read\nits commits, and continue from there. Never force-push over its commits unless you say why in the\nclose-out.',
+      'Attempt 1 failed: stalled, after 2 minutes.',
+    ].join('\n\n'),
+  );
+});
+
+test('it renders the example build prompt with no previous section when no attempt failed', () => {
+  const item = buildMockV1ItemView({ title: 'T', outcome: 'O', body: '', acceptance: [] });
+  const values = buildPromptValues({ item, attempt: 'att-1', notes: [], input: {} });
+
+  const template = new TextDecoder().decode(
+    buildExampleLoadInput().checkout.files.get('prompts/build-v1.md'),
+  );
+
+  expect(renderPromptTemplate(template, values)).not.toContain('A previous attempt left work');
 });

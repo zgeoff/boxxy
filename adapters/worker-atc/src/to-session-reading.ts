@@ -36,19 +36,24 @@ export function toSessionReading(read: AtcSessionRead): SessionReading {
         agentSession,
         asked: session.lifecycle.desired !== 'run',
       }))
-      .with('exited', () => ({ kind: 'ended', atcSession, agentSession }))
+      .with('exited', () => ({
+        kind: 'ended',
+        atcSession,
+        agentSession,
+        exitDetail: toExitDetail(session.lastMsg),
+      }))
       .exhaustive()
   );
 }
 
-// `done`: the turn ended and the session waits for a prompt. `exited` never comes with a running
-// process, and reads as working.
+// `idle` and `done` wait for a prompt. `error` reads as `blocked`, as a failed turn did when atc
+// listed it as `needs_you`. `exited` never comes with a running process, and reads as working.
 function toAttention(state: AtcSession['state']): Attention {
   return match(state)
     .returnType<Attention>()
-    .with('running', 'exited', () => 'working')
-    .with('needs_you', () => 'needs-input')
-    .with('done', () => 'turn-ended')
+    .with('working', 'exited', () => 'working')
+    .with('blocked', 'error', () => 'needs-input')
+    .with('done', 'idle', () => 'turn-ended')
     .exhaustive();
 }
 
@@ -60,4 +65,19 @@ function toInstant(timeMs: number): Instant {
 // limit and its reset time, this is the one place that maps them to the reading (v1-open.md).
 function findUsageLimitResetsAt(): Instant | null {
   return null;
+}
+
+const exitDetailMaxChars = 200;
+
+// atc's `lastMsg`, cut to `exitDetailMaxChars` with an ellipsis; no text reads as null
+function toExitDetail(lastMsg: string | undefined): string | null {
+  if (lastMsg === undefined || lastMsg === '') {
+    return null;
+  }
+
+  const chars = Array.from(new Intl.Segmenter().segment(lastMsg), (part) => part.segment);
+
+  return chars.length <= exitDetailMaxChars
+    ? lastMsg
+    : `${chars.slice(0, exitDetailMaxChars - 1).join('')}…`;
 }

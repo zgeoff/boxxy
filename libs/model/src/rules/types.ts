@@ -21,6 +21,7 @@ import type {
   AttemptRow,
   CommitSha,
   ConceptPin,
+  DesignMode,
   EngineOutcome,
   Instant,
   ItemKindName,
@@ -259,7 +260,7 @@ export interface WaitKind {
 export interface WaitSubject {
   readonly item: ItemRow;
 
-  // of the latest merged pull request, by `mergedAt`, among those linked to the item's succeeded builds
+  // of the latest merged pull request, by `mergedAt`, among the item's build pull requests
   readonly mergeCommit: CommitSha | null;
   readonly shipped: readonly ItemShipped[];
 }
@@ -278,10 +279,9 @@ export interface CriteriaGate {
   readonly tagged: string;
 }
 
-// the latest run of the named check at the pull request's head passed
-export interface SkipCondition {
-  readonly checkPassed: string;
-}
+// `checkPassed`: the latest run of the named check at the pull request's head passed.
+// `designMode`: the item's design mode is the one named; an item that sets none is in `agent`.
+export type SkipCondition = { readonly checkPassed: string } | { readonly designMode: DesignMode };
 
 export type Edge =
   | 'next'
@@ -316,6 +316,29 @@ export interface SleepRules {
 
   // an agent-mode session with no activity this long fails as `stalled`
   readonly afterSilentMinutes: Minutes;
+}
+
+// How long boxxy keeps trying to bring work back after a session drops or a host refuses, and how
+// long it holds a pool back after a refusal for capacity.
+export interface RecoveryRules {
+  readonly resume: {
+    // since the drop, or the wake from sleep, with no running session
+    readonly giveUpMinutes: Minutes;
+
+    // the wait before the second try; each later wait doubles
+    readonly firstWaitSeconds: number;
+    readonly maxWaitSeconds: number;
+
+    // how many times one attempt may drop and be resumed
+    readonly maxPerAttempt: number;
+  };
+  readonly hostUnavailable: {
+    // since the pool's host first refused in a row
+    readonly giveUpMinutes: Minutes;
+    readonly firstWaitSeconds: number;
+    readonly maxWaitSeconds: number;
+  };
+  readonly capacity: { readonly holdSeconds: number };
 }
 
 export type ConceptEntry = `${string}@${number}`;
@@ -353,6 +376,7 @@ export interface LoadedRules {
   readonly propagation: readonly PropagationLine[];
   readonly recipes: ReadonlyMap<RecipeName, RecipeMaterial>;
   readonly sleep: SleepRules;
+  readonly recovery: RecoveryRules;
 
   // the tags an acceptance line may carry
   readonly criterionTags: readonly string[];
@@ -470,6 +494,9 @@ export type LoadRejectionReason =
   | { readonly kind: 'unknown-criterion-tag'; readonly phase: PhaseName; readonly tag: string }
   | { readonly kind: 'quiet-below-idle' }
   | { readonly kind: 'unattended-below-quiet' }
+
+  // a `recovery` block whose `firstWaitSeconds` is larger than its `maxWaitSeconds`
+  | { readonly kind: 'first-wait-above-max' }
   | {
       readonly kind: 'engine-outcome-listed';
       readonly phase: PhaseName;

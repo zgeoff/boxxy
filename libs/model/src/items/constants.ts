@@ -9,3 +9,6 @@ export const buildPhase = 'build';
 
 // the wait kind that holds a step until the ship watch records the item's merge commit shipped
 export const shippedWaitName = 'shipped';
+
+// the kind of an item filed with none; triage sets the real one
+export const untriagedKind = 'core.idea';

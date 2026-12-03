@@ -7,6 +7,7 @@ test.each([
   ['attempt.getItem', { item: 'i-1' }],
   ['attempt.evidence', { session: { attempt: 'a-1' }, kind: 'test', ref: 'bun test' }],
   ['attempt.closeOut', { session: { attempt: 'a-1' }, closeOut: {} }],
+  ['attempt.note', { session: { attempt: 'a-1' }, text: 'Wrote the parser.' }],
   [
     'attempt.bindSession',
     {

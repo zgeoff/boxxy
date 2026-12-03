@@ -12,6 +12,16 @@ const result = await runCLI(
     runGit,
     sleep: (durationMs) => Bun.sleep(durationMs),
     now: () => Date.now(),
+    writeStdout: (text) =>
+      new Promise((resolve, reject) => {
+        process.stdout.write(text, (error) => {
+          if (error) {
+            reject(error);
+          } else {
+            resolve();
+          }
+        });
+      }),
   },
   process.argv.slice(2),
 );

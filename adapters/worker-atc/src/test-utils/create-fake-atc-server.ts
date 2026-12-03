@@ -17,6 +17,7 @@ const toolScopes: Readonly<Record<AtcToolName, Scope>> = {
   atc_session_adopt: 'spawn',
   atc_session_forget: 'kill',
   atc_message_send: 'message',
+  atc_transcript_read: 'read',
 };
 
 const allScopes: readonly Scope[] = ['read', 'message', 'spawn', 'kill'];

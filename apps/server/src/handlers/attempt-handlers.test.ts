@@ -1,7 +1,7 @@
 import { expect, expectTypeOf, test } from 'bun:test';
 import type { BoxxyClient } from '@boxxy/contract';
 import type { BindAnswer } from '@boxxy/dispatch';
-import { brandSchemas } from '@boxxy/model';
+import { attemptSummarySchema, brandSchemas } from '@boxxy/model';
 import { z } from 'zod';
 import { buildRPCRequest } from '../test-utils/build-rpc-request.ts';
 import { createTestServer } from '../test-utils/create-test-server.ts';
@@ -243,7 +243,7 @@ test('#evidence records a check that passed at the head of the linked pull reque
   ]);
 });
 
-test('#evidence answers why a check that is still running is refused', async () => {
+test('#evidence answers why a check that failed is refused', async () => {
   const ctx = await setupTest();
   const attempt = await ctx.seedStartedAttempt(brandSchemas.phaseName.parse('build'));
 
@@ -258,7 +258,7 @@ test('#evidence answers why a check that is still running is refused', async () 
     reading: { state: 'open', mergedAt: null, mergeCommit: null, commits: [], head },
   });
 
-  ctx.forge.seedChecks({ repo, head, checks: { 'pr / checks': 'pending' } });
+  ctx.forge.seedChecks({ repo, head, checks: { 'pr / checks': 'failure' } });
 
   await ctx.recordPullRequest(attempt.id, 'https://github.com/example/app/pull/7');
 
@@ -271,7 +271,7 @@ test('#evidence answers why a check that is still running is refused', async () 
   expect(answer).toStrictEqual({
     status: 200,
     body: {
-      json: { kind: 'refused', reason: 'check-pending', check: 'pr / checks', head },
+      json: { kind: 'refused', reason: 'check-failed', check: 'pr / checks', head },
     },
   });
 });
@@ -574,3 +574,98 @@ test('it answers a bind with exactly the kinds that the bind of dispatch gives',
 
   expectTypeOf<WireBind['kind']>().toEqualTypeOf<BindAnswer['kind']>();
 });
+
+test('#current answers the attempt as a summary and keeps the input beside it', async () => {
+  const ctx = await setupTest();
+  const attempt = await ctx.seedStartedAttempt(brandSchemas.phaseName.parse('build'));
+
+  ctx.callerProof.setCaller(attempt.caller);
+
+  const answer = await ctx.callSession('attempt.current', {});
+
+  const shape = z.object({ json: z.object({ attempt: attemptSummarySchema, input: z.unknown() }) });
+  const current = shape.parse(answer.body).json;
+
+  expect([current.attempt.phase, current.attempt.state, current.input]).toStrictEqual([
+    attempt.phase,
+    attempt.state,
+    attempt.input,
+  ]);
+});
+
+test('#current shows the exit detail of an attempt whose session ended', async () => {
+  const ctx = await setupTest();
+  const attempt = await ctx.seedStartedAttempt(brandSchemas.phaseName.parse('build'));
+
+  ctx.dispatch.worker.setSession(attempt.id, { state: 'ended', exitDetail: 'killed' });
+  ctx.dispatch.worker.failAlways('resume', { kind: 'unknown', reason: 'econnrefused' });
+
+  await ctx.tick();
+
+  ctx.callerProof.setCaller(attempt.caller);
+
+  const answer = await ctx.callSession('attempt.current', {});
+
+  const record = z.object({ exitDetail: z.string() });
+  const shape = z.object({ json: z.object({ attempt: record }) });
+  const current = shape.parse(answer.body).json;
+
+  expect(current.attempt.exitDetail).toBe('killed');
+});
+
+test('#get returns the attempt in full, with its launch prompt and input', async () => {
+  const ctx = await setupTest();
+  const attempt = await ctx.seedStartedAttempt(brandSchemas.phaseName.parse('build'));
+
+  const response = await ctx.owner(
+    buildRPCRequest({ procedure: 'attempt.get', input: { attempt: attempt.id } }),
+  );
+
+  const body: unknown = await response.json();
+
+  const answer = z.object({ json: z.record(z.string(), z.unknown()) }).parse(body);
+
+  expect(answer.json).toStrictEqual(
+    expect.objectContaining({
+      id: attempt.id,
+      spawnRequest: attempt.spawnRequest,
+      input: attempt.input,
+    }),
+  );
+});
+
+test('#get shows the exit detail of an attempt whose session ended', async () => {
+  const ctx = await setupTest();
+  const attempt = await ctx.seedStartedAttempt(brandSchemas.phaseName.parse('build'));
+
+  ctx.dispatch.worker.setSession(attempt.id, { state: 'ended', exitDetail: 'imp is stopped' });
+
+  await ctx.tick();
+
+  const response = await ctx.owner(
+    buildRPCRequest({ procedure: 'attempt.get', input: { attempt: attempt.id } }),
+  );
+
+  const body: unknown = await response.json();
+
+  const answer = z.object({ json: z.object({ exitDetail: z.string().nullable() }) }).parse(body);
+
+  expect(answer.json.exitDetail).toBe('imp is stopped');
+});
+
+test.each([['0192f0c5-1a2b-7c3d-8e4f-5a6b7c8d9e0f'], ['no-such-attempt']])(
+  '#get answers NOT_FOUND for the unknown attempt %s',
+  async (unknown) => {
+    const ctx = await setupTest();
+
+    const response = await ctx.owner(
+      buildRPCRequest({ procedure: 'attempt.get', input: { attempt: unknown } }),
+    );
+
+    const body: unknown = await response.json();
+
+    const answer = z.object({ json: z.object({ code: z.string() }) }).parse(body);
+
+    expect(answer.json.code).toBe('NOT_FOUND');
+  },
+);

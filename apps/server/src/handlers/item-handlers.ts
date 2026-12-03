@@ -8,18 +8,19 @@ import type {
   ItemKindName,
   ItemRow,
   ItemView,
-  ItemWithLevers,
   LeverKind,
   LeverRow,
   NoteRow,
   RelationRow,
   StoreReader,
 } from '@boxxy/model';
-import { brandSchemas, heldLeverKind, releaseLeverKind } from '@boxxy/model';
+import { brandSchemas, heldLeverKind, releaseLeverKind, untriagedKind } from '@boxxy/model';
 import { ORPCError } from '@orpc/server';
 import type { ServerDeps } from '../types.ts';
 import { api } from './api.ts';
 import { buildAcceptance, buildCriterion, refuseUnknownTags } from './build-acceptance.ts';
+import { buildItemDetail } from './build-item-detail.ts';
+import { buildItemRow } from './build-item-row.ts';
 import { buildOwnerFact } from './build-owner-fact.ts';
 import { collectItemPage } from './collect-item-page.ts';
 import { readItemIds } from './read-item-ids.ts';
@@ -28,9 +29,6 @@ import { signoffItemHandler } from './signoff-item-handler.ts';
 import { writeLevers } from './write-levers.ts';
 
 const owner = 'boxxy:owner:local';
-
-// the kind of an item filed with none; triage sets the real one
-const untriagedKind = 'core.idea';
 
 // The owner's commands and reads on one item. A command writes one store change with its facts,
 // or nothing; a read writes nothing.
@@ -378,20 +376,7 @@ export const itemHandlers = {
       throw notFound({ data: { item: input.item } });
     }
 
-    return {
-      item: toItemView(detail.item),
-      notes: [...detail.notes],
-      attempts: [...detail.attempts],
-      relations: [...detail.relations],
-      evidence: [...detail.evidence],
-      pullRequests: [...detail.pullRequests],
-      revisions: detail.revisions.map((revision) => ({
-        seq: revision.seq,
-        at: revision.at,
-        actor: revision.actor,
-        changed: [...revision.changed],
-      })),
-    };
+    return buildItemDetail(detail, input.include ?? []);
   }),
   list: api.item.list.handler(async (options) => {
     const input = options.input;
@@ -418,7 +403,10 @@ export const itemHandlers = {
       );
     });
 
-    return collectItemPage(listed, input);
+    const page = collectItemPage(listed, input);
+    const include = input.include ?? [];
+
+    return { items: page.items.map((item) => buildItemRow(item, include)), next: page.next };
   }),
 };
 
@@ -544,10 +532,4 @@ async function probeLiveDuplicateOf(
   return snapshot.relations.some(
     (row) => row.source === source && row.target === target && row.type === 'duplicate-of',
   );
-}
-
-function toItemView(item: ItemWithLevers): ItemView {
-  const { levers: _levers, ...view } = item;
-
-  return view;
 }

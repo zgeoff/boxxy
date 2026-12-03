@@ -3,20 +3,12 @@
   "synced": [
     ".editorconfig",
     ".github/workflows/pr.yml",
-    ".agents/skills/testing/**",
-    ".agents/skills/code-style/**",
-    ".agents/skills/docs-writing/**",
-    ".agents/skills/skill-writing/**",
-    ".agents/skills/ci-design/**",
-    ".claude/hooks/skill-gate/skill-gate.ts",
+    ".claude/hooks/start.ts",
     ".github/ISSUE_TEMPLATE/**",
     ".github/PULL_REQUEST_TEMPLATE.md",
     ".github/workflows/audit-fix.yml",
     ".github/workflows/repo-sync-guard.yml",
     "socket.yml",
-    "scripts/run-knip.sh",
-    ".agents/skills/cold-read/**",
-    ".agents/skills/deslop/**",
-    ".agents/skills/pr-evidence/**"
+    "scripts/run-knip.sh"
   ]
 }

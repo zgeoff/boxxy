@@ -46,9 +46,11 @@ import { buildRecipeHash } from './build-recipe-hash.ts';
 import { buildSnapshotHash } from './build-snapshot-hash.ts';
 import { filterTaggedCriteria } from './filter-tagged-criteria.ts';
 import { pickKeptSession } from './pick-kept-session.ts';
+import { pickNextNumber } from './pick-next-number.ts';
 import { pickPromptPath } from './pick-prompt-path.ts';
 import { readGateSkip } from './read-gate-skip.ts';
-import type { ClaimInput, SpawnSettings } from './types.ts';
+import { readPrevious } from './read-previous.ts';
+import type { ClaimInput, Previous, SpawnSettings } from './types.ts';
 
 // A race that `decide` did not see: the change took no lease or no seat. The runner ends the
 // tick's claim loop on it.
@@ -202,7 +204,7 @@ async function writeSkip(tx: StoreTx, input: ClaimInput, parts: SkipParts): Prom
     item: item.id,
     phase: parts.phase,
     round: item.position.round,
-    number: 1 + parts.detail.attempts.filter((row) => row.phase === parts.phase).length,
+    number: pickNextNumber(parts.detail.attempts, parts.phase),
     reason: parts.reason,
     notice: isUnprovenLine(parts.step, item, parts.reason),
     recipeHash: buildRecipeHash(material, input.rules),
@@ -292,9 +294,18 @@ async function writeStartClaim(
 
   invariant(detail !== null, `decide picked the item ${pick.item}, which the store holds`);
 
+  // read in the store lock, as the gate reads are
+  const previous = await readPrevious({
+    tx,
+    forge: input.forge ?? null,
+    detail,
+    phase: pick.phase,
+  });
+
   const event = buildClaimedEvent({
     pick,
     detail,
+    previous,
     rules: input.rules,
     settings: input.spawn,
     attempt: brandSchemas.attemptId.parse(input.newId()),
@@ -313,6 +324,7 @@ async function writeStartClaim(
 interface ClaimedParts {
   readonly pick: StartPick;
   readonly detail: ItemDetailRows;
+  readonly previous: Previous | null;
   readonly rules: LoadedRules;
   readonly settings: SpawnSettings;
   readonly attempt: AttemptId;
@@ -352,7 +364,7 @@ function buildClaimedEvent(parts: ClaimedParts): {
     `the loader refuses a step with no recipe: ${parts.pick.phase}`,
   );
 
-  const phaseInput = phase.input({
+  const kindInput = phase.input({
     item,
     attempt: parts.attempt,
     history: parts.detail.attempts,
@@ -362,9 +374,14 @@ function buildClaimedEvent(parts: ClaimedParts): {
     session: material.recipe.session ?? null,
   });
 
+  invariant(isJsonRecord(kindInput), `the input of a phase kind is an object: ${parts.pick.phase}`);
+
+  const phaseInput: JsonValue = { ...kindInput, previous: toJSONValue(parts.previous) };
+
   const spawn = buildSpawnRequest({
     item,
     notes: parts.detail.notes,
+    previous: parts.previous,
     attempt: parts.attempt,
     recipe: material.recipe,
     promptPath: pickPromptPath(material.recipe, parts.detail.attempts, parts.pick.phase),
@@ -388,7 +405,7 @@ function buildClaimedEvent(parts: ClaimedParts): {
       kind: 'claimed',
       attempt: parts.attempt,
       pick: parts.pick,
-      number: 1 + parts.detail.attempts.filter((row) => row.phase === parts.pick.phase).length,
+      number: pickNextNumber(parts.detail.attempts, parts.pick.phase),
       runner: parts.runner,
       leaseGen: parts.leaseGen,
       recipe: {
@@ -409,9 +426,15 @@ function buildClaimedEvent(parts: ClaimedParts): {
   };
 }
 
+// Array.isArray narrows no readonly array out of a union, so the check needs its own guard
+function isJsonRecord(value: JsonValue): value is Readonly<Record<string, JsonValue>> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
 interface SpawnParts {
   readonly item: ItemView;
   readonly notes: readonly NoteRow[];
+  readonly previous: Previous | null;
   readonly attempt: AttemptId;
   readonly recipe: Recipe;
   readonly promptPath: string;
@@ -435,6 +458,7 @@ function buildSpawnRequest(parts: SpawnParts): SpawnRequest {
       buildPromptValues({
         item: parts.item,
         notes: parts.notes,
+        previous: parts.previous,
         input: parts.input,
         attempt: parts.attempt,
       }),

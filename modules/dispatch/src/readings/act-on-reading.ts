@@ -51,6 +51,7 @@ export async function actOnReading(input: ActOnReadingInput): Promise<RunnerFaul
     faults.push(bindFault);
   }
 
+  await writeReadingExit(input, base);
   await runAction(input, input.action, base, faults);
 
   return faults;
@@ -81,6 +82,23 @@ function writeReadingBind(input: ActOnReadingInput, base: MoveBase): Promise<Ses
 
 function isReconciledStart(action: ReadingAction): boolean {
   return action.kind === 'move-to-running' && action.via === 'reconcile';
+}
+
+// An ended reading records atc's last word on why the session ended, before the action settles
+// the attempt, so the latest reading wins and a later settle keeps it. The write has no guard on
+// the row the runner read, so an item close that lands first cannot discard the reason.
+async function writeReadingExit(input: ActOnReadingInput, base: MoveBase): Promise<void> {
+  const reading = input.reading;
+
+  if (reading.kind !== 'ended' || reading.exitDetail === input.attempt.exitDetail) {
+    return;
+  }
+
+  const exitDetail = reading.exitDetail;
+
+  await input.store.exclusive((tx) =>
+    writeAttemptMove(tx, input.attempt.id, { kind: 'exit-seen', exitDetail }, base),
+  );
 }
 
 const hourMs = 3_600_000;
@@ -120,6 +138,11 @@ function runAction(
         ),
       );
 
+      // a spawn that a later reading confirms ends the pool's refusals in a row, as a start does
+      if (input.attempt.pool !== null) {
+        input.backoff.clearHostRefusals(input.attempt.pool);
+      }
+
       if (fault !== null) {
         faults.push(fault);
       }
@@ -130,7 +153,7 @@ function runAction(
       await writeMove({ kind: 'resumed', atcSession: running.atcSession, caller: running.caller });
     })
     .with({ kind: 'respawn' }, async () => {
-      if (!(await probeSeenRow(input))) {
+      if (!(await probeSeenRow(input)) || isPoolHeld(input)) {
         return;
       }
 
@@ -190,20 +213,17 @@ function runAction(
     .with({ kind: 'wake-over-cap' }, () =>
       input.store.exclusive((tx) => writeWakeOverCap(tx, input, base)),
     )
-    .with({ kind: 'resume' }, async () => {
-      if (!(await probeSeenRow(input))) {
-        return;
-      }
+    .with({ kind: 'drop' }, async () => {
+      const dropped = await writeMove({ kind: 'dropped' });
 
-      const fault = await resumeClaim({
-        ...input,
-        claim: { kind: 'wake', attempt: input.attempt },
-      });
+      // the first try comes at once, on the row the drop wrote
+      if (dropped.kind === 'applied') {
+        const row = await readRow(input);
 
-      if (fault !== null) {
-        faults.push(fault);
+        await runResume(input, row, faults);
       }
     })
+    .with({ kind: 'resume' }, () => runResume(input, input.attempt, faults))
     .with({ kind: 'close', cause: 'timed-out' }, async (close) => {
       await writeMove({ kind: 'timed-out', afterMinutes: close.afterMinutes });
     })
@@ -316,6 +336,13 @@ function readRow(input: ActOnReadingInput): Promise<AttemptRow> {
   });
 }
 
+// A refusal earlier in the tick held the attempt's pool back, so no spawn goes into it.
+function isPoolHeld(input: ActOnReadingInput): boolean {
+  return (
+    input.attempt.pool !== null && input.backoff.listHeld(input.now).includes(input.attempt.pool)
+  );
+}
+
 // The attempt's stored spawn request. One stored with no repo reads with the item's repo.
 function readStoredSpawn(input: ActOnReadingInput): Promise<SpawnRequest> {
   return input.store.read(async (tx) => {
@@ -406,6 +433,20 @@ async function writeWakeOverCap(tx: StoreTx, input: ActOnReadingInput, base: Mov
     },
     { ...base, seen: input.attempt },
   );
+}
+
+// The claim marks the try before the call, so a slow or failed call still spaces the next try,
+// and refuses a row that moved since the reading.
+async function runResume(
+  input: ActOnReadingInput,
+  attempt: AttemptRow,
+  faults: RunnerFault[],
+): Promise<void> {
+  const fault = await resumeClaim({ ...input, claim: { kind: 'wake', attempt } });
+
+  if (fault !== null) {
+    faults.push(fault);
+  }
 }
 
 // A closing attempt whose spawn landed after its item closed records the session first, so the

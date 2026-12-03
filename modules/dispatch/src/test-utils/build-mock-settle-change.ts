@@ -56,6 +56,7 @@ export function buildMockSettleChange(input: SettleInput): StoreChange {
           outcome,
           returnedOutcome: null,
           refusal: null,
+          exitDetail: null,
           closing: null,
           asleep: false,
           sessionStopped: true,

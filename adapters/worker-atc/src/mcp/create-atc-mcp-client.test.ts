@@ -87,13 +87,15 @@ test('it reads a session with only the fields boxxy reads', async () => {
       id: 's1-fake',
       name: 'boxxy/attempt-1',
       createdAt: expect.any(Number),
-      state: 'running',
+      state: 'working',
       agentSessionID: 'agent-1',
       lastAttachedAt: expect.any(Number),
+      lastMsg: '',
       lifecycle: { desired: 'run', harness: 'running' },
       host: { name: 'imp-s1-fake', id: 'imp-id-s1-fake', issuer: 'https://broker.test' },
     },
     lastActivityAt: expect.any(Number),
+    sessionRecord: null,
   });
 });
 

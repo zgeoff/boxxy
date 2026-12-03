@@ -11,7 +11,8 @@ export type CallAuthorization =
   | { readonly kind: 'refused'; readonly code: 'UNAUTHORIZED' | 'FORBIDDEN' };
 
 // The one check of who may call a procedure, from the access table. Every door runs it before any
-// handler, and no handler repeats it.
+// handler, and no handler repeats it. A handler of a procedure that the owner and a session share
+// limits what the session reaches.
 export async function authorizeCall(
   ctx: RequestContext,
   path: readonly string[],
@@ -20,8 +21,14 @@ export async function authorizeCall(
 
   invariant(isProcedureName(name), `the router serves only contract procedures: ${name}`);
 
-  if (access[name].caller === 'owner') {
+  const allowed = access[name].caller;
+
+  if (allowed === 'owner') {
     return ctx.scope === 'owner' ? { kind: 'owner' } : { kind: 'refused', code: 'FORBIDDEN' };
+  }
+
+  if (allowed === 'owner-or-session' && ctx.scope === 'owner') {
+    return { kind: 'owner' };
   }
 
   if (ctx.scope !== 'worker') {

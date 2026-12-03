@@ -1,9 +1,18 @@
 import { findWaitingSince, noticeLimits, timeouts } from '@boxxy/dispatch';
-import type { AnyNewFact, AttemptRow, Instant, RowWrite, RunnerRow } from '@boxxy/model';
+import type {
+  AnyNewFact,
+  AttemptRow,
+  Instant,
+  OutboxStatus,
+  RowWrite,
+  RunnerRow,
+} from '@boxxy/model';
 import { brandSchemas } from '@boxxy/model';
 import type { ServerDeps } from '../types.ts';
 import { api } from './api.ts';
+import { buildAttemptRecord } from './build-attempt-record.ts';
 import { buildRunnerFact } from './build-runner-fact.ts';
+import { formatInstant } from './format-instant.ts';
 
 const hourMs = 3_600_000;
 const owner = 'boxxy:owner:local';
@@ -50,16 +59,17 @@ export const runnerHandlers = {
           : null,
       limits: read.limits,
       attempts: read.attempts.map((entry) => ({
-        ...entry,
-        waitingSince: findAttemptWaitingSince(deps, entry.attempt),
+        attempt: buildAttemptRecord(entry.attempt),
+        title: entry.title,
+        waitingSince: toISOOrNull(findAttemptWaitingSince(deps, entry.attempt)),
       })),
-      strays: read.strays,
+      strays: read.strays.map(buildAttemptRecord),
       capacityRefusals: {
         latest:
           read.capacity.latest === null
             ? null
             : {
-                at: new Date(read.capacity.latest.at).toISOString(),
+                at: formatInstant(read.capacity.latest.at),
                 code: read.capacity.latest.refusal?.code ?? null,
                 problem: read.capacity.latest.refusal?.problem ?? null,
                 message: read.capacity.latest.refusal?.message ?? null,
@@ -68,13 +78,10 @@ export const runnerHandlers = {
       },
       notices: {
         unsent: read.notices.length,
-        oldestUnsentAt:
-          read.notices.length === 0
-            ? null
-            : new Date(Math.min(...read.notices.map((notice) => notice.at))).toISOString(),
+        oldestUnsentAt: toISOOrNull(findOldestAt(read.notices)),
         lastError: read.notices.length === 0 ? null : deps.noticeStatus.lastError,
       },
-      outbox,
+      outbox: formatOutbox(outbox),
       rules: {
         version: state.rules.version,
         commit: state.rules.commit,
@@ -111,7 +118,7 @@ export const runnerHandlers = {
 };
 
 function toISOOrNull(at: Instant | null): string | null {
-  return at === null ? null : new Date(at).toISOString();
+  return at === null ? null : formatInstant(at);
 }
 
 function findAttemptWaitingSince(deps: ServerDeps, attempt: AttemptRow) {
@@ -125,6 +132,32 @@ function findAttemptWaitingSince(deps: ServerDeps, attempt: AttemptRow) {
         quietAfterMinutes: deps.rulesState().rules.sleep.afterQuietMinutes,
         now: deps.clock.now(),
       });
+}
+
+function findOldestAt(notices: readonly { readonly at: Instant }[]): Instant | null {
+  const [oldest] = notices.map((notice) => notice.at).toSorted((first, second) => first - second);
+
+  return oldest ?? null;
+}
+
+function formatOutbox(outbox: OutboxStatus) {
+  return {
+    ...outbox,
+    failingSince: toISOOrNull(toInstantOrNull(outbox.failingSince)),
+    nextTryAt: toISOOrNull(toInstantOrNull(outbox.nextTryAt)),
+    lastStoredAt: toISOOrNull(toInstantOrNull(outbox.lastStoredAt)),
+    lastError:
+      outbox.lastError === null
+        ? null
+        : {
+            ...outbox.lastError,
+            at: formatInstant(brandSchemas.instant.parse(outbox.lastError.at)),
+          },
+  };
+}
+
+function toInstantOrNull(at: number | null): Instant | null {
+  return at === null ? null : brandSchemas.instant.parse(at);
 }
 
 // The runner's row, its fact and one log line change together. Only the owner reaches the two

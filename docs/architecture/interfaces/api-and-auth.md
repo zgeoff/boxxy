@@ -51,20 +51,46 @@ POST with no CORS preflight, and DNS rebinding lets a page pass for the listener
 Each procedure is `<group>.<verb>`, and its MCP tool, if it has one, is `<group>_<verb>`. Each
 procedure sets its own tool name, so renaming a router key never renames a tool. An answer the
 caller acts on in its normal flow is one member of the procedure's output union, and each member has
-its own `kind`; a call that names something that doesn't exist throws a typed error. The server
-accepts the previous CLI version, because the CLI ships in the agent image, which can lag a server
-deploy. Never remove or rename anything the previous CLI sends or reads.
+its own `kind`; a call that names something that doesn't exist throws a typed error. The CLI ships
+in the agent image, which can lag a server deploy. Never remove or rename anything that the previous
+CLI's session commands send or read.
 
-The contract's access table gives each procedure its caller (`owner`, `session` or `hook`), the
-actor its [fact](./facts-and-pepys.md) records, the MCP endpoint that lists it, its CLI usage line,
-and the scope the public listener requires. Give each procedure to the narrowest caller whose job
-needs it:
+Each tool lists the four MCP annotations, `readOnlyHint`, `destructiveHint`, `idempotentHint` and
+`openWorldHint`, because a client that finds none treats the tool as a write that deletes and
+reaches outside boxxy, and asks before every call. A procedure takes its tool from one of seven
+builders in `libs/contract/src/tools/`, one per kind of tool, and a contract test fails for a tool
+without all four. A tool is destructive only when it removes or irreversibly closes something, and
+open-world only when it reaches a system outside boxxy: GitHub, or pepys for the two reports. A tool
+is idempotent only when a repeat with the same input changes nothing, so a call that appends a fact
+each time is not.
+
+The contract's access table gives each procedure its caller (`owner`, `session`, `hook` or
+`owner-or-session`), the actor its [fact](./facts-and-pepys.md) records, the MCP endpoint that lists
+it, its CLI usage line, and the scope the public listener requires. Give each procedure to the
+narrowest caller whose job needs it:
 
 - **The owner's agent** files and steers work, so the owner's `/mcp` lists every procedure that
   changes an item, every read, the runner's pause and resume, and the notice procedures. Only the
   owner can file, release or list held items, because a held item is the owner's draft.
+- **`runner.status` and `attempt.current` return each attempt as a summary:** its ID, item, phase,
+  number, round, mode, state, failure, refusal, exit detail, pool, runner, atc session, claim, start
+  and end times, and outcome name. `runner.status` gives every time as an ISO 8601 string in UTC, as
+  `item.get` does: the attempts' times, `waitingSince`, the capacity refusal, the notices and the
+  outbox times, with `lag` the one number, in minutes. A summary leaves out the launch prompt, the
+  input, the close-out body, the field values and the caller, which can run to many kilobytes for
+  each attempt. `attempt.current` still returns the attempt's `input` beside its summary. To read
+  one attempt in full, call `attempt.get` with its attempt ID: it returns the launch prompt, input
+  and close-out, takes the owner's `read` scope as `item.get` does, and answers `NOT_FOUND` for an
+  unknown ID. `item.get` has its own [short view](#the-short-views-of-item-reads).
+  `attempt.transcript`, with the same scope, pages through an attempt's saved
+  [transcript](../work/sessions.md#saving-the-transcript) with `limit` and `cursor`, where `cursor`
+  is the last page's `next`. It answers `saved` with the header and the attempt's own rows, and
+  `limit` and `cursor` count only those rows. Until cleanup saves the transcript it answers
+  `not-saved`, and when the save failed it answers `missing`. Its caller is `owner-or-session`, so a
+  retry's session can read the failed attempt's transcript that its prompt names. A session calls it
+  on the worker path for an attempt of its own item, and gets `NOT_FOUND` for any other attempt.
 - **The owner's sign-off** has two procedures, both owner-only ([below](#the-owners-sign-off)).
-- **A session** gets five tools on its own endpoint, `/mcp/session`, so its tool list holds nothing
+- **A session** gets six tools on its own endpoint, `/mcp/session`, so its tool list holds nothing
   that changes another item. `attempt.current` gives the session its attempt ID, phase, close-out
   schema, outcome names, skills and the item's notes. `attempt.evidence` records evidence such as a
   test run, a CI check or a `bun verify` feature. Its `kind` is `test`, `ci-run`, `live-check`,
@@ -74,8 +100,11 @@ needs it:
   evidence ID. The server reads a checked kind from GitHub before it records it, and the answer can
   be a refusal or `retry` ([evidence](../work/attempts.md#evidence)). `attempt.closeOut` sends the
   close-out, including any new work the session found, which settle drops when it duplicates an
-  existing item. It answers `retry` when a build close-out's head read fails. `attempt.listItems`
-  and `attempt.getItem` read other items of the session's repo
+  existing item. It answers `retry` when a build close-out's head read fails. `attempt.note` stores
+  a progress note of up to 2,000 characters on the session's live attempt, which holds at most 50
+  notes. When the attempt fails with no close-out, the next attempt's prompt holds its notes
+  ([a retry](../work/pipeline.md#what-a-retry-gets)). `attempt.note` writes no fact.
+  `attempt.listItems` and `attempt.getItem` read other items of the session's repo
   ([the session's reads](#a-sessions-view-of-other-items)).
 - **The hooks** call `attempt.bindSession`, which binds a session to its attempt, and
   `attempt.recordPullRequest`, which links a pull request. Neither is an MCP tool.
@@ -90,6 +119,35 @@ any handler runs, and handlers never repeat it. It also logs each internal error
 and the `item` and `attempt` values of its input, and nothing else from the input, so a close-out
 body or a token never reaches the log.
 
+## The short views of item reads
+
+`item.get` and `item.list` answer with a short view by default, about 300 tokens for an item, so
+that an agent asking how an item is doing does not read its acceptance lists, body, evidence and
+revisions. Both take an optional `include`, an array of distinct names. Each name adds one part in
+full. A repeated or unknown name fails validation. The CLI's `item show` and `item list` name every
+part they need, and print the whole item as it was before the short views.
+
+- **An `item.list` row** holds `ref`, `id`, `title`, `kind`, `repo`, `state`, `reason`, `position`
+  and `filedAt`. `state` and `reason` come from the item's derived state, and `reason` is null when
+  that state has none. `position` is one line: `build, round 1` for a phase, `ended (reviewed)` for
+  an end, and `hold (attempts used up), resumes at build, round 2` for a hold. `item.list` takes
+  only `outcome`, `acceptance` and `record` in `include`, and refuses any other name with
+  `BAD_REQUEST`.
+- **The `item.get` short view** holds the row with `labels`, `closedAt` and `latestNote`, the latest
+  3 attempts newest first, the `url` and `state` of each pull request, and `more`. `latestNote`
+  holds the time and first 200 characters of the newest note, with an ellipsis when cut, while the
+  item is held, waiting or blocked, and is null in any other state. An attempt holds its ID, phase,
+  number, state, failure, outcome and times, a `refusal` line of the form
+  `<code> (<problem>): <message>`, without the parentheses when the refusal has no problem, and
+  `exitDetail`, atc's short text for why the session ended, null when there is none.
+- **`more` counts every part the view leaves out:** `acceptance`, `notes`, `evidence`, `revisions`,
+  `relations` and `attempts` (the total). A part that `include` adds is absent from `more`.
+- **The names of `item.get`:** `outcome`, `body` and `acceptance` add those fields to `item`.
+  `notes`, `relations` and `revisions` add the lists of that name. `evidence` adds the evidence rows
+  and the whole pull request rows. `attempts` lists every attempt in place of the latest 3, and
+  `session` adds each attempt's `atcSession`, `runner`, `pool` and `mode`.
+- **Every time is an ISO 8601 string in UTC,** in the short view and in each added part.
+
 ## Naming an item
 
 Every item has two names: its ID, a UUIDv7 that never changes, and its short reference, `i-<n>`,
@@ -98,10 +156,10 @@ Every item view that the CLI, the MCP tools and `item.list` return carries the r
 beside `id`, and `item.file` answers with the `ref` of the item it filed beside its `item` ID.
 
 These procedures accept either name for an item: `item.get`, the commands on one item, the planning
-levers, `relation.add`, the `blockedBy` list of `item.file`, `item.signoff`, the reports and
-`attempt.getItem`. One resolver in the server turns the value into an ID. A value in the form
-`i-<n>` is looked up by its number, and any other value must be an ID. A reference that no item has
-gets the same `NOT_FOUND`, with the value as sent, as an ID that no item has.
+levers, the source of `relation.add`, the `blockedBy` list of `item.file`, `item.signoff`, the
+reports and `attempt.getItem`. One resolver in the server turns the value into an ID. A value in the
+form `i-<n>` is looked up by its number, and any other value must be an ID. A reference that no item
+has gets the same `NOT_FOUND`, with the value as sent, as an ID that no item has.
 
 The ID stays the name inside boxxy. The [facts](./facts-and-pepys.md), the relations and the attempt
 rows name an item by its ID, and `item.list` pages with `after`, a cursor over the ID. The close-out

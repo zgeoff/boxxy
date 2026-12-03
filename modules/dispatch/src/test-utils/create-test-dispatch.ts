@@ -6,6 +6,7 @@ import type {
   AttemptRow,
   CallerIdentity,
   CapacityBackoff,
+  CapacityRefusals,
   FactType,
   ItemId,
   LoadedRules,
@@ -43,6 +44,8 @@ import type { FakeInstantClock } from './create-fake-instant-clock.ts';
 import { createFakeInstantClock } from './create-fake-instant-clock.ts';
 import type { FakeReviewGate } from './create-fake-review-gate.ts';
 import { createFakeReviewGate } from './create-fake-review-gate.ts';
+import type { FakeTranscriptArchive } from './create-fake-transcript-archive.ts';
+import { createFakeTranscriptArchive } from './create-fake-transcript-archive.ts';
 import type { FakeWorker } from './create-fake-worker.ts';
 import { createFakeWorker } from './create-fake-worker.ts';
 import { createMemoryClaimStore } from './create-memory-claim-store.ts';
@@ -61,7 +64,8 @@ export interface ReworkInput {
 export interface Rework {
   readonly first: AttemptRow;
 
-  // the second build as its claim wrote it, and after its start
+  // the second build as its claim wrote it, and after its start; the claimed row when the
+  // worker's refusal for capacity deleted the attempt
   readonly claimed: AttemptRow;
   readonly second: AttemptRow;
 
@@ -73,6 +77,9 @@ export interface TestDispatch {
   readonly store: ClosableClaimStore;
   readonly clock: FakeInstantClock;
   readonly worker: FakeWorker;
+
+  // where cleanup writes the transcripts of the sessions it forgets
+  readonly archive: FakeTranscriptArchive;
 
   // the gate that the review phase kind of the rules is built on
   readonly reviewGate: FakeReviewGate;
@@ -111,6 +118,8 @@ export interface TestDispatch {
   // the change of `item.close`: the item's close and the ends of its live attempts
   readonly closeItem: (item: ItemId, reason: string) => Promise<ApplyResult>;
   readonly readAttempt: (id: AttemptId) => Promise<AttemptRow>;
+  readonly listAttempts: (item: ItemId) => Promise<AttemptRow[]>;
+  readonly readCapacityRefusals: () => Promise<CapacityRefusals>;
 
   // in name order
   readonly heldSeats: (attempt: AttemptId) => Promise<string[]>;
@@ -139,6 +148,7 @@ export async function createTestDispatch(options: TestDispatchOptions = {}): Pro
   const store = options.restartOf?.store ?? options.store ?? createMemoryClaimStore();
   const clock = options.restartOf?.clock ?? createFakeInstantClock();
   const worker = createFakeWorker({ clock });
+  const archive = createFakeTranscriptArchive();
   const backoff = createFakeBackoff();
   const newId = options.restartOf?.newId ?? buildMockNewId();
   const runner = brandSchemas.runnerId.parse('runner-1');
@@ -186,6 +196,7 @@ export async function createTestDispatch(options: TestDispatchOptions = {}): Pro
     store,
     clock,
     worker,
+    archive,
     reviewGate,
     backoff,
     newId,
@@ -238,7 +249,14 @@ export async function createTestDispatch(options: TestDispatchOptions = {}): Pro
         const reading = await worker.reconcile(attempt);
         const step = await readAttemptStep(store, rules, attempt);
 
-        const action = pickReadingAction({ attempt, reading, step, sleep: rules.sleep, now });
+        const action = pickReadingAction({
+          attempt,
+          reading,
+          step,
+          sleep: rules.sleep,
+          recovery: rules.recovery,
+          now,
+        });
 
         await actOnReading({ store, worker, rules, backoff, attempt, reading, action, now, newId });
       }
@@ -293,6 +311,8 @@ export async function createTestDispatch(options: TestDispatchOptions = {}): Pro
 
       return row;
     },
+    listAttempts: (item) => store.read((tx) => tx.listItemAttempts(item)),
+    readCapacityRefusals: () => store.read((tx) => tx.readCapacityRefusals()),
     heldSeats: async (attempt) => {
       const seats = await store.read((tx) => tx.listLimitSeats());
 
@@ -515,9 +535,10 @@ async function claimResumed(
 
     invariant(started?.kind === 'start', 'the rework claims');
 
-    const attempt = await dispatch.readAttempt(started.attempt.id);
+    // the worker's refusal for capacity deletes the attempt, so `second` is then the claimed row
+    const attempt = await dispatch.store.read((tx) => tx.readAttempt(started.attempt.id));
 
-    return { claimed: started.attempt, second: attempt };
+    return { claimed: started.attempt, second: attempt ?? started.attempt };
   }
 
   const now = dispatch.clock.now();

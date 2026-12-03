@@ -101,6 +101,34 @@ test('it writes a session row with the caller of the attempt for a later attempt
   });
 });
 
+test('it writes the same attempt rows from settled facts stored before the exit detail existed', async () => {
+  const scenario = buildMockItemFacts();
+  const sender = { issuer: 'https://boxxy.example', subject: 'boxxy-server' };
+
+  const current = await setupTest();
+  const old = await setupTest();
+
+  const withoutExitDetail = scenario.applied.map((fact) => {
+    if (fact.type !== 'boxxy.attempt.settled') {
+      return fact;
+    }
+
+    const { exitDetail: _exitDetail, ...payload } = fact.payload;
+
+    return { ...fact, payload };
+  });
+
+  expect(withoutExitDetail.some((fact) => 'exitDetail' in fact.payload)).toBe(false);
+
+  await current.store.apply(boxxySource, scenario.applied, { sender });
+  await old.store.apply(boxxySource, withoutExitDetail, { sender });
+
+  const oldRows = await old.store.readRows('boxxy_attempt');
+  const currentRows = await current.store.readRows('boxxy_attempt');
+
+  expect(oldRows).toStrictEqual(currentRows);
+});
+
 test('it writes the same rows and links whichever order the facts of an item arrive in', async () => {
   const scenario = buildMockItemFacts();
 

@@ -48,7 +48,7 @@ const readingTable: ReadingTable = {
   ended: {
     starting: settleWith(null),
     reconciling: settleWith(null),
-    running: sleepOrSettle,
+    running: dropOrSettle,
     sleeping: nothing,
     waking: resumeOrLost,
     closing: settleClosing,
@@ -243,14 +243,31 @@ function nothing(): ReadingAction {
   return { kind: 'nothing' };
 }
 
+// The tries wait `firstWaitSeconds`, then twice that, up to `maxWaitSeconds`; the first try waits
+// for nothing. A resume that has not worked `giveUpMinutes` after the drop or the wake is lost.
 function resumeOrLost(input: ReadingInput): ReadingAction {
-  const wokenAt = input.attempt.wokenAt;
+  const attempt = input.attempt;
+  const resume = input.recovery.resume;
+  const since = attempt.droppedAt ?? attempt.wokenAt;
 
-  invariant(wokenAt !== null, 'a waking attempt records when it woke');
+  invariant(since !== null, 'a waking attempt records when it dropped or woke');
 
-  return input.now - wokenAt >= timeouts.resumeLostMinutes * minuteMs
-    ? { kind: 'settle', forced: 'resume-lost', sessionStopped: true }
-    : { kind: 'resume' };
+  if (input.now - since >= resume.giveUpMinutes * minuteMs) {
+    return { kind: 'settle', forced: 'resume-lost', sessionStopped: true };
+  }
+
+  if (attempt.resumeTriedAt === null) {
+    return { kind: 'resume' };
+  }
+
+  const waitSeconds = Math.min(
+    resume.firstWaitSeconds * 2 ** (attempt.resumeTries - 1),
+    resume.maxWaitSeconds,
+  );
+
+  return input.now - attempt.resumeTriedAt >= waitSeconds * secondMs
+    ? { kind: 'resume' }
+    : { kind: 'nothing' };
 }
 
 function settleClosing(input: ReadingInput): ReadingAction {
@@ -265,10 +282,16 @@ function settleWith(forced: ForcedFailure | null): () => ReadingAction {
   return () => ({ kind: 'settle', forced, sessionStopped: true });
 }
 
-function sleepOrSettle(input: ReadingInput): ReadingAction {
-  return input.attempt.suspendRequestedAt === null
+// A session that ended after boxxy asked it to sleep is asleep. Any other end is a drop: the
+// attempt resumes it, unless it dropped `maxPerAttempt` times already.
+function dropOrSettle(input: ReadingInput): ReadingAction {
+  if (input.attempt.suspendRequestedAt !== null) {
+    return { kind: 'sleep', requestWake: false };
+  }
+
+  return input.attempt.drops >= input.recovery.resume.maxPerAttempt
     ? { kind: 'settle', forced: null, sessionStopped: true }
-    : { kind: 'sleep', requestWake: false };
+    : { kind: 'drop' };
 }
 
 function respawnOrLost(input: ReadingInput): ReadingAction {

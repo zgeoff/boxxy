@@ -15,15 +15,16 @@ makes.
 Give each repo one ship rule in the `repos` section of the rules file. A repo with no entry ships
 `none`.
 
-| `ships`                                             | The item has shipped when                                                                |
-| --------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `none`                                              | never: the repo has nothing to wait for                                                  |
-| `{ deploy-tag: { tag } }`                           | the commit `tag` points to contains the item's merge commit                              |
-| `{ release: { prerelease? } }`                      | a published release contains the merge commit                                            |
-| `{ release: { prerelease? }, then: { repo, tag } }` | a release contains it, and `then.tag` in the deploy repo contains a bump of that release |
+| `ships`                                             | The item has shipped when                                                                                                                        |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `none`                                              | never: the repo has nothing to wait for                                                                                                          |
+| `{ deploy-tag: { tag } }`                           | the commit `tag` points to contains the item's merge commit                                                                                      |
+| `{ release: { prerelease? } }`                      | a published release contains the merge commit                                                                                                    |
+| `{ release: { prerelease? }, then: { repo, tag } }` | a release contains the merge commit, and `then.tag` in the deploy repo contains a bump of a release published no earlier than the item's release |
 
-The item's merge commit belongs to the pull request merged last among those linked to the item's
-succeeded builds. An item with no merged pull request has none.
+The item's merge commit belongs to the pull request merged last among its
+[build pull requests](./pipeline.md#derived-item-state). An item with no merged pull request has
+none.
 
 ## The shipped wait
 

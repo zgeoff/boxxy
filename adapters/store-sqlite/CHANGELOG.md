@@ -1,5 +1,139 @@
 # Changelog
 
+## [0.3.13](https://github.com/zgeoff/boxxy/compare/@boxxy/store-sqlite@0.3.12...@boxxy/store-sqlite@0.3.13) (2026-12-02)
+
+### Miscellaneous Chores
+
+- **@boxxy/store-sqlite:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/content-hash bumped to 0.3.13
+    - @boxxy/model bumped to 0.3.13
+  - devDependencies
+    - @boxxy/dispatch bumped to 0.3.13
+  - peerDependencies
+    - @boxxy/dispatch bumped to 0.3.13
+
+## [0.3.12](https://github.com/zgeoff/boxxy/compare/@boxxy/store-sqlite@0.3.11...@boxxy/store-sqlite@0.3.12) (2026-12-02)
+
+### Miscellaneous Chores
+
+- **@boxxy/store-sqlite:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/content-hash bumped to 0.3.12
+    - @boxxy/model bumped to 0.3.12
+  - devDependencies
+    - @boxxy/dispatch bumped to 0.3.12
+  - peerDependencies
+    - @boxxy/dispatch bumped to 0.3.12
+
+## [0.3.11](https://github.com/zgeoff/boxxy/compare/@boxxy/store-sqlite@0.3.10...@boxxy/store-sqlite@0.3.11) (2026-12-01)
+
+### Features
+
+- **dispatch:** give a retry what the failed attempt left
+  ([#377](https://github.com/zgeoff/boxxy/issues/377))
+  ([f465cbe](https://github.com/zgeoff/boxxy/commit/f465cbe1ccce966727abdef51f34c525df28afa6))
+- **dispatch:** save each attempt's transcript before cleanup forgets it
+  ([#373](https://github.com/zgeoff/boxxy/issues/373))
+  ([92bf3ce](https://github.com/zgeoff/boxxy/commit/92bf3ced3a7081641093be9d909e550b3e88b552))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/content-hash bumped to 0.3.11
+    - @boxxy/model bumped to 0.3.11
+  - devDependencies
+    - @boxxy/dispatch bumped to 0.3.11
+  - peerDependencies
+    - @boxxy/dispatch bumped to 0.3.11
+
+## [0.3.10](https://github.com/zgeoff/boxxy/compare/@boxxy/store-sqlite@0.3.9...@boxxy/store-sqlite@0.3.10) (2026-11-29)
+
+### Features
+
+- **dispatch:** record why a session ended, and iso runner times
+  ([#332](https://github.com/zgeoff/boxxy/issues/332))
+  ([fb2eac1](https://github.com/zgeoff/boxxy/commit/fb2eac18f514b8bf837bef15d06806a24739eacc))
+
+### Bug Fixes
+
+- **dispatch:** resume dropped sessions and back off an unreachable host
+  ([#329](https://github.com/zgeoff/boxxy/issues/329))
+  ([35b727f](https://github.com/zgeoff/boxxy/commit/35b727ff7492bf62419fe2411d1c53d1756d2913))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/content-hash bumped to 0.3.10
+    - @boxxy/model bumped to 0.3.10
+  - devDependencies
+    - @boxxy/dispatch bumped to 0.3.10
+  - peerDependencies
+    - @boxxy/dispatch bumped to 0.3.10
+
+## [0.3.9](https://github.com/zgeoff/boxxy/compare/@boxxy/store-sqlite@0.3.8...@boxxy/store-sqlite@0.3.9) (2026-11-29)
+
+### Miscellaneous Chores
+
+- **@boxxy/store-sqlite:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/content-hash bumped to 0.3.9
+    - @boxxy/model bumped to 0.3.9
+  - devDependencies
+    - @boxxy/dispatch bumped to 0.3.9
+  - peerDependencies
+    - @boxxy/dispatch bumped to 0.3.9
+
+## [0.3.8](https://github.com/zgeoff/boxxy/compare/@boxxy/store-sqlite@0.3.7...@boxxy/store-sqlite@0.3.8) (2026-11-28)
+
+### Features
+
+- **dispatch:** delete the attempt of a spawn refused for capacity
+  ([#317](https://github.com/zgeoff/boxxy/issues/317))
+  ([0363488](https://github.com/zgeoff/boxxy/commit/036348894af5a545706aa711044a642a74936526))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/content-hash bumped to 0.3.8
+    - @boxxy/model bumped to 0.3.8
+  - devDependencies
+    - @boxxy/dispatch bumped to 0.3.8
+  - peerDependencies
+    - @boxxy/dispatch bumped to 0.3.8
+
+## [0.3.7](https://github.com/zgeoff/boxxy/compare/@boxxy/store-sqlite@0.3.6...@boxxy/store-sqlite@0.3.7) (2026-11-28)
+
+### Miscellaneous Chores
+
+- **@boxxy/store-sqlite:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/content-hash bumped to 0.3.7
+    - @boxxy/model bumped to 0.3.7
+  - devDependencies
+    - @boxxy/dispatch bumped to 0.3.7
+  - peerDependencies
+    - @boxxy/dispatch bumped to 0.3.7
+
 ## [0.3.6](https://github.com/zgeoff/boxxy/compare/@boxxy/store-sqlite@0.3.5...@boxxy/store-sqlite@0.3.6) (2026-11-22)
 
 ### Features

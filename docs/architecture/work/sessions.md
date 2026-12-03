@@ -53,14 +53,26 @@ state of its own: it belongs to the item, and the attempt that wakes it goes thr
 and start as any other.
 
 The runner spawns a fresh session instead when the item has no kept session, or when atc refuses the
-wake for a cause other than capacity; the `started` fact records that fallback. Either way, the new
-session's start clears the kept session from the item. It stays on the item in these cases:
+wake for a cause other than capacity or an unreachable host; the `started` fact records that
+fallback. Either way, the new session's start clears the kept session from the item. It stays on the
+item in these cases:
 
-- **atc refuses the wake for capacity.** The attempt settles `no-capacity` and the next claim tries
-  the wake again, because a fresh spawn would meet the same lack of room.
+- **atc refuses the wake for capacity.** The attempt is deleted as a spawn refused for capacity is,
+  and the next claim tries the wake again, because a fresh spawn would meet the same lack of room.
+- **atc refuses the wake because the host is unreachable.** The attempt meets the same end as a
+  spawn refused by an unreachable host
+  ([the host's refusals](./attempts.md#a-spawn-refused-by-an-unreachable-host)). While that end
+  deletes the attempt, the next claim tries the wake again, because a fresh spawn would meet the
+  same host.
 - **The wake gets no answer.** The attempt moves to `reconciling`, and a respawn from there wakes
   the kept session again, because a lost reply can leave the woken session running and a fresh spawn
   would run beside it.
+
+A rework build that fails with a [host failure](./attempts.md#settle) before any session starts, or
+with `usage-limit` from a worker that reports a reset time
+([the usage limit](#capacity-and-the-usage-limit)), also leaves the kept session in place, and the
+next claim wakes it again. A woken session that is lost later leaves no kept session, so the next
+build spawns a fresh one.
 
 boxxy forgets a kept session when the item is done or closed, or after a fixed number of hours,
 whichever comes first. It never forgets one whose latest attempt is still live.
@@ -69,12 +81,15 @@ whichever comes first. It never forgets one whose latest attempt is still live.
 
 atc keeps a stopped session's record until boxxy forgets it, and on an imp target the forget also
 destroys the session's imp. Cleanup is the last session step of each tick. It forgets each kept
-session that is due, and the session of each settled attempt that isn't kept, on the first tick
-after the attempt settles, whatever its outcome. A stray's session is the one exception, as the next
-paragraph says. Only the kept session lets a later attempt carry on in the same session, so no other
-settled session waits, apart from the stray's. Cleanup never forgets the session of a live attempt,
-a sleeping one included, because the attempt still runs in it. A forget that atc doesn't confirm
-changes nothing, and cleanup tries again next tick.
+session that is due. On the first tick after an attempt settles, it forgets the attempt's session,
+whatever the outcome, unless the item keeps that session. A stray's session waits for its stop
+(below). No other settled session waits, because only a kept session can carry a later attempt.
+Cleanup saves each session's transcript in the same pass, right before the forget
+([saving the transcript](#saving-the-transcript)). It never forgets the session of a live attempt, a
+sleeping one included, because the attempt still runs in it. When atc doesn't confirm a forget, the
+session stays, its transcript rows stay as stored, and cleanup tries the forget again next tick. It
+copies the transcript again only when an attempt of the session still has no row, such as when
+storing the rows failed.
 
 atc refuses to forget a live session, so a stray's session needs a confirmed stop first. A stray is
 an attempt that settled while its session may still run
@@ -86,20 +101,62 @@ stray's session before it has stopped.
 boxxy records each forget on the attempt row as `session-forgotten`, a move of the attempt machine,
 and sends no fact, because the fact catalog has no type for cleanup.
 
+### Saving the transcript
+
+Cleanup saves a session's transcript before it forgets the session, because the forget destroys an
+imp and with it the only copy. The save is best effort: a transcript that can't be read or written
+is lost, and the forget goes ahead in the same tick, because a transcript must never hold up
+cleanup. Cleanup streams the conversation from `atc_transcript_read` into the file a page at a time,
+and reads the session's record from `atc_session_get`, which names its branches, worktrees and pull
+requests. atc summarises each tool call, so the file holds the user and assistant messages and each
+tool's name and input, never a tool's output. atc reads the transcripts of Claude and
+Claude-compatible agents only. For any other agent, such as Codex, it answers `unsupported`, and
+cleanup records the transcript `missing` with atc's reason.
+
+- **Each atc session gets one file.** The server writes it gzipped, through the `TranscriptArchive`
+  port, to `transcripts/<atc session id>.jsonl.gz` in the store file's folder. It writes a temp file
+  and renames it into place, so a reader never sees half a file, and removes the temp file when the
+  write fails. It creates the folder and the files readable by the server's user alone. A later save
+  of the same session, after a rework, overwrites the file. The file's first line holds the atc
+  session, the session record and the exit text. Each later line is one row: the role, the text, the
+  tools and the row's time, `at`.
+- **Each attempt gets one store row.** A kept session can carry several attempts, and each gets its
+  own [transcript row](./store.md#attempt-transcripts), all pointing at the same file. A save stores
+  a row only for an attempt that has none.
+- **A failed save is `missing`.** When the read or the write fails, or the copy runs past its time
+  budget in [`timeouts.ts`](../../../modules/dispatch/src/timeouts.ts), cleanup stores each
+  attempt's row as `missing` with the reason, logs it, and forgets the session. It records `missing`
+  the same way when atc reads the session as absent or `unsupported`, and when a stray's session
+  never appeared. When storing the row fails too, cleanup logs the error, stores nothing, and still
+  forgets the session and goes on with the rest of the pass.
+- **Files stay until someone removes them.**
+
+The owner reads a transcript with `boxxy attempt transcript <attempt>`
+([the CLI](../interfaces/cli-and-hooks.md#commands)) or the owner's `attempt_transcript` tool. A
+session runs the same command for an attempt of its own item. `attempt get` and `item show` give
+each attempt's `transcript` state. A read of a shared file returns only the attempt's own rows: each
+row timed from the attempt's start up to, but not including, its end, and each row with no time
+whose last timed row before it falls in that window. When the attempt never started, the window
+opens at its claim.
+
 ## Capacity and the usage limit
 
 atc refuses a session when the worker target has no room, and the atc worker reports that refusal
 with the cause `capacity`. The same request would meet the same lack of room on the next tick, so
-the runner holds back the pool that the attempt came from for a fixed backoff. During the backoff
-the claim starts no item from that pool and wakes none of its sleeping attempts.
+the runner holds back the pool that the attempt came from, during which the claim starts no item
+from that pool and wakes none of its sleeping attempts.
+[Attempts](./attempts.md#a-spawn-refused-for-capacity) owns the length of the hold, and of the pause
+for a host that atc cannot reach.
 
-- **A spawn refused for capacity fails the attempt** as `no-capacity`, which doesn't count against
-  `maxAttempts`, and the item stays ready. Waking a kept session counts as a spawn here. The attempt
-  stores atc's answer ([the refusal](./attempts.md#the-refusal-of-a-no-capacity-attempt)).
+- **A spawn refused for capacity deletes the attempt,** so it counts against no `maxAttempts`, and
+  the item stays ready. Waking a kept session counts as a spawn here. The runner stores atc's answer
+  in a capacity refusal row ([the refusal](./attempts.md#a-spawn-refused-for-capacity)).
 - **A wake of a sleeping attempt refused for capacity fails nothing.** The attempt sleeps again and
   keeps its wake request.
-- **The backoff lives in the runner's memory,** one end time per pool. A restart drops it, and the
-  next refusal sets it again.
+- **A spawn refused because the host is unreachable also pauses the pool,** and
+  [an unreachable host](./attempts.md#a-spawn-refused-by-an-unreachable-host) owns when that refusal
+  deletes the attempt and when it fails it.
+- **The backoff lives in the runner's memory,** one end time per pool.
 - **The claim loop claims no item twice in one tick,** so it never resends a refused wake in the
   same tick. An error in the loop ends the loop, and the rest of the tick still runs.
 
@@ -128,6 +185,7 @@ any field.
 | suspend             | `atc_session_get`, `atc_session_stop`                     |
 | resume              | `atc_session_get`, `atc_session_adopt`, `atc_session_get` |
 | stop                | `atc_session_stop`, which keeps the session's record      |
+| read a transcript   | `atc_transcript_read`, then `atc_session_get`             |
 | forget              | `atc_session_forget`                                      |
 | wake a kept session | the resume tools, then `atc_message_send`                 |
 
@@ -154,9 +212,11 @@ The [bounds](./attempts.md#the-bounds-on-a-running-attempt) read a running sessi
 last activity to tell when an attended session waits for the owner or an agent-mode session falls
 silent.
 
-- **Attention** comes from atc's state: `running` gives `working`, `needs_you` gives `needs-input`,
-  and `done` gives `turn-ended`.
+- **Attention** comes from atc's state: `working` and `exited` give `working`, `blocked` and `error`
+  give `needs-input`, and `idle` and `done` give `turn-ended`.
 - **Last activity** is the later of atc's `lastActivityAt` and `lastAttachedAt`.
+- **An ended reading carries atc's `lastMsg` as its exit detail,** cut to 200 characters with an
+  ellipsis. A missing or empty `lastMsg` gives no exit detail.
 - **A suspended reading records whether anyone asked for the sleep:** true unless
   `lifecycle.desired` is `run`, which atc keeps when the host slept by itself.
 - **`no_such_session` reads as absent,** except on a spawn. After a daemon restart, atc refuses a
@@ -168,15 +228,20 @@ silent.
 ### Refusals
 
 atc returns a refused call's code, and sometimes a problem, in `structuredContent`, and the worker
-falls back to the `<code>: ` prefix of the text when that part is missing. A refused start or wake
-carries the cause `capacity` or `other`.
+falls back to the `<code>: ` prefix of the text when `structuredContent` is missing. The worker
+gives a refused start or wake the cause `capacity`, `host-unavailable` or `other`. It marks an
+answer `unknown` when atc may have run the call, and an `unknown` answer is no refusal.
 
 - **`capacity`** is `host_unavailable` with the problem `ram_budget_exceeded`. atc's imp provider
   puts impd's error code there in lower case, and impd answers `RAM_BUDGET_EXCEEDED` when no budget
   is left for another imp.
+- **`host-unavailable`** is `host_unavailable` with any other problem or none, such as
+  `econnrefused` while impd restarts. The host may come back.
 - **`other`** is a malformed result, any other atc error code except `no_such_session` on a spawn,
   or a JSON-RPC error that refuses the request before it runs (parse error, invalid request, method
-  not found or invalid params), which the client codes as `protocol_error`.
+  not found or invalid params), which the client codes as `protocol_error`. The worker's own checks
+  before a call also refuse with `other`, each with a code of its own, such as `agent_not_scoped`
+  ([settle](./attempts.md#settle) lists them).
 - **`unknown`** is a timeout, a dropped connection, an HTTP 5xx, any other JSON-RPC error,
   `outcome_unknown` or `idempotency_key_unknown`, because atc may have run the call.
 

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { AttemptRow, ForcedFailure, WorkerKind } from '@boxxy/model';
+import type { AttemptRow, ClaimStore, ForcedFailure, WorkerKind } from '@boxxy/model';
 import { brandSchemas } from '@boxxy/model';
 import invariant from 'tiny-invariant';
 import { settleAttempt } from '../closeouts/settle-attempt.ts';
@@ -17,25 +17,58 @@ async function setupTest() {
 
       return attempt.atcSession;
     },
+
     forget: () =>
       forgetSessions({
         store: dispatch.store,
         worker: dispatch.worker,
+        archive: dispatch.archive,
         rules: dispatch.rules(),
         actor: `boxxy:runner:${dispatch.runner}`,
         now: dispatch.clock.now(),
         newId: dispatch.newId,
+        createCopySignal: () => new AbortController().signal,
       }),
     forgetWith: (worker: WorkerKind) =>
       forgetSessions({
         store: dispatch.store,
         worker,
+        archive: dispatch.archive,
         rules: dispatch.rules(),
         actor: `boxxy:runner:${dispatch.runner}`,
         now: dispatch.clock.now(),
         newId: dispatch.newId,
+        createCopySignal: () => new AbortController().signal,
+      }),
+    forgetWithin: (worker: WorkerKind, signal: AbortSignal) =>
+      forgetSessions({
+        store: dispatch.store,
+        worker,
+        archive: dispatch.archive,
+        rules: dispatch.rules(),
+        actor: `boxxy:runner:${dispatch.runner}`,
+        now: dispatch.clock.now(),
+        newId: dispatch.newId,
+        createCopySignal: () => signal,
+      }),
+    forgetOn: (store: ClaimStore) =>
+      forgetSessions({
+        store,
+        worker: dispatch.worker,
+        archive: dispatch.archive,
+        rules: dispatch.rules(),
+        actor: `boxxy:runner:${dispatch.runner}`,
+        now: dispatch.clock.now(),
+        newId: dispatch.newId,
+        createCopySignal: () => new AbortController().signal,
       }),
     listKept: () => dispatch.store.read((tx) => tx.listKeptSessions()),
+    readTranscriptRow: (attempt: AttemptRow) =>
+      dispatch.store.read((tx) => tx.readAttemptTranscript(attempt.id)),
+    listSessionCalls: () =>
+      dispatch.worker.calls
+        .filter((call) => ['stop', 'readTranscript', 'forget'].includes(call.method))
+        .map((call) => call.method),
     listForgetCalls: () => dispatch.worker.calls.filter((call) => call.method === 'forget'),
     failAttempt: async (attempt: AttemptRow) => {
       await settleAttempt({
@@ -284,7 +317,7 @@ test('it forgets a session once', async () => {
 
   const again = await ctx.forget();
 
-  expect(again).toStrictEqual({ forgotten: [], failed: [], unread: [] });
+  expect(again).toStrictEqual({ forgotten: [], failed: [], unread: [], unsaved: [] });
 });
 
 test('it stops and forgets a stray session whose stop is still unconfirmed after 24 hours', async () => {
@@ -380,6 +413,7 @@ test('it forgets the later sessions when the lookup of a stray with no session t
       forgotten: [ctx.getSession(stray)],
       failed: [],
       unread: [{ attempt: sessionless.attempt.id, error: fault }],
+      unsaved: [],
     },
     null,
   ]);
@@ -396,8 +430,386 @@ test('it closes the cleanup of a stray whose session never appeared in 24 hours'
   const again = await ctx.forget();
 
   expect([report, after.sessionForgottenAt, again]).toStrictEqual([
-    { forgotten: [], failed: [], unread: [] },
+    { forgotten: [], failed: [], unread: [], unsaved: [] },
     ctx.clock.now(),
-    { forgotten: [], failed: [], unread: [] },
+    { forgotten: [], failed: [], unread: [], unsaved: [] },
   ]);
+});
+
+test('it saves the transcript of a settled session, then forgets the session', async () => {
+  const ctx = await setupTest();
+  const failed = await ctx.failBuild('stalled');
+
+  const session = ctx.getSession(failed);
+
+  ctx.worker.setTranscript(session, [
+    { role: 'user', text: 'Build the widget.', tools: [], at: failed.startedAt },
+    { role: 'assistant', text: 'I stopped.', tools: [], at: null },
+  ]);
+
+  const report = await ctx.forget();
+  const row = await ctx.readTranscriptRow(failed);
+
+  expect({ report, row, calls: ctx.listSessionCalls() }).toStrictEqual({
+    report: { forgotten: [session], failed: [], unread: [], unsaved: [] },
+    row: {
+      attempt: failed.id,
+      state: 'saved',
+      path: `${session}.jsonl.gz`,
+      bytes: expect.any(Number),
+      rows: 2,
+      savedAt: ctx.clock.now(),
+      error: null,
+    },
+    calls: ['readTranscript', 'forget'],
+  });
+});
+
+test('it writes the archive file and its row before it asks the worker to forget the session', async () => {
+  const ctx = await setupTest();
+  const failed = await ctx.failBuild('stalled');
+
+  const session = ctx.getSession(failed);
+  const seen: unknown[] = [];
+
+  const watching: WorkerKind = {
+    ...ctx.worker,
+    forget: async (id) => {
+      const row = await ctx.readTranscriptRow(failed);
+
+      seen.push(ctx.archive.files.has(`${session}.jsonl.gz`), row?.state);
+
+      return ctx.worker.forget(id);
+    },
+  };
+
+  await ctx.forgetWith(watching);
+
+  expect(seen).toStrictEqual([true, 'saved']);
+});
+
+test('it writes the session record and the exit detail as the header of the archive', async () => {
+  const ctx = await setupTest();
+  const failed = await ctx.failBuild('stalled');
+
+  const session = ctx.getSession(failed);
+
+  const record = {
+    session,
+    target: 'worker-host',
+    revision: 3,
+    updatedAt: '2026-11-01T09:00:00Z',
+    scope: {
+      workspace: { path: '/tmp/boxxy-test/app', branch: 'feat/widget', repoURL: null, sha: null },
+      worktrees: [],
+      branches: [{ name: 'feat/widget', repo: 'example/app' }],
+      pullRequests: [],
+    },
+  };
+
+  ctx.worker.setSessionRecord(session, record);
+
+  await ctx.forget();
+
+  expect(ctx.archive.files.get(`${session}.jsonl.gz`)).toStrictEqual({
+    header: { atcSession: session, record, exitDetail: failed.exitDetail },
+    rows: [],
+  });
+});
+
+test('it records the transcript missing with the error and forgets the session in the tick its read fails', async () => {
+  const ctx = await setupTest();
+  const failed = await ctx.failBuild('stalled');
+
+  const session = ctx.getSession(failed);
+
+  const fault = new Error('atc gave no answer');
+
+  ctx.worker.failNext('readTranscript', { kind: 'unknown', reason: fault.message });
+
+  const report = await ctx.forget();
+  const row = await ctx.readTranscriptRow(failed);
+
+  expect({ report, row }).toStrictEqual({
+    report: { forgotten: [session], failed: [], unread: [], unsaved: [{ session, error: fault }] },
+    row: {
+      attempt: failed.id,
+      state: 'missing',
+      path: null,
+      bytes: null,
+      rows: null,
+      savedAt: null,
+      error: 'atc gave no answer',
+    },
+  });
+});
+
+test('it records the transcript missing with the error and forgets the session in the tick its write fails', async () => {
+  const ctx = await setupTest();
+  const failed = await ctx.failBuild('stalled');
+
+  const session = ctx.getSession(failed);
+
+  const fault = new Error('no space left on the disk');
+
+  ctx.archive.failNextWrite(fault);
+
+  const report = await ctx.forget();
+  const row = await ctx.readTranscriptRow(failed);
+
+  expect([report.forgotten, report.unsaved, row?.state, row?.error]).toStrictEqual([
+    [session],
+    [{ session, error: fault }],
+    'missing',
+    'no space left on the disk',
+  ]);
+});
+
+test('it records the transcript missing at once for a session the worker no longer holds', async () => {
+  const ctx = await setupTest();
+  const failed = await ctx.failBuild('stalled');
+
+  ctx.worker.setSession(failed.id, { state: 'absent' });
+
+  const report = await ctx.forget();
+  const row = await ctx.readTranscriptRow(failed);
+
+  expect([report.forgotten, report.unsaved, row?.state, row?.error]).toStrictEqual([
+    [ctx.getSession(failed)],
+    [],
+    'missing',
+    'atc lists no such session',
+  ]);
+});
+
+test('it records the transcript missing at once for an agent whose transcript the worker cannot read', async () => {
+  const ctx = await setupTest();
+  const failed = await ctx.failBuild('stalled');
+
+  const session = ctx.getSession(failed);
+
+  ctx.worker.setTranscriptUnsupported(
+    session,
+    'unsupported: atc reads no transcript of this agent',
+  );
+
+  const report = await ctx.forget();
+  const row = await ctx.readTranscriptRow(failed);
+
+  expect([report.forgotten, report.unsaved, row?.state, row?.error]).toStrictEqual([
+    [session],
+    [],
+    'missing',
+    'unsupported: atc reads no transcript of this agent',
+  ]);
+});
+
+test('it records the transcript missing for a stray whose session never appeared', async () => {
+  const ctx = await setupTest();
+  const stray = await ctx.strayWithoutSession();
+
+  ctx.clock.advance(24 * ctx.hourMs + 1000);
+
+  await ctx.forget();
+
+  const row = await ctx.store.read((tx) => tx.readAttemptTranscript(stray.attempt.id));
+
+  expect([row?.state, row?.error]).toStrictEqual(['missing', 'no session appeared for the spawn']);
+});
+
+test('it saves one archive for a kept session with a row for each attempt', async () => {
+  const ctx = await setupTest();
+  const rework = await ctx.seedRework({});
+
+  const session = ctx.getSession(rework.first);
+
+  await ctx.failAttempt(rework.second);
+
+  ctx.worker.setTranscript(session, [
+    { role: 'user', text: 'Build the widget.', tools: [], at: null },
+    { role: 'user', text: 'Address the review.', tools: [], at: null },
+  ]);
+
+  ctx.clock.advance(24 * ctx.hourMs);
+
+  await ctx.forget();
+
+  const rows = [
+    await ctx.readTranscriptRow(rework.first),
+    await ctx.readTranscriptRow(rework.second),
+  ];
+
+  expect(rows.map((row) => [row?.state, row?.path])).toStrictEqual([
+    ['saved', `${session}.jsonl.gz`],
+    ['saved', `${session}.jsonl.gz`],
+  ]);
+});
+
+test('it copies no transcript again when it tries a refused forget again', async () => {
+  const ctx = await setupTest();
+  const failed = await ctx.failBuild('stalled');
+
+  const session = ctx.getSession(failed);
+
+  ctx.worker.setTranscript(session, [{ role: 'user', text: 'First.', tools: [], at: null }]);
+  ctx.worker.failNext('forget', { kind: 'unknown', reason: 'atc gave no answer' });
+
+  await ctx.forget();
+
+  const stored = await ctx.readTranscriptRow(failed);
+
+  ctx.worker.setTranscript(session, [{ role: 'user', text: 'Later.', tools: [], at: null }]);
+  ctx.clock.advance(5000);
+
+  const report = await ctx.forget();
+
+  expect({
+    forgotten: report.forgotten,
+    rows: ctx.archive.files.get(`${session}.jsonl.gz`)?.rows,
+    row: await ctx.readTranscriptRow(failed),
+    calls: ctx.listSessionCalls(),
+  }).toStrictEqual({
+    forgotten: [session],
+    rows: [{ role: 'user', text: 'First.', tools: [], at: null }],
+    row: stored,
+    calls: ['readTranscript', 'forget', 'forget'],
+  });
+});
+
+test('it records the transcript missing and forgets the session when the copy runs past its budget', async () => {
+  const ctx = await setupTest();
+  const failed = await ctx.failBuild('stalled');
+
+  const session = ctx.getSession(failed);
+
+  const budget = new AbortController();
+
+  const pending = Promise.withResolvers<never>();
+
+  const stalled: WorkerKind = {
+    ...ctx.worker,
+    readTranscript: () => {
+      budget.abort();
+
+      return pending.promise;
+    },
+  };
+
+  const report = await ctx.forgetWithin(stalled, budget.signal);
+  const row = await ctx.readTranscriptRow(failed);
+
+  expect({ report, row }).toStrictEqual({
+    report: {
+      forgotten: [session],
+      failed: [],
+      unread: [],
+      unsaved: [{ session, error: expect.any(Error) }],
+    },
+    row: {
+      attempt: failed.id,
+      state: 'missing',
+      path: null,
+      bytes: null,
+      rows: null,
+      savedAt: null,
+      error: 'the transcript copy ran past its 90-second budget',
+    },
+  });
+});
+
+test('it forgets every session of the pass when the store of a transcript row throws', async () => {
+  const ctx = await setupTest();
+  const first = await ctx.failBuild('stalled');
+  const second = await ctx.failBuild('stalled');
+
+  const fault = new Error('the database or disk is full');
+
+  const full: ClaimStore = {
+    ...ctx.store,
+    exclusive: (work) =>
+      ctx.store.exclusive((tx) =>
+        work({
+          ...tx,
+          applyChange: (change) =>
+            change.writes.some(
+              (write) => write.op === 'insert' && write.table === 'attempt_transcripts',
+            )
+              ? Promise.reject(fault)
+              : tx.applyChange(change),
+        }),
+      ),
+  };
+
+  const report = await ctx.forgetOn(full);
+
+  expect(report).toStrictEqual({
+    forgotten: [ctx.getSession(first), ctx.getSession(second)],
+    failed: [],
+    unread: [],
+    unsaved: [
+      { session: ctx.getSession(first), error: fault },
+      { session: ctx.getSession(second), error: fault },
+    ],
+  });
+});
+
+test('it closes the cleanup of a stray with no session when the store of its missing row throws', async () => {
+  const ctx = await setupTest();
+  const stray = await ctx.strayWithoutSession();
+
+  ctx.clock.advance(24 * ctx.hourMs + 1000);
+
+  const fault = new Error('the database or disk is full');
+
+  const full: ClaimStore = {
+    ...ctx.store,
+    exclusive: (work) =>
+      ctx.store.exclusive((tx) =>
+        work({
+          ...tx,
+          applyChange: (change) =>
+            change.writes.some(
+              (write) => write.op === 'insert' && write.table === 'attempt_transcripts',
+            )
+              ? Promise.reject(fault)
+              : tx.applyChange(change),
+        }),
+      ),
+  };
+
+  const report = await ctx.forgetOn(full);
+  const after = await ctx.readAttempt(stray.attempt.id);
+
+  expect([report, after.sessionForgottenAt]).toStrictEqual([
+    {
+      forgotten: [],
+      failed: [],
+      unread: [],
+      unsaved: [{ session: null, attempt: stray.attempt.id, error: fault }],
+    },
+    ctx.clock.now(),
+  ]);
+});
+
+test('it stops a stray, saves its transcript, then forgets its session', async () => {
+  const ctx = await setupTest();
+  const stray = await ctx.strayBuild();
+
+  ctx.clock.advance(24 * ctx.hourMs + 1000);
+
+  const report = await ctx.forget();
+  const after = await ctx.readAttempt(stray.id);
+  const row = await ctx.readTranscriptRow(stray);
+
+  expect({
+    forgotten: report.forgotten,
+    stoppedAt: after.sessionStoppedAt,
+    state: row?.state,
+    calls: ctx.listSessionCalls(),
+  }).toStrictEqual({
+    forgotten: [ctx.getSession(stray)],
+    stoppedAt: ctx.clock.now(),
+    state: 'saved',
+    calls: ['stop', 'readTranscript', 'forget'],
+  });
 });

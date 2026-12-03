@@ -1,8 +1,7 @@
 import { brandSchemas, toJSONValue } from '@boxxy/model';
 import { buildMockGateReading } from '@boxxy/model/test-utils/build-mock-gate-reading';
-import { WringerError } from '@wringer/core';
 import { z } from 'zod';
-import { runBoxxy, runBoxxyRefusal } from '../run-boxxy.ts';
+import { runBoxxy } from '../run-boxxy.ts';
 import type { VerifyContext } from '../verify-context.ts';
 import type { CloseOutPreset } from './types.ts';
 
@@ -69,9 +68,8 @@ export function readCloseOutBody(ctx: VerifyContext, input: CloseOutInput): Prom
 const criterionSchema = z.object({ id: z.string() });
 const showSchema = z.object({ item: z.object({ acceptance: z.array(criterionSchema) }) });
 
-// A `built` body that first shows the server read a check and a verdict at the pull request's head:
-// a check that has no run is refused, then a check and a verdict that passed are recorded, and the
-// close-out cites both for the first criterion. `seed-checks` puts the passing runs on the forge.
+// A `built` body that records a check with no run yet, then a check and a verdict that passed,
+// and cites all three for the first criterion. `seed-checks` puts the passing runs on the forge.
 async function readBuiltCheckedBody(
   ctx: VerifyContext,
   pullRequest: number | null,
@@ -80,15 +78,10 @@ async function readBuiltCheckedBody(
 
   const shown = await runBoxxy(ctx, { argv: ['item', 'show', '@current'], schema: showSchema });
 
-  const refusal = await runBoxxyRefusal(ctx, {
+  const pending = await runBoxxy(ctx, {
     argv: ['attempt', 'evidence', '--kind', 'check', '--ref', 'nightly / lint'],
+    schema: z.string(),
   });
-
-  if (!refusal.includes('no check run named "nightly / lint"')) {
-    throw new WringerError('check-failed', {
-      message: `the refusal of a check with no run should say so, and said: ${refusal}`,
-    });
-  }
 
   const check = await runBoxxy(ctx, {
     argv: ['attempt', 'evidence', '--kind', 'check', '--ref', 'pr / checks'],
@@ -104,7 +97,7 @@ async function readBuiltCheckedBody(
 
   return {
     result: { kind: 'built' },
-    criteria: [check, verdict].map((evidence) => ({ criterion, evidence })),
+    criteria: [pending, check, verdict].map((evidence) => ({ criterion, evidence })),
     openItems: [],
     friction: [],
   };

@@ -113,3 +113,16 @@ sleep:
   afterQuietMinutes: 60 # an attended session with no activity this long counts as waiting
   afterUnattendedMinutes: 240 # an attended session the owner has not attached to this long sleeps
   afterSilentMinutes: 45 # an agent-mode session with no activity this long fails; the prompts wake every 30
+
+recovery: # every key is optional and takes the value shown
+  resume:
+    giveUpMinutes: 10 # a session that is not running this long after it dropped or after its wake fails as resume-lost
+    firstWaitSeconds: 5 # the wait before the second try to resume; each later wait doubles
+    maxWaitSeconds: 60
+    maxPerAttempt: 3 # how many times one attempt may drop and be resumed
+  hostUnavailable:
+    giveUpMinutes: 10 # a host that refuses spawns this long in a row fails the next spawn as host-unavailable
+    firstWaitSeconds: 5 # the wait before the next spawn on the pool; each later wait doubles
+    maxWaitSeconds: 60
+  capacity:
+    holdSeconds: 60 # a pool gives no pick this long after its host refused a session for capacity

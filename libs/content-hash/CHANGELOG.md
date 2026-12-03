@@ -1,5 +1,47 @@
 # Changelog
 
+## [0.3.13](https://github.com/zgeoff/boxxy/compare/@boxxy/content-hash@0.3.12...@boxxy/content-hash@0.3.13) (2026-12-02)
+
+### Miscellaneous Chores
+
+- **@boxxy/content-hash:** Synchronize boxxy versions
+
+## [0.3.12](https://github.com/zgeoff/boxxy/compare/@boxxy/content-hash@0.3.11...@boxxy/content-hash@0.3.12) (2026-12-02)
+
+### Miscellaneous Chores
+
+- **@boxxy/content-hash:** Synchronize boxxy versions
+
+## [0.3.11](https://github.com/zgeoff/boxxy/compare/@boxxy/content-hash@0.3.10...@boxxy/content-hash@0.3.11) (2026-12-01)
+
+### Miscellaneous Chores
+
+- **@boxxy/content-hash:** Synchronize boxxy versions
+
+## [0.3.10](https://github.com/zgeoff/boxxy/compare/@boxxy/content-hash@0.3.9...@boxxy/content-hash@0.3.10) (2026-11-29)
+
+### Miscellaneous Chores
+
+- **@boxxy/content-hash:** Synchronize boxxy versions
+
+## [0.3.9](https://github.com/zgeoff/boxxy/compare/@boxxy/content-hash@0.3.8...@boxxy/content-hash@0.3.9) (2026-11-29)
+
+### Miscellaneous Chores
+
+- **@boxxy/content-hash:** Synchronize boxxy versions
+
+## [0.3.8](https://github.com/zgeoff/boxxy/compare/@boxxy/content-hash@0.3.7...@boxxy/content-hash@0.3.8) (2026-11-28)
+
+### Miscellaneous Chores
+
+- **@boxxy/content-hash:** Synchronize boxxy versions
+
+## [0.3.7](https://github.com/zgeoff/boxxy/compare/@boxxy/content-hash@0.3.6...@boxxy/content-hash@0.3.7) (2026-11-28)
+
+### Miscellaneous Chores
+
+- **@boxxy/content-hash:** Synchronize boxxy versions
+
 ## [0.3.6](https://github.com/zgeoff/boxxy/compare/@boxxy/content-hash@0.3.5...@boxxy/content-hash@0.3.6) (2026-11-22)
 
 ### Miscellaneous Chores

@@ -31,26 +31,6 @@ export async function runBoxxy<Output>(ctx: VerifyContext, run: BoxxyRun<Output>
   return run.schema.parse(output);
 }
 
-// Runs a CLI call that the server must refuse, and returns what the CLI printed to stderr. A call
-// that exits 0 fails the step.
-export async function runBoxxyRefusal(
-  ctx: VerifyContext,
-  run: Pick<BoxxyRun<unknown>, 'argv'>,
-): Promise<string> {
-  const executed = await execBoxxy(ctx, run);
-
-  const argv = executed.argv;
-  const result = executed.result;
-
-  if (result.exitCode !== 1) {
-    throw new WringerError('check-failed', {
-      message: `boxxy ${argv.join(' ')} should exit 1 with a refusal, and exited ${result.exitCode}: ${result.stdout.trim()}${result.stderr.trim()}`,
-    });
-  }
-
-  return result.stderr.trim();
-}
-
 const cliPath = join(import.meta.dir, '..', '..', 'main.ts');
 
 async function execBoxxy(ctx: VerifyContext, run: Pick<BoxxyRun<unknown>, 'argv' | 'stdin'>) {

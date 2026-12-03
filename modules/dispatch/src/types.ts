@@ -1,10 +1,7 @@
-// Every time limit of dispatch that the rules file does not hold.
+// Every time limit of dispatch that the rules file does not hold; the rules' `recovery` block holds the resume and backoff limits.
 export interface DispatchTimeouts {
   // `starting` or `reconciling` with no session
   readonly spawnLostMinutes: number;
-
-  // `waking` with no running session
-  readonly resumeLostMinutes: number;
 
   // `closing` with a session that does not stop
   readonly closingGiveUpMinutes: number;
@@ -15,9 +12,6 @@ export interface DispatchTimeouts {
   // a session that runs on a `sleeping` attempt wakes over the cap this long after its request
   readonly seatlessSeconds: number;
 
-  // a pool gives no pick this long after the worker refused a session for capacity
-  readonly capacityBackoffSeconds: number;
-
   // agent mode: a session with no activity this long is stopped
   readonly keptSessionHours: number;
 
@@ -27,6 +21,10 @@ export interface DispatchTimeouts {
 
   // how long the runner keeps stopping a stray session
   readonly strayHours: number;
+
+  // the most time cleanup waits on one session's transcript copy, the read and the write together,
+  // before it records the transcript missing and forgets the session
+  readonly transcriptCopySeconds: number;
 
   // the least time between two reads of one job, so a waiting merge makes few forge calls
   readonly jobReadSeconds: number;

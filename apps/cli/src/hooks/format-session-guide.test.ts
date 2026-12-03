@@ -12,7 +12,7 @@ test('it names the phase and each outcome of the close-out', () => {
   expect(guide).toContain('with one of these outcomes: accepted, duplicate, declined.');
 });
 
-test('it names the five session commands', () => {
+test('it names the six session commands', () => {
   const guide = formatSessionGuide({ phase: 'build', outcomes: ['built'] });
 
   const commands = new Set(guide.match(/boxxy attempt [a-z-]+/gu));
@@ -21,6 +21,7 @@ test('it names the five session commands', () => {
     'boxxy attempt current',
     'boxxy attempt list-items',
     'boxxy attempt show-item',
+    'boxxy attempt note',
     'boxxy attempt evidence',
     'boxxy attempt close-out',
   ]);
@@ -60,19 +61,25 @@ test('it says that the input is the input field of attempt current', () => {
   );
 });
 
-test('it names the evidence kinds that the evidence command takes', () => {
+test('it names only the evidence kinds that a session runs itself', () => {
+  const guide = formatSessionGuide({ phase: 'build', outcomes: ['built'] });
+
+  expect(guide).toContain('`boxxy attempt evidence --kind <test|live-check> --ref');
+});
+
+test('it says to close out without waiting for CI, and how to cite a verify verdict', () => {
   const guide = formatSessionGuide({ phase: 'build', outcomes: ['built'] });
 
   expect(guide).toContain(
-    '`boxxy attempt evidence --kind <test|ci-run|live-check|check|verdict> --ref',
+    'Close out without waiting for CI. For a `bun verify` feature, use `live-check`, with the feature name in `--ref` and the verdict that `bun verify done` gave on your machine in `--observed`.',
   );
 });
 
-test('it says how to record a check and a verdict, and that a push makes them stale', () => {
+test('it says how to cite a CI check that boxxy records while it runs', () => {
   const guide = formatSessionGuide({ phase: 'build', outcomes: ['built'] });
 
   expect(guide).toContain(
-    'For a CI check, use `check`, with the check name in `--ref`, such as `pr / checks`. For a `bun verify` feature, use `verdict`, with the feature name in `--ref`. Send no `--observed` with either: boxxy reads the result from GitHub at the head of the pull request, records it only when it passed, and says why when it did not. After you push, the head changes, so record each one again and cite the new ID.',
+    'To cite a CI check that proves a line, such as one only CI can run, record it with `--kind check --ref <check name>` once the pull request is open. boxxy records it while it runs, and the merge waits for it to pass.',
   );
 });
 
@@ -80,7 +87,7 @@ test('it says what --ref takes, and that the close-out cites the evidence ID', (
   const guide = formatSessionGuide({ phase: 'build', outcomes: ['built'] });
 
   expect(guide).toContain(
-    '`--ref` takes a test file and name, a CI run URL, or the URL or command of a live check. `boxxy attempt close-out` takes no `--ref`: its body cites the ID that `boxxy attempt evidence` printed.',
+    '`--ref` takes a test file and name, or the URL or command of a live check. `boxxy attempt close-out` takes no `--ref`: its body cites the ID that `boxxy attempt evidence` printed.',
   );
 });
 
@@ -88,7 +95,18 @@ test('it names the evidence kind of a screenshot, a measurement and a diff', () 
   const guide = formatSessionGuide({ phase: 'build', outcomes: ['built'] });
 
   expect(guide).toContain(
-    'For a screenshot, use `live-check`, with the page or command in `--ref` and what it shows in `--observed`. For a measurement, use `live-check`, with the command in `--ref` and the number and its unit in `--observed`, or `test` when a test asserts it. A diff is no evidence kind: cite the test or check that shows what it changes.',
+    'For a screenshot, use `live-check`, with the page or command in `--ref` and what it shows in `--observed`. For a measurement, use `live-check`, with the command in `--ref` and the number and its unit in `--observed`, or `test` when a test asserts it. A diff is no evidence kind: cite the test or live check that shows what it changes.',
+  );
+});
+
+test('it says to store a progress note before a long step, and to run a long command in the background', () => {
+  const guide = formatSessionGuide({ phase: 'build', outcomes: ['built'] });
+
+  expect(guide).toContain(
+    [
+      'Before any long step, store a progress note with `boxxy attempt note --text <what you did and what is next>`. When this attempt fails, the next attempt reads your notes.',
+      'Run any command that may take more than a couple of minutes, such as a full test run, a typecheck or a commit hook, in the background: boxxy fails a session that sends no hook event for its silence limit.',
+    ].join('\n'),
   );
 });
 

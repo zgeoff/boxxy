@@ -15,7 +15,6 @@ import type {
   AttemptId,
   ClaimStore,
   Forge,
-  GitSource,
   Instant,
   ItemId,
   Notifier,
@@ -39,6 +38,7 @@ import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { buildTokenDigest } from './auth/pick-request-scope.ts';
 import { buildVerifier } from './config/build-verifier.ts';
+import { collectCredentialSources } from './config/collect-credential-sources.ts';
 import { pickServerSecrets } from './config/pick-server-secrets.ts';
 import { readCallerProof } from './config/read-caller-proof.ts';
 import { readServerConfig } from './config/read-server-config.ts';
@@ -60,6 +60,7 @@ import { makePublicMcpServe, maxRequestBytes, serveApi } from './serve-api.ts';
 import { servePublicDoor } from './serve-public-door.ts';
 import { runTick } from './tick/run-tick.ts';
 import { startTickLoop } from './tick/start-tick-loop.ts';
+import { createTranscriptArchive } from './transcripts/create-transcript-archive.ts';
 import type { NoticeStatus, ServerDeps, ServerLog } from './types.ts';
 
 export interface StartServerInput {
@@ -150,6 +151,8 @@ export async function startServer(input: StartServerInput): Promise<StartAnswer>
 
   const store = await createSQLiteClaimStore(config.store.file);
 
+  const archive = createTranscriptArchive(join(dirname(config.store.file), 'transcripts'));
+
   const workers: WorkerRegistry = new Map([
     [
       atcWorkerName,
@@ -214,6 +217,7 @@ export async function startServer(input: StartServerInput): Promise<StartAnswer>
 
   const deps: ServerDeps = {
     store,
+    archive,
     runner,
     rulesState: holder.state,
     loadProposedRules: holder.loadProposed,
@@ -258,6 +262,7 @@ export async function startServer(input: StartServerInput): Promise<StartAnswer>
 
       await runTick({
         store,
+        archive,
         runner,
         workers,
         rules: holder.state().rules,
@@ -359,13 +364,6 @@ function buildForge(baseUrl: string, app: GithubAppKeys | null): Forge {
   const auth = createGithubAppAuth({ keys: app, baseUrl, fetch, nowMs: () => Date.now() });
 
   return createGithubForge({ fetch, baseUrl, readToken: auth.readToken });
-}
-
-function collectCredentialSources(repos: ServerConfig['spawn']['repos']): GitSource[] {
-  return Object.values(repos).filter(
-    (checkout): checkout is GitSource =>
-      typeof checkout !== 'string' && checkout.credentialRef !== undefined,
-  );
 }
 
 // The merge reads the pull request, its checks and the verify gate through the forge, so a server

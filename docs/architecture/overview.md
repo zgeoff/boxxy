@@ -80,8 +80,9 @@ under `modules/`, and those do no I/O of their own ([layout](./repo/layout.md)).
 
 The boxxy store is one SQLite file, and only the server opens it. It holds the work and its live
 state: items and their levers, attempts and their leases, the seats of each limit, pull request
-links, the notices still to send, and the fact outbox. Claims live here because a claim needs a
-compare-and-set write, which pepys lacks
+links, the notices still to send, and the fact outbox. Each finished session's transcript sits
+beside the store file as a gzipped file, and the store keeps a row per attempt that points at it.
+Claims live here because a claim needs a compare-and-set write, which pepys lacks
 ([decision 0001](../decisions/0001-claims-live-in-the-boxxy-store.md)).
 
 Every change writes its facts to the outbox in the same transaction, so every state in the store has

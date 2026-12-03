@@ -3,6 +3,7 @@ import { contentHash } from '@boxxy/content-hash';
 import type { AttemptRow, AttemptState } from '@boxxy/model';
 import { brandSchemas } from '@boxxy/model';
 import { buildMockV1AttemptRow } from '@boxxy/model/test-utils/build-mock-v1-attempt-row';
+import invariant from 'tiny-invariant';
 import { buildMockNewId } from '../test-utils/build-mock-new-id.ts';
 import { buildAttemptChange } from './build-attempt-change.ts';
 import type { MoveEvent } from './types.ts';
@@ -328,7 +329,17 @@ test.each<MoveCase>([
       overCap: false,
     },
     [
-      { op: 'update', table: 'attempts', set: { state: 'waking', holdGen: 3, wokenAt: 5000 } },
+      {
+        op: 'update',
+        table: 'attempts',
+        set: {
+          state: 'waking',
+          holdGen: 3,
+          wokenAt: 5000,
+          resumeTriedAt: null,
+          resumeTries: 0,
+        },
+      },
       {
         op: 'take-seats',
         take: expect.objectContaining({ limits: ['workers'], holdGen: 3, overCap: false }),
@@ -346,10 +357,53 @@ test.each<MoveCase>([
       {
         op: 'update',
         table: 'attempts',
-        set: { state: 'running', wakeRequestedAt: null, atcSession: 'atc-1', caller: null },
+        set: {
+          state: 'running',
+          wakeRequestedAt: null,
+          atcSession: 'atc-1',
+          caller: null,
+          droppedAt: null,
+          resumeTriedAt: null,
+          resumeTries: 0,
+        },
       },
     ],
     ['boxxy.attempt.resumed'],
+  ],
+  [
+    'dropped from running with no mark',
+    'running',
+    { suspendRequestedAt: null, drops: 1, resumeTriedAt: brandSchemas.instant.parse(1000) },
+    { kind: 'dropped' },
+    [
+      {
+        op: 'update',
+        table: 'attempts',
+        set: {
+          state: 'waking',
+          wakeRequestedAt: 5000,
+          droppedAt: 5000,
+          drops: 2,
+          resumeTriedAt: null,
+          resumeTries: 0,
+        },
+      },
+    ],
+    [],
+  ],
+  [
+    'resume-tried from waking',
+    'waking',
+    { resumeTries: 1, resumeTriedAt: brandSchemas.instant.parse(1000) },
+    { kind: 'resume-tried' },
+    [
+      {
+        op: 'update',
+        table: 'attempts',
+        set: { state: 'waking', resumeTriedAt: 5000, resumeTries: 2 },
+      },
+    ],
+    [],
   ],
   [
     'wake-refused from waking',
@@ -404,6 +458,46 @@ test.each<MoveCase>([
         ],
         ['boxxy.attempt.settled'],
       ]),
+  ),
+  [
+    'settled failed for no capacity from starting',
+    'starting',
+    { leaseGen: 4 },
+    {
+      kind: 'settled',
+      state: 'failed',
+      failure: 'no-capacity',
+      outcome: brandSchemas.outcomeName.parse('built'),
+      returnedOutcome: null,
+      refusal: null,
+      sessionStopped: true,
+      criteria: [],
+      matched: [],
+      frictionDropped: 0,
+      skippedEffects: [],
+    },
+    [
+      { op: 'update', table: 'attempts', set: expect.objectContaining({ failure: 'no-capacity' }) },
+      { op: 'release-seats' },
+      {
+        op: 'update',
+        table: 'leases',
+        key: expect.objectContaining({ gen: 4 }),
+        set: { releasedAt: 5000 },
+      },
+      { op: 'remove-attempt' },
+    ],
+    ['boxxy.attempt.settled'],
+  ],
+  ...(['starting', 'reconciling', 'running', 'sleeping', 'waking', 'closing'] as const).map(
+    (from): MoveCase => [
+      `exit-seen from ${from} that replaces an earlier exit detail`,
+      from,
+      { exitDetail: 'killed' },
+      { kind: 'exit-seen', exitDetail: 'imp is stopped' },
+      [{ op: 'update', table: 'attempts', set: { state: from, exitDetail: 'imp is stopped' } }],
+      [],
+    ],
   ),
   ...(['succeeded', 'failed'] as const).map((from): MoveCase => [
     `stray-stopped from ${from} with a stray session`,
@@ -469,6 +563,14 @@ test.each<[title: string, from: AttemptState, overrides: Partial<AttemptRow>, ev
     { kind: 'timed-out', afterMinutes: 90 },
   ],
   ['stalled in attended mode', 'running', { mode: 'attended' }, { kind: 'stalled' }],
+  [
+    'dropped from running with the suspend mark',
+    'running',
+    { suspendRequestedAt: brandSchemas.instant.parse(4000) },
+    { kind: 'dropped' },
+  ],
+  ['dropped from sleeping', 'sleeping', {}, { kind: 'dropped' }],
+  ['resume-tried from running', 'running', {}, { kind: 'resume-tried' }],
   [
     'started on a closing attempt that has a session',
     'closing',
@@ -691,9 +793,14 @@ test('#buildAttemptChange claims a new attempt with its lease, seats and decisio
     sleptAt: null,
     wakeRequestedAt: null,
     wokenAt: null,
+    droppedAt: null,
+    drops: 0,
+    resumeTriedAt: null,
+    resumeTries: 0,
     outcome: null,
     returnedOutcome: null,
     refusal: null,
+    exitDetail: null,
     strayedAt: null,
     sessionStoppedAt: null,
     sessionForgottenAt: null,
@@ -822,6 +929,9 @@ test('#buildAttemptChange settles a stray attempt under its live lease and marks
             sessionStoppedAt: null,
             sessionForgottenAt: null,
             readAt: null,
+            droppedAt: null,
+            resumeTriedAt: null,
+            resumeTries: 0,
             actedAt: null,
           },
           set: {
@@ -858,6 +968,7 @@ test('#buildAttemptChange settles a stray attempt under its live lease and marks
             outcome: 'built',
             returnedOutcome: null,
             refusal: null,
+            exitDetail: null,
             closing: 'closed-out',
             asleep: false,
             sessionStopped: false,
@@ -1042,4 +1153,40 @@ test.each<
       change: expect.objectContaining({ writes: expect.arrayContaining([secondWrite]) }),
     },
   ]);
+});
+
+test('it keeps the exit detail of an attempt that settles, and puts it on the settled fact', () => {
+  const ctx = setupTest();
+  const attempt = buildMockV1AttemptRow({ state: 'running', exitDetail: 'killed' });
+
+  const built = buildAttemptChange({
+    ...ctx,
+    attempt,
+    event: {
+      kind: 'settled',
+      state: 'failed',
+      failure: 'session-lost',
+      outcome: 'lost',
+      returnedOutcome: null,
+      refusal: null,
+      sessionStopped: true,
+      criteria: [],
+      matched: [],
+      frictionDropped: 0,
+      skippedEffects: [],
+    },
+  });
+
+  invariant(built.kind === 'change', 'the settle is allowed');
+
+  const update = built.change.writes.find(
+    (write) => write.op === 'update' && write.table === 'attempts',
+  );
+
+  expect([
+    update !== undefined && 'set' in update && 'exitDetail' in update.set,
+    built.change.facts.map((fact) =>
+      'exitDetail' in fact.payload ? fact.payload.exitDetail : undefined,
+    ),
+  ]).toStrictEqual([false, ['killed']]);
 });

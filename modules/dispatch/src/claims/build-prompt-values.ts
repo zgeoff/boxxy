@@ -1,19 +1,24 @@
-import { getLaunchSections } from '@boxxy/model';
+import { getDesignMode, getLaunchSections, untriagedKind } from '@boxxy/model';
 import type { Design, ItemView, JsonValue, NoteRow, SentBack } from '@boxxy/model';
 import type { PromptValues } from '@boxxy/prompt-template';
 import { match } from 'ts-pattern';
 import { formatUTCDate } from './format-utc-date.ts';
+import { renderPrevious } from './render-previous.ts';
+import type { Previous } from './types.ts';
 
 interface PromptValueParts {
   readonly item: ItemView;
   readonly notes: readonly NoteRow[];
+
+  // the failed attempt that the claim continues from; none when left out
+  readonly previous?: Previous | null;
   readonly input: JsonValue;
   readonly attempt: string;
 }
 
 // The value of each placeholder of a launch prompt. A section holds its content only, so the
-// template writes the heading, and a section with no content is the empty string. The ticket is
-// the one-placeholder form, so it writes each section's heading itself.
+// template writes the heading, and a section with no content is the empty string. The ticket, the
+// one-placeholder form, writes each heading itself, and leaves out the previous attempt.
 export function buildPromptValues(parts: PromptValueParts): PromptValues {
   const item = parts.item;
   const sections = getLaunchSections(parts.input);
@@ -44,12 +49,15 @@ export function buildPromptValues(parts: PromptValueParts): PromptValues {
     body: item.body,
     repo: item.repo,
     item_ref: item.ref,
+    kind: item.kind === untriagedKind ? '' : item.kind,
+    design_mode: getDesignMode(item.fields),
     attempt_id: parts.attempt,
     acceptance,
     design,
     conclusion,
     findings,
     stopped,
+    previous: renderPrevious(parts.previous ?? null),
     notes,
     security: item.fields.security === true ? 'true' : '',
     ticket,

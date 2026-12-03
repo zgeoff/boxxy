@@ -12,10 +12,13 @@ import type { Kysely, Selectable } from 'kysely';
 import { parseJSONText } from '../codecs/parse-json-text.ts';
 import { parseStoreRow } from '../codecs/parse-store-row.ts';
 import type { StoreDatabase } from '../types.ts';
+import { buildTranscriptReads } from './build-transcript-reads.ts';
 import { isLatestOfSession } from './is-latest-of-session.ts';
+import { readAttemptNotes } from './read-attempt-notes.ts';
 import { readCapacityRefusals } from './read-capacity-refusals.ts';
 import { readItemBehind } from './read-item-behind.ts';
 import { readItemIdByRef, readItemRef } from './read-item-id-by-ref.ts';
+import { readItemTranscripts } from './read-item-transcripts.ts';
 import { readItemViews } from './read-item-views.ts';
 import { readLimitFills } from './read-limit-fills.ts';
 import { readShipped } from './read-shipped.ts';
@@ -23,6 +26,7 @@ import { readWakes } from './read-wakes.ts';
 
 export function buildSQLiteReader(db: Kysely<StoreDatabase>): StoreReader {
   return {
+    ...buildTranscriptReads(db),
     readSnapshot: async (now, rules) => {
       const views = await readItemViews(
         db,
@@ -138,6 +142,7 @@ export function buildSQLiteReader(db: Kysely<StoreDatabase>): StoreReader {
         shipped,
         notes: notes.map((row) => parseStoreRow('notes', row)),
         revisions: edits.map((row) => buildItemRevision(parseOutboxRow(row))),
+        transcripts: await readItemTranscripts(db, id),
       };
     },
     listItems: async (filter, now, rules) => {
@@ -216,6 +221,7 @@ export function buildSQLiteReader(db: Kysely<StoreDatabase>): StoreReader {
 
       return rows.map((row) => parseStoreRow('evidence', row));
     },
+    listAttemptNotes: (attempt) => readAttemptNotes(db, attempt),
     listItemAttempts: async (item) => {
       const rows = await db
         .selectFrom('attempts')

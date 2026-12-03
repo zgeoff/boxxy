@@ -4,8 +4,12 @@ import { lockWaitLimitMs } from '../constants.ts';
 import type { StoreDatabase } from '../types.ts';
 import { withTransaction } from '../with-transaction.ts';
 import { takeWriteLock } from '../writes/take-write-lock.ts';
+import { attemptNotesMigration } from './attempt-notes-migration.ts';
+import { attemptTranscriptsMigration } from './attempt-transcripts-migration.ts';
+import { capacityRefusalsMigration } from './capacity-refusals-migration.ts';
 import { createTablesMigration } from './create-tables-migration.ts';
 import { evidenceHeadMigration } from './evidence-head-migration.ts';
+import { exitDetailMigration } from './exit-detail-migration.ts';
 import { itemBodyMigration } from './item-body-migration.ts';
 import { itemRefMigration } from './item-ref-migration.ts';
 import { jobAttemptsMigration } from './job-attempts-migration.ts';
@@ -14,6 +18,7 @@ import { noticeKeysMigration } from './notice-keys-migration.ts';
 import { noticeSessionMigration } from './notice-session-migration.ts';
 import { refusalMigration } from './refusal-migration.ts';
 import { renameRelationsMigration } from './rename-relations-migration.ts';
+import { resumeBackoffMigration } from './resume-backoff-migration.ts';
 import { runnerPauseMigration } from './runner-pause-migration.ts';
 import { shipWatchMigration } from './ship-watch-migration.ts';
 import { skippedAttemptsMigration } from './skipped-attempts-migration.ts';
@@ -49,6 +54,11 @@ const migrations = {
   '0013-lever-head': leverHeadMigration,
   '0014-item-ref': itemRefMigration,
   '0015-evidence-head': evidenceHeadMigration,
+  '0016-capacity-refusals': capacityRefusalsMigration,
+  '0017-resume-backoff': resumeBackoffMigration,
+  '0018-exit-detail': exitDetailMigration,
+  '0019-attempt-transcripts': attemptTranscriptsMigration,
+  '0020-attempt-notes': attemptNotesMigration,
 };
 
 async function runMigrator(db: Kysely<StoreDatabase>): Promise<void> {

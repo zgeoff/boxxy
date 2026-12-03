@@ -60,8 +60,9 @@ async function setupTest() {
   onTestFinished(() => listeners.stop());
 
   const ctx: VerifyContext = {
-    exec: (argv, options) => {
+    exec: async (argv, options) => {
       const words = argv.slice(1);
+      const printed: string[] = [];
 
       const env = Object.fromEntries(
         words
@@ -69,7 +70,7 @@ async function setupTest() {
           .map((word) => [word.slice(0, word.indexOf('=')), word.slice(word.indexOf('=') + 1)]),
       );
 
-      return runCLI(
+      const result = await runCLI(
         {
           env,
           readStdin: () => Promise.resolve(options?.stdin ?? ''),
@@ -77,9 +78,16 @@ async function setupTest() {
           runGit,
           sleep: () => Promise.resolve(),
           now: () => Date.now(),
+          writeStdout: (text) => {
+            printed.push(text);
+
+            return Promise.resolve();
+          },
         },
         words.slice(4),
       );
+
+      return { ...result, stdout: printed.join('') + result.stdout };
     },
     endpoints: { web: listeners.control, boxxy: listeners.boxxy, skills: harness.skillsURL },
     drivers: { http: { request: sendControlRequest } },
@@ -320,6 +328,6 @@ test('it lifts the hold of a blocked build and runs a passed review after the re
   }).toStrictEqual({
     heldReason: 'blocked',
     review: ['review', 'succeeded', 'passed'],
-    reasonAfter: 'no pull request linked',
+    reasonAfter: 'pull request open',
   });
 });

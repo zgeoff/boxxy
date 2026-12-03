@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { brandSchemas } from '@boxxy/model';
-import type { TriageCloseOut } from '@boxxy/model';
+import type { DesignMode, ItemFields, PipelineStep, TriageCloseOut } from '@boxxy/model';
+import { buildMockPipeline } from '@boxxy/model/test-utils/build-mock-pipeline';
 import { buildMockSettledAttemptRow } from '@boxxy/model/test-utils/build-mock-settled-attempt-row';
 import { buildMockV1AttemptRow } from '@boxxy/model/test-utils/build-mock-v1-attempt-row';
 import { buildMockV1ItemView } from '@boxxy/model/test-utils/build-mock-v1-item-view';
@@ -31,6 +32,7 @@ test('it accepts an accepted close-out that sets the kind, the design mode and t
       kinds: new Set([brandSchemas.itemKindName.parse('core.issue')]),
       relationTypes: new Set([brandSchemas.relationTypeName.parse('relates-to')]),
       criterionTags: new Set(),
+      acceptedSteps: new Map(),
     },
     input: null,
   });
@@ -59,6 +61,7 @@ test('it returns both problems of a close-out with an unknown kind and an unknow
       kinds: new Set([brandSchemas.itemKindName.parse('core.issue')]),
       relationTypes: new Set([brandSchemas.relationTypeName.parse('relates-to')]),
       criterionTags: new Set(),
+      acceptedSteps: new Map(),
     },
     input: null,
   });
@@ -86,12 +89,97 @@ test('it refuses to accept an item that has no acceptance list and gets none', (
       kinds: new Set(),
       relationTypes: new Set(),
       criterionTags: new Set(),
+      acceptedSteps: new Map(),
     },
     input: null,
   });
 
   expect(parsed).toStrictEqual({ kind: 'invalid', problems: [{ kind: 'no-acceptance' }] });
 });
+
+test.each<{
+  title: string;
+  phases: string[];
+  gates: Partial<PipelineStep>;
+  designMode?: DesignMode;
+  valid: boolean;
+}>([
+  { title: 'a design step', phases: ['design'], gates: {}, valid: true },
+  { title: 'a build step', phases: ['build'], gates: {}, valid: false },
+  { title: 'an end or a hold', phases: [], gates: {}, valid: false },
+  {
+    title: 'a design skipped for an agent design',
+    phases: ['design'],
+    gates: { skipWhen: [{ designMode: 'agent' }], skip: 'next' },
+    valid: false,
+  },
+  {
+    title: 'a design skipped for an agent design, with the item set to attended',
+    phases: ['design'],
+    gates: { skipWhen: [{ designMode: 'agent' }], skip: 'next' },
+    designMode: 'attended',
+    valid: true,
+  },
+  {
+    title: 'a design that runs on tagged lines only',
+    phases: ['design'],
+    gates: { criteria: { tagged: 'prod' }, skip: 'next' },
+    valid: false,
+  },
+  {
+    title: 'a design skipped when a check passed',
+    phases: ['design'],
+    gates: { skipWhen: [{ checkPassed: 'ci' }], skip: 'next' },
+    valid: false,
+  },
+  {
+    title: 'a design with a wait',
+    phases: ['design'],
+    gates: { waits: ['shipped'], skip: 'next' },
+    valid: false,
+  },
+])(
+  'it accepts an item with no acceptance list only when it goes next to a design that runs: $title',
+  (row) => {
+    const item = buildMockV1ItemView({ acceptance: [] });
+    const feature = brandSchemas.itemKindName.parse('feature');
+
+    const raw = {
+      result: { kind: 'accepted' },
+      set: {
+        kind: 'feature',
+        ...(row.designMode === undefined ? {} : { designMode: row.designMode }),
+      },
+      relations: [],
+      friction: [],
+    };
+
+    const parsed: unknown = triage.closeOut.parse(raw, {
+      item,
+      attempt: buildMockV1AttemptRow().id,
+      evidence: [],
+      head: null,
+      world: {
+        items: new Set([item.id]),
+        kinds: new Set([feature]),
+        relationTypes: new Set(),
+        criterionTags: new Set(['prod']),
+        acceptedSteps: new Map(
+          buildMockPipeline({ phases: row.phases, steps: { design: row.gates } }).steps.map(
+            (step) => [feature, step],
+          ),
+        ),
+      },
+      input: null,
+    });
+
+    const expected = row.valid
+      ? { kind: 'valid', closeOut: { ...raw, frictionDropped: 0 } }
+      : { kind: 'invalid', problems: [{ kind: 'no-acceptance' }] };
+
+    expect(parsed).toStrictEqual(expected);
+  },
+);
 
 test('it refuses to accept an item with an empty acceptance list in place of its own', () => {
   const item = buildMockV1ItemView();
@@ -113,6 +201,7 @@ test('it refuses to accept an item with an empty acceptance list in place of its
       kinds: new Set(),
       relationTypes: new Set(),
       criterionTags: new Set(),
+      acceptedSteps: new Map(),
     },
     input: null,
   });
@@ -140,6 +229,7 @@ test('it refuses a duplicate of an item the store does not have, and of the item
       kinds: new Set(),
       relationTypes: new Set([brandSchemas.relationTypeName.parse('relates-to')]),
       criterionTags: new Set(),
+      acceptedSteps: new Map(),
     },
     input: null,
   });
@@ -176,6 +266,7 @@ test('it rejects a relation from an unknown item, and one from the item itself',
       kinds: new Set(),
       relationTypes: new Set([brandSchemas.relationTypeName.parse('blocks')]),
       criterionTags: new Set(),
+      acceptedSteps: new Map(),
     },
     input: null,
   });
@@ -213,6 +304,7 @@ test('it accepts a relation from another item and one to it, and refuses only a 
       kinds: new Set(),
       relationTypes: new Set([brandSchemas.relationTypeName.parse('blocks')]),
       criterionTags: new Set(),
+      acceptedSteps: new Map(),
     },
     input: null,
   });
@@ -244,6 +336,7 @@ test('it rejects a split whose part is of a kind the rules lack', () => {
       kinds: new Set([brandSchemas.itemKindName.parse('core.issue')]),
       relationTypes: new Set(),
       criterionTags: new Set(),
+      acceptedSteps: new Map(),
     },
     input: null,
   });
@@ -280,6 +373,7 @@ test('it refuses each repeat of a relation, the duplicate-of relation of a dupli
         ['relates-to', 'duplicate-of'].map((type) => brandSchemas.relationTypeName.parse(type)),
       ),
       criterionTags: new Set(),
+      acceptedSteps: new Map(),
     },
     input: null,
   });
@@ -532,6 +626,7 @@ test('it refuses an acceptance line with a tag the rules file does not list, onc
       kinds: new Set(),
       relationTypes: new Set(),
       criterionTags: new Set(['prod']),
+      acceptedSteps: new Map(),
     },
     input: null,
   });
@@ -572,3 +667,54 @@ test('it settles an accepted close-out with the tags of each acceptance line', (
     frictionDropped: 0,
   });
 });
+
+test.each<[string, ItemFields, DesignMode | undefined, boolean]>([
+  ['attended to agent', { designMode: 'attended' }, 'agent', true],
+  ['attended to attended', { designMode: 'attended' }, 'attended', false],
+  ['attended, left out', { designMode: 'attended' }, undefined, false],
+  ['agent to attended', { designMode: 'agent' }, 'attended', false],
+  ['unset to attended', {}, 'attended', false],
+  ['unset to agent', {}, 'agent', false],
+])(
+  'it refuses a move of the design mode only from attended to agent: %s',
+  (_title, fields, designMode, refused) => {
+    const item = buildMockV1ItemView({ fields });
+
+    const raw = {
+      result: { kind: 'accepted' },
+      ...(designMode === undefined ? {} : { set: { designMode } }),
+      relations: [],
+      friction: [],
+    };
+
+    const parsed: unknown = triage.closeOut.parse(raw, {
+      item,
+      attempt: buildMockV1AttemptRow().id,
+      evidence: [],
+      head: null,
+      world: {
+        items: new Set([item.id]),
+        kinds: new Set(),
+        relationTypes: new Set(),
+        criterionTags: new Set(),
+        acceptedSteps: new Map(),
+      },
+      input: null,
+    });
+
+    const expected = refused
+      ? {
+          kind: 'invalid',
+          problems: [
+            {
+              kind: 'phase-rule',
+              message:
+                'the owner set this item to an attended design, and triage may not change it to `agent`: leave `designMode` out of `set`, and when you think the item needs no design with the owner, say why in Context',
+            },
+          ],
+        }
+      : { kind: 'valid', closeOut: { ...raw, frictionDropped: 0 } };
+
+    expect(parsed).toStrictEqual(expected);
+  },
+);

@@ -21,6 +21,7 @@ export async function createVerifyHarness(runDirectory: string): Promise<VerifyH
     store,
     pepys: pepys.reader,
     makeNotifier: (claimStore) => createRecordingNotifier(claimStore, notices),
+    transcriptsFolder: join(runDirectory, 'transcripts'),
   });
 
   const skills = await createSkillsRepo({

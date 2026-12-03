@@ -1,5 +1,123 @@
 # Changelog
 
+## [0.3.13](https://github.com/zgeoff/boxxy/compare/@boxxy/closeout@0.3.12...@boxxy/closeout@0.3.13) (2026-12-02)
+
+### Bug Fixes
+
+- **closeout:** let triage leave the acceptance list to design
+  ([#391](https://github.com/zgeoff/boxxy/issues/391))
+  ([9c5989e](https://github.com/zgeoff/boxxy/commit/9c5989e278fb37bc4581bb05d05aa41ecc4d3011))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/model bumped to 0.3.13
+    - @boxxy/train bumped to 0.3.13
+  - devDependencies
+    - @boxxy/planning bumped to 0.3.13
+    - @boxxy/rules bumped to 0.3.13
+
+## [0.3.12](https://github.com/zgeoff/boxxy/compare/@boxxy/closeout@0.3.11...@boxxy/closeout@0.3.12) (2026-12-02)
+
+### Features
+
+- **dispatch:** gate a design step on the item's design mode
+  ([#389](https://github.com/zgeoff/boxxy/issues/389))
+  ([e42afab](https://github.com/zgeoff/boxxy/commit/e42afab9d78531ce8c0d56bc5a4ba265bb70cca9))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/model bumped to 0.3.12
+    - @boxxy/train bumped to 0.3.12
+  - devDependencies
+    - @boxxy/planning bumped to 0.3.12
+    - @boxxy/rules bumped to 0.3.12
+
+## [0.3.11](https://github.com/zgeoff/boxxy/compare/@boxxy/closeout@0.3.10...@boxxy/closeout@0.3.11) (2026-12-01)
+
+### Miscellaneous Chores
+
+- **@boxxy/closeout:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/model bumped to 0.3.11
+    - @boxxy/train bumped to 0.3.11
+  - devDependencies
+    - @boxxy/planning bumped to 0.3.11
+    - @boxxy/rules bumped to 0.3.11
+
+## [0.3.10](https://github.com/zgeoff/boxxy/compare/@boxxy/closeout@0.3.9...@boxxy/closeout@0.3.10) (2026-11-29)
+
+### Miscellaneous Chores
+
+- **@boxxy/closeout:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/model bumped to 0.3.10
+    - @boxxy/train bumped to 0.3.10
+  - devDependencies
+    - @boxxy/planning bumped to 0.3.10
+    - @boxxy/rules bumped to 0.3.10
+
+## [0.3.9](https://github.com/zgeoff/boxxy/compare/@boxxy/closeout@0.3.8...@boxxy/closeout@0.3.9) (2026-11-29)
+
+### Miscellaneous Chores
+
+- **@boxxy/closeout:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/model bumped to 0.3.9
+    - @boxxy/train bumped to 0.3.9
+  - devDependencies
+    - @boxxy/planning bumped to 0.3.9
+    - @boxxy/rules bumped to 0.3.9
+
+## [0.3.8](https://github.com/zgeoff/boxxy/compare/@boxxy/closeout@0.3.7...@boxxy/closeout@0.3.8) (2026-11-28)
+
+### Features
+
+- **dispatch:** delete the attempt of a spawn refused for capacity
+  ([#317](https://github.com/zgeoff/boxxy/issues/317))
+  ([0363488](https://github.com/zgeoff/boxxy/commit/036348894af5a545706aa711044a642a74936526))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/model bumped to 0.3.8
+    - @boxxy/train bumped to 0.3.8
+  - devDependencies
+    - @boxxy/planning bumped to 0.3.8
+    - @boxxy/rules bumped to 0.3.8
+
+## [0.3.7](https://github.com/zgeoff/boxxy/compare/@boxxy/closeout@0.3.6...@boxxy/closeout@0.3.7) (2026-11-28)
+
+### Miscellaneous Chores
+
+- **@boxxy/closeout:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/model bumped to 0.3.7
+    - @boxxy/train bumped to 0.3.7
+  - devDependencies
+    - @boxxy/planning bumped to 0.3.7
+    - @boxxy/rules bumped to 0.3.7
+
 ## [0.3.6](https://github.com/zgeoff/boxxy/compare/@boxxy/closeout@0.3.5...@boxxy/closeout@0.3.6) (2026-11-22)
 
 ### Features

@@ -5,16 +5,25 @@ import type {
   SessionReading,
   SpawnRequest,
   StartOutcome,
+  TranscriptRow,
   WorkerKind,
 } from '@boxxy/model';
-import { brandSchemas } from '@boxxy/model';
+import { brandSchemas, sessionRecordSchema } from '@boxxy/model';
 import { buildRefusal } from './build-refusal.ts';
 import { findCallerIdentity } from './find-caller-identity.ts';
-import { isCapacityRefusal } from './is-capacity-refusal.ts';
 import { isFolderTrusted } from './is-folder-trusted.ts';
 import { AtcCallError } from './mcp/atc-call-error.ts';
+import { transcriptPageMaxRows } from './mcp/atc-tool-results.ts';
+import { pickRefusalCause } from './pick-refusal-cause.ts';
 import { toSessionReading } from './to-session-reading.ts';
-import type { AgentScope, AtcClient, AtcSession, AtcSpawnPlace } from './types.ts';
+import type {
+  AgentScope,
+  AtcClient,
+  AtcSession,
+  AtcSessionRead,
+  AtcSpawnPlace,
+  AtcTranscriptPage,
+} from './types.ts';
 
 interface AtcWorkerInput {
   readonly client: AtcClient;
@@ -83,7 +92,7 @@ export function createAtcWorker(input: AtcWorkerInput): WorkerKind {
   return {
     start: async (request) => {
       if (!isAgentScoped(input.agents, request)) {
-        return { kind: 'refused', cause: 'other', reason: 'agent not scoped' };
+        return buildOwnRefusal('agent_not_scoped', 'agent not scoped');
       }
 
       // with a git source, atc verifies the clone and trusts that clone alone
@@ -91,11 +100,14 @@ export function createAtcWorker(input: AtcWorkerInput): WorkerKind {
         'cwd' in request &&
         !isFolderTrusted(input.trustedFolders[request.target] ?? [], request.cwd)
       ) {
-        return { kind: 'refused', cause: 'other', reason: 'worker folder not trusted' };
+        return buildOwnRefusal('folder_not_trusted', 'worker folder not trusted');
       }
 
       if ('source' in request && !isCredentialConfigured(input.credentialSources, request.source)) {
-        return { kind: 'refused', cause: 'other', reason: 'git source credential not configured' };
+        return buildOwnRefusal(
+          'git_credential_not_configured',
+          'git source credential not configured',
+        );
       }
 
       try {
@@ -158,7 +170,7 @@ export function createAtcWorker(input: AtcWorkerInput): WorkerKind {
         const session = await readSessionID(attempt);
 
         return session === null
-          ? { kind: 'refused', cause: 'other', reason: 'no such session' }
+          ? buildOwnRefusal('no_such_session', 'no such session')
           : await resumeSession(session);
       } catch (error) {
         return toStartFailure(error);
@@ -196,7 +208,7 @@ export function createAtcWorker(input: AtcWorkerInput): WorkerKind {
     },
     resumeKept: async (kept, request) => {
       if (!isAgentScoped(input.agents, request)) {
-        return { kind: 'refused', cause: 'other', reason: 'agent not scoped' };
+        return buildOwnRefusal('agent_not_scoped', 'agent not scoped');
       }
 
       const woken = await resumeSession(kept.atcSession);
@@ -224,6 +236,50 @@ export function createAtcWorker(input: AtcWorkerInput): WorkerKind {
 
         return toStartFailure(error);
       }
+    },
+    readTranscript: async (session) => {
+      let first: AtcTranscriptPage;
+
+      try {
+        first = await client.readTranscript({ session, limit: transcriptPageMaxRows });
+      } catch (error) {
+        if (isAtcRefusal(error, 'no_such_session')) {
+          return { kind: 'absent' };
+        }
+
+        // atc reads the transcripts of Claude and Claude-compatible agents only
+        if (isAtcRefusal(error, 'unsupported')) {
+          return { kind: 'unsupported', reason: toCallFailure(error).reason };
+        }
+
+        throw error;
+      }
+
+      return { kind: 'read', rows: readLaterPages(client, session, first) };
+    },
+    readSessionRecord: async (session) => {
+      let read: AtcSessionRead;
+
+      try {
+        read = await client.readSession(session);
+      } catch (error) {
+        if (isAtcRefusal(error, 'no_such_session')) {
+          return { kind: 'absent' };
+        }
+
+        throw error;
+      }
+
+      const parsed = sessionRecordSchema.nullable().safeParse(read.sessionRecord ?? null);
+
+      if (!parsed.success) {
+        throw new AtcCallError(
+          'malformed_answer',
+          'atc answered atc_session_get with a session record boxxy cannot read',
+        );
+      }
+
+      return { kind: 'read', record: parsed.data };
     },
   };
 }
@@ -263,7 +319,7 @@ function toStartFailure(error: unknown): StartOutcome {
 
   return {
     kind: 'refused',
-    cause: isCapacityRefusal(error) ? 'capacity' : 'other',
+    cause: pickRefusalCause(error),
     reason: formatRefusalReason(error),
     refusal: buildRefusal(error),
   };
@@ -312,6 +368,17 @@ function isAgentScoped(
   );
 }
 
+// A refusal that boxxy makes before it calls atc, or for a session atc does not list. `code` is
+// boxxy's own, or atc's code for the same answer.
+function buildOwnRefusal(code: string, reason: string): StartOutcome {
+  return {
+    kind: 'refused',
+    cause: 'other',
+    reason,
+    refusal: { code, problem: null, message: reason },
+  };
+}
+
 function isCredentialConfigured(configured: readonly GitSource[], source: GitSource): boolean {
   const credential = source.credentialRef;
 
@@ -343,4 +410,44 @@ function toSpawnPlace(request: SpawnRequest): AtcSpawnPlace {
     },
     trustClonedWorkspace: true,
   };
+}
+
+// A session's log at 200 rows a page; past this many pages atc is taken to page without end.
+const transcriptMaxPages = 50_000;
+
+// The rows of the first page, then of each later page as the caller asks for it, so no more than
+// one page is held at a time. A cursor that does not move on would page without end.
+async function* readLaterPages(
+  client: AtcClient,
+  session: AtcSessionId,
+  first: AtcTranscriptPage,
+): AsyncGenerator<TranscriptRow> {
+  let page = first;
+  let sent: string | null = null;
+
+  for (let count = 1; ; count += 1) {
+    yield* page.rows;
+
+    if (!page.more || page.rows.length === 0) {
+      return;
+    }
+
+    if (page.cursor === sent) {
+      throw new AtcCallError(
+        'malformed_answer',
+        'atc answered a transcript cursor that did not move',
+      );
+    }
+
+    if (count >= transcriptMaxPages) {
+      throw new AtcCallError(
+        'malformed_answer',
+        `atc answered more than ${transcriptMaxPages} transcript pages`,
+      );
+    }
+
+    sent = page.cursor;
+
+    page = await client.readTranscript({ session, limit: transcriptPageMaxRows, cursor: sent });
+  }
 }

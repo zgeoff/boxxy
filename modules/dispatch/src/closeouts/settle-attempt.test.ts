@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { AttemptRow, Edge, Effect, ForcedFailure, ItemId, LoadedRules } from '@boxxy/model';
 import { brandSchemas } from '@boxxy/model';
+import { buildMockFactId } from '@boxxy/model/test-utils/build-mock-fact-id';
 import { buildMockPhaseKind } from '@boxxy/model/test-utils/build-mock-phase-kind';
 import { createFakeNotifier } from '@boxxy/model/test-utils/create-fake-notifier';
 import invariant from 'tiny-invariant';
@@ -144,6 +145,82 @@ test('it applies the item changes of an accepted triage in the settle change', a
     ['The app reads dark at night.'],
     [[other, 'relates-to']],
     1,
+  ]);
+});
+
+test('it sends an item that triage accepts with no acceptance list on to a design that renders its prompt', async () => {
+  const ctx = await setupTest();
+  const item = await ctx.seedItem({ acceptance: [] });
+  const triage = await ctx.claim();
+
+  invariant(triage?.attempt.item === item, 'the claim picks the seeded triage item');
+
+  const triageAttempt = await ctx.readAttempt(triage.attempt.id);
+
+  await ctx.closeAndSettle(triageAttempt, {
+    result: { kind: 'accepted' },
+    relations: [],
+    friction: [],
+  });
+
+  const design = await ctx.claim();
+
+  invariant(design?.kind === 'start', 'the claim starts a session');
+
+  const received: unknown = [
+    design.attempt.item,
+    design.attempt.phase,
+    design.spawn.prompt.includes('## Acceptance'),
+  ];
+
+  expect(received).toStrictEqual([item, 'design', false]);
+});
+
+test('it keeps the attended design mode the owner set after a triage close-out asked for agent', async () => {
+  const ctx = await setupTest();
+  const attempt = await ctx.claimAt('triage');
+
+  await ctx.closeOut(attempt, {
+    result: { kind: 'accepted' },
+    set: { designMode: 'agent' },
+    relations: [],
+    friction: [],
+  });
+
+  await ctx.store.exclusive((tx) =>
+    tx.applyChange({
+      at: ctx.clock.now(),
+      writes: [
+        {
+          op: 'update',
+          table: 'items',
+          key: { id: attempt.item },
+          expect: {},
+          set: { fields: { designMode: 'attended' } },
+        },
+      ],
+      facts: [
+        {
+          id: buildMockFactId(),
+          type: 'boxxy.item.edited',
+          entity: `boxxy:item:${attempt.item}`,
+          actor: 'boxxy:owner:local',
+          payload: { fields: { designMode: 'attended' }, byAttempt: null },
+        },
+      ],
+    }),
+  );
+
+  await ctx.settle(attempt);
+
+  const detail = await ctx.readItem(attempt.item);
+  const [settled] = await ctx.listFacts('boxxy.attempt.settled');
+
+  const received: unknown = [detail.item.fields, settled?.payload];
+
+  expect(received).toMatchObject([
+    { designMode: 'attended' },
+    { skippedEffects: [{ effect: 'set-field', reason: 'the owner set an attended design' }] },
   ]);
 });
 
@@ -933,6 +1010,38 @@ test('it withholds the close of a declined triage, holds the item, and writes th
   expect(notices).toMatchObject([{ item: attempt.item, reason: 'declined', tries: 0 }]);
 });
 
+test('it holds the item for host failures used up at the fifth resume-lost build, and writes the notice', async () => {
+  const ctx = await setupTest();
+  let attempt = await ctx.claimAt('build');
+
+  for (let earlier = 1; earlier < 5; earlier += 1) {
+    await ctx.settle(attempt, 'resume-lost');
+
+    const claim = await ctx.claim();
+
+    invariant(claim !== null, 'the item stays at build after a host failure');
+
+    attempt = await ctx.readAttempt(claim.attempt.id);
+  }
+
+  await ctx.settle(attempt, 'resume-lost');
+
+  const detail = await ctx.readItem(attempt.item);
+  const notices = await ctx.listNotices();
+
+  const position: unknown = detail.item.position;
+
+  expect(position).toStrictEqual({
+    kind: 'hold',
+    reason: 'host failures used up',
+    // oxlint-disable-next-line unicorn/no-thenable -- `then` names the phase a hold resumes; the object is never awaited
+    then: 'build',
+    round: 2,
+  });
+
+  expect(notices).toMatchObject([{ item: attempt.item, reason: 'host failures used up' }]);
+});
+
 test('it holds a triage that needs the owner open at triage, and writes the notice', async () => {
   const ctx = await setupTest();
   const attempt = await ctx.claimAt('triage');
@@ -1357,3 +1466,24 @@ test('it files an open item with its acceptance lines and their tags', async () 
     },
   ]);
 });
+
+test('it refuses a second settle for capacity once the first removed the attempt', async () => {
+  const ctx = await setupTest();
+  const attempt = await ctx.claimAt('triage');
+
+  await ctx.settle(attempt, 'no-capacity');
+
+  const result = await ctx.settle(attempt, 'no-capacity');
+
+  expect(result).toStrictEqual({ kind: 'refused', reason: 'attempt-removed' });
+});
+
+test.each([['spawn-refused'], ['host-unavailable']] as const)(
+  '#settleAttempt throws for a %s with no refusal',
+  async (forced) => {
+    const ctx = await setupTest();
+    const attempt = await ctx.claimAt('build');
+
+    expect(ctx.settle(attempt, forced)).rejects.toThrow(/refusal/u);
+  },
+);

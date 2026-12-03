@@ -1,5 +1,6 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { createFakeInstantClock } from '@boxxy/dispatch/test-utils/create-fake-instant-clock';
+import { readTranscriptRows } from '@boxxy/dispatch/test-utils/read-transcript-rows';
 import { workerContract } from '@boxxy/dispatch/test-utils/worker-contract';
 import type { AttemptId } from '@boxxy/model';
 import { brandSchemas } from '@boxxy/model';
@@ -146,7 +147,16 @@ test.each([
     });
 
     expect([outcome, ctx.atc.calls]).toStrictEqual([
-      { kind: 'refused', cause: 'other', reason: 'git source credential not configured' },
+      {
+        kind: 'refused',
+        cause: 'other',
+        reason: 'git source credential not configured',
+        refusal: {
+          code: 'git_credential_not_configured',
+          problem: null,
+          message: 'git source credential not configured',
+        },
+      },
       [],
     ]);
   },
@@ -198,7 +208,12 @@ test.each([
   const outcome = await ctx.worker.start({ ...ctx.buildSpawnRequest(attempt, 'box'), ...change });
 
   expect([outcome, ctx.atc.calls]).toStrictEqual([
-    { kind: 'refused', cause: 'other', reason: 'agent not scoped' },
+    {
+      kind: 'refused',
+      cause: 'other',
+      reason: 'agent not scoped',
+      refusal: { code: 'agent_not_scoped', problem: null, message: 'agent not scoped' },
+    },
     [],
   ]);
 });
@@ -246,7 +261,12 @@ test('#resumeKept refuses a listed agent outside its scope and wakes nothing', a
   );
 
   expect([outcome, ctx.atc.calls]).toStrictEqual([
-    { kind: 'refused', cause: 'other', reason: 'agent not scoped' },
+    {
+      kind: 'refused',
+      cause: 'other',
+      reason: 'agent not scoped',
+      refusal: { code: 'agent_not_scoped', problem: null, message: 'agent not scoped' },
+    },
     [],
   ]);
 });
@@ -261,7 +281,16 @@ test('#start refuses a folder outside the target trusted folders and spawns noth
   });
 
   expect([outcome, ctx.atc.calls]).toStrictEqual([
-    { kind: 'refused', cause: 'other', reason: 'worker folder not trusted' },
+    {
+      kind: 'refused',
+      cause: 'other',
+      reason: 'worker folder not trusted',
+      refusal: {
+        code: 'folder_not_trusted',
+        problem: null,
+        message: 'worker folder not trusted',
+      },
+    },
     [],
   ]);
 });
@@ -290,25 +319,25 @@ test('#start answers capacity when the host has no RAM budget for another machin
   });
 });
 
-test('#start answers the cause other for a host atc cannot ready for another problem', async () => {
+test('#start answers host-unavailable for a host atc cannot reach', async () => {
   const ctx = setupTest();
   const attempt = buildMockV1AttemptRow().id;
 
   ctx.atc.failNext('atc_session_spawn', {
     kind: 'refusal',
     code: 'host_unavailable',
-    problem: 'impd_outdated',
+    problem: 'econnrefused',
   });
 
   const outcome = await ctx.worker.start(ctx.buildSpawnRequest(attempt, 'box'));
 
   expect(outcome).toStrictEqual({
     kind: 'refused',
-    cause: 'other',
-    reason: 'host_unavailable (impd_outdated): the fake atc refused the call',
+    cause: 'host-unavailable',
+    reason: 'host_unavailable (econnrefused): the fake atc refused the call',
     refusal: {
       code: 'host_unavailable',
-      problem: 'impd_outdated',
+      problem: 'econnrefused',
       message: 'the fake atc refused the call',
     },
   });
@@ -541,7 +570,20 @@ test('#resume answers started without an adopt when the session already runs', a
   ]);
 });
 
-test('#resume answers refused when atc cannot ready the host to wake', async () => {
+test('#resume refuses an attempt whose session atc does not list, with the no_such_session code', async () => {
+  const ctx = setupTest();
+
+  const outcome = await ctx.worker.resume(buildMockV1AttemptRow({ atcSession: null }));
+
+  expect(outcome).toStrictEqual({
+    kind: 'refused',
+    cause: 'other',
+    reason: 'no such session',
+    refusal: { code: 'no_such_session', problem: null, message: 'no such session' },
+  });
+});
+
+test('#resume answers host-unavailable when atc cannot ready the host to wake', async () => {
   const ctx = setupTest();
   const id = buildMockV1AttemptRow().id;
 
@@ -560,7 +602,7 @@ test('#resume answers refused when atc cannot ready the host to wake', async () 
 
   expect(outcome).toStrictEqual({
     kind: 'refused',
-    cause: 'other',
+    cause: 'host-unavailable',
     reason: 'host_unavailable: the fake atc refused the call',
     refusal: { code: 'host_unavailable', problem: null, message: 'the fake atc refused the call' },
   });
@@ -688,4 +730,201 @@ test('#resumeKept answers unknown when atc refuses the message and then the stop
     kind: 'unknown',
     reason: expect.stringContaining('host_leased'),
   });
+});
+
+test('#readTranscript reads every page of the transcript in order until a page with no rows', async () => {
+  const ctx = setupTest();
+  const attempt = buildMockV1AttemptRow({ atcSession: null });
+
+  await ctx.worker.start(ctx.buildSpawnRequest(attempt.id, 'box'));
+
+  const rows = Array.from({ length: 400 }, (_, index) => ({
+    role: 'assistant' as const,
+    text: `step ${index}`,
+    tools: [],
+    at: 1000 + index,
+  }));
+
+  ctx.atc.setTranscript('s1-fake', rows);
+
+  const read = await ctx.worker.readTranscript(brandSchemas.atcSessionId.parse('s1-fake'));
+  const received = await readTranscriptRows(read);
+
+  const pages = ctx.atc.calls.filter((call) => call.tool === 'atc_transcript_read');
+
+  expect({ received, isPaged: pages.length > 1 }).toStrictEqual({ received: rows, isPaged: true });
+});
+
+test('#readTranscript reads the first page at once, and each later page only as the rows are read', async () => {
+  const ctx = setupTest();
+  const attempt = buildMockV1AttemptRow({ atcSession: null });
+
+  await ctx.worker.start(ctx.buildSpawnRequest(attempt.id, 'box'));
+
+  const rows = Array.from({ length: 400 }, (_, index) => ({
+    role: 'assistant' as const,
+    text: `step ${index}`,
+    tools: [],
+    at: 1000 + index,
+  }));
+
+  ctx.atc.setTranscript('s1-fake', rows);
+
+  await ctx.worker.readTranscript(brandSchemas.atcSessionId.parse('s1-fake'));
+
+  const pages = ctx.atc.calls.filter((call) => call.tool === 'atc_transcript_read');
+
+  expect(pages.length).toBe(1);
+});
+
+test('#readTranscript throws once atc answers a page whose cursor does not move on', async () => {
+  const ctx = setupTest();
+  const attempt = buildMockV1AttemptRow({ atcSession: null });
+
+  await ctx.worker.start(ctx.buildSpawnRequest(attempt.id, 'box'));
+
+  ctx.atc.answerAlways('atc_transcript_read', {
+    rows: [{ role: 'user', text: 'Again.', tools: [], at: 1 }],
+    cursor: 'c1',
+    more: true,
+  });
+
+  const read = await ctx.worker.readTranscript(brandSchemas.atcSessionId.parse('s1-fake'));
+  const [rows] = await Promise.allSettled([readTranscriptRows(read)]);
+
+  const pages = ctx.atc.calls.filter((call) => call.tool === 'atc_transcript_read');
+
+  expect([rows, pages.length]).toStrictEqual([
+    { status: 'rejected', reason: expect.objectContaining({ code: 'malformed_answer' }) },
+    2,
+  ]);
+});
+
+test('#readTranscript answers unsupported for an agent whose transcript atc cannot read', async () => {
+  const ctx = setupTest();
+  const attempt = buildMockV1AttemptRow({ atcSession: null });
+
+  await ctx.worker.start(ctx.buildSpawnRequest(attempt.id, 'box'));
+
+  ctx.atc.failNext('atc_transcript_read', { kind: 'refusal', code: 'unsupported' });
+
+  const read = await ctx.worker.readTranscript(brandSchemas.atcSessionId.parse('s1-fake'));
+
+  expect(read).toStrictEqual({
+    kind: 'unsupported',
+    reason: expect.stringContaining('unsupported'),
+  });
+});
+
+test('#readTranscript answers absent for a session atc does not list', async () => {
+  const ctx = setupTest();
+
+  const read = await ctx.worker.readTranscript(brandSchemas.atcSessionId.parse('s9-fake'));
+
+  expect(read).toStrictEqual({ kind: 'absent' });
+});
+
+test('#readTranscript throws when atc no longer lists the session at a later page', async () => {
+  const ctx = setupTest();
+  const attempt = buildMockV1AttemptRow({ atcSession: null });
+
+  await ctx.worker.start(ctx.buildSpawnRequest(attempt.id, 'box'));
+
+  ctx.atc.setTranscript(
+    's1-fake',
+    Array.from({ length: 400 }, (_, index) => ({
+      role: 'assistant' as const,
+      text: `step ${index}`,
+      tools: [],
+      at: 1000 + index,
+    })),
+  );
+
+  const read = await ctx.worker.readTranscript(brandSchemas.atcSessionId.parse('s1-fake'));
+
+  ctx.atc.failNext('atc_transcript_read', { kind: 'refusal', code: 'no_such_session' });
+
+  const [rows] = await Promise.allSettled([readTranscriptRows(read)]);
+
+  expect(rows).toStrictEqual({
+    status: 'rejected',
+    reason: expect.objectContaining({ code: 'no_such_session' }),
+  });
+});
+
+test('#readTranscript refuses a page that fails its schema, before boxxy reads a row', async () => {
+  const ctx = setupTest();
+  const attempt = buildMockV1AttemptRow({ atcSession: null });
+
+  await ctx.worker.start(ctx.buildSpawnRequest(attempt.id, 'box'));
+
+  ctx.atc.failNext('atc_transcript_read', {
+    kind: 'malformed',
+    result: {
+      rows: [{ role: 'system', text: 'x', tools: [], at: null }],
+      cursor: 'c',
+      more: false,
+    },
+  });
+
+  const read = ctx.worker.readTranscript(brandSchemas.atcSessionId.parse('s1-fake'));
+
+  expect(read).rejects.toMatchObject({ code: 'malformed_answer' });
+});
+
+test('#readTranscript throws when atc does not answer', () => {
+  const ctx = setupTest();
+
+  ctx.atc.failNext('atc_transcript_read', { kind: 'no-answer' });
+
+  const read = ctx.worker.readTranscript(brandSchemas.atcSessionId.parse('s1-fake'));
+
+  expect(read).rejects.toThrow('atc gave no answer');
+});
+
+test('#readSessionRecord answers the record atc keeps for the session', async () => {
+  const ctx = setupTest();
+  const attempt = buildMockV1AttemptRow({ atcSession: null });
+
+  await ctx.worker.start(ctx.buildSpawnRequest(attempt.id, 'box'));
+
+  const record = {
+    session: 's1-fake',
+    target: 'box',
+    revision: 1,
+    updatedAt: '2026-11-01T09:00:00Z',
+    scope: {
+      workspace: { path: '/tmp/boxxy-test/repos/widget', branch: 'main', repoURL: null, sha: null },
+      worktrees: [],
+      branches: [{ name: 'feat/widget', repo: 'example/widget' }],
+      pullRequests: [],
+    },
+  };
+
+  ctx.atc.setSessionRecord('s1-fake', record);
+
+  const read = await ctx.worker.readSessionRecord(brandSchemas.atcSessionId.parse('s1-fake'));
+
+  expect(read).toStrictEqual({ kind: 'read', record });
+});
+
+test('#readSessionRecord answers absent for a session atc does not list', async () => {
+  const ctx = setupTest();
+
+  const read = await ctx.worker.readSessionRecord(brandSchemas.atcSessionId.parse('s9-fake'));
+
+  expect(read).toStrictEqual({ kind: 'absent' });
+});
+
+test('#readSessionRecord refuses a record that fails its schema', async () => {
+  const ctx = setupTest();
+  const attempt = buildMockV1AttemptRow({ atcSession: null });
+
+  await ctx.worker.start(ctx.buildSpawnRequest(attempt.id, 'box'));
+
+  ctx.atc.setSessionRecord('s1-fake', { session: 's1-fake' });
+
+  const read = ctx.worker.readSessionRecord(brandSchemas.atcSessionId.parse('s1-fake'));
+
+  expect(read).rejects.toMatchObject({ code: 'malformed_answer' });
 });

@@ -19,14 +19,13 @@ metadata:
 ## Departures
 
 - Put a benchmark in `bench/<name>.bench.ts` of its package, even when it measures one module, and
-  its logic in `src/test-utils/`. The general rule in
-  [Benchmarks](../testing/references/system-tests.md#benchmarks) is to put a module benchmark in
-  `src/`, but `rig bench` runs only the files in a `bench/` folder.
+  its logic in `src/test-utils/`. The general rule in the `testing` skill's "Benchmarks" section is
+  to put a module benchmark in `src/`, but `rig bench` runs only the files in a `bench/` folder.
 
 - When a CLI test file needs more than one wiring of the real server, give its one `setupTest()` a
   member for each extra wiring, such as `mergeAtHead`. In a test of that wiring, write
   `const setup = await setupTest();` and then `const ctx = setup.mergeAtHead;`. Elsewhere you bind
-  the result to `ctx` directly, as in [setupTest](../testing/SKILL.md#setuptest). In boxxy each CLI
+  the result to `ctx` directly, as in the `testing` skill's setupTest section. In boxxy each CLI
   module has one test file, where two wirings would collide on names such as `run`.
 
 ## Stand-ins

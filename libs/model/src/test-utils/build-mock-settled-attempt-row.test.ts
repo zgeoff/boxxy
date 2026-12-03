@@ -29,3 +29,16 @@ test('it keeps the state it is given', () => {
 
   expect(row.state).toBe('failed');
 });
+
+test('it builds a failed attempt when it is given a failure', () => {
+  const row = buildMockSettledAttemptRow({
+    phase: 'build',
+    outcome: 'lost',
+    endedAt: 3000,
+    failure: 'resume-lost',
+  });
+
+  const received: unknown = [row.state, row.failure];
+
+  expect(received).toStrictEqual(['failed', 'resume-lost']);
+});

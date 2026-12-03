@@ -1,5 +1,221 @@
 # Changelog
 
+## [0.3.13](https://github.com/zgeoff/boxxy/compare/@boxxy/server@0.3.12...@boxxy/server@0.3.13) (2026-12-02)
+
+### Miscellaneous Chores
+
+- **@boxxy/server:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/auth-oauth bumped to 0.3.13
+    - @boxxy/caller-proof-imp bumped to 0.3.13
+    - @boxxy/closeout bumped to 0.3.13
+    - @boxxy/content-hash bumped to 0.3.13
+    - @boxxy/contract bumped to 0.3.13
+    - @boxxy/dispatch bumped to 0.3.13
+    - @boxxy/forge-github bumped to 0.3.13
+    - @boxxy/model bumped to 0.3.13
+    - @boxxy/notifier-atc bumped to 0.3.13
+    - @boxxy/pepys bumped to 0.3.13
+    - @boxxy/planning bumped to 0.3.13
+    - @boxxy/review-noslop bumped to 0.3.13
+    - @boxxy/rules bumped to 0.3.13
+    - @boxxy/store-sqlite bumped to 0.3.13
+    - @boxxy/verifier-wringer bumped to 0.3.13
+    - @boxxy/worker-atc bumped to 0.3.13
+
+## [0.3.12](https://github.com/zgeoff/boxxy/compare/@boxxy/server@0.3.11...@boxxy/server@0.3.12) (2026-12-02)
+
+### Features
+
+- **dispatch:** gate a design step on the item's design mode
+  ([#389](https://github.com/zgeoff/boxxy/issues/389))
+  ([e42afab](https://github.com/zgeoff/boxxy/commit/e42afab9d78531ce8c0d56bc5a4ba265bb70cca9))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/auth-oauth bumped to 0.3.12
+    - @boxxy/caller-proof-imp bumped to 0.3.12
+    - @boxxy/closeout bumped to 0.3.12
+    - @boxxy/content-hash bumped to 0.3.12
+    - @boxxy/contract bumped to 0.3.12
+    - @boxxy/dispatch bumped to 0.3.12
+    - @boxxy/forge-github bumped to 0.3.12
+    - @boxxy/model bumped to 0.3.12
+    - @boxxy/notifier-atc bumped to 0.3.12
+    - @boxxy/pepys bumped to 0.3.12
+    - @boxxy/planning bumped to 0.3.12
+    - @boxxy/review-noslop bumped to 0.3.12
+    - @boxxy/rules bumped to 0.3.12
+    - @boxxy/store-sqlite bumped to 0.3.12
+    - @boxxy/verifier-wringer bumped to 0.3.12
+    - @boxxy/worker-atc bumped to 0.3.12
+
+## [0.3.11](https://github.com/zgeoff/boxxy/compare/@boxxy/server@0.3.10...@boxxy/server@0.3.11) (2026-12-01)
+
+### Features
+
+- **dispatch:** give a retry what the failed attempt left
+  ([#377](https://github.com/zgeoff/boxxy/issues/377))
+  ([f465cbe](https://github.com/zgeoff/boxxy/commit/f465cbe1ccce966727abdef51f34c525df28afa6))
+- **dispatch:** save each attempt's transcript before cleanup forgets it
+  ([#373](https://github.com/zgeoff/boxxy/issues/373))
+  ([92bf3ce](https://github.com/zgeoff/boxxy/commit/92bf3ced3a7081641093be9d909e550b3e88b552))
+- let a build cite a check that has not finished
+  ([#379](https://github.com/zgeoff/boxxy/issues/379))
+  ([4b5f9fc](https://github.com/zgeoff/boxxy/commit/4b5f9fc2372e5726a0eb70ed66320bdc4dc5ab48))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/auth-oauth bumped to 0.3.11
+    - @boxxy/caller-proof-imp bumped to 0.3.11
+    - @boxxy/closeout bumped to 0.3.11
+    - @boxxy/content-hash bumped to 0.3.11
+    - @boxxy/contract bumped to 0.3.11
+    - @boxxy/dispatch bumped to 0.3.11
+    - @boxxy/forge-github bumped to 0.3.11
+    - @boxxy/model bumped to 0.3.11
+    - @boxxy/notifier-atc bumped to 0.3.11
+    - @boxxy/pepys bumped to 0.3.11
+    - @boxxy/planning bumped to 0.3.11
+    - @boxxy/review-noslop bumped to 0.3.11
+    - @boxxy/rules bumped to 0.3.11
+    - @boxxy/store-sqlite bumped to 0.3.11
+    - @boxxy/verifier-wringer bumped to 0.3.11
+    - @boxxy/worker-atc bumped to 0.3.11
+
+## [0.3.10](https://github.com/zgeoff/boxxy/compare/@boxxy/server@0.3.9...@boxxy/server@0.3.10) (2026-11-29)
+
+### Features
+
+- **dispatch:** record why a session ended, and iso runner times
+  ([#332](https://github.com/zgeoff/boxxy/issues/332))
+  ([fb2eac1](https://github.com/zgeoff/boxxy/commit/fb2eac18f514b8bf837bef15d06806a24739eacc))
+- **server:** give item_get and item_list a short default view
+  ([#330](https://github.com/zgeoff/boxxy/issues/330))
+  ([b52bc09](https://github.com/zgeoff/boxxy/commit/b52bc090ba5e75c2890d031a9db946df81250305))
+
+### Bug Fixes
+
+- **dispatch:** resume dropped sessions and back off an unreachable host
+  ([#329](https://github.com/zgeoff/boxxy/issues/329))
+  ([35b727f](https://github.com/zgeoff/boxxy/commit/35b727ff7492bf62419fe2411d1c53d1756d2913))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/auth-oauth bumped to 0.3.10
+    - @boxxy/caller-proof-imp bumped to 0.3.10
+    - @boxxy/closeout bumped to 0.3.10
+    - @boxxy/content-hash bumped to 0.3.10
+    - @boxxy/contract bumped to 0.3.10
+    - @boxxy/dispatch bumped to 0.3.10
+    - @boxxy/forge-github bumped to 0.3.10
+    - @boxxy/model bumped to 0.3.10
+    - @boxxy/notifier-atc bumped to 0.3.10
+    - @boxxy/pepys bumped to 0.3.10
+    - @boxxy/planning bumped to 0.3.10
+    - @boxxy/review-noslop bumped to 0.3.10
+    - @boxxy/rules bumped to 0.3.10
+    - @boxxy/store-sqlite bumped to 0.3.10
+    - @boxxy/verifier-wringer bumped to 0.3.10
+    - @boxxy/worker-atc bumped to 0.3.10
+
+## [0.3.9](https://github.com/zgeoff/boxxy/compare/@boxxy/server@0.3.8...@boxxy/server@0.3.9) (2026-11-29)
+
+### Miscellaneous Chores
+
+- **@boxxy/server:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/auth-oauth bumped to 0.3.9
+    - @boxxy/caller-proof-imp bumped to 0.3.9
+    - @boxxy/closeout bumped to 0.3.9
+    - @boxxy/content-hash bumped to 0.3.9
+    - @boxxy/contract bumped to 0.3.9
+    - @boxxy/dispatch bumped to 0.3.9
+    - @boxxy/forge-github bumped to 0.3.9
+    - @boxxy/model bumped to 0.3.9
+    - @boxxy/notifier-atc bumped to 0.3.9
+    - @boxxy/pepys bumped to 0.3.9
+    - @boxxy/planning bumped to 0.3.9
+    - @boxxy/review-noslop bumped to 0.3.9
+    - @boxxy/rules bumped to 0.3.9
+    - @boxxy/store-sqlite bumped to 0.3.9
+    - @boxxy/verifier-wringer bumped to 0.3.9
+    - @boxxy/worker-atc bumped to 0.3.9
+
+## [0.3.8](https://github.com/zgeoff/boxxy/compare/@boxxy/server@0.3.7...@boxxy/server@0.3.8) (2026-11-28)
+
+### Features
+
+- **api:** return attempt summaries and add attempt get for the full row
+  ([#315](https://github.com/zgeoff/boxxy/issues/315))
+  ([dc30b65](https://github.com/zgeoff/boxxy/commit/dc30b65de0920b37706bcd756a06c71fd1af08df))
+- **dispatch:** delete the attempt of a spawn refused for capacity
+  ([#317](https://github.com/zgeoff/boxxy/issues/317))
+  ([0363488](https://github.com/zgeoff/boxxy/commit/036348894af5a545706aa711044a642a74936526))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/auth-oauth bumped to 0.3.8
+    - @boxxy/caller-proof-imp bumped to 0.3.8
+    - @boxxy/closeout bumped to 0.3.8
+    - @boxxy/content-hash bumped to 0.3.8
+    - @boxxy/contract bumped to 0.3.8
+    - @boxxy/dispatch bumped to 0.3.8
+    - @boxxy/forge-github bumped to 0.3.8
+    - @boxxy/model bumped to 0.3.8
+    - @boxxy/notifier-atc bumped to 0.3.8
+    - @boxxy/pepys bumped to 0.3.8
+    - @boxxy/planning bumped to 0.3.8
+    - @boxxy/review-noslop bumped to 0.3.8
+    - @boxxy/rules bumped to 0.3.8
+    - @boxxy/store-sqlite bumped to 0.3.8
+    - @boxxy/verifier-wringer bumped to 0.3.8
+    - @boxxy/worker-atc bumped to 0.3.8
+
+## [0.3.7](https://github.com/zgeoff/boxxy/compare/@boxxy/server@0.3.6...@boxxy/server@0.3.7) (2026-11-28)
+
+### Bug Fixes
+
+- **mcp:** declare what each tool does ([#314](https://github.com/zgeoff/boxxy/issues/314))
+  ([22c30b1](https://github.com/zgeoff/boxxy/commit/22c30b1040f576fb7bc0781d3553e43ba8eab635))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/auth-oauth bumped to 0.3.7
+    - @boxxy/caller-proof-imp bumped to 0.3.7
+    - @boxxy/closeout bumped to 0.3.7
+    - @boxxy/content-hash bumped to 0.3.7
+    - @boxxy/contract bumped to 0.3.7
+    - @boxxy/dispatch bumped to 0.3.7
+    - @boxxy/forge-github bumped to 0.3.7
+    - @boxxy/model bumped to 0.3.7
+    - @boxxy/notifier-atc bumped to 0.3.7
+    - @boxxy/pepys bumped to 0.3.7
+    - @boxxy/planning bumped to 0.3.7
+    - @boxxy/review-noslop bumped to 0.3.7
+    - @boxxy/rules bumped to 0.3.7
+    - @boxxy/store-sqlite bumped to 0.3.7
+    - @boxxy/verifier-wringer bumped to 0.3.7
+    - @boxxy/worker-atc bumped to 0.3.7
+
 ## [0.3.6](https://github.com/zgeoff/boxxy/compare/@boxxy/server@0.3.5...@boxxy/server@0.3.6) (2026-11-22)
 
 ### Features

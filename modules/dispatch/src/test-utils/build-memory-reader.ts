@@ -3,6 +3,7 @@ import { buildItemRevision, buildItemViews } from '@boxxy/model';
 import type {
   AtcSessionId,
   AttemptRow,
+  CapacityRefusalRow,
   EvidenceRow,
   Instant,
   ItemDetailRows,
@@ -90,6 +91,9 @@ export function buildMemoryReader(getLiveTables: () => MemoryTables): StoreReade
           .filter((fact) => fact.entity === `boxxy:item:${id}` && fact.type === 'boxxy.item.edited')
           .toSorted((first, second) => first.seq - second.seq)
           .map((fact) => buildItemRevision(fact)),
+        transcripts: attempts.flatMap((attempt) =>
+          tables.attempt_transcripts.filter((row) => row.attempt === attempt.id),
+        ),
       };
 
       return Promise.resolve(detail);
@@ -125,6 +129,12 @@ export function buildMemoryReader(getLiveTables: () => MemoryTables): StoreReade
       Promise.resolve(getTables().attempts.find((attempt) => attempt.id === id) ?? null),
     listEvidence: (attempt) =>
       Promise.resolve(sortEvidence(getTables().evidence.filter((row) => row.attempt === attempt))),
+    listAttemptNotes: (attempt) =>
+      Promise.resolve(
+        getTables()
+          .attempt_notes.filter((row) => row.attempt === attempt)
+          .toSorted((first, second) => first.seq - second.seq),
+      ),
     listItemAttempts: (item) =>
       Promise.resolve(
         sortAttempts(getTables().attempts.filter((attempt) => attempt.item === item)),
@@ -143,45 +153,26 @@ export function buildMemoryReader(getLiveTables: () => MemoryTables): StoreReade
         ),
       ),
     readCapacityRefusals: () => {
-      const attempts = getTables().attempts;
+      const tables = getTables();
 
-      // Rows keep the order they were claimed in, so a position breaks a tie between a spawn and a
-      // refusal of the same tick.
-      const started = attempts
-        .flatMap((attempt, position) =>
-          attempt.atcSession !== null && attempt.startedAt !== null
-            ? [{ at: attempt.startedAt, position }]
-            : [],
-        )
-        .toSorted((first, second) => second.at - first.at || second.position - first.position)
-        .at(0);
+      const [started] = tables.attempts
+        .filter((attempt) => attempt.atcSession !== null && attempt.startedAt !== null)
+        .toSorted((first, second) => (second.startedAt ?? 0) - (first.startedAt ?? 0));
 
-      const isAfterSpawn = (attempt: AttemptRow): boolean => {
-        const endedAt = attempt.endedAt ?? 0;
+      // a refusal of the same tick as the spawn still counts
+      const isAfterSpawn = (refusal: CapacityRefusalRow): boolean =>
+        started === undefined || refusal.at >= (started.startedAt ?? 0);
 
-        return (
-          started === undefined ||
-          endedAt > started.at ||
-          (endedAt === started.at && attempts.indexOf(attempt) > started.position)
-        );
-      };
-
-      const refused = sortAttempts(
-        attempts.filter((attempt) => attempt.failure === 'no-capacity'),
-      ).toSorted((first, second) => (second.endedAt ?? 0) - (first.endedAt ?? 0));
-
-      const [latest] = refused;
+      const [latest] = tables.capacity_refusals.toSorted(
+        (first, second) => second.at - first.at || compareText(second.id, first.id),
+      );
 
       return Promise.resolve({
         latest:
           latest === undefined
             ? null
-            : {
-                attempt: latest.id,
-                at: latest.endedAt ?? latest.claimedAt,
-                refusal: latest.refusal,
-              },
-        count: refused.filter((attempt) => isAfterSpawn(attempt)).length,
+            : { attempt: latest.attempt, at: latest.at, refusal: latest.refusal },
+        count: tables.capacity_refusals.filter((refusal) => isAfterSpawn(refusal)).length,
       });
     },
     listSucceededAttemptsWithoutPullRequest: () => {
@@ -202,6 +193,14 @@ export function buildMemoryReader(getLiveTables: () => MemoryTables): StoreReade
       Promise.resolve(
         sortAttempts(getTables().attempts).findLast((attempt) => attempt.atcSession === session) ??
           null,
+      ),
+    listSessionAttempts: (session) =>
+      Promise.resolve(
+        sortAttempts(getTables().attempts.filter((attempt) => attempt.atcSession === session)),
+      ),
+    readAttemptTranscript: (attempt) =>
+      Promise.resolve(
+        getTables().attempt_transcripts.find((row) => row.attempt === attempt) ?? null,
       ),
     findAttemptByAgentSession: (session) => {
       const tables = getTables();

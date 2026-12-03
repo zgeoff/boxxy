@@ -1,6 +1,7 @@
 import type {
   ActorRef,
   AnyNewFact,
+  AttemptId,
   AttemptRow,
   AttemptSessionRow,
   AttemptState,
@@ -58,7 +59,8 @@ type AttemptWrite =
     }
   | { readonly op: 'insert'; readonly table: 'decisions'; readonly row: DecisionRow }
   | { readonly op: 'take-seats'; readonly take: SeatTake }
-  | { readonly op: 'release-seats'; readonly release: SeatRelease };
+  | { readonly op: 'release-seats'; readonly release: SeatRelease }
+  | { readonly op: 'remove-attempt'; readonly attempt: AttemptId };
 
 interface AttemptStoreChange {
   readonly at: Instant;
@@ -144,9 +146,14 @@ function buildClaimedChange(base: BuildAttemptChangeBase, event: ClaimedEvent): 
     sleptAt: null,
     wakeRequestedAt: null,
     wokenAt: null,
+    droppedAt: null,
+    drops: 0,
+    resumeTriedAt: null,
+    resumeTries: 0,
     outcome: null,
     returnedOutcome: null,
     refusal: null,
+    exitDetail: null,
     strayedAt: null,
     sessionStoppedAt: null,
     sessionForgottenAt: null,
@@ -387,6 +394,11 @@ function buildMoveChange(
       writes: [
         ...(event.kind === 'session-seen' ? [] : [update]),
         ...collectEffectWrites(moveEffects, parts, base.now),
+
+        // a spawn that atc refused for capacity keeps no attempt: the settled fact is the record
+        ...(event.kind === 'settled' && event.failure === 'no-capacity'
+          ? [{ op: 'remove-attempt' as const, attempt: attempt.id }]
+          : []),
       ],
       facts: collectEffectFacts(factIDs, parts, base),
     },
@@ -435,6 +447,9 @@ function toMachineEvent(event: MoveEvent): AttemptMachineEvent {
           'suspend-refused',
           'slept',
           'wake-requested',
+          'dropped',
+          'resume-tried',
+          'exit-seen',
           'resumed',
           'wake-refused',
           'stray-stopped',
@@ -484,6 +499,9 @@ function toAttemptGuard(attempt: AttemptRow): AttemptGuard {
     sessionStoppedAt: attempt.sessionStoppedAt,
     sessionForgottenAt: attempt.sessionForgottenAt,
     readAt: attempt.readAt,
+    droppedAt: attempt.droppedAt,
+    resumeTriedAt: attempt.resumeTriedAt,
+    resumeTries: attempt.resumeTries,
     actedAt: attempt.actedAt,
   };
 }

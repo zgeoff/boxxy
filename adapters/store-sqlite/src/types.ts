@@ -71,6 +71,10 @@ export interface StoreDatabase {
     slept_at: number | null;
     wake_requested_at: number | null;
     woken_at: number | null;
+    dropped_at: number | null;
+    drops: number;
+    resume_tried_at: number | null;
+    resume_tries: number;
     outcome: string | null;
     returned_outcome: string | null;
     strayed_at: number | null;
@@ -83,6 +87,7 @@ export interface StoreDatabase {
     read_at: number | null;
     wait_reason: string | null;
     refusal: string | null;
+    exit_detail: string | null;
     skip_reason: string | null;
   };
   attempt_sessions: {
@@ -191,6 +196,30 @@ export interface StoreDatabase {
     item_id: string;
     since: number;
     noticed_at: number;
+  };
+  capacity_refusals: {
+    id: string;
+    attempt: string;
+    item: string;
+    phase: string;
+    pool: string;
+    at: number;
+    refusal: string | null;
+  };
+  attempt_transcripts: {
+    attempt: string;
+    state: string;
+    path: string | null;
+    bytes: number | null;
+    rows: number | null;
+    saved_at: number | null;
+    error: string | null;
+  };
+  attempt_notes: {
+    attempt: string;
+    seq: number;
+    at: number;
+    text: string;
   };
   notice_session: {
     id: number;

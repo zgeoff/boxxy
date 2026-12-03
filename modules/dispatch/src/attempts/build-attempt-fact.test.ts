@@ -143,7 +143,7 @@ test.each<
   [
     'settled of an attempt that slept',
     'boxxy.attempt.settled',
-    { state: 'sleeping', closing: null, round: 2 },
+    { state: 'sleeping', closing: null, round: 2, exitDetail: 'killed' },
     {
       kind: 'settled',
       state: 'failed',
@@ -165,6 +165,7 @@ test.each<
       outcome: 'lost',
       returnedOutcome: null,
       refusal: null,
+      exitDetail: 'killed',
       closing: null,
       asleep: true,
       sessionStopped: true,

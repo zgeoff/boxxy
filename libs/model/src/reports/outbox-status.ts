@@ -1,5 +1,5 @@
-// What `runner.status` shows of the outbox. It has no readonly and plain numbers, because the wire schema
-// in `@boxxy/contract` holds plain numbers; a test there keeps the two equal.
+// What the sender reports of the outbox. The wire schema in `@boxxy/contract` holds the same fields,
+// with each time as an ISO string; a test there keeps the two in step.
 export interface OutboxStatus {
   sink: 'pepys' | 'none';
   state: 'idle' | 'sending' | 'backing-off' | 'blocked' | 'off';

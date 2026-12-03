@@ -6,7 +6,14 @@ import { access } from './access.ts';
 import { contract } from './contract.ts';
 
 function setupTest() {
-  const toolMetaSchema = z.object({ name: z.string() });
+  const hintsSchema = z.object({
+    readOnlyHint: z.boolean(),
+    destructiveHint: z.boolean(),
+    idempotentHint: z.boolean(),
+    openWorldHint: z.boolean(),
+  });
+
+  const toolMetaSchema = z.object({ name: z.string(), annotations: z.unknown().optional() });
   const metaSchema = z.object({ '~mcp/tool': toolMetaSchema.optional() }).loose();
 
   const definitionSchema = z.object({
@@ -22,6 +29,8 @@ function setupTest() {
     readonly inputs: readonly z.ZodType[];
     readonly outputs: readonly z.ZodType[];
     readonly tool: string | undefined;
+    readonly annotations: z.infer<typeof hintsSchema> | undefined;
+    readonly hasAllHints: boolean;
   }
 
   const collectProcedures = (node: unknown, path: readonly string[]): Procedure[] => {
@@ -29,6 +38,7 @@ function setupTest() {
 
     if (procedure.success) {
       const definition = procedure.data['~orpc'];
+      const hints = hintsSchema.strict().safeParse(definition.meta['~mcp/tool']?.annotations);
 
       return [
         {
@@ -36,6 +46,8 @@ function setupTest() {
           inputs: definition.inputSchemas,
           outputs: definition.outputSchemas,
           tool: definition.meta['~mcp/tool']?.name,
+          annotations: hints.data,
+          hasAllHints: hints.success,
         },
       ];
     }
@@ -56,10 +68,10 @@ function setupTest() {
   };
 }
 
-test('it holds exactly 39 procedures', () => {
+test('it holds exactly 42 procedures', () => {
   const ctx = setupTest();
 
-  expect(ctx.procedures).toHaveLength(39);
+  expect(ctx.procedures).toHaveLength(42);
 });
 
 test('it gives every procedure exactly one access row, and every access row a procedure', () => {
@@ -75,6 +87,7 @@ test('it gives every access row a valid caller, actor and tool', () => {
     owner: ['boxxy:owner:local', 'none'],
     session: ['none', 'boxxy:attempt:<id>'],
     hook: ['none', 'boxxy:hook:<id>'],
+    'owner-or-session': ['none'],
   };
 
   const invalid = [...ctx.rows].filter(
@@ -87,18 +100,33 @@ test('it gives every access row a valid caller, actor and tool', () => {
 
 test('it lists a procedure as a tool only on the endpoint of its caller', () => {
   const ctx = setupTest();
-  const invalid = [...ctx.rows].filter(([, row]) => row.tool !== 'none' && row.tool !== row.caller);
+
+  const tools = {
+    owner: ['owner', 'none'],
+    session: ['session', 'none'],
+    hook: ['none'],
+    'owner-or-session': ['owner', 'none'],
+  };
+
+  const invalid = [...ctx.rows].filter(([, row]) => !tools[row.caller].includes(row.tool));
 
   expect(invalid).toStrictEqual([]);
 });
 
-test('it lists 24 owner tools, 5 session tools and 10 procedures with no tool', () => {
+test('it gives the transcript read alone to both the owner and a session', () => {
+  const ctx = setupTest();
+  const shared = [...ctx.rows].filter(([, row]) => row.caller === 'owner-or-session');
+
+  expect(shared.map(([name]) => name)).toStrictEqual(['attempt.transcript']);
+});
+
+test('it lists 26 owner tools, 6 session tools and 10 procedures with no tool', () => {
   const ctx = setupTest();
   const rows = [...ctx.rows.values()];
 
   expect(
     ['owner', 'session', 'none'].map((tool) => rows.filter((row) => row.tool === tool).length),
-  ).toStrictEqual([24, 5, 10]);
+  ).toStrictEqual([26, 6, 10]);
 });
 
 test('it gives the procedures that file held, release or list held items to the owner alone', () => {
@@ -163,7 +191,7 @@ test('it gives each read tool the read scope', () => {
 
 test('it gives a session or hook procedure no scope', () => {
   const ctx = setupTest();
-  const rows = [...ctx.rows].filter(([, row]) => row.caller !== 'owner');
+  const rows = [...ctx.rows].filter(([, row]) => row.caller === 'session' || row.caller === 'hook');
 
   expect(rows.filter(([, row]) => row.scope !== 'none')).toStrictEqual([]);
 });
@@ -242,10 +270,29 @@ test('it gives the CLI strings the flags that the inputs have', () => {
   ]);
 });
 
-test('it gives runner.status an outbox output that equals the model status type', () => {
+test('it gives runner.status an outbox output that is the model status with ISO times', () => {
   type WireOutbox = InferContractRouterOutputs<typeof contract>['runner']['status']['outbox'];
 
-  expectTypeOf<WireOutbox>().toEqualTypeOf<OutboxStatus>();
+  type LastError = NonNullable<OutboxStatus['lastError']>;
+
+  interface ModelWithISOTimes {
+    sink: OutboxStatus['sink'];
+    state: OutboxStatus['state'];
+    unsent: number;
+    parked: number;
+    lag: number | null;
+    failingSince: string | null;
+    nextTryAt: string | null;
+    lastError: {
+      kind: LastError['kind'];
+      status: number | null;
+      message: string;
+      at: string;
+    } | null;
+    lastStoredAt: string | null;
+  }
+
+  expectTypeOf<WireOutbox>().toEqualTypeOf<ModelWithISOTimes>();
 });
 
 test.each([
@@ -287,4 +334,37 @@ test('it leaves the body out of a row of item.list and keeps it in item.get', ()
     JSON.stringify(outputOf('item.list')).includes('"body"'),
     JSON.stringify(outputOf('item.get')).includes('"body"'),
   ]).toStrictEqual([false, true]);
+});
+
+test('it gives every tool all four annotation hints', () => {
+  const ctx = setupTest();
+  const tools = ctx.procedures.filter((procedure) => procedure.tool !== undefined);
+
+  expect(
+    tools.filter((tool) => tool.annotations === undefined).map((tool) => tool.name),
+  ).toStrictEqual([]);
+});
+
+test('it marks a tool read-only exactly when its access row has the read scope', () => {
+  const ctx = setupTest();
+
+  const mismatched = ctx.procedures.filter(
+    (procedure) =>
+      procedure.annotations !== undefined &&
+      ctx.rows.get(procedure.name)?.tool === 'owner' &&
+      procedure.annotations.readOnlyHint !== (ctx.rows.get(procedure.name)?.scope === 'read'),
+  );
+
+  expect(mismatched.map((procedure) => procedure.name)).toStrictEqual([]);
+});
+
+test('it never marks a read-only tool destructive', () => {
+  const ctx = setupTest();
+
+  const invalid = ctx.procedures.filter(
+    (procedure) =>
+      procedure.annotations?.readOnlyHint === true && procedure.annotations.destructiveHint,
+  );
+
+  expect(invalid.map((procedure) => procedure.name)).toStrictEqual([]);
 });

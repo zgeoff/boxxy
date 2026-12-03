@@ -1,34 +1,64 @@
-import type { ActorRef, RunnerFault } from '@boxxy/model';
+import type { ActorRef, AttemptRow, RunnerFault } from '@boxxy/model';
 import { brandSchemas } from '@boxxy/model';
 import invariant from 'tiny-invariant';
 import { writeAttemptMove } from '../attempts/write-attempt-move.ts';
 import { writeSessionBind } from '../attempts/write-session-bind.ts';
-import { timeouts } from '../timeouts.ts';
+import { settleAttempt } from '../closeouts/settle-attempt.ts';
 import type { ResumeClaimInput } from './types.ts';
 
 const secondMs = 1000;
 
-// Resumes a woken attempt's session outside the store lock. A refusal for capacity sleeps the
-// row the claim woke again and holds its pool back; any other answer but `started` leaves it
-// `waking` for the reading to retry. Returns the refusal, a session fault, or null.
+// Marks the try, then resumes a woken or dropped attempt's session outside the store lock. A
+// refusal for capacity sleeps the row again, or settles it as `resume-lost` past the give-up time;
+// any other answer but `started` leaves it `waking` for the reading. Returns a fault or null.
 export async function resumeClaim(input: ResumeClaimInput): Promise<RunnerFault | null> {
-  const attempt = input.claim.attempt;
-  const actor: ActorRef = `boxxy:runner:${attempt.runner}`;
+  const claimed = input.claim.attempt;
+  const actor: ActorRef = `boxxy:runner:${claimed.runner}`;
   const base = { actor, now: input.now, newId: input.newId };
 
-  invariant(attempt.pool !== null, 'a woken attempt was picked into a pool');
+  invariant(claimed.pool !== null, 'a woken attempt was picked into a pool');
+
+  const pool = claimed.pool;
+
+  const marked = await input.store.exclusive((tx) =>
+    writeAttemptMove(tx, claimed.id, { kind: 'resume-tried' }, { ...base, seen: claimed }),
+  );
+
+  if (marked.kind !== 'applied') {
+    return null;
+  }
+
+  const attempt = await input.store.read(async (tx) => {
+    const row = await tx.readAttempt(claimed.id);
+
+    invariant(row !== null, `the runner marked a stored attempt: ${claimed.id}`);
+
+    return row;
+  });
 
   const outcome = await input.worker.resume(attempt);
 
   if (outcome.kind === 'refused' && outcome.cause === 'capacity') {
+    input.backoff.clearHostRefusals(pool);
+
     input.backoff.hold(
-      attempt.pool,
-      brandSchemas.instant.parse(input.now + timeouts.capacityBackoffSeconds * secondMs),
+      pool,
+      brandSchemas.instant.parse(input.now + input.rules.recovery.capacity.holdSeconds * secondMs),
     );
 
-    await input.store.exclusive((tx) =>
-      writeAttemptMove(tx, attempt.id, { kind: 'wake-refused' }, { ...base, seen: attempt }),
-    );
+    await (isPastGiveUp(attempt, input)
+      ? settleAttempt({
+          ...base,
+          store: input.store,
+          attempt: attempt.id,
+          forced: 'resume-lost',
+          sessionStopped: true,
+          seen: attempt,
+          rules: input.rules,
+        })
+      : input.store.exclusive((tx) =>
+          writeAttemptMove(tx, attempt.id, { kind: 'wake-refused' }, { ...base, seen: attempt }),
+        ));
   }
 
   if (outcome.kind === 'refused') {
@@ -65,4 +95,15 @@ export async function resumeClaim(input: ResumeClaimInput): Promise<RunnerFault 
         )
       : null;
   });
+}
+
+const minuteMs = 60_000;
+
+// A session that dropped, and was not resumed within the give-up time, is lost. A wake from sleep
+// has no drop time, and the reading's own give-up covers it.
+function isPastGiveUp(attempt: AttemptRow, input: ResumeClaimInput): boolean {
+  return (
+    attempt.droppedAt !== null &&
+    input.now - attempt.droppedAt >= input.rules.recovery.resume.giveUpMinutes * minuteMs
+  );
 }

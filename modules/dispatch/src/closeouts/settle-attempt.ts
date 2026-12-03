@@ -14,6 +14,7 @@ import { buildAttemptChange } from '../attempts/build-attempt-change.ts';
 import { isSameGuard } from '../attempts/is-same-guard.ts';
 import type { MoveResult } from '../attempts/types.ts';
 import { buildKeepWrites } from '../sessions/build-keep-writes.ts';
+import { buildCapacityRefusalWrites } from './build-capacity-refusal-writes.ts';
 import { buildSettlePlans } from './build-settle-plans.ts';
 import { pickSettlement } from './pick-settlement.ts';
 import type { SettleAttemptInput } from './types.ts';
@@ -23,7 +24,18 @@ import type { SettleAttemptInput } from './types.ts';
 // the same lock writes the notice row. A settle decided on an older row refuses, with no write.
 export function settleAttempt(input: SettleAttemptInput): Promise<MoveResult> {
   return input.store.exclusive(async (tx) => {
+    invariant(
+      input.refusal !== undefined ||
+        (input.forced !== 'spawn-refused' && input.forced !== 'host-unavailable'),
+      `a ${input.forced} settle carries the refusal: ${input.attempt}`,
+    );
+
     const attempt = await tx.readAttempt(input.attempt);
+
+    // a refusal for capacity deletes its attempt, so a second refusal of the same claim finds none
+    if (attempt === null && input.forced === 'no-capacity') {
+      return { kind: 'refused', reason: 'attempt-removed' };
+    }
 
     invariant(attempt !== null, `the settle names a stored attempt: ${input.attempt}`);
 
@@ -111,6 +123,14 @@ export function settleAttempt(input: SettleAttemptInput): Promise<MoveResult> {
       ...built.change,
       writes: [
         ...built.change.writes,
+        ...(input.forced === 'no-capacity'
+          ? buildCapacityRefusalWrites({
+              attempt,
+              id: brandSchemas.capacityRefusalId.parse(input.newId()),
+              refusal: input.refusal ?? null,
+              now: input.now,
+            })
+          : []),
         ...(settlement.state === 'succeeded' && input.sessionStopped
           ? buildKeepWrites({ attempt, item, rules: input.rules, now: input.now })
           : []),

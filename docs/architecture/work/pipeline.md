@@ -52,18 +52,20 @@ An edge is one of these:
 
 Any edge that is an object takes `notify: true`. At settle, a `{ to }` or `{ end }` edge with
 `notify: true` writes a [notify notice](./notices.md#the-notify-notice) and holds nothing. A
-`{ hold }` edge with `notify` writes its hold notice only. `next` and `again` take no `notify`.
+`{ hold }` edge with `notify`, and a `{ to }` edge past its `max`, write only the hold notice.
+`next` and `again` take no `notify`.
 
 ## Step gates and skips
 
 A step may gate its attempt. The claim checks the gates before it starts the step, and the first
 gate that returns skip settles the step as skipped, with no session, pool, seat or lease.
 
-| Step field                          | The step is skipped when                                                            | Reason recorded            |
-| ----------------------------------- | ----------------------------------------------------------------------------------- | -------------------------- |
-| `criteria: { tagged: t }`           | no acceptance line of the item carries the tag `t`                                  | `no-criteria-tagged:<tag>` |
-| `skipWhen: [{ checkPassed: name }]` | the latest run of the check `name` at the head of the item's pull request passed    | `check-passed:<name>`      |
-| `waits: [kind]`                     | a [wait kind](./ship-watch.md#the-shipped-wait) the server registers returns `skip` | `wait-skip:<kind>`         |
+| Step field                          | The step is skipped when                                                                   | Reason recorded            |
+| ----------------------------------- | ------------------------------------------------------------------------------------------ | -------------------------- |
+| `criteria: { tagged: t }`           | no acceptance line of the item carries the tag `t`                                         | `no-criteria-tagged:<tag>` |
+| `skipWhen: [{ checkPassed: name }]` | the latest run of the check `name` at the head of the item's pull request passed           | `check-passed:<name>`      |
+| `skipWhen: [{ designMode: mode }]`  | the item's design mode is `mode`, `agent` or `attended`; an item that sets none is `agent` | `design-mode:<mode>`       |
+| `waits: [kind]`                     | a [wait kind](./ship-watch.md#the-shipped-wait) the server registers returns `skip`        | `wait-skip:<kind>`         |
 
 The claim checks `criteria` first, then `skipWhen`, then `waits`, and any one true condition of
 `skipWhen` skips. A wait that returns `waiting` leaves the item where it is, and the item's state is
@@ -78,6 +80,10 @@ file's `criterionTags`. `item file`, `item edit` and a triage or design close-ou
 acceptance refuse a tag the list lacks, and a tag stays on its line in the item's state, its facts
 and `item show`.
 
+To run a design step only for an attended design, set `skipWhen: [{ designMode: agent }]` with
+`skip: next`. Every other item goes straight to the next step. The skip writes one skipped attempt,
+with no session, and the kind still needs a `design` recipe for it.
+
 A step with `waits` may also set `waitNoticeHours: <hours>`, the time that an item may wait at the
 step before the owner gets one notice ([the overdue wait](./notices.md#the-notify-notice)). It
 applies to every wait kind of the step, and a step that leaves it out takes the `waitNoticeHours`
@@ -86,10 +92,11 @@ timeout of the dispatch module. It never skips or holds the item.
 A skip comes after a retry lever filed at its own instant, and a retry lever stamped after the
 claim's time moves nothing, so a skip always moves the item on. A step with a gate has a `skip`
 edge: `next`, `{ end }` or `{ hold }`, never `again` or `{ to }`. A skipped attempt follows that
-edge, counts toward no `maxAttempts` and no `max`, and a tag added after the step skipped doesn't
-bring it back: `boxxy item retry <item> --phase <phase>` does. A claim records no skip when it finds
-the runner paused, or the item's repo missing from `spawn.repos`. With no GitHub forge configured a
-`checkPassed` condition never skips, and a forge error reads as not passed.
+edge, counts toward no `maxAttempts` and no `max`, and a tag or an attended design mode set after
+the step skipped doesn't bring it back: `boxxy item retry <item> --phase <phase>` does. A claim
+records no skip when it finds the runner paused, or the item's repo missing from `spawn.repos`. With
+no GitHub forge configured a `checkPassed` condition never skips, and a forge error reads as not
+passed. A `designMode` condition reads the item alone, and needs no forge.
 
 The loader refuses a gate or a wait with no `skip` edge, a condition or a wait kind it doesn't know,
 a wait whose `after` outcome no earlier step's phase kind has, a `criteria.tagged` tag that
@@ -113,17 +120,24 @@ the item's position: a phase, an end or a hold.
 - **The round belongs to the item.** It starts at 1 and rises with each `{ to }` edge, each
   `boxxy item retry --phase`, and each retry that lifts a `rounds used up` hold. A review of
   reworked code has the build's round, and the reports count any attempt above round 1 as rework.
-- **The engine adds three outcomes.** `lost` is the outcome of an attempt that failed without an
-  outcome of its phase, such as one with no valid close-out. `lost` acts as `again`, except that the
-  engine skips a `no-capacity` or `usage-limit` failure, because that work never ran. `unsettleable`
-  marks a close-out the phase code could not settle. It is the engine's outcome, not one of the
-  phase kind's, so it has no edge and the item holds with `outcome not in rules`. `skipped` marks a
-  step a [gate](#step-gates-and-skips) skipped, and takes the step's `skip` edge.
-- **The engine adds three holds:** `attempts used up`, `rounds used up` and `outcome not in rules`.
-  When a newer phase kind drops an outcome, an item whose stored outcome lost its edge holds with
-  `outcome not in rules`. It never falls through to `next`, so no item skips a phase unchecked. The
-  loader refuses a rules-file hold with one of these reasons, so a report can tell an engine hold
-  from a rules hold.
+- **The engine adds the outcomes `lost`, `unsettleable` and `skipped`.** `lost` is the outcome of an
+  attempt that failed without an outcome of its phase, such as one with no valid close-out. `lost`
+  acts as `again`, except after a `usage-limit` failure or a host failure. The engine skips a
+  `usage-limit` failure, because that work never ran. A host failure (`spawn-lost`, `session-lost`,
+  `resume-lost` or `host-unavailable`) means the host or atc lost the attempt. The engine moves the
+  item nowhere for a host failure and counts it toward no `maxAttempts` and no edge `max`, so an
+  outage never uses up an item's attempts. Five host failures in a row at one phase hold the item
+  with `host failures used up`, so a host that keeps failing can't retry an item forever. Any other
+  settled attempt of the item, a retry or a sign-off starts the count again. A spawn refused for
+  capacity leaves no attempt for the engine to read. `unsettleable` marks a close-out the phase code
+  could not settle. It is the engine's outcome, not one of the phase kind's, so it has no edge and
+  the item holds with `outcome not in rules`. `skipped` marks a step a [gate](#step-gates-and-skips)
+  skipped, and takes the step's `skip` edge.
+- **The engine adds the holds `attempts used up`, `rounds used up`, `host failures used up` and
+  `outcome not in rules`.** When a newer phase kind drops an outcome, an item whose stored outcome
+  lost its edge holds with `outcome not in rules`. It never falls through to `next`, so no item
+  skips a phase unchecked. The loader refuses a rules-file hold with one of these reasons, so a
+  report can tell an engine hold from a rules hold.
 - **A sign-off lever moves an item from the sign-off hold to the merge step,** and at any other
   position moves nothing ([owner sign-off at merge](#owner-sign-off-at-merge)). It keeps the item's
   round and the count of each `{ to }` edge.
@@ -146,9 +160,10 @@ notice ([notices](./notices.md)). An agent asks the owner a question the same wa
 `blocked` with the question as its reason, or `needs-owner` at triage. The owner reads the question
 with `boxxy item show`, answers with `boxxy item note`, and runs `boxxy item retry`.
 
-The next attempt gets the question in `{{ stopped }}` and the answer in `{{ notes }}`, and sees
-nothing else of the last attempt's work. The example prompts therefore tell a blocked agent to put
-its progress in the reason too.
+The next attempt gets the question in `{{ stopped }}` and the answer in `{{ notes }}`. A blocked
+attempt fails, so the next attempt also gets what it left in `{{ previous }}`
+([what a retry gets](#what-a-retry-gets)). A `needs-owner` triage succeeds, and its next attempt
+gets only the question and the answer.
 
 A close-out can also ask for changes, such as filing new items, adding relations or closing the
 item. When its edge is a hold, settle files the new items but withholds every change to the item
@@ -159,9 +174,11 @@ to this one, so a blocked design or build still waits on that item after the ret
 
 An item's design runs in `agent` mode by default. In `attended` mode the owner works with the agent
 in its session, and the agent closes out when the owner is done. The owner sets `designMode` when
-filing or editing the item, or a triage close-out sets it. An attended design takes its seats even
-when the owner is away, so it sleeps and gives them back after `sleep.afterUnattendedMinutes` with
-no owner attached.
+filing or editing the item, or a triage close-out sets it. A triage close-out may move an item from
+`agent` to `attended`, and boxxy refuses one that moves an `attended` item to `agent`, because only
+the owner lowers it. When the owner raises the item to `attended` after the close-out, the settle
+skips the close-out's `agent`. An attended design takes its seats even when the owner is away, so it
+sleeps and gives them back after `sleep.afterUnattendedMinutes` with no owner attached.
 
 A limit caps how many attempts run at once. It has a name, a maximum and a filter on the phase and
 the item's fields. The claim starts an attempt only when every limit that counts it has a free seat,
@@ -261,9 +278,12 @@ A session reads its whole task from its launch prompt. The claim renders it from
 | `findings`            | what sent the build back, from a [review](#the-review), a verify or the [owner](#owner-sign-off-at-merge); a build only |
 | `stopped`             | the question or reason where the latest attempt of this phase stopped; empty after any other close-out                  |
 | `notes`               | one `- <YYYY-MM-DD>: <text>` line per note, oldest first                                                                |
+| `previous`            | what the latest attempt of this phase left, when it failed ([a retry](#what-a-retry-gets)); empty otherwise             |
 | `security`            | `true` when the item has the security mark, else empty                                                                  |
 | `ticket`              | the whole item, `# <title>` then each non-empty section under its own heading; leaves out `security`                    |
 | `attempt_id`, `input` | the attempt's ID, and its input as JSON                                                                                 |
+| `kind`                | the item's kind, which only triage changes; empty for `core.idea`, the kind of an item filed with none                  |
+| `design_mode`         | the item's design mode, `agent` or `attended`; `agent` for an item that sets none                                       |
 
 Every placeholder but `ticket` gives its content only, with no heading. Follow these rules when you
 write a template:
@@ -282,6 +302,27 @@ kept session, the claim wakes it with this prompt, so the agent gets just the ne
 Otherwise a fresh session starts with it, so the rework template must carry the whole task, for
 example with `{{ ticket }}`.
 
+### What a retry gets
+
+The claim looks at the phase's latest attempt that succeeded or failed, and fills `previous` when
+that attempt failed, so the next session can carry on from its work. The claim reads `previous`
+inside the store lock, as it reads the gates. `previous` holds:
+
+- the attempt's number, its failure, atc's exit text and how long it ran;
+- the pull request the failed attempt linked, or else the pull request of the item's latest build
+  that linked one, with its state and head as GitHub gives them;
+- the newest 30 commits on that pull request, or the reason boxxy has none. boxxy keeps no commits
+  when the read fails, or when GitHub's list of the pull request's commits does not end at its head.
+  A failed read never stops the claim;
+- the outcome, reason and friction of the attempt's close-out, or the progress notes it stored with
+  `boxxy attempt note` when it sent no close-out;
+- its [transcript](./sessions.md#saving-the-transcript) state, and the command that prints it.
+
+The input holds `previous` as an object, or null. The placeholder renders it as plain lines with no
+heading. The example build prompt puts it under its own heading. When `previous` names a pull
+request, that prompt asks the agent to continue on that branch, and never to force-push over its
+commits without a reason in the close-out.
+
 ## The build close-out
 
 A `built` close-out cites evidence for every acceptance line in its phase input, and the cited IDs
@@ -289,8 +330,11 @@ join the list when the attempt settles. The server checks nothing about a `test`
 `live-check` citation. A `check` or `verdict` citation is checked evidence: the server read the
 result from GitHub at the pull request's head when the agent recorded it, and refuses the close-out
 with `stale-evidence` when the head has moved since, or when no open pull request gives a head, such
-as a closed or merged one ([evidence](./attempts.md#evidence)). The merge step never reads checked
-evidence again.
+as a closed or merged one ([evidence](./attempts.md#evidence)). A `check` citation may still be
+running, or have no run yet, when the builder records it, so a builder cites a check that only CI
+can run, such as one that boots a VM, without waiting for it. The merge step requires each check
+that the latest `built` close-out cites. It reads the rows only for the names of those checks, and
+reads each check's result again at the head it merges.
 
 ## The review
 
@@ -362,14 +406,20 @@ pipelines:
   merge attempt, so one send-back sends the item back once. A verdict counts only at the head the
   job read.
 
+The required checks are the rules' `merge.checks`, the base branch's required checks, and each
+`check` that the item's latest `built` close-out cites as evidence. The job reads the cited checks
+from the store on each read. For a cited check, only a check run counts, as at
+[evidence](./attempts.md#evidence), because a builder can post a commit status of any name.
+
 The merge rule checks these in order, and the first that decides ends the attempt:
 
 1. The pull request merged or closed: `merged` or `closed`.
 2. A send-back verdict at the current head: `changes-requested`.
 3. The review doesn't cover the current head: `stale`, back to review, so the owner never reads a
    head that no review covers.
-4. A conflict or a red check: `repair`.
-5. A pending check or an unknown mergeable state: the job waits.
+4. A conflict or a red required check: `repair`.
+5. A pending required check or an unknown mergeable state: the job waits, and finishes `stalled`
+   once the merge step's time limit passes. A required check that never reports stays pending.
 6. The forge refused the merge: `refused`.
 7. A sign-off rule matched, or the list is `truncated`, and no approval at the current head:
    `needs-signoff`.
@@ -426,7 +476,7 @@ requests and relations. The first row that matches wins:
 | `held`     | the owner filed it held, and hasn't released it                                                                            |
 | `running`  | it has a live attempt, sleeping or closing ones included                                                                   |
 | `waiting`  | its position is a hold, with the hold's reason                                                                             |
-| `done`     | its position is an end, and a pull request linked to a succeeded build has merged                                          |
+| `done`     | its position is an end, and one of its build pull requests has merged                                                      |
 | `waiting`  | its position is an end and nothing merged: `pull request open`, `no pull request linked` or `pull request closed unmerged` |
 | `idea`     | its phase needs an acceptance list and it has none                                                                         |
 | `waiting`  | its step has a [wait](./ship-watch.md#the-shipped-wait) that returns waiting, with the reason `wait:<kind>`                |
@@ -434,13 +484,23 @@ requests and relations. The first row that matches wins:
 | `ready`    | anything else                                                                                                              |
 
 A held item is the owner's draft: `boxxy item release` starts it at triage. Build, review, verify
-and merge need an acceptance list. An `accepted` triage must leave one and a `designed` close-out
-may replace it, and the claim never starts an `idea` item until the owner adds one or runs
+and merge need an acceptance list. An `accepted` triage must leave one, unless the item goes next to
+a design step that no gate can skip, because the design writes the list. The item goes next to the
+step where its position would stand once the triage settles `accepted` with the kind it sets,
+counting the item's earlier attempts and levers. When the item's own kind holds on `accepted`, the
+hold withholds the kind change, and the item goes to no step. No gate can skip a step with no
+`criteria` and no `waits`, whose `skipWhen` names only a design mode other than the one the item has
+after the triage: the mode the triage sets, or the item's own mode when the triage sets none or the
+owner set `attended`. A `designed` close-out may replace the list. An item that reaches build with
+no list derives `idea`, and the claim never starts an `idea` item until the owner adds one or runs
 `boxxy item retry --phase design`. The `blocked` state means another item is in the way; a `blocked`
 outcome is different, and makes the item `waiting`.
 
-At an end, boxxy derives the state from whether the pull request merged, never from a merge phase's
-outcome, so a merge by hand and a merge by boxxy both make the item `done`. A
+At an end, boxxy derives the state from whether a build pull request merged, never from a merge
+phase's outcome, so a merge by hand and a merge by boxxy both make the item `done`. A
 [pull request link](../interfaces/github.md#linking-a-pull-request) comes from the agent's hook or
-the server's watch. An item on hold stays `waiting` even when its pull request merges. When the pull
-request closed unmerged, the owner runs `boxxy item retry <item> --phase build` or closes the item.
+the server's watch. The item's build pull requests are those linked to its succeeded builds, or,
+when no succeeded build linked one, those linked to any build. A link stays with the build that made
+it first, and a retry pushes to the same pull request, so a failed build's link can hold the pull
+request that merged. An item on hold stays `waiting` even when its pull request merges. When the
+pull request is closed unmerged, run `boxxy item retry <item> --phase build` or close the item.

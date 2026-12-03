@@ -156,6 +156,30 @@ export const attemptMoves: readonly AttemptMove[] = [
     context: (context) => ({ holdGen: context.holdGen + 1 }),
   },
   {
+    // the session ended with no request of boxxy's: the attempt keeps its seats and lease while
+    // the runner resumes the session, and the request stays so that a refused resume sleeps the
+    // attempt for a later wake
+    event: 'dropped',
+    from: ['running'],
+    when: (context) => !context.mark,
+    to: 'waking',
+    effects: [],
+    context: () => ({ wakeRequested: true }),
+  },
+  {
+    event: 'resume-tried',
+    from: ['waking'],
+    to: 'same',
+    effects: [],
+  },
+  {
+    // atc's last word on why a live attempt's session ended; the latest reading wins
+    event: 'exit-seen',
+    from: liveStates,
+    to: 'same',
+    effects: [],
+  },
+  {
     // the wake is done, so a later sleep starts with no request
     event: 'resumed',
     from: ['waking'],

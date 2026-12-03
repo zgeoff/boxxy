@@ -34,7 +34,7 @@ The second column holds the test that settles each point, where one is known.
 
 | Point | The test |
 | --- | --- |
-| That an owner's attach moves atc's last-attached time for a stopped session, and that atc flags a session as waiting again after an attach while the prompt is still open. The adapter reads `session.lastAttachedAt` and `session.state` (`needs_you`) of `atc_session_get`. | Attach once to a scratch session, then read the session. |
+| That an owner's attach moves atc's last-attached time for a stopped session, and that atc flags a session as waiting again after an attach while the prompt is still open. The adapter reads `session.lastAttachedAt` and `session.state` (`blocked`) of `atc_session_get`. | Attach once to a scratch session, then read the session. |
 | Whether atc records a trail event during one long tool call. Without one, the quiet rule puts a working attended session to sleep. The adapter reads `lastActivityAt` of `atc_session_get`. | Run one tool call longer than the quiet time. |
 | Whether the owner's typing in an attached session moves any atc time: `lastActivityAt` or `session.lastAttachedAt` of `atc_session_get`. | The same attach. |
 | That a turn the agent starts by itself, for a scheduled wakeup or a finished background task, writes a hook event to atc, so its activity resets the stall clock. atc's feed shows the `Stop` event at each turn's end; whether Claude Code also fires `UserPromptSubmit` at its start is not checked. | Watch one agent-mode attempt that waits on a scheduled wakeup. |

@@ -181,6 +181,9 @@ export const workFactSchemas = {
 
     // a fact written before the field existed reads as no refusal
     refusal: refusalDetailSchema.nullable().default(null),
+
+    // a fact written before the field existed reads as no exit detail
+    exitDetail: z.string().min(1).nullable().default(null),
     closing: closingCauseSchema.nullable(),
     asleep: z.boolean(),
     sessionStopped: z.boolean(),

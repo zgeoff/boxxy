@@ -1,5 +1,91 @@
 # Changelog
 
+## [0.3.13](https://github.com/zgeoff/boxxy/compare/@boxxy/pepys@0.3.12...@boxxy/pepys@0.3.13) (2026-12-02)
+
+### Miscellaneous Chores
+
+- **@boxxy/pepys:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/model bumped to 0.3.13
+
+## [0.3.12](https://github.com/zgeoff/boxxy/compare/@boxxy/pepys@0.3.11...@boxxy/pepys@0.3.12) (2026-12-02)
+
+### Miscellaneous Chores
+
+- **@boxxy/pepys:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/model bumped to 0.3.12
+
+## [0.3.11](https://github.com/zgeoff/boxxy/compare/@boxxy/pepys@0.3.10...@boxxy/pepys@0.3.11) (2026-12-01)
+
+### Miscellaneous Chores
+
+- **@boxxy/pepys:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/model bumped to 0.3.11
+
+## [0.3.10](https://github.com/zgeoff/boxxy/compare/@boxxy/pepys@0.3.9...@boxxy/pepys@0.3.10) (2026-11-29)
+
+### Features
+
+- **dispatch:** record why a session ended, and iso runner times
+  ([#332](https://github.com/zgeoff/boxxy/issues/332))
+  ([fb2eac1](https://github.com/zgeoff/boxxy/commit/fb2eac18f514b8bf837bef15d06806a24739eacc))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/model bumped to 0.3.10
+
+## [0.3.9](https://github.com/zgeoff/boxxy/compare/@boxxy/pepys@0.3.8...@boxxy/pepys@0.3.9) (2026-11-29)
+
+### Miscellaneous Chores
+
+- **@boxxy/pepys:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/model bumped to 0.3.9
+
+## [0.3.8](https://github.com/zgeoff/boxxy/compare/@boxxy/pepys@0.3.7...@boxxy/pepys@0.3.8) (2026-11-28)
+
+### Miscellaneous Chores
+
+- **@boxxy/pepys:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/model bumped to 0.3.8
+
+## [0.3.7](https://github.com/zgeoff/boxxy/compare/@boxxy/pepys@0.3.6...@boxxy/pepys@0.3.7) (2026-11-28)
+
+### Miscellaneous Chores
+
+- **@boxxy/pepys:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/model bumped to 0.3.7
+
 ## [0.3.6](https://github.com/zgeoff/boxxy/compare/@boxxy/pepys@0.3.5...@boxxy/pepys@0.3.6) (2026-11-22)
 
 ### Miscellaneous Chores

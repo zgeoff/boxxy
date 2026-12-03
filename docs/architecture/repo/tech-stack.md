@@ -22,7 +22,7 @@ The import pins that keep each library in one package are in [Layout](./layout.m
   MCP integration ([the listeners](../interfaces/api-and-auth.md#the-listeners)). It runs on Elysia
   2, the HTTP server, as pepys does, and the catalog pins the exact version of each.
 - **[zgeoff/tools](https://github.com/zgeoff/tools) holds the files every zgeoff repo shares,** such
-  as CI workflows, git hooks, skills and check scripts, and its repo-sync workflow copies them in
+  as CI workflows, git hooks and check scripts, and its repo-sync workflow copies them in
   ([what repo-sync delivers](#what-repo-sync-delivers)).
 - **The code splits into apps, modules, adapters, libs and deployed packages,** and turbo boundaries
   and the `zgeoff/import-zones` lint rule enforce the split ([layout](./layout.md)).
@@ -55,7 +55,7 @@ another `@boxxy/*` package.
 | Tests                 | `bun test` through `@zgeoff/rig`, `@zgeoff/bun-test-extended`, `@faker-js/faker`  | rig runs each kind of test in its own lane with its own limits; the shared matchers                                                 |
 | GitHub                | `@octokit/auth-app`, `@octokit/request`; `msw` and `@msw/data` in tests           | sign the App's JWT and mint its token; fake the REST API in the adapter's tests                                                     |
 | Git hooks and commits | `lefthook`, gitleaks, `@commitlint/cli`, `@zgeoff/commitlint-config`              | fix staged files, scan for secrets, and enforce Conventional Commits, which release-please reads                                    |
-| Repo checks           | `@zgeoff/chex`, `@zgeoff/diet`, `knip`, `@zgeoff/skill-gate`                      | the test layout and docs checks; dead code; the skills an agent loads before an edit                                                |
+| Repo checks           | `@zgeoff/chex`, `@zgeoff/diet`, `knip`, `@zgeoff/agent-hooks`                     | the test layout and docs checks; dead code; the skills an agent loads before an edit                                                |
 
 Return an expected failure as one variant of a union type, so boxxy needs no result library. The
 server writes its logs as JSON lines to stderr, with no log library. boxxy has no OpenTelemetry SDK
@@ -79,7 +79,7 @@ and pepys joins that telemetry to attempts by the session ID
 | `audit-ignores.json`                               | each ignored advisory, with its package, reason and expiry                                                                                                                                           |
 | `review.json`                                      | the config of noslop, the review tool; it lists the synced files so noslop skips them                                                                                                                |
 | `release-please-config.json` and its manifest      | one release component per package ([one version](./release.md#one-version-for-every-package))                                                                                                        |
-| `.claude/settings.json`, `.claude/skill-gate.json` | wire the skill-gate hook, and map file globs to the skills an agent loads before an edit                                                                                                             |
+| `.claude/settings.json`, `.claude/skill-gate.json` | wire the agent hooks, and map file globs to the skills an agent loads before an edit                                                                                                                 |
 | `.github/workflows/`                               | `main.yml` checks `main` and publishes, `npm-packages.yml` rehearses the publish, `repo-sync.yml` pulls the shared files, and `verify.yml` runs the [verify gate](./verify-journeys.md#the-ci-check) |
 
 - **`bunfig.toml`** installs with an isolated linker and saves exact versions. Its
@@ -106,7 +106,7 @@ lists in `include`:
 
 - `.github/workflows/pr.yml`, whose `pr / checks` job the repo's GitHub ruleset requires;
 - `.github/workflows/audit-fix.yml` and `.github/workflows/repo-sync-guard.yml`;
-- the shared skills, and `scripts/run-knip.sh` for the dead-code check;
+- `scripts/run-knip.sh`, for the dead-code check;
 - the PR template, the issue templates, `.editorconfig` and `socket.yml`.
 
 `repo-sync.yml` lists `memory-cap` in `skip`, because diet replaces that entry. The chex baseline
@@ -114,15 +114,11 @@ comes from the `@zgeoff/chex` package. repo-sync overwrites a synced file on the
 change it in zgeoff/tools. To set up a new repo, follow the one-time steps in the zgeoff/tools
 [downstream repo setup runbook](https://github.com/zgeoff/tools/blob/main/docs/runbooks/downstream-repo-setup.md).
 
-boxxy keeps two skill-gate files that repo-sync must leave alone. The first is the hook
-`.claude/hooks/skill-gate/skill-gate.ts`, which `.claude/settings.json` runs before each edit and
-around each shell command. The hook has no entry in the zgeoff/tools manifest, and repo-sync deletes
-such a file unless the repo lists it in `skip`
-([retired files](https://github.com/zgeoff/tools/blob/main/docs/architecture/repo-sync.md#retired-files)),
-so boxxy's `skip` lists `hook-skill-gate`. To replace the hook with `@zgeoff/agent-hooks`, follow
-the steps in the `@zgeoff/skill-gate` README. The second file, `.claude/skill-gate.json`, maps
-boxxy's own file globs to skills. repo-sync never overwrites it, because the `skill-gate-rules`
-entry of zgeoff/tools lists boxxy in its `except`.
+Repo-sync delivers `.claude/hooks/start.ts` through the `hook-start` entry of zgeoff/tools.
+`.claude/settings.json` runs this stub before each edit and around each shell command, and the stub
+hands each hook call to `@zgeoff/agent-hooks`. Edit boxxy's own gate rules in
+`.claude/skill-gate.json`: the `skill-gate-rules` entry of zgeoff/tools lists boxxy in its `except`,
+so repo-sync never overwrites that file.
 
 ## TypeScript and package manifests
 

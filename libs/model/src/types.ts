@@ -20,6 +20,8 @@ export type AttemptId = BrandOf<'attemptId'>;
 
 export type DecisionId = BrandOf<'decisionId'>;
 
+export type CapacityRefusalId = BrandOf<'capacityRefusalId'>;
+
 // A bare UUID version 7. The outbox row's fact ID, an evidence ID that a close-out cites, and
 // each ID in `settled.criteria[].evidence` all have this one brand.
 export type FactId = BrandOf<'factId'>;
@@ -273,6 +275,7 @@ export type ClosingCause =
 
 export type ForcedFailure =
   | 'spawn-refused'
+  | 'host-unavailable'
   | 'no-capacity'
   | 'spawn-lost'
   | 'session-lost'
@@ -293,6 +296,7 @@ export type EngineOutcome = 'lost' | 'unsettleable' | 'skipped';
 export type SkipReason =
   | `no-criteria-tagged:${string}`
   | `check-passed:${string}`
+  | `design-mode:${DesignMode}`
   | `wait-skip:${string}`;
 
 // each field holds a list of values, never one string
@@ -341,14 +345,29 @@ export interface AttemptRow {
   readonly sleptAt: Instant | null;
   readonly wakeRequestedAt: Instant | null;
   readonly wokenAt: Instant | null;
+
+  // when the session of a running attempt dropped, with no request of boxxy's; null once it runs
+  // again, and on an attempt that woke from sleep
+  readonly droppedAt: Instant | null;
+
+  // how many times the session of this attempt dropped
+  readonly drops: number;
+
+  // the latest try to resume a `waking` attempt's session, and how many tries since it dropped or
+  // woke; the backoff between tries reads both
+  readonly resumeTriedAt: Instant | null;
+  readonly resumeTries: number;
   readonly outcome: OutcomeName | EngineOutcome | null;
 
   // what the phase code returned, for an attempt settled as `closeout-unsettleable`
   readonly returnedOutcome: string | null;
 
-  // atc's answer to a spawn that settled the attempt as `no-capacity`; null for every other
-  // attempt and for one settled before boxxy stored it
+  // always null: a spawn refused for capacity keeps no attempt, and the refusal is stored in its
+  // own row
   readonly refusal: RefusalDetail | null;
+
+  // atc's last word on why the session ended, from the latest `ended` reading; kept at the settle
+  readonly exitDetail: string | null;
   readonly strayedAt: Instant | null;
   readonly sessionStoppedAt: Instant | null;
   readonly sessionForgottenAt: Instant | null;
@@ -588,16 +607,6 @@ export type ShipRule =
       readonly release: { readonly prerelease?: boolean };
       readonly then?: { readonly repo: RepoName; readonly tag: string };
     };
-
-// The record that the owner got the notice for one stay of an item at a step that waits. One row
-// for each item and stay, so a second notice for the stay is refused.
-export interface WaitNoticeMark {
-  readonly itemId: ItemId;
-
-  // when the item's position became the step: the start of the stay
-  readonly since: Instant;
-  readonly noticedAt: Instant;
-}
 
 // The ship watch's record that an item's merge commit shipped. One row for each item and commit.
 export interface ItemShipped {
