@@ -1,13 +1,13 @@
 # Close-outs
 
-A close-out is the typed outcome of an attempt. [Close-outs](../../architecture/work/close-outs.md)
-covers the built phase kinds, their parsers and their settles. This design holds the close-out
-constraints and the derived facts that are not built yet.
+A close-out is the typed outcome of an attempt. For the built phase kinds, their parsers and their
+settles, read [Close-outs](../../architecture/work/close-outs.md). The close-out constraints and the
+derived facts below are not built yet.
 
 ## Close-out constraints not built yet
 
 Each phase kind declares its own close-out type in the registry ([rules](./rules.md)). These
-constraints apply to the kinds and fields the design names:
+constraints apply to the phase kinds below:
 
 | Phase kind | Close-out constraint |
 | --- | --- |

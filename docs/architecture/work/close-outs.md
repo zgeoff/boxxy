@@ -10,19 +10,18 @@ has no free-text `learnings` or `intent` field, because nothing would act on eit
 
 Each phase kind brings its own close-out type, a parser for it, and a settle rule that turns a
 parsed close-out into an outcome and a list of effects. The parser runs when the agent sends the
-close-out, and the settle runs when the attempt ends.
-[Close-outs and their limits](./attempts.md#close-outs-and-their-limits) covers how
-`attempt.closeOut` answers each call, and [settle](./attempts.md#settle) covers how the effects are
-applied.
+close-out, and the settle runs when the attempt ends. For how `attempt.closeOut` answers each call,
+read [close-outs and their limits](./attempts.md#close-outs-and-their-limits). For how settle
+applies the effects, read [settle](./attempts.md#settle).
 
 ## The phase kinds
 
 boxxy has seven phase kinds: `triage`, `design`, `build`, `review`, `verify`, `merge` and `live`.
-[The pipeline](./pipeline.md#phases-and-edges) orders them, and the rules file picks which ones each
-item runs. `phaseKinds` in `modules/closeout/` lists every kind that needs no port, for the rules
-loader. The server adds the review phase kind, because the review's parser and settle read through
-its review gate. `libs/model/src/closeouts/types.ts` holds each close-out body and each phase input.
-[The live phase kind](./pipeline.md#the-live-phase-kind) covers the live close-out.
+[The pipeline](./pipeline.md#phases-and-edges) gives their order, and each item runs the ones its
+rules file sets. `phaseKinds` in `modules/closeout/` lists every kind that needs no port, for the
+rules loader. The server adds the review phase kind, because the review's parser and settle read
+through its review gate. `libs/model/src/closeouts/types.ts` holds each close-out body and each
+phase input. For the live close-out, read [the live phase kind](./pipeline.md#the-live-phase-kind).
 
 ## How a parser reads a close-out
 
@@ -38,7 +37,7 @@ and skips the steps after it:
    always fits one outbox item. `closeOutLimits` in `modules/closeout/` holds the limit.
 
 The parser cuts no list. A cut finding or open item would be work lost with no count, and the byte
-limit already bounds the fact. Each parser also gives `jsonSchema`, which `attempt.current` passes
+limit already bounds the fact. Each parser also returns `jsonSchema`, which `attempt.current` passes
 to the session. For every kind but review, it is the schema of the body the agent sends. For review,
 it is the schema of the body the server builds, because the session sends the review tool's raw
 result.
@@ -73,8 +72,8 @@ the parser sets, and may carry `relations`.
   green build, because boxxy reads those from GitHub and CI.
 - **`criteria`** cites evidence for each acceptance line. Each line of an item's acceptance list
   holds an ID, its text, the IDs of its evidence and optional tags.
-  [The build close-out](./pipeline.md#the-build-close-out) covers which citations the server checks,
-  and boxxy never reads the evidence to decide that an item is done
+  [The build close-out](./pipeline.md#the-build-close-out) lists the citations the server checks.
+  boxxy never reads the evidence to decide that an item is done
   ([derived item state](./pipeline.md#derived-item-state)).
 - **`openItems`** lists work the agent found and did not do. Each entry holds `kind`, `title`,
   `body`, an optional `security` and an optional `acceptance` list. `kind` is any item kind the
@@ -98,20 +97,20 @@ included, and the close-out's size limit bounds it. `location` points at a doc i
 null. A design close-out stored with `summary` in place of `text` reads as `text`, with no change to
 the stored data.
 
-A `designed` result may also carry `conclusion`: the answers of an item that asks questions, such as
-an investigation, in markdown, while the design holds how the session found them. `conclusion` holds
-one character or more, and the close-out's size limit bounds it. The next build gets it in its input
-beside the design, or null when the design has none.
+A `designed` result may also carry `conclusion`, in markdown. It holds the answers of an item that
+asks questions, such as an investigation, and the design holds how the session found them.
+`conclusion` holds one character or more, and the close-out's size limit bounds it. The next build
+gets it in its input beside the design, or null when the design has none.
 
-A design can start on an item with no acceptance list, and a later phase that needs one derives
-`idea` without it ([derived item state](./pipeline.md#derived-item-state)). So a `designed` result
-may carry `set.acceptance`, which has the shape of the triage field and replaces the item's list,
-and `openItems`, which has the shape of the build field. The settle records the new list in a
-`boxxy.item.edited` fact with the attempt in `byAttempt`, and files each open item through the same
-dedupe. A `blocked` or `abandoned` result carries neither, and the parser refuses one that does,
-because a blocked design waits on the owner's answer and the next design attempt sends its own list
-and open items. A blocked design's `reason` holds the question and what the design settled so far,
-because the next design gets that reason in its input.
+A design can start on an item with no acceptance list. When a later phase needs a list and the item
+has none, the item derives `idea` ([derived item state](./pipeline.md#derived-item-state)). So a
+`designed` result may carry `set.acceptance`, which has the shape of the triage field and replaces
+the item's list, and `openItems`, which has the shape of the build field. The settle records the new
+list in a `boxxy.item.edited` fact with the attempt in `byAttempt`, and files each open item through
+the same dedupe. A `blocked` or `abandoned` result carries neither, and the parser refuses one that
+does, because a blocked design waits on the owner's answer and the next design attempt sends its own
+list and open items. A blocked design's `reason` holds the question and what the design settled so
+far, because the next design gets that reason in its input.
 
 A `designed` or `blocked` result may carry `relations`, with the shape and the checks of the triage
 field. A design that waits on other work records `{ type: 'blocks', source }`. An `abandoned` result
@@ -123,10 +122,10 @@ A `relations` entry must name an item that exists already, so a design orders th
 on its open items. Each open item of a `designed` result may carry `key`, `blocks` and `blockedBy`.
 `key` is lowercase letters, digits and hyphens. `blocks` lists the items that wait on this one, and
 `blockedBy` the items this one waits on. An entry names the designed item as `item`, and another
-open item of the same close-out by its key. So `{ key: 'scaffold', blocks: ['item'] }` files a
-scaffold item and makes the designed item wait on it. The parser refuses a key given twice, an entry
-that names an unknown key or the open item's own key, and links that make a loop, because a loop of
-`blocks` relations holds each of its items for good.
+open item of the same close-out by its key. For example, `{ key: 'scaffold', blocks: ['item'] }`
+files a scaffold item and makes the designed item wait on it. The parser refuses a key given twice,
+an entry that names an unknown key or the open item's own key, and links that make a loop, because a
+loop of `blocks` relations holds each of its items for good.
 
 The settle adds each link as a `blocks` relation in the same change that files the open items, so
 the designed item derives `blocked` before any pool can pick it. A link to an open item that the
@@ -144,7 +143,7 @@ leaves the designed item out, so an open item with its title still files.
 ## The triage close-out
 
 A triage close-out may set the kind, the design mode, the acceptance list, the body and the
-relations. Its result says what boxxy does with the item:
+relations. boxxy handles the item by the result:
 
 | Result        | Carries                                                         | When                                                              | The settle asks                                                                                                                                                                   |
 | ------------- | --------------------------------------------------------------- | ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -155,7 +154,7 @@ relations. Its result says what boxxy does with the item:
 | `split`       | `openItems`, one part at least, in the shape of the build field | the item holds several pieces of work that can each be done alone | to file each part through the dedupe, and to close the item with the reason `split`. When the close applies, the dedupe leaves the item out, so a part with its title still files |
 
 Each part of a split holds the triage attempt in `foundInAttempt`. The parts get their IDs in the
-settle, so no relation draft can name them. The rules' edge decides the item's end: a hold edge
+settle, so no relation draft can name them. The item ends as the rules' edge sets. A hold edge
 withholds the close, and the parts still file.
 
 A relation draft `{ type, target }` goes from the item to `target`, and `{ type, source }` goes from
@@ -182,8 +181,8 @@ attempt that ended with no close-out, such as at its timeout, is skipped, so its
 the question.
 
 A build also gets the latest design and its `conclusion`, the item's latest pull request, and
-`sentBack`, the latest reason the item came back to build. `sentBack` comes from one of three
-places, and the newest wins:
+`sentBack`, the latest reason the item came back to build. `sentBack` comes from the newest of
+these:
 
 - a review blocked on open findings, with the head it read, the open counts and `answerHint`;
 - a failed verify, with the head it graded and the features that failed;

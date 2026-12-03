@@ -253,8 +253,8 @@ it ([how a parser reads a close-out](./close-outs.md#how-a-parser-reads-a-close-
 problem's path points at the index the agent sent. The parser drops a friction entry whose target is
 missing or null, counts it, and ignores any `frictionDropped` count the agent sends. Before settle
 files an open item, it matches the item against the repo's open items of the same kind by title,
-trimmed, lowercased and with its whitespace collapsed. Two entries in one close-out with the same
-title file only the first.
+trimmed, lowercased and with its whitespace collapsed. When two entries in one close-out share a
+title, settle files only the first.
 
 ## Evidence
 

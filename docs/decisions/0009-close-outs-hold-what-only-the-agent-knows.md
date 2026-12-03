@@ -37,4 +37,4 @@ named fix.
 
 ## Changes
 
-- 2026-12-03: boxxy rejects a close-out that doesn't parse, and the attempt stays open for the agent to send it again. An item is done when it reaches the end of its pipeline and one of its build pull requests has merged, and boxxy never reads the evidence to decide it. The runner writes the merge close-out, and the server builds the review close-out, so neither has an agent behind it.
+- 2026-12-03: boxxy rejects a close-out that doesn't parse, and the attempt stays open for the agent to send it again. An item is done when it reaches the end of its pipeline and one of its build pull requests has merged. boxxy never reads the evidence to decide that. The runner writes the merge close-out, and the server builds the review close-out, so neither has an agent behind it.

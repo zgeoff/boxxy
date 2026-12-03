@@ -5,13 +5,12 @@ Updated: 2026-12-03
 
 ## Decision
 
-boxxy links an attempt to its commits and PRs only from evidence. [Linking a pull
-request](../architecture/interfaces/github.md#linking-a-pull-request) and
-[the pull request watch](../architecture/interfaces/github.md#the-pull-request-watch) describe both
-links.
+boxxy links an attempt to its commits and PRs only from evidence. For both links, read [Linking a
+pull request](../architecture/interfaces/github.md#linking-a-pull-request) and
+[the pull request watch](../architecture/interfaces/github.md#the-pull-request-watch).
 
-- **Commits:** a commit links to its attempt by a trailer with the attempt id.
-- **PRs:** a PostToolUse hook that sees `gh pr create` records the PR against the attempt, from the
+- boxxy links a commit to its attempt by a trailer that holds the attempt id.
+- A PostToolUse hook that sees `gh pr create` records the PR against the attempt, from the
   command's own output.
 
 ## Rejected alternatives
@@ -32,4 +31,4 @@ opened the PR.
 
 ## Changes
 
-- 2026-12-03: both links are built. boxxy never writes the trailer itself: an agent adds it only when its recipe's prompt includes `{{ attempt_id }}`.
+- 2026-12-03: both links are built. boxxy never writes the trailer. An agent adds it only when its recipe's prompt includes `{{ attempt_id }}`.
