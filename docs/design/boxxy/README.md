@@ -39,8 +39,6 @@ Each design doc below covers work that is not fully built. Keep
   commits with no deploy: the sync sidecar, the rules check and the ruleset.
 - [Review, verify and merge](./review-and-merge.md): the `ReviewGate` and `Verifier` ports, the
   job worker, and the merge step that lands a pull request when its checks are green.
-- [Next work list](./next-work-list.md): the slices that build the review, verify and merge design,
-  the verify journeys and owner notices.
 - [Interface sketches](./sketches/README.md): the shape of each interface, as TypeScript files.
 
 ## Reading order

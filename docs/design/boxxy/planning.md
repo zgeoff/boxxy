@@ -5,8 +5,7 @@ defer or expedite, is a concept: a module that registers plug-ins
 ([decision 0004](../../decisions/0004-planning-concepts-are-plug-ins.md)). `buildFrame()` runs the
 plug-ins over the facts and builds one frame. `decide()` reads the frame, with the pools as data in it, and returns
 picks, and never names a concept. To add a sort key, such as cheapest measured work first, write one
-file and add one plug-in reference to the rules. Read this doc before you add a concept or change how boxxy
-orders work, and describe what you build in the architecture doc that owns it, as AGENTS.md says.
+file and add one plug-in reference to the rules.
 
 ## Concepts
 

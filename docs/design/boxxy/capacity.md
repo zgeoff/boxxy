@@ -4,8 +4,7 @@ With this design, boxxy runs attempts on more than one kind of model capacity: s
 with usage windows, and pay-per-token providers that bill money. It covers how boxxy reads each
 source, picks one per attempt, slows down before a source runs out, and compares sources on one
 unit. The whole design is proposed. It ships after the built system the
-[overview](../../architecture/overview.md) describes. Read this doc before you build any part of it,
-and describe what you build in the architecture doc that owns it, as AGENTS.md says.
+[overview](../../architecture/overview.md) describes.
 
 The decision behind this doc is
 [0008: capacity sources and a router](../../decisions/0008-capacity-sources-and-a-router.md). The

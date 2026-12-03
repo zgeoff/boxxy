@@ -1,6 +1,6 @@
 # Review, verify and merge
 
-After a build, boxxy reviews the pull request, has an agent grade the work on the real app, and merges the pull request through GitHub when every required check is green at its head. An agent comes back only for work that needs one: findings to answer, a conflict, a red check or a failed feature. Read this doc before you change the review, verify or merge step, and describe what you build in the architecture doc that owns it, as AGENTS.md says.
+After a build, boxxy reviews the pull request, has an agent grade the work on the real app, and merges the pull request through GitHub when every required check is green at its head. An agent comes back only for work that needs one: findings to answer, a conflict, a red check or a failed feature.
 
 The item holds for the owner in these cases:
 

@@ -4,8 +4,7 @@ The merge train lands each repo's approved pull requests one batch at a time, so
 send every other open pull request back to rebase. Stacks move as one unit, a unit rebases only at
 the front of the train, and the batch size follows the measured rate at which combined batches fail.
 The train comes after the built system the [overview](../../architecture/overview.md) describes; the `modules/train` package will hold
-it (see [the layout](../../architecture/repo/layout.md)). Read this doc before you build any part of
-the train, and describe what you build in the architecture doc that owns it, as AGENTS.md says.
+it (see [the layout](../../architecture/repo/layout.md)).
 
 The decisions behind this doc are
 [0011: merge train rules](../../decisions/0011-merge-train-rules.md) and

@@ -4,8 +4,7 @@ boxxy's core has five nouns: items, links, phases, attempts and asks. An item is
 work. Its kind declares a pipeline of phases as data. Each run of a phase is one attempt through a
 worker, and the attempt ends with a typed close-out. Nobody sets an item's state: boxxy derives it
 from links, attempts, asks and outside facts, a close included. Every entry point reaches this model
-through one command API. Read this doc before you build or change any of the five nouns, and when
-your work builds a part, describe it in its architecture doc, as AGENTS.md says.
+through one command API.
 
 ## Items
 

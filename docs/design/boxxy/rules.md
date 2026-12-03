@@ -5,9 +5,7 @@ boxxy takes two kinds of input, and stores them in two places
 pipelines, gates, experiments and plug-in versions, lives in a git config repo, and boxxy loads it
 as one [rules version](#the-rules-version), from a merged commit when the folder is a git checkout. Levers, such as expedite, rank and
 defer, are facts written through the command API, and act at once. A policy change is a PR that CI replays against past weeks before anyone
-merges it. Every decision records the rules version in force. Read this doc before you change how
-boxxy loads rules or levers, and describe what you build in the architecture doc that owns it, as
-AGENTS.md says.
+merges it. Every decision records the rules version in force.
 
 ## Policy in git
 

@@ -6,8 +6,7 @@ A runner gets work by calling `claimNext`. The boxxy store runs the whole decisi
 deciding and claiming can't be missed, and two runners can never take the same item phase or a
 limit's last seat. The built claim holds the lock for 418 ms at p50 with 20,000 open items
 ([the built claim](#the-built-claim-measured)). At the measured claim rate that is about 1.4% of
-each minute. Read this doc before you change `claimNext`, leases, gate faults or reconcile, and
-describe what you build in the architecture doc that owns it, as AGENTS.md says.
+each minute.
 
 ## claimNext
 

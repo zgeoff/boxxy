@@ -4,8 +4,7 @@ In the full design, boxxy measures what it costs to ship one change, split by ph
 with live experiments. Spend comes in through OpenTelemetry and lands in pepys as facts, beside
 every other input, and a pure `verdict()` turns the facts into a call that the owner approves or
 rejects. Metrics and cohort keys are plug-ins; assignment, the noise floor and the stop rules stay
-fixed in the core. Read this doc before you build a spend query, a metric or the experiment path,
-and describe what you build in the architecture doc that owns it, as AGENTS.md says.
+fixed in the core.
 
 The decisions behind this doc are
 [0006: the measurement verdict with plug-in metrics](../../decisions/0006-measurement-verdict-with-plug-in-metrics.md)
