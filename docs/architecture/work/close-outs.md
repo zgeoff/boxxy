@@ -41,8 +41,9 @@ and skips the steps after it:
 The parser cuts no list. A cut finding or open item would be work lost with no count, and the byte
 limit already bounds the fact. Each parser also returns `jsonSchema`, which `attempt.current` passes
 to the session. For every kind but review, it is the schema of the body the agent sends, after the
-parser drops each friction entry with no target. For review, it is the schema of the body the server
-builds, because the session sends the review tool's raw result.
+parser drops each friction entry with no target and any `frictionDropped` the agent sends. For
+review, it is the schema of the body the server builds, because the session sends the review tool's
+raw result.
 
 ## What each parser refuses and each settle asks for
 
@@ -63,8 +64,8 @@ A blocked or abandoned design, build or verify fails, so it never reads as done 
 is kept for it. Its failure is the outcome name. The engine reads some failure names, such as
 `usage-limit`, and the agent's free-text reason could match one, so the reason stays in the
 close-out. The settles of triage, design, build and verify also ask to record each friction entry as
-a proposal. Review, merge and live close-outs carry no friction. When the rules map the outcome to a
-hold, settle withholds each effect that changes the item, as [settle](./attempts.md#settle) says.
+a proposal. Review, merge and live close-outs carry no friction. For what settle withholds when the
+rules map the outcome to a hold, read [settle](./attempts.md#settle).
 
 ## The build close-out
 
@@ -73,10 +74,11 @@ the parser sets, and may carry `relations`.
 
 - **`result`** records how the attempt ended, from the agent's side. It never records a merge or a
   green build, because boxxy reads those from GitHub and CI.
-- **`criteria`** cites evidence for each acceptance line. Each line of an item's acceptance list
-  holds an ID, its text, the IDs of its evidence and optional tags. For the citations the server
-  checks, read [the build close-out](./pipeline.md#the-build-close-out). boxxy never reads the
-  evidence to decide that an item is done ([derived item state](./pipeline.md#derived-item-state)).
+- **`criteria`** cites evidence for the acceptance lines of the build's step, and a `built` result
+  cites every one. Each line of an item's acceptance list holds an ID, its text, the IDs of its
+  evidence and optional tags. For the citations the server checks, read
+  [the build close-out](./pipeline.md#the-build-close-out). boxxy never reads the evidence to decide
+  that an item is done ([derived item state](./pipeline.md#derived-item-state)).
 - **`openItems`** lists work the agent found and did not do. Each entry holds `kind`, `title`,
   `body`, an optional `security` and an optional `acceptance` list. `kind` is any item kind the
   rules know, and the parser refuses another as `unknown-kind`. `security: true` gives the filed
@@ -141,8 +143,8 @@ records each with its reason in the `settled` fact:
 
 A hold withholds a link to or from the designed item, except a wait of the designed item on an open
 item, and keeps a link between two open items. An open item that the dedupe matched to the designed
-item counts as the designed item. When any link touches the designed item, the dedupe leaves the
-designed item out, so an open item with its title still files.
+item counts as the designed item. When a link names the designed item as `item`, the dedupe leaves
+the designed item out, so an open item with its title still files.
 
 ## The triage close-out
 
@@ -216,12 +218,12 @@ noslop's result. The store, the facts and the phase inputs read it as a `ReviewC
 change to the stored data. pepys reads only its `unrelatedLines`, which comes out null. The review
 parser still refuses that shape, so a session can never send it.
 
-| Stored field                              | Read as                                                                                                                                         |
-| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `verdict` `passed`                        | a `passed` reading with no open finding                                                                                                         |
-| `verdict` `changes-requested`             | a reading blocked on `open-findings`. Each finding counts as `high`, because the old shape kept no severity and each finding sent the item back |
-| the findings' `path`s                     | `findingPaths`, which the next review's `unrelatedLines` reads                                                                                  |
-| the findings' titles, places and bodies   | `answerHint`, which the next build's launch prompt shows, because the review tool never held those findings                                     |
-| `noslop.head`, `noslop.reviewID`          | the reading's `head` and `ref`                                                                                                                  |
-| no round, cause, cost or `unrelatedLines` | `round` and `cause` null, no calls, `unrelatedLines` null                                                                                       |
-| `noslop.report`, the counts, `friction`   | dropped. The settle of that review already recorded the friction as proposals                                                                   |
+| Stored field                              | Read as                                                                                                                                                               |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `verdict` `passed`                        | a `passed` reading with no open finding                                                                                                                               |
+| `verdict` `changes-requested`             | a reading blocked on `open-findings`. Each finding counts as `high`, because the old shape kept no severity and each finding sent the item back                       |
+| the findings' `path`s                     | `findingPaths`, which the next review's `unrelatedLines` reads                                                                                                        |
+| the findings' titles, places and bodies   | `answerHint`, which the next build's launch prompt shows while that review is the newest reason the item came back, because the review tool never held those findings |
+| `noslop.head`, `noslop.reviewID`          | the reading's `head` and `ref`                                                                                                                                        |
+| no round, cause, cost or `unrelatedLines` | `round` and `cause` null, no calls, `unrelatedLines` null                                                                                                             |
+| `noslop.report`, the counts, `friction`   | dropped. The settle of that review already recorded the friction as proposals                                                                                         |

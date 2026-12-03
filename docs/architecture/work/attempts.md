@@ -237,16 +237,16 @@ close-outs, a body that cites no checked evidence, and a resend of a recorded cl
 on GitHub. A failed read answers `retry` and settles nothing, and the CLI exits as for an evidence
 `retry`. The parser's context holds the head only when the close-out cites checked evidence.
 
-In a build close-out, each cited `check` or `verdict` whose recorded head differs from the current
-head gets one `stale-evidence` problem. The problem holds the criterion, the evidence ID, the head
-the evidence was recorded at, and the current head. The current head is null when the close-out has
-no open pull request to read it from, because the server has no forge (no `github` section in the
-config), the item has no linked pull request, GitHub no longer finds the pull request, or the pull
-request is closed or merged. Then every cited `check` or `verdict` gets the problem, with that
-cause, and the CLI's line names the cause. When the head moved, the CLI's line tells the agent to
-cite a `test` or a `live-check` that it ran in place of the stale evidence. The parser never
-re-checks the citations of an earlier round's close-out, and no other evidence kind gets the
-problem.
+In a `built` build close-out, each cited `check` or `verdict` whose recorded head differs from the
+current head gets one `stale-evidence` problem. The problem holds the criterion, the evidence ID,
+the head the evidence was recorded at, and the current head. The current head is null when the
+close-out has no open pull request to read it from, because the server has no forge (no `github`
+section in the config), the item has no linked pull request, GitHub no longer finds the pull
+request, or the pull request is closed or merged. Then every cited `check` or `verdict` gets the
+problem, with that cause, and the CLI's line names the cause. When the head moved, the CLI's line
+tells the agent to cite a `test` or a `live-check` that it ran in place of the stale evidence. The
+parser never re-checks the citations of an earlier round's close-out, and no other evidence kind
+gets the problem.
 
 For the steps the close-out parser runs and the problems it returns, read
 [how a parser reads a close-out](./close-outs.md#how-a-parser-reads-a-close-out). Before settle

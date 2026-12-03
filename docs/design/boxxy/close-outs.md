@@ -23,5 +23,4 @@ boxxy never asks the agent for these, because a fact will record each one:
 | changes the attempt saw | the notify, restart, cancel and ignore facts ([core model](./core-model.md#changes-while-an-attempt-runs)) |
 | owner attention | atc's event trail |
 
-Late outcomes, such as a revert or an escaped defect, attach to the attempt as new facts and never
-change its close-out.
+Late outcomes, such as a revert or an escaped defect, attach to the attempt as new facts.
