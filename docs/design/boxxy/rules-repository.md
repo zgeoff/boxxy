@@ -2,7 +2,7 @@
 
 - **Status:** draft
 
-The deployed server loads its rules from a public git repository, the rules repository `github.com/zgeoff/boxxy-rules`, in place of the copy baked into its image. A merged pull request reaches the live rules within 2 minutes, with no image build and no deploy. A git-sync sidecar in the server's pod fetches `main` into the pod's volume, and the server loads the new commit on its next tick, as [rules](./rules.md#policy-in-git) says it loads any checkout.
+The deployed server loads its rules from a public git repository, the rules repository `github.com/zgeoff/boxxy-rules`, in place of the copy baked into its image. A merged pull request reaches the live rules within 2 minutes, with no image build and no deploy. A git-sync sidecar in the server's pod fetches `main` into the pod's volume, and the server loads the new commit on its next tick, as it loads any checkout ([rules](./rules.md#policy-in-git)).
 
 ## Shape
 

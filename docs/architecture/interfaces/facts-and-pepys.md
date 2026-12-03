@@ -114,8 +114,8 @@ stream `facts.boxxy.runner`. Each rule below names the facts it covers:
   parses: it has one of the other five kinds and no `head`. The server writes a `check` or `verdict`
   fact only after it read the result from GitHub at the pull request's head and the result passed
   ([evidence](../work/attempts.md#evidence)). It writes `head` on those two kinds and leaves the key
-  out of every other evidence fact. Ship the pepys release that accepts the new kinds first, as the
-  rule for new fields above says.
+  out of every other evidence fact. Ship the pepys release that accepts the new kinds first, as for
+  a new field above.
 - **Some outcomes show only on the `settled` fact.** A settle for `stalled`, `skill-missing` or a
   refused spawn writes no other fact. The fact of a refused spawn carries atc's code, cause and
   message in its `refusal` field; a fact written before the field reads as no refusal. Every

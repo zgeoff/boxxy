@@ -5,10 +5,10 @@ a terminal. An agent runs its `attempt` commands inside a session to read its ta
 close-out. A hook plug-in in the agent image runs two more commands for the agent: one installs the
 attempt's skills and binds the session when it starts, and one links each pull request the agent
 opens. The server makes every decision about items and attempts. An owner or `attempt` command reads
-its flags, calls the procedure it names and prints the answer, and `attempt evidence` and
-`attempt close-out` look up the session's attempt first. The two hook commands do more on the
-session's machine, as their sections say. Read this doc before you add a command, change a hook, or
-change what a session needs on its machine.
+its flags, calls the procedure it names and prints the answer. `attempt evidence` and
+`attempt close-out` look up the session's attempt first. The two hook commands also do work on the
+session's machine, which their sections below cover. Read this doc before you add a command, change
+a hook, or change what a session needs on its machine.
 
 [API and auth](./api-and-auth.md) covers the listeners the CLI reaches and who may call each
 procedure. [Attempts](../work/attempts.md) covers the attempt a session's commands act on.

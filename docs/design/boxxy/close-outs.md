@@ -13,7 +13,7 @@ and the attempt stays open for the agent to send it again. The close-out has no 
 
 [`06-closeouts.ts`](./sketches/06-closeouts.ts) holds the shape, `BuildCloseOut`, with four fields:
 `result`, `criteria`, `openItems` and `friction`. The v1 build close-out also takes an optional
-`relations`. The sections below give what each field holds.
+`relations`. Each field has its own section below.
 
 ### result
 
@@ -149,4 +149,4 @@ boxxy never links by time window or file overlap: matching sessions to commits b
 shared files links the wrong session (research). A PR named in an atc session's scope doesn't prove
 that the session opened it either.
 
-The agent adds the trailer itself, as [the pull request watch](../../architecture/interfaces/github.md#the-pull-request-watch) describes.
+The agent adds the trailer itself ([the pull request watch](../../architecture/interfaces/github.md#the-pull-request-watch)).

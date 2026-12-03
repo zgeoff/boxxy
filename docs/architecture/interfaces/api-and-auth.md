@@ -64,7 +64,7 @@ open-world only when it reaches a system outside boxxy: GitHub, or pepys for the
 is idempotent only when a repeat with the same input changes nothing, so a call that appends a fact
 each time is not.
 
-The contract's access table gives each procedure its caller (`owner`, `session`, `hook` or
+The contract's access table holds each procedure's caller (`owner`, `session`, `hook` or
 `owner-or-session`), the actor its [fact](./facts-and-pepys.md) records, the MCP endpoint that lists
 it, its CLI usage line, and the scope the public listener requires. Give each procedure to the
 narrowest caller whose job needs it:

@@ -149,7 +149,7 @@ the item's position: a phase, an end or a hold.
 A rules change never touches a live attempt: the attempt settles by the phase kind loaded when it
 settles. An item between attempts stands wherever the new rules put it. It can move to another
 phase, leave a hold because a `maxAttempts` or `max` went up, or take a hold because one went down.
-That last case sends no hold notice, because boxxy writes a hold notice only at settle. Run
+boxxy sends no hold notice in that last case, because it writes a hold notice only at settle. Run
 `boxxy rules dry-run <file>` before a rules change merges: it prints each open item's position now
 and under the new rules, and writes nothing.
 

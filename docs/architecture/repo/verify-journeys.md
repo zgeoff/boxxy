@@ -189,10 +189,10 @@ in `feature-paths.ts`:
    composition. Their own tests cover them.
 
 Group 1 ignores test files, but no ignore glob matches the CLI's or the server's `src/test-utils/`.
-A change there, the harness included, needs fresh verdicts for all nine features, because it changes
-what a journey proves. No ignore glob matches a source file a journey runs; the list matches prose
-by folder and name, never `**/*.md`, because the rules' prompts are markdown the server sends to
-each session.
+After you change a file there, the harness included, record fresh verdicts for all nine features,
+because the change alters what a journey proves. Keep every source file a journey runs out of the
+ignore list. Match prose there by folder and name, never with `**/*.md`, because the rules' prompts
+are markdown the server sends to each session.
 
 ## The CI check
 
