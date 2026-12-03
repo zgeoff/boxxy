@@ -6,8 +6,7 @@ derived facts below are not built yet.
 
 ## Close-out constraints not built yet
 
-Each phase kind declares its own close-out type in the registry ([rules](./rules.md)). These
-constraints apply to the phase kinds below:
+These constraints apply to phase kinds and fields that are not built:
 
 | Phase kind | Close-out constraint |
 | --- | --- |

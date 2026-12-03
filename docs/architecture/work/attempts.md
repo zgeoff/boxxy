@@ -248,13 +248,11 @@ cite a `test` or a `live-check` that it ran in place of the stale evidence. The 
 re-checks the citations of an earlier round's close-out, and no other evidence kind gets the
 problem.
 
-The close-out parser returns every problem of the first step that fails, and skips the steps after
-it ([how a parser reads a close-out](./close-outs.md#how-a-parser-reads-a-close-out)). Each
-problem's path points at the index the agent sent. The parser drops a friction entry whose target is
-missing or null, counts it, and ignores any `frictionDropped` count the agent sends. Before settle
+For the steps the close-out parser runs and the problems it returns, read
+[how a parser reads a close-out](./close-outs.md#how-a-parser-reads-a-close-out). Before settle
 files an open item, it matches the item against the repo's open items of the same kind by title,
 trimmed, lowercased and with its whitespace collapsed. When two entries in one close-out share a
-title, settle files only the first.
+kind and a title, settle files only the first.
 
 ## Evidence
 

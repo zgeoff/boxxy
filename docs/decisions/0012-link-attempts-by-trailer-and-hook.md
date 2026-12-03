@@ -31,4 +31,4 @@ opened the PR.
 
 ## Changes
 
-- 2026-12-03: both links are built. boxxy never writes the trailer. An agent adds it only when its recipe's prompt includes `{{ attempt_id }}`.
+- 2026-12-03: both links are built. boxxy never writes the trailer. An agent adds it when it has the attempt ID, from `{{ attempt_id }}` in its recipe's prompt or from `attempt.current`.

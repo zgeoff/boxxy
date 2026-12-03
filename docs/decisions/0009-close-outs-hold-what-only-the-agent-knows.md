@@ -5,14 +5,11 @@ Updated: 2026-12-03
 
 ## Decision
 
-An attempt's close-out holds only what the agent alone knows. Commits, PRs, CI, findings, tokens
-and time come from facts. Each phase kind brings its own typed close-out, and an attempt whose
-close-out doesn't parse fails. The [close-outs doc](../architecture/work/close-outs.md) defines each
+An agent's close-out holds only what the agent alone knows. Commits, PRs, CI, findings, tokens and time come from facts. The runner writes a merge job's close-out, and the server builds a review's close-out from the raw result the review session sends. Each phase kind brings its own typed close-out. boxxy rejects a close-out that doesn't parse: an agent's attempt stays open for the agent to send it again, and a job's attempt settles `closeout-unsettleable`. The [close-outs doc](../architecture/work/close-outs.md) defines each
 field.
 
 - `result`: what the attempt did.
-- `criteria`: each criterion linked to its evidence fact. An item is done when every criterion has
-  evidence.
+- `criteria`: each criterion linked to its evidence fact. boxxy never reads the evidence to decide that an item is done ([derived item state](../architecture/work/pipeline.md#derived-item-state)).
 - `openItems`: filed through dedupe, and linked to the attempt.
 - `friction`: names a target (a skill, a rule, a lint, AGENTS.md or a tool) and becomes a proposal.
   Friction with no target is dropped.
@@ -37,4 +34,4 @@ named fix.
 
 ## Changes
 
-- 2026-12-03: boxxy rejects a close-out that doesn't parse, and the attempt stays open for the agent to send it again. An item is done when it reaches the end of its pipeline and one of its build pull requests has merged. boxxy never reads the evidence to decide that. The runner writes the merge close-out, and the server builds the review close-out, so neither has an agent behind it.
+- 2026-12-03: a close-out that doesn't parse is rejected, and no longer fails an agent's attempt. Evidence no longer decides that an item is done. The runner writes the merge close-out, and the server builds the review close-out.
