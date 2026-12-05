@@ -36,10 +36,11 @@ metadata:
 - Test a new store against the claim store contract, as the SQLite store's own test does, so the
   memory store and the real store stay in step.
 - Give a test that bundles or compiles the whole CLI, or starts the whole server with the CLI on it
-  and so grows its process past the unit limit, the `.heavy` suffix, such as
-  `release-cli-assets.heavy.test.ts`, and run it with `bun run test:heavy <file>`. The `heavy` lane
-  sets its own test memory limit in [`rig.config.ts`](../../../rig.config.ts). Never raise the unit
-  lane's limit for such a test.
+  and so grows its process by more than the 100 MiB that `bun run test` allows each test, the
+  `.heavy` suffix, such as `release-cli-assets.heavy.test.ts`, and run it with
+  `bun run test:heavy <file>`. The `heavy` lane sets its own test memory limit in
+  [`rig.config.ts`](../../../rig.config.ts). Never raise the limit of `bun run test` for such a
+  test.
 - Test the CLI against the real server with `createTestCLI` from `apps/cli/src/test-utils/`, in a
   unit test beside the CLI module the test drives. `createTestCLI` runs both apps in the test
   process. `bun run test` runs such a test along with every other test outside `e2e/`, `evals/`,
