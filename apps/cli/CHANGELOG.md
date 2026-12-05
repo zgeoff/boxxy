@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.3.14](https://github.com/zgeoff/boxxy/compare/@boxxy/cli@0.3.13...@boxxy/cli@0.3.14) (2026-12-05)
+
+### Features
+
+- file a build's open item in the repo it names ([#433](https://github.com/zgeoff/boxxy/issues/433))
+  ([c8e2be2](https://github.com/zgeoff/boxxy/commit/c8e2be2e625b39ddd0e77bb8bfc6a0d45d8b7902))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/contract bumped to 0.3.14
+    - @boxxy/model bumped to 0.3.14
+  - devDependencies
+    - @boxxy/auth-oauth bumped to 0.3.14
+    - @boxxy/dispatch bumped to 0.3.14
+    - @boxxy/rules bumped to 0.3.14
+    - @boxxy/server bumped to 0.3.14
+    - @boxxy/store-sqlite bumped to 0.3.14
+
 ## [0.3.13](https://github.com/zgeoff/boxxy/compare/@boxxy/cli@0.3.12...@boxxy/cli@0.3.13) (2026-12-02)
 
 ### Bug Fixes
