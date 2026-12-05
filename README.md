@@ -15,18 +15,13 @@
 
 **boxxy** orchestrates my coding agents ^_^
 
-It ties my whole ecosystem together. [atc](https://github.com/zgeoff/atc) wrangles the agent
-sessions, each one runs on its own [imp](https://github.com/zgeoff/impz),
-[noslop](https://github.com/zgeoff/noslop) reviews what they write, and
-[pepys](https://github.com/zgeoff/pepys) keeps the receipts.
+It ties my whole ecosystem together:
 
-## Install
-
-```sh
-bun add @boxxy/cli @boxxy/server
-```
-
-See the [server README](./apps/server/README.md) for its config and tokens.
+- [atc](https://github.com/zgeoff/atc) wrangles the agent sessions.
+- [impz](https://github.com/zgeoff/impz) gives each session a machine of its own.
+- [noslop](https://github.com/zgeoff/noslop) reviews what the agents write.
+- [wringer](https://github.com/zgeoff/wringer) checks that it works.
+- [pepys](https://github.com/zgeoff/pepys) keeps the receipts.
 
 ## Usage
 
