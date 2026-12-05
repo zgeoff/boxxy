@@ -2,19 +2,17 @@
 
 ## [0.4.0](https://github.com/zgeoff/boxxy/compare/@boxxy/planning@0.3.14...@boxxy/planning@0.4.0) (2026-12-05)
 
-
 ### Miscellaneous Chores
 
-* **@boxxy/planning:** Synchronize boxxy versions
-
+- **@boxxy/planning:** Synchronize boxxy versions
 
 ### Dependencies
 
-* The following workspace dependencies were updated
-  * dependencies
-    * @boxxy/content-hash bumped to 0.4.0
-    * @boxxy/model bumped to 0.4.0
-    * @boxxy/rules bumped to 0.4.0
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/content-hash bumped to 0.4.0
+    - @boxxy/model bumped to 0.4.0
+    - @boxxy/rules bumped to 0.4.0
 
 ## [0.3.14](https://github.com/zgeoff/boxxy/compare/@boxxy/planning@0.3.13...@boxxy/planning@0.3.14) (2026-12-05)
 

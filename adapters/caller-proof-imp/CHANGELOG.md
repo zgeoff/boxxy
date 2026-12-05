@@ -2,19 +2,17 @@
 
 ## [0.4.0](https://github.com/zgeoff/boxxy/compare/@boxxy/caller-proof-imp@0.3.14...@boxxy/caller-proof-imp@0.4.0) (2026-12-05)
 
-
 ### Miscellaneous Chores
 
-* **@boxxy/caller-proof-imp:** Synchronize boxxy versions
-
+- **@boxxy/caller-proof-imp:** Synchronize boxxy versions
 
 ### Dependencies
 
-* The following workspace dependencies were updated
-  * dependencies
-    * @boxxy/model bumped to 0.4.0
-  * devDependencies
-    * @boxxy/dispatch bumped to 0.4.0
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/model bumped to 0.4.0
+  - devDependencies
+    - @boxxy/dispatch bumped to 0.4.0
 
 ## [0.3.14](https://github.com/zgeoff/boxxy/compare/@boxxy/caller-proof-imp@0.3.13...@boxxy/caller-proof-imp@0.3.14) (2026-12-05)
 
