@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.3.14](https://github.com/zgeoff/boxxy/compare/@boxxy/forge-github@0.3.13...@boxxy/forge-github@0.3.14) (2026-12-05)
+
+
+### Miscellaneous Chores
+
+* **@boxxy/forge-github:** Synchronize boxxy versions
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @boxxy/model bumped to 0.3.14
+  * devDependencies
+    * @boxxy/dispatch bumped to 0.3.14
+  * peerDependencies
+    * @boxxy/dispatch bumped to 0.3.14
+
 ## [0.3.13](https://github.com/zgeoff/boxxy/compare/@boxxy/forge-github@0.3.12...@boxxy/forge-github@0.3.13) (2026-12-02)
 
 ### Miscellaneous Chores

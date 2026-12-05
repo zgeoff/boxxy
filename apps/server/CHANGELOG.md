@@ -1,5 +1,34 @@
 # Changelog
 
+## [0.3.14](https://github.com/zgeoff/boxxy/compare/@boxxy/server@0.3.13...@boxxy/server@0.3.14) (2026-12-05)
+
+
+### Features
+
+* file a build's open item in the repo it names ([#433](https://github.com/zgeoff/boxxy/issues/433)) ([c8e2be2](https://github.com/zgeoff/boxxy/commit/c8e2be2e625b39ddd0e77bb8bfc6a0d45d8b7902))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @boxxy/auth-oauth bumped to 0.3.14
+    * @boxxy/caller-proof-imp bumped to 0.3.14
+    * @boxxy/closeout bumped to 0.3.14
+    * @boxxy/content-hash bumped to 0.3.14
+    * @boxxy/contract bumped to 0.3.14
+    * @boxxy/dispatch bumped to 0.3.14
+    * @boxxy/forge-github bumped to 0.3.14
+    * @boxxy/model bumped to 0.3.14
+    * @boxxy/notifier-atc bumped to 0.3.14
+    * @boxxy/pepys bumped to 0.3.14
+    * @boxxy/planning bumped to 0.3.14
+    * @boxxy/review-noslop bumped to 0.3.14
+    * @boxxy/rules bumped to 0.3.14
+    * @boxxy/store-sqlite bumped to 0.3.14
+    * @boxxy/verifier-wringer bumped to 0.3.14
+    * @boxxy/worker-atc bumped to 0.3.14
+
 ## [0.3.13](https://github.com/zgeoff/boxxy/compare/@boxxy/server@0.3.12...@boxxy/server@0.3.13) (2026-12-02)
 
 ### Miscellaneous Chores
