@@ -46,7 +46,7 @@
       "@wringer/gunshi": "0.4.2",
       "@wringer/http": "0.1.12",
       "@wringer/mcp": "0.1.9",
-      "@zgeoff/agent-hooks": "0.3.11",
+      "@zgeoff/agent-hooks": "0.3.14",
       "@zgeoff/bun-test-extended": "0.2.4",
       "@zgeoff/chex": "0.8.5",
       "@zgeoff/commitlint-config": "0.1.2",
