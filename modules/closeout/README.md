@@ -51,8 +51,8 @@ const phases = [...phaseKinds, createReviewPhase(reviewGate)];
 - `countUnrelatedLines`, the changed lines of a later review in files that had no open finding.
 - `closeOutLimits`, the byte limit of a close-out, and `measureJsonBytes`, which measures a value as
   stored.
-- `dedupeOpenItems`, which matches each open item the agent reports to an open item with the same
-  kind and title.
+- `dedupeOpenItems`, which matches each open item the agent reports to an open item of the same
+  repo, kind and title.
 
 ## Documentation
 
