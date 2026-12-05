@@ -220,8 +220,7 @@ check. The job never starts boxxy or runs a journey. First, `bun run verify:lint
 `bun verify lint`, fails when the registry, the map and the skill disagree, such as a glob that
 matches no file or a journey line that won't parse; then `bun run ci:verify-gate` runs the gate on
 the body against the base branch and prints one `::error::` per failing feature and per unmapped
-path. Like the test beside `feature-paths.ts`, the script also fails on a workspace package missing
-from every list, and a glob over several packages doesn't count as listing one.
+path.
 
 - **It reports on every pull request,** with no `if:` or path filter, because the merge step waits
   for each required check, and one that never reports ends the merge attempt with the outcome

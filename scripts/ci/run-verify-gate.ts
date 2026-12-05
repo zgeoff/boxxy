@@ -1,5 +1,4 @@
 import { join } from 'node:path';
-import { getUnplacedPackages } from '../../apps/cli/src/test-utils/verify/feature-paths.ts';
 import { formatGateAnnotations } from './format-gate-annotations.ts';
 import { isRenovatePullRequest } from './is-renovate-pull-request.ts';
 import { parseGateEnvelope } from './parse-gate-envelope.ts';
@@ -60,30 +59,6 @@ export async function runVerifyGate(options: VerifyGateOptions): Promise<number>
     { cwd: options.cwd, env: options.env },
   );
 
-  // A glob over several packages, such as `packages/fir*/**`, maps a new package's files, so the
-  // gate would pass them. Only a glob that spells out the package's name places it.
-  // `-z` keeps a non-ASCII path unquoted, so its package name reads right.
-  const tracked = await options.runCommand(['git', 'ls-files', '-z'], {
-    cwd: options.cwd,
-    env: options.env,
-  });
-
-  if (tracked.exitCode !== 0) {
-    options.writeError(
-      `::error::git ls-files failed, so no package placement was checked: ${tracked.stderr}\n`,
-    );
-
-    return 1;
-  }
-
-  const unplaced = getUnplacedPackages(tracked.stdout.split('\0').filter((path) => path !== ''));
-
-  for (const workspacePackage of unplaced) {
-    options.writeOutput(
-      `::error title=verify gate::${workspacePackage}: no list in feature-paths.ts names this package\n`,
-    );
-  }
-
   // a workflow command counts only at the start of a line
   const output =
     gate.stdout === '' || gate.stdout.endsWith('\n') ? gate.stdout : `${gate.stdout}\n`;
@@ -92,7 +67,7 @@ export async function runVerifyGate(options: VerifyGateOptions): Promise<number>
   options.writeError(gate.stderr);
 
   if (gate.exitCode === 0) {
-    return unplaced.length === 0 ? 0 : 1;
+    return 0;
   }
 
   for (const line of formatGateAnnotations(parseGateEnvelope(gate.stdout))) {

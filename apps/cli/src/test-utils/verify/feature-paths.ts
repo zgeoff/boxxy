@@ -200,7 +200,7 @@ export const ignoredPaths = [
   'package.json',
   'apps/{cli,server}/package.json',
   'modules/{closeout,dispatch,planning,rules,train}/package.json',
-  'adapters/{auth-oauth,caller-proof-imp,forge-github,notifier-atc,review-noslop,store-sqlite,verifier-wringer,worker-atc}/package.json',
+  'adapters/{auth-oauth,caller-proof-imp,forge-github,git-subprocess,notifier-atc,review-noslop,store-sqlite,verifier-wringer,worker-atc}/package.json',
   'libs/{content-hash,contract,model,prompt-template}/package.json',
   'packages/pepys/package.json',
   'bun.lock',
