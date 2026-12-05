@@ -83,12 +83,13 @@ the parser sets, and may carry `relations`.
   `body`, an optional `security` and an optional `acceptance` list. `kind` is any item kind the
   rules know, and the parser refuses another as `unknown-kind`. Settle files a build's entry
   untriaged, as `core.idea`, so triage picks its kind and whether it gets a design, and ends the
-  filed body with a line that names the builder's `kind` as a hint. A design's entries file with the
-  kind the design gave them. `security: true` gives the filed item the
-  [security mark](./pipeline.md#what-an-item-records). Settle files each entry through the dedupe
-  that [close-outs and their limits](./attempts.md#close-outs-and-their-limits) describes. When an
-  entry matches an open item, settle files nothing, and the `settled` fact lists the existing item.
-  An item filed from an open item holds the attempt that reported it in `foundInAttempt`.
+  filed body with a line that names the builder's `kind` as a hint, unless that kind is already
+  `core.idea`. A design's entries file with the kind the design gave them. `security: true` gives
+  the filed item the [security mark](./pipeline.md#what-an-item-records). Settle files each entry
+  through the dedupe that [close-outs and their limits](./attempts.md#close-outs-and-their-limits)
+  describes. When an entry matches an open item, settle files nothing, and the `settled` fact lists
+  the existing item. An item filed from an open item holds the attempt that reported it in
+  `foundInAttempt`.
 - **`relations`** have the shape and the checks of the triage field. A build that waits on other
   work records `{ type: 'blocks', source }`, and the item waits on that work.
 - **`friction`** lists what slowed the agent. Each entry has a target: a skill, a rule, a lint, an
