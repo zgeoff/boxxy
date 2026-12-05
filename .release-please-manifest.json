@@ -11,6 +11,7 @@
   "libs/contract": "0.3.14",
   "adapters/forge-github": "0.3.14",
   "adapters/notifier-atc": "0.3.14",
+  "adapters/git-subprocess": "0.3.14",
   "packages/pepys": "0.3.14",
   "apps/server": "0.3.14",
   "adapters/worker-atc": "0.3.14",

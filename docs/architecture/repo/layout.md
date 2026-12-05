@@ -31,6 +31,7 @@ boxxy/
 │   ├── worker-atc/        starts and reads attempt sessions through atc
 │   ├── notifier-atc/      sends a hold notice as an atc message
 │   ├── forge-github/      pull request and commit links, checks and the merge
+│   ├── git-subprocess/    runs git for the CLI and for the server's rules checkout
 │   ├── review-noslop/     checks and posts a review session's noslop result
 │   ├── verifier-wringer/  reads a pull request's verify check and report
 │   └── caller-proof-imp/  proves a session's caller from the imp broker's identity token
@@ -126,6 +127,9 @@ The rule has these other entries:
 - **`domain-io`** fails an import of `node:fs`, `node:child_process`, `node:net`, `node:http` or
   `node:https` in a module or lib, and oxlint's `no-restricted-globals` fails any use of `Date`,
   `process` or `Bun` there. Time and settings come in as arguments, so a test or a replay sets them.
+  The `zgeoff/no-domain-io` rule fails the same I/O, and `zgeoff/no-unported-call` fails `fetch`,
+  `Date.now()`, `new Date()` and `Bun.spawn` in an app, outside `src/main.ts` and `src/start-*.ts`.
+  In an app, reach those through a port that an adapter implements.
 - **`unresolved`** fails a deep import, such as `@boxxy/planning/src/decide.ts`. A package imports
   another only through an entry in its `exports`, such as `.` or `./test-utils/*`.
 

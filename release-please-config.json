@@ -22,6 +22,7 @@
         "@boxxy/contract",
         "@boxxy/dispatch",
         "@boxxy/forge-github",
+        "@boxxy/git-subprocess",
         "@boxxy/model",
         "@boxxy/notifier-atc",
         "@boxxy/pepys",
@@ -84,6 +85,10 @@
     },
     "adapters/notifier-atc": {
       "component": "@boxxy/notifier-atc",
+      "initial-version": "0.1.0"
+    },
+    "adapters/git-subprocess": {
+      "component": "@boxxy/git-subprocess",
       "initial-version": "0.1.0"
     },
     "adapters/forge-github": {

@@ -2,8 +2,8 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { runGit } from '../run-git.ts';
 import { createSkillsRepo } from './create-skills-repo.ts';
+import { runRealGit } from './run-real-git.ts';
 
 async function setupTest() {
   const folder = await mkdtemp(join(tmpdir(), 'boxxy-test-skills-'));
@@ -25,9 +25,9 @@ test('it makes a repository whose commit another repository fetches by ID', asyn
 
   onTestFinished(() => rm(mine, { recursive: true, force: true }));
 
-  await runGit(['init', '--quiet'], mine);
+  await runRealGit(['init', '--quiet'], mine);
 
-  const fetched = await runGit(
+  const fetched = await runRealGit(
     ['fetch', '--quiet', '--depth', '1', `${repo.baseURL}/${repo.source}.git`, repo.ref],
     mine,
   );

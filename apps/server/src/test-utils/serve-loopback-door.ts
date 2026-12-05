@@ -33,7 +33,6 @@ export async function serveLoopbackDoor(options: LoopbackDoorOptions): Promise<L
     hostname: '127.0.0.1',
     port: 0,
     maxRequestBodySize: maxRequestBytes,
-    // oxlint-disable-next-line zgeoff/function-verb -- Bun.serve names its handler fetch
     fetch: (request) =>
       answer.current === null
         ? new Response('the door is starting', { status: 503 })

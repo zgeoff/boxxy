@@ -3,8 +3,8 @@ import type { TestServer, TestServerOptions } from '@boxxy/server/test-utils/cre
 import { createTestServer } from '@boxxy/server/test-utils/create-test-server';
 import { makeBrokerSend } from '@boxxy/server/test-utils/make-broker-send';
 import { runCLI } from '../cli/run-cli.ts';
-import { runGit } from '../run-git.ts';
 import type { CLIDeps, CLIResult } from '../types.ts';
+import { runRealGit } from './run-real-git.ts';
 
 interface RunInput {
   readonly stdin?: string;
@@ -48,7 +48,7 @@ export async function createTestCLI(options: TestServerOptions = {}): Promise<Te
         send: input.from === 'session' ? sendFromSession : send,
         readStdin: () => Promise.resolve(input.stdin ?? ''),
         readFile: (path) => readFile(path, 'utf8'),
-        runGit,
+        runGit: runRealGit,
         sleep: (durationMs) => {
           slept.push(durationMs);
 

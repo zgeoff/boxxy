@@ -39,6 +39,7 @@
     "@boxxy/contract": "workspace:*",
     "@boxxy/dispatch": "workspace:*",
     "@boxxy/forge-github": "workspace:*",
+    "@boxxy/git-subprocess": "workspace:*",
     "@boxxy/model": "workspace:*",
     "@boxxy/notifier-atc": "workspace:*",
     "@boxxy/pepys": "workspace:*",

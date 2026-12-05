@@ -1,6 +1,6 @@
 import { join } from 'node:path';
-import { runGit } from '../run-git.ts';
 import { commitGitFolder } from './commit-git-folder.ts';
+import { runRealGit } from './run-real-git.ts';
 
 export interface SkillsRepoInput {
   // an empty folder of the test; the repository is made inside it
@@ -35,7 +35,7 @@ export async function createSkillsRepo(input: SkillsRepoInput): Promise<SkillsRe
     files: { ...Object.fromEntries(files), 'README.md': 'skills\n' },
   });
 
-  const configured = await runGit(['config', 'uploadpack.allowAnySHA1InWant', 'true'], repo);
+  const configured = await runRealGit(['config', 'uploadpack.allowAnySHA1InWant', 'true'], repo);
 
   if (configured.exitCode !== 0) {
     throw new Error(`git config failed: ${configured.output}`);
