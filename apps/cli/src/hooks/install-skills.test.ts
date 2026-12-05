@@ -11,10 +11,10 @@ import {
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { runGit } from '../run-git.ts';
 import { commitGitFolder } from '../test-utils/commit-git-folder.ts';
 import type { SkillsRepo } from '../test-utils/create-skills-repo.ts';
 import { createSkillsRepo } from '../test-utils/create-skills-repo.ts';
+import { runRealGit } from '../test-utils/run-real-git.ts';
 import { installSkills } from './install-skills.ts';
 
 async function setupTest() {
@@ -33,7 +33,7 @@ async function setupTest() {
       names,
       workspace: cwd,
       baseURL: repo.baseURL,
-      runGit,
+      runGit: runRealGit,
     });
 
   return {
@@ -58,7 +58,12 @@ test('it leaves a skill the repository commits as committed, extra files include
 
   const repo = await ctx.makeRepo({ 'docs-writing': { 'SKILL.md': 'pinned\n' } });
   const missing = await ctx.install(repo, ['docs-writing']);
-  const status = await runGit(['status', '--porcelain', '--untracked-files=all'], ctx.workspace);
+
+  const status = await runRealGit(
+    ['status', '--porcelain', '--untracked-files=all'],
+    ctx.workspace,
+  );
+
   const skill = await readFile(join(ctx.workspace, '.agents/skills/docs-writing/SKILL.md'), 'utf8');
 
   expect(missing).toStrictEqual([]);
@@ -84,7 +89,12 @@ test('it installs beside a committed skill in a repository that links .claude/sk
   });
 
   const missing = await ctx.install(repo, ['alpha', 'docs-writing']);
-  const status = await runGit(['status', '--porcelain', '--untracked-files=all'], ctx.workspace);
+
+  const status = await runRealGit(
+    ['status', '--porcelain', '--untracked-files=all'],
+    ctx.workspace,
+  );
+
   const exclude = await readFile(join(ctx.workspace, '.git/info/exclude'), 'utf8');
 
   const throughLink = await Promise.all(
@@ -149,7 +159,12 @@ test('it lists each skill it copies in info/exclude, so git status shows no new 
   });
 
   const missing = await ctx.install(repo, ['alpha', 'beta', 'docs-writing']);
-  const status = await runGit(['status', '--porcelain', '--untracked-files=all'], ctx.workspace);
+
+  const status = await runRealGit(
+    ['status', '--porcelain', '--untracked-files=all'],
+    ctx.workspace,
+  );
+
   const exclude = await readFile(join(ctx.workspace, '.git/info/exclude'), 'utf8');
   const alpha = await readFile(join(ctx.workspace, '.agents/skills/alpha/SKILL.md'), 'utf8');
 
@@ -174,7 +189,11 @@ test('it copies a skill into a folder the repository ignores and adds no exclude
 
   const missing = await ctx.install(repo, ['alpha'], join(ctx.workspace, 'runs/one'));
   const after = await readFile(exclude, 'utf8');
-  const status = await runGit(['status', '--porcelain', '--untracked-files=all'], ctx.workspace);
+
+  const status = await runRealGit(
+    ['status', '--porcelain', '--untracked-files=all'],
+    ctx.workspace,
+  );
 
   expect(missing).toStrictEqual([]);
   expect(after).toBe(before);
@@ -201,7 +220,10 @@ test('it creates .agents/skills in a repository with no .agents folder and insta
 
   expect(missing).toStrictEqual([]);
 
-  const status = await runGit(['status', '--porcelain', '--untracked-files=all'], ctx.workspace);
+  const status = await runRealGit(
+    ['status', '--porcelain', '--untracked-files=all'],
+    ctx.workspace,
+  );
 
   const installed = await Promise.all(
     ['alpha', 'beta'].map((name) =>
@@ -225,7 +247,12 @@ test('it returns every name and creates nothing when the workspace is missing', 
   });
 
   const missing = await ctx.install(repo, ['alpha', 'beta'], join(ctx.workspace, 'app'));
-  const status = await runGit(['status', '--porcelain', '--untracked-files=all'], ctx.workspace);
+
+  const status = await runRealGit(
+    ['status', '--porcelain', '--untracked-files=all'],
+    ctx.workspace,
+  );
+
   const workspaceEntries = await readdir(ctx.workspace);
   const gitFiles = await readdir(join(ctx.workspace, '.git/info'));
   const exclude = await readFile(join(ctx.workspace, '.git/info/exclude'), 'utf8');
@@ -247,12 +274,12 @@ test('it keeps the exclude line of a copy in one worktree when another worktree 
 
   const other = join(ctx.folder, 'other');
 
-  await runGit(['worktree', 'add', '--quiet', '-b', 'other', other], ctx.workspace);
+  await runRealGit(['worktree', 'add', '--quiet', '-b', 'other', other], ctx.workspace);
   await mkdir(join(other, '.agents/skills/alpha'), { recursive: true });
   await writeFile(join(other, '.agents/skills/alpha/SKILL.md'), 'committed\n');
-  await runGit(['add', '.agents/skills/alpha'], other);
+  await runRealGit(['add', '.agents/skills/alpha'], other);
 
-  await runGit(
+  await runRealGit(
     [
       '-c',
       'user.name=Test',
@@ -275,7 +302,7 @@ test('it keeps the exclude line of a copy in one worktree when another worktree 
 
   const statuses = await Promise.all(
     [ctx.workspace, other].map((folder) =>
-      runGit(['status', '--porcelain', '--untracked-files=all'], folder),
+      runRealGit(['status', '--porcelain', '--untracked-files=all'], folder),
     ),
   );
 
@@ -332,7 +359,11 @@ test('it lists a copied skill by its escaped path from the top when the workspac
 
   await ctx.install(repo, ['alpha'], join(ctx.workspace, 'a b[1]'));
 
-  const status = await runGit(['status', '--porcelain', '--untracked-files=all'], ctx.workspace);
+  const status = await runRealGit(
+    ['status', '--porcelain', '--untracked-files=all'],
+    ctx.workspace,
+  );
+
   const exclude = await readFile(join(ctx.workspace, '.git/info/exclude'), 'utf8');
 
   expect(status).toStrictEqual({ exitCode: 0, output: '' });
@@ -426,7 +457,7 @@ test('it returns every name when the rules have no pin', async () => {
     names: ['alpha'],
     workspace: ctx.workspace,
     baseURL: ctx.folder,
-    runGit,
+    runGit: runRealGit,
   });
 
   expect(missing).toStrictEqual(['alpha']);
@@ -452,7 +483,7 @@ test('it returns a pin whose repository name is not owner/name as missing', asyn
     names: ['alpha'],
     workspace: ctx.workspace,
     baseURL: ctx.folder,
-    runGit,
+    runGit: runRealGit,
   });
 
   expect(missing).toStrictEqual(['alpha']);
@@ -495,7 +526,7 @@ test('it returns the name as missing when .agents/skills becomes a symbolic link
     workspace: ctx.workspace,
     baseURL: repo.baseURL,
     runGit: async (args, folder) => {
-      const result = await runGit(args, folder);
+      const result = await runRealGit(args, folder);
 
       if (args[0] === 'checkout') {
         await rename(skills, join(ctx.folder, 'skills-moved'));

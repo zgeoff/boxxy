@@ -1,9 +1,9 @@
-import { expect, test } from 'bun:test';
+import { expect, expectTypeOf, test } from 'bun:test';
 import { brandSchemas } from '../rows/brand-schemas.ts';
 import { buildMockV1AttemptRow } from '../test-utils/build-mock-v1-attempt-row.ts';
 import { buildMockV1ItemView } from '../test-utils/build-mock-v1-item-view.ts';
 import { definePhase } from './define-phase.ts';
-import type { PhaseKind } from './types.ts';
+import type { PhaseKind, Settlement } from './types.ts';
 
 test('it gives the registry a phase kind that settles the close-out it is given', () => {
   const phase: PhaseKind = definePhase({
@@ -44,24 +44,6 @@ test('it gives the registry a phase kind that settles the close-out it is given'
 });
 
 test('it refuses at compile time a settle that answers with an outcome the kind does not list', () => {
-  const phase = definePhase({
-    name: brandSchemas.phaseName.parse('check'),
-    version: 1,
-    worker: brandSchemas.workerKindName.parse('atc.session'),
-    outcomes: ['passed', 'failed'],
-    needsAcceptance: false,
-    input: () => ({}),
-    closeOut: { parse: (raw) => ({ kind: 'valid', closeOut: raw }), jsonSchema: {} },
-    settle: () => ({
-      state: 'succeeded',
-      failure: null,
-
-      // @ts-expect-error -- `approved` is not in the kind's outcome list
-      outcome: 'approved',
-      effects: [],
-      frictionDropped: 0,
-    }),
-  });
-
-  expect(phase.outcomes).toStrictEqual(['passed', 'failed']);
+  expectTypeOf<Settlement<'approved'>>().not.toExtend<Settlement<'passed' | 'failed'>>();
+  expectTypeOf<Settlement<'passed'>>().toExtend<Settlement<'passed' | 'failed'>>();
 });

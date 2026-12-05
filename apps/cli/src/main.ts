@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 import { readFile } from 'node:fs/promises';
+import { createGitRunner } from '@boxxy/git-subprocess';
 import { runCLI } from './cli/run-cli.ts';
-import { runGit } from './run-git.ts';
 
 // The entry of the `boxxy` command: the real environment, stdin, files and git, given to `runCLI`.
 const result = await runCLI(
@@ -9,7 +9,7 @@ const result = await runCLI(
     env: process.env,
     readStdin: () => Bun.stdin.text(),
     readFile: (path) => readFile(path, 'utf8'),
-    runGit,
+    runGit: createGitRunner(process.env),
     sleep: (durationMs) => Bun.sleep(durationMs),
     now: () => Date.now(),
     writeStdout: (text) =>

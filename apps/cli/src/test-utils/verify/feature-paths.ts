@@ -20,6 +20,7 @@ const session = [
   ...tick,
   'apps/cli/src/commands/{attempt-commands,describe-checked-refusal,describe-close-out-problem,hook-commands}.ts',
   'apps/cli/src/hooks/{build-skill-exclude,format-session-guide,install-skills,parse-hook-payload,pick-pull-request-url,run-post-tool-use-hook,run-session-start-hook,wait-for-attempt}.ts',
+  'adapters/git-subprocess/src/{build-git-env,create-git-runner,index,types}.ts',
   'apps/server/src/handlers/{attempt-handlers,attempt-transcript-handler,read-session-attempt}.ts',
   'apps/server/src/transcripts/make-attempt-row-filter.ts',
 ];
@@ -134,6 +135,7 @@ export const ignoredPaths = [
   'adapters/worker-atc/**',
   'adapters/caller-proof-imp/**',
   'adapters/notifier-atc/**',
+  'adapters/git-subprocess/src/create-git-reader.ts',
   'adapters/forge-github/**',
   'adapters/review-noslop/**',
   'apps/server/src/{main,start-server,no-caller-proof,create-capacity-backoff}.ts',

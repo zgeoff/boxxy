@@ -2,6 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { cp, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { createGitReader } from '@boxxy/git-subprocess';
 import { $ } from 'bun';
 import { buildServerRegistrations } from './build-server-registrations.ts';
 import { createRulesHolder } from './create-rules-holder.ts';
@@ -29,6 +30,7 @@ async function setupTest() {
     ),
     readRulesFile: () => Bun.file(path.join(folder, 'rules.yaml')).text(),
     writeRulesFile: (text: string) => Bun.write(path.join(folder, 'rules.yaml'), text),
+    git: createGitReader(),
     runGit: (args: readonly string[]) =>
       $`git -C ${folder} -c user.name=test -c user.email=test@example.com ${args}`.quiet(),
   };
@@ -39,6 +41,7 @@ test('it loads the rules of a plain folder', async () => {
 
   const answer = await createRulesHolder(
     { folder: ctx.folder, ref: 'origin/main' },
+    ctx.git,
     ctx.log,
     ctx.registrations,
   );
@@ -51,6 +54,7 @@ test('it keeps the rules and records the refusal when a reload is refused', asyn
 
   const answer = await createRulesHolder(
     { folder: ctx.folder, ref: 'origin/main' },
+    ctx.git,
     ctx.log,
     ctx.registrations,
   );
@@ -78,6 +82,7 @@ test('it loads a changed rules file on reload', async () => {
 
   const answer = await createRulesHolder(
     { folder: ctx.folder, ref: 'origin/main' },
+    ctx.git,
     ctx.log,
     ctx.registrations,
   );
@@ -100,6 +105,7 @@ test('it refuses a folder whose rules do not load', async () => {
 
   const answer = await createRulesHolder(
     { folder: ctx.folder, ref: 'origin/main' },
+    ctx.git,
     ctx.log,
     ctx.registrations,
   );
@@ -117,6 +123,7 @@ test('it keeps the rules when a reload finds a commit that the rules ref does no
 
   const answer = await createRulesHolder(
     { folder: ctx.folder, ref: 'origin/main' },
+    ctx.git,
     ctx.log,
     ctx.registrations,
   );

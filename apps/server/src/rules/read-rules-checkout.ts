@@ -1,11 +1,16 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { $ } from 'bun';
 import type { RulesCheckout } from './load-server-rules.ts';
 
 export type CheckoutAnswer =
   | { readonly kind: 'read'; readonly checkout: RulesCheckout }
   | { readonly kind: 'rejected'; readonly reason: string };
+
+// Runs `git` with the arguments and waits for it. The adapter gives the exit code and the bytes
+// git printed to stdout, and throws on nothing but a failure to start git.
+export type RulesGit = (
+  args: readonly string[],
+) => Promise<{ readonly exitCode: number; readonly stdout: Uint8Array }>;
 
 // Where the rules come from: a checkout, and the ref whose history holds every commit it may load
 export interface RulesSource {
@@ -16,33 +21,31 @@ export interface RulesSource {
 // A git checkout gives its committed files at HEAD, when the ref's history holds HEAD, so only a
 // merged commit loads. A checkout with uncommitted changes is refused. A folder with no `.git`
 // gives every file that is not hidden, with no ref check.
-export function readRulesCheckout(source: RulesSource): Promise<CheckoutAnswer> {
+export function readRulesCheckout(source: RulesSource, git: RulesGit): Promise<CheckoutAnswer> {
   return existsSync(path.join(source.folder, '.git'))
-    ? readGitCheckout(source)
+    ? readGitCheckout(source, git)
     : readFolder(source.folder);
 }
 
-async function readGitCheckout(source: RulesSource): Promise<CheckoutAnswer> {
+async function readGitCheckout(source: RulesSource, git: RulesGit): Promise<CheckoutAnswer> {
   const folder = source.folder;
 
-  // Every git call ignores `git replace`, which could swap a reviewed object for unreviewed bytes
-  // while HEAD and the tree stay clean.
-  const status = await $`git --no-replace-objects -C ${folder} status --porcelain`
-    .quiet()
-    .nothrow();
+  const status = await runGit(git, folder, ['status', '--porcelain']);
 
   if (status.exitCode !== 0) {
     return { kind: 'rejected', reason: `git could not read ${folder}` };
   }
 
-  if (status.text().trim() !== '') {
+  if (decode(status.stdout).trim() !== '') {
     return { kind: 'rejected', reason: 'the rules checkout has uncommitted changes' };
   }
 
-  const ref =
-    await $`git --no-replace-objects -C ${folder} rev-parse --verify --quiet ${`${source.ref}^{commit}`}`
-      .quiet()
-      .nothrow();
+  const ref = await runGit(git, folder, [
+    'rev-parse',
+    '--verify',
+    '--quiet',
+    `${source.ref}^{commit}`,
+  ]);
 
   if (ref.exitCode !== 0) {
     return { kind: 'rejected', reason: `git could not read the rules ref ${source.ref}` };
@@ -50,21 +53,15 @@ async function readGitCheckout(source: RulesSource): Promise<CheckoutAnswer> {
 
   // HEAD can move while the server reads, so every later step names this one commit ID, and the
   // files come from git, never from the working tree.
-  const head =
-    await $`git --no-replace-objects -C ${folder} rev-parse --verify --quiet HEAD^{commit}`
-      .quiet()
-      .nothrow();
+  const head = await runGit(git, folder, ['rev-parse', '--verify', '--quiet', 'HEAD^{commit}']);
 
   if (head.exitCode !== 0) {
     return { kind: 'rejected', reason: `git could not read the HEAD of ${folder}` };
   }
 
-  const commit = head.text().trim();
+  const commit = decode(head.stdout).trim();
 
-  const merged =
-    await $`git --no-replace-objects -C ${folder} merge-base --is-ancestor ${commit} ${source.ref}`
-      .quiet()
-      .nothrow();
+  const merged = await runGit(git, folder, ['merge-base', '--is-ancestor', commit, source.ref]);
 
   if (merged.exitCode !== 0) {
     return {
@@ -73,9 +70,9 @@ async function readGitCheckout(source: RulesSource): Promise<CheckoutAnswer> {
     };
   }
 
-  const listed = await $`git --no-replace-objects -C ${folder} ls-tree -r -z --full-tree ${commit}`
-    .quiet()
-    .text();
+  const tree = await runGitOrThrow(git, folder, ['ls-tree', '-r', '-z', '--full-tree', commit]);
+
+  const listed = decode(tree);
 
   const entries = listed
     .split('\0')
@@ -91,9 +88,33 @@ async function readGitCheckout(source: RulesSource): Promise<CheckoutAnswer> {
     };
   }
 
-  const files = await readCommitFiles(folder, entries);
+  const files = await readCommitFiles(git, folder, entries);
 
   return { kind: 'read', checkout: { commit, files } };
+}
+
+// Every git call ignores `git replace`, which could swap a reviewed object for unreviewed bytes
+// while HEAD and the tree stay clean.
+function runGit(git: RulesGit, folder: string, args: readonly string[]) {
+  return git(['--no-replace-objects', '-C', folder, ...args]);
+}
+
+function decode(bytes: Uint8Array): string {
+  return new TextDecoder().decode(bytes);
+}
+
+async function runGitOrThrow(
+  git: RulesGit,
+  folder: string,
+  args: readonly string[],
+): Promise<Uint8Array> {
+  const result = await runGit(git, folder, args);
+
+  if (result.exitCode !== 0) {
+    throw new Error(`git ${args[0]} failed in ${folder} with exit code ${result.exitCode}`);
+  }
+
+  return result.stdout;
 }
 
 interface TreeEntry {
@@ -117,6 +138,7 @@ function isPlainFile(entry: TreeEntry): boolean {
 }
 
 async function readCommitFiles(
+  git: RulesGit,
   folder: string,
   entries: readonly TreeEntry[],
 ): Promise<ReadonlyMap<string, Uint8Array>> {
@@ -124,10 +146,9 @@ async function readCommitFiles(
     entries
       .toSorted((left, right) => (left.path < right.path ? -1 : 1))
       .map(async (entry): Promise<[string, Uint8Array]> => {
-        const blob =
-          await $`git --no-replace-objects -C ${folder} cat-file blob ${entry.object}`.quiet();
+        const blob = await runGitOrThrow(git, folder, ['cat-file', 'blob', entry.object]);
 
-        return [entry.path, new Uint8Array(blob.stdout)];
+        return [entry.path, blob];
       }),
   );
 

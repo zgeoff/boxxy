@@ -1,6 +1,8 @@
 import { join } from 'node:path';
-import { runGit } from '../run-git.ts';
+import { createGitRunner } from '@boxxy/git-subprocess';
 import { commitGitFolder } from './commit-git-folder.ts';
+
+const runGit = createGitRunner(process.env);
 
 export interface SkillsRepoInput {
   // an empty folder of the test; the repository is made inside it

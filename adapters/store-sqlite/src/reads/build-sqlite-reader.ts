@@ -272,7 +272,6 @@ export function buildSQLiteReader(db: Kysely<StoreDatabase>): StoreReader {
 
       return rows.map((row) => parseStoreRow('attempts', row));
     },
-    // oxlint-disable-next-line zgeoff/verb-contract -- the StoreReader port in @boxxy/model fixes this name
     findAttemptBySession: async (session) => {
       const row = await db
         .selectFrom('attempts')
@@ -284,7 +283,6 @@ export function buildSQLiteReader(db: Kysely<StoreDatabase>): StoreReader {
 
       return row === undefined ? null : parseStoreRow('attempts', row);
     },
-    // oxlint-disable-next-line zgeoff/verb-contract -- the StoreReader port in @boxxy/model fixes this name
     findAttemptByAgentSession: async (session) => {
       const row = await db
         .selectFrom('attempts')
@@ -300,7 +298,6 @@ export function buildSQLiteReader(db: Kysely<StoreDatabase>): StoreReader {
 
       return row === undefined ? null : brandSchemas.attemptId.parse(row.id);
     },
-    // oxlint-disable-next-line zgeoff/verb-contract -- the StoreReader port in @boxxy/model fixes this name
     findSessionByCaller: async (caller) => {
       // the store keeps the caller as canonical JSON, so equal callers are equal text
       const stored = formatCanonicalJson(toJSONValue(caller));

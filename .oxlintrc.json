@@ -14,6 +14,14 @@
     "packages/pepys/src/generated/**"
   ],
   "rules": {
+    // a name that a port or a library fixes, which the code can't rename
+    "zgeoff/function-verb": ["error", { "exemptNames": ["fetch"] }],
+    "zgeoff/verb-contract": [
+      "error",
+      {
+        "exemptNames": ["findAttemptBySession", "findAttemptByAgentSession", "findSessionByCaller"]
+      }
+    ],
     // the layout doc's import pins: each outside library has one package that may import it, and
     // the modules and libs do no I/O
     "zgeoff/import-zones": [

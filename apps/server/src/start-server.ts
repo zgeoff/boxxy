@@ -11,6 +11,7 @@ import {
 import type { SpawnSettings } from '@boxxy/dispatch';
 import { createGithubAppAuth, createGithubForge } from '@boxxy/forge-github';
 import type { GithubAppKeys } from '@boxxy/forge-github';
+import { createGitReader } from '@boxxy/git-subprocess';
 import type {
   AttemptId,
   ClaimStore,
@@ -171,6 +172,7 @@ export async function startServer(input: StartServerInput): Promise<StartAnswer>
 
   const rules = await createRulesHolder(
     config.rules,
+    createGitReader(),
     input.log,
     buildServerRegistrations(reviewGate, toSpawnScope(config.spawn), [...workers.keys()]),
   );

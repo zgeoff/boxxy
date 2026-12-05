@@ -6,7 +6,7 @@ import type { HttpClient } from '@wringer/http';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { runCLI } from '../../../cli/run-cli.ts';
-import { runGit } from '../../../run-git.ts';
+import { runRealGit } from '../../run-real-git.ts';
 import { postControl } from '../post-control.ts';
 import { runBoxxy } from '../run-boxxy.ts';
 import type { VerifyContext } from '../verify-context.ts';
@@ -75,7 +75,7 @@ async function setupTest() {
           env,
           readStdin: () => Promise.resolve(options?.stdin ?? ''),
           readFile: (path) => readFile(path, 'utf8'),
-          runGit,
+          runGit: runRealGit,
           sleep: () => Promise.resolve(),
           now: () => Date.now(),
           writeStdout: (text) => {

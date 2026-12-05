@@ -143,7 +143,6 @@ export async function createPublicDoor(options: PublicDoorOptions): Promise<Publ
     security,
     mcp: {
       // The adapter answers only a request whose bearer token verified, so the header holds one.
-      // oxlint-disable-next-line zgeoff/function-verb -- the adapter's option names this method fetch
       fetch: (request, access) =>
         options.serveMCP(request, {
           token:
