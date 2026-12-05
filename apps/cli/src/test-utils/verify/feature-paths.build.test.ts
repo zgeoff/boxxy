@@ -17,7 +17,7 @@ function setupTest() {
 }
 
 test('it flags every feature for a change to a workspace file that the verify CLI loads', async () => {
-  const ctx = await setupTest();
+  const ctx = setupTest();
 
   const built = await Bun.build({
     entrypoints: [join(ctx.rootDir, 'apps', 'cli', 'src', 'test-utils', 'verify', 'verify.ts')],
