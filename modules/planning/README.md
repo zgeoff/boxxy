@@ -11,9 +11,11 @@
   </p>
 </div>
 
-boxxy's planning module. `buildFrame` runs the plug-ins of the loaded rules over a snapshot of the
-open items, and `decide` picks the wakes, then the item phases that start while each limit that
-counts a pick has a free seat.
+**planning** decides which open items boxxy starts or wakes next, from the store and your rules.
+
+`buildFrame` runs the plug-ins of the loaded rules over a snapshot of the open items, and `decide`
+picks the wakes, then the item phases that start while each limit that counts a pick has a free
+seat.
 
 The package does no I/O: the caller passes in the snapshot, the loaded rules and the time.
 
@@ -26,6 +28,15 @@ bun add @boxxy/planning
 ```
 
 The package runs on [Bun](https://bun.sh) 1.3 or newer.
+
+## Usage
+
+```ts
+import { buildFrame, decide } from '@boxxy/planning';
+
+const frame = buildFrame({ snapshot, rules, now });
+const { picks } = decide({ frame, pools: rules.pools, snapshot, backoff });
+```
 
 ## Features
 

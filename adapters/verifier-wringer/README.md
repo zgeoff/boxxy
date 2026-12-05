@@ -11,8 +11,8 @@
   </p>
 </div>
 
-boxxy's `Verifier` port on wringer: it reads the verify gate check at a pull request's head and the
-wringer report in the pull request's body.
+**verifier-wringer** tells boxxy whether a pull request is verified, from wringer's gate check and
+report.
 
 ## Install
 
@@ -23,6 +23,15 @@ bun add @boxxy/verifier-wringer
 ```
 
 The package runs on [Bun](https://bun.sh) 1.3 or newer.
+
+## Usage
+
+```ts
+import { createWringerVerifier } from '@boxxy/verifier-wringer';
+
+const verifier = createWringerVerifier({ forge, gateCheck: 'verify / gate' });
+const verdict = await verifier.readAt(pullRequest, head);
+```
 
 ## Features
 

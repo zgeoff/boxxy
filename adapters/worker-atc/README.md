@@ -11,8 +11,8 @@
   </p>
 </div>
 
-boxxy's worker port on atc: it starts, reads, sleeps, wakes, stops and forgets the agent sessions
-that run boxxy's attempts.
+**worker-atc** runs boxxy's agent sessions on atc: it starts, reads, sleeps, wakes, stops and
+forgets them.
 
 `createAtcWorker({ client, trustedFolders })` takes an atc client and the folders the agent trusts
 on each worker target. `createAtcMcpClient({ url, host, token, fetch, timeoutMs })` builds the
@@ -28,6 +28,20 @@ bun add @boxxy/worker-atc
 ```
 
 The package runs on [Bun](https://bun.sh) 1.3 or newer.
+
+## Usage
+
+```ts
+import { createAtcMcpClient, createAtcWorker } from '@boxxy/worker-atc';
+
+const client = createAtcMcpClient({ url, host: 'atc.test', token, fetch, timeoutMs: 5000 });
+const worker = createAtcWorker({
+  client,
+  trustedFolders: { box: ['/srv/repos'] },
+  credentialSources: [],
+  agents: {},
+});
+```
 
 ## Features
 

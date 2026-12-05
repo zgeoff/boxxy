@@ -11,7 +11,7 @@
   </p>
 </div>
 
-The types that boxxy's packages share, with the fact catalog and its schemas.
+**model** holds the types, schemas and pure functions every boxxy package shares.
 
 Every boxxy package that reads or writes a store row, a fact or a port imports its types from here.
 The package does no I/O: it takes the time as an argument, and it holds only types, zod schemas and
@@ -26,6 +26,15 @@ bun add @boxxy/model
 ```
 
 The package runs on [Bun](https://bun.sh) 1.3 or newer.
+
+## Usage
+
+```ts
+import { brandSchemas } from '@boxxy/model';
+
+const repo = brandSchemas.repoName.parse('acme/lamps');
+const worker = brandSchemas.workerKindName.parse('atc.session');
+```
 
 ## Features
 

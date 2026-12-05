@@ -11,8 +11,8 @@
   </p>
 </div>
 
-The pepys plug-in of boxxy, with the fact sink that sends boxxy's facts to pepys and the reader that
-asks pepys for boxxy's two reports.
+**pepys** connects boxxy to pepys: the plug-in that stores boxxy's facts, the sink that sends them,
+and the reader that asks for boxxy's reports.
 
 List the plug-in in your pepys deployment. The boxxy server builds the sink and the reader. The
 plug-in folds boxxy's facts into the `boxxy_work` tables and answers two queries: what an item cost
@@ -29,6 +29,16 @@ bun add @boxxy/pepys @pepys/kit zod
 
 `@pepys/kit` and `zod` are peer dependencies, so the plug-in uses the deployment's own copy. The
 package runs on [Bun](https://bun.sh) 1.3 or newer.
+
+## Usage
+
+```ts
+import { createPepysReader } from '@boxxy/pepys/reader';
+import { createPepysFactSink } from '@boxxy/pepys/sink';
+
+const sink = createPepysFactSink({ url: ingestUrl, secret, timeoutMs: 10_000 });
+const reader = createPepysReader({ client, environment, timeoutMs: 10_000 });
+```
 
 ## Features
 

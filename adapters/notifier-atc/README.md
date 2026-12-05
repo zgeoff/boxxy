@@ -11,8 +11,10 @@
   </p>
 </div>
 
-`@boxxy/notifier-atc` implements boxxy's `Notifier` port on atc. It sends each hold notice as one
-atc message to one session, which the caller names by its atc gateway ID on each notice.
+**notifier-atc** sends each boxxy hold notice to your atc session as one message.
+
+It implements boxxy's `Notifier` port, and the caller names the session by its atc gateway ID on
+each notice.
 
 ## Install
 
@@ -23,6 +25,17 @@ bun add @boxxy/notifier-atc
 ```
 
 The package runs on [Bun](https://bun.sh) 1.3 or newer.
+
+## Usage
+
+```ts
+import { createAtcNotifier } from '@boxxy/notifier-atc';
+
+const notifier = createAtcNotifier({
+  client: { sendMessage: client.sendMessage },
+  readSession: () => Promise.resolve('daemon.1.s1'),
+});
+```
 
 ## Features
 

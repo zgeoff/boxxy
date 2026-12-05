@@ -11,8 +11,10 @@
   </p>
 </div>
 
-`decideMerge` is boxxy's merge rule. At the merge step of an item's pipeline, the boxxy server reads
-the item's pull request, calls `decideMerge` with what it read, and acts on one of three answers:
+**train** decides boxxy's merge step: finish, wait, or merge at the head it read.
+
+At the merge step of an item's pipeline, the boxxy server reads the item's pull request, calls
+`decideMerge` with what it read, and acts on one of three answers:
 
 - finish the merge attempt with an outcome, such as `merged` when the pull request has merged, or
   `repair` when a required check failed;
@@ -36,6 +38,14 @@ bun add @boxxy/train
 ```
 
 The package runs on [Bun](https://bun.sh) 1.3 or newer.
+
+## Usage
+
+```ts
+import { decideMerge } from '@boxxy/train';
+
+const answer = decideMerge({ observed, rules, deadlinePassed, acted, now, actRetryMinutes });
+```
 
 ## Documentation
 

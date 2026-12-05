@@ -11,11 +11,13 @@
   </p>
 </div>
 
-The package holds six of boxxy's phase kinds: triage, design, build, verify, merge and live. It also
-holds the builder of the review phase kind, which the server builds from its review gate. Each one
-gives the input of an attempt, checks the close-out sent at the end of it, and settles the attempt
-from that close-out. The merge phase kind runs on a job worker, and its drive decides each read of
-the job.
+**closeout** defines boxxy's phases, from triage to live: what each gives an agent, and how it
+checks the agent's close-out.
+
+It holds six phase kinds, triage, design, build, verify, merge and live, and the builder of the
+review phase kind, which the server builds from its review gate. Each one gives the input of an
+attempt, checks the close-out sent at the end of it, and settles the attempt from that close-out.
+The merge phase kind runs on a job worker, and its drive decides each read of the job.
 
 The package does no I/O: the caller passes in the item, its attempts, the attempt's evidence rows
 and what a close-out may name.
@@ -29,6 +31,14 @@ bun add @boxxy/closeout
 ```
 
 The package runs on [Bun](https://bun.sh) 1.3 or newer.
+
+## Usage
+
+```ts
+import { createReviewPhase, phaseKinds } from '@boxxy/closeout';
+
+const phases = [...phaseKinds, createReviewPhase(reviewGate)];
+```
 
 ## Features
 

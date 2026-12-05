@@ -11,8 +11,8 @@
   </p>
 </div>
 
-The `boxxy` command has one command for each procedure of the boxxy API, the close-out command that
-an agent runs inside a session, and the two hooks that bind a session and link its pull request.
+**cli** is the `boxxy` command: you drive boxxy from a shell, and agents close out their work from
+inside a session.
 
 ## Install
 

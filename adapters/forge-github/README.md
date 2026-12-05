@@ -11,10 +11,12 @@
   </p>
 </div>
 
-`@boxxy/forge-github` implements boxxy's `Forge` port over GitHub's REST API. It reads a pull
-request with its commits, its body, its mergeable state and the checks at a head. It also reads the
-open pull requests of a repo, the compare of two heads and the checks a branch requires, and it
-merges a pull request at a head.
+**forge-github** is how boxxy talks to GitHub: it reads pull requests and their checks, and merges a
+pull request only at the head it read.
+
+It implements boxxy's `Forge` port over GitHub's REST API. It reads a pull request with its commits,
+its body, its mergeable state and the checks at a head. It also reads the open pull requests of a
+repo, the compare of two heads and the checks a branch requires.
 
 ## Install
 
@@ -25,6 +27,15 @@ bun add @boxxy/forge-github
 ```
 
 The package runs on [Bun](https://bun.sh) 1.3 or newer.
+
+## Usage
+
+```ts
+import { createGithubAppAuth, createGithubForge } from '@boxxy/forge-github';
+
+const auth = createGithubAppAuth({ keys, baseUrl, fetch, nowMs: () => Date.now() });
+const forge = createGithubForge({ fetch, baseUrl, readToken: auth.readToken });
+```
 
 ## Features
 

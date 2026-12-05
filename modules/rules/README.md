@@ -11,9 +11,11 @@
   </p>
 </div>
 
-boxxy's rules loader. `loadRules` checks a rules checkout's `rules.yaml` against the concepts and
-the phase kinds boxxy compiles in, builds the plug-in registry, and gives the loaded rules a
-version. [`example/`](./example/) holds the v1 rules file and its prompts.
+**rules** loads and checks your boxxy rules checkout, and gives it a version.
+
+`loadRules` checks a rules checkout's `rules.yaml` against the concepts and the phase kinds boxxy
+compiles in, and builds the plug-in registry. [`example/`](./example/) holds the v1 rules file and
+its prompts.
 
 The package does no I/O: read the checkout yourself, and pass in its commit hash and its files'
 bytes.
@@ -27,6 +29,16 @@ bun add @boxxy/rules
 ```
 
 The package runs on [Bun](https://bun.sh) 1.3 or newer.
+
+## Usage
+
+```ts
+import { conceptPins, concepts } from '@boxxy/planning';
+import { loadRules } from '@boxxy/rules';
+
+const result = loadRules({ checkout, concepts, pins: conceptPins, phases, workers, spawn, waits });
+// { kind: 'rejected', rejections } when the checkout fails a check
+```
 
 ## Features
 
