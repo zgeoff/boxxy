@@ -44,6 +44,10 @@ test('it gives the registry a phase kind that settles the close-out it is given'
 });
 
 test('it refuses at compile time a settle that answers with an outcome the kind does not list', () => {
-  expectTypeOf<Settlement<'approved'>>().not.toExtend<Settlement<'passed' | 'failed'>>();
-  expectTypeOf<Settlement<'passed'>>().toExtend<Settlement<'passed' | 'failed'>>();
+  type Listed = Parameters<
+    typeof definePhase<unknown, Record<string, never>, readonly ['passed', 'failed']>
+  >[0];
+
+  expectTypeOf<() => Settlement<'passed'>>().toExtend<Listed['settle']>();
+  expectTypeOf<() => Settlement<'approved'>>().not.toExtend<Listed['settle']>();
 });

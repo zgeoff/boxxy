@@ -1,12 +1,10 @@
 import { readFile } from 'node:fs/promises';
-import { createGitRunner } from '@boxxy/git-subprocess';
 import type { TestServer, TestServerOptions } from '@boxxy/server/test-utils/create-test-server';
 import { createTestServer } from '@boxxy/server/test-utils/create-test-server';
 import { makeBrokerSend } from '@boxxy/server/test-utils/make-broker-send';
 import { runCLI } from '../cli/run-cli.ts';
 import type { CLIDeps, CLIResult } from '../types.ts';
-
-const runGit = createGitRunner(process.env);
+import { runRealGit } from './run-real-git.ts';
 
 interface RunInput {
   readonly stdin?: string;
@@ -50,7 +48,7 @@ export async function createTestCLI(options: TestServerOptions = {}): Promise<Te
         send: input.from === 'session' ? sendFromSession : send,
         readStdin: () => Promise.resolve(input.stdin ?? ''),
         readFile: (path) => readFile(path, 'utf8'),
-        runGit,
+        runGit: runRealGit,
         sleep: (durationMs) => {
           slept.push(durationMs);
 

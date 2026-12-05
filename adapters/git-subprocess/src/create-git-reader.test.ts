@@ -29,3 +29,19 @@ test('it gives a non-zero exit code when git fails', async () => {
 
   expect(result.exitCode).not.toBe(0);
 });
+
+test('it answers with exit code 127 and the reason when there is no git to run', async () => {
+  const readGit = createGitReader('boxxy-test-no-such-git');
+
+  const result = await readGit(['status']);
+
+  expect(result.exitCode).toBe(127);
+  expect(result.stderr).not.toBe('');
+});
+
+test('it gives the text git printed to stderr', async () => {
+  const ctx = await setupTest();
+  const result = await ctx.readGit(['-C', path.join(ctx.folder, 'missing'), 'status']);
+
+  expect(result.stderr).toContain('missing');
+});

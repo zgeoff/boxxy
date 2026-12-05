@@ -10,7 +10,7 @@ export type CheckoutAnswer =
 // git printed to stdout, and throws on nothing but a failure to start git.
 export type RulesGit = (
   args: readonly string[],
-) => Promise<{ readonly exitCode: number; readonly stdout: Uint8Array }>;
+) => Promise<{ readonly exitCode: number; readonly stdout: Uint8Array; readonly stderr: string }>;
 
 // Where the rules come from: a checkout, and the ref whose history holds every commit it may load
 export interface RulesSource {
@@ -111,7 +111,9 @@ async function runGitOrThrow(
   const result = await runGit(git, folder, args);
 
   if (result.exitCode !== 0) {
-    throw new Error(`git ${args[0]} failed in ${folder} with exit code ${result.exitCode}`);
+    throw new Error(
+      `git ${args[0]} failed in ${folder} with exit code ${result.exitCode}: ${result.stderr.trim()}`,
+    );
   }
 
   return result.stdout;

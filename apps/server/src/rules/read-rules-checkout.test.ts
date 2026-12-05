@@ -186,7 +186,7 @@ test('it refuses a git checkout when git cannot read it', async () => {
   await ctx.runGit(['init', '-q']);
 
   const answer = await readRulesCheckout({ folder: ctx.folder, ref: 'origin/main' }, () =>
-    Promise.resolve({ exitCode: 128, stdout: new Uint8Array() }),
+    Promise.resolve({ exitCode: 128, stdout: new Uint8Array(), stderr: 'fatal: not a repository' }),
   );
 
   expect(answer).toStrictEqual({
