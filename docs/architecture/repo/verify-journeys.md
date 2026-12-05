@@ -152,10 +152,12 @@ feature's paths are its own files only.
 - Run the two smoke journeys after you change the core paths: the `dispatch`, `rules`, `planning`,
   `closeout` and `train` modules, `adapters/store-sqlite` and `adapters/auth-oauth`, the `libs`, the
   pepys reader that `doctor` reads a stage time through, the harness, and the CLI's and the server's
-  entry points, item commands and handlers, access check and `src/test-utils/`. The server's own
-  start files are ignored, in group 4 below.
+  entry points, item commands and handlers, and the `src/test-utils/` helpers, the verify tool
+  aside. The server's own start files are ignored, in group 4 below.
 - Run `file-item` alone after you change the verify tool: its registry, path map, targets and
-  `doctor` checks. The harness shapes the app and stays core.
+  `doctor` checks. The journeys' own files are the exception: `checked-evidence-journey.ts` runs
+  with `claim-settle` and `signoff-journey.ts` with `owner-signoff`, and the smoke journeys run for
+  both. The harness shapes the app and stays core.
 - Run the eight journeys that run a tick, all but `owner-mcp`, after you change the server's tick or
   `adapters/verifier-wringer`. The test server builds the real verifier, and the server reads the
   verify gate through it in the tick's merge job and when a session records a verdict.
@@ -163,7 +165,8 @@ feature's paths are its own files only.
   the CLI's hooks and attempt commands or the server's attempt handlers.
 - Run only a feature's own journey, with the smoke journeys, after you change its commands and
   handlers, for `plan-ordering`, `runner-pause`, `hold-notice`, `owner-signoff` and `report-cost`.
-  The same goes for `report-cost` and the pepys fact sink, and for `owner-mcp` and the public door.
+  The same goes for `report-cost` and the pepys fact sink. A change to the public door or the
+  server's access check runs the two smoke journeys and `owner-mcp`: three journeys.
 
 Some of a feature's files load at every `up` or `doctor`, such as a CLI command, or a handler whose
 tools `doctor` lists. Map such a file to the one feature whose journey runs it: a change that breaks
@@ -211,7 +214,8 @@ check. The job never starts boxxy or runs a journey. First, `bun run verify:lint
 `bun verify lint`, fails when the registry, the map and the skill disagree, such as a glob that
 matches no file or a journey line that won't parse; then `bun run ci:verify-gate` runs the gate on
 the body against the base branch and prints one `::error::` per failing feature and per unmapped
-path.
+path. The script also fails on a workspace package that no list names, as the test beside
+`feature-paths.ts` does: a glob over several packages never places one.
 
 - **It reports on every pull request,** with no `if:` or path filter, because the merge step waits
   for each required check, and one that never reports ends the merge attempt with the outcome

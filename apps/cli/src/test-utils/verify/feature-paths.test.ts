@@ -166,11 +166,36 @@ test.each([
   { glob: 'libs/{model,other}/**', placed: true },
   { glob: 'libs/model/**', placed: true },
   { glob: 'libs/{other}/**', placed: false },
+  { glob: 'libs/model/other/**', placed: false },
+  { glob: 'libs/{model,other}/other/**', placed: false },
 ])('it treats the glob $glob as placing a package: $placed', (row) => {
   const unplaced = getUnplacedPackages(['libs/model/src/index.ts'], [row.glob]);
   const expected = row.placed ? [] : ['libs/model'];
 
   expect(unplaced).toStrictEqual(expected);
+});
+
+test('it places a package only through a glob that matches one of its files', () => {
+  const unplaced = getUnplacedPackages(
+    ['libs/model/src/index.ts', 'libs/model/package.json'],
+    ['libs/model/package.json', '**/package.json'],
+  );
+
+  expect(unplaced).toStrictEqual([]);
+});
+
+test('it names no package for a file directly under a workspace folder', () => {
+  expect(getUnplacedPackages(['packages/README.md', 'libs/notes.txt'], [])).toStrictEqual([]);
+});
+
+test.each([
+  { path: 'apps/cli/src/test-utils/verify/signoff-journey.ts', feature: 'owner-signoff' },
+  { path: 'apps/cli/src/test-utils/verify/checked-evidence-journey.ts', feature: 'claim-settle' },
+])('it flags $feature and file-item for a change to the journey file $path', async (row) => {
+  const ctx = await setupTest();
+
+  expect(ctx.collectFlagged(row.path)).toContain(row.feature);
+  expect(ctx.collectFlagged(row.path)).toContain('file-item');
 });
 
 test('it maps or ignores every path of the repo, so the gate fails on no unmapped path', async () => {

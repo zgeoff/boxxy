@@ -54,7 +54,7 @@ const corePaths = [
 // read the app and never shape it, so the first smoke journey, which runs the CLI end to end,
 // checks a change to them. The harness shapes the app, and stays core.
 const verifyToolPaths = [
-  'apps/cli/src/test-utils/verify/{build-mcp-servers,checked-evidence-journey,collect-read-tools,collect-unmapped-paths,constants,create-local-mcp-client,define-verify,expect-equal,feature-paths,pick-hold-state,post-control,run-boxxy,signoff-journey,verify,verify-context,verify-registry}.ts',
+  'apps/cli/src/test-utils/verify/{build-mcp-servers,collect-read-tools,collect-unmapped-paths,constants,create-local-mcp-client,define-verify,expect-equal,feature-paths,pick-hold-state,post-control,run-boxxy,verify,verify-context,verify-registry}.ts',
   'apps/cli/src/test-utils/verify/doctor/{check-mcp-door,check-mcp-sign-in,parse-door-metadata}.ts',
 ] as const;
 
@@ -80,7 +80,9 @@ const session = [
 // command that every `up` loads maps to its own journey, so a load failure fails that journey.
 const ownPaths = {
   'file-item': verifyToolPaths,
-  'claim-settle': session,
+
+  // the journey that records a check and a verdict against the harness's forge
+  'claim-settle': [...session, 'apps/cli/src/test-utils/verify/checked-evidence-journey.ts'],
   'report-cost': [
     ...session,
     'apps/cli/src/commands/report-commands.ts',
@@ -106,6 +108,9 @@ const ownPaths = {
     ...session,
     'apps/cli/src/commands/signoff-commands.ts',
     'apps/server/src/handlers/signoff-handlers.ts',
+
+    // the journey that holds an item at the sign-off, and the steps it calls
+    'apps/cli/src/test-utils/verify/signoff-journey.ts',
   ],
 
   // the public door and its OAuth server, which sit in the core paths too
@@ -244,9 +249,12 @@ export function getUnplacedPackages(
 ): string[] {
   const packages = new Set(
     trackedFiles.flatMap((path) => {
-      const [folder, name] = path.split('/');
+      const [folder, name, ...rest] = path.split('/');
 
-      return workspaceFolders.some((root) => root === folder) && name !== undefined
+      // a file directly under a workspace folder belongs to no package
+      return workspaceFolders.some((root) => root === folder) &&
+        name !== undefined &&
+        rest.length > 0
         ? [`${folder}/${name}`]
         : [];
     }),

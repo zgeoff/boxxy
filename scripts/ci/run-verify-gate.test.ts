@@ -24,19 +24,8 @@ async function setupTest() {
 
   const older = '0'.repeat(40);
 
-  // the features that a change under `apps/cli` maps to
-  const featureNames = [
-    'file-item',
-    'claim-settle',
-    'report-cost',
-    'plan-ordering',
-    'runner-pause',
-    'hold-notice',
-    'hold-recovery',
-    'owner-signoff',
-    'owner-mcp',
-  ];
-
+  // the features that a change to `apps/cli/src/main.ts` maps to: the smoke features
+  const featureNames = ['file-item', 'claim-settle'];
   const env = readGitEnv(directory);
 
   // The fixture's `verify` script runs boxxy's verify CLI, so the gate reads boxxy's real map of
@@ -191,16 +180,14 @@ test('it fails a change to a mapped path when the report holds no claim for some
 
   const body = buildReportBody({
     fingerprint: ctx.older,
-    featureFingerprints: { 'file-item': ctx.older, 'claim-settle': ctx.older },
+    featureFingerprints: { 'file-item': ctx.older },
   });
 
   const gate = await ctx.runGate(body);
 
   expect(gate).toStrictEqual({
     exitCode: 1,
-    annotations: ctx.featureNames
-      .filter((name) => name !== 'file-item' && name !== 'claim-settle')
-      .map((name) => `::error title=verify gate::${name}: no claim in the data comment`),
+    annotations: ['::error title=verify gate::claim-settle: no claim in the data comment'],
   });
 });
 
@@ -217,6 +204,30 @@ test('it fails a change to a path that no feature maps and no ignore glob matche
       '::error title=verify gate::tools/new-thing/index.ts: no feature maps this path, and no ignore glob matches it',
     ],
   });
+});
+
+test('it fails a new package that no list places by name', async () => {
+  const ctx = await setupTest();
+
+  await ctx.commitChange({ 'packages/fir/index.ts': 'export const fir = 1;\n' });
+
+  const gate = await ctx.runGate(null);
+
+  expect(gate.annotations).toContain(
+    '::error title=verify gate::packages/fir: no list in feature-paths.ts names this package',
+  );
+
+  expect(gate.exitCode).toBe(1);
+});
+
+test('it passes a change to a README directly under a workspace folder with no report', async () => {
+  const ctx = await setupTest();
+
+  await ctx.commitChange({ 'packages/README.md': '# Packages\n' });
+
+  const gate = await ctx.runGate(null);
+
+  expect(gate).toStrictEqual({ exitCode: 0, annotations: [] });
 });
 
 test('it passes a change to only a README with no report', async () => {
