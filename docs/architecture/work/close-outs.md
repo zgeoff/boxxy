@@ -55,7 +55,7 @@ item's `acceptance`.
 | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | triage | `accepted` that leaves the item with no acceptance list, unless the item goes next to a design step that no gate can skip ([derived item state](./pipeline.md#derived-item-state)); a `split` with no part; an unknown item, kind or relation type, the kind of each part of a `split` among them; a relation to the item itself; a relation named twice, counting the `duplicate-of` relation of a `duplicate`; a design mode set to `agent` on an `attended` item | succeeded. Asks to set the kind, the design mode, the acceptance list, numbered from `a1`, and the body, to add each relation, to file each part of a `split`, and to close a `duplicate`, `declined` or `split` item |
 | design | an open item of a kind the rules lack; an open item key given twice; a `blocks` or `blockedBy` entry that names neither `item` nor the key of another open item; open item links that make a loop                                                                                                                                                                                                                                                                   | `designed`: succeeded. Asks to file each open item, to add each open item link, and to set the acceptance list, numbered from `a1`. `blocked`, `abandoned`: failed, with the outcome as the failure                   |
-| build  | a criterion the item lacks; evidence of another attempt; `built` with a criterion of its step that has no evidence, counting only the criteria with the tag that the step's `criteria` gate names, when it names one; on `built`, a `check` or `verdict` citation that is stale ([close-outs and their limits](./attempts.md#close-outs-and-their-limits)); an open item of a kind the rules lack; a relation that fails the triage checks                          | as design. Asks to file each open item, and, when `built`, to add the cited evidence to the acceptance list                                                                                                           |
+| build  | a criterion the item lacks; evidence of another attempt; `built` with a criterion of its step that has no evidence, counting only the criteria with the tag that the step's `criteria` gate names, when it names one; on `built`, a `check` or `verdict` citation that is stale ([close-outs and their limits](./attempts.md#close-outs-and-their-limits)); an open item of a kind the rules lack; a relation that fails the triage checks                          | as design, except that it asks to file each open item untriaged, with the builder's kind as a hint in its body, and, when `built`, to add the cited evidence to the acceptance list                                   |
 | review | a body that is not the `ReviewCloseOut` the server built from the gate's reading                                                                                                                                                                                                                                                                                                                                                                                    | passed: succeeded `passed`. Blocked on open findings: succeeded `changes-requested`. Any other reading: failed, with the failure `review-failed`                                                                      |
 | verify | a body that names its own `session`; the parser copies `session` from the attempt's input                                                                                                                                                                                                                                                                                                                                                                           | `verified`, `failed`: succeeded, because the grader graded the work. `blocked`, `abandoned`: failed, with the outcome as the failure                                                                                  |
 | merge  | a body with a field that `MergeCloseOut` lacks, or one that lacks a field other than `signoff` and `sentBack`, which default to null                                                                                                                                                                                                                                                                                                                                | `merged`: succeeded. Asks to record the merge of the input's pull request. Any other outcome: failed, with the outcome as the failure                                                                                 |
@@ -64,8 +64,9 @@ A blocked or abandoned design, build or verify fails, so it never reads as done 
 is kept for it. Its failure is the outcome name. The engine reads some failure names, such as
 `usage-limit`, and the agent's free-text reason could match one, so the reason stays in the
 close-out. The settles of triage, design, build and verify also ask to record each friction entry as
-a proposal. Review, merge and live close-outs carry no friction. For what settle withholds when the
-rules map the outcome to a hold, read [settle](./attempts.md#settle).
+a proposal. Review, merge and live close-outs carry no friction, except a review stored in the old
+shape, whose settle recorded its friction as proposals. For what settle withholds when the rules map
+the outcome to a hold, read [settle](./attempts.md#settle).
 
 ## The build close-out
 
@@ -81,11 +82,14 @@ the parser sets, and may carry `relations`.
   that an item is done ([derived item state](./pipeline.md#derived-item-state)).
 - **`openItems`** lists work the agent found and did not do. Each entry holds `kind`, `title`,
   `body`, an optional `security` and an optional `acceptance` list. `kind` is any item kind the
-  rules know, and the parser refuses another as `unknown-kind`. `security: true` gives the filed
-  item the [security mark](./pipeline.md#what-an-item-records). Settle files each entry through the
-  dedupe that [close-outs and their limits](./attempts.md#close-outs-and-their-limits) describes.
-  When an entry matches an open item, settle files nothing, and the `settled` fact lists the
-  existing item. An item filed from an open item holds the attempt that reported it in
+  rules know, and the parser refuses another as `unknown-kind`. Settle files a build's entry
+  untriaged, as `core.idea`, so triage picks its kind and whether it gets a design, and ends the
+  filed body with a line that names the builder's `kind` as a hint, unless that kind is already
+  `core.idea`. A design's entries file with the kind the design gave them. `security: true` gives
+  the filed item the [security mark](./pipeline.md#what-an-item-records). Settle files each entry
+  through the dedupe that [close-outs and their limits](./attempts.md#close-outs-and-their-limits)
+  describes. When an entry matches an open item, settle files nothing, and the `settled` fact lists
+  the existing item. An item filed from an open item holds the attempt that reported it in
   `foundInAttempt`.
 - **`relations`** have the shape and the checks of the triage field. A build that waits on other
   work records `{ type: 'blocks', source }`, and the item waits on that work.
