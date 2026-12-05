@@ -11,7 +11,7 @@
   </p>
 </div>
 
-Canonical JSON and the SHA-256 content hashes boxxy records.
+**content-hash** gives boxxy stable SHA-256 hashes of JSON values and folders of files.
 
 boxxy stores a content hash beside each recipe, rules version and snapshot. A value hashes the same
 whatever the order of its object keys.
@@ -25,6 +25,18 @@ bun add @boxxy/content-hash
 ```
 
 The package runs on [Bun](https://bun.sh) 1.3 or newer.
+
+## Usage
+
+```ts
+import { contentHash, hashTree } from '@boxxy/content-hash';
+
+const same =
+  contentHash({ title: 'Ship it', meta: { size: 3 } }) ===
+  contentHash({ meta: { size: 3 }, title: 'Ship it' }); // true
+
+hashTree([{ path: 'a.md', bytes: new TextEncoder().encode('x'), executable: false }]);
+```
 
 ## Features
 

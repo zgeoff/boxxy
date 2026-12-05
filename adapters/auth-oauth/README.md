@@ -11,10 +11,11 @@
   </p>
 </div>
 
-boxxy's public door lets the owner's assistant reach the owner's MCP tools from anywhere, with a
-grant that the owner approved with a passkey. The OAuth server is
-[`@zgeoff/mcp-auth`](https://www.npmjs.com/package/@zgeoff/mcp-auth); this package opens it on
-boxxy's auth database, with boxxy's scopes and table names.
+**auth-oauth** opens boxxy's public door: your assistant reaches your MCP tools from anywhere, with
+a grant you approved with a passkey.
+
+The OAuth server is [`@zgeoff/mcp-auth`](https://www.npmjs.com/package/@zgeoff/mcp-auth); this
+package opens it on boxxy's auth database, with boxxy's scopes and table names.
 
 ## Install
 
@@ -25,6 +26,23 @@ bun add @boxxy/auth-oauth
 ```
 
 The package runs on [Bun](https://bun.sh) 1.3 or newer.
+
+## Usage
+
+```ts
+import { createPublicDoor } from '@boxxy/auth-oauth';
+
+const door = await createPublicDoor({
+  publicURL: 'https://boxxy.example.test',
+  hostname: '127.0.0.1',
+  dbPath: '/var/lib/boxxy/boxxy-auth.db',
+  trustForwardedFrom: [],
+  readPeer: () => '127.0.0.1',
+  writeSecurityLine: (line) => process.stderr.write(`${line}\n`),
+  onSweepError: (error) => console.warn(error),
+  serveMCP,
+});
+```
 
 ## Features
 

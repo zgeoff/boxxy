@@ -11,8 +11,8 @@
   </p>
 </div>
 
-boxxy's `CallerProof` port on the imp broker's identity token: it proves which machine sent a
-session's call to the boxxy server.
+**caller-proof-imp** proves which imp machine sent a call to the boxxy server, from the broker's
+identity token.
 
 ## Install
 
@@ -23,6 +23,15 @@ bun add @boxxy/caller-proof-imp
 ```
 
 The package runs on [Bun](https://bun.sh) 1.3 or newer.
+
+## Usage
+
+```ts
+import { impIdentityCallerProof } from '@boxxy/caller-proof-imp';
+
+const proof = impIdentityCallerProof({ issuers, audience: 'boxxy.example.test', clock });
+const caller = await proof.prove(request); // { issuer: 'host-a.example.test', subject: 'pc-17' }
+```
 
 ## Features
 

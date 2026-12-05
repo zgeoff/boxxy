@@ -11,8 +11,8 @@
   </p>
 </div>
 
-boxxy's `ReviewGate` port on noslop. It gives the command a review session runs, and on the server
-it posts that session's result and checks it.
+**review-noslop** runs boxxy's code review through noslop: it gives a review session its command,
+then checks every finding still open at the pull request's head.
 
 ## Install
 
@@ -23,6 +23,14 @@ bun add @boxxy/review-noslop
 ```
 
 The package runs on [Bun](https://bun.sh) 1.3 or newer.
+
+## Usage
+
+```ts
+import { createNoslopReviewGate } from '@boxxy/review-noslop';
+
+const reviewGate = createNoslopReviewGate({ appEnv: process.env });
+```
 
 ## Features
 

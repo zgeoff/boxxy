@@ -11,7 +11,7 @@
   </p>
 </div>
 
-The oRPC contract of the boxxy API, and the table of who may call each procedure.
+**contract** is the typed boxxy API: the server implements it, and your client calls it.
 
 The server builds its router from the contract, and the CLI builds its typed client from it. The
 package does no I/O: it holds only the procedures, their zod schemas and the access table.
@@ -25,6 +25,19 @@ bun add @boxxy/contract
 ```
 
 The package runs on [Bun](https://bun.sh) 1.3 or newer.
+
+## Usage
+
+```ts
+import type { BoxxyClient } from '@boxxy/contract';
+import { createORPCClient } from '@orpc/client';
+import { RPCLink } from '@orpc/client/fetch';
+
+const client = createORPCClient<BoxxyClient>(
+  new RPCLink({ origin: 'https://boxxy.example.test', url: '/rpc' }),
+);
+const ready = await client.item.list({ state: 'ready' });
+```
 
 ## Features
 

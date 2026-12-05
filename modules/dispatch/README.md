@@ -11,7 +11,8 @@
   </p>
 </div>
 
-boxxy's dispatch module, which claims the next task for an agent and settles each attempt.
+**dispatch** claims the next item for a free seat, starts or resumes its session when a session
+worker runs it, and settles each attempt.
 
 boxxy calls a task an item. The package claims the next item for a free seat, binds the agent's
 session to its attempt, and settles the attempt when the agent closes it out. It also sends the
@@ -30,3 +31,17 @@ bun add @boxxy/dispatch
 ```
 
 The package runs on [Bun](https://bun.sh) 1.3 or newer.
+
+## Usage
+
+```ts
+import { claimNext, resumeClaim, startClaim } from '@boxxy/dispatch';
+
+const claim = await claimNext({ store, runner, rules, now, newId, backoff, spawn });
+
+if (claim.pick?.kind === 'start') {
+  await startClaim({ ...deps, worker, claim: claim.pick });
+} else if (claim.pick !== null) {
+  await resumeClaim({ ...deps, worker, claim: claim.pick });
+}
+```

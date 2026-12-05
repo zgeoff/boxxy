@@ -11,7 +11,7 @@
   </p>
 </div>
 
-The launch prompt template of a boxxy recipe: its placeholders, its load check and its render.
+**prompt-template** checks and renders the Liquid launch prompt of a boxxy recipe.
 
 A recipe's prompt is a [Liquid](https://liquidjs.com/) template. The rules loader checks each
 template when it loads the rules, and dispatch renders it when it claims an attempt.
@@ -25,6 +25,15 @@ bun add @boxxy/prompt-template
 ```
 
 The package runs on [Bun](https://bun.sh) 1.3 or newer.
+
+## Usage
+
+```ts
+import { findPromptTemplateFault, renderPromptTemplate } from '@boxxy/prompt-template';
+
+findPromptTemplateFault('{{title}}: {{ outcome }}'); // null, or the fault
+renderPromptTemplate('{{title}}: {{ outcome }}', values); // 'Add a retry: Uploads resend.'
+```
 
 ## Features
 
