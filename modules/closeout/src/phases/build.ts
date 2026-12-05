@@ -204,9 +204,15 @@ function buildCitedAcceptance(
 // A build's open item files untriaged, so triage picks its kind and whether it gets a design. The
 // kind the builder wrote stays in the body as a hint for triage.
 function toUntriaged(openItem: OpenItem): OpenItem {
+  if (openItem.kind === untriagedKind) {
+    return openItem;
+  }
+
+  const hint = `The build that found this suggested the kind \`${openItem.kind}\`.`;
+
   return {
     ...openItem,
     kind: brandSchemas.itemKindName.parse(untriagedKind),
-    body: `${openItem.body}\n\nThe build that found this suggested the kind \`${openItem.kind}\`.`,
+    body: openItem.body === '' ? hint : `${openItem.body}\n\n${hint}`,
   };
 }

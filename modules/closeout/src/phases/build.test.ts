@@ -1192,13 +1192,63 @@ test('it files a bug open item as an untriaged idea that names the builder kind 
     now: brandSchemas.instant.parse(1000),
   });
 
-  const filed = settlement.effects.find((effect) => effect.kind === 'file-item');
+  expect(settlement.effects).toStrictEqual([
+    {
+      kind: 'file-item',
+      item: {
+        kind: brandSchemas.itemKindName.parse('core.idea'),
+        title: 'Retry loops',
+        body: 'It never stops.\n\nThe build that found this suggested the kind `core.bug`.',
+      },
+    },
+  ]);
+});
 
-  expect(filed).toMatchObject({
-    item: { kind: 'core.idea', title: 'Retry loops' },
+test('it files an untriaged open item unchanged, with no hint', () => {
+  const openItem = {
+    kind: brandSchemas.itemKindName.parse('core.idea'),
+    title: 'Retry loops',
+    body: 'It never stops.',
+  };
+
+  const settlement = build.settle({
+    attempt: buildMockV1AttemptRow(),
+    item: buildMockV1ItemView(),
+    closeOut: {
+      result: { kind: 'abandoned', reason: 'out of time' },
+      criteria: [],
+      openItems: [openItem],
+      friction: [],
+      frictionDropped: 0,
+    },
+    now: brandSchemas.instant.parse(1000),
   });
 
-  expect(filed?.kind === 'file-item' && filed.item.body.split('\n').at(-1)).toBe(
-    'The build that found this suggested the kind `core.bug`.',
-  );
+  expect(settlement.effects).toStrictEqual([{ kind: 'file-item', item: openItem }]);
+});
+
+test('it gives an open item with no body the hint alone', () => {
+  const settlement = build.settle({
+    attempt: buildMockV1AttemptRow(),
+    item: buildMockV1ItemView(),
+    closeOut: {
+      result: { kind: 'abandoned', reason: 'out of time' },
+      criteria: [],
+      openItems: [{ kind: 'core.bug', title: 'Retry loops', body: '' }],
+      friction: [],
+      frictionDropped: 0,
+    },
+    now: brandSchemas.instant.parse(1000),
+  });
+
+  expect(settlement.effects).toStrictEqual([
+    {
+      kind: 'file-item',
+      item: {
+        kind: brandSchemas.itemKindName.parse('core.idea'),
+        title: 'Retry loops',
+        body: 'The build that found this suggested the kind `core.bug`.',
+      },
+    },
+  ]);
 });
