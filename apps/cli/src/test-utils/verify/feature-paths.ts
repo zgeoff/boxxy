@@ -1,19 +1,69 @@
-import { join } from 'node:path';
-import { collectReachedFolders } from './collect-reached-folders.ts';
-import { corePaths } from './core-paths.ts';
-import { readWorkspacePackages } from './read-workspace-packages.ts';
+// Globs are root-relative, as `git ls-files` prints them, and match with Bun.Glob. Name every
+// package by hand, in the core paths, a feature's own paths or the ignore list, never with a glob
+// over every package, so a new package stays unmapped until you place it.
 
-// Globs are root-relative, as `git ls-files` prints them, and match with Bun.Glob. A feature's file
-// that every `up` loads, such as a CLI command, loads in its own journey too, so a load failure
-// fails that journey. Name a feature's files one by one, so a new file stays unmapped.
-const coreGlobs = await readCoreGlobs(join(import.meta.dir, '..', '..', '..', '..', '..'));
+// The code under every journey: shared libs, the core modules and adapters, the CLI's and the
+// server's wiring, and the harness. A change here runs only the smoke journeys. When you can't tell
+// which feature a path belongs to, leave it here.
+const corePaths = [
+  // shared code that every package imports
+  'libs/{content-hash,contract,model,prompt-template}/**',
+
+  // filing an item ends the attempts of the item it replaces; the example rules and their prompts,
+  // which the harness loads at every `up`; the concepts the server checks the rules against; the
+  // phase kinds, and the merge rule they load
+  'modules/{closeout,dispatch,planning,rules,train}/**',
+
+  // the store under every journey, and the public door that every `up` serves and `doctor` signs
+  // in through
+  'adapters/{auth-oauth,store-sqlite}/**',
+
+  // `doctor` reads a stage time from the real pepys that every `up` starts
+  'packages/pepys/src/{boxxy-source,boxxy-work-plugin,build-boxxy-plugin,create-pepys-reader,index,types,wire-fact-schemas}.ts',
+  'packages/pepys/src/{consumers,generated,queries,test-utils,work}/**',
+
+  // the harness, which shapes the app that each journey drives
+  'apps/cli/src/test-utils/verify/harness/**',
+
+  // the CLI's entry points, its argument parser and the helpers that its tests share
+  'apps/cli/src/*',
+  'apps/cli/src/{cli,test-utils}/*',
+
+  // the hook plugin, which no journey loads
+  'apps/cli/hook-plugin/**',
+
+  // every journey files and reads items, and no journey runs the relation, auth or transcript
+  // commands
+  'apps/cli/src/commands/{all-commands,auth-commands,item-commands,parse-criterion-flag,read-findings,read-item-body,relation-commands,to-listed-items,to-shown-item,transcript-commands}.ts',
+
+  // the server's entry points, the access check on every call, the rules loader, the outbox, and
+  // the test server that the harness runs
+  'apps/server/src/*',
+  'apps/server/src/{auth,outbox,rules,test-utils}/**',
+
+  // the transcript archive, which the test server builds at every `up` and each tick's cleanup
+  // writes to
+  'apps/server/src/transcripts/create-transcript-archive.ts',
+
+  // the item handlers and what they import, the runner status that `doctor` reads, and the
+  // handlers that no journey calls
+  'apps/server/src/handlers/{api,auth-handlers,build-acceptance,build-attempt-record,build-item-detail,build-item-record,build-item-row,build-owner-fact,build-runner-fact,build-transcript-summary,collect-item-page,format-instant,format-position,format-refusal,item-handlers,outbox-handlers,pick-call-ids,read-item-ids,read-last-lever-seq,relation-handlers,resolve-item-id,rules-handlers,runner-handlers,signoff-item-handler,to-wire-json,write-levers}.ts',
+] as const;
+
+// The verify CLI's registry, its path map, its targets and the files that run them. They drive and
+// read the app and never shape it, so the first smoke journey, which runs the CLI end to end,
+// checks a change to them. The harness shapes the app, and stays core.
+const verifyToolPaths = [
+  'apps/cli/src/test-utils/verify/{build-mcp-servers,checked-evidence-journey,collect-read-tools,collect-unmapped-paths,constants,create-local-mcp-client,define-verify,expect-equal,feature-paths,pick-hold-state,post-control,run-boxxy,signoff-journey,verify,verify-context,verify-registry}.ts',
+  'apps/cli/src/test-utils/verify/doctor/{check-mcp-door,check-mcp-sign-in,parse-door-metadata}.ts',
+] as const;
 
 // the tick that claims, settles, watches and merges, and the verifier that the test server builds:
 // the tick's merge job reads the verify gate through it, and so does a session's verdict evidence
 const tick = [
   'apps/server/src/tick/run-tick.ts',
   'adapters/verifier-wringer/src/{create-wringer-verifier,index,types}.ts',
-];
+] as const;
 
 // a session's start hook, its close-out and its reads, as the harness runs them
 const session = [
@@ -23,13 +73,15 @@ const session = [
   'adapters/git-subprocess/src/{build-git-env,create-git-runner,index,types}.ts',
   'apps/server/src/handlers/{attempt-handlers,attempt-transcript-handler,read-session-attempt}.ts',
   'apps/server/src/transcripts/make-attempt-row-filter.ts',
-];
+] as const;
 
-export const featurePaths = {
-  'file-item': [...coreGlobs],
-  'claim-settle': [...coreGlobs, ...session],
+// The globs each feature owns, before the smoke journeys take the core paths and every other
+// feature's globs too. Name a feature's files one by one, so a new file stays unmapped. A CLI
+// command that every `up` loads maps to its own journey, so a load failure fails that journey.
+const ownPaths = {
+  'file-item': verifyToolPaths,
+  'claim-settle': session,
   'report-cost': [
-    ...coreGlobs,
     ...session,
     'apps/cli/src/commands/report-commands.ts',
     'apps/server/src/handlers/report-handlers.ts',
@@ -39,40 +91,60 @@ export const featurePaths = {
     'packages/pepys/src/sink/{is-outgoing-fact,pick-sink-answer,to-wire-fact}.ts',
   ],
   'plan-ordering': [
-    ...coreGlobs,
     ...session,
     'apps/cli/src/commands/plan-commands.ts',
     'apps/server/src/handlers/plan-handlers.ts',
   ],
-  'runner-pause': [...coreGlobs, ...tick, 'apps/cli/src/commands/runner-commands.ts'],
+  'runner-pause': [...tick, 'apps/cli/src/commands/runner-commands.ts'],
   'hold-notice': [
-    ...coreGlobs,
     ...session,
     'apps/cli/src/commands/notices-commands.ts',
     'apps/server/src/handlers/notices-handlers.ts',
   ],
-  'hold-recovery': [...coreGlobs, ...session],
-
+  'hold-recovery': session,
   'owner-signoff': [
-    ...coreGlobs,
     ...session,
     'apps/cli/src/commands/signoff-commands.ts',
     'apps/server/src/handlers/signoff-handlers.ts',
   ],
 
-  // the public door, its OAuth server and the item handlers are all core
-  'owner-mcp': [...coreGlobs],
+  // the public door and its OAuth server, which sit in the core paths too
+  'owner-mcp': ['adapters/auth-oauth/**', 'apps/server/src/auth/**'],
 } as const satisfies Record<string, readonly string[]>;
 
-// The core globs, with a glob for each package folder that the core packages reach, from each
-// `package.json` as this file loads.
-async function readCoreGlobs(rootDir: string): Promise<string[]> {
-  const packages = await readWorkspacePackages(rootDir);
+export type FeatureName = keyof typeof ownPaths;
 
-  const folders = collectReachedFolders(corePaths.packages, packages);
+// The journeys that run for a change to the core paths or to any feature's files: together they
+// show that the app starts, files items, and claims, closes out and settles one. The first one
+// also checks the verify tool.
+export const smokeFeatures = [
+  'file-item',
+  'claim-settle',
+] as const satisfies readonly FeatureName[];
 
-  return [...folders.map((folder) => `${folder}/**`), ...corePaths.globs];
-}
+const [firstSmokeFeature] = smokeFeatures;
+
+// The first smoke journey alone checks the verify tool, so the other smoke journeys leave its paths
+// out.
+const everyOwnPath = [
+  ...new Set(
+    Object.entries(ownPaths)
+      .filter(([name]) => name !== firstSmokeFeature)
+      .flatMap(([, paths]) => paths),
+  ),
+];
+
+export const featurePaths = {
+  'file-item': buildFeatureGlobs('file-item'),
+  'claim-settle': buildFeatureGlobs('claim-settle'),
+  'report-cost': buildFeatureGlobs('report-cost'),
+  'plan-ordering': buildFeatureGlobs('plan-ordering'),
+  'runner-pause': buildFeatureGlobs('runner-pause'),
+  'hold-notice': buildFeatureGlobs('hold-notice'),
+  'hold-recovery': buildFeatureGlobs('hold-recovery'),
+  'owner-signoff': buildFeatureGlobs('owner-signoff'),
+  'owner-mcp': buildFeatureGlobs('owner-mcp'),
+} as const satisfies Record<FeatureName, readonly string[]>;
 
 // A path that one of these globs matches counts as no change, even where a feature's globs match
 // it too.
@@ -88,10 +160,7 @@ export const ignoredPaths = [
   '**/*.test.ts',
   '**/bench/**',
 
-  // the verifier's report builders, which only its own tests call
-  'adapters/verifier-wringer/src/test-utils/**',
-
-  // 2. Build, lint and repo wiring, which Bun never reads when it runs the source.
+  // 2. Build, lint, CI and editor wiring, which Bun never reads when it runs the source.
   '**/tsconfig*.json',
   '**/turbo.json',
   'bunfig.toml',
@@ -106,7 +175,7 @@ export const ignoredPaths = [
   '.gitleaks.toml',
   'commitlint.config.js',
 
-  // the hook config, and the old shared baseline it replaced, which this change deletes
+  // the hook config
   '{lefthook.yml,.lefthook/**}',
   'audit-ignores.json',
   'socket.yml',
@@ -120,10 +189,15 @@ export const ignoredPaths = [
   '.github/**',
   'scripts/**',
 
-  // 3. The files that Renovate (the root catalog, the lock file, the Bun pin) and release-please
-  //    (each package's version, the manifest) change. A patch or minor bump merges on green CI, and
-  //    a major bump or a new Bun version gets the owner's review, with the full test suite in CI.
-  '**/package.json',
+  // 3. The files that Renovate and release-please change. A dependency bump merges on green CI
+  //    with no verdict. Each manifest is named, never `**/package.json`, so a new package's
+  //    manifest stays unmapped until you place it.
+  'package.json',
+  'apps/{cli,server}/package.json',
+  'modules/{closeout,dispatch,planning,rules,train}/package.json',
+  'adapters/{auth-oauth,caller-proof-imp,forge-github,notifier-atc,review-noslop,store-sqlite,verifier-wringer,worker-atc}/package.json',
+  'libs/{content-hash,contract,model,prompt-template}/package.json',
+  'packages/pepys/package.json',
   'bun.lock',
   '.bun-version',
   '.release-please-manifest.json',
@@ -143,4 +217,60 @@ export const ignoredPaths = [
   'apps/server/src/rules/{create-rules-holder,read-rules-checkout}.ts',
   'apps/server/src/tick/start-tick-loop.ts',
   'apps/server/src/outbox/start-outbox-sender.ts',
+
+  // 5. Test doubles that only tests load: the verifier's report builders.
+  'adapters/verifier-wringer/src/test-utils/**',
 ] as const;
+
+function buildFeatureGlobs(name: FeatureName): string[] {
+  const isSmoke = smokeFeatures.some((smokeName) => smokeName === name);
+  const smokePaths = isSmoke ? [...corePaths, ...everyOwnPath] : [];
+
+  return [...new Set([...ownPaths[name], ...smokePaths])];
+}
+
+const workspaceFolders = ['apps', 'modules', 'adapters', 'libs', 'packages'] as const;
+
+// Names each workspace package, as `<folder>/<name>`, that no list places. Only a glob whose package
+// part spells out the package's name, such as `libs/{model,contract}/**`, and that matches one of
+// the package's files places it: `**/package.json` and `libs/**` never do.
+export function getUnplacedPackages(
+  trackedFiles: readonly string[],
+  placedGlobs: readonly string[] = [
+    ...corePaths,
+    ...Object.values(ownPaths).flat(),
+    ...ignoredPaths,
+  ],
+): string[] {
+  const packages = new Set(
+    trackedFiles.flatMap((path) => {
+      const [folder, name] = path.split('/');
+
+      return workspaceFolders.some((root) => root === folder) && name !== undefined
+        ? [`${folder}/${name}`]
+        : [];
+    }),
+  );
+
+  return [...packages].filter((workspacePackage) => {
+    const [folder, name] = workspacePackage.split('/');
+    const prefix = `${workspacePackage}/`;
+
+    const globs = placedGlobs
+      .filter((glob) => {
+        const [globFolder, packagePart] = glob.split('/');
+
+        const spelledOut =
+          packagePart !== undefined && packagePart.startsWith('{') && packagePart.endsWith('}')
+            ? packagePart.slice(1, -1).split(',')
+            : [packagePart];
+
+        return globFolder === folder && spelledOut.includes(name);
+      })
+      .map((glob) => new Bun.Glob(glob));
+
+    return !trackedFiles.some(
+      (path) => path.startsWith(prefix) && globs.some((glob) => glob.match(path)),
+    );
+  });
+}

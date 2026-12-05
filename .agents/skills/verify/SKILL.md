@@ -176,8 +176,8 @@ for its commands.
 
 <!-- repo: registry -->
 
-The [registry](../../../apps/cli/src/test-utils/verify/verify-registry.ts) has no `.shared()`: put
-core globs in `core-paths.ts`, the rest in `feature-paths.ts`.
+The [registry](../../../apps/cli/src/test-utils/verify/verify-registry.ts) has no `.shared()`: name
+every package by hand in `feature-paths.ts`, so a new package stays unmapped until you place it.
 [Verify journeys](../../../docs/architecture/repo/verify-journeys.md) says what each journey proves.
 
 <!-- /repo -->
