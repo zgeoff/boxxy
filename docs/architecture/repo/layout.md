@@ -176,8 +176,9 @@ Tests follow the layout `bun run check:test-layout` enforces. A package's test h
 several packages use lives in the package that owns what it fakes or builds, and the others take
 that package as a `workspace:*` dev dependency. An end-to-end test lives flat in the `e2e/` folder
 of the package whose program it runs, and a benchmark or eval suite in the `bench/` or `evals/`
-folder of the package it measures. Every other test is a unit test beside its file, as
-`<file>.test.ts`. The repo root holds no `test-utils/` or `e2e/` folder.
+folder of the package it measures. A test that makes Bun bundle or compile the whole CLI sits beside
+its file, as `<file>.build.test.ts`, and runs in the build lane. Every other test is a unit test
+beside its file, as `<file>.test.ts`. The repo root holds no `test-utils/` or `e2e/` folder.
 
 ## Where a helper goes
 

@@ -37,8 +37,8 @@ metadata:
   memory store and the real store stay in step.
 - Give a test that makes Bun bundle or compile the whole CLI the `.build` suffix, such as
   `release-cli-assets.build.test.ts`, and run it with `bun run test:build <file>`. The `build` lane
-  allows each test 5 s and 300 MiB of memory growth, where the unit tests get 5 s and rig's default
-  of 100 MiB. Never raise the unit lane's limit for such a test.
+  sets its own test memory limit in [`rig.config.ts`](../../../rig.config.ts). Never raise the unit
+  lane's limit for such a test.
 - Test the CLI against the real server with `createTestCLI` from `apps/cli/src/test-utils/`, in a
   unit test beside the CLI module the test drives. `createTestCLI` runs both apps in the test
   process. `bun run test` runs such a test along with every other test outside `e2e/`, `evals/`,
