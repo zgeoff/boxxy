@@ -3,6 +3,7 @@ import type {
   DesignMode,
   InsertRow,
   Instant,
+  ItemKindName,
   NewId,
   PhaseName,
   StoreChange,
@@ -14,6 +15,12 @@ export interface SeedItemInput {
   // stands at its pipeline's first phase and has no lever
   readonly phase?: PhaseName;
   readonly designMode?: DesignMode;
+
+  // the title of the item, `Add a dark theme` when left out
+  readonly title?: string;
+
+  // `core.issue` when left out
+  readonly kind?: ItemKindName;
 
   // the dark-theme criterion when left out
   readonly acceptance?: readonly Criterion[];
@@ -82,9 +89,9 @@ export function buildSeedItemChange(
 function buildSeedItemRow(newId: NewId, now: Instant, input: SeedItemInput): InsertRow<'items'> {
   return {
     id: brandSchemas.itemId.parse(newId()),
-    kind: brandSchemas.itemKindName.parse('core.issue'),
+    kind: input.kind ?? brandSchemas.itemKindName.parse('core.issue'),
     repo: brandSchemas.repoName.parse('example/app'),
-    title: 'Add a dark theme',
+    title: input.title ?? 'Add a dark theme',
     outcome: 'The app follows the system theme.',
     body: '',
     acceptance: input.acceptance ?? [
