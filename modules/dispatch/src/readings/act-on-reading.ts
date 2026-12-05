@@ -254,7 +254,7 @@ function runAction(
         sessionStopped: settle.sessionStopped,
         seen: input.attempt,
         rules: input.rules,
-        spawn: input.spawn,
+        repos: input.repos,
       });
     })
     .exhaustive();

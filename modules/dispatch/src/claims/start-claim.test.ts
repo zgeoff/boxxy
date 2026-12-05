@@ -34,7 +34,7 @@ async function setupTest() {
     claimStarted,
     start: (claim: Parameters<typeof startClaim>[0]['claim']) =>
       startClaim({
-        spawn: dispatch.spawn,
+        repos: dispatch.repos,
         store: dispatch.store,
         worker: dispatch.worker,
         rules: dispatch.rules(),

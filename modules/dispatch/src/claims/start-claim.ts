@@ -100,7 +100,7 @@ export async function startClaim(input: StartClaimInput): Promise<RunnerFault | 
         // a session recorded since, by another start of the same attempt, keeps it alive
         seen: { atcSession: attempt.atcSession },
         rules: input.rules,
-        spawn: input.spawn,
+        repos: input.repos,
       });
 
       return {

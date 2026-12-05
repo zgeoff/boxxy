@@ -99,7 +99,7 @@ export async function seedSignoffWait(
     runner: dispatch.runner,
     job: createMergeJob({ forge, verifier: createFakeVerifier(), store: dispatch.store }),
     rules,
-    spawn: dispatch.spawn,
+    repos: dispatch.repos,
     attempt: mergeRow,
     step: step ?? null,
     now: dispatch.clock.now(),

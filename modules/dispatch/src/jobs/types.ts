@@ -10,17 +10,17 @@ import type {
   NewId,
   PhaseName,
   PipelineStep,
+  RepoName,
   RunnerId,
   Verifier,
 } from '@boxxy/model';
-import type { SpawnSettings } from '../claims/types.ts';
 
 export interface JobReadingInput {
   readonly store: ClaimStore;
   readonly runner: RunnerId;
   readonly job: JobWorker;
   readonly rules: LoadedRules;
-  readonly spawn: SpawnSettings;
+  readonly repos: ReadonlySet<RepoName>;
 
   // the live attempt as the tick listed it
   readonly attempt: AttemptRow;

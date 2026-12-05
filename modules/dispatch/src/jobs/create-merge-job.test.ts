@@ -51,7 +51,7 @@ async function setupTest() {
     const row = await dispatch.readAttempt(attempt.id);
 
     return runJobReading({
-      spawn: dispatch.spawn,
+      repos: dispatch.repos,
       store: dispatch.store,
       runner: dispatch.runner,
       job: makeJob(jobForge),

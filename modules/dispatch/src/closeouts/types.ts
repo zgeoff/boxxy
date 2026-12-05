@@ -18,10 +18,10 @@ import type {
   PullRequestRow,
   RefusalDetail,
   RelationRow,
+  RepoName,
   RowWrite,
 } from '@boxxy/model';
 import type { AttemptGuard } from '../attempts/is-same-guard.ts';
-import type { SpawnSettings } from '../claims/types.ts';
 
 // What one effect of a settle writes, or why it writes nothing.
 export type EffectPlan =
@@ -96,7 +96,7 @@ export interface SettleAttemptInput {
   readonly rules: LoadedRules;
 
   // the repos that boxxy manages: a build's open item that names one files there
-  readonly spawn: SpawnSettings;
+  readonly repos: ReadonlySet<RepoName>;
   readonly actor: ActorRef;
   readonly now: Instant;
   readonly newId: NewId;

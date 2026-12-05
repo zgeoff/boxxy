@@ -87,6 +87,7 @@ export interface TestDispatch {
   readonly newId: NewId;
   readonly runner: RunnerId;
   readonly spawn: SpawnSettings;
+  readonly repos: ReadonlySet<RepoName>;
   readonly rules: () => LoadedRules;
   readonly setRules: (rules: LoadedRules) => void;
 
@@ -173,20 +174,22 @@ export async function createTestDispatch(options: TestDispatchOptions = {}): Pro
     ),
   };
 
+  const repos = new Set(spawn.repos.keys());
+
   await store.exclusive((tx) => tx.syncLimits(rules.limits, clock.now()));
 
   const claim = async (): Promise<PickedClaim | null> => {
     const now = clock.now();
-    const deps = { store, worker, rules, spawn, backoff, now, newId };
+    const deps = { store, worker, rules, backoff, now, newId };
 
-    const picked = await claimNextPick({ ...deps, runner });
+    const picked = await claimNextPick({ ...deps, spawn, runner });
 
     if (picked?.kind === 'start') {
-      await startClaim({ ...deps, claim: picked });
+      await startClaim({ ...deps, repos, claim: picked });
     }
 
     if (picked?.kind === 'wake') {
-      await resumeClaim({ ...deps, claim: picked });
+      await resumeClaim({ ...deps, repos, claim: picked });
     }
 
     return picked;
@@ -202,6 +205,7 @@ export async function createTestDispatch(options: TestDispatchOptions = {}): Pro
     newId,
     runner,
     spawn,
+    repos,
     seedBuild: async () => {
       const built = await seedBuiltAttempt(dispatch);
 
@@ -245,7 +249,7 @@ export async function createTestDispatch(options: TestDispatchOptions = {}): Pro
 
       const live = await store.read((tx) => tx.listLiveAttempts());
 
-      const settings = { rules, spawn, backoff };
+      const settings = { rules, repos, backoff };
 
       for (const attempt of live) {
         const reading = await worker.reconcile(attempt);
@@ -456,7 +460,7 @@ async function closeAndSettle(dispatch: TestDispatch, attempt: AttemptRow, body:
 
   await settleAttempt({
     ...base,
-    spawn: dispatch.spawn,
+    repos: dispatch.repos,
     attempt: attempt.id,
     forced: null,
     sessionStopped: true,

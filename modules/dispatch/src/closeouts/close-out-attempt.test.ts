@@ -44,7 +44,7 @@ async function setupTest() {
       }),
     settle: (attempt: AttemptRow) =>
       settleAttempt({
-        spawn: dispatch.spawn,
+        repos: dispatch.repos,
         store: dispatch.store,
         attempt: attempt.id,
         forced: null,

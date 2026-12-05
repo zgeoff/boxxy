@@ -536,7 +536,7 @@ test('#attempt note exits 1 and stores nothing once the attempt has settled', as
   const dispatch = ctx.server.dispatch;
 
   await settleAttempt({
-    spawn: dispatch.spawn,
+    repos: dispatch.repos,
     store: dispatch.store,
     attempt: ctx.attempt.id,
     forced: 'stalled',

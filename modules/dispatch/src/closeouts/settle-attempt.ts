@@ -55,7 +55,7 @@ export function settleAttempt(input: SettleAttemptInput): Promise<MoveResult> {
       attempt,
       item,
       rules: input.rules,
-      repos: new Set(input.spawn.repos.keys()),
+      repos: input.repos,
       forced: input.forced,
       now: input.now,
     });

@@ -36,7 +36,7 @@ async function setupTest(options: TestDispatchOptions = {}) {
       }),
     settle: (attempt: AttemptRow, forced: ForcedFailure | null = null) =>
       settleAttempt({
-        spawn: dispatch.spawn,
+        repos: dispatch.repos,
         store: dispatch.store,
         attempt: attempt.id,
         forced,
@@ -1403,7 +1403,7 @@ test('it matches a build open item against the open items of the repo it files i
   const ctx = await setupTest({ repos: [brandSchemas.repoName.parse('example/app'), lib] });
   const attempt = await ctx.claimAt('build');
 
-  const ownIdea = await ctx.seedItem({
+  await ctx.seedItem({
     kind: brandSchemas.itemKindName.parse('core.idea'),
     title: 'Cache the theme',
   });
@@ -1421,7 +1421,6 @@ test('it matches a build open item against the open items of the repo it files i
   const filed = await ctx.listFacts('boxxy.item.filed');
 
   expect(settled?.payload).toMatchObject({ matched: [] });
-  expect(ownIdea).not.toBeNull();
   expect(filed.map((fact) => fact.payload)).toMatchObject([{}, {}, { repo: lib }]);
 });
 

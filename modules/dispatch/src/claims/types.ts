@@ -62,7 +62,7 @@ export interface StartClaimInput {
   readonly worker: WorkerKind;
   readonly rules: LoadedRules;
   readonly claim: Extract<Claim, { kind: 'start' }>;
-  readonly spawn: SpawnSettings;
+  readonly repos: ReadonlySet<RepoName>;
   readonly now: Instant;
   readonly newId: NewId;
   readonly backoff: CapacityBackoff;
@@ -87,7 +87,7 @@ export interface ResumeClaimInput {
   readonly worker: WorkerKind;
   readonly rules: LoadedRules;
   readonly claim: Extract<Claim, { kind: 'wake' }>;
-  readonly spawn: SpawnSettings;
+  readonly repos: ReadonlySet<RepoName>;
   readonly now: Instant;
   readonly newId: NewId;
   readonly backoff: CapacityBackoff;
