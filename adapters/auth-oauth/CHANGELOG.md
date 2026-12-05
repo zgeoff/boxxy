@@ -2,17 +2,15 @@
 
 ## [0.3.14](https://github.com/zgeoff/boxxy/compare/@boxxy/auth-oauth@0.3.13...@boxxy/auth-oauth@0.3.14) (2026-12-05)
 
-
 ### Miscellaneous Chores
 
-* **@boxxy/auth-oauth:** Synchronize boxxy versions
-
+- **@boxxy/auth-oauth:** Synchronize boxxy versions
 
 ### Dependencies
 
-* The following workspace dependencies were updated
-  * dependencies
-    * @boxxy/contract bumped to 0.3.14
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/contract bumped to 0.3.14
 
 ## [0.3.13](https://github.com/zgeoff/boxxy/compare/@boxxy/auth-oauth@0.3.12...@boxxy/auth-oauth@0.3.13) (2026-12-02)
 

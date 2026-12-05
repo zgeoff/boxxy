@@ -2,17 +2,16 @@
 
 ## [0.3.14](https://github.com/zgeoff/boxxy/compare/@boxxy/model@0.3.13...@boxxy/model@0.3.14) (2026-12-05)
 
-
 ### Features
 
-* file a build's open item in the repo it names ([#433](https://github.com/zgeoff/boxxy/issues/433)) ([c8e2be2](https://github.com/zgeoff/boxxy/commit/c8e2be2e625b39ddd0e77bb8bfc6a0d45d8b7902))
-
+- file a build's open item in the repo it names ([#433](https://github.com/zgeoff/boxxy/issues/433))
+  ([c8e2be2](https://github.com/zgeoff/boxxy/commit/c8e2be2e625b39ddd0e77bb8bfc6a0d45d8b7902))
 
 ### Dependencies
 
-* The following workspace dependencies were updated
-  * dependencies
-    * @boxxy/content-hash bumped to 0.3.14
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/content-hash bumped to 0.3.14
 
 ## [0.3.13](https://github.com/zgeoff/boxxy/compare/@boxxy/model@0.3.12...@boxxy/model@0.3.13) (2026-12-02)
 

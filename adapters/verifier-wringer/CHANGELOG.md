@@ -2,19 +2,17 @@
 
 ## [0.3.14](https://github.com/zgeoff/boxxy/compare/@boxxy/verifier-wringer@0.3.13...@boxxy/verifier-wringer@0.3.14) (2026-12-05)
 
-
 ### Miscellaneous Chores
 
-* **@boxxy/verifier-wringer:** Synchronize boxxy versions
-
+- **@boxxy/verifier-wringer:** Synchronize boxxy versions
 
 ### Dependencies
 
-* The following workspace dependencies were updated
-  * dependencies
-    * @boxxy/model bumped to 0.3.14
-  * devDependencies
-    * @boxxy/dispatch bumped to 0.3.14
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/model bumped to 0.3.14
+  - devDependencies
+    - @boxxy/dispatch bumped to 0.3.14
 
 ## [0.3.13](https://github.com/zgeoff/boxxy/compare/@boxxy/verifier-wringer@0.3.12...@boxxy/verifier-wringer@0.3.13) (2026-12-02)
 

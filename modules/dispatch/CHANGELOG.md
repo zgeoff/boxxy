@@ -2,26 +2,27 @@
 
 ## [0.3.14](https://github.com/zgeoff/boxxy/compare/@boxxy/dispatch@0.3.13...@boxxy/dispatch@0.3.14) (2026-12-05)
 
-
 ### Features
 
-* file a build's open item in the repo it names ([#433](https://github.com/zgeoff/boxxy/issues/433)) ([c8e2be2](https://github.com/zgeoff/boxxy/commit/c8e2be2e625b39ddd0e77bb8bfc6a0d45d8b7902))
-* file a build's open items untriaged for triage ([#430](https://github.com/zgeoff/boxxy/issues/430)) ([573e4f9](https://github.com/zgeoff/boxxy/commit/573e4f9c66bc25379ab249846a390aa83d51d246))
-
+- file a build's open item in the repo it names ([#433](https://github.com/zgeoff/boxxy/issues/433))
+  ([c8e2be2](https://github.com/zgeoff/boxxy/commit/c8e2be2e625b39ddd0e77bb8bfc6a0d45d8b7902))
+- file a build's open items untriaged for triage
+  ([#430](https://github.com/zgeoff/boxxy/issues/430))
+  ([573e4f9](https://github.com/zgeoff/boxxy/commit/573e4f9c66bc25379ab249846a390aa83d51d246))
 
 ### Dependencies
 
-* The following workspace dependencies were updated
-  * dependencies
-    * @boxxy/closeout bumped to 0.3.14
-    * @boxxy/content-hash bumped to 0.3.14
-    * @boxxy/model bumped to 0.3.14
-    * @boxxy/planning bumped to 0.3.14
-    * @boxxy/prompt-template bumped to 0.3.14
-  * devDependencies
-    * @boxxy/rules bumped to 0.3.14
-  * peerDependencies
-    * @boxxy/rules bumped to 0.3.14
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/closeout bumped to 0.3.14
+    - @boxxy/content-hash bumped to 0.3.14
+    - @boxxy/model bumped to 0.3.14
+    - @boxxy/planning bumped to 0.3.14
+    - @boxxy/prompt-template bumped to 0.3.14
+  - devDependencies
+    - @boxxy/rules bumped to 0.3.14
+  - peerDependencies
+    - @boxxy/rules bumped to 0.3.14
 
 ## [0.3.13](https://github.com/zgeoff/boxxy/compare/@boxxy/dispatch@0.3.12...@boxxy/dispatch@0.3.13) (2026-12-02)
 
