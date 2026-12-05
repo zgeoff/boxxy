@@ -56,7 +56,7 @@
       "@zgeoff/mcp-auth": "0.5.4",
       "@zgeoff/oxfmt-config": "0.1.2",
       "@zgeoff/oxlint-config": "0.16.1",
-      "@zgeoff/rig": "0.3.10",
+      "@zgeoff/rig": "0.3.13",
       "@zgeoff/std": "0.8.1",
       "@zgeoff/testing": "0.5.4",
       "elysia": "2.0.0-rc.5",
