@@ -220,6 +220,49 @@ test('it fails a new package that no list places by name', async () => {
   expect(gate.exitCode).toBe(1);
 });
 
+test('it fails a new package whose name is not ASCII', async () => {
+  const ctx = await setupTest();
+
+  await ctx.commitChange({ 'packages/é/index.ts': 'export const fir = 1;\n' });
+
+  const gate = await ctx.runGate(null);
+
+  expect(gate.annotations).toContain(
+    '::error title=verify gate::packages/é: no list in feature-paths.ts names this package',
+  );
+
+  expect(gate.exitCode).toBe(1);
+});
+
+test('it fails when git cannot list the tracked files', async () => {
+  const directory = await mkdtemp(join(import.meta.dir, '.test-run-verify-gate-'));
+
+  onTestFinished(() => rm(directory, { recursive: true, force: true }));
+
+  const eventPath = join(directory, 'event.json');
+
+  await writeFile(
+    eventPath,
+    JSON.stringify({ pull_request: { body: null, base: { ref: 'main' } } }),
+  );
+
+  const errors: string[] = [];
+
+  const exitCode = await runVerifyGate({
+    cwd: directory,
+    env: { GITHUB_EVENT_PATH: eventPath, RUNNER_TEMP: directory },
+    runCommand: (argv) =>
+      argv[0] === 'git'
+        ? Promise.resolve({ exitCode: 128, stdout: '', stderr: 'fatal: not a git repository' })
+        : Promise.resolve({ exitCode: 0, stdout: '', stderr: '' }),
+    writeOutput: () => {},
+    writeError: (text) => errors.push(text),
+  });
+
+  expect(exitCode).toBe(1);
+  expect(errors.join('')).toContain('git ls-files failed');
+});
+
 test('it passes a change to a README directly under a workspace folder with no report', async () => {
   const ctx = await setupTest();
 

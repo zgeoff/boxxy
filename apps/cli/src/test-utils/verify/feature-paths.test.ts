@@ -184,6 +184,15 @@ test('it places a package only through a glob that matches one of its files', ()
   expect(unplaced).toStrictEqual([]);
 });
 
+test('it leaves a package unplaced when only the any-package manifest glob matches its manifest', () => {
+  const unplaced = getUnplacedPackages(
+    ['libs/model/src/index.ts', 'libs/model/package.json'],
+    ['**/package.json'],
+  );
+
+  expect(unplaced).toStrictEqual(['libs/model']);
+});
+
 test('it names no package for a file directly under a workspace folder', () => {
   expect(getUnplacedPackages(['packages/README.md', 'libs/notes.txt'], [])).toStrictEqual([]);
 });

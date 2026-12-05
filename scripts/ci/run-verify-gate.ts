@@ -62,12 +62,21 @@ export async function runVerifyGate(options: VerifyGateOptions): Promise<number>
 
   // A glob over several packages, such as `packages/fir*/**`, maps a new package's files, so the
   // gate would pass them. Only a glob that spells out the package's name places it.
-  const tracked = await options.runCommand(['git', 'ls-files'], {
+  // `-z` keeps a non-ASCII path unquoted, so its package name reads right.
+  const tracked = await options.runCommand(['git', 'ls-files', '-z'], {
     cwd: options.cwd,
     env: options.env,
   });
 
-  const unplaced = getUnplacedPackages(tracked.stdout.split('\n').filter((path) => path !== ''));
+  if (tracked.exitCode !== 0) {
+    options.writeError(
+      `::error::git ls-files failed, so no package placement was checked: ${tracked.stderr}\n`,
+    );
+
+    return 1;
+  }
+
+  const unplaced = getUnplacedPackages(tracked.stdout.split('\0').filter((path) => path !== ''));
 
   for (const workspacePackage of unplaced) {
     options.writeOutput(

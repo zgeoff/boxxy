@@ -150,10 +150,11 @@ feature's own paths, so a change to any feature's files runs the smoke journeys 
 feature's paths are its own files only.
 
 - Run the two smoke journeys after you change the core paths: the `dispatch`, `rules`, `planning`,
-  `closeout` and `train` modules, `adapters/store-sqlite` and `adapters/auth-oauth`, the `libs`, the
-  pepys reader that `doctor` reads a stage time through, the harness, and the CLI's and the server's
-  entry points, item commands and handlers, and the `src/test-utils/` helpers, the verify tool
-  aside. The server's own start files are ignored, in group 4 below.
+  `closeout` and `train` modules, `adapters/store-sqlite`, the `libs`, the pepys reader that
+  `doctor` reads a stage time through, the harness, and the CLI's and the server's entry points,
+  item commands and handlers, and the `src/test-utils/` helpers, the verify tool aside.
+  `adapters/auth-oauth` is core too, and also runs `owner-mcp`, as the last bullet says. The
+  server's own start files are ignored, in group 4 below.
 - Run `file-item` alone after you change the verify tool: its registry, path map, targets and
   `doctor` checks. The journeys' own files are the exception: `checked-evidence-journey.ts` runs
   with `claim-settle` and `signoff-journey.ts` with `owner-signoff`, and the smoke journeys run for
@@ -201,9 +202,11 @@ in `feature-paths.ts`:
 
 Group 1 ignores test files, but no ignore glob matches the CLI's or the server's `src/test-utils/`.
 After you change a file there, the harness included, record fresh verdicts for the smoke features,
-because the change alters what a journey proves. Keep every source file a journey runs out of the
-ignore list. Match prose there by folder and name, never with `**/*.md`, because the rules' prompts
-are markdown the server sends to each session.
+because the change alters what a journey proves. The verify tool's own files under
+`apps/cli/src/test-utils/verify/` are the exception: they run `file-item` alone, as the list above
+says. Keep every source file a journey runs out of the ignore list. Match prose there by folder and
+name, never with `**/*.md`, because the rules' prompts are markdown the server sends to each
+session.
 
 ## The CI check
 
