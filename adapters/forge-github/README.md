@@ -12,7 +12,7 @@
 </div>
 
 **forge-github** is how boxxy talks to GitHub: it reads pull requests and their checks, and merges a
-pull request only at the head it read.
+pull request only at the head commit you name.
 
 It implements boxxy's `Forge` port over GitHub's REST API. It reads a pull request with its commits,
 its body, its mergeable state and the checks at a head. It also reads the open pull requests of a

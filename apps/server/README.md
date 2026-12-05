@@ -11,8 +11,8 @@
   </p>
 </div>
 
-**server** runs boxxy: its API, the runner that starts and reads agent sessions, and the outbox that
-sends facts to pepys.
+**server** runs boxxy: its API on the owner and worker listeners and an optional public one, the
+runner tick that claims tasks and reads sessions, and the outbox that sends facts to pepys.
 
 `startServer({ env, log })` reads the configuration at `BOXXY_CONFIG`, the trust documents and the
 tokens, then starts the listeners, the tick, the pull request watch and the outbox sender. Its

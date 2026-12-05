@@ -11,7 +11,7 @@
   </p>
 </div>
 
-**model** holds the types, schemas and pure functions every boxxy package shares.
+**model** holds the types, schemas and pure functions boxxy's packages share.
 
 Every boxxy package that reads or writes a store row, a fact or a port imports its types from here.
 The package does no I/O: it takes the time as an argument, and it holds only types, zod schemas and

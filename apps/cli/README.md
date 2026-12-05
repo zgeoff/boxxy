@@ -11,8 +11,9 @@
   </p>
 </div>
 
-**cli** is the `boxxy` command: you drive boxxy from a shell, and agents close out their work from
-inside a session.
+**cli** is the `boxxy` command: one command for each procedure of the boxxy API, the close-out
+command agents run inside a session, and the two hooks that bind a session and link its pull
+request.
 
 ## Install
 

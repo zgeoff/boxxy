@@ -38,6 +38,8 @@ const door = await createPublicDoor({
   dbPath: '/var/lib/boxxy/boxxy-auth.db',
   trustForwardedFrom: [],
   readPeer: () => '127.0.0.1',
+  writeSecurityLine: (line) => process.stderr.write(`${line}\n`),
+  onSweepError: (error) => console.warn(error),
   serveMCP,
 });
 ```

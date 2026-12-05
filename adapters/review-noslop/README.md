@@ -12,7 +12,7 @@
 </div>
 
 **review-noslop** runs boxxy's code review through noslop: it gives a review session its command,
-then checks the findings it left open.
+then checks every finding still open at the pull request's head.
 
 ## Install
 

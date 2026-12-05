@@ -11,8 +11,8 @@
   </p>
 </div>
 
-**closeout** defines boxxy's phases, from triage to live: what each gives an agent, and how it
-checks the agent's close-out.
+**closeout** defines boxxy's phases, from triage to live: what each gives its attempt, and how it
+checks the close-out.
 
 It holds six phase kinds, triage, design, build, verify, merge and live, and the builder of the
 review phase kind, which the server builds from its review gate. Each one gives the input of an

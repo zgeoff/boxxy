@@ -11,8 +11,8 @@
   </p>
 </div>
 
-**dispatch** hands the next item to a free seat, starts or resumes its session, and settles each
-attempt.
+**dispatch** hands the next item to a free seat, starts or resumes its session or job, and settles
+each attempt.
 
 boxxy calls a task an item. The package claims the next item for a free seat, binds the agent's
 session to its attempt, and settles the attempt when the agent closes it out. It also sends the
@@ -39,7 +39,9 @@ import { claimNext, resumeClaim, startClaim } from '@boxxy/dispatch';
 
 const { pick } = await claimNext({ store, runner, rules, now, newId, backoff, spawn });
 
-if (pick !== null) {
-  await (pick.kind === 'start' ? startClaim : resumeClaim)({ ...deps, worker, claim: pick });
+if (pick?.kind === 'start') {
+  await startClaim({ ...deps, worker, claim: pick });
+} else if (pick !== null) {
+  await resumeClaim({ ...deps, worker, claim: pick });
 }
 ```
