@@ -54,8 +54,8 @@ const corePaths = [
 // read the app and never shape it, so the first smoke journey, which runs the CLI end to end,
 // checks a change to them. The harness shapes the app, and stays core.
 const verifyToolPaths = [
-  'apps/cli/src/test-utils/verify/{build-mcp-servers,collect-read-tools,collect-unmapped-paths,constants,create-local-mcp-client,define-verify,expect-equal,feature-paths,pick-hold-state,post-control,run-boxxy,verify,verify-context,verify-registry}.ts',
-  'apps/cli/src/test-utils/verify/doctor/{check-mcp-door,check-mcp-sign-in,parse-door-metadata}.ts',
+  'apps/cli/src/test-utils/verify/*.ts',
+  'apps/cli/src/test-utils/verify/doctor/**',
 ] as const;
 
 // the tick that claims, settles, watches and merges, and the verifier that the test server builds:
