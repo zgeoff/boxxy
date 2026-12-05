@@ -13,12 +13,11 @@
   </p>
 </div>
 
-**boxxy** decides what your coding agents work on next, and counts what each task cost.
+**boxxy** orchestrates my coding agents ^_^
 
-File a task, and boxxy walks it through triage, design, build and review, starting an agent for each
-step through [atc](https://github.com/zgeoff/atc). Every step, token and dollar lands in
-[pepys](https://github.com/zgeoff/pepys), so you can compare models, prompts and rules on the same
-kind of work.
+It ties my whole ecosystem together. [atc](https://github.com/zgeoff/atc) wrangles the agent
+sessions, each one runs on its own [imp](https://github.com/zgeoff/impz), and
+[pepys](https://github.com/zgeoff/pepys) keeps the receipts.
 
 ## Install
 
