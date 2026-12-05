@@ -11,10 +11,10 @@ metadata:
 
 ## Facts
 
-| Fact          | Where                                                                                                                                                                     |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Test commands | the `test`, `test:related` and `bench` scripts in the root [`package.json`](../../../package.json); [`rig.config.ts`](../../../rig.config.ts) adds no lane to `rig`'s own |
-| Test utils    | `src/test-utils/` of the package that owns what the helper starts, builds or fakes                                                                                        |
+| Fact          | Where                                                                                                                                                                                            |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Test commands | the `test`, `test:related`, `test:build` and `bench` scripts in the root [`package.json`](../../../package.json); [`rig.config.ts`](../../../rig.config.ts) adds the `build` lane to `rig`'s own |
+| Test utils    | `src/test-utils/` of the package that owns what the helper starts, builds or fakes                                                                                                               |
 
 ## Departures
 
@@ -35,10 +35,14 @@ metadata:
   the example rules. Search there for `create-fake-` and `build-mock-` before you write a new one.
 - Test a new store against the claim store contract, as the SQLite store's own test does, so the
   memory store and the real store stay in step.
+- Give a test that makes Bun bundle or compile the whole CLI the `.build` suffix, such as
+  `release-cli-assets.build.test.ts`, and run it with `bun run test:build <file>`. The `build` lane
+  allows each test 5 s and 300 MiB of memory growth, where the unit tests get 5 s and rig's default
+  of 100 MiB. Never raise the unit lane's limit for such a test.
 - Test the CLI against the real server with `createTestCLI` from `apps/cli/src/test-utils/`, in a
   unit test beside the CLI module the test drives. `createTestCLI` runs both apps in the test
-  process. `bun run test` runs such a test along with every other test outside `e2e/`, `evals/` and
-  `bench/`.
+  process. `bun run test` runs such a test along with every other test outside `e2e/`, `evals/`,
+  `bench/` and the `.build` suffix.
 - Import the server only from a CLI test or a CLI test util, and only through
   `@boxxy/server/test-utils/*`, such as `make-broker-send`. Lint fails any other import of the
   server from the CLI, under the

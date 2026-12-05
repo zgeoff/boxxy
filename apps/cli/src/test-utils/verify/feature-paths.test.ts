@@ -94,24 +94,6 @@ test.each([
   expect(ctx.collectFlagged(path)).toStrictEqual(ctx.featureNames);
 });
 
-test('it flags every feature for a change to a workspace file that the verify CLI loads', async () => {
-  const ctx = await setupTest();
-
-  const built = await Bun.build({
-    entrypoints: [join(ctx.rootDir, 'apps', 'cli', 'src', 'test-utils', 'verify', 'verify.ts')],
-    target: 'bun',
-    metafile: true,
-  });
-
-  const loaded = Object.keys(built.metafile?.inputs ?? {}).filter((path) =>
-    /^(?<kind>apps|modules|adapters|libs|packages)\//u.test(path),
-  );
-
-  expect(
-    loaded.filter((path) => ctx.collectFlagged(path).length < ctx.featureNames.length),
-  ).toStrictEqual([]);
-});
-
 test('it reaches every workspace package folder from a feature', async () => {
   const ctx = await setupTest();
   const packages = await ctx.readPackages();

@@ -309,28 +309,6 @@ test('it refuses a released version that the CLI manifest does not hold', async 
   expect(ghCalls).toStrictEqual([]);
 });
 
-test('it compiles the real CLI into a binary that passes every check in a rehearsal', async () => {
-  const ctx = await setupTest();
-
-  const exitCode = await releaseCLIAssets({
-    modeText: 'rehearse',
-    cwd: join(import.meta.dir, '../..'),
-    env: { PATH: process.env['PATH'], HOME: process.env['HOME'] },
-    pathsText: '',
-    releasedVersionsText: '',
-    repository: 'zgeoff/boxxy',
-    outDir: ctx.outDir,
-    fileSystem: nodeFileSystem,
-    runCommand,
-    writeOutput: () => {},
-    writeError: (text) => {
-      ctx.errors.push(text);
-    },
-  });
-
-  expect({ exitCode, errors: ctx.errors }).toStrictEqual({ exitCode: 0, errors: [] });
-});
-
 test('it refuses with no build when the checkout is not the commit of the release tag', async () => {
   const ctx = await setupTest();
 

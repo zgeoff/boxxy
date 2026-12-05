@@ -145,7 +145,8 @@ what the feature does.
 - `bun run typecheck`, `bun run lint` and `bun run test` are the local checks. Run them before you
   push, and fix every failure. `bun run test` runs `rig unit`, which runs the tests in random order
   with no isolation between the files of a worker. It runs every test outside `e2e/`, `evals/` and
-  `bench/`, the CLI's tests against the real server among them.
+  `bench/` and every `.build.test.ts` file, the CLI's tests against the real server among them.
+  `bun run test:build` runs the `.build.test.ts` files, which bundle or compile the whole CLI.
 - `bun run check:docs` runs the docs checks. `bun run bench` runs the benchmarks through
   `rig bench`. CI does not run the benchmarks.
 - `bun run lint:full` adds the type-aware pass and the type check. oxlint runs both through
