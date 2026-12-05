@@ -6,6 +6,7 @@ import type {
   ItemKindName,
   NewId,
   PhaseName,
+  RepoName,
   StoreChange,
 } from '@boxxy/model';
 import { brandSchemas } from '@boxxy/model';
@@ -21,6 +22,9 @@ export interface SeedItemInput {
 
   // `core.issue` when left out
   readonly kind?: ItemKindName;
+
+  // `example/app` when left out
+  readonly repo?: RepoName;
 
   // the dark-theme criterion when left out
   readonly acceptance?: readonly Criterion[];
@@ -90,7 +94,7 @@ function buildSeedItemRow(newId: NewId, now: Instant, input: SeedItemInput): Ins
   return {
     id: brandSchemas.itemId.parse(newId()),
     kind: input.kind ?? brandSchemas.itemKindName.parse('core.issue'),
-    repo: brandSchemas.repoName.parse('example/app'),
+    repo: input.repo ?? brandSchemas.repoName.parse('example/app'),
     title: input.title ?? 'Add a dark theme',
     outcome: 'The app follows the system theme.',
     body: '',

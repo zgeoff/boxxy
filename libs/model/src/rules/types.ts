@@ -188,6 +188,9 @@ export interface SettleInput<Body> {
   readonly attempt: AttemptRow;
   readonly item: ItemView;
   readonly closeOut: Body;
+
+  // the repos that boxxy manages, which a build's open item may name
+  readonly repos: ReadonlySet<RepoName>;
   readonly now: Instant;
 }
 

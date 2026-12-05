@@ -21,6 +21,7 @@ import { buildCriteria } from '../utils/build-criteria.ts';
 import { buildCriterionTexts } from '../utils/build-criterion-texts.ts';
 import { collectCriterionTagProblems } from '../utils/collect-criterion-tag-problems.ts';
 import { collectOpenItemProblems } from '../utils/collect-open-item-problems.ts';
+import { collectOpenItemRepoProblems } from '../utils/collect-open-item-repo-problems.ts';
 import { collectRelationProblems } from '../utils/collect-relation-problems.ts';
 import { findStoppedReason } from '../utils/find-stopped-reason.ts';
 import { design } from './design.ts';
@@ -89,6 +90,7 @@ function collectTriageProblems(closeOut: TriageCloseOut, ctx: CloseOutContext): 
       : []),
     ...collectCriterionTagProblems(closeOut.set?.acceptance ?? [], ctx),
     ...collectOpenItemProblems(parts, ctx),
+    ...collectOpenItemRepoProblems(parts),
     ...duplicateOf
       .filter((item) => item === ctx.item.id)
       .map(() => ({

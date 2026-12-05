@@ -129,6 +129,7 @@ test.each([
   ['abandoned', { kind: 'abandoned', reason: 'The harness never came up' }, 'failed', 'abandoned'],
 ] as const)('it settles a %s verify', (outcome, result, state, failure) => {
   const settlement: unknown = verify.settle({
+    repos: new Set(),
     attempt: buildMockV1AttemptRow({ phase: brandSchemas.phaseName.parse('verify') }),
     item: buildMockV1ItemView(),
     closeOut: { result, session: 'fresh', friction: [], frictionDropped: 0 },
@@ -145,6 +146,7 @@ test('it asks to record each friction entry of a verify as a proposal', () => {
   };
 
   const settlement = verify.settle({
+    repos: new Set(),
     attempt: buildMockV1AttemptRow({ phase: brandSchemas.phaseName.parse('verify') }),
     item: buildMockV1ItemView(),
     closeOut: {

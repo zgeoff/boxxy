@@ -2,9 +2,11 @@ import type {
   AttemptRow,
   EngineOutcome,
   Instant,
+  ItemKindName,
   ItemView,
   LoadedRules,
   OutcomeName,
+  RepoName,
   StoreChange,
   StoreTx,
 } from '@boxxy/model';
@@ -53,17 +55,21 @@ export function settleAttempt(input: SettleAttemptInput): Promise<MoveResult> {
       attempt,
       item,
       rules: input.rules,
+      repos: new Set(input.spawn.repos.keys()),
       forced: input.forced,
       now: input.now,
     });
 
-    const filedKinds = [
-      ...new Set(
-        settlement.effects.flatMap((effect) =>
-          effect.kind === 'file-item' ? [effect.item.kind] : [],
-        ),
-      ),
-    ];
+    // the kinds filed in each repo, which is the item's own unless the open item names another
+    const filedKinds = new Map<RepoName, Set<ItemKindName>>();
+
+    for (const effect of settlement.effects) {
+      if (effect.kind === 'file-item') {
+        const repo = effect.item.repo ?? item.repo;
+
+        filedKinds.set(repo, (filedKinds.get(repo) ?? new Set()).add(effect.item.kind));
+      }
+    }
 
     const blocksType = brandSchemas.relationTypeName.parse('blocks');
 
@@ -88,10 +94,7 @@ export function settleAttempt(input: SettleAttemptInput): Promise<MoveResult> {
         now: input.now,
         newId: input.newId,
       },
-      openItems:
-        filedKinds.length === 0
-          ? []
-          : await tx.listOpenItems(item.repo, filedKinds, input.now, input.rules),
+      openItems: await listOpenItemsByRepo(tx, filedKinds, input),
       held: isHoldEdge(input.rules, item, attempt, settlement.outcome),
     });
 
@@ -160,6 +163,21 @@ export function settleAttempt(input: SettleAttemptInput): Promise<MoveResult> {
 
     return result;
   });
+}
+
+// The open items of each repo a settle files in, of the kinds filed there, for the dedupe.
+async function listOpenItemsByRepo(
+  tx: StoreTx,
+  filedKinds: ReadonlyMap<RepoName, ReadonlySet<ItemKindName>>,
+  input: SettleAttemptInput,
+): Promise<ItemView[]> {
+  const found: ItemView[] = [];
+
+  for (const [repo, kinds] of filedKinds) {
+    found.push(...(await tx.listOpenItems(repo, [...kinds], input.now, input.rules)));
+  }
+
+  return found;
 }
 
 // The one place where settle reads an edge; it stores no position.

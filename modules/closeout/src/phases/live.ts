@@ -18,6 +18,7 @@ import { match } from 'ts-pattern';
 import { buildSchemaParser } from '../build-schema-parser.ts';
 import { buildCriterionTexts } from '../utils/build-criterion-texts.ts';
 import { collectOpenItemProblems } from '../utils/collect-open-item-problems.ts';
+import { collectOpenItemRepoProblems } from '../utils/collect-open-item-repo-problems.ts';
 
 const bugKind = brandSchemas.itemKindName.parse('bug');
 const relatesToType = brandSchemas.relationTypeName.parse('relates-to');
@@ -108,6 +109,7 @@ function collectLiveProblems(closeOut: LiveCloseOut, ctx: CloseOutContext): Clos
           },
         ]),
     ...collectOpenItemProblems([closeOut.bug], ctx),
+    ...collectOpenItemRepoProblems([closeOut.bug]),
     ...(ctx.world.relationTypes.has(relatesToType)
       ? []
       : [

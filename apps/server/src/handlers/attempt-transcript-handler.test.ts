@@ -32,6 +32,7 @@ async function setupTest() {
       server.dispatch.clock.advance(10_000);
 
       await settleAttempt({
+        spawn: server.dispatch.spawn,
         store: server.dispatch.store,
         attempt: attempt.id,
         forced: 'stalled',

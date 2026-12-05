@@ -277,6 +277,7 @@ test.each([
   const ctx = setupTest();
 
   const settlement: unknown = ctx.review.settle({
+    repos: new Set(),
     attempt: buildMockV1AttemptRow({ phase: brandSchemas.phaseName.parse('review') }),
     item: buildMockV1ItemView(),
     closeOut: { round: 1, cause: 'first', reading: row.reading, unrelatedLines: null },

@@ -9,6 +9,7 @@ import type {
   ItemView,
   OpenItem,
   PhaseInputContext,
+  RepoName,
   SentBack,
 } from '@boxxy/model';
 import {
@@ -66,7 +67,7 @@ export const build = definePhase({
       }))
       .exhaustive(),
     outcome: input.closeOut.result.kind,
-    effects: collectBuildEffects(input.closeOut, input.item),
+    effects: collectBuildEffects(input.closeOut, input.item, input.repos),
     frictionDropped: input.closeOut.frictionDropped,
   }),
 });
@@ -163,7 +164,11 @@ function collectBuildProblems(closeOut: BuildCloseOut, ctx: CloseOutContext): Cl
   ];
 }
 
-function collectBuildEffects(closeOut: BuildCloseOut, item: ItemView): Effect[] {
+function collectBuildEffects(
+  closeOut: BuildCloseOut,
+  item: ItemView,
+  repos: ReadonlySet<RepoName>,
+): Effect[] {
   const acceptance = buildCitedAcceptance(item.acceptance, closeOut.criteria);
 
   // a failed build keeps the item's acceptance list: the next build of the item cites its evidence
@@ -177,7 +182,7 @@ function collectBuildEffects(closeOut: BuildCloseOut, item: ItemView): Effect[] 
   return [
     ...closeOut.openItems.map((openItem) => ({
       kind: 'file-item' as const,
-      item: toUntriaged(openItem),
+      item: toUntriaged(openItem, item.repo, repos),
     })),
     ...(isChanged ? [{ kind: 'set-acceptance' as const, criteria: acceptance }] : []),
     ...(closeOut.relations ?? []).map((relation) => ({ kind: 'add-relation' as const, relation })),
@@ -202,17 +207,29 @@ function buildCitedAcceptance(
 }
 
 // A build's open item files untriaged, so triage picks its kind and whether it gets a design. The
-// kind the builder wrote stays in the body as a hint for triage.
-function toUntriaged(openItem: OpenItem): OpenItem {
-  if (openItem.kind === untriagedKind) {
-    return openItem;
-  }
+// kind the builder wrote stays in the body as a hint. An open item that names a managed repo files
+// there; one that names another repo files in the item's own, with a body line that names it.
+function toUntriaged(openItem: OpenItem, own: RepoName, repos: ReadonlySet<RepoName>): OpenItem {
+  const { repo, ...rest } = openItem;
+  const target = repo === undefined || repo === own ? null : repo;
+  const filesAway = target !== null && repos.has(target);
 
-  const hint = `The build that found this suggested the kind \`${openItem.kind}\`.`;
+  const lines = [
+    ...(openItem.body === '' ? [] : [openItem.body]),
+    ...(target === null || filesAway
+      ? []
+      : [
+          `The build that found this says the fix belongs in \`${target}\`, which boxxy doesn't manage.`,
+        ]),
+    ...(openItem.kind === untriagedKind
+      ? []
+      : [`The build that found this suggested the kind \`${openItem.kind}\`.`]),
+  ];
 
   return {
-    ...openItem,
+    ...rest,
     kind: brandSchemas.itemKindName.parse(untriagedKind),
-    body: openItem.body === '' ? hint : `${openItem.body}\n\n${hint}`,
+    body: lines.join('\n\n'),
+    ...(filesAway ? { repo: target } : {}),
   };
 }

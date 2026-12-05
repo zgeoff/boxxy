@@ -14,6 +14,7 @@ import type {
   WakeSource,
   WorkerKind,
 } from '@boxxy/model';
+import type { SpawnSettings } from '../claims/types.ts';
 
 // What the runner does with one reading of a live attempt's session.
 export type ReadingAction =
@@ -84,6 +85,7 @@ export interface ActOnReadingInput {
   readonly store: ClaimStore;
   readonly worker: WorkerKind;
   readonly rules: LoadedRules;
+  readonly spawn: SpawnSettings;
   readonly backoff: CapacityBackoff;
 
   // the attempt as the runner listed it before the reading

@@ -22,6 +22,7 @@ import { collectCriterionTagProblems } from '../utils/collect-criterion-tag-prob
 import { collectOpenItemLinkProblems } from '../utils/collect-open-item-link-problems.ts';
 import { collectOpenItemLinks } from '../utils/collect-open-item-links.ts';
 import { collectOpenItemProblems } from '../utils/collect-open-item-problems.ts';
+import { collectOpenItemRepoProblems } from '../utils/collect-open-item-repo-problems.ts';
 import { collectRelationProblems } from '../utils/collect-relation-problems.ts';
 import { findStoppedReason } from '../utils/find-stopped-reason.ts';
 import { getOpenItemRef } from '../utils/get-open-item-ref.ts';
@@ -74,6 +75,7 @@ function collectDesignProblems(closeOut: DesignCloseOut, ctx: CloseOutContext): 
   return [
     ...collectCriterionTagProblems(designed?.set?.acceptance ?? [], ctx),
     ...collectOpenItemProblems(openItems, ctx),
+    ...collectOpenItemRepoProblems(openItems),
     ...collectOpenItemLinkProblems(openItems, ctx),
     ...collectRelationProblems(getDesignRelations(closeOut), [], ctx),
   ];

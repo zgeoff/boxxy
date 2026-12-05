@@ -166,6 +166,7 @@ test('it settles a blocked close-out with an effect to add each relation', () =>
   };
 
   const settlement = build.settle({
+    repos: new Set(),
     attempt: buildMockV1AttemptRow(),
     item: buildMockV1ItemView(),
     closeOut: {
@@ -613,6 +614,7 @@ test('it settles a built close-out with the open items to file and the cited evi
   };
 
   const settlement: unknown = build.settle({
+    repos: new Set(),
     attempt: buildMockV1AttemptRow(),
     item,
     closeOut: {
@@ -663,6 +665,7 @@ test('it settles an abandoned close-out as failed, and leaves the acceptance lis
   };
 
   const settlement: unknown = build.settle({
+    repos: new Set(),
     attempt: buildMockV1AttemptRow(),
     item: buildMockV1ItemView({
       acceptance: [
@@ -1180,6 +1183,7 @@ test('it gives a build no owner send-back once a passed review follows the merge
 
 test('it files a bug open item as an untriaged idea that names the builder kind last', () => {
   const settlement = build.settle({
+    repos: new Set(),
     attempt: buildMockV1AttemptRow(),
     item: buildMockV1ItemView(),
     closeOut: {
@@ -1212,6 +1216,7 @@ test('it files an untriaged open item unchanged, with no hint', () => {
   };
 
   const settlement = build.settle({
+    repos: new Set(),
     attempt: buildMockV1AttemptRow(),
     item: buildMockV1ItemView(),
     closeOut: {
@@ -1229,6 +1234,7 @@ test('it files an untriaged open item unchanged, with no hint', () => {
 
 test('it gives an open item with no body the hint alone', () => {
   const settlement = build.settle({
+    repos: new Set(),
     attempt: buildMockV1AttemptRow(),
     item: buildMockV1ItemView(),
     closeOut: {
@@ -1251,4 +1257,149 @@ test('it gives an open item with no body the hint alone', () => {
       },
     },
   ]);
+});
+
+function setupTest() {
+  const ownRepo = brandSchemas.repoName.parse('acme/widgets');
+  const managedRepo = brandSchemas.repoName.parse('acme/gadgets');
+  const unmanagedRepo = brandSchemas.repoName.parse('other/gizmos');
+
+  return {
+    ownRepo,
+    managedRepo,
+    unmanagedRepo,
+    settleOpenItem: (openItem: Record<string, unknown>) =>
+      build.settle({
+        repos: new Set([ownRepo, managedRepo]),
+        attempt: buildMockV1AttemptRow(),
+        item: buildMockV1ItemView({ repo: ownRepo }),
+        closeOut: {
+          result: { kind: 'blocked', reason: 'Waiting on a fix' },
+          criteria: [],
+          openItems: [openItem],
+          friction: [],
+          frictionDropped: 0,
+        },
+        now: brandSchemas.instant.parse(1000),
+      }).effects,
+  };
+}
+
+test('it files an open item that names a managed repo in that repo, untriaged', () => {
+  const ctx = setupTest();
+
+  const effects: unknown = ctx.settleOpenItem({
+    kind: 'core.issue',
+    title: 'Fix the parser',
+    body: 'It drops a field',
+    repo: ctx.managedRepo,
+  });
+
+  expect(effects).toStrictEqual([
+    {
+      kind: 'file-item',
+      item: {
+        kind: 'core.idea',
+        title: 'Fix the parser',
+        body: 'It drops a field\n\nThe build that found this suggested the kind `core.issue`.',
+        repo: 'acme/gadgets',
+      },
+    },
+  ]);
+});
+
+test('it files an open item that names an unmanaged repo in the own repo, and names that repo in the body', () => {
+  const ctx = setupTest();
+
+  const effects: unknown = ctx.settleOpenItem({
+    kind: 'core.issue',
+    title: 'Fix the parser',
+    body: 'It drops a field',
+    repo: ctx.unmanagedRepo,
+  });
+
+  expect(effects).toStrictEqual([
+    {
+      kind: 'file-item',
+      item: {
+        kind: 'core.idea',
+        title: 'Fix the parser',
+        body: "It drops a field\n\nThe build that found this says the fix belongs in `other/gizmos`, which boxxy doesn't manage.\n\nThe build that found this suggested the kind `core.issue`.",
+      },
+    },
+  ]);
+});
+
+test('it names the unmanaged repo when the open item is untriaged already, and its body is empty', () => {
+  const ctx = setupTest();
+
+  const effects: unknown = ctx.settleOpenItem({
+    kind: 'core.idea',
+    title: 'Fix the parser',
+    body: '',
+    repo: ctx.unmanagedRepo,
+  });
+
+  expect(effects).toStrictEqual([
+    {
+      kind: 'file-item',
+      item: {
+        kind: 'core.idea',
+        title: 'Fix the parser',
+        body: "The build that found this says the fix belongs in `other/gizmos`, which boxxy doesn't manage.",
+      },
+    },
+  ]);
+});
+
+test('it files an open item that names the own repo as one that names none', () => {
+  const ctx = setupTest();
+
+  const effects: unknown = ctx.settleOpenItem({
+    kind: 'core.issue',
+    title: 'Fix the parser',
+    body: 'It drops a field',
+    repo: ctx.ownRepo,
+  });
+
+  expect(effects).toStrictEqual([
+    {
+      kind: 'file-item',
+      item: {
+        kind: 'core.idea',
+        title: 'Fix the parser',
+        body: 'It drops a field\n\nThe build that found this suggested the kind `core.issue`.',
+      },
+    },
+  ]);
+});
+
+test('it accepts a close-out whose open item names any repo', () => {
+  const ctx = setupTest();
+  const item = buildMockV1ItemView({ repo: ctx.ownRepo });
+  const row = buildMockEvidenceRow();
+
+  const raw = {
+    result: { kind: 'blocked', reason: 'Waiting on a fix' },
+    criteria: [],
+    openItems: [{ kind: 'core.issue', title: 'Fix the parser', body: '', repo: ctx.unmanagedRepo }],
+    friction: [],
+  };
+
+  const parsed: unknown = build.closeOut.parse(raw, {
+    item,
+    attempt: row.attempt,
+    evidence: [row],
+    head: null,
+    world: {
+      items: new Set([item.id]),
+      kinds: new Set([brandSchemas.itemKindName.parse('core.issue')]),
+      relationTypes: new Set(),
+      criterionTags: new Set(),
+      acceptedSteps: new Map(),
+    },
+    input: null,
+  });
+
+  expect(parsed).toMatchObject({ kind: 'valid' });
 });

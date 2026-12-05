@@ -32,6 +32,11 @@ export function describeCloseOutProblem(problem: CloseOutProblem): string {
     .with({ kind: 'unknown-item' }, (found) => `unknown item ${found.item}`)
     .with({ kind: 'unknown-kind' }, (found) => `unknown item kind ${found.itemKind}`)
     .with(
+      { kind: 'open-item-repo' },
+      (found) =>
+        `the open item ${found.title} names the repo ${found.repo}, and only a build's open item may: leave \`repo\` out`,
+    )
+    .with(
       { kind: 'unknown-criterion-tag' },
       (found) => `unknown criterion tag ${found.tag}: the rules file does not list it`,
     )

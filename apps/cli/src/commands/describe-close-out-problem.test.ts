@@ -82,6 +82,10 @@ test.each<{ problem: CloseOutProblem; line: string }>([
   { problem: { kind: 'unknown-item', item: 'i-9' }, line: 'unknown item i-9' },
   { problem: { kind: 'unknown-kind', itemKind: 'epic' }, line: 'unknown item kind epic' },
   {
+    problem: { kind: 'open-item-repo', title: 'Fix the parser', repo: 'acme/parser' },
+    line: "the open item Fix the parser names the repo acme/parser, and only a build's open item may: leave `repo` out",
+  },
+  {
     problem: { kind: 'refused-relation', type: 'blocks', target: 'i-2', reason: 'self' },
     line: 'relation blocks to i-2 refused: self',
   },

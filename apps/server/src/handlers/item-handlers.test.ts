@@ -703,6 +703,7 @@ test('#file gives each item the short reference one above the one filed before i
   invariant(closed.kind === 'recorded', 'the close-out records');
 
   await settleAttempt({
+    spawn: ctx.dispatch.spawn,
     store: ctx.deps.store,
     attempt: attempt.id,
     forced: null,

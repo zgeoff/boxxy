@@ -6,6 +6,7 @@ import type {
   ItemView,
   LoadedRules,
   OutcomeName,
+  RepoName,
   Settlement,
 } from '@boxxy/model';
 import { brandSchemas } from '@boxxy/model';
@@ -14,6 +15,7 @@ interface SettlementInput {
   readonly attempt: AttemptRow;
   readonly item: ItemView;
   readonly rules: LoadedRules;
+  readonly repos: ReadonlySet<RepoName>;
   readonly forced: ForcedFailure | 'closeout-unsettleable' | null;
   readonly now: Instant;
 }
@@ -57,6 +59,7 @@ export function pickSettlement(input: SettlementInput): PickedSettlement {
       attempt: input.attempt,
       item: input.item,
       closeOut,
+      repos: input.repos,
       now: input.now,
     });
 

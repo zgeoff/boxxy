@@ -393,6 +393,7 @@ test('it settles an accepted close-out with an effect for each change it asks fo
   const friction = { target: { kind: 'skill', name: 'triage' }, change: 'Say how to size' };
 
   const settlement: unknown = triage.settle({
+    repos: new Set(),
     attempt: buildMockV1AttemptRow({ phase: brandSchemas.phaseName.parse('triage') }),
     item,
     closeOut: {
@@ -436,6 +437,7 @@ test('it settles a duplicate with the close of the item as a duplicate of the ot
   const other = brandSchemas.itemId.parse('0192f0c5-3c4d-7e5f-a061-7b8c9d0e1f2a');
 
   const settlement: unknown = triage.settle({
+    repos: new Set(),
     attempt: buildMockV1AttemptRow({ phase: brandSchemas.phaseName.parse('triage') }),
     item: buildMockV1ItemView(),
     closeOut: {
@@ -458,6 +460,7 @@ test('it settles a duplicate with the close of the item as a duplicate of the ot
 
 test('it settles a declined close-out with the close of the item for its reason', () => {
   const settlement: unknown = triage.settle({
+    repos: new Set(),
     attempt: buildMockV1AttemptRow({ phase: brandSchemas.phaseName.parse('triage') }),
     item: buildMockV1ItemView(),
     closeOut: {
@@ -480,6 +483,7 @@ test('it settles a declined close-out with the close of the item for its reason'
 
 test('it settles a needs-owner close-out with no close of the item', () => {
   const settlement: unknown = triage.settle({
+    repos: new Set(),
     attempt: buildMockV1AttemptRow({ phase: brandSchemas.phaseName.parse('triage') }),
     item: buildMockV1ItemView(),
     closeOut: {
@@ -507,6 +511,7 @@ test('it settles a split close-out with the filing of each part and the close of
   ];
 
   const settlement: unknown = triage.settle({
+    repos: new Set(),
     attempt: buildMockV1AttemptRow({ phase: brandSchemas.phaseName.parse('triage') }),
     item: buildMockV1ItemView(),
     closeOut: {
@@ -639,6 +644,7 @@ test('it refuses an acceptance line with a tag the rules file does not list, onc
 
 test('it settles an accepted close-out with the tags of each acceptance line', () => {
   const settlement: unknown = triage.settle({
+    repos: new Set(),
     attempt: buildMockV1AttemptRow({ phase: brandSchemas.phaseName.parse('triage') }),
     item: buildMockV1ItemView({ acceptance: [] }),
     closeOut: {
@@ -718,3 +724,36 @@ test.each<[string, ItemFields, DesignMode | undefined, boolean]>([
     expect(parsed).toStrictEqual(expected);
   },
 );
+
+test('it refuses a split whose part names a repo', () => {
+  const item = buildMockV1ItemView();
+
+  const raw = {
+    result: {
+      kind: 'split',
+      openItems: [{ kind: 'core.issue', title: 'Export as CSV', body: '', repo: 'acme/exporter' }],
+    },
+    relations: [],
+    friction: [],
+  };
+
+  const parsed: unknown = triage.closeOut.parse(raw, {
+    item,
+    attempt: buildMockV1AttemptRow().id,
+    evidence: [],
+    head: null,
+    world: {
+      items: new Set([item.id]),
+      kinds: new Set([brandSchemas.itemKindName.parse('core.issue')]),
+      relationTypes: new Set(),
+      criterionTags: new Set(),
+      acceptedSteps: new Map(),
+    },
+    input: null,
+  });
+
+  expect(parsed).toStrictEqual({
+    kind: 'invalid',
+    problems: [{ kind: 'open-item-repo', title: 'Export as CSV', repo: 'acme/exporter' }],
+  });
+});

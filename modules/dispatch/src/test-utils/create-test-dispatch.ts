@@ -177,9 +177,9 @@ export async function createTestDispatch(options: TestDispatchOptions = {}): Pro
 
   const claim = async (): Promise<PickedClaim | null> => {
     const now = clock.now();
-    const deps = { store, worker, rules, backoff, now, newId };
+    const deps = { store, worker, rules, spawn, backoff, now, newId };
 
-    const picked = await claimNextPick({ ...deps, runner, spawn });
+    const picked = await claimNextPick({ ...deps, runner });
 
     if (picked?.kind === 'start') {
       await startClaim({ ...deps, claim: picked });
@@ -245,6 +245,8 @@ export async function createTestDispatch(options: TestDispatchOptions = {}): Pro
 
       const live = await store.read((tx) => tx.listLiveAttempts());
 
+      const settings = { rules, spawn, backoff };
+
       for (const attempt of live) {
         const reading = await worker.reconcile(attempt);
         const step = await readAttemptStep(store, rules, attempt);
@@ -258,7 +260,7 @@ export async function createTestDispatch(options: TestDispatchOptions = {}): Pro
           now,
         });
 
-        await actOnReading({ store, worker, rules, backoff, attempt, reading, action, now, newId });
+        await actOnReading({ store, worker, ...settings, attempt, reading, action, now, newId });
       }
     },
     seedItem: async (input) => {
@@ -454,6 +456,7 @@ async function closeAndSettle(dispatch: TestDispatch, attempt: AttemptRow, body:
 
   await settleAttempt({
     ...base,
+    spawn: dispatch.spawn,
     attempt: attempt.id,
     forced: null,
     sessionStopped: true,

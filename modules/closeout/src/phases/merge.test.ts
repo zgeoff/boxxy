@@ -30,6 +30,7 @@ test('it settles a merged merge as succeeded, and asks to record the merge of it
   const repo = brandSchemas.repoName.parse('acme/lamps');
 
   const settlement: unknown = merge.settle({
+    repos: new Set(),
     attempt: buildMockV1AttemptRow({
       phase: brandSchemas.phaseName.parse('merge'),
       input: toJSONValue({
@@ -54,6 +55,7 @@ test.each(['repair', 'stale', 'closed', 'stalled', 'refused', 'blocked'] as cons
   'it settles a %s merge as failed with that outcome and no effect',
   (outcome) => {
     const settlement: unknown = merge.settle({
+      repos: new Set(),
       attempt: buildMockV1AttemptRow({
         phase: brandSchemas.phaseName.parse('merge'),
         input: toJSONValue({ pullRequest: null }),

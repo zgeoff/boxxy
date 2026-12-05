@@ -7,12 +7,13 @@ import { createFakeNotifier } from '@boxxy/model/test-utils/create-fake-notifier
 import invariant from 'tiny-invariant';
 import { sendNotices } from '../notices/send-notices.ts';
 import { buildMockRelationChange } from '../test-utils/build-mock-relation-change.ts';
+import type { TestDispatchOptions } from '../test-utils/create-test-dispatch.ts';
 import { createTestDispatch } from '../test-utils/create-test-dispatch.ts';
 import { closeOutAttempt } from './close-out-attempt.ts';
 import { settleAttempt } from './settle-attempt.ts';
 
-async function setupTest() {
-  const dispatch = await createTestDispatch();
+async function setupTest(options: TestDispatchOptions = {}) {
+  const dispatch = await createTestDispatch(options);
 
   return {
     ...dispatch,
@@ -35,6 +36,7 @@ async function setupTest() {
       }),
     settle: (attempt: AttemptRow, forced: ForcedFailure | null = null) =>
       settleAttempt({
+        spawn: dispatch.spawn,
         store: dispatch.store,
         attempt: attempt.id,
         forced,
@@ -1303,6 +1305,152 @@ test('it files each new open item of a build once, untriaged, with the builder k
       acceptance: [],
     },
   ]);
+});
+
+test('it files a build open item that names a repo boxxy manages in that repo, and nothing in its own', async () => {
+  const lib = brandSchemas.repoName.parse('example/lib');
+
+  const ctx = await setupTest({ repos: [brandSchemas.repoName.parse('example/app'), lib] });
+  const attempt = await ctx.claimAt('build');
+
+  await ctx.closeOut(attempt, {
+    result: { kind: 'blocked', reason: 'The theme needs a decision.' },
+    criteria: [],
+    openItems: [
+      { kind: 'core.issue', title: 'Cache the theme', body: 'It lives in lib.', repo: lib },
+    ],
+    friction: [],
+  });
+
+  await ctx.settle(attempt);
+
+  const filed = await ctx.listFacts('boxxy.item.filed');
+
+  expect(filed.map((fact) => fact.payload)).toMatchObject([
+    {},
+    {
+      kind: 'core.idea',
+      repo: lib,
+      title: 'Cache the theme',
+      outcome: 'It lives in lib.\n\nThe build that found this suggested the kind `core.issue`.',
+      foundInAttempt: attempt.id,
+    },
+  ]);
+});
+
+test('it files a build open item that names a repo boxxy does not manage in its own repo, naming that repo', async () => {
+  const ctx = await setupTest();
+  const attempt = await ctx.claimAt('build');
+
+  await ctx.closeOut(attempt, {
+    result: { kind: 'blocked', reason: 'The theme needs a decision.' },
+    criteria: [],
+    openItems: [
+      {
+        kind: 'core.issue',
+        title: 'Cache the theme',
+        body: 'It lives upstream.',
+        repo: 'vendor/theme',
+      },
+    ],
+    friction: [],
+  });
+
+  await ctx.settle(attempt);
+
+  const filed = await ctx.listFacts('boxxy.item.filed');
+
+  expect(filed.map((fact) => fact.payload)).toMatchObject([
+    {},
+    {
+      kind: 'core.idea',
+      repo: 'example/app',
+      outcome:
+        "It lives upstream.\n\nThe build that found this says the fix belongs in `vendor/theme`, which boxxy doesn't manage.\n\nThe build that found this suggested the kind `core.issue`.",
+    },
+  ]);
+});
+
+test('it files a build open item that names the repo of its item as one that names none', async () => {
+  const ctx = await setupTest();
+  const attempt = await ctx.claimAt('build');
+
+  await ctx.closeOut(attempt, {
+    result: { kind: 'blocked', reason: 'The theme needs a decision.' },
+    criteria: [],
+    openItems: [
+      { kind: 'core.issue', title: 'Cache the theme', body: 'Found.', repo: 'example/app' },
+    ],
+    friction: [],
+  });
+
+  await ctx.settle(attempt);
+
+  const filed = await ctx.listFacts('boxxy.item.filed');
+
+  expect(filed.map((fact) => fact.payload)).toMatchObject([
+    {},
+    {
+      repo: 'example/app',
+      outcome: 'Found.\n\nThe build that found this suggested the kind `core.issue`.',
+    },
+  ]);
+});
+
+test('it matches a build open item against the open items of the repo it files in', async () => {
+  const lib = brandSchemas.repoName.parse('example/lib');
+
+  const ctx = await setupTest({ repos: [brandSchemas.repoName.parse('example/app'), lib] });
+  const attempt = await ctx.claimAt('build');
+
+  const ownIdea = await ctx.seedItem({
+    kind: brandSchemas.itemKindName.parse('core.idea'),
+    title: 'Cache the theme',
+  });
+
+  await ctx.closeOut(attempt, {
+    result: { kind: 'blocked', reason: 'The theme needs a decision.' },
+    criteria: [],
+    openItems: [{ kind: 'core.issue', title: 'Cache the theme', body: 'In lib.', repo: lib }],
+    friction: [],
+  });
+
+  await ctx.settle(attempt);
+
+  const [settled] = await ctx.listFacts('boxxy.attempt.settled');
+  const filed = await ctx.listFacts('boxxy.item.filed');
+
+  expect(settled?.payload).toMatchObject({ matched: [] });
+  expect(ownIdea).not.toBeNull();
+  expect(filed.map((fact) => fact.payload)).toMatchObject([{}, {}, { repo: lib }]);
+});
+
+test('it lists the open idea of the named repo that a build open item matches', async () => {
+  const lib = brandSchemas.repoName.parse('example/lib');
+
+  const ctx = await setupTest({ repos: [brandSchemas.repoName.parse('example/app'), lib] });
+  const attempt = await ctx.claimAt('build');
+
+  const idea = await ctx.seedItem({
+    kind: brandSchemas.itemKindName.parse('core.idea'),
+    title: 'Cache the theme',
+    repo: lib,
+  });
+
+  await ctx.closeOut(attempt, {
+    result: { kind: 'blocked', reason: 'The theme needs a decision.' },
+    criteria: [],
+    openItems: [{ kind: 'core.issue', title: 'Cache the theme', body: 'In lib.', repo: lib }],
+    friction: [],
+  });
+
+  await ctx.settle(attempt);
+
+  const [settled] = await ctx.listFacts('boxxy.attempt.settled');
+  const filed = await ctx.listFacts('boxxy.item.filed');
+
+  expect(settled?.payload).toMatchObject({ matched: [idea] });
+  expect(filed.map((fact) => fact.payload)).toMatchObject([{}, {}]);
 });
 
 test('it lists the open idea that a title of a build open item matches, whatever kind the builder gave it', async () => {

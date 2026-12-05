@@ -71,6 +71,7 @@ test('it settles a designed close-out as succeeded, with a proposal for each fri
   const friction = { target: { kind: 'skill', name: 'bake-off' }, change: 'Name the judge' };
 
   const settlement: unknown = design.settle({
+    repos: new Set(),
     attempt: buildMockV1AttemptRow({ phase: brandSchemas.phaseName.parse('design') }),
     item: buildMockV1ItemView(),
     closeOut: {
@@ -94,6 +95,7 @@ test('it settles a designed close-out with an effect to file each open item and 
   const openItem = { kind: 'core.issue' as const, title: 'Cap the retry queue', body: 'Found.' };
 
   const settlement: unknown = design.settle({
+    repos: new Set(),
     attempt: buildMockV1AttemptRow({ phase: brandSchemas.phaseName.parse('design') }),
     item: buildMockV1ItemView(),
     closeOut: {
@@ -129,6 +131,7 @@ test('it settles a designed close-out with an effect to file each open item and 
 
 test('it settles open items that block each other with one link per pair after the filings', () => {
   const settlement = design.settle({
+    repos: new Set(),
     attempt: buildMockV1AttemptRow({ phase: brandSchemas.phaseName.parse('design') }),
     item: buildMockV1ItemView(),
     closeOut: {
@@ -317,6 +320,7 @@ test.each([
   };
 
   const settlement = design.settle({
+    repos: new Set(),
     attempt: buildMockV1AttemptRow({ phase: brandSchemas.phaseName.parse('design') }),
     item: buildMockV1ItemView(),
     closeOut: { result: { ...result, relations: [relation] }, friction: [], frictionDropped: 0 },
@@ -330,6 +334,7 @@ test.each([
 
 test('it settles a blocked close-out as failed, with the outcome name as the failure', () => {
   const settlement: unknown = design.settle({
+    repos: new Set(),
     attempt: buildMockV1AttemptRow({ phase: brandSchemas.phaseName.parse('design') }),
     item: buildMockV1ItemView(),
     closeOut: {
@@ -473,5 +478,38 @@ test('it gives the design input the tags of each acceptance line', () => {
 
   expect(input).toMatchObject({
     acceptance: [{ id: 'a1', text: 'The page loads', tags: ['prod'] }],
+  });
+});
+
+test('it refuses an open item that names a repo', () => {
+  const item = buildMockV1ItemView();
+
+  const raw = {
+    result: {
+      kind: 'designed',
+      design: { text: 'Scaffold first', location: null },
+      openItems: [{ kind: 'core.issue', title: 'Fix the parser', body: '', repo: 'acme/parser' }],
+    },
+    friction: [],
+  };
+
+  const parsed: unknown = design.closeOut.parse(raw, {
+    item,
+    attempt: buildMockV1AttemptRow().id,
+    evidence: [],
+    head: null,
+    world: {
+      items: new Set([item.id]),
+      kinds: new Set([brandSchemas.itemKindName.parse('core.issue')]),
+      relationTypes: new Set(),
+      criterionTags: new Set(),
+      acceptedSteps: new Map(),
+    },
+    input: null,
+  });
+
+  expect(parsed).toStrictEqual({
+    kind: 'invalid',
+    problems: [{ kind: 'open-item-repo', title: 'Fix the parser', repo: 'acme/parser' }],
   });
 });

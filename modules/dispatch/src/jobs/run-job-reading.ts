@@ -87,6 +87,7 @@ function settleJob(
     forced,
     sessionStopped: true,
     rules: input.rules,
+    spawn: input.spawn,
   });
 }
 

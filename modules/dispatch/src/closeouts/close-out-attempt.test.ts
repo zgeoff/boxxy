@@ -44,6 +44,7 @@ async function setupTest() {
       }),
     settle: (attempt: AttemptRow) =>
       settleAttempt({
+        spawn: dispatch.spawn,
         store: dispatch.store,
         attempt: attempt.id,
         forced: null,

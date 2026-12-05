@@ -72,6 +72,7 @@ async function setupTest() {
     listForgetCalls: () => dispatch.worker.calls.filter((call) => call.method === 'forget'),
     failAttempt: async (attempt: AttemptRow) => {
       await settleAttempt({
+        spawn: dispatch.spawn,
         store: dispatch.store,
         attempt: attempt.id,
         forced: 'stalled',
@@ -90,6 +91,7 @@ async function setupTest() {
       invariant(claim !== null, 'the claim picks the seeded item');
 
       await settleAttempt({
+        spawn: dispatch.spawn,
         store: dispatch.store,
         attempt: claim.attempt.id,
         forced,
@@ -110,6 +112,7 @@ async function setupTest() {
       invariant(claim !== null, 'the claim picks the seeded item');
 
       await settleAttempt({
+        spawn: dispatch.spawn,
         store: dispatch.store,
         attempt: claim.attempt.id,
         forced: 'stalled',
@@ -130,6 +133,7 @@ async function setupTest() {
       invariant(claim !== null, 'the claim picks the seeded item');
 
       await settleAttempt({
+        spawn: dispatch.spawn,
         store: dispatch.store,
         attempt: claim.attempt.id,
         forced: 'stalled',

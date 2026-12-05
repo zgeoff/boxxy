@@ -30,6 +30,7 @@ test('it gives the registry a phase kind that settles the close-out it is given'
     attempt: buildMockV1AttemptRow(),
     item: buildMockV1ItemView(),
     closeOut: { passed: false },
+    repos: new Set(),
     now: brandSchemas.instant.parse(1000),
   });
 
