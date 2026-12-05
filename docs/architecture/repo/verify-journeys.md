@@ -143,11 +143,12 @@ The core paths are the files every journey runs, and the files that every `up` l
 runs, such as the hook plugin and the relation commands. Each has its reason in a comment. When you
 can't tell whether a path belongs to one feature, leave it in the core paths.
 
-A change to the core paths runs only the two smoke journeys, `file-item` and `claim-settle`:
-together they show that the app starts, files and reads items, and claims an item, closes out its
-session and settles the attempt. Each smoke feature's paths are the core paths plus every other
-feature's own paths, so a change to any feature's files runs the smoke journeys as well. Every other
-feature's paths are its own files only.
+A change to the core paths runs the two smoke journeys, `file-item` and `claim-settle`, and a change
+to `adapters/auth-oauth` also runs `owner-mcp`. The smoke journeys together show that the app
+starts, files and reads items, and claims an item, closes out its session and settles the attempt.
+Each smoke feature's paths are the core paths plus every other feature's own paths, so a change to
+any feature's files runs the smoke journeys as well. Every other feature's paths are its own files
+only.
 
 - Run the two smoke journeys after you change the core paths: the `dispatch`, `rules`, `planning`,
   `closeout` and `train` modules, `adapters/store-sqlite`, the `libs`, the pepys reader that
@@ -203,10 +204,10 @@ in `feature-paths.ts`:
 Group 1 ignores test files, but no ignore glob matches the CLI's or the server's `src/test-utils/`.
 After you change a file there, the harness included, record fresh verdicts for the smoke features,
 because the change alters what a journey proves. The verify tool's own files under
-`apps/cli/src/test-utils/verify/` are the exception: they run `file-item` alone, as the list above
-says. Keep every source file a journey runs out of the ignore list. Match prose there by folder and
-name, never with `**/*.md`, because the rules' prompts are markdown the server sends to each
-session.
+`apps/cli/src/test-utils/verify/` are the exception: they run `file-item` alone, except the two
+journey files that the list above names. Keep every source file a journey runs out of the ignore
+list. Match prose there by folder and name, never with `**/*.md`, because the rules' prompts are
+markdown the server sends to each session.
 
 ## The CI check
 

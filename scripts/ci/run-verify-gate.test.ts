@@ -223,7 +223,7 @@ test('it fails a new package that no list places by name', async () => {
 test('it fails a new package whose name is not ASCII', async () => {
   const ctx = await setupTest();
 
-  await ctx.commitChange({ 'packages/é/index.ts': 'export const fir = 1;\n' });
+  await ctx.commitChange({ 'packages/é/README.md': '# é\n' });
 
   const gate = await ctx.runGate(null);
 
@@ -256,7 +256,9 @@ test('it fails when git cannot list the tracked files', async () => {
         ? Promise.resolve({ exitCode: 128, stdout: '', stderr: 'fatal: not a git repository' })
         : Promise.resolve({ exitCode: 0, stdout: '', stderr: '' }),
     writeOutput: () => {},
-    writeError: (text) => errors.push(text),
+    writeError: (text) => {
+      errors.push(text);
+    },
   });
 
   expect(exitCode).toBe(1);

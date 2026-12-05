@@ -14,7 +14,6 @@ async function setupTest() {
   return {
     rootDir,
     smokeNames: [...smokeFeatures],
-    featureNames: verifyRegistry.features.map((feature) => feature.name),
     repoPaths: listed.split('\n').filter((path) => path !== ''),
     collectFlagged: (path: string) =>
       isGlobMatch(path, verifyRegistry.ignore)
