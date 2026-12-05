@@ -64,8 +64,9 @@ A blocked or abandoned design, build or verify fails, so it never reads as done 
 is kept for it. Its failure is the outcome name. The engine reads some failure names, such as
 `usage-limit`, and the agent's free-text reason could match one, so the reason stays in the
 close-out. The settles of triage, design, build and verify also ask to record each friction entry as
-a proposal. Review, merge and live close-outs carry no friction. For what settle withholds when the
-rules map the outcome to a hold, read [settle](./attempts.md#settle).
+a proposal. Review, merge and live close-outs carry no friction, except a review stored in the old
+shape, whose settle recorded its friction as proposals. For what settle withholds when the rules map
+the outcome to a hold, read [settle](./attempts.md#settle).
 
 ## The build close-out
 
