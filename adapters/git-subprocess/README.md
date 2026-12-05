@@ -40,8 +40,10 @@ const readGit = createGitReader();
   folder, and gives the exit code with stdout and stderr as one text. Git gets `env` without the
   variables that point it at another repository, and never waits for a password.
 - `createGitReader()` returns a function that runs `git` with the arguments, and gives the exit code
-  with the bytes git printed to stdout.
-- Neither function throws on a non-zero exit code.
+  with the bytes git printed to stdout and the text it printed to stderr. When the machine has no
+  `git`, it gives exit code 127 and the reason in `stderr`.
+- Neither function throws on a non-zero exit code. Both throw when git fails to start for a reason
+  other than a missing git.
 
 ## Documentation
 

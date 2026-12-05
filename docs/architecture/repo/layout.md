@@ -128,8 +128,8 @@ The rule has these other entries:
   `node:https` in a module or lib, and oxlint's `no-restricted-globals` fails any use of `Date`,
   `process` or `Bun` there. Time and settings come in as arguments, so a test or a replay sets them.
   The `zgeoff/no-domain-io` rule fails the same I/O, and `zgeoff/no-unported-call` fails `fetch`,
-  `Date.now()`, `new Date()` and `Bun.spawn` in an app, outside `src/main.ts` and `src/start-*.ts`:
-  the app reaches those through a port that an adapter implements.
+  `Date.now()`, `new Date()` and `Bun.spawn` in an app, outside `src/main.ts` and `src/start-*.ts`.
+  In an app, reach those through a port that an adapter implements.
 - **`unresolved`** fails a deep import, such as `@boxxy/planning/src/decide.ts`. A package imports
   another only through an entry in its `exports`, such as `.` or `./test-utils/*`.
 
