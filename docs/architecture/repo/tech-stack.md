@@ -74,7 +74,7 @@ and pepys joins that telemetry to attempts by the session ID
 | `.oxlintrc.json`                                   | the lint rules, the import pins among them                                                                                                                                                           |
 | `oxfmt.config.ts`, `.formatignore`                 | the formatter config, and the files the codemod skips                                                                                                                                                |
 | `lefthook.yml`                                     | the git hooks                                                                                                                                                                                        |
-| `rig.config.ts`                                    | declares the `build` lane (`.build.test.ts` files that bundle or compile the whole CLI, with a test memory limit of their own); a lane that differs goes here                                        |
+| `rig.config.ts`                                    | declares the `heavy` lane (`.heavy.test.ts` files that bundle or compile the whole CLI, or start the whole server, with a test memory limit of their own); a lane that differs goes here             |
 | `knip.json`                                        | the dead-code check's entries per workspace                                                                                                                                                          |
 | `audit-ignores.json`                               | each ignored advisory, with its package, reason and expiry                                                                                                                                           |
 | `review.json`                                      | the config of noslop, the review tool; it lists the synced files so noslop skips them                                                                                                                |
@@ -94,7 +94,7 @@ and pepys joins that telemetry to attempts by the session ID
 
 CI runs the shared checks in the `pr / checks` job of `pr.yml`, which repo-sync delivers. The
 `BUN_CHECK_SCRIPTS` repo variable, set in GitHub, lists the root scripts the job runs:
-`audit deadcode format:check lint:full typecheck boundaries check:test-layout prose test test:build`.
+`audit deadcode format:check lint:full typecheck boundaries check:test-layout prose test test:heavy`.
 The job also runs each docs check that `check:docs` lists, as a separate step. The type-aware lint
 and the dead-code check run only in CI, which keeps them off an agent's host, where memory may be
 short. Locally, run `typecheck`, `lint` and `test`.

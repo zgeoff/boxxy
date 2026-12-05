@@ -13,7 +13,7 @@ metadata:
 
 | Fact          | Where                                                                                                                                                                                            |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Test commands | the `test`, `test:related`, `test:build` and `bench` scripts in the root [`package.json`](../../../package.json); [`rig.config.ts`](../../../rig.config.ts) adds the `build` lane to `rig`'s own |
+| Test commands | the `test`, `test:related`, `test:heavy` and `bench` scripts in the root [`package.json`](../../../package.json); [`rig.config.ts`](../../../rig.config.ts) adds the `heavy` lane to `rig`'s own |
 | Test utils    | `src/test-utils/` of the package that owns what the helper starts, builds or fakes                                                                                                               |
 
 ## Departures
@@ -35,14 +35,15 @@ metadata:
   the example rules. Search there for `create-fake-` and `build-mock-` before you write a new one.
 - Test a new store against the claim store contract, as the SQLite store's own test does, so the
   memory store and the real store stay in step.
-- Give a test that makes Bun bundle or compile the whole CLI the `.build` suffix, such as
-  `release-cli-assets.build.test.ts`, and run it with `bun run test:build <file>`. The `build` lane
+- Give a test that bundles or compiles the whole CLI, or starts the whole server with the CLI on it
+  and so grows its process past the unit limit, the `.heavy` suffix, such as
+  `release-cli-assets.heavy.test.ts`, and run it with `bun run test:heavy <file>`. The `heavy` lane
   sets its own test memory limit in [`rig.config.ts`](../../../rig.config.ts). Never raise the unit
   lane's limit for such a test.
 - Test the CLI against the real server with `createTestCLI` from `apps/cli/src/test-utils/`, in a
   unit test beside the CLI module the test drives. `createTestCLI` runs both apps in the test
   process. `bun run test` runs such a test along with every other test outside `e2e/`, `evals/`,
-  `bench/` and the `.build` suffix.
+  `bench/` and the `.heavy` suffix.
 - Import the server only from a CLI test or a CLI test util, and only through
   `@boxxy/server/test-utils/*`, such as `make-broker-send`. Lint fails any other import of the
   server from the CLI, under the

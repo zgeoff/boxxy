@@ -109,7 +109,7 @@
     "ci:publish-packages": "bun scripts/publish/publish-packages.ts",
     "ci:release-cli-assets": "bun scripts/publish/release-cli-assets.ts",
     "ci:verify-gate": "bun scripts/ci/run-verify-gate.ts",
-    "test:build": "rig build",
+    "test:heavy": "rig heavy",
     "test:e2e": "rig e2e",
     "verify": "bun apps/cli/src/test-utils/verify/verify.ts",
     "verify:lint": "bun apps/cli/src/test-utils/verify/verify.ts lint"
