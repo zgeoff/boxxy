@@ -100,6 +100,8 @@ async function runClaimLoop(deps: TickDeps): Promise<number> {
 
   const input = { ...deps, claimed };
 
+  const repos = new Set(deps.spawn.repos.keys());
+
   try {
     for (let next = await claimNext(input); ; next = await claimNext(input)) {
       const claim = next.pick;
@@ -116,8 +118,8 @@ async function runClaimLoop(deps: TickDeps): Promise<number> {
 
         const fault =
           claim.kind === 'start'
-            ? await startClaim({ ...deps, worker, claim })
-            : await resumeClaim({ ...deps, worker, claim });
+            ? await startClaim({ ...deps, repos, worker, claim })
+            : await resumeClaim({ ...deps, repos, worker, claim });
 
         logFault(deps, fault);
       }
@@ -172,6 +174,7 @@ async function runReadings(deps: TickDeps): Promise<number> {
   const live = await deps.store.read((tx) => tx.listLiveAttempts());
 
   const readings = new Map<AttemptId, SessionReading>();
+  const repos = new Set(deps.spawn.repos.keys());
 
   for (const attempt of live) {
     try {
@@ -180,7 +183,7 @@ async function runReadings(deps: TickDeps): Promise<number> {
       const step = await readAttemptStep(deps, attempt);
 
       if (shape.shape === 'job') {
-        const fault = await runJobReading({ ...deps, job: shape.worker, attempt, step });
+        const fault = await runJobReading({ ...deps, repos, job: shape.worker, attempt, step });
 
         logJobFault(deps, fault);
         continue;
@@ -201,6 +204,7 @@ async function runReadings(deps: TickDeps): Promise<number> {
 
       const faults = await actOnReading({
         ...deps,
+        repos,
         worker: shape.worker,
         attempt,
         reading,

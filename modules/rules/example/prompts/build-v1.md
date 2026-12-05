@@ -74,7 +74,9 @@ and what you finished so far in `reason`: the next build gets that reason. When 
 only after another item is done, also add `{ "type": "blocks", "source": "<the other item's ID>" }`
 to `relations`: boxxy starts no work on this item until the other one is done. Or close out
 `abandoned`. Send each piece of work you found and did not do in `openItems`, with its item `kind`,
-such as `core.issue`, and `security: true` when its work concerns a security weakness.
+such as `core.issue`, and `security: true` when its work concerns a security weakness. When the fix
+belongs in another repo, name it in `repo`, as `owner/name`: boxxy files the item there when it
+manages that repo.
 
 Run `boxxy attempt current` for the attempt ID and the JSON Schema of the close-out body. To cite a
 test or a live check that you ran, record it with

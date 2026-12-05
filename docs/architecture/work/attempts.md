@@ -250,10 +250,11 @@ gets the problem.
 
 For the steps the close-out parser runs and the problems it returns, read
 [how a parser reads a close-out](./close-outs.md#how-a-parser-reads-a-close-out). Before settle
-files an open item, it matches the item against the repo's open items of the same kind by title,
-trimmed, lowercased and with its whitespace collapsed. When two entries in one close-out share a
-kind and a title, settle files only the first. The kind is the one the item files with, so a build's
-open items match the repo's open `core.idea` items.
+files an open item, it matches the item against the open items of the repo the item files in, of the
+same kind, by title, trimmed, lowercased and with its whitespace collapsed. A build's open item
+names its repo as [close-outs](./close-outs.md#the-build-close-out) describe. When two entries in
+one close-out share a repo, a kind and a title, settle files only the first. The kind is the one the
+item files with, so a build's open items match the repo's open `core.idea` items.
 
 ## Evidence
 

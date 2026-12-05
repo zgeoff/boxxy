@@ -32,6 +32,7 @@ test('it settles with the first outcome', () => {
     attempt: buildMockV1AttemptRow(),
     item: buildMockV1ItemView(),
     closeOut: {},
+    repos: new Set(),
     now: brandSchemas.instant.parse(1000),
   });
 

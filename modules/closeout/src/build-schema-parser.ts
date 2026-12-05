@@ -12,6 +12,10 @@ interface SchemaParserInput<Raw, Body> {
 
   // the rules of the phase that the schema cannot hold; each problem comes back
   readonly check: (body: Body, ctx: CloseOutContext) => readonly CloseOutProblem[];
+
+  // Only a build's open item may name a repo. Every other phase leaves `repo` out of the schema it
+  // advertises and refuses it in `check`.
+  readonly advertisesOpenItemRepo?: true;
 }
 
 // The one parse of every phase kind: drop each friction entry with no target, check the
@@ -22,7 +26,15 @@ export function buildSchemaParser<Raw, Body>(
 ): CloseOutParser<Body> {
   return {
     parse: (raw, ctx) => parseCloseOut(input, raw, ctx),
-    jsonSchema: toJSONValue(z.toJSONSchema(input.schema)),
+    jsonSchema: toJSONValue(
+      z.toJSONSchema(input.schema, {
+        override: (ctx) => {
+          if (input.advertisesOpenItemRepo !== true) {
+            hideOpenItemRepo(ctx.jsonSchema);
+          }
+        },
+      }),
+    ),
   };
 }
 
@@ -128,4 +140,12 @@ function toRawPath(path: readonly PropertyKey[], keptRawIndexes: readonly number
   invariant(rawIndex !== undefined, 'a friction issue points at an entry the parser kept');
 
   return [field, rawIndex, ...rest];
+}
+
+function hideOpenItemRepo(jsonSchema: z.core.JSONSchema.BaseSchema): void {
+  const properties = jsonSchema.properties;
+
+  if (properties !== undefined && 'repo' in properties && 'title' in properties) {
+    delete properties['repo'];
+  }
 }

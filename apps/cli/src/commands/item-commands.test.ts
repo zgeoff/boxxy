@@ -569,6 +569,7 @@ test('#item show gives each attempt the transcript that cleanup saved for it', a
   const attempt = await ctx.server.seedStartedAttempt(brandSchemas.phaseName.parse('build'));
 
   await settleAttempt({
+    repos: ctx.server.dispatch.repos,
     store: ctx.server.dispatch.store,
     attempt: attempt.id,
     forced: 'stalled',

@@ -55,6 +55,7 @@ export async function resumeClaim(input: ResumeClaimInput): Promise<RunnerFault 
           sessionStopped: true,
           seen: attempt,
           rules: input.rules,
+          repos: input.repos,
         })
       : input.store.exclusive((tx) =>
           writeAttemptMove(tx, attempt.id, { kind: 'wake-refused' }, { ...base, seen: attempt }),

@@ -1,5 +1,13 @@
 import { dedupeOpenItems } from '@boxxy/closeout';
-import type { Effect, ItemId, ItemView, LinkEnd, OpenItem, WorkFacts } from '@boxxy/model';
+import type {
+  Effect,
+  ItemId,
+  ItemView,
+  LinkEnd,
+  OpenItem,
+  RepoName,
+  WorkFacts,
+} from '@boxxy/model';
 import { match } from 'ts-pattern';
 import { effectHandlers } from './effect-handlers.ts';
 import type { EffectContext, EffectPlan } from './types.ts';
@@ -12,7 +20,8 @@ interface SettlePlansInput {
   // the settle fills `filed` as it plans
   readonly ctx: Omit<EffectContext, 'filed'>;
 
-  // the open items of the item's repo of each kind the effects file, for the dedupe of filed items
+  // the open items of each kind the effects file, in the repo each files in, for the dedupe of filed
+  // items
   readonly openItems: readonly ItemView[];
 
   // the rules map the outcome to a `{ hold: reason }` edge
@@ -44,12 +53,12 @@ export function buildSettlePlans(input: SettlePlansInput): SettlePlans {
     ? input.openItems.filter((open) => open.id !== input.ctx.item.id)
     : input.openItems;
 
-  const deduped = dedupeOpenItems(fileItems, openItems);
+  const deduped = dedupeOpenItems(fileItems, openItems, input.ctx.item.repo);
 
   const toFile = new Set(deduped.file);
 
   // with no open issues to match, the dedupe keeps the first entry of each title
-  const firsts = new Set(dedupeOpenItems(fileItems, []).file);
+  const firsts = new Set(dedupeOpenItems(fileItems, [], input.ctx.item.repo).file);
   const repeats = new Set(fileItems.filter((entry) => !firsts.has(entry)));
 
   const effects = input.effects
@@ -67,7 +76,7 @@ export function buildSettlePlans(input: SettlePlansInput): SettlePlans {
     effects,
     input,
     repeats,
-    collectMatchedKeys(input.effects, toFile, openItems),
+    collectMatchedKeys(input.effects, toFile, openItems, input.ctx.item.repo),
   );
 
   return {
@@ -236,6 +245,7 @@ function collectMatchedKeys(
   effects: readonly Effect[],
   toFile: ReadonlySet<OpenItem>,
   openItems: readonly ItemView[],
+  own: RepoName,
 ): Map<string, ItemId> {
   return new Map(
     effects.flatMap((effect) => {
@@ -243,7 +253,7 @@ function collectMatchedKeys(
         return [];
       }
 
-      const [matchedID] = dedupeOpenItems([effect.item], openItems).matched;
+      const [matchedID] = dedupeOpenItems([effect.item], openItems, own).matched;
 
       return matchedID === undefined ? [] : [[effect.key, matchedID] as const];
     }),

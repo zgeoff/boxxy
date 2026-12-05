@@ -51,6 +51,7 @@ async function setupTest() {
       const row = await dispatch.readAttempt(attempt.id);
 
       return runJobReading({
+        repos: dispatch.repos,
         store: dispatch.store,
         runner: dispatch.runner,
         job: job.worker,

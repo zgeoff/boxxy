@@ -9,6 +9,7 @@ import type {
   NewId,
   PipelineStep,
   RecoveryRules,
+  RepoName,
   SessionReading,
   SleepRules,
   WakeSource,
@@ -84,6 +85,7 @@ export interface ActOnReadingInput {
   readonly store: ClaimStore;
   readonly worker: WorkerKind;
   readonly rules: LoadedRules;
+  readonly repos: ReadonlySet<RepoName>;
   readonly backoff: CapacityBackoff;
 
   // the attempt as the runner listed it before the reading

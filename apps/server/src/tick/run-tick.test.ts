@@ -445,6 +445,7 @@ test('it logs each session whose transcript save failed, with the error', async 
   invariant(claim !== null, 'the claim picks the seeded item');
 
   await settleAttempt({
+    repos: ctx.dispatch.repos,
     store: ctx.dispatch.store,
     attempt: claim.attempt.id,
     forced: 'stalled',
@@ -483,6 +484,7 @@ test('it logs each session whose forget the worker refused', async () => {
   invariant(claim !== null, 'the claim picks the seeded item');
 
   await settleAttempt({
+    repos: ctx.dispatch.repos,
     store: ctx.dispatch.store,
     attempt: claim.attempt.id,
     forced: 'stalled',

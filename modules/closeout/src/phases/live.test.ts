@@ -244,6 +244,7 @@ test.each([
   const ctx = setupTest();
 
   const settlement = live.settle({
+    repos: new Set(),
     attempt: buildMockV1AttemptRow({ phase: brandSchemas.phaseName.parse('live') }),
     item: ctx.item,
     closeOut: liveCloseOutSchema.parse(ctx.closeOuts[row.outcome]),
@@ -262,6 +263,7 @@ test('it files the bug of a broken live check and links it to the checked item',
   const ctx = setupTest();
 
   const settlement = live.settle({
+    repos: new Set(),
     attempt: buildMockV1AttemptRow({ phase: brandSchemas.phaseName.parse('live') }),
     item: ctx.item,
     closeOut: {
@@ -294,6 +296,7 @@ test('it files nothing for a confirmed live check', () => {
   const ctx = setupTest();
 
   const settlement = live.settle({
+    repos: new Set(),
     attempt: buildMockV1AttemptRow({ phase: brandSchemas.phaseName.parse('live') }),
     item: ctx.item,
     closeOut: { outcome: 'confirmed', lines: [] },
@@ -301,4 +304,22 @@ test('it files nothing for a confirmed live check', () => {
   });
 
   expect(settlement.effects).toStrictEqual([]);
+});
+
+test('it rejects a bug that names a repo', () => {
+  const ctx = setupTest();
+
+  const parsed: unknown = live.closeOut.parse(
+    { outcome: 'broken', lines: [ctx.failing], bug: { ...ctx.bug, repo: 'acme/exporter' } },
+    ctx.buildContext(),
+  );
+
+  expect(parsed).toStrictEqual({
+    kind: 'invalid',
+    problems: [{ kind: 'open-item-repo', title: ctx.bug.title, repo: 'acme/exporter' }],
+  });
+});
+
+test('it leaves repo out of the JSON schema of an open item', () => {
+  expect(JSON.stringify(live.closeOut.jsonSchema)).not.toContain('"repo":');
 });

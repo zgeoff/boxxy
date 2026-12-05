@@ -204,6 +204,7 @@ async function setupTest() {
     dispatch.clock.advance(60_000);
 
     await settleAttempt({
+      repos: dispatch.repos,
       store: v1Store,
       attempt: attempt.id,
       forced: null,

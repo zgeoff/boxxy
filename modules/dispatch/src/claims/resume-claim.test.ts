@@ -50,6 +50,7 @@ async function setupTest() {
     },
     resume: (claim: Parameters<typeof resumeClaim>[0]['claim']) =>
       resumeClaim({
+        repos: dispatch.repos,
         store: dispatch.store,
         worker: dispatch.worker,
         rules: dispatch.rules(),

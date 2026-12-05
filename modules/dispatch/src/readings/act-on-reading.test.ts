@@ -95,6 +95,7 @@ async function setupTest() {
       dispatch.worker.setSession(attempt.id, { state: 'running' });
 
       await actOnReading({
+        repos: dispatch.repos,
         store: dispatch.store,
         worker: dispatch.worker,
         rules: dispatch.rules(),
@@ -593,6 +594,7 @@ test('it discards a settle that the table picked before the session resumed', as
     store: ctx.store,
     worker: ctx.worker,
     rules: ctx.rules(),
+    repos: ctx.repos,
     backoff: ctx.backoff,
     attempt: claim.attempt,
     reading: await ctx.worker.reconcile(claim.attempt),
@@ -644,6 +646,7 @@ test('it discards a sleep that the table picked before the attempt slept, woke a
   await ctx.claim();
 
   await actOnReading({
+    repos: ctx.repos,
     store: ctx.store,
     worker: ctx.worker,
     rules: ctx.rules(),
@@ -682,6 +685,7 @@ test('it sends no second spawn for a respawn that the table picked before the st
   });
 
   await actOnReading({
+    repos: ctx.repos,
     store: ctx.store,
     worker: ctx.worker,
     rules: ctx.rules(),
@@ -724,6 +728,7 @@ test('it returns a respawn that the worker refused, with its reason', async () =
   const now = ctx.clock.now();
 
   const faults = await actOnReading({
+    repos: ctx.repos,
     store: ctx.store,
     worker: ctx.worker,
     rules: ctx.rules(),
@@ -779,6 +784,7 @@ test('it respawns with the git source and the key that the claim stored', async 
   };
 
   await actOnReading({
+    repos: ctx.repos,
     store: ctx.store,
     worker,
     rules: ctx.rules(),
@@ -846,6 +852,7 @@ test('it clears the kept session and hands its agent session to the rework when 
   invariant(holder === first.id, 'the first build holds the agent session');
 
   const faults = await actOnReading({
+    repos: ctx.repos,
     store: ctx.store,
     worker: ctx.worker,
     rules: ctx.rules(),
@@ -886,6 +893,7 @@ test('it hands the agent session to the rework when a reading first shows it aft
   const reading = await ctx.worker.reconcile(second);
 
   const faults = await actOnReading({
+    repos: ctx.repos,
     store: ctx.store,
     worker: ctx.worker,
     rules: ctx.rules(),
@@ -937,6 +945,7 @@ test('it hands the agent session to the rework when a reading first shows it aft
   };
 
   await actOnReading({
+    repos: ctx.repos,
     ...input,
     attempt: second,
     reading: unbound,
@@ -952,6 +961,7 @@ test('it hands the agent session to the rework when a reading first shows it aft
   const reading = await ctx.worker.reconcile(first);
 
   const faults = await actOnReading({
+    repos: ctx.repos,
     ...input,
     attempt: running,
     reading,
@@ -991,6 +1001,7 @@ test('it refuses the agent session of the kept session to a rework that runs on 
   const reading = await ctx.worker.reconcile(second);
 
   const faults = await actOnReading({
+    repos: ctx.repos,
     store: ctx.store,
     worker: ctx.worker,
     rules: ctx.rules(),
@@ -1039,6 +1050,7 @@ test('it wakes the kept session again for a builder verify whose wake reply was 
   const attempt = await ctx.readAttempt(claim.attempt.id);
 
   await actOnReading({
+    repos: ctx.repos,
     store: ctx.store,
     worker: ctx.worker,
     rules: ctx.rules(),
@@ -1122,6 +1134,7 @@ test('it records no fallback in the reconciled fact of a builder verify whose wa
   const now = ctx.clock.now();
 
   await actOnReading({
+    repos: ctx.repos,
     store: ctx.store,
     worker: ctx.worker,
     rules: ctx.rules(),
@@ -1346,6 +1359,7 @@ test('it makes one resume call when the same due resume action is applied twice 
 
   for (let applications = 0; applications < 2; applications += 1) {
     await actOnReading({
+      repos: ctx.repos,
       store: ctx.store,
       worker: ctx.worker,
       rules: ctx.rules(),
@@ -1503,6 +1517,7 @@ test('it records the exit detail of an attempt whose item closed after the runne
   await ctx.closeItem(attempt.item, 'no longer wanted');
 
   await actOnReading({
+    repos: ctx.repos,
     store: ctx.store,
     worker: ctx.worker,
     rules: ctx.rules(),

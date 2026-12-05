@@ -191,6 +191,10 @@ export interface OpenItem {
   readonly title: string;
   readonly body: string;
 
+  // The repo the fix belongs in. Only a build's open item may set it. On a filed effect it is the
+  // repo to file in, and absent means the attempt's own repo.
+  readonly repo?: RepoName;
+
   // true sets the security mark on the filed item
   readonly security?: boolean;
 
@@ -275,6 +279,9 @@ export type CloseOutProblem =
     }
   | { readonly kind: 'unknown-item'; readonly item: string }
   | { readonly kind: 'unknown-kind'; readonly itemKind: string }
+
+  // an open item of a close-out that files in the item's own repo names a `repo`
+  | { readonly kind: 'open-item-repo'; readonly title: string; readonly repo: string }
   | { readonly kind: 'unknown-criterion-tag'; readonly tag: string }
   | {
       readonly kind: 'refused-relation';

@@ -44,6 +44,7 @@ async function setupTest() {
     closeOutAs,
     settle: (attempt: AttemptRow) =>
       settleAttempt({
+        repos: dispatch.repos,
         store: dispatch.store,
         attempt: attempt.id,
         forced: null,

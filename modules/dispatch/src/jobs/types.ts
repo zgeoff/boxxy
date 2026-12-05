@@ -10,6 +10,7 @@ import type {
   NewId,
   PhaseName,
   PipelineStep,
+  RepoName,
   RunnerId,
   Verifier,
 } from '@boxxy/model';
@@ -19,6 +20,7 @@ export interface JobReadingInput {
   readonly runner: RunnerId;
   readonly job: JobWorker;
   readonly rules: LoadedRules;
+  readonly repos: ReadonlySet<RepoName>;
 
   // the live attempt as the tick listed it
   readonly attempt: AttemptRow;

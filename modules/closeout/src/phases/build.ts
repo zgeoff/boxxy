@@ -9,6 +9,7 @@ import type {
   ItemView,
   OpenItem,
   PhaseInputContext,
+  RepoName,
   SentBack,
 } from '@boxxy/model';
 import {
@@ -46,6 +47,7 @@ export const build = definePhase({
   needsAcceptance: true,
   input: (ctx) => toJSONValue(buildBuildInput(ctx)),
   closeOut: buildSchemaParser({
+    advertisesOpenItemRepo: true,
     schema: buildBodySchema,
     toBody: (raw: z.output<typeof buildBodySchema>, frictionDropped): BuildCloseOut => ({
       ...raw,
@@ -66,7 +68,7 @@ export const build = definePhase({
       }))
       .exhaustive(),
     outcome: input.closeOut.result.kind,
-    effects: collectBuildEffects(input.closeOut, input.item),
+    effects: collectBuildEffects(input.closeOut, input.item, input.repos),
     frictionDropped: input.closeOut.frictionDropped,
   }),
 });
@@ -163,7 +165,11 @@ function collectBuildProblems(closeOut: BuildCloseOut, ctx: CloseOutContext): Cl
   ];
 }
 
-function collectBuildEffects(closeOut: BuildCloseOut, item: ItemView): Effect[] {
+function collectBuildEffects(
+  closeOut: BuildCloseOut,
+  item: ItemView,
+  repos: ReadonlySet<RepoName>,
+): Effect[] {
   const acceptance = buildCitedAcceptance(item.acceptance, closeOut.criteria);
 
   // a failed build keeps the item's acceptance list: the next build of the item cites its evidence
@@ -177,7 +183,7 @@ function collectBuildEffects(closeOut: BuildCloseOut, item: ItemView): Effect[] 
   return [
     ...closeOut.openItems.map((openItem) => ({
       kind: 'file-item' as const,
-      item: toUntriaged(openItem),
+      item: toUntriaged(openItem, item.repo, repos),
     })),
     ...(isChanged ? [{ kind: 'set-acceptance' as const, criteria: acceptance }] : []),
     ...(closeOut.relations ?? []).map((relation) => ({ kind: 'add-relation' as const, relation })),
@@ -202,17 +208,34 @@ function buildCitedAcceptance(
 }
 
 // A build's open item files untriaged, so triage picks its kind and whether it gets a design. The
-// kind the builder wrote stays in the body as a hint for triage.
-function toUntriaged(openItem: OpenItem): OpenItem {
-  if (openItem.kind === untriagedKind) {
-    return openItem;
-  }
+// kind the builder wrote stays in the body as a hint. A managed repo files under its managed name;
+// an unmanaged one files in the item's own repo, named in the body. Repo names ignore case.
+function toUntriaged(openItem: OpenItem, own: RepoName, repos: ReadonlySet<RepoName>): OpenItem {
+  const { repo, ...rest } = openItem;
+  const named = repo === undefined || isSameRepo(repo, own) ? null : repo;
+  const managed = named === null ? undefined : [...repos].find((name) => isSameRepo(name, named));
+  const unmanaged = named !== null && managed === undefined ? named : null;
 
-  const hint = `The build that found this suggested the kind \`${openItem.kind}\`.`;
+  const lines = [
+    ...(openItem.body === '' ? [] : [openItem.body]),
+    ...(unmanaged === null
+      ? []
+      : [
+          `The build that found this says the fix belongs in \`${unmanaged}\`, which boxxy doesn't manage.`,
+        ]),
+    ...(openItem.kind === untriagedKind
+      ? []
+      : [`The build that found this suggested the kind \`${openItem.kind}\`.`]),
+  ];
 
   return {
-    ...openItem,
+    ...rest,
     kind: brandSchemas.itemKindName.parse(untriagedKind),
-    body: openItem.body === '' ? hint : `${openItem.body}\n\n${hint}`,
+    body: lines.join('\n\n'),
+    ...(managed === undefined ? {} : { repo: managed }),
   };
+}
+
+function isSameRepo(left: string, right: string): boolean {
+  return left.toLowerCase() === right.toLowerCase();
 }

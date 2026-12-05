@@ -28,7 +28,7 @@ export const effectHandlers: EffectHandlers = {
     const row: InsertRow<'items'> = {
       id: brandSchemas.itemId.parse(ctx.newId()),
       kind,
-      repo: ctx.item.repo,
+      repo: effect.item.repo ?? ctx.item.repo,
       title: effect.item.title,
       outcome: effect.item.body,
       body: '',

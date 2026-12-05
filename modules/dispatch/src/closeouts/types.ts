@@ -18,6 +18,7 @@ import type {
   PullRequestRow,
   RefusalDetail,
   RelationRow,
+  RepoName,
   RowWrite,
 } from '@boxxy/model';
 import type { AttemptGuard } from '../attempts/is-same-guard.ts';
@@ -93,6 +94,9 @@ export interface SettleAttemptInput {
   // the guard columns of the row the caller decided on, when it read the row before the lock
   readonly seen?: Partial<AttemptGuard>;
   readonly rules: LoadedRules;
+
+  // the repos that boxxy manages: a build's open item that names one files there
+  readonly repos: ReadonlySet<RepoName>;
   readonly actor: ActorRef;
   readonly now: Instant;
   readonly newId: NewId;
