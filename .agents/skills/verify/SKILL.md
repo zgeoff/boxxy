@@ -176,8 +176,9 @@ for its commands.
 
 <!-- repo: registry -->
 
-The [registry](../../../apps/cli/src/test-utils/verify/verify-registry.ts) has no `.shared()`: name
-every package by hand in `feature-paths.ts`, so a new package stays unmapped until you place it.
+The [registry](../../../apps/cli/src/test-utils/verify/verify-registry.ts) has no `.shared()` or
+`extra`. Place each new package and file, even an imported one, in `feature-paths.ts`, in the core
+paths, a feature's paths or the ignore list.
 [Verify journeys](../../../docs/architecture/repo/verify-journeys.md) says what each journey proves.
 
 <!-- /repo -->

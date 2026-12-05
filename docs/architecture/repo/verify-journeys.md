@@ -135,40 +135,42 @@ grader reads the listener's origin and the client's secret from 1Password.
 
 ## The path-to-feature map
 
-In `feature-paths.ts`, beside the registry, name each package and app by hand: in the core paths, in
-a feature's own paths, or in the ignore list. Nothing builds a path from a `package.json` or globs
-over every package, so a new package stays unmapped, and the gate fails on it, until you place it.
+In `feature-paths.ts`, beside the registry, place each package and app by hand in the core paths, a
+feature's own paths or the ignore list. Nothing builds a path from a `package.json` or globs over
+every package, so a new package stays unmapped, and the gate fails on it, until you place it.
 
 The core paths are the files every journey runs, and the files that every `up` loads but no journey
 runs, such as the hook plugin and the relation commands. Each has its reason in a comment. When you
 can't tell whether a path belongs to one feature, leave it in the core paths.
 
-A change to the core paths runs the two smoke journeys, `file-item` and `claim-settle`, and a change
-to `adapters/auth-oauth` also runs `owner-mcp`. The smoke journeys together show that the app
-starts, files and reads items, and claims an item, closes out its session and settles the attempt.
-Each smoke feature's paths are the core paths plus every other feature's own paths, so a change to
-any feature's files runs the smoke journeys as well. Every other feature's paths are its own files
-only.
+The two smoke journeys, `file-item` and `claim-settle`, together show that the app starts, files and
+reads items, and claims an item, closes out its session and settles the attempt. Each smoke
+feature's paths are the core paths plus every other feature's own paths. Every other feature's paths
+are its own files only. So after you change a core path, run the two smoke journeys, and after you
+change a feature's own files, run that feature's journey and the two smoke journeys. A path can sit
+in the core paths and in one feature's own paths too: `adapters/auth-oauth` and the server's
+`src/auth/` are core, and `owner-mcp` also owns them, so after a change there, run three journeys.
+The verify tool is `file-item`'s own path and no other feature's, so after you change it, run
+`file-item` alone.
 
 - Run the two smoke journeys after you change the core paths: the `dispatch`, `rules`, `planning`,
   `closeout` and `train` modules, `adapters/store-sqlite`, the `libs`, the pepys reader that
   `doctor` reads a stage time through, the harness, and the CLI's and the server's entry points,
-  item commands and handlers, and the `src/test-utils/` helpers, the verify tool aside.
-  `adapters/auth-oauth` is core too, and also runs `owner-mcp`, as the last bullet says. The
+  item commands and handlers, and the `src/test-utils/` helpers apart from the verify tool. The
   server's own start files are ignored, in group 4 below.
 - Run `file-item` alone after you change the verify tool: its registry, path map, targets and
-  `doctor` checks. The journeys' own files are the exception: `checked-evidence-journey.ts` runs
-  with `claim-settle` and `signoff-journey.ts` with `owner-signoff`, and the smoke journeys run for
-  both. The harness shapes the app and stays core.
+  `doctor` checks. After you change a journey's own file, run its journey and the smoke journeys
+  instead: `claim-settle` for `checked-evidence-journey.ts`, and `owner-signoff` for
+  `signoff-journey.ts`. The harness shapes the app and stays core.
 - Run the eight journeys that run a tick, all but `owner-mcp`, after you change the server's tick or
   `adapters/verifier-wringer`. The test server builds the real verifier, and the server reads the
   verify gate through it in the tick's merge job and when a session records a verdict.
 - Run the seven journeys that run a session, those eight without `runner-pause`, after you change
   the CLI's hooks and attempt commands or the server's attempt handlers.
-- Run only a feature's own journey, with the smoke journeys, after you change its commands and
+- Run only a feature's own journey and the smoke journeys after you change its commands and
   handlers, for `plan-ordering`, `runner-pause`, `hold-notice`, `owner-signoff` and `report-cost`.
-  The same goes for `report-cost` and the pepys fact sink. A change to the public door or the
-  server's access check runs the two smoke journeys and `owner-mcp`: three journeys.
+  Run only `report-cost` and the smoke journeys after you change the pepys fact sink. After you
+  change the public door or the server's access check, run the two smoke journeys and `owner-mcp`.
 
 Some of a feature's files load at every `up` or `doctor`, such as a CLI command, or a handler whose
 tools `doctor` lists. Map such a file to the one feature whose journey runs it: a change that breaks
@@ -188,8 +190,8 @@ an ignore glob matches as unchanged, in the changed paths and in the fingerprint
 feature's glob also matches it. The ignore list has five groups, each with its reason in a comment
 in `feature-paths.ts`:
 
-1. Prose, test files (`*.test.ts`) and benches, which have no runtime effect. The `src/test-utils/`
-   folders are core.
+1. Prose, test files (`*.test.ts`) and benches, which have no runtime effect, wherever they sit,
+   `src/test-utils/` included.
 2. Build, lint, CI and editor wiring that Bun never reads when it runs the source, such as
    `.claude/**`, `.github/**` and `scripts/**`.
 3. The files Renovate and release-please change: the root `package.json` and each package's, named
@@ -201,11 +203,11 @@ in `feature-paths.ts`:
    composition. Their own tests cover them.
 5. Test doubles that only tests load, such as the verifier's report builders.
 
-Group 1 ignores test files, but no ignore glob matches the CLI's or the server's `src/test-utils/`.
-After you change a file there, the harness included, record fresh verdicts for the smoke features,
-because the change alters what a journey proves. The verify tool's own files under
-`apps/cli/src/test-utils/verify/` are the exception: they run `file-item` alone, except the two
-journey files that the list above names. Keep every source file a journey runs out of the ignore
+The other files in the CLI's and the server's `src/test-utils/` folders are core. After you change
+one, the harness included, record fresh verdicts for the smoke features, because the change alters
+what a journey proves. After you change one of the verify tool's own files, under
+`apps/cli/src/test-utils/verify/`, record a fresh verdict for `file-item` alone, unless it is one of
+the two journey files in the list above. Keep every source file a journey runs out of the ignore
 list. Match prose there by folder and name, never with `**/*.md`, because the rules' prompts are
 markdown the server sends to each session.
 
@@ -218,8 +220,8 @@ check. The job never starts boxxy or runs a journey. First, `bun run verify:lint
 `bun verify lint`, fails when the registry, the map and the skill disagree, such as a glob that
 matches no file or a journey line that won't parse; then `bun run ci:verify-gate` runs the gate on
 the body against the base branch and prints one `::error::` per failing feature and per unmapped
-path. The script also fails on a workspace package that no list names, as the test beside
-`feature-paths.ts` does: a glob over several packages never places one.
+path. Like the test beside `feature-paths.ts`, the script also fails on a workspace package missing
+from every list, and a glob over several packages doesn't count as listing one.
 
 - **It reports on every pull request,** with no `if:` or path filter, because the merge step waits
   for each required check, and one that never reports ends the merge attempt with the outcome
