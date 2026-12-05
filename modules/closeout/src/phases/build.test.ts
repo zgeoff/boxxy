@@ -633,7 +633,14 @@ test('it settles a built close-out with the open items to file and the cited evi
     failure: null,
     outcome: 'built',
     effects: [
-      { kind: 'file-item', item: openItem },
+      {
+        kind: 'file-item',
+        item: {
+          kind: 'core.idea',
+          title: 'Show upload progress',
+          body: 'Uploads look stuck\n\nThe build that found this suggested the kind `core.issue`.',
+        },
+      },
       {
         kind: 'set-acceptance',
         criteria: [
@@ -676,7 +683,16 @@ test('it settles an abandoned close-out as failed, and leaves the acceptance lis
     state: 'failed',
     failure: 'abandoned',
     outcome: 'abandoned',
-    effects: [{ kind: 'file-item', item: openItem }],
+    effects: [
+      {
+        kind: 'file-item',
+        item: {
+          kind: 'core.idea',
+          title: 'Move the upload code',
+          body: 'It is in two repos\n\nThe build that found this suggested the kind `core.issue`.',
+        },
+      },
+    ],
     frictionDropped: 0,
   });
 });
@@ -1160,4 +1176,29 @@ test('it gives a build no owner send-back once a passed review follows the merge
   });
 
   expect(input).toMatchObject({ sentBack: null });
+});
+
+test('it files a bug open item as an untriaged idea that names the builder kind last', () => {
+  const settlement = build.settle({
+    attempt: buildMockV1AttemptRow(),
+    item: buildMockV1ItemView(),
+    closeOut: {
+      result: { kind: 'abandoned', reason: 'out of time' },
+      criteria: [],
+      openItems: [{ kind: 'core.bug', title: 'Retry loops', body: 'It never stops.' }],
+      friction: [],
+      frictionDropped: 0,
+    },
+    now: brandSchemas.instant.parse(1000),
+  });
+
+  const filed = settlement.effects.find((effect) => effect.kind === 'file-item');
+
+  expect(filed).toMatchObject({
+    item: { kind: 'core.idea', title: 'Retry loops' },
+  });
+
+  expect(filed?.kind === 'file-item' && filed.item.body.split('\n').at(-1)).toBe(
+    'The build that found this suggested the kind `core.bug`.',
+  );
 });

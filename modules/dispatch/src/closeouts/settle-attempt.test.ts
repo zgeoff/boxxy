@@ -1274,34 +1274,34 @@ test('it settles a stored close-out whose effects repeat a relation and a close,
   });
 });
 
-test('it files each new open item once and lists the open issue that a title matches', async () => {
+test('it files each new open item of a build once, untriaged, with the builder kind in the body', async () => {
   const ctx = await setupTest();
   const attempt = await ctx.claimAt('build');
-  const [existing] = await ctx.listOpenIssues();
-
-  invariant(existing !== undefined, 'the build item is an open issue');
 
   await ctx.closeOut(attempt, {
     result: { kind: 'blocked', reason: 'The theme needs a decision.' },
     criteria: [],
     openItems: [
-      { kind: 'core.issue', title: '  ADD a dark   theme ', body: 'Found while building.' },
       { kind: 'core.issue', title: 'Cache the theme', body: 'Found while building.' },
-      { kind: 'core.issue', title: 'cache the theme', body: 'Found while building.' },
+      { kind: 'core.issue', title: 'cache the theme', body: 'Found again.' },
     ],
     friction: [],
   });
 
   await ctx.settle(attempt);
 
-  const [settled] = await ctx.listFacts('boxxy.attempt.settled');
   const filed = await ctx.listFacts('boxxy.item.filed');
-
-  expect(settled?.payload).toMatchObject({ matched: [existing.id] });
 
   expect(filed.map((fact) => fact.payload)).toMatchObject([
     {},
-    { title: 'Cache the theme', foundInAttempt: attempt.id, acceptance: [] },
+    {
+      kind: 'core.idea',
+      title: 'Cache the theme',
+      outcome:
+        'Found while building.\n\nThe build that found this suggested the kind `core.issue`.',
+      foundInAttempt: attempt.id,
+      acceptance: [],
+    },
   ]);
 });
 

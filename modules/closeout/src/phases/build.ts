@@ -7,6 +7,7 @@ import type {
   Criterion,
   Effect,
   ItemView,
+  OpenItem,
   PhaseInputContext,
   SentBack,
 } from '@boxxy/model';
@@ -17,6 +18,7 @@ import {
   mergeCloseOutSchema,
   storedReviewCloseOutSchema,
   toJSONValue,
+  untriagedKind,
   verifyCloseOutSchema,
   verifyInputSchema,
 } from '@boxxy/model';
@@ -173,7 +175,10 @@ function collectBuildEffects(closeOut: BuildCloseOut, item: ItemView): Effect[] 
     );
 
   return [
-    ...closeOut.openItems.map((openItem) => ({ kind: 'file-item' as const, item: openItem })),
+    ...closeOut.openItems.map((openItem) => ({
+      kind: 'file-item' as const,
+      item: toUntriaged(openItem),
+    })),
     ...(isChanged ? [{ kind: 'set-acceptance' as const, criteria: acceptance }] : []),
     ...(closeOut.relations ?? []).map((relation) => ({ kind: 'add-relation' as const, relation })),
     ...closeOut.friction.map((friction) => ({ kind: 'record-proposal' as const, friction })),
@@ -194,4 +199,14 @@ function buildCitedAcceptance(
       ]),
     ],
   }));
+}
+
+// A build's open item files untriaged, so triage picks its kind and whether it gets a design. The
+// kind the builder wrote stays in the body as a hint for triage.
+function toUntriaged(openItem: OpenItem): OpenItem {
+  return {
+    ...openItem,
+    kind: brandSchemas.itemKindName.parse(untriagedKind),
+    body: `${openItem.body}\n\nThe build that found this suggested the kind \`${openItem.kind}\`.`,
+  };
 }
