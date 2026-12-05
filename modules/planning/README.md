@@ -35,7 +35,7 @@ The package runs on [Bun](https://bun.sh) 1.3 or newer.
 import { buildFrame, decide } from '@boxxy/planning';
 
 const frame = buildFrame({ snapshot, rules, now });
-const { picks } = decide({ frame, pools: rules.pools, snapshot, backoff });
+const decision = decide({ frame, pools: rules.pools, snapshot, backoff });
 ```
 
 ## Features

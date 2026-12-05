@@ -31,7 +31,8 @@ The package runs on [Bun](https://bun.sh) 1.3 or newer.
 ```ts
 import { contentHash, hashTree } from '@boxxy/content-hash';
 
-contentHash({ title: 'Ship it', meta: { size: 3 } }) ===
+const same =
+  contentHash({ title: 'Ship it', meta: { size: 3 } }) ===
   contentHash({ meta: { size: 3 }, title: 'Ship it' }); // true
 
 hashTree([{ path: 'a.md', bytes: new TextEncoder().encode('x'), executable: false }]);

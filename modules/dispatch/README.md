@@ -37,11 +37,11 @@ The package runs on [Bun](https://bun.sh) 1.3 or newer.
 ```ts
 import { claimNext, resumeClaim, startClaim } from '@boxxy/dispatch';
 
-const { pick } = await claimNext({ store, runner, rules, now, newId, backoff, spawn });
+const claim = await claimNext({ store, runner, rules, now, newId, backoff, spawn });
 
-if (pick?.kind === 'start') {
-  await startClaim({ ...deps, worker, claim: pick });
-} else if (pick !== null) {
-  await resumeClaim({ ...deps, worker, claim: pick });
+if (claim.pick?.kind === 'start') {
+  await startClaim({ ...deps, worker, claim: claim.pick });
+} else if (claim.pick !== null) {
+  await resumeClaim({ ...deps, worker, claim: claim.pick });
 }
 ```
