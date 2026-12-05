@@ -93,8 +93,10 @@ the parser sets, and may carry `relations`.
   files nothing in the item's own repo. When boxxy doesn't manage it, settle files the entry in the
   item's own repo, and adds a line to the body, before the kind hint, that names the repo the fix
   belongs in, so triage can bring it to the owner. A `repo` equal to the item's own repo changes
-  nothing. A design, triage or live close-out that gives an open item a `repo` fails to parse, with
-  the problem `open-item-repo`, because those entries always file in the item's own repo.
+  nothing. Repo names compare without regard to case, and settle files in a managed repo under its
+  managed name. Only the build's JSON schema lists `repo`. A design, triage or live close-out that
+  gives an open item a `repo` fails to parse, with the problem `open-item-repo`, because those
+  entries always file in the item's own repo.
 
   Settle files each entry through the dedupe that
   [close-outs and their limits](./attempts.md#close-outs-and-their-limits) describes. When an entry

@@ -513,3 +513,7 @@ test('it refuses an open item that names a repo', () => {
     problems: [{ kind: 'open-item-repo', title: 'Fix the parser', repo: 'acme/parser' }],
   });
 });
+
+test('it leaves repo out of the JSON schema of an open item', () => {
+  expect(JSON.stringify(design.closeOut.jsonSchema)).not.toContain('"repo":');
+});

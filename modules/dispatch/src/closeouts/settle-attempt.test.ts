@@ -1326,16 +1326,24 @@ test('it files a build open item that names a repo boxxy manages in that repo, a
 
   const filed = await ctx.listFacts('boxxy.item.filed');
 
-  expect(filed.map((fact) => fact.payload)).toMatchObject([
-    {},
-    {
-      kind: 'core.idea',
-      repo: lib,
-      title: 'Cache the theme',
-      outcome: 'It lives in lib.\n\nThe build that found this suggested the kind `core.issue`.',
-      foundInAttempt: attempt.id,
-    },
-  ]);
+  expect(filed).toHaveLength(2);
+
+  expect(filed[1]?.payload).toStrictEqual({
+    id: expect.any(String),
+    kind: 'core.idea',
+    repo: lib,
+    title: 'Cache the theme',
+    outcome: 'It lives in lib.\n\nThe build that found this suggested the kind `core.issue`.',
+    body: '',
+    acceptance: [],
+    fields: {},
+    labels: [],
+    foundInAttempt: attempt.id,
+    filedBy: expect.any(String),
+    filedAt: expect.any(Number),
+    closedAt: null,
+    closeReason: null,
+  });
 });
 
 test('it files a build open item that names a repo boxxy does not manage in its own repo, naming that repo', async () => {
@@ -1360,15 +1368,25 @@ test('it files a build open item that names a repo boxxy does not manage in its 
 
   const filed = await ctx.listFacts('boxxy.item.filed');
 
-  expect(filed.map((fact) => fact.payload)).toMatchObject([
-    {},
-    {
-      kind: 'core.idea',
-      repo: 'example/app',
-      outcome:
-        "It lives upstream.\n\nThe build that found this says the fix belongs in `vendor/theme`, which boxxy doesn't manage.\n\nThe build that found this suggested the kind `core.issue`.",
-    },
-  ]);
+  expect(filed).toHaveLength(2);
+
+  expect(filed[1]?.payload).toStrictEqual({
+    id: expect.any(String),
+    kind: 'core.idea',
+    repo: 'example/app',
+    title: 'Cache the theme',
+    outcome:
+      "It lives upstream.\n\nThe build that found this says the fix belongs in `vendor/theme`, which boxxy doesn't manage.\n\nThe build that found this suggested the kind `core.issue`.",
+    body: '',
+    acceptance: [],
+    fields: {},
+    labels: [],
+    foundInAttempt: attempt.id,
+    filedBy: expect.any(String),
+    filedAt: expect.any(Number),
+    closedAt: null,
+    closeReason: null,
+  });
 });
 
 test('it files a build open item that names the repo of its item as one that names none', async () => {
@@ -1388,13 +1406,24 @@ test('it files a build open item that names the repo of its item as one that nam
 
   const filed = await ctx.listFacts('boxxy.item.filed');
 
-  expect(filed.map((fact) => fact.payload)).toMatchObject([
-    {},
-    {
-      repo: 'example/app',
-      outcome: 'Found.\n\nThe build that found this suggested the kind `core.issue`.',
-    },
-  ]);
+  expect(filed).toHaveLength(2);
+
+  expect(filed[1]?.payload).toStrictEqual({
+    id: expect.any(String),
+    kind: 'core.idea',
+    repo: 'example/app',
+    title: 'Cache the theme',
+    outcome: 'Found.\n\nThe build that found this suggested the kind `core.issue`.',
+    body: '',
+    acceptance: [],
+    fields: {},
+    labels: [],
+    foundInAttempt: attempt.id,
+    filedBy: expect.any(String),
+    filedAt: expect.any(Number),
+    closedAt: null,
+    closeReason: null,
+  });
 });
 
 test('it matches a build open item against the open items of the repo it files in', async () => {
@@ -1421,7 +1450,24 @@ test('it matches a build open item against the open items of the repo it files i
   const filed = await ctx.listFacts('boxxy.item.filed');
 
   expect(settled?.payload).toMatchObject({ matched: [] });
-  expect(filed.map((fact) => fact.payload)).toMatchObject([{}, {}, { repo: lib }]);
+  expect(filed).toHaveLength(3);
+
+  expect(filed[2]?.payload).toStrictEqual({
+    id: expect.any(String),
+    kind: 'core.idea',
+    repo: lib,
+    title: 'Cache the theme',
+    outcome: 'In lib.\n\nThe build that found this suggested the kind `core.issue`.',
+    body: '',
+    acceptance: [],
+    fields: {},
+    labels: [],
+    foundInAttempt: attempt.id,
+    filedBy: expect.any(String),
+    filedAt: expect.any(Number),
+    closedAt: null,
+    closeReason: null,
+  });
 });
 
 test('it lists the open idea of the named repo that a build open item matches', async () => {
@@ -1449,7 +1495,8 @@ test('it lists the open idea of the named repo that a build open item matches', 
   const filed = await ctx.listFacts('boxxy.item.filed');
 
   expect(settled?.payload).toMatchObject({ matched: [idea] });
-  expect(filed.map((fact) => fact.payload)).toMatchObject([{}, {}]);
+  expect(filed).toHaveLength(2);
+  expect(filed[1]?.payload).toMatchObject({ id: idea, repo: lib, title: 'Cache the theme' });
 });
 
 test('it lists the open idea that a title of a build open item matches, whatever kind the builder gave it', async () => {

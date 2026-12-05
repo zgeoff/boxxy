@@ -47,6 +47,7 @@ export const build = definePhase({
   needsAcceptance: true,
   input: (ctx) => toJSONValue(buildBuildInput(ctx)),
   closeOut: buildSchemaParser({
+    advertisesOpenItemRepo: true,
     schema: buildBodySchema,
     toBody: (raw: z.output<typeof buildBodySchema>, frictionDropped): BuildCloseOut => ({
       ...raw,
@@ -207,19 +208,20 @@ function buildCitedAcceptance(
 }
 
 // A build's open item files untriaged, so triage picks its kind and whether it gets a design. The
-// kind the builder wrote stays in the body as a hint. An open item that names a managed repo files
-// there; one that names another repo files in the item's own, with a body line that names it.
+// kind the builder wrote stays in the body as a hint. A managed repo files under its managed name;
+// an unmanaged one files in the item's own repo, named in the body. Repo names ignore case.
 function toUntriaged(openItem: OpenItem, own: RepoName, repos: ReadonlySet<RepoName>): OpenItem {
   const { repo, ...rest } = openItem;
-  const target = repo === undefined || repo === own ? null : repo;
-  const filesAway = target !== null && repos.has(target);
+  const named = repo === undefined || isSameRepo(repo, own) ? null : repo;
+  const managed = named === null ? undefined : [...repos].find((name) => isSameRepo(name, named));
+  const unmanaged = named !== null && managed === undefined ? named : null;
 
   const lines = [
     ...(openItem.body === '' ? [] : [openItem.body]),
-    ...(target === null || filesAway
+    ...(unmanaged === null
       ? []
       : [
-          `The build that found this says the fix belongs in \`${target}\`, which boxxy doesn't manage.`,
+          `The build that found this says the fix belongs in \`${unmanaged}\`, which boxxy doesn't manage.`,
         ]),
     ...(openItem.kind === untriagedKind
       ? []
@@ -230,6 +232,10 @@ function toUntriaged(openItem: OpenItem, own: RepoName, repos: ReadonlySet<RepoN
     ...rest,
     kind: brandSchemas.itemKindName.parse(untriagedKind),
     body: lines.join('\n\n'),
-    ...(filesAway ? { repo: target } : {}),
+    ...(managed === undefined ? {} : { repo: managed }),
   };
+}
+
+function isSameRepo(left: string, right: string): boolean {
+  return left.toLowerCase() === right.toLowerCase();
 }

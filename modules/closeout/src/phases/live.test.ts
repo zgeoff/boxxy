@@ -319,3 +319,7 @@ test('it rejects a bug that names a repo', () => {
     problems: [{ kind: 'open-item-repo', title: ctx.bug.title, repo: 'acme/exporter' }],
   });
 });
+
+test('it leaves repo out of the JSON schema of an open item', () => {
+  expect(JSON.stringify(live.closeOut.jsonSchema)).not.toContain('"repo":');
+});

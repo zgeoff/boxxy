@@ -1259,70 +1259,112 @@ test('it gives an open item with no body the hint alone', () => {
   ]);
 });
 
-function setupTest() {
-  const ownRepo = brandSchemas.repoName.parse('acme/widgets');
-  const managedRepo = brandSchemas.repoName.parse('acme/gadgets');
-  const unmanagedRepo = brandSchemas.repoName.parse('other/gizmos');
-
-  return {
-    ownRepo,
-    managedRepo,
-    unmanagedRepo,
-    settleOpenItem: (openItem: Record<string, unknown>) =>
-      build.settle({
-        repos: new Set([ownRepo, managedRepo]),
-        attempt: buildMockV1AttemptRow(),
-        item: buildMockV1ItemView({ repo: ownRepo }),
-        closeOut: {
-          result: { kind: 'blocked', reason: 'Waiting on a fix' },
-          criteria: [],
-          openItems: [openItem],
-          friction: [],
-          frictionDropped: 0,
-        },
-        now: brandSchemas.instant.parse(1000),
-      }).effects,
-  };
-}
-
 test('it files an open item that names a managed repo in that repo, untriaged', () => {
-  const ctx = setupTest();
-
-  const effects: unknown = ctx.settleOpenItem({
-    kind: 'core.issue',
-    title: 'Fix the parser',
-    body: 'It drops a field',
-    repo: ctx.managedRepo,
+  const settlement = build.settle({
+    repos: new Set([
+      brandSchemas.repoName.parse('acme/widgets'),
+      brandSchemas.repoName.parse('acme/gadgets'),
+    ]),
+    attempt: buildMockV1AttemptRow(),
+    item: buildMockV1ItemView({ repo: brandSchemas.repoName.parse('acme/widgets') }),
+    closeOut: {
+      result: { kind: 'blocked', reason: 'Waiting on a fix' },
+      criteria: [],
+      openItems: [
+        {
+          kind: 'core.issue',
+          title: 'Fix the parser',
+          body: 'It drops a field',
+          repo: brandSchemas.repoName.parse('acme/gadgets'),
+        },
+      ],
+      friction: [],
+      frictionDropped: 0,
+    },
+    now: brandSchemas.instant.parse(1000),
   });
 
-  expect(effects).toStrictEqual([
+  expect(settlement.effects).toStrictEqual([
     {
       kind: 'file-item',
       item: {
-        kind: 'core.idea',
+        kind: brandSchemas.itemKindName.parse('core.idea'),
         title: 'Fix the parser',
         body: 'It drops a field\n\nThe build that found this suggested the kind `core.issue`.',
-        repo: 'acme/gadgets',
+        repo: brandSchemas.repoName.parse('acme/gadgets'),
+      },
+    },
+  ]);
+});
+
+test('it files an open item under the managed name when it names that repo in another case', () => {
+  const settlement = build.settle({
+    repos: new Set([
+      brandSchemas.repoName.parse('acme/widgets'),
+      brandSchemas.repoName.parse('acme/gadgets'),
+    ]),
+    attempt: buildMockV1AttemptRow(),
+    item: buildMockV1ItemView({ repo: brandSchemas.repoName.parse('acme/widgets') }),
+    closeOut: {
+      result: { kind: 'blocked', reason: 'Waiting on a fix' },
+      criteria: [],
+      openItems: [
+        {
+          kind: 'core.issue',
+          title: 'Fix the parser',
+          body: 'It drops a field',
+          repo: brandSchemas.repoName.parse('Acme/Gadgets'),
+        },
+      ],
+      friction: [],
+      frictionDropped: 0,
+    },
+    now: brandSchemas.instant.parse(1000),
+  });
+
+  expect(settlement.effects).toStrictEqual([
+    {
+      kind: 'file-item',
+      item: {
+        kind: brandSchemas.itemKindName.parse('core.idea'),
+        title: 'Fix the parser',
+        body: 'It drops a field\n\nThe build that found this suggested the kind `core.issue`.',
+        repo: brandSchemas.repoName.parse('acme/gadgets'),
       },
     },
   ]);
 });
 
 test('it files an open item that names an unmanaged repo in the own repo, and names that repo in the body', () => {
-  const ctx = setupTest();
-
-  const effects: unknown = ctx.settleOpenItem({
-    kind: 'core.issue',
-    title: 'Fix the parser',
-    body: 'It drops a field',
-    repo: ctx.unmanagedRepo,
+  const settlement = build.settle({
+    repos: new Set([
+      brandSchemas.repoName.parse('acme/widgets'),
+      brandSchemas.repoName.parse('acme/gadgets'),
+    ]),
+    attempt: buildMockV1AttemptRow(),
+    item: buildMockV1ItemView({ repo: brandSchemas.repoName.parse('acme/widgets') }),
+    closeOut: {
+      result: { kind: 'blocked', reason: 'Waiting on a fix' },
+      criteria: [],
+      openItems: [
+        {
+          kind: 'core.issue',
+          title: 'Fix the parser',
+          body: 'It drops a field',
+          repo: brandSchemas.repoName.parse('other/gizmos'),
+        },
+      ],
+      friction: [],
+      frictionDropped: 0,
+    },
+    now: brandSchemas.instant.parse(1000),
   });
 
-  expect(effects).toStrictEqual([
+  expect(settlement.effects).toStrictEqual([
     {
       kind: 'file-item',
       item: {
-        kind: 'core.idea',
+        kind: brandSchemas.itemKindName.parse('core.idea'),
         title: 'Fix the parser',
         body: "It drops a field\n\nThe build that found this says the fix belongs in `other/gizmos`, which boxxy doesn't manage.\n\nThe build that found this suggested the kind `core.issue`.",
       },
@@ -1331,20 +1373,35 @@ test('it files an open item that names an unmanaged repo in the own repo, and na
 });
 
 test('it names the unmanaged repo when the open item is untriaged already, and its body is empty', () => {
-  const ctx = setupTest();
-
-  const effects: unknown = ctx.settleOpenItem({
-    kind: 'core.idea',
-    title: 'Fix the parser',
-    body: '',
-    repo: ctx.unmanagedRepo,
+  const settlement = build.settle({
+    repos: new Set([
+      brandSchemas.repoName.parse('acme/widgets'),
+      brandSchemas.repoName.parse('acme/gadgets'),
+    ]),
+    attempt: buildMockV1AttemptRow(),
+    item: buildMockV1ItemView({ repo: brandSchemas.repoName.parse('acme/widgets') }),
+    closeOut: {
+      result: { kind: 'blocked', reason: 'Waiting on a fix' },
+      criteria: [],
+      openItems: [
+        {
+          kind: 'core.idea',
+          title: 'Fix the parser',
+          body: '',
+          repo: brandSchemas.repoName.parse('other/gizmos'),
+        },
+      ],
+      friction: [],
+      frictionDropped: 0,
+    },
+    now: brandSchemas.instant.parse(1000),
   });
 
-  expect(effects).toStrictEqual([
+  expect(settlement.effects).toStrictEqual([
     {
       kind: 'file-item',
       item: {
-        kind: 'core.idea',
+        kind: brandSchemas.itemKindName.parse('core.idea'),
         title: 'Fix the parser',
         body: "The build that found this says the fix belongs in `other/gizmos`, which boxxy doesn't manage.",
       },
@@ -1353,20 +1410,35 @@ test('it names the unmanaged repo when the open item is untriaged already, and i
 });
 
 test('it files an open item that names the own repo as one that names none', () => {
-  const ctx = setupTest();
-
-  const effects: unknown = ctx.settleOpenItem({
-    kind: 'core.issue',
-    title: 'Fix the parser',
-    body: 'It drops a field',
-    repo: ctx.ownRepo,
+  const settlement = build.settle({
+    repos: new Set([
+      brandSchemas.repoName.parse('acme/widgets'),
+      brandSchemas.repoName.parse('acme/gadgets'),
+    ]),
+    attempt: buildMockV1AttemptRow(),
+    item: buildMockV1ItemView({ repo: brandSchemas.repoName.parse('acme/widgets') }),
+    closeOut: {
+      result: { kind: 'blocked', reason: 'Waiting on a fix' },
+      criteria: [],
+      openItems: [
+        {
+          kind: 'core.issue',
+          title: 'Fix the parser',
+          body: 'It drops a field',
+          repo: brandSchemas.repoName.parse('acme/widgets'),
+        },
+      ],
+      friction: [],
+      frictionDropped: 0,
+    },
+    now: brandSchemas.instant.parse(1000),
   });
 
-  expect(effects).toStrictEqual([
+  expect(settlement.effects).toStrictEqual([
     {
       kind: 'file-item',
       item: {
-        kind: 'core.idea',
+        kind: brandSchemas.itemKindName.parse('core.idea'),
         title: 'Fix the parser',
         body: 'It drops a field\n\nThe build that found this suggested the kind `core.issue`.',
       },
@@ -1374,15 +1446,51 @@ test('it files an open item that names the own repo as one that names none', () 
   ]);
 });
 
-test('it accepts a close-out whose open item names any repo', () => {
-  const ctx = setupTest();
-  const item = buildMockV1ItemView({ repo: ctx.ownRepo });
+test('it files an open item that names the own repo in another case as one that names none', () => {
+  const settlement = build.settle({
+    repos: new Set([
+      brandSchemas.repoName.parse('acme/widgets'),
+      brandSchemas.repoName.parse('acme/gadgets'),
+    ]),
+    attempt: buildMockV1AttemptRow(),
+    item: buildMockV1ItemView({ repo: brandSchemas.repoName.parse('acme/widgets') }),
+    closeOut: {
+      result: { kind: 'blocked', reason: 'Waiting on a fix' },
+      criteria: [],
+      openItems: [
+        {
+          kind: 'core.issue',
+          title: 'Fix the parser',
+          body: 'It drops a field',
+          repo: brandSchemas.repoName.parse('ACME/Widgets'),
+        },
+      ],
+      friction: [],
+      frictionDropped: 0,
+    },
+    now: brandSchemas.instant.parse(1000),
+  });
+
+  expect(settlement.effects).toStrictEqual([
+    {
+      kind: 'file-item',
+      item: {
+        kind: brandSchemas.itemKindName.parse('core.idea'),
+        title: 'Fix the parser',
+        body: 'It drops a field\n\nThe build that found this suggested the kind `core.issue`.',
+      },
+    },
+  ]);
+});
+
+test('it accepts a close-out whose open item names any repo, and keeps the repo', () => {
+  const item = buildMockV1ItemView({ repo: brandSchemas.repoName.parse('acme/widgets') });
   const row = buildMockEvidenceRow();
 
   const raw = {
     result: { kind: 'blocked', reason: 'Waiting on a fix' },
     criteria: [],
-    openItems: [{ kind: 'core.issue', title: 'Fix the parser', body: '', repo: ctx.unmanagedRepo }],
+    openItems: [{ kind: 'core.issue', title: 'Fix the parser', body: '', repo: 'other/gizmos' }],
     friction: [],
   };
 
@@ -1401,5 +1509,18 @@ test('it accepts a close-out whose open item names any repo', () => {
     input: null,
   });
 
-  expect(parsed).toMatchObject({ kind: 'valid' });
+  expect(parsed).toStrictEqual({
+    kind: 'valid',
+    closeOut: {
+      result: { kind: 'blocked', reason: 'Waiting on a fix' },
+      criteria: [],
+      openItems: [{ kind: 'core.issue', title: 'Fix the parser', body: '', repo: 'other/gizmos' }],
+      friction: [],
+      frictionDropped: 0,
+    },
+  });
+});
+
+test('it advertises repo on an open item in its JSON schema', () => {
+  expect(JSON.stringify(build.closeOut.jsonSchema)).toContain('"repo":');
 });

@@ -757,3 +757,7 @@ test('it refuses a split whose part names a repo', () => {
     problems: [{ kind: 'open-item-repo', title: 'Export as CSV', repo: 'acme/exporter' }],
   });
 });
+
+test('it leaves repo out of the JSON schema of an open item', () => {
+  expect(JSON.stringify(triage.closeOut.jsonSchema)).not.toContain('"repo":');
+});
