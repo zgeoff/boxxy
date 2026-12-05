@@ -11,8 +11,8 @@
   </p>
 </div>
 
-**dispatch** hands the next item to a free seat, starts or resumes its session or job, and settles
-each attempt.
+**dispatch** claims the next item for a free seat, starts or resumes its session when a session
+worker runs it, and settles each attempt.
 
 boxxy calls a task an item. The package claims the next item for a free seat, binds the agent's
 session to its attempt, and settles the attempt when the agent closes it out. It also sends the
