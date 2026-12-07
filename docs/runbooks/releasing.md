@@ -11,10 +11,11 @@ CI releases every `@boxxy/*` package to npm at one shared version, as
    The release job in `.github/workflows/main.yml` runs release-please, which opens one release pull
    request. That pull request sets every package to the same new version, and adds a changelog entry
    for each package.
-2. The release job merges the release pull request once its checks pass. When a check fails, the
-   checks run past 15 minutes, or GitHub can't merge the pull request, the job leaves it open, and
-   the next push to `main` tries again. To merge it yourself, follow
-   [Merge a release pull request](#merge-a-release-pull-request).
+2. The release job merges the release pull request once its checks pass. When a check fails or
+   GitHub can't merge the pull request, the job leaves it open, and the next push to `main` tries
+   again. When the checks run past 15 minutes, the job turns on GitHub's auto-merge if the `main`
+   ruleset requires every check still running, and leaves the pull request open if not. To merge it
+   yourself, follow [Merge a release pull request](#merge-a-release-pull-request).
 3. The merge starts a run of the `Main` workflow, `main.yml`, which creates a tag for each released
    package, `@boxxy/<folder>@<version>`. Every tag of one release sits on the same merge commit. The
    run then starts a second `Main` run at one of those tags.
