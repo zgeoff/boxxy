@@ -131,12 +131,10 @@ command runs on the registry's first target.
 
 <!-- repo: targets -->
 
-| Target  | Start with                                                 | Access     | Notes                                                                                             |
-| ------- | ---------------------------------------------------------- | ---------- | ------------------------------------------------------------------------------------------------- |
-| `local` | `bun verify use --target local`, then `bun verify up`      | read-write | Starts boxxy offline on an empty store, with fakes for the clock, the worker, GitHub and notices. |
-| `prod`  | the steps in [Check the deployed door](references/prod.md) | read-only  | The deployed public door. Only the `mcp` and `http` commands reach it.                            |
-
-Check a change on `local`. `bun verify up --restart` starts it again on an empty store.
+| Target  | Start with                                                 | Access     | Notes                                                                           |
+| ------- | ---------------------------------------------------------- | ---------- | ------------------------------------------------------------------------------- |
+| `local` | `bun verify use --target local`, then `bun verify up`      | read-write | Starts boxxy on an empty store, with a fake clock, worker, GitHub and notifier. |
+| `prod`  | the steps in [Check the deployed door](references/prod.md) | read-only  | The deployed public door. Only the `mcp` and `http` commands reach it.          |
 
 <!-- /repo -->
 
@@ -153,21 +151,19 @@ with `bun verify <group> --help`. A read-only target refuses each `[write]` comm
 
 <!-- repo: commands -->
 
-- Run each step of the owner or a session with `bun verify boxxy run <words>`, which runs the real
-  `boxxy` CLI: `bun verify boxxy run item show @current`. `@current` stands for the current item.
-  When a word starts with `-`, put `--` before the words, and each `bun verify` flag before the
-  `--`: `bun verify boxxy run --get items -- item list --held`. `--stdin '<text>'` feeds a command
-  that reads stdin. `bun verify boxxy run -- --help` lists the CLI's commands.
-- Move time yourself: `bun verify action tick` runs one tick, and `--minutes` moves the clock first.
-- File the item you drive with `bun verify action file-item`, which makes it current and closes the
-  item before it. An item filed with `boxxy run -- item file` stays open, and a later tick can claim
-  it: file it with `--held`, or close it.
-- Run a whole attempt with `bun verify action run-session`. To act as the session yourself, run
+- `bun verify boxxy run <words>` runs the real `boxxy` CLI, as the owner or a session:
+  `bun verify boxxy run item show @current`. `@current` stands for the current item. Put `--` before
+  words that start with `-`, and each `bun verify` flag before the `--`:
+  `bun verify boxxy run --get items -- item list --held`. `--stdin '<text>'` feeds stdin.
+- `bun verify action tick` runs one tick. `--minutes` moves the clock first.
+- `bun verify action file-item` files the item you drive, makes it current, and closes the item
+  before it. An item filed through `boxxy run` stays open, and a tick can claim it: file it
+  `--held`, or close it.
+- `bun verify action run-session` runs a whole attempt. To act as the session, run
   `bun verify action start-session`, then `attempt` and `hook` commands through `boxxy run`, then
   `bun verify action end-session --attempt <attempt>`.
-- An `action` and a `boxxy` command reach `local` only.
-- At step 10 of [Check a change](#check-a-change), publish as
-  [Publish the report](references/publish.md) says: it reads the upload token.
+- `action` and `boxxy` commands reach `local` only.
+- Publish as [Publish the report](references/publish.md) says: it reads the upload token.
 
 <!-- /repo -->
 
