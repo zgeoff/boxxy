@@ -24,8 +24,9 @@ flowchart LR
 
 1. A releasable commit lands on `main`, and the release job of `main.yml` calls zgeoff/tools'
    release-please workflow, which opens or updates one release pull request with the version bumps
-   and changelogs. The job then merges that pull request once its checks pass. When a check fails or
-   GitHub can't merge it, the job leaves it open, and a maintainer
+   and changelogs. The job then merges that pull request once its checks pass. When a check fails,
+   the checks outlast the job's wait, or GitHub can't merge it, the job leaves it open. The next
+   push to `main` tries again, or a maintainer
    [merges it](../../runbooks/releasing.md#merge-a-release-pull-request).
 2. The `main.yml` run of that merge's push tags every package as `@boxxy/<package>@<version>` on the
    merge commit, and release-please creates a GitHub release for each tag.

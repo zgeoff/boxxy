@@ -11,9 +11,9 @@ CI releases every `@boxxy/*` package to npm at one shared version, as
    The release job in `.github/workflows/main.yml` runs release-please, which opens one release pull
    request. That pull request sets every package to the same new version, and adds a changelog entry
    for each package.
-2. The release job merges the release pull request once its checks pass. When a check fails or
-   GitHub can't merge the pull request, the job leaves it open, and the next push to `main` tries
-   again. To merge it yourself, follow
+2. The release job merges the release pull request once its checks pass. When a check fails, the
+   checks run past 15 minutes, or GitHub can't merge the pull request, the job leaves it open, and
+   the next push to `main` tries again. To merge it yourself, follow
    [Merge a release pull request](#merge-a-release-pull-request).
 3. The merge starts a run of the `Main` workflow, `main.yml`, which creates a tag for each released
    package, `@boxxy/<folder>@<version>`. Every tag of one release sits on the same merge commit. The
@@ -29,7 +29,7 @@ repo root, such as `libs/model`.
 npm sets up trusted publishing only for a package that exists on the registry. So publish each
 package by hand first, then turn CI releases on.
 
-**CAUTION:** Finish step 6 within 2 days of adding the first trusted publisher in step 5. npm
+**CAUTION:** Finish steps 5 and 6 within 2 days of adding the first trusted publisher in step 4. npm
 expires a trusted publisher that no publish uses in its first 2 days.
 
 1. Do steps 1 to 4 of [Publish a new package](#publish-a-new-package) for every package. Expect
@@ -41,7 +41,9 @@ expires a trusted publisher that no publish uses in its first 2 days.
    `gh variable list --repo zgeoff/boxxy` to list `RELEASE_APP_ID`.
 3. In the repo's Settings, open Actions, then General, and check "Allow GitHub Actions to create and
    approve pull requests". Expect the box to stay checked after you save.
-4. Turn the release job on:
+4. Do step 5 of [Publish a new package](#publish-a-new-package) for every package. Expect each
+   package's npm access page to list a trusted publisher.
+5. Turn the release job on:
 
    ```bash
    gh variable set RELEASE_ENABLED --repo zgeoff/boxxy --body true
@@ -49,8 +51,6 @@ expires a trusted publisher that no publish uses in its first 2 days.
 
    Expect `gh variable list --repo zgeoff/boxxy` to show `RELEASE_ENABLED` with the value `true`.
 
-5. Do step 5 of [Publish a new package](#publish-a-new-package) for every package. Expect each
-   package's npm access page to list a trusted publisher.
 6. Merge a `feat` or `fix` commit to `main`. Expect the release job to open a release pull request
    that sets every package to one version, `<version>`, and to merge it once its checks pass. Expect
    `npm view @boxxy/<folder>@<version> version` to print `<version>` for each package, which CI
