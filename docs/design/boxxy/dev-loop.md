@@ -30,8 +30,8 @@ codes.
 
 | Command                     | Runs      | Does                                                                   |
 | --------------------------- | --------- | ---------------------------------------------------------------------- |
-| `boxxy build`               | locally   | builds and checks the working tree, and prints the version hash        |
-| `boxxy check`               | locally   | the same build, returning every fault `checkDeployment` finds          |
+| `boxxy build`               | locally   | builds the working tree, and prints the version hash                   |
+| `boxxy check`               | locally   | the same build, then every fault `checkDeployment` finds               |
 | `boxxy history pull <item>` | on server | writes an item's history as a fixture file                             |
 | `boxxy plan`                | on server | returns what the working tree's flows would change for existing items  |
 | `boxxy draft put`           | on server | sends the working tree's files, which the server builds into a draft   |
