@@ -18,6 +18,9 @@ phase. The local rules run triage, design, build and review, in that order.
 - pull request: a build links the pull request that `gh pr create` printed, through the
   post-tool-use hook, and `item show` lists it under `pullRequests`. After a passed review the item
   shows `waiting` with the reason `pull request open`.
+- wake: boxxy keeps the stopped session of a build on the item, so a rework build wakes it in place
+  of a new spawn. `boxxy item wake <item>` asks boxxy to wake that session now, and answers
+  `not-sleeping` when the item has none.
 
 ## How a user reaches it
 
@@ -53,5 +56,7 @@ bun verify boxxy run status
   another open item took the claim, the runner is paused, or the item is held or done.
 - A preset for the wrong phase fails at the close-out, and the attempt stays live. Run
   `bun verify up --restart` to start clean.
+- `item wake` answers `not-sleeping` on `local`, because the fake worker keeps no session to wake.
+  Say so in `--not-reached` when your change touches the wake.
 - The close-out presets are fixed bodies. `needs-owner` and `blocked` hold the item, as
   [hold-recovery](feature-hold-recovery.md) says.

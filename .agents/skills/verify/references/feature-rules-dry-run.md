@@ -29,7 +29,9 @@ bun verify boxxy run status
 ```
 
 - The first dry run loads the example rules, which the local server already runs, so the item shows
-  `moved: false`. The second gives a file that is no rules file, and shows the rejections.
+  `moved: false`. The second gives a file that is no rules file. The CLI exits 1, so `boxxy run`
+  fails with `check-failed`, and its message holds the rejections, each with its file, path and
+  reason.
 - To see an item move, dry-run a copy of the example rules with a phase removed from the pipeline
   the item stands in.
 
