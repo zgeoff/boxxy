@@ -7,7 +7,7 @@
   </p>
 
   <p>
-    <a href="../../docs/architecture/overview.md">Documentation</a>
+    <a href="../../docs/design/boxxy/README.md">Documentation</a>
   </p>
 </div>
 
@@ -52,8 +52,3 @@ const worker = createAtcWorker({
 - `./test-utils/create-fake-atc`, an atc daemon in memory, and
   `./test-utils/create-fake-atc-server`, the gateway's `/mcp` endpoint in process in front of it,
   for tests.
-
-## Documentation
-
-For the atc call behind each port method, and the port outcome for each atc answer, read
-[The atc worker](../../docs/architecture/work/sessions.md#the-atc-worker) in the attempt lifecycle.

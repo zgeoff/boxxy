@@ -7,8 +7,8 @@ them. Before you add a dependency or change the repo's tooling, read the reason 
 below and what each repo setup file is for.
 
 The choices and the alternatives they beat are in [Decision 0015](../../decisions/0015-stack.md).
-The import pins that keep each library in one package are in [Layout](./layout.md), publishing is in
-[How boxxy ships](./release.md), and the shared terms are in the [overview](../overview.md#terms).
+The import pins that keep each library in one package are in [Layout](./layout.md), and publishing
+is in [How boxxy ships](./release.md).
 
 ## Main choices
 
@@ -17,10 +17,10 @@ The import pins that keep each library in one package are in [Layout](./layout.m
   ([package manifests](#typescript-and-package-manifests)).
 - **The store is one SQLite file** that only the server opens, through Kysely on `bun:sqlite`. A
   claim needs a write transaction that checks and takes its seats in one step, and `bun:sqlite`
-  gives it ([the data](../overview.md#the-data)).
+  gives it.
 - **One oRPC v2 contract serves both the RPC API and the MCP tools,** because only oRPC v2 has the
-  MCP integration ([the listeners](../interfaces/api-and-auth.md#the-listeners)). It runs on Elysia
-  2, the HTTP server, as pepys does, and the catalog pins the exact version of each.
+  MCP integration. It runs on Elysia 2, the HTTP server, as pepys does, and the catalog pins the
+  exact version of each.
 - **[zgeoff/tools](https://github.com/zgeoff/tools) holds the files every zgeoff repo shares,** such
   as CI workflows, git hooks and check scripts, and its repo-sync workflow copies them in
   ([what repo-sync delivers](#what-repo-sync-delivers)).
@@ -33,35 +33,34 @@ The root `workspaces.catalog` is the one list of external versions, each pinned 
 package's `package.json`, write `"catalog:"` for an external dependency and `"workspace:*"` for
 another `@boxxy/*` package.
 
-| Area                  | Packages                                                                          | Why                                                                                                                                 |
-| --------------------- | --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| Runtime               | Bun, at the `.bun-version`; `engines.node >=24`                                   | Bun runs the source with no build step; Node 24's npm does the publish                                                              |
-| Compiler              | `tsrs`                                                                            | a Rust port of the TypeScript 7 compiler; it typechecks and emits declarations                                                      |
-| TypeScript            | `typescript` 7                                                                    | the optional peer that Elysia and msw resolve                                                                                       |
-| Strict config         | `@tsconfig/strictest`                                                             | the strictest shared base                                                                                                           |
-| Lint                  | `oxlint`, `@zgeoff/oxlint-config`, `tsrs`                                         | the shared rules, the import pins among them; `tsrs-lint`, which `tsrs` ships, runs the type-aware rules in fast mode               |
-| Format                | `oxfmt`, `@zgeoff/oxfmt-config`, `@zgeoff/format-codemod`                         | the shared format; the codemod sets the blank lines between statements                                                              |
-| Package boundaries    | `turbo`                                                                           | `turbo boundaries` fails a dependency between the wrong package kinds                                                               |
-| Typed API             | `@orpc/*`, `@modelcontextprotocol/server`                                         | one contract serves the API and the MCP tools, and types the CLI's calls                                                            |
-| atc client            | `@modelcontextprotocol/client`, at the server package's version                   | the [atc gateway](../work/sessions.md#the-atc-worker) serves its tools as MCP                                                       |
-| HTTP server           | `elysia`, with its peers `typebox`, `exact-mirror` and `openapi-types`            | the peers are pinned in the catalog                                                                                                 |
-| Database              | `kysely` on `bun:sqlite` through `@zgeoff/kysely-bun-sqlite`, Kysely's `Migrator` | one local file, the write transaction a claim needs, and migrations shipped in the package                                          |
-| Validation            | `zod` 4                                                                           | every schema at a boundary                                                                                                          |
-| Rules file            | `yaml`                                                                            | the owner writes the rules file in YAML                                                                                             |
-| Launch prompts        | `liquidjs`, in the prompt-template lib only                                       | a recipe's [prompt](../work/pipeline.md#the-launch-prompt) is a Liquid template, and one lib sets the strict modes and allowed tags |
-| CLI                   | `node:util` `parseArgs`                                                           | a table of commands needs only flags and positional arguments                                                                       |
-| Control flow          | `ts-pattern`, `tiny-invariant`                                                    | exhaustive branches on unions, and guards for states only a bug reaches                                                             |
-| State machines        | `xstate` 6, for the attempt machine only                                          | the attempt state table as data                                                                                                     |
-| Tests                 | `bun test` through `@zgeoff/rig`, `@zgeoff/bun-test-extended`, `@faker-js/faker`  | rig runs each kind of test in its own lane with its own limits; the shared matchers                                                 |
-| GitHub                | `@octokit/auth-app`, `@octokit/request`; `msw` and `@msw/data` in tests           | sign the App's JWT and mint its token; fake the REST API in the adapter's tests                                                     |
-| Git hooks and commits | `lefthook`, gitleaks, `@commitlint/cli`, `@zgeoff/commitlint-config`              | fix staged files, scan for secrets, and enforce Conventional Commits, which release-please reads                                    |
-| Repo checks           | `@zgeoff/chex`, `@zgeoff/diet`, `knip`, `@zgeoff/agent-hooks`                     | the test layout and docs checks; dead code; the skills an agent loads before an edit                                                |
+| Area                  | Packages                                                                          | Why                                                                                                                   |
+| --------------------- | --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Runtime               | Bun, at the `.bun-version`; `engines.node >=24`                                   | Bun runs the source with no build step; Node 24's npm does the publish                                                |
+| Compiler              | `tsrs`                                                                            | a Rust port of the TypeScript 7 compiler; it typechecks and emits declarations                                        |
+| TypeScript            | `typescript` 7                                                                    | the optional peer that Elysia and msw resolve                                                                         |
+| Strict config         | `@tsconfig/strictest`                                                             | the strictest shared base                                                                                             |
+| Lint                  | `oxlint`, `@zgeoff/oxlint-config`, `tsrs`                                         | the shared rules, the import pins among them; `tsrs-lint`, which `tsrs` ships, runs the type-aware rules in fast mode |
+| Format                | `oxfmt`, `@zgeoff/oxfmt-config`, `@zgeoff/format-codemod`                         | the shared format; the codemod sets the blank lines between statements                                                |
+| Package boundaries    | `turbo`                                                                           | `turbo boundaries` fails a dependency between the wrong package kinds                                                 |
+| Typed API             | `@orpc/*`, `@modelcontextprotocol/server`                                         | one contract serves the API and the MCP tools, and types the CLI's calls                                              |
+| atc client            | `@modelcontextprotocol/client`, at the server package's version                   | the atc gateway serves its tools as MCP                                                                               |
+| HTTP server           | `elysia`, with its peers `typebox`, `exact-mirror` and `openapi-types`            | the peers are pinned in the catalog                                                                                   |
+| Database              | `kysely` on `bun:sqlite` through `@zgeoff/kysely-bun-sqlite`, Kysely's `Migrator` | one local file, the write transaction a claim needs, and migrations shipped in the package                            |
+| Validation            | `zod` 4                                                                           | every schema at a boundary                                                                                            |
+| Rules file            | `yaml`                                                                            | the owner writes the rules file in YAML                                                                               |
+| Launch prompts        | `liquidjs`, in the prompt-template lib only                                       | a recipe's prompt is a Liquid template, and one lib sets the strict modes and allowed tags                            |
+| CLI                   | `node:util` `parseArgs`                                                           | a table of commands needs only flags and positional arguments                                                         |
+| Control flow          | `ts-pattern`, `tiny-invariant`                                                    | exhaustive branches on unions, and guards for states only a bug reaches                                               |
+| State machines        | `xstate` 6, for the attempt machine only                                          | the attempt state table as data                                                                                       |
+| Tests                 | `bun test` through `@zgeoff/rig`, `@zgeoff/bun-test-extended`, `@faker-js/faker`  | rig runs each kind of test in its own lane with its own limits; the shared matchers                                   |
+| GitHub                | `@octokit/auth-app`, `@octokit/request`; `msw` and `@msw/data` in tests           | sign the App's JWT and mint its token; fake the REST API in the adapter's tests                                       |
+| Git hooks and commits | `lefthook`, gitleaks, `@commitlint/cli`, `@zgeoff/commitlint-config`              | fix staged files, scan for secrets, and enforce Conventional Commits, which release-please reads                      |
+| Repo checks           | `@zgeoff/chex`, `@zgeoff/diet`, `knip`, `@zgeoff/agent-hooks`                     | the test layout and docs checks; dead code; the skills an agent loads before an edit                                  |
 
 Return an expected failure as one variant of a union type, so boxxy needs no result library. The
 server writes its logs as JSON lines to stderr, with no log library. boxxy has no OpenTelemetry SDK
 either: each agent exports its own telemetry, atc stamps every agent it starts with its session ID,
-and pepys joins that telemetry to attempts by the session ID
-([the join keys](../interfaces/facts-and-pepys.md#the-join-keys)).
+and pepys joins that telemetry to attempts by the session ID.
 
 ## Repo setup files
 

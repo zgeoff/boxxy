@@ -1,9 +1,10 @@
 # Working in boxxy
 
 boxxy decides which task a fleet of coding agents works on next, and measures what each task costs.
-Make one change, from one task. Build what the task and its design doc specify, and keep the
-docs true: describe what you built in the architecture docs, and rewrite each sentence that
-your change makes false. Hand back an open pull request with green CI: watch its checks after each
+The repo is being rebuilt to the [design](docs/design/boxxy/README.md): the code on `main` is the
+system that design replaces. Make one change, from one task. Build what the task and its design doc
+specify, and keep the docs true: describe what you built in the architecture docs, and rewrite each
+sentence that your change makes false. Hand back an open pull request with green CI: watch its checks after each
 push, and fix each failure. Don't merge it: the repo owner merges every pull request.
 
 These mistakes cost the most here:
@@ -14,8 +15,8 @@ These mistakes cost the most here:
 
 ## Key rules
 
-- [Before you start](#before-you-start): read the architecture docs your change touches and the
-  design doc for your task, and load the skills your work needs.
+- [Before you start](#before-you-start): read the design index and the design doc for the part your
+  task builds, and load the skills your work needs.
 - [Layout](#layout): follow the layout doc. Code under `modules/` and `libs/` does no I/O.
 - [Docs and decisions](#docs-and-decisions): change a doc in the same PR as the code.
 - [Verify before you hand off](#verify-before-you-hand-off): check each feature your change touches
@@ -28,13 +29,13 @@ These mistakes cost the most here:
 
 ## Before you start
 
-- Read the [architecture overview](docs/architecture/overview.md), then the architecture doc of
-  each part your change touches. They describe the system as it is built.
-- When your task builds a design, read the design doc it names, and each doc that doc links. When
-  the task names none, find the doc by its subject in the
-  [design index](docs/design/boxxy/README.md). When the index has none, build from the task alone,
-  and say so in the PR description. The [core model](docs/design/boxxy/core-model.md) defines the
-  terms of the designs.
+- Read the [design index](docs/design/boxxy/README.md). It defines the terms of the design, and
+  lists the design doc for each part.
+- Read the design doc for the part your task builds, and each doc that doc links. When the task
+  names none, find the doc by its subject in the design index. When the index has none, build from
+  the task alone, and say so in the PR description.
+- When your change touches a part that is already built to the design, read its architecture doc
+  under `docs/architecture/`. For a part with no architecture doc, read its code.
 - When the task names a pull request or an issue it depends on, check with `gh` that the pull
   request has merged, or that the issue is closed as completed. When it isn't, stop: open no pull
   request, and name that work in your reply.
@@ -90,23 +91,26 @@ the checks keep the domain logic free of I/O, and
 
 - **Change a doc in the same PR as the code that changes what it says.** When your change makes a
   sentence in an architecture doc or a design doc false, rewrite that sentence in that PR.
-- `docs/architecture/` describes the built system, in the present tense. When you build part of a
-  design, describe what you built in the architecture doc that owns that part of the system. Find
-  that doc through the [overview](docs/architecture/overview.md). Replace the built section of the
-  design doc with a link to that architecture doc, so each fact keeps one owner.
+- `docs/architecture/` describes the built system, in the present tense. It holds only the repo
+  docs, in `docs/architecture/repo/`, until a part of the design is built. When you build part of a
+  design, describe what you built in the architecture doc that owns that part of the system. When
+  the part has no architecture doc, add one by the `docs-writing` skill's architecture docs
+  reference. Replace the built section of the design doc with a link to that architecture doc, so
+  each fact keeps one owner.
 - `docs/design/` holds a design until its work is built. A design is built when no section of it
   describes code that the repo lacks. In the PR that builds its last unbuilt part:
   1. Move each fact that still holds into the architecture doc that owns the fact's part of the
-     system. When no architecture doc covers that part, add one by the `docs-writing` skill's
-     architecture docs reference.
+     system.
   2. Delete the design doc, and its line in the [design index](docs/design/boxxy/README.md).
 - Each fact has one doc that owns it. Link to that doc. Never copy the fact.
-- `docs/decisions/` holds the decision records. Each one records a choice the owner made, so add or
-  change one only when your task asks for it. Never delete one.
+- `docs/decisions/` holds the decision records. Each one records a choice the owner made, so add,
+  change or remove one only when your task asks for it.
   - Copy the shape of the newest record. Give it the next free four-digit number. Date it with the
     day the owner made the choice, in `YYYY-MM-DD` form: the date the task gives, or today when it
     gives none.
-  - To change a decision, edit its record, and add an `Updated: YYYY-MM-DD` line under its date.
+  - To change a decision, edit its record in place, and add an `Updated: YYYY-MM-DD` line under its
+    date.
+  - Remove a record when the thing it decides about no longer exists.
 
 ## Verify before you hand off
 

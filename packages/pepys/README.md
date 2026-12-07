@@ -7,7 +7,7 @@
   </p>
 
   <p>
-    <a href="../../docs/architecture/interfaces/facts-and-pepys.md">Documentation</a>
+    <a href="../../docs/design/boxxy/README.md">Documentation</a>
   </p>
 </div>
 
@@ -47,8 +47,3 @@ const reader = createPepysReader({ client, environment, timeoutMs: 10_000 });
 - `@boxxy/pepys/sink`: `createPepysFactSink`, the `FactSink` that sends a batch of facts to pepys
   ingest.
 - `@boxxy/pepys/reader`: `createPepysReader`, the `PepysReader` that runs the two queries.
-
-## Documentation
-
-For the outbox, the fact catalog, the `boxxy_work` package and the two queries, read
-[Facts and pepys in v1](../../docs/architecture/interfaces/facts-and-pepys.md).

@@ -7,7 +7,7 @@
   </p>
 
   <p>
-    <a href="../../docs/architecture/overview.md">Documentation</a>
+    <a href="../../docs/design/boxxy/README.md">Documentation</a>
   </p>
 </div>
 
@@ -50,12 +50,10 @@ Point the server at the atc gateway in the `atc` section of the configuration:
 
 When `rules.folder` is a git checkout, the server loads only a commit that `rules.ref` holds,
 `origin/main` by default. A plain folder loads with no check, so build it only from the reviewed
-rules branch ([rules](../../docs/design/boxxy/rules.md#policy-in-git)). In `spawn.repos`, give each
-repo a folder on the target, or a git source `{ url, ref, credentialRef? }` that atc clones
-([the atc worker](../../docs/architecture/work/sessions.md#the-atc-worker)). With a `pepys` section,
-also set `BOXXY_PEPYS_SIGNING_SECRET`. With a `github` section, set the `BOXXY_GITHUB_APP_*` keys
-unless a broker adds the credential. [Hold notices](../../docs/architecture/work/notices.md) and
-[reviews](../../docs/design/boxxy/review-and-merge.md#the-review-gate) need their own settings.
+rules branch. In `spawn.repos`, give each repo a folder on the target, or a git source
+`{ url, ref, credentialRef? }` that atc clones. With a `pepys` section, also set
+`BOXXY_PEPYS_SIGNING_SECRET`. With a `github` section, set the `BOXXY_GITHUB_APP_*` keys unless a
+broker adds the credential. Hold notices and reviews need their own settings.
 
 ## Features
 
@@ -63,8 +61,3 @@ unless a broker adds the credential. [Hold notices](../../docs/architecture/work
 - `serveApi`, the owner and worker listeners as Elysia apps, for a caller with its own deps.
 - `serverConfigSchema`, the configuration file's schema.
 - `./test-utils/create-test-server`, the API on in-memory fakes, for tests.
-
-## Documentation
-
-For the listeners, the public door and its `publicDoor` config, the tokens and who may call each
-procedure, read [The API and its auth](../../docs/architecture/interfaces/api-and-auth.md).

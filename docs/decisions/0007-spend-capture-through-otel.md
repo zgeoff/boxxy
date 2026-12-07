@@ -1,38 +1,41 @@
-# 0007: Spend capture goes through OpenTelemetry
+# 0007: The worker reports spend, under OpenTelemetry's token names
 
 Date: 2026-11-04
-Updated: 2026-11-05
+Updated: 2026-12-08
 
 ## Decision
 
-boxxy captures token spend from the agents' OpenTelemetry (OTel) output, going forward. A one-off,
-usage-fields-only read of past session logs gave a baseline before boxxy existed. The
-[measurement design](../design/boxxy/measurement.md) lists each capture source.
+boxxy takes each attempt's token spend from the worker that runs it, and emits it in the record.
+The [dispatch design](../design/boxxy/dispatch.md) defines a worker's reading, and the
+[record design](../design/boxxy/record.md) defines the usage a fact carries.
 
-- Claude Code and Codex send OTel logs to a local OTLP receiver. Claude Code's `api_request` event
-  carries per-request tokens and cost. Prompt and response text stay redacted.
-- atc's own agent config switches telemetry on per agent. boxxy adds nothing to the spawn request.
-- boxxy joins each request record to its attempt by the agent session id (proposed). Claude Code
-  puts `session.id` on each record, atc records it as `agentSessionID`, and boxxy stores it on the
-  attempt. The attempt row gives the item, phase, recipe and capacity source. Whether Codex
-  telemetry carries a session id that boxxy can join on is open.
-- Hooks or a mod carry work events, such as tool use, subagents and compaction, joined to OTel on
-  `session_id`.
-- A spend query counts total input as `input_tokens` plus cache read and cache creation tokens.
+- A worker's reading carries the attempt's token totals by model: input, output, cache read and
+  cache write.
+- The record names the totals with OpenTelemetry's model usage names, such as
+  `gen_ai.usage.input_tokens`. boxxy takes the names from that standard and nothing else.
+- Input tokens include cached tokens, as the standard counts them. A worker whose host reports
+  input without the cache adds the two cache counts.
+- boxxy stores no telemetry. A consumer of the record stores spend and answers each cost query.
+- Prompt and response text stay out of the record.
 
 ## Rejected alternatives
 
-| Option                         | Why not                                                              |
-| ------------------------------ | -------------------------------------------------------------------- |
-| OTel only                      | it answers nothing about the weeks before capture started            |
-| the past-log read only         | it answers nothing going forward, and it is not boxxy's capture path |
-| token usage from hooks         | no hook payload carries token usage                                  |
-| transcripts as the main source | boxxy captures structured data first; transcripts are a fallback     |
-| attempt attributes set on each spawn | atc's `session.spawn` would need a telemetry field, and the session id joins each record with none |
+| Option                                                               | Why not                                                                                                              |
+| -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| the agents' OTel logs, joined to an attempt by the agent session id | the earlier decision: the record of an attempt had no cost until a consumer joined a second stream to it             |
+| the past-log read only                                               | it answers nothing going forward, and it is not boxxy's capture path                                                 |
+| token usage from hooks                                               | no hook payload carries token usage                                                                                  |
+| transcripts as the main source                                       | boxxy captures structured data first; transcripts are a fallback                                                     |
+| token names of boxxy's own                                           | OpenTelemetry's names are the ones a consumer most likely already knows                                              |
 
 ## Why
 
-Where token spend goes is the first question boxxy must answer. Doing both gave an answer for the
-past weeks at once and started the real capture path before any boxxy code existed. The local
-receiver has run since 2026-11-04, and a test run showed per-request token counts from both agents
-(measured). `input_tokens` excludes the cache, so a query that sums it alone undercounts input.
+Where token spend goes is the first question boxxy must answer, and the record of an attempt must
+answer it alone: what ran, with what versions, at what token cost. The worker already reads its
+session's state from the host, so the totals arrive with each reading. A one-off read of past
+session logs gave a baseline for the weeks before boxxy existed (measured).
+
+## Changes
+
+- 2026-12-08: spend comes from the worker's readings and goes out in the record. boxxy joined the
+  agents' OTel logs to attempts by session id before, and counted input tokens without the cache.

@@ -7,7 +7,7 @@
   </p>
 
   <p>
-    <a href="../../docs/architecture/overview.md">Documentation</a>
+    <a href="../../docs/design/boxxy/README.md">Documentation</a>
   </p>
 </div>
 
@@ -26,8 +26,8 @@ that head commit. The package does no I/O. The server passes in what it read, th
 time, and the last merge it asked for, and `decideMerge` uses that last merge to avoid asking again
 too soon.
 
-The package is named for the merge train, a later rule that would merge several pull requests at
-once. The merge train's [design](../../docs/design/boxxy/merge-train.md) is not built.
+The package is named for the merge train, a rule that would merge several pull requests at once. The
+merge train is not built.
 
 ## Install
 
@@ -46,8 +46,3 @@ import { decideMerge } from '@boxxy/train';
 
 const answer = decideMerge({ observed, rules, deadlinePassed, acted, now, actRetryMinutes });
 ```
-
-## Documentation
-
-For the table of cases that `decideMerge` checks in order, each outcome, and what the server reads
-and how often, see [The merge step](../../docs/design/boxxy/review-and-merge.md#the-merge-step).

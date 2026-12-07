@@ -7,7 +7,7 @@
   </p>
 
   <p>
-    <a href="../../docs/architecture/overview.md">Documentation</a>
+    <a href="../../docs/design/boxxy/README.md">Documentation</a>
   </p>
 </div>
 
@@ -42,8 +42,3 @@ const caller = await proof.prove(request); // { issuer: 'host-a.example.test', s
 - The proof proves no caller when the token is missing, expired or forged, signed for another
   audience, or from an unknown issuer. With no trust document, it proves no request.
 - `impIdentityCallerProof` throws on a bad trust document, so the server does not start.
-
-## Documentation
-
-Read [The proven caller](../../docs/architecture/interfaces/api-and-auth.md#the-proven-caller) for
-how the server uses the proof, and why the adapter makes no session check of its own.

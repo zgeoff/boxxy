@@ -7,7 +7,7 @@
   </p>
 
   <p>
-    <a href="../../docs/architecture/overview.md">Documentation</a>
+    <a href="../../docs/design/boxxy/README.md">Documentation</a>
   </p>
 </div>
 
@@ -40,8 +40,3 @@ renderPromptTemplate('{{title}}: {{ outcome }}', values); // 'Add a retry: Uploa
 - `promptPlaceholders`, the names a template may use.
 - `findPromptTemplateFault`, which returns why a template cannot render, or `null` when it can.
 - `renderPromptTemplate`, which renders a template with a value for each placeholder.
-
-## Documentation
-
-For each placeholder and its value, see
-[The launch prompt](../../docs/architecture/work/pipeline.md#the-launch-prompt).

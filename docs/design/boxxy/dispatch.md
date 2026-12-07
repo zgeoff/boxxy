@@ -1,165 +1,298 @@
 # Dispatch
 
-A runner gets work by calling `claimNext`. The boxxy store runs the whole decision inside one
-`BEGIN IMMEDIATE` transaction: it reads its own observation boundary, builds the frame, runs
-`decide()`, and takes the item-phase lease and a seat in each limit that counts the attempt together. A pull that lands between
-deciding and claiming can't be missed, and two runners can never take the same item phase or a
-limit's last seat. The built claim holds the lock for 418 ms at p50 with 20,000 open items
-([the built claim](#the-built-claim-measured)). At the measured claim rate that is about 1.4% of
-each minute.
+- **Decision records:** [0001](../../decisions/0001-claims-live-in-the-boxxy-store.md),
+  [0005](../../decisions/0005-the-core-stays-generic.md)
 
-## claimNext
+Dispatch gives each wanted run a seat and a worker, follows the attempt until it settles, and
+writes the result into the item's history. It knows a run by its step name, its recipe and a bag of
+text fields. It knows nothing about what the step does.
+
+## Shape
 
 ```mermaid
-sequenceDiagram
-  participant R as runner
-  participant S as boxxy store
-  R->>S: claimNext(runner, pools)
-  Note over S: BEGIN IMMEDIATE
-  S->>S: read observation boundary and snapshot
-  S->>S: buildFrame, then decide
-  S->>S: insert item-phase lease and take the limit seats
-  S->>S: write decision row and outbox facts
-  Note over S: COMMIT
-  S-->>R: attempt, lease generation, spawn request
+flowchart LR
+  wanted[(wanted runs)] --> claim[the claim]
+  policy[limits, pools] --> claim
+  claim -->|"attempt, seats, facts"| store[(store)]
+  claim -->|"start"| worker
+  worker -->|"readings"| machine[attempt machine]
+  machine -->|"settled"| store
+  store -->|"history entry"| engine
+  person -->|"answer, retry"| store
 ```
 
-1. The runner calls `claimNext` through the command API.
-2. The store opens `BEGIN IMMEDIATE`, which takes SQLite's single write lock.
-3. The store reads its observation boundary and the snapshot: open items, links, the latest planning
-   facts, leases, the seats held in each limit, and the wakes asked for.
-4. `buildFrame()` and `decide()` run over that snapshot ([planning](./planning.md)).
-5. The store takes the item-phase lease and a seat in each limit that counts the first pick, all
-   in one change. A unique index on the live item-phase lease makes the lease take compare-and-set. The
-   seat take is all or none: the store counts each limit's held seats under the write lock, and
-   refuses the whole change when one limit is full or unknown. The `ClaimStore` port in
-   `@boxxy/model` and its SQLite adapter hold the rules of the take.
-6. The store writes the decision row (rules version, input snapshot hash, observation boundary), the
-   exposure fact for any live experiment ([measurement](./measurement.md)), the exact spawn request,
-   and the outbox facts. Then it commits.
-7. The runner starts the attempt through its worker kind.
+## Contracts
 
-Shadow challengers for dispatch rules run `decide()` on the same snapshot after the commit, outside
-the lock ([measurement](./measurement.md)).
+### The claim
 
-## Leases and generations
+```ts
+const claimed = await claimNext({ store, policy, now });
+// → { kind: 'claimed', attempt: 'at_7k2', item: 'bx-412', key: 'build/2', pool: 'build' }
+//   or { kind: 'none', waiting: 14, blocked: [{ limit: 'agent-sessions', waiting: 9 }] }
+```
 
-- **Each claim holds the item-phase lease and its seats:** one seat in every limit whose filter the
-  attempt matches ([the pipeline](../../architecture/work/pipeline.md#limits-and-pools)). Each seat is a row, and the store counts a
-  limit's seats under the write lock. Two runners can't each see the last free seat and claim different items.
-- **Each lease has a generation number.** Every write made under a lease carries its generation, and
-  the store refuses a write whose generation is not the live one. A runner that lost its lease, for
-  example after a pause, can't overwrite the attempt that replaced it.
-- **A runner renews its leases with a heartbeat** (from Beads, research). When the heartbeats stop, a
-  reaper moves the attempt to `reconciling` and keeps the item-phase lease, because a silent runner
-  doesn't prove that the session stopped (proposed).
-- **Guarded updates fail loudly.** A write that expects a holder or a state and finds another fails
-  with the mismatch and writes nothing.
+```ts
+// dispatch module. `policy` is the live version's limits and pools, with the planning signals.
+type Claimed =
+  | { readonly kind: 'claimed'; readonly attempt: string; readonly item: string; readonly key: string; readonly pool: string }
+  | {
+      readonly kind: 'none';
+      readonly waiting: number; // wanted runs that no attempt took
+      readonly blocked: readonly { readonly limit: string; readonly waiting: number }[];
+    };
+```
 
-## The observation boundary
+### The field bag
 
-Each decision records its observation boundary: the boxxy store's version and the sequence offset it
-had read in each pepys stream. `explain` and replay read facts up to those offsets, never by source
-time. A CI fact can arrive after a dispatch with a source time before it, and pepys orders facts
-only within one stream, so a replay by source time would see facts the dispatcher never saw.
+Each wanted run carries one bag, built when the engine stores the run. [A limit and a
+pool](./kit.md#limits-and-pools) match on it, and so do the planning signals.
 
-The decision's snapshot hash covers the snapshot and the pools in capacity or usage-limit backoff.
-The backoff lives only in the runner's memory, never in the store. `decide()` gives no pick in a pool
-in backoff, so a replay needs the backoff to give the same pick.
+```text
+kind       the item's kind
+step       the step's name
+recipe     the recipe's name
+worker     the recipe's worker
+version    `live` or `draft`
+…          each of the item's fields that is text, a number or a boolean, as text
+…          each field of the run's `start`, which wins over an item field of the same name
+```
 
-## The benchmark (measured)
+### The worker port
 
-This benchmark ran a stub `claimNext` on Bun 1.4.3 with `bun:sqlite` in WAL mode, on a WSL2 dev
-machine. Each claim ran inside `BEGIN IMMEDIATE`:
+```ts
+const started = await worker.start({
+  attempt: 'at_7k2',
+  step: 'build',
+  settings: { agent: 'boxxy', model: 'claude-opus-5-5', effort: 'medium', prompt: 'prompts/build-bug-v1.md' },
+  input: { plan: null, findings: [] },
+  context: { item: 'bx-412', title: 'Fix the parser', fields: { repo: 'acme/widgets' } },
+  continues: null,
+});
+// → { kind: 'started', session: 'ses_91' }
+//   or { kind: 'refused', cause: 'capacity', reason: 'no free slot on the target' }
+```
 
-1. Read the full snapshot: open items, links, planning facts, leases and slots.
-2. Build the frame: the blocked gate, the defer gate with the expedite waiver, expedite propagation
-   over `serves` and `blocks`, and inherited rank.
-3. Decide: pools by kind order, then rank, then oldest.
-4. Take both leases, write the decision row, and commit.
+```ts
+// model lib. Adapters: one per worker a plug-in declares, such as an agent session host, a job in
+// the server, and a person's queue; a scripted worker in the testing package.
+interface WorkerPort {
+  start(request: StartRequest): Promise<StartOutcome>;
+  read(attempt: AttemptRef): Promise<Reading>;
 
-Each size ran 300 claims, with churn between claims: a random running item finishes, and a new rank
-fact lands. Two runs agreed within a few milliseconds.
+  // sends a person's answer to an attempt that asked
+  answer(attempt: AttemptRef, answer: string): Promise<'sent' | 'gone'>;
 
-| Open items | Lock p50 (ms) | Lock p99 (ms) | `decide()` p50 / p99 (ms) |
-| --- | --- | --- | --- |
-| 1,000 | 0.5 | 4.0 | 0.1 / 2.3 |
-| 5,000 | 3.6 | 6.8 | 0.9 / 4.2 |
-| 20,000 | 14.4 | 23.5 | 5.9 / 10.9 |
+  // stops the attempt and keeps what it wrote; safe to send twice
+  stop(attempt: AttemptRef): Promise<'stopped' | 'absent'>;
 
-- **The claim rate is low (measured).** The busiest 10 minutes of a busy day had 19 session starts,
-  about 2 claims a minute. A claim runs only when a seat frees.
-- **The lock has headroom (modelled from the measured numbers).** At 20,000 open items and 60 claims
-  a minute, 30 times the measured peak, the lock is held about 1.4 seconds a minute, or 2%.
-- **The snapshot read costs more than `decide()` (measured).** At 20,000 items, about 60% of lock
-  time is reading rows. Before the fact log grows, keep the latest planning fact per item in its own
-  table, so a claim doesn't read every fact (proposed).
-- **The stub is simpler than the real claim.** Its frame has 4 plug-ins, not a full concept registry, and it ran one
-  runner, so there was no real contention. A registry of ten plug-ins may cost 2 to 3 times more
-  `decide()` time (modelled), which would keep the stub inside the budget. The built claim reads
-  more and misses it, as the next section says.
+  // frees whatever the worker kept for the attempt, such as a session; safe to send twice
+  forget(attempt: AttemptRef): Promise<'forgotten' | 'absent'>;
+}
 
-## The built claim (measured)
+interface StartRequest {
+  readonly attempt: string; // also the idempotency key: a second start with it starts nothing
+  readonly step: string;
+  readonly settings: unknown; // the recipe's settings, parsed by the worker's schema
+  readonly input: unknown; // parsed by the step's input schema
+  readonly context: RunContext;
 
-`bun run bench` runs the claim benchmark, `adapters/store-sqlite/bench/claim-next.bench.ts`, through `rig bench`. The benchmark seeds 5,000 open items on the SQLite store through the test dispatch harness, each at its pipeline's first phase. It raises every limit to the item count, so each claim finds a free seat, and rig times 20 `claimNext` calls after 5 to warm up. The budget is the store rule's lock limit, a p99 under 50 ms at 5,000 open items ([slice 1](../../architecture/work/store.md#one-change-at-a-time)). rig checks only the median against that 50 ms, so a passing `rig bench` doesn't prove the p99.
+  // the attempt whose session this one picks up, when the run's `continues` names a run
+  readonly continues: AttemptRef | null;
+}
 
-- **The built claim misses the budget (measured).** Three runs on Bun 1.4.3, on a WSL2 dev machine, gave medians of 103, 109 and 173 ms, so `rig bench` fails. CI doesn't run the benchmark until the claim gets cheaper, and [whether to make it cheaper](./v1-open.md#not-decided) is not decided.
+// what the core knows of the item, for a worker that needs it, such as to name a session
+interface RunContext {
+  readonly item: string;
+  readonly title: string;
+  readonly fields: Readonly<Record<string, string>>;
+  readonly draft: string | null; // the draft's hash, for an item on a draft
+}
 
-The figures below came from 50 claims per row, with the claimed item closed and settled between claims so a seat is free. A lever puts an item at a later phase through `item.retry`. They ran on Bun 1.4.3, on a WSL2 dev machine:
+interface AttemptRef {
+  readonly attempt: string;
+  readonly session: string | null; // the worker's own name for what runs the attempt
+}
 
-| Open items | Levers | Lock p50 (ms) | Lock p99 (ms) |
-| --- | --- | --- | --- |
-| 20,000 | none | 418 | 930 |
-| 20,000 | one per 20 items | 502 | 631 |
-| 20,000 | one per item | 2,445 | 2,766 |
+type StartOutcome =
+  | { readonly kind: 'started'; readonly session: string | null }
+  | { readonly kind: 'refused'; readonly cause: 'capacity' | 'host-unavailable' | 'other'; readonly reason: string }
+  | { readonly kind: 'unknown'; readonly reason: string }; // the call failed with no answer
 
-- **The stub's figures don't hold for the built claim (measured).** The stub read fewer rows and ran
-  4 plug-ins.
-- **Three steps take the time (measured, one lever per item).** At 20,000 items the snapshot read
-  took about 280 ms, the snapshot hash about 280 ms, and `buildFrame` about 2,000 ms. `decide()`
-  took 25 ms.
-- **The expedite signal's cost grows with the square of the item count.** It filters and sorts every
-  lever once per item. With few levers the frame is cheap, and the snapshot read and the hash are
-  most of the lock.
-- **The lock still has headroom at the measured claim rate (modelled).** At 2 claims a minute and
-  418 ms per claim, the lock is held under 1 second a minute. Whether to make the claim cheaper is
-  [not decided](./v1-open.md#not-decided).
+type Reading =
+  | {
+      readonly kind: 'going';
+      readonly lastActivityAt: number;
+      readonly usage: readonly ModelUsage[];
+      // set when the worker stopped at an account's usage limit
+      readonly usageLimitResetsAt: number | null;
+    }
+  | { readonly kind: 'asked'; readonly question: string; readonly usage: readonly ModelUsage[] }
+  | { readonly kind: 'asleep' } // the worker suspended the attempt and can wake it
+  | { readonly kind: 'done'; readonly outcome: string; readonly value: unknown; readonly usage: readonly ModelUsage[] }
+  | { readonly kind: 'failed'; readonly reason: string; readonly usage: readonly ModelUsage[] }
+  | { readonly kind: 'gone' }; // the worker has no trace of the attempt
 
-## Gates fail toward holding
+// running totals for the attempt, by model
+interface ModelUsage {
+  readonly model: string;
+  readonly inputTokens: number; // cached tokens included
+  readonly outputTokens: number;
+  readonly cacheReadTokens: number;
+  readonly cacheWriteTokens: number;
+}
+```
 
-`buildFrame()` records every plug-in that throws as a fault fact, then treats its output by kind:
+A plug-in adds one more field to [a worker's declaration](./kit.md#a-worker-and-a-recipe):
 
-| Plug-in kind | On a fault |
-| --- | --- |
-| gate | holds the item, with the fault as its reason |
-| pool gate | holds the pool, with the fault as its reason |
-| waiver | lifts nothing |
-| admission | admits nothing |
-| signal | gives no opinion; the pool sorts by its other keys |
-| filter field | gives no value, so no pool that filters on the field takes the item |
+```ts
+// kit
+readonly effects?: 'read' | 'write'; // `write` when left out
+```
 
-A [propagation line](./planning.md#propagation) that throws is a fault too, and carries nothing
-(proposed).
+### An attempt's states
 
-A gate that fails open would let blocked work run, so a failed gate holds. The cost is a stranded
-item, which the [judgement pool](./planning.md#the-judgement-pool) picks up.
+```text
+starting     the claim wrote the attempt; the worker has not answered the start
+reconciling  the start's answer is unknown; dispatch reads the worker to learn it
+running      the worker reports the attempt going
+asking       the worker asked a question; the attempt waits for a person's answer
+sleeping     the worker suspended the attempt
+waking       dispatch asked the worker to resume it
+closing      the worker reported a result; dispatch is writing the entry
+succeeded    settled `done`
+failed       settled `failed`, `lost` or `timed-out`
+cancelled    settled `cancelled`
+```
 
-## The judgement pool
+## Constraints
 
-Work never stays stuck because no rule matched it. A ready item that no pool takes for a set time goes to the
-one-slot judgement pool as a `plan.judge` phase, and a second strand on the same item goes to the owner.
-The full rule is in [planning](./planning.md#the-judgement-pool). The judgement pool is an ordinary pool
-to `claimNext`, and an owner pull ranks ahead of a judgement phase's pull.
+**The claim**
 
-## Unknown outcomes
+- The claim runs in one store transaction: it reads wanted runs, takes seats, writes the attempt
+  and its facts, and removes the wanted run, or it writes nothing.
+- The claim walks pools in the order the live version lists them. In a pool, it walks wanted runs
+  in the order of the pool's signals.
+- A wanted run belongs to the first pool whose `takes` matches its bag. The deployment check
+  faults a run that no pool takes.
+- A run is claimed only when every limit whose `counts` matches its bag has a free seat. The claim
+  takes a seat in each.
+- A run that a limit blocks leaves the runs behind it in the pool free to be claimed.
+- A seat is held from the claim until the attempt settles. An attempt that is `asking` or
+  `sleeping` holds no seat, and takes one again before it goes on.
+- The claim evaluates no flow and reads no history.
+- The claim's p99 is under 50 ms at 5,000 open items with 500 wanted runs. A benchmark in the
+  store's package fails above it.
+- An item with a lever of `defer` has no claimable run until the lever's time. An `expedite` lever
+  puts its runs first in pools that order by `expedited`.
 
-A crash or an atc `outcome_unknown` leaves an attempt in `reconciling`, and so does a stopped
-heartbeat once the proposed reaper is built. The worker kind's `reconcile` settles it from the attempt's own facts and from atc's session list.
+**Attempts and the worker**
 
-- Reconcile never treats a missing idempotency key as proof that a spawn never ran. atc deletes
-  completed keys after 24 hours, so "key unknown" proves nothing.
-- When reconcile finds no session, a retry sends the exact spawn request stored with the claim. atc
-  checks the payload hash, and needs a working directory or workspace.
-- An operational gap goes to reconcile, never to the owner as an ask.
-- The item-phase lease stays held until reconcile settles the attempt, so no second attempt starts
-  beside a session that may still be running (proposed).
+- Dispatch parses a `done` reading with the step's schema for that outcome. A value the schema
+  refuses, or an outcome the step lacks, settles the attempt as `failed`.
+- An attempt that passes its recipe's `timeoutMinutes` is stopped, and settles as `timed-out`.
+- An attempt whose worker answers `gone` settles as `lost`. The next attempt starts from the run's
+  input, and no worker is asked to restore the lost one.
+- A start that the worker refuses for `capacity` or `host-unavailable` removes the attempt, puts
+  the wanted run back, and spends no attempt. Dispatch claims nothing from that pool for 1 minute,
+  doubling per refusal in a row up to 15 minutes.
+- A start refused for any other cause settles the attempt as `failed`.
+- A reading with `usageLimitResetsAt` puts the attempt to sleep until that time, and dispatch
+  claims nothing for that worker until then.
+- Each settle writes the attempt's history entry, its facts and its freed seats in one
+  transaction, and the engine evaluates the item in that transaction.
+- A settled attempt is forgotten on the next tick, unless a wanted or going run continues it.
+- A run that `continues` a run whose session is gone starts fresh, and its facts say so.
+- Usage on a reading replaces the attempt's stored totals. A lower total than the stored one is
+  ignored.
+
+**Questions**
+
+- A worker that asks moves the attempt to `asking`. The item shows the question, the key and the
+  step.
+- A person's answer writes an `answer` entry, sends the answer to the worker, and moves the
+  attempt back to `running`.
+- An answer for an attempt whose worker answers `gone` settles the attempt as `lost`.
+- No flow sees a question or an answer. The time an attempt spends `asking` is recorded.
+
+**A person as a worker**
+
+- A recipe whose worker is a person makes an attempt that waits in that person's queue. It takes a
+  seat like any attempt, so a limit of 1 on such a worker gives a person one at a time.
+- The person settles the attempt with one of the step's outcomes and its value, parsed like any
+  result.
+- The attempt has no timeout unless its recipe sets one.
+
+**Cancel**
+
+- A cancel for a key with a wanted run and no attempt removes the wanted run.
+- A cancel for a key with an attempt going stops the attempt through the worker, and the attempt
+  settles as `cancelled`. What the attempt already wrote outside boxxy stays.
+- A result that lands before the stop is kept, and the cancel changes nothing.
+- When an item ends or is closed, each of its going attempts is cancelled the same way.
+
+**An item on a draft**
+
+- An attempt for an item on a draft starts on a worker whose `effects` is `write` only when the
+  draft binds that worker to a try target, as [developing a deployment](./dev-loop.md) defines.
+  Dispatch otherwise settles the attempt as `failed`, with the reason `write refused on a draft`,
+  and no worker is called.
+- Dispatch applies the rule whatever the flow and the recipe say, and before every start, wake
+  and continue.
+- An item on a draft takes seats in the live version's limits, like any item.
+
+## Decisions
+
+- **A person is a kind of worker.** A sign-off and an attended step are runs like any other, so
+  their waiting time is recorded with the same fields.
+- **A run belongs to its item,** so an item's end cancels what it left going.
+- **boxxy hosts no agent.** A worker's host runs each session, and dispatch learns its state
+  through the port.
+
+## Designer's calls and assumptions
+
+- **A run sits in the first pool that takes it.** One run in two queues could be claimed twice
+  over, and the pool list then reads top to bottom as a priority order. The option turned down is
+  a check that refuses overlapping pools.
+- **An asking or sleeping attempt gives up its seat.** A question that waits a day on a person
+  would otherwise hold an agent's seat for a day. The option turned down is a seat held to the
+  end.
+- **The worker promises a weak resume.** An attempt that is lost starts again from its input, and
+  a worker that can do better does so inside its own `start`. The option turned down is a restore
+  call on the port, which every worker would have to implement.
+- **A worker's effects are one word, `read` or `write`.** The rule for drafts needs to know only
+  whether an attempt can change something outside boxxy. The option turned down is an effect per
+  tool the worker gives its agent, which boxxy can't see.
+- **The capacity back-off is per pool.** Pools usually split by worker, so a full host slows its
+  own pools and no others.
+- **Assumes the worker host reports the time a usage limit resets.** Today's session readings
+  carry it. The builder checks the reading for a session stopped at the limit. When the time is
+  missing, dispatch sleeps the attempt for 30 minutes and reads again.
+- **Assumes a worker can take an idempotency key on start.** Today's agent session host does. For
+  a worker that can't, the builder makes its adapter look the attempt up before it starts one.
+
+## Accepted risks
+
+- **A cancelled attempt leaves what it pushed.** It reaches the owner as a branch or a pull
+  request with no item going. The record names the attempt and its last reading, and the owner
+  closes what was left.
+- **An attempt lost twice in a row uses up its key.** It reaches the owner as an item on hold with
+  `attempts used up`. The owner retries the key.
+- **A worker that never reports a result holds its seat until the timeout.** It reaches the owner
+  as a full limit. The runner's status shows each attempt and its last activity, and the owner
+  stops the attempt.
+
+## Builder decides
+
+- The names of internal functions and files.
+- The tick's period, and the order of reads inside one tick.
+- How the planning signals are computed and indexed for the pool walk.
+- The moves between an attempt's states, provided each state above keeps its meaning.
+
+## Out of scope
+
+- How a flow is evaluated and what a wanted run holds: [the engine](./engine.md).
+- The facts dispatch writes: [the record](./record.md).
+- The agent session worker, the merge job and the person's queue as software work uses them:
+  [the software plug-in](./software.md).
+- A try target, and how a draft binds one: [developing a deployment](./dev-loop.md).
+- Routing a run between several accounts or hosts by spare capacity.

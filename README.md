@@ -7,7 +7,6 @@
   </p>
 
   <p>
-    <a href="./docs/architecture/overview.md">Architecture</a> •
     <a href="./docs/design/boxxy/README.md">Design docs</a> •
     <a href="./modules/rules/example/rules.yaml">Example rules</a>
   </p>
@@ -22,6 +21,10 @@ It ties my whole ecosystem together:
 - [noslop](https://github.com/zgeoff/noslop) reviews what the agents write.
 - [wringer](https://github.com/zgeoff/wringer) checks that it works.
 - [pepys](https://github.com/zgeoff/pepys) keeps the receipts.
+
+boxxy is being rebuilt around a small core that knows nothing about software work. The
+[design](./docs/design/boxxy/README.md) describes the rebuild, and the rest of this README describes
+the code on `main`, which the rebuild replaces.
 
 ## Usage
 
@@ -59,20 +62,20 @@ limits:
 
 - **[Rules in git](./docs/decisions/0003-rules-in-git-levers-as-facts.md):** boxxy runs only rules
   that merged, so every change to how work flows went through review.
-- **[No migrations](./docs/architecture/work/pipeline.md):** boxxy works out where each task stands
-  from its history, so a rules change moves every waiting task at once.
-- **[Review sends it back](./docs/architecture/work/sessions.md):** when review asks for changes,
-  boxxy wakes the same build session to fix them.
-- **[It merges for you](./docs/architecture/interfaces/github.md):** once every required check is
-  green, boxxy merges the pull request, and you can ask it to wait for your sign-off.
-- **[Every dollar counted](./docs/architecture/interfaces/facts-and-pepys.md):** each change is a
-  fact in pepys, which reports what a task cost and how long it spent in each stage.
-- **[It finds you](./docs/architecture/work/notices.md):** when a task needs you, the notice arrives
-  as an atc message in the session you choose.
+- **No migrations:** boxxy works out where each task stands from its history, so a rules change
+  moves every waiting task at once.
+- **Review sends it back:** when review asks for changes, boxxy wakes the same build session to fix
+  them.
+- **It merges for you:** once every required check is green, boxxy merges the pull request, and you
+  can ask it to wait for your sign-off.
+- **Every dollar counted:** each change is a fact in pepys, which reports what a task cost and how
+  long it spent in each stage.
+- **It finds you:** when a task needs you, the notice arrives as an atc message in the session you
+  choose.
 
 ## Documentation
 
 boxxy is 20 packages in one Bun workspace. Find what each one does in the
-[layout](./docs/architecture/repo/layout.md). Read [docs/](./docs/architecture/overview.md) for the
-architecture, the designs and the decisions, and [AGENTS.md](./AGENTS.md) for the checks and the
-rules for working in this repo.
+[layout](./docs/architecture/repo/layout.md). Read the [design](./docs/design/boxxy/README.md) for
+the rebuild, [docs/decisions/](./docs/decisions/) for the decisions, and [AGENTS.md](./AGENTS.md)
+for the checks and the rules for working in this repo.

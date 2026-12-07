@@ -1,42 +1,41 @@
-# 0003: Rules live in git, and levers are facts
+# 0003: The deployment lives in git, and levers are facts
 
 Date: 2026-11-04
-Updated: 2026-12-03
+Updated: 2026-12-08
 
 ## Decision
 
-boxxy takes two kinds of input, stored in two places. The [rules design](../design/boxxy/rules.md)
-lists each kind.
+boxxy takes two kinds of input, stored in two places.
 
-- **Policy** lives in git, in a config repo: pools, pipelines, gates, experiments and plug-in code.
-  The rules version hashes the commit, the files the loader read, and a pin of each concept's
-  source code. A change is a PR that takes the full review gate, and a CI
-  job replays the last few weeks under the new rules and posts what would have changed. From a git
-  checkout, boxxy loads a version only from a merged commit. A rules folder with no `.git` loads
-  with no check, and its version records the commit as `folder`, so deploy one only from the
-  reviewed rules branch.
-- **Levers** are facts written through the command API: expedite, rank, defer, pool holds and
-  overrides. They act at once and need no PR.
-- A rule that needs conditionals or loops becomes a typed plug-in, so the rules file never grows
-  into a programming language.
+- **The deployment** lives in git, in a repo of its own: TypeScript declarations of one owner's
+  plug-ins, recipes, flows, kinds, sources, limits and pools. A change is a pull request that takes
+  the full review gate. The server loads a version only from a reviewed commit, and each item
+  records the version it runs on. Before a change merges, a plan shows which items the changed
+  flow would move. The [kit design](../design/boxxy/kit.md) defines the declarations, and
+  [Developing a deployment](../design/boxxy/dev-loop.md) describes the plan.
+- **Levers** are facts written through the API: expedite, defer, retry and release. They act at
+  once and need no pull request.
+- Limits and pools stay data inside the deployment: lists, with no code.
 
 ## Rejected alternatives
 
-| Option                                          | Why not                                                                                               |
-| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| policy written as facts through the command API | a change to fleet-wide dispatch would skip review and the replay check                                |
-| levers changed by PR                            | an expedite or a defer must act at once                                                               |
-| conditionals and loops in the rules file        | the rules file turns into an untyped programming language                                             |
-| a rules version that names only the config      | replay needs the exact plug-in code, so a version pins each plug-in by name, version and content hash |
-| refuse a rules folder with no `.git` | a deployment that ships the reviewed rules branch as a plain folder could not load its rules |
+| Option                                                | Why not                                                                                                                      |
+| ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| policy written as facts through the API               | a change to fleet-wide dispatch would skip review and the plan                                                               |
+| levers changed by pull request                        | an expedite or a defer must act at once                                                                                      |
+| a rules file of data, with plug-in code for the logic | the earlier decision: a pipeline was a list in the rules file, and each branch or loop in one needed new code in the server |
+| conditionals and loops in a data file                 | the file turns into an untyped programming language                                                                          |
 
 ## Why
 
-`decide(state at T, rules version V)` is a pure function, so every decision must name the exact
-rules that made it. The commit and the concept pins do that, and a PR makes each policy change diffable and
-reviewed before it reaches dispatch. Levers are the owner's direct steering, and a steer that waits
-for a review is no steer.
+A flow is a pure function of an item's history and a version, so every decision must name the
+exact declarations that made it. The commit does that, and a pull request makes each change
+diffable and reviewed before it reaches dispatch. Typed declarations let a flow branch and loop in
+a real language, and the type check refuses wrong wiring before the server loads it. Levers are the
+owner's direct steering, and a steer that waits for a review is no steer.
 
 ## Changes
 
-- 2026-12-03: a rules folder with no `.git` loads with no check, as the server has done since 2026-11-12.
+- 2026-12-03: a rules folder with no `.git` loads with no check, as the server has done since
+  2026-11-12.
+- 2026-12-08: the rules file and its plug-in code became a deployment of TypeScript declarations.

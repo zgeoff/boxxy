@@ -1,38 +1,36 @@
-# 0004: Planning concepts are plug-ins
+# 0004: Ordering is data over named signals
 
 Date: 2026-11-04
-Updated: 2026-11-05
+Updated: 2026-12-08
 
 ## Decision
 
-Ordering is built from plug-in concepts. The [planning design](../design/boxxy/planning.md) defines
-each plug-in kind.
+A deployment orders work with data. The [kit design](../design/boxxy/kit.md#limits-and-pools)
+defines a pool, and the [dispatch design](../design/boxxy/dispatch.md) describes how the claim
+walks one.
 
-- A concept is one module that registers its item kinds, link types, fact kinds, commands, and its
-  plug-ins: signals, gates, pool gates, waivers, admissions and views. A propagation line is rules
-  data, and `buildFrame()` runs it.
-- `buildFrame()` runs the plug-ins and builds one frame. `decide()` reads the frame and the pools,
-  and never names a concept.
-- A plug-in that throws fails toward holding: a failed gate holds the item, and a failed waiver or
-  admission grants nothing.
-- boxxy builds the concepts the system needs, with no fixed count. It builds first the few whose
-  shapes differ most: a pool, defer as a gate with expedite as its waiver, and expedite propagation
-  over links. They test the plug-in interface before many plug-ins depend on it.
+- A pool is a filter for the runs it takes and a list of signal names for their order, such as
+  `expedited` and `oldest`. The claim walks a pool's runs in that order.
+- The deployment check refuses a pool that names an unknown signal.
+- A lever is a fact about one item. `defer` leaves the item with no claimable run until the lever's
+  time, and `expedite` puts its runs first in each pool that orders by `expedited`.
+- A flow holds its own item when the item must wait.
 
 ## Rejected alternatives
 
-| Option                                                                                                | Why not                                                                                                                       |
-| ----------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| the smallest sketch: three planning facts and one `serves` link, each concept written into `decide()` | each new ordering idea changes a union type and `decide()`                                                                    |
-| the sketch that followed existing patterns: first-match pools and keys in one rules file              | it scored lower; its one transaction for decide and claim was borrowed (see [0001](./0001-claims-live-in-the-boxxy-store.md)) |
-| a fixed list of concepts, built up front                                                              | it builds concepts before anything needs them                                                                                 |
-| a failed gate holds nothing                                                                           | a gate fault would let blocked work run                                                                                       |
+| Option                                                                                                | Why not                                                                                                        |
+| ----------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| plug-in concepts: modules that register signals, gates, pool gates, waivers, admissions and views     | the earlier decision: the heaviest of three sketches, and a flow's hold and the two levers cover what it built |
+| the smallest sketch: three planning facts and one `serves` link, each concept written into `decide()` | each new ordering idea changes a union type and `decide()`                                                     |
+| a fixed list of concepts, built up front                                                              | it builds concepts before anything needs them                                                                  |
 
 ## Why
 
-Three sketches, each from a different approach, were scored blind by two judges from different
-model families on five criteria: the owner's override always wins, one policy change touches one
-place, a forecast you can trust, one ordering function, and a small first slice. The plug-in design
-won on the combined score, 31 against 29 and 28. It is also the heaviest of the three, and a wrong
-plug-in interface is costly because everything rests on it. Building the most different shapes first
-tests that interface while it is still cheap to change.
+Policy stays data, so a change to order is a one-line change to a list that the owner can read and
+the plan can show. The plug-in design won a blind bake-off of three sketches, 31 against 29 and 28,
+and was the heaviest of them: a wrong plug-in interface is costly because everything rests on it.
+With flows in the deployment, the logic that the concepts held has a home outside the claim.
+
+## Changes
+
+- 2026-12-08: pools that list named signals replaced the plug-in concepts.
