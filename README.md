@@ -60,8 +60,8 @@ limits:
 
 ## Features
 
-- **[Rules in git](./docs/decisions/0003-rules-in-git-levers-as-facts.md):** boxxy runs only rules
-  that merged, so every change to how work flows went through review.
+- **[Rules in git](./docs/decisions/0003-deployment-in-git-levers-as-facts.md):** boxxy runs only
+  rules that merged, so every change to how work flows went through review.
 - **No migrations:** boxxy works out where each task stands from its history, so a rules change
   moves every waiting task at once.
 - **Review sends it back:** when review asks for changes, boxxy wakes the same build session to fix

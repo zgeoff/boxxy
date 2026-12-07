@@ -21,7 +21,7 @@ functions that a plug-in and a deployment declare their steps, flows and policy 
 | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
 | a special case in core code for each specific need | the core grows with every need, and its upkeep grows with it                                                            |
 | phases of software work in the core                | the earlier decision: triage, design, build and review were core types, so each change to the pipeline changed the core |
-| a rules file that grows conditionals and loops     | it moves the special cases into an untyped language (see [0003](./0003-rules-in-git-levers-as-facts.md))                |
+| a rules file that grows conditionals and loops     | it moves the special cases into an untyped language (see [0003](./0003-deployment-in-git-levers-as-facts.md))          |
 | dispatch logic inside the item model               | a tracker that takes on orchestration grows one feature at a time; Beads, read from its source, shows how far that goes |
 
 ## Why
