@@ -14,11 +14,14 @@ boxxy splits its workspace into `apps/`, `modules/`, `adapters/`, `libs/`, `plug
 - Modules hold the domain and do no I/O. A module never imports an adapter.
 - Adapters are one package per outside system, named `<port>-<system>`, such as `store-sqlite`.
 - Libs hold the types, schemas and pure helpers that two or more packages use, and do no I/O.
-  `@boxxy/model`, the home of every shared type, is a lib, so `@boxxy/contract` can import it.
-- Plug-ins hold the steps, workers and flows of one domain, such as software work. A plug-in
-  imports the kit, libs and its own outside libraries, and no module, app or other plug-in. A
-  module, a lib or an adapter never imports a plug-in. Only the server names a plug-in, in the list
-  of plug-ins it ships.
+  `@boxxy/model`, the home of every shared type, is a lib, so `@boxxy/contract` can import it. The
+  kit and the engine's evaluation are libs too, so a deployed package can import them.
+- Plug-ins hold the steps, workers and flows of one domain, such as software work. A plug-in imports
+  libs and its own outside libraries, and no module, adapter, app or other plug-in. A module, a lib
+  or an adapter never imports a plug-in. Only the server names a plug-in, in the list of plug-ins it
+  ships.
+- A port that a plug-in owns lives in a lib, such as `@boxxy/software-ports`. Its adapters stay in
+  `adapters/`, and the server passes each one to the plug-in.
 - Deployed packages are the ones another repo installs, such as `@boxxy/pepys`. A deployed
   package imports libs only.
 - `turbo boundaries` tags enforce which kind may import which. `zgeoff/import-zones` pins each

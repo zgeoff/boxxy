@@ -4,9 +4,10 @@
   [0019](../../decisions/0019-credential-scope-in-server-config.md)
 
 Software work is the first kind of work boxxy runs: an idea is triaged, designed, built, reviewed,
-verified and merged. Everything the server knows about that work moves into plug-ins built on
-[the kit](./kit.md) alone. `@boxxy/software` declares the steps, the starter flows and the ports to
-a forge, a review tool and a verify tool. Three adapters and one worker host ship beside it.
+verified and merged. Everything the server knows about that work moves out of the core.
+`@boxxy/software` is a plug-in built on [the kit](./kit.md) alone: it declares the steps, the
+starter flows and the job workers. A lib holds the ports to a forge, a review tool and a verify
+tool, three adapters implement them, and a second plug-in hosts agent sessions.
 
 ## Shape
 
@@ -25,18 +26,22 @@ flowchart LR
 
 ## Contracts
 
-### The plug-ins
+### The packages
 
-| Package                 | Holds                                                                    |
-| ----------------------- | ------------------------------------------------------------------------ |
-| `@boxxy/software`       | the steps, the starter flows, the job workers, and the three ports       |
-| `@boxxy/worker-atc`     | the `agent-session` worker, which hosts each attempt as a session in atc |
-| `@boxxy/forge-github`   | the `Forge` port's adapter for GitHub                                    |
-| `@boxxy/review-noslop`  | the `ReviewGate` port's adapter for noslop                               |
-| `@boxxy/verify-wringer` | the `Verifier` port's adapter for wringer                                |
+| Package                   | Kind    | Holds                                                         |
+| ------------------------- | ------- | ------------------------------------------------------------- |
+| `@boxxy/software`         | plug-in | the steps, the starter flows and the job workers              |
+| `@boxxy/worker-atc`       | plug-in | the `agent-session` worker, which hosts each attempt in atc   |
+| `@boxxy/software-ports`   | lib     | the `Forge`, `ReviewGate` and `Verifier` ports, and the fakes |
+| `@boxxy/forge-github`     | adapter | the `Forge` port's adapter for GitHub                         |
+| `@boxxy/review-noslop`    | adapter | the `ReviewGate` port's adapter for noslop                    |
+| `@boxxy/verifier-wringer` | adapter | the `Verifier` port's adapter for wringer                     |
 
-The server builds each adapter from its own config, and passes it to the job workers of
-`@boxxy/software`.
+- The server builds each adapter from its own config, and passes it to the job workers of
+  `@boxxy/software`.
+- `@boxxy/software` and `@boxxy/worker-atc` are published, since a deployment imports their steps,
+  flows and workers. The deployment's bundle holds the code it imports, so
+  [a version's hash](./engine.md) covers the plug-in versions the deployment pins.
 
 ### The steps
 
@@ -69,12 +74,13 @@ export const merge = defineStep({
   input: z.object({
     pullRequest,
     reviewedHead: z.string(), // the head the review passed
+    verifiedHead: z.string(), // the head the verify covered
     signedOffHead: z.string().nullable(), // the head the owner approved, when a sign-off ran
   }),
   outcomes: {
     merged: z.object({ commit: z.string(), byBoxxy: z.boolean() }),
     repair: z.object({ cause: z.enum(['conflict', 'checks-red']), failed: z.array(z.string()) }),
-    stale: z.object({ head: z.string() }), // the head is not the head the review passed
+    stale: z.object({ head: z.string() }), // the head is not the reviewed and verified head
     'needs-signoff': z.object({
       head: z.string(),
       rules: z.array(z.string()), // the sign-off rules that matched
@@ -90,30 +96,33 @@ export const merge = defineStep({
 
 export const signoff = defineStep({
   name: 'signoff',
-  input: z.object({ pullRequest, head: z.string(), rules: z.array(z.string()), paths: z.array(z.string()) }),
+  input: z.object({ pullRequest, head: z.string(), rules: z.array(z.string()) }),
   outcomes: {
     approved: z.object({ head: z.string() }),
     'changes-requested': z.object({ head: z.string(), findings: z.array(finding) }),
   },
 });
 
-const pullRequest = z.object({ repo: z.string(), number: z.number().int().positive(), url: z.string() });
-const finding = z.object({ text: z.string(), path: z.string().optional(), line: z.number().optional() });
-const openItem = z.object({ kind: z.string(), title: z.string(), body: z.string(), repo: z.string().optional() });
-const friction = z.object({ target: z.object({ kind: z.string(), name: z.string() }), change: z.string() });
+const pullRequest = z.object({ repo: z.string(), number: z.number().int(), url: z.string() });
+const finding = z.object({ text: z.string(), path: z.string().optional() });
+const openItem = z.object({ kind: z.string(), title: z.string(), body: z.string() });
+const friction = z.object({ target: z.string(), change: z.string() }); // on each outcome an agent sends
 ```
 
-| Step         | Input                                 | Outcomes                                                                                                          |
-| ------------ | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `triage`     | title, body                           | `accepted` (kind, design mode, acceptance, body), `duplicate` (of), `declined`, `needs-owner` (question), `split` (parts) |
-| `design`     | title, body, criteria                 | `designed` (text, location, acceptance, open items), `blocked`, `abandoned`                                       |
-| `run-review` | pull request, round, the earlier head | `ran` (the review tool's raw result), `failed`                                                                    |
-| `review`     | pull request, round, the raw result   | `passed` (head), `changes-requested` (head, findings, answer hint), `failed` (reason)                             |
-| `verify`     | pull request, head                    | `verified`, `failed` (features), `blocked` (question), `abandoned`                                                |
-| `check-live` | pull request, merge commit, criteria  | `confirmed` (lines), `broken` (lines, bug), `blocked`, `abandoned`                                                |
+The other steps, each with its input and then its outcomes:
 
-Each outcome of a step that an agent runs carries `friction`: the changes to a skill, a rule or a
-tool that the agent suggests.
+- `triage` takes the title and the body. It ends `accepted` (kind, design mode, acceptance, body),
+  `duplicate` (of), `declined`, `needs-owner` (question) or `split` (parts).
+- `design` takes the title, the body and the criteria. It ends `designed` (text, location,
+  acceptance, open items), `blocked` or `abandoned`.
+- `run-review` takes the pull request, the round and the earlier head. It ends `ran` (the review
+  tool's raw result) or `failed`.
+- `review` takes the pull request, the round and the raw result. It ends `passed` (head),
+  `changes-requested` (head, findings, answer hint) or `failed` (reason).
+- `verify` takes the pull request and the head. It ends `verified` (head), `failed` (head,
+  features), `blocked` (question) or `abandoned`.
+- `check-live` takes the pull request, the merge commit and the criteria. It ends `confirmed`
+  (lines), `broken` (lines, bug), `blocked` or `abandoned`.
 
 ### The workers
 
@@ -151,7 +160,7 @@ export const mergeJob = defineWorker({
 | `person`          | signoff, an attended design                           | read    | the owner answers through the CLI or the MCP server    |
 
 `review-gate-job` takes no settings. The `person` worker is the server's own, and
-[dispatch](./dispatch.md) defines it.
+[dispatch](./dispatch.md) defines it. [The kit](./kit.md) defines a worker's `effects`.
 
 An agent ends its attempt with one call. The server checks the value against the step's schema for
 that outcome:
@@ -166,10 +175,10 @@ boxxy attempt finish --outcome built --value-file out.json
 ### The ports
 
 ```ts
-// @boxxy/software. Adapters: GitHub, and an in-memory fake in @boxxy/testing.
+// @boxxy/software-ports. Adapters: GitHub, and an in-memory fake in the same lib.
 interface Forge {
   readPullRequest(ref: PullRequestRef): Promise<PullRequestReading | Unreadable>;
-  merge(request: { ref: PullRequestRef; head: string; method: MergeMethod; title: string }): Promise<MergeAnswer>;
+  merge(request: MergeRequest): Promise<MergeAnswer>; // the ref, the head, the method, the title
   resolveCommit(repo: string, ref: string): Promise<string | null>;
 }
 
@@ -185,8 +194,9 @@ interface PullRequestReading {
 
 // Adapters: noslop. `buildCommand` is pure; `accept` runs in the server and posts the result.
 interface ReviewGate {
-  buildCommand(round: { pullRequest: PullRequestRef; number: number; earlierHead: string | null }): string;
-  accept(round: { pullRequest: PullRequestRef; number: number }, rawResult: string): Promise<GateReading>;
+  // a round is the pull request and the round's number
+  buildCommand(round: ReviewRound & { earlierHead: string | null }): string;
+  accept(round: ReviewRound, rawResult: string): Promise<GateReading>;
 }
 
 // Adapters: wringer. Reads the verdict that the verify agent recorded for a head.
@@ -197,8 +207,7 @@ interface Verifier {
 
 ### The starter flows
 
-The plug-in ships four flows. A deployment uses one as it is, or writes its own from the same
-steps.
+The plug-in ships four flows:
 
 | Flow           | Path                                                                              |
 | -------------- | --------------------------------------------------------------------------------- |
@@ -207,17 +216,22 @@ steps.
 | `design-build` | design, then the `build` flow's path from its build                               |
 | `design-only`  | design, then file the open items the design named                                 |
 
+This doc owns the `build` flow. [The kit](./kit.md) shows a shortened form of it, to show how a
+flow is written. A round is one build and what follows it, and `<n>` counts rounds from 1:
+
 ```ts
-// @boxxy/software: the build flow, in outline. The kit doc shows a flow of this shape in full.
+// @boxxy/software: the build flow, in outline
 async run(item, { design, build, runReview, review, verify, merge, signoff }, { items }) {
-  // an attended design, when item.fields.designMode === 'attended'
-  // loop, with at most 3 send-backs for each cause:
-  //   build/<n>, continuing build/<n-1>, with the findings that sent the item back
+  // `design`: an attended design, when item.fields.designMode === 'attended'
+  // each round, until a send-back budget in Constraints is used up:
+  //   `build/<n>`, continuing `build/<n-1>`, with the findings that sent the item back
   //   file each open item the build found, as kind `idea`
-  //   run-review/<n>, then review/<n> on its raw result; `changes-requested` sends back
-  //   verify/<n>; `failed` sends back with the failing features
-  //   merge/<n>: `repair` and `stale` send back; `needs-signoff` starts signoff/<n>,
-  //     and `approved` starts the merge again with the approved head
+  //   at once: `run-review/<n>` then `review/<n>` on its raw result, and `verify/<n>`
+  //     `changes-requested` and a verify's `failed` send back, with their findings
+  //   `merge/<n>`, with the head that `review/<n>` passed and `verify/<n>` covered
+  //     `repair` and `stale` send back
+  //     `needs-signoff` starts `signoff/<n>`; `approved` starts `merge/<n>/signed`, with the
+  //       approved head as `signedOffHead`; `changes-requested` sends back
   // end('merged'), or hold with the outcome's name
 }
 ```
@@ -226,15 +240,12 @@ Each line of the rules file that the deployment replaces has one place in this s
 
 | Rules file                            | Becomes                                                              |
 | ------------------------------------- | -------------------------------------------------------------------- |
-| `maxAttempts`, and an `again` edge    | the recipe's `attempts` and `again`                                  |
-| `timeoutMinutes`                      | the recipe's `timeoutMinutes`                                        |
+| `maxAttempts`, `again`, `timeoutMinutes` | the recipe's `attempts`, `again` and `timeoutMinutes`              |
 | `{ to: build, max: 3, resume: true }` | a loop bound in the flow, and `continues` on the next build's start  |
 | `skipWhen: [{ designMode: agent }]`   | an `if` on the item's fields                                         |
 | `{ hold: reason }`, `end`             | `hold(reason)`, `end(reason)`                                        |
-| a kind's `pipeline` and `recipes`     | a kind's `flow` and `recipes`                                        |
 | `merge.signoff` path rules            | the merge job's settings, `needs-signoff`, and the `signoff` step    |
 | the skills pin and `sleep`            | the `agent-session` worker's settings in the deployment              |
-| `limits` and `pools`                  | the deployment's limits and pools, which [the kit](./kit.md) defines |
 
 ### What a run records for a rerun
 
@@ -248,19 +259,34 @@ interface WorkspaceReading {
 }
 ```
 
+When a try reruns a past run, [dispatch](./dispatch.md) passes the worker that run's start commit
+and image digest, and the worker starts the session from them.
+
 ### The try target
 
-A deployment names a scratch repo for each repo it works on, and one agent whose credential reaches
-the scratch repos alone:
+The server's configuration names a scratch repo for each repo a try may write for, and one agent
+whose credential reaches the scratch repos alone. A deployment cannot set either, so a draft cannot
+widen its own reach:
 
 ```ts
-// the deployment's settings for @boxxy/software
-{ tryTargets: { 'acme/widgets': 'acme/widgets-scratch' }, tryAgent: 'boxxy-try' }
+// the server's configuration, read at start-up
+{ software: { tryTargets: { 'acme/widgets': 'acme/widgets-scratch' }, tryAgent: 'boxxy-try' } }
 ```
+
+Each write uses one identity, and the server's configuration holds or scopes every one:
+
+- **A push by an agent session.** For a live item, the credential of the agent the recipe names.
+  On a draft, the try agent's credential. A credential broker outside boxxy gives a session its
+  credential by the agent's name.
+- **A posted review, a merge, and a read of a pull request.** For a live item, the forge's
+  installation token. On a draft, a second forge token scoped to the scratch repos. The server
+  builds one `Forge` adapter with each token, and gives a job the scratch one for an item on a
+  draft.
 
 ## Constraints
 
-- A package outside `plugins/` never names a pull request, a review, a merge or a forge.
+- The kit, the engine, dispatch, the model, the contract and the store never name a pull request, a
+  review, a merge or a forge.
 - When an agent's value fails the step's schema, the server records nothing and returns every
   schema issue.
 - Only the session of an attempt can finish that attempt. A second call with the same outcome and
@@ -269,8 +295,11 @@ the scratch repos alone:
   current head. A reading for another head ends the run `failed`.
 - The first review of an item is a full review. Each later review checks only the answers to the
   open findings.
-- The merge job merges only when the head is the head the review passed, the pull request has no
-  conflict, and every required check is green at that head.
+- The merge job merges only when the pull request's head equals both `reviewedHead` and
+  `verifiedHead`, the pull request has no conflict, and every required check is green at that
+  head. A head that differs from either ends the run `stale`.
+- The flow starts each merge under its own key: `merge/<n>` in round `n`, and `merge/<n>/signed`
+  after that round's sign-off. A round has one sign-off at most, since only a build moves the head.
 - The required checks are the union of the merge job's `checks` and the base branch's required
   checks.
 - When a sign-off rule's paths match the changed paths, or the forge cut the changed paths short,
@@ -278,21 +307,22 @@ the scratch repos alone:
 - An approval covers one head. After a push, the merge ends `needs-signoff` again.
 - The merge job refuses a pull request in a repo that the item's fields do not name, and the run
   ends `blocked`.
-- The flow files a build's open items as kind `idea`, each under a key made from the item's key and
-  the open item's title, so a second evaluation files none twice.
-- After an `accepted` triage, the `idea` flow files an item of the kind triage set, under a key
-  made from the idea's key, and the idea ends `accepted`.
+- The flow files a build's open items as kind `idea`, and the `idea` flow files an item of the
+  kind an `accepted` triage set. Each filing's key is made from the filing item's key, so a second
+  evaluation files none twice.
 - Each send-back cause has its own count of 3: a review's `changes-requested`, a verify's `failed`,
   a merge's `repair`, a merge's `stale`, and a sign-off's `changes-requested`. The fourth holds the
   item with `rounds used up`.
-- On a draft, the `agent-session` worker starts only the try agent, and points the workspace's
-  remote at the scratch repo of the item's repo.
-- On a draft, the merge job and the review job refuse a pull request outside a scratch repo, and
-  the run ends `blocked`. A copied item's history holds pull requests in the real repo.
-- On a draft, an item whose repo has no scratch repo holds with `no try target` before any run
-  starts.
-- The server refuses a deployment whose `tryAgent` is not scoped, in the server's config, to the
-  scratch repos alone.
+- On a draft, the `agent-session` worker starts only the try agent, whatever agent the recipe
+  names, and points the workspace's remote at the scratch repo of the item's repo.
+- On a draft, the merge job and the review job hold only the scratch `Forge`. They refuse a pull
+  request outside the scratch repos in `tryTargets`, and the run ends `blocked`.
+- A worker reads the scratch repo and the try agent from the server's configuration, and never
+  from a deployment, an item or a run's input.
+- The software plug-in's workers have a try target for a repo only when `tryTargets` names it. With
+  none, [dispatch](./dispatch.md) refuses the attempt before a worker starts.
+- The server refuses to start when `tryAgent` is not scoped, in its agent scoping, to the scratch
+  repos alone, or when a scratch repo is also a key of `tryTargets`.
 
 ## Decisions
 
@@ -302,8 +332,9 @@ the scratch repos alone:
   flow reads it as data.
 - **An agent never decides a merge.** The merge job applies one pure rule to what the forge
   reports.
-- **A try pushes to a scratch repo.** No forge credential can be limited to a branch pattern, so
-  the boundary is the repo.
+- **A try pushes to a scratch repo that the server's configuration names.** No forge credential
+  can be limited to a branch pattern, so the boundary is the repo. A draft is unreviewed code, so
+  nothing a draft declares decides where a try writes.
 - **The server's agent scoping picks the try agent,** as it picks the agent that gets a review's
   read-only token. [0019](../../decisions/0019-credential-scope-in-server-config.md)
 
@@ -313,14 +344,14 @@ the scratch repos alone:
   `review` is a job that checks and posts the result with keys that only the server holds. The
   option turned down is one step whose worker does both: that worker would need the software
   plug-in to import the worker host's plug-in, which the layout forbids.
+- **The ports are a lib of their own,** since a plug-in and an adapter may each import a lib and
+  never each other. The option turned down is ports inside `@boxxy/software`.
 - **Verify stays an agent session.** The agent drives the real app, and the `Verifier` port only
   reads the verdict it recorded. The option turned down is a `verify-run` job worker.
 - **A person's send-back is an outcome of `signoff`.** The merge step has no `changes-requested`
   outcome, since the merge no longer reads the owner's verdict from the forge.
 - **Triage files a new item of the kind it set.** An item's kind is fixed when it is filed, since
   the kind picks the flow. The option turned down is a flow that changes its own item's kind.
-- **Sleep thresholds and the skills pin are settings of the worker host's plug-in,** since only an
-  agent session sleeps or loads skills.
 - **Assumes the worker host returns the commit it pinned for a workspace when it starts a
   session.** Its docs say it pins a source to a commit and clones that commit. Before building on
   the commit, the builder reads the session record that a start returns. When the record holds no
@@ -336,8 +367,6 @@ the scratch repos alone:
 - **A scratch repo falls behind its real repo.** It reaches the owner, whose try fails to apply or
   runs against old code. The try's record shows the start commit, and a push of the real repo's
   branch to the scratch repo puts it right.
-- **A try leaves an open pull request in the scratch repo.** It reaches the owner, who sees it in
-  the scratch repo's list and closes it.
 
 ## Builder decides
 
@@ -350,6 +379,10 @@ the scratch repos alone:
 ## Out of scope
 
 - A merge queue or a merge train. Each item merges alone, and a conflict goes back to the build.
+- A sleep until the account's usage limit resets. The worker host reports no reset time, so a
+  session stopped at the limit fails and uses an attempt, as [dispatch](./dispatch.md) says.
+- A try that starts at a copied item's review, merge or sign-off:
+  [developing a deployment](./dev-loop.md) refuses it.
 - How a run gets a seat, how a person answers, and how a question reaches the owner:
   [dispatch](./dispatch.md).
 - How a flow is evaluated, and what an item stores: [the engine](./engine.md).
@@ -361,5 +394,6 @@ the scratch repos alone:
 - **For the owner: how do many pull requests a day land?** The options are a train built as a step
   and a worker in this plug-in, or the forge's own merge queue behind the merge job. Until then,
   each item merges alone, and a conflict sends it back to its build.
-- **For the owner: which repos get a scratch repo first?** Until then, a try of a step that writes
-  holds with `no try target`, and a try of triage or design runs.
+- **For the owner: which repos get a scratch repo first?** The scratch repos, the scratch forge
+  token and the try agent's entry are set up outside boxxy. Until then, `tryTargets` is empty,
+  dispatch refuses a try of a step that writes, and a try of triage or design runs.

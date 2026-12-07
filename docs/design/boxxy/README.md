@@ -1,7 +1,10 @@
 # boxxy design
 
-- **Decision records:** [0005](../../decisions/0005-the-core-stays-generic.md),
-  [0015](../../decisions/0015-stack.md), [0016](../../decisions/0016-layout.md)
+- **Decision records:** [0001](../../decisions/0001-claims-live-in-the-boxxy-store.md),
+  [0005](../../decisions/0005-the-core-stays-generic.md),
+  [0013](../../decisions/0013-one-write-path-per-fact.md), [0015](../../decisions/0015-stack.md),
+  [0016](../../decisions/0016-layout.md),
+  [0019](../../decisions/0019-credential-scope-in-server-config.md)
 
 boxxy queues work for a fleet of agents, runs it, and records what each piece of work cost. This
 design rebuilds it around a small core that knows nothing about software work. A plug-in declares
@@ -50,45 +53,54 @@ flowchart LR
 
 ## Design docs
 
-| Doc                                    | Covers                                                                                |
-| -------------------------------------- | ------------------------------------------------------------------------------------- |
-| [The kit](./kit.md)                    | the `define*` functions, the flow's handles, and the deployment check                 |
-| [The engine](./engine.md)              | how a flow is evaluated, what is stored per item, versions, and the explorer          |
-| [Dispatch](./dispatch.md)              | the claim, limits and pools, the worker port, attempts, questions and cancels         |
-| [The record](./record.md)              | the facts boxxy emits, their order, and what a consumer may rely on                   |
-| [Developing a deployment](./dev-loop.md) | the build, drafts, the plan, a try, `why`, and the CLI generated from the contract  |
-| [The software plug-in](./software.md)  | the steps, workers and flows for software work, and the forge                         |
+| Doc                                      | Covers                                                                        |
+| ---------------------------------------- | ----------------------------------------------------------------------------- |
+| [The kit](./kit.md)                      | the `define*` functions, the flow's handles, and the check of a deployment    |
+| [The engine](./engine.md)                | how a flow is evaluated, what is stored per item, versions, and the explorer  |
+| [Dispatch](./dispatch.md)                | the claim, limits and pools, the worker port, attempts, questions and cancels |
+| [The record](./record.md)                | the facts boxxy emits, their order, and what a consumer may rely on           |
+| [Developing a deployment](./dev-loop.md) | the build, drafts, the plan, a try, `why`, and the generated CLI              |
+| [The software plug-in](./software.md)    | the steps, workers and flows for software work, and the forge                 |
 
 ## Packages
 
-The rebuild adds one kind of folder, `plugins/`, beside the kinds
-[the layout](../../architecture/repo/layout.md) defines.
+The rebuild adds one kind of folder, `plugins/`, beside the kinds [the
+layout](../../architecture/repo/layout.md) defines.
 
 ```text
 apps/      server · cli            load a deployment; know no step
-libs/      kit                     new: the define* functions and the check
+libs/      kit                     the define* functions and the check
+           engine                  evaluates a flow over a history; the explorer
            model                   rewritten: item, run, attempt, history, seat, fact
            contract                rewritten: the API, with the CLI generated from it
+           software-ports          the forge, review gate and verifier ports
            content-hash · prompt-template
-modules/   engine                  new: evaluates a flow, stores what it wants
-           dispatch                the claim, the attempt machine, readings, the outbox
+modules/   dispatch                the claim, the attempt machine, stored evaluations, the outbox
            planning                pools and levers
            rules                   becomes the deployment loader
 adapters/  store-sqlite · auth-oauth · caller-proof-imp · notifier-atc · git-subprocess
-plugins/   software                new: the steps and flows of software work
-           worker-atc · forge-github · review-noslop · verify-wringer    moved from adapters/
-packages/  testing                 new: in-memory store, scripted worker, explorer
-           pepys                   reads the new record
+           bundler-bun             builds a deployment's sources into one bundle
+           forge-github · review-noslop · verifier-wringer
+plugins/   software                the steps, flows and job workers of software work
+           worker-atc              the agent-session worker; moved from adapters/
+packages/  testing                 history fixtures, and the engine's evaluate and explore
+           pepys                   reads the record
 ```
 
 `modules/closeout` and `modules/train` are removed. What they hold moves into the software plug-in
 as steps.
 
-- A plug-in imports the kit, libs and its own outside libraries. It imports no module, no app and
+- `@boxxy/kit` and `@boxxy/engine` are pure libs: neither reads a file, a clock or the store.
+- A plug-in imports libs and its own outside libraries. It imports no module, no adapter, no app and
   no other plug-in.
 - No module, lib or adapter imports a plug-in. Only the server names a plug-in, in the list of
   plug-ins it ships.
-- `@boxxy/kit` and `@boxxy/testing` are published, since a deployment repo installs them.
+- An adapter for a port of the software plug-in imports the port from `@boxxy/software-ports`, and
+  the server passes the adapter to the plug-in.
+- `@boxxy/testing` imports libs only. The repo's own in-memory store and scripted worker are test
+  helpers, and are not published.
+- A deployment repo installs `@boxxy/kit`, `@boxxy/testing`, `@boxxy/software` and
+  `@boxxy/worker-atc`, so each is published, with the libs they import.
 
 ## Decisions
 
@@ -99,11 +111,14 @@ as steps.
 - **The deployment is a repo of its own,** loaded live from a reviewed commit, so a change to a
   flow, a recipe or a policy needs no server deploy.
 - **Policy stays data.** Limits and pools are lists, not code.
-- **boxxy hosts no agent, holds no credential and stores no telemetry.** A worker host runs each
-  agent, a credential broker holds each secret, and consumers of the record store it.
+- **boxxy hosts no agent, holds no agent's credential and stores no telemetry.** A worker host runs
+  each agent, a credential broker gives each agent session its secrets, and consumers of the record
+  store it. The software plug-in's forge holds its own token, from the server's configuration.
+  [0019](../../decisions/0019-credential-scope-in-server-config.md)
 - **Prompts, skills, memory and decision records live outside boxxy.** boxxy passes them to a run
   by version, and records which versions each attempt ran with.
 - **The first version carries one software item from filed to merged,** through agent sessions as
   the worker host runs them today, with the record complete and with drafts, the plan and the try.
-  Sources, a second agent harness and the explorer come after. boxxy gives no verdict on an
+  Sources, a second agent harness and the explorer come after: the first version exercises a flow
+  through fixtures, the plan and tries. boxxy gives no verdict on an
   experiment: the record holds the data, and judging it is a consumer's job.
