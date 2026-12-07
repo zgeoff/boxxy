@@ -296,7 +296,7 @@ interface ExploredPath {
 - An item's version is set when the item is filed, and no call changes it. An item on `live` is evaluated under whichever version is live, so a revert of the live commit moves it.
 - Limits, pools and the planning signals come from the live version for every item.
 - An attempt records the hash of the version it was claimed under, and its result is parsed with that version's schema. The server keeps a version's bundle stored while an open item is pinned to it or an attempt claimed under it is unsettled, and loads it again after a restart.
-- The server holds 20 drafts at most, and refuses a put past that. A draft expires 24 hours after it is put. A challenger has no expiry. Removing one stops new items from being assigned to it, and each item pinned to it runs on it until the item ends.
+- The server holds 20 drafts at most, and refuses a put past that. A draft expires 24 hours after it is put. A challenger has no expiry. Once a challenger is removed, no new item is assigned to it, and each item pinned to it runs on it until the item ends.
 - An item pinned to a draft that has expired holds with the reason `draft expired`, and gets no further evaluation.
 - A source that fails the build or the check stores nothing, and the live version stays.
 - A stored value is never parsed again, so a flow reads a field that a later version added as absent from an older result. [The check](./kit.md) lets a live step's outcome gain only such a field.
@@ -319,7 +319,7 @@ interface ExploredPath {
 
 - **A flow is evaluated again from stored history.** A run is matched by its key, so a flow whose code changed still reads an old item's results.
 - **The server stores what each item wants,** so the claim's cost doesn't grow with the count of open items.
-- **Each item records the version it runs on, set at filing and never changed.** The field gives a try on a draft, and assignment to a challenger. It gives no staged rollout: reverting the deployment commit is the rollback.
+- **Each item records the version it runs on, set at filing and never changed.** With this field, the owner tries a draft on chosen items and assigns items to a challenger. The owner gets no staged rollout: to roll back, the owner reverts the deployment commit.
 - **The server builds each bundle itself.** A deployment needs no build step of its own.
 
 ## Designer's calls and assumptions
@@ -331,7 +331,7 @@ interface ExploredPath {
 - **A person's retry adds a budget and never restarts the attempt number.** One attempt number then names one attempt for the life of the key.
 - **The first version starts from an empty store.** The tables of the system this design replaces are not kept or migrated.
 - **Assumes an evaluator answers one evaluation in under 1 ms, the pipe included,** so 20,000 items on `live` refresh in under 20 seconds after a new live commit. A flow over 20,000 items of 10 entries ran in under a second in one process on Bun 1.4.3. The builder adds a benchmark of the refresh at 20,000 items through the child process. When it passes 60 seconds, the builder sends items to the evaluator in batches, and says so in the pull request.
-- **Assumes a loaded bundle costs about 10 KB of an evaluator's memory.** Measured on Bun 1.4.3. A removed version's evaluator exits, which frees it.
+- **Assumes a loaded bundle costs about 10 KB of an evaluator's memory.** Measured on Bun 1.4.3. A removed version's evaluator exits, which frees that memory.
 
 ## Accepted risks
 

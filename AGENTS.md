@@ -4,8 +4,9 @@ boxxy decides which task a fleet of coding agents works on next, and measures wh
 The repo is being rebuilt to the [design](docs/design/boxxy/README.md): the code on `main` is the
 system that design replaces. Make one change, from one task. Build what the task and its design doc
 specify, and keep the docs true: describe what you built in the architecture docs, and rewrite each
-sentence that your change makes false. Hand back an open pull request with green CI: watch its checks after each
-push, and fix each failure. Don't merge it: the repo owner merges every pull request.
+sentence that your change makes false. Hand back an open pull request with green CI: watch its
+checks after each push, and fix each failure. Don't merge it: the repo owner merges every pull
+request.
 
 These mistakes cost the most here:
 
@@ -29,8 +30,8 @@ These mistakes cost the most here:
 
 ## Before you start
 
-- Read the [design index](docs/design/boxxy/README.md). It defines the terms of the design, and
-  lists the design doc for each part.
+- Read the [design index](docs/design/boxxy/README.md) for the terms of the design and the design
+  doc for each part.
 - Read the design doc for the part your task builds, and each doc that doc links. When the task
   names none, find the doc by its subject in the design index. When the index has none, build from
   the task alone, and say so in the PR description.

@@ -2,7 +2,7 @@
 
 - **Decision records:** [0005](../../decisions/0005-the-core-stays-generic.md)
 
-A deployment and a plug-in are written with the kit, `@boxxy/kit`: a set of `define*` functions that
+Write a deployment and a plug-in with the kit, `@boxxy/kit`: a set of `define*` functions that
 return plain typed data, and one check that returns every fault in a deployment's declarations. The
 core knows steps, runs, items, limits and workers by name. Everything about software work, such as
 what a review returns, lives in a declaration made with the kit.
@@ -22,8 +22,8 @@ flowchart LR
 
 ### A step
 
-A step is a published contract: a name, an input, and one output schema per outcome. It says nothing
-about who runs it. The examples in this doc use two invented steps, `draft` and `check`.
+A step is a published contract: a name, an input, and one output schema per outcome. It leaves out
+who runs it. The examples in this doc use two invented steps, `draft` and `check`.
 [The software plug-in](./software.md) owns the steps of software work.
 
 ```ts
@@ -112,9 +112,9 @@ interface Recipe<S extends AnyStep, W extends AnyWorker> {
 A flow is one function, and the engine runs it from the top at every evaluation. `start` records
 that the flow wants a run under a key, and returns a handle at once. When the item's history holds a
 result under that key, the handle resolves with it. With none, the handle stays pending, and the
-evaluation ends there with the runs the flow asked for. So a flow is deterministic, and a key means
-the same run in every version of the flow. A renamed key leaves its old result unread and asks for
-the run again.
+evaluation ends there with the runs the flow asked for. A flow is deterministic, and a key means the
+same run in every version of the flow. A renamed key leaves its old result unread, and the flow asks
+for the run again.
 
 ```ts
 export const writeFlow = defineFlow({
@@ -145,8 +145,9 @@ export const writeFlow = defineFlow({
 });
 ```
 
-A handle splits starting from waiting. The flow above waits on each run in turn. The same handles
-run steps at once, race them, cancel one, start one and never wait, and file another item:
+A handle separates starting a run from waiting on it. The flow above waits on each run in turn.
+With the same handles, a flow runs steps at once, races them, cancels one, starts one and never
+waits, and files another item:
 
 ```ts
 const [a, b] = [draft.start('draft/a', inputA), draft.start('draft/b', inputB)];
@@ -377,8 +378,8 @@ type Fault =
   run, and a flow then holds no retry code. The option turned down is an option on each `start`.
 - **A flow files an item by the kind's name.** A flow in a plug-in cannot import a deployment's
   kinds. The check faults a source that names no kind. A flow's filing can take its kind from a
-  step's output, so a name no kind has, fields the kind refuses, and a `continues` on a worker that
-  cannot continue are faults at evaluation, which [the engine](./engine.md) defines.
+  step's output, so a name no kind has and fields the kind refuses are faults at evaluation. So is
+  a `continues` on a worker that cannot continue. [The engine](./engine.md) defines these faults.
 - **`first` reads the order results landed in the history.** `Promise.race` over two handles that
   both hold results would pick by position in the array.
 - **The handle is a real promise with the methods added.** An object with its own `then` method

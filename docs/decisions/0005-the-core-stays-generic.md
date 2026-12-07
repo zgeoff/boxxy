@@ -29,7 +29,7 @@ functions that a plug-in and a deployment declare their steps, flows and policy 
 A generic core keeps the cost of a new need in a plug-in or a deployment, where it can be added,
 measured and removed, and keeps the core small enough to stay correct. The older tool that boxxy
 replaces spent about 26 to 30 issues a week on its own upkeep, flat over three weeks (measured).
-Measuring core churn shows whether boxxy holds to this rule, instead of leaving it to judgement.
+Measuring core churn shows whether boxxy holds to this rule.
 
 ## Changes
 

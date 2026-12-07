@@ -6,8 +6,8 @@ Updated: 2026-12-08
 ## Decision
 
 boxxy splits its workspace into `apps/`, `modules/`, `adapters/`, `libs/`, `plugins/` and
-`packages/`. noslop and nixie use the first four, with wringer's package conventions. The
-[layout doc](../architecture/repo/layout.md) gives the tree and where a helper goes.
+`packages/`. noslop and nixie use the first four, with wringer's package conventions. For the tree
+and where a helper goes, read the [layout doc](../architecture/repo/layout.md).
 
 - Apps are composition roots: they build the adapters and pass them to modules.
 - Modules hold the domain and do no I/O. A module never imports an adapter.
@@ -41,8 +41,8 @@ boxxy splits its workspace into `apps/`, `modules/`, `adapters/`, `libs/`, `plug
 
 The core must stay pure (see [0005](./0005-the-core-stays-generic.md)), and the split makes that a
 build failure instead of a review comment. noslop and nixie run this split with the same
-tags, so agents that work across the repos meet one rule. A plug-in kind of its own lets the
-boundary check keep every name of software work out of the modules.
+tags, so agents that work across the repos meet one rule. With a package kind of its own for
+plug-ins, the boundary check keeps every name of software work out of the modules.
 
 ## Changes
 

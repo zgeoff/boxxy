@@ -6,16 +6,16 @@
   [0016](../../decisions/0016-layout.md),
   [0019](../../decisions/0019-credential-scope-in-server-config.md)
 
-boxxy queues work for a fleet of agents, runs it, and records what each piece of work cost. This
-design rebuilds it around a small core that knows nothing about software work. A plug-in declares
-the steps of one kind of work, and a deployment in its own repo declares one owner's flows,
-recipes and policy. The record of every run, and the tools to try a change against real work, let
-the owner see where the factory is weak and change it cheaply.
+boxxy queues work for a fleet of agents, runs it, and records what each piece of work cost. In this
+design, boxxy is rebuilt around a small core that knows nothing about software work. A plug-in
+declares the steps of one kind of work, and a deployment in its own repo declares one owner's
+flows, recipes and policy. With the record of every run, and the tools to try a change against
+real work, the owner sees where the fleet's work is weak and changes it cheaply.
 
 None of this design is built. The code on `main` is the system it replaces.
 
-A builder reads the terms below, then the doc for the part they build. Each doc's Contracts and
-Constraints are what the builder builds to.
+A builder reads the terms below, then the doc for the part they build, and builds to that doc's
+Contracts and Constraints.
 
 ## Shape
 
@@ -92,8 +92,8 @@ packages/  testing                 history fixtures, and the engine's evaluate
 ```
 
 `modules/closeout` is removed, and what it holds becomes the software plug-in's steps.
-`modules/train` is removed too: [the software plug-in](./software.md) puts a merge train out of
-scope.
+`modules/train` is removed too, because a merge train is out of scope for
+[the software plug-in](./software.md).
 
 - `@boxxy/kit` and `@boxxy/engine` are pure libs: neither reads a file, a clock or the store.
 - A plug-in imports libs and its own outside libraries. It imports no module, no adapter, no app and
@@ -105,7 +105,7 @@ scope.
 - `@boxxy/testing` imports libs only. The repo's own in-memory store and scripted worker are test
   helpers, and are not published.
 - A deployment repo installs `@boxxy/kit`, `@boxxy/testing`, `@boxxy/software` and
-  `@boxxy/worker-atc`, so each is published, with the libs they import.
+  `@boxxy/worker-atc`, so each is published, with the libs each one imports.
 
 ## Decisions
 
@@ -118,8 +118,8 @@ scope.
 - **Policy stays data.** Limits and pools are lists, not code.
 - **boxxy hosts no agent, holds no agent's credential and stores no telemetry.** A worker host runs
   each agent, a credential broker gives each agent session its secrets, and consumers of the record
-  store it. The software plug-in's forge holds its own token, from the server's configuration.
-  [0019](../../decisions/0019-credential-scope-in-server-config.md)
+  store the telemetry. The software plug-in's forge holds its own token, from the server's
+  configuration. [0019](../../decisions/0019-credential-scope-in-server-config.md)
 - **Prompts, skills, memory and decision records live outside boxxy.** boxxy passes them to a run
   by version, and records which versions each attempt ran with.
 - **The first version carries one software item from filed to merged,** through agent sessions as

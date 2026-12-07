@@ -31,5 +31,6 @@ and the host's commits bound what the attempt changed, with nothing for an agent
 
 ## Changes
 
-- 2026-12-03: both links are built. boxxy never writes the trailer. An agent adds it when it has the attempt ID, from `{{ attempt_id }}` in its recipe's prompt or from `attempt.current`.
+- 2026-12-03: both links are built. boxxy never writes the trailer. An agent adds it when it has
+  the attempt ID, from `{{ attempt_id }}` in its recipe's prompt or from `attempt.current`.
 - 2026-12-08: the outcome and the record's commits replaced the trailer and the hook.

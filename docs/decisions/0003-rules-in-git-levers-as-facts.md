@@ -31,7 +31,7 @@ A flow is a pure function of an item's history and a version, so every decision 
 exact declarations that made it. The commit does that, and a pull request makes each change
 diffable and reviewed before it reaches dispatch. Typed declarations let a flow branch and loop in
 a real language, and the type check refuses wrong wiring before the server loads it. Levers are the
-owner's direct steering, and a steer that waits for a review is no steer.
+owner's direct steering, and they must act without waiting for a review.
 
 ## Changes
 

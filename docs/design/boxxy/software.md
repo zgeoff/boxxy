@@ -162,10 +162,10 @@ export const mergeJob = defineWorker({
 | `person`          | signoff, an attended design                           | read    | the owner answers through the CLI or the MCP server    |
 
 `review-gate-job` takes no settings. [The kit](./kit.md) exports the `person` worker and defines a
-worker's `effects`, and [dispatch](./dispatch.md) hosts it.
+worker's `effects`, and [dispatch](./dispatch.md) hosts the `person` worker.
 
-An agent ends its attempt with one call. The server checks the value at the call, and refuses an
-invalid one back to the agent with no failure of the attempt. The accepted value is what the
+An agent ends its attempt with one call. The server checks the value at the call, and returns an
+invalid one to the agent without failing the attempt. The accepted value is what the
 `agent-session` worker's `done` reading carries:
 
 ```sh
@@ -210,7 +210,7 @@ interface Verifier {
 
 ### The starter flows
 
-The plug-in ships four flows:
+The plug-in ships these flows.
 
 | Flow           | Path                                                                              |
 | -------------- | --------------------------------------------------------------------------------- |
@@ -219,8 +219,8 @@ The plug-in ships four flows:
 | `design-build` | design, then the `build` flow's path from its build                               |
 | `design-only`  | design, then file the open items the design named                                 |
 
-This doc owns the `build` flow, and [the kit](./kit.md) says how a flow is written. A round is one
-build and what follows it, and `<n>` counts rounds from 1:
+This doc defines the `build` flow, and [the kit](./kit.md) shows how to write a flow. A round is
+one build and what follows it, and `<n>` counts rounds from 1:
 
 ```ts
 // @boxxy/software: the build flow, in outline
@@ -265,9 +265,9 @@ from it.
 
 ### The try target
 
-The server's configuration names a scratch repo for each repo a try may write for, and one agent
-whose credential reaches the scratch repos alone. A deployment cannot set either, so a draft cannot
-widen its own reach:
+In the server's configuration, the owner names a scratch repo for each repo a try may write for,
+and one agent whose credential reaches the scratch repos alone. A deployment cannot set either, so
+a draft cannot widen its own reach:
 
 ```ts
 // the server's configuration, read at start-up
@@ -330,13 +330,13 @@ Each write uses one identity, and the server's configuration holds or scopes eve
 
 - **The forge, the review tool and the verify tool are ports of the software plug-in.** The core
   has no port for any of them. [0005](../../decisions/0005-the-core-stays-generic.md)
-- **A typed outcome replaces the close-out.** A step's schema says what an agent must send, and the
-  flow reads it as data.
+- **A typed outcome replaces the close-out.** An agent sends a value that fits the step's schema,
+  and the flow reads it as data.
 - **An agent never decides a merge.** The merge job applies one pure rule to what the forge
   reports.
 - **A try pushes to a scratch repo that the server's configuration names.** No forge credential
   can be limited to a branch pattern, so the boundary is the repo. A draft is unreviewed code, so
-  nothing a draft declares decides where a try writes.
+  a draft never decides where a try writes.
 - **The server's agent scoping picks the try agent,** as it picks the agent that gets a review's
   read-only token. [0019](../../decisions/0019-credential-scope-in-server-config.md)
 

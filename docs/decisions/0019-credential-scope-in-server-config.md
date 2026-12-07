@@ -8,8 +8,8 @@ Updated: 2026-12-08
 Some agent sessions need a credential that others must never hold, such as a review session's clone
 token or a live check's prod credentials for one repo. Each session runs as an agent on the worker
 host, and the host's credential broker adds the credentials in that agent's broker profile to the
-session's outbound calls. The server config decides where each such agent may run. The deployment
-decides which agent a step uses, through the settings of the step's recipe.
+session's outbound calls. Set where each such agent may run in the server config. Pick the agent
+a step uses in the deployment, through the settings of the step's recipe.
 
 - The server config lists each agent whose broker profile holds a credential, with the steps it may
   run and, optionally, the repos. With no repos, the agent may run in any repo.

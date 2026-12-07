@@ -4,9 +4,9 @@ Date: 2026-11-04
 
 ## Decision
 
-Each kind of fact has one write path, and every code path that sees the fact calls it. A code path
-that reads a fact it is the first to see writes it through that path; it never reads it and moves
-on.
+Each kind of fact has one write path, and every code path that sees the fact calls it. When a code
+path is the first to see a fact, it writes the fact through that path, and never reads the fact and
+moves on.
 
 ## Rejected alternatives
 

@@ -36,5 +36,7 @@ open item becomes an item, and friction becomes a proposal for a named fix.
 
 ## Changes
 
-- 2026-12-03: boxxy rejects a close-out that doesn't parse, and no longer fails the agent's attempt. boxxy no longer reads the evidence to decide that an item is done. The runner writes the merge close-out, and the server builds the review close-out.
+- 2026-12-03: boxxy rejects a close-out that doesn't parse, and no longer fails the agent's
+  attempt. boxxy no longer reads the evidence to decide that an item is done. The runner writes the
+  merge close-out, and the server builds the review close-out.
 - 2026-12-08: a step's typed outcome replaced the close-out.

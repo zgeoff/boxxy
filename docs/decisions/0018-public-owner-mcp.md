@@ -4,12 +4,22 @@ Date: 2026-11-13
 
 ## Decision
 
-The server serves the owner's MCP tools on a third listener, the public door, behind OAuth. The OAuth server is a copy of the one in atc's `@atc/mcp`, in the package `@boxxy/auth-oauth`. A later shared package replaces the copy. The private owner listener stays as it is: no token, and the private network is its only gate.
+The server serves the owner's MCP tools on a third listener, the public door, behind OAuth. The
+OAuth server is a copy of the one in atc's `@atc/mcp`, in the package `@boxxy/auth-oauth`. A later
+shared package replaces the copy. The private owner listener stays as it is: no token, and the
+private network is its only gate.
 
-- The door serves `/mcp`, the OAuth routes and the sign-in pages, and never `/rpc` or `/healthz`. It sits on a port of its own, which the configuration sets, and is off when the configuration has no `publicDoor` section.
-- A client is a public client that the owner adds with `boxxy auth clients add`. The door has no dynamic client registration. Each authorization needs a fresh passkey sign-in, then a consent page where only `read` starts ticked.
-- A token holds `read`, `write` or both. `read` covers every tool that changes nothing, and `write` covers every tool that changes state. A tool with no scope in the access table is not served.
-- The owner manages passkey enrollment, clients and grants with `boxxy auth` commands, which call procedures on the private owner listener. The public door never serves those procedures.
+- The door serves `/mcp`, the OAuth routes and the sign-in pages, and never `/rpc` or `/healthz`. It
+  sits on a port of its own, which the configuration sets, and is off when the configuration has no
+  `publicDoor` section.
+- The owner adds each client, a public client, with `boxxy auth clients add`. The door has no
+  dynamic client registration. Each authorization needs a fresh passkey sign-in, then a consent page
+  where only `read` starts ticked.
+- A token holds `read`, `write` or both. `read` covers every tool that changes nothing, and `write`
+  covers every tool that changes state. The door never serves a tool with no scope in the access
+  table.
+- The owner manages passkey enrollment, clients and grants with `boxxy auth` commands, which call
+  procedures on the private owner listener. The public door never serves those procedures.
 - The OAuth state lives in an auth database beside the store file, readable by its owner only.
 
 ## Rejected alternatives
@@ -21,4 +31,8 @@ The server serves the owner's MCP tools on a third listener, the public door, be
 
 ## Why
 
-The owner's assistant runs in a hosted service and has to reach boxxy from anywhere. The private owner listener is reachable only from the owner's network, and a token for a public endpoint needs an authorization server that proves the owner approved each client. atc already runs one that fits a single owner, so boxxy copies it with its own scopes and keeps the private listener and its rules unchanged.
+The owner's assistant runs in a hosted service and has to reach boxxy from anywhere. The private
+owner listener is reachable only from the owner's network, and a token for a public endpoint needs
+an authorization server that proves the owner approved each client. atc already runs one that fits a
+single owner, so boxxy copies it with its own scopes and keeps the private listener and its rules
+unchanged.

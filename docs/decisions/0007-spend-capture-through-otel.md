@@ -10,7 +10,7 @@ the ordered facts boxxy writes for any consumer.
 
 - A worker's reading carries the attempt's token totals by model: input, output, cache read and
   cache write.
-- The record names the totals with OpenTelemetry's model usage names, such as
+- boxxy names the totals in the record with OpenTelemetry's model usage names, such as
   `gen_ai.usage.input_tokens`. boxxy takes the names from that standard and nothing else.
 - Input tokens include cached tokens, as the standard counts them. A worker whose host reports
   input without the cache adds the two cache counts.

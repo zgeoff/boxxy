@@ -24,7 +24,7 @@ flowchart LR
 
 ### Commands
 
-Each command is one procedure. The CLI is generated from the contract with `@zgeoff/orpc-cli`: one
+Each command is one procedure. `@zgeoff/orpc-cli` generates the CLI from the contract, with one
 command per procedure, flags from the input schema, one line of JSON on stdout, and shared exit
 codes.
 
@@ -125,9 +125,9 @@ declare function loadHistory<K extends AnyKind>(kind: K, path: string): Promise<
 declare function evaluate<K extends AnyKind>(input: { kind: K; item: Item<z.ZodObject>; history: HistoryBuilder<K> }): Promise<Evaluation>;
 ```
 
-`Evaluation` and `evaluate` belong to [the engine](./engine.md). The builder gives each entry the
-recipe the kind binds to its handle, counts each key's attempts from 1, and numbers the entries in
-the order of the calls.
+[The engine](./engine.md) defines `Evaluation` and `evaluate`. The history builder gives each
+entry the recipe the kind binds to its handle, counts each key's attempts from 1, and numbers the
+entries in the order of the calls.
 
 ### The plan
 
@@ -201,10 +201,10 @@ interface TryFiled {
 }
 ```
 
-A try target is where a worker writes for an item on a draft, in place of the real thing. The
-server's configuration gives a writing worker its try target. A deployment and a draft cannot set
+A try target is where a worker writes for an item on a draft, in place of the real thing. Set a
+writing worker's try target in the server's configuration: neither a deployment nor a draft can set
 one. [Dispatch](./dispatch.md) applies the rule before each start, and
-[the software plug-in](./software.md) says what the try target of software work is.
+[the software plug-in](./software.md) defines the try target of software work.
 
 A challenger is a pinned version with no expiry, for comparing two versions on real work.
 `challenger.put` takes `{ commit, kind, share }`, and `challenger.remove` takes `{ kind }`.
@@ -308,7 +308,7 @@ interface Why {
   files nothing, whatever the worker's effects. A copy at a sign-off is refused the same way.
 - Each run that evaluation starts gets, through the worker's start, the image digest and the start
   commit that the past item's attempt under `at` recorded.
-- The comparison of a try gives, for each run under a key the past item ran too: both outcomes,
+- For each run under a key the past item ran too, the comparison of a try shows both outcomes,
   the paths where the two values differ, both usages and both run times. A usage that the record
   holds as unavailable is given as unavailable.
 
@@ -333,10 +333,10 @@ interface Why {
 - **The loop is in the first version.** A draft, a plan and a try matter more than a second agent
   harness.
 - **An item records which version it runs on, set once at filing.** Most items follow the live
-  version. That one field gives tries and the assignment of experiments, and it does no more.
+  version. Tries and the assignment of experiments use that one field, and it serves nothing else.
 - **An item on a draft is a throwaway copy.** It never becomes real work.
-- **boxxy gives no verdict on an experiment.** The record holds the data, and judging it belongs
-  to whoever reads the record.
+- **boxxy gives no verdict on an experiment.** The record holds the data, and whoever reads the
+  record judges it.
 - **The CLI is generated from the contract,** and a refusal is a declared error with a next command.
 
 ## Designer's calls and assumptions
@@ -387,14 +387,13 @@ interface Why {
 
 - A verdict, a score or a promotion gate for an experiment.
 - The explorer, which feeds a flow every outcome of its runs. The first version exercises a flow
-  through fixtures, the plan and tries. [The engine](./engine.md) holds the explorer's contract.
+  through fixtures, the plan and tries. The explorer's contract is in [the engine](./engine.md).
 
 ## Open questions
 
 - **For the owner: the try target for software work.** A scratch repo, a token scoped to that
-  repo, and an agent entry on the worker host all live outside boxxy, and the owner sets them up
-  and names them in the server's configuration. [The software plug-in](./software.md) says what
-  each must be. Until they exist, a try of a step that writes fails its attempt, and a try of a
-  step that only reads runs.
+  repo, and an agent entry on the worker host all live outside boxxy. The owner sets each up as
+  [the software plug-in](./software.md) describes, and names it in the server's configuration.
+  Until they exist, a try of a step that writes fails its attempt, and one that only reads runs.
 - **For the owner: a token minted per try.** It waits on per-session GitHub App tokens at the
   credential broker. Until then the try target uses one long-lived token scoped to its repo.

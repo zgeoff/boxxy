@@ -2,10 +2,10 @@
 
 - **Decision records:** [0013](../../decisions/0013-one-write-path-per-fact.md)
 
-boxxy emits one ordered stream of facts about every item, run and attempt. Any consumer reads it:
-a telemetry store, a trace exporter, a dashboard. The record is a published contract, like a
-step's outcomes, so a consumer written against one version keeps working on the next. It is how
-the owner sees what each piece of work cost, where it waited, and why it ran.
+boxxy emits one ordered stream of facts about every item, run and attempt. Any consumer can read
+it, such as a telemetry store, a trace exporter or a dashboard. The record is a published contract,
+like a step's outcomes, so a consumer written against one version keeps working on the next. The
+owner reads it to see what each piece of work cost, where it waited, and why it ran.
 
 ## Shape
 
@@ -47,8 +47,8 @@ type SinkAnswer =
   | { readonly kind: 'refused-sink'; readonly status: number; readonly reason: string };
 ```
 
-The server's configuration lists the sinks by name. An entry may give `startAt`: the first
-sequence a sink with no stored cursor is sent.
+List the sinks by name in the server's configuration. An entry may set `startAt`, the first
+sequence the sender sends to a sink with no stored cursor.
 
 ### The envelope
 
@@ -299,7 +299,7 @@ interface ModelUsage {
 
 ### What one settled attempt gives a consumer
 
-A consumer joins the facts of one attempt on `attemptId`, and has:
+A consumer that joins the facts of one attempt on `attemptId` can answer these questions.
 
 | Question     | Answer                                                                 | From                                             |
 | ------------ | ---------------------------------------------------------------------- | ------------------------------------------------ |
@@ -330,10 +330,10 @@ A consumer joins the facts of one attempt on `attemptId`, and has:
   to start, and names the oldest sequence it holds.
 - A sink that answers `retry` gets the same batch again. A fact reaches a sink at least once, so a
   consumer drops a `sequence` it already holds.
-- A sink that answers `refused-batch` or `refused-sink` stops that sink's stream at the batch, and
+- A `refused-batch` or `refused-sink` answer stops that sink's stream at the batch, and
   the runner's status shows the sink, the sequence and the reason. The other sinks carry on. The
   sink's cursor stays, and the sender resumes from it at the next start of the server.
-- No fact is deleted before every configured sink has stored it.
+- The server never deletes a fact before every configured sink has stored it.
 - Every `attempt.claimed` is followed by one `attempt.returned` or one `attempt.settled` with the
   same `attemptId`, and never both.
 - A fact holds no prompt text, no step input and no outcome value. It holds a version, a commit or
@@ -358,8 +358,8 @@ A consumer joins the facts of one attempt on `attemptId`, and has:
 
 ## Decisions
 
-- **boxxy emits facts and stores no telemetry.** Reports, cost queries and traces belong to
-  consumers.
+- **boxxy emits facts and stores no telemetry.** Consumers build the reports, cost queries and
+  traces.
 - **A step a person runs is recorded like any other,** so the owner's own time is measured with
   no extra mechanism.
 
