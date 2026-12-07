@@ -159,7 +159,7 @@ interface AttemptClaimed extends Envelope<'attempt.claimed'> {
   readonly pool: string;
 }
 
-// The worker refused the start for capacity. The claim is undone and the run waits again. The
+// The worker refused the start for `capacity` or `host-unavailable`. The run waits again. The
 // attempt keeps its number, and spends none of the recipe's attempts.
 interface AttemptReturned extends Envelope<'attempt.returned'> {
   readonly attempt: AttemptRef;
@@ -169,9 +169,8 @@ interface AttemptReturned extends Envelope<'attempt.returned'> {
 interface AttemptStarted extends Envelope<'attempt.started'> {
   readonly attempt: AttemptRef;
 
-  // what only the worker knows once it starts; null when the worker has no such thing
-  readonly imageDigest: string | null;
-  readonly startCommit: string | null;
+  // the bag of text the worker recorded at the start, as dispatch defines; the core reads none of it
+  readonly recorded: Readonly<Record<string, string>>;
 }
 
 interface AttemptAsked extends Envelope<'attempt.asked'> {
@@ -204,7 +203,6 @@ interface AttemptSettled extends Envelope<'attempt.settled'> {
 
   // a hash of the outcome's value, for `done`; null for every other end
   readonly valueHash: string | null;
-  readonly endCommit: string | null;
   readonly usage: Usage;
 }
 
@@ -310,9 +308,9 @@ A consumer joins the facts of one attempt on `attemptId`, and has:
 | How long     | queue time (wanted to claimed), start time, run time                   | differences of those                             |
 | Time away    | a person's delay, and time asleep with no seat                         | asked to answered, and slept to woke             |
 | Seat wait    | the wait for a seat after an answer or a wake                          | answered or woke, to resumed                     |
-| With what    | deployment version, recipe hash, input versions, image, start commit   | `version`, `RanWith`, `attempt.started`          |
+| With what    | deployment version, recipe hash, input versions, the worker's bag      | `version`, `RanWith`, `attempt.started`          |
 | At what cost | tokens by model                                                        | `usage`                                          |
-| How it ended | the outcome, or failed, lost, timed out or cancelled; the end commit   | `attempt.settled`                                |
+| How it ended | the outcome, or failed, lost, timed out or cancelled                   | `attempt.settled`                                |
 | Why it ran   | the fact that caused the evaluation, and the keys it read              | `trigger` and `reads` of `run.wanted`            |
 | Why then     | the pool, the signals and the seats at the pick                        | `decision.recorded`, `attempt.claimed`           |
 | Is it real   | whether the item is a try                                              | `try`                                            |
@@ -380,8 +378,8 @@ A consumer joins the facts of one attempt on `attemptId`, and has:
   reports `unavailable` for those attempts and the builder says so in the pull request.
 - **Assumes the worker host can report the image digest and the commit a workspace started at.**
   The host pins a commit when it clones a workspace. The builder checks that the host returns it.
-  When it does not, the worker resolves the commit before it starts the attempt, and reports a
-  null image digest.
+  When it does not, the worker resolves the commit before it starts the attempt, and leaves the
+  image digest out of the bag. [The software plug-in](./software.md) names the bag's keys.
 
 ## Accepted risks
 

@@ -91,7 +91,8 @@ export const merge = defineStep({
     closed: z.object({}),
     stalled: z.object({ pending: z.array(z.string()) }), // a required check stayed pending
     refused: z.object({ reason: z.string() }), // the forge refused a clean, green head
-    blocked: z.object({ reason: z.string() }), // no pull request to read, or no head in it
+    // no pull request to read, no head in it, or a repo the job may not write to
+    blocked: z.object({ reason: z.string() }),
   },
 });
 
@@ -160,11 +161,12 @@ export const mergeJob = defineWorker({
 | `merge-job`       | merge                                                 | write   | the merge rule, applied on each tick, names an outcome |
 | `person`          | signoff, an attended design                           | read    | the owner answers through the CLI or the MCP server    |
 
-`review-gate-job` takes no settings. The `person` worker is the server's own, and
-[dispatch](./dispatch.md) defines it. [The kit](./kit.md) defines a worker's `effects`.
+`review-gate-job` takes no settings. [The kit](./kit.md) exports the `person` worker and defines a
+worker's `effects`, and [dispatch](./dispatch.md) hosts it.
 
-An agent ends its attempt with one call. The server checks the value against the step's schema for
-that outcome:
+An agent ends its attempt with one call. The server checks the value at the call, and refuses an
+invalid one back to the agent with no failure of the attempt. The accepted value is what the
+`agent-session` worker's `done` reading carries:
 
 ```sh
 boxxy attempt finish --outcome built --value-file out.json
@@ -251,17 +253,15 @@ Each line of the rules file that the deployment replaces has one place in this s
 ### What a run records for a rerun
 
 ```ts
-// @boxxy/worker-atc reports this for each attempt; the record doc owns the fact that carries it
-interface WorkspaceReading {
-  readonly repo: string;
-  readonly startCommit: string; // the commit the workspace was cloned at
-  readonly endCommit: string | null; // the branch tip when the attempt ended
-  readonly imageDigest: string | null; // null when the worker host reports none
-}
+// @boxxy/worker-atc puts these keys in the `recorded` bag of a start, which dispatch defines
+{ repo: 'acme/widgets', startCommit: '9f2c…', imageDigest: 'sha256:…' }
+// `startCommit`: the commit the workspace was cloned at
+// `imageDigest`: left out when the worker host reports none
 ```
 
-When a try reruns a past run, [dispatch](./dispatch.md) passes the worker that run's start commit
-and image digest, and the worker starts the session from them.
+The branch tip at the end of a build is the `head` of its `built` outcome. When a try reruns a past
+run, [dispatch](./dispatch.md) passes the worker that run's bag, and the worker starts the session
+from it.
 
 ### The try target
 
@@ -395,5 +395,5 @@ Each write uses one identity, and the server's configuration holds or scopes eve
   and a worker in this plug-in, or the forge's own merge queue behind the merge job. Until then,
   each item merges alone, and a conflict sends it back to its build.
 - **For the owner: which repos get a scratch repo first?** The scratch repos, the scratch forge
-  token and the try agent's entry are set up outside boxxy. Until then, `tryTargets` is empty,
-  dispatch refuses a try of a step that writes, and a try of triage or design runs.
+  token and the try agent's entry are set up outside boxxy. Until then, `tryTargets` is empty and
+  no software step can be tried, since `agent-session` is a write worker. Tests and the plan work.

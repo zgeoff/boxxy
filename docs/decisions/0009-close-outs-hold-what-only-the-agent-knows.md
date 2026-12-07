@@ -7,9 +7,7 @@ Updated: 2026-12-08
 
 An agent ends a run by sending one of the step's outcomes, and the outcome holds only what the
 agent alone knows. Tokens, time, versions and commits come from the record. Each step declares a
-schema for each of its outcomes, and the flow reads the outcome as data. The
-[kit design](../design/boxxy/kit.md) defines a step, and the
-[software design](../design/boxxy/software.md) defines the outcomes of software work.
+schema for each of its outcomes, and the flow reads the outcome as data.
 
 - When an agent's value fails the step's schema, the server records nothing and returns every
   schema issue.

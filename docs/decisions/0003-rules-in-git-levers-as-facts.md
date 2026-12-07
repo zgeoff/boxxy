@@ -11,8 +11,7 @@ boxxy takes two kinds of input, stored in two places.
   plug-ins, recipes, flows, kinds, sources, limits and pools. A change is a pull request that takes
   the full review gate. The server loads a version only from a reviewed commit, and each item
   records the version it runs on. Before a change merges, a plan shows which items the changed
-  flow would move. The [kit design](../design/boxxy/kit.md) defines the declarations, and
-  [Developing a deployment](../design/boxxy/dev-loop.md) describes the plan.
+  flow would move.
 - **Levers** are facts written through the API: expedite, defer, retry and release. They act at
   once and need no pull request.
 - Limits and pools stay data inside the deployment: lists, with no code.
@@ -36,6 +35,4 @@ owner's direct steering, and a steer that waits for a review is no steer.
 
 ## Changes
 
-- 2026-12-03: a rules folder with no `.git` loads with no check, as the server has done since
-  2026-11-12.
 - 2026-12-08: the rules file and its plug-in code became a deployment of TypeScript declarations.

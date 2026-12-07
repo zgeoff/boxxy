@@ -14,10 +14,10 @@ The server serves the owner's MCP tools on a third listener, the public door, be
 
 ## Rejected alternatives
 
-| Option                                | Why not                                                                                                                                 |
-| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| a private relay in front of the owner listener | the owner cancelled it; the door needs no relay and no port-forward                                                                |
-| impz's approve-a-code sign-in         | it approves a code with an owner token, and boxxy has no owner token to approve with |
+| Option                                         | Why not                                                                              |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------ |
+| a private relay in front of the owner listener | the owner cancelled it; the door needs no relay and no port-forward                  |
+| impz's approve-a-code sign-in                  | it approves a code with an owner token, and boxxy has no owner token to approve with |
 
 ## Why
 

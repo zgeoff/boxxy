@@ -14,8 +14,7 @@ catalog pins each version.
 - Lint and format: oxlint with `tsrs-lint` for type-aware lint, and oxfmt, with the shared configs.
 - API: oRPC v2 beta on Elysia 2.0 rc, because v2 has the MCP integration. The server serves its
   contract as the oRPC API and as an MCP endpoint.
-- CLI: generated from the API contract with `@zgeoff/orpc-cli`
-  ([Developing a deployment](../design/boxxy/dev-loop.md)).
+- CLI: generated from the API contract with `@zgeoff/orpc-cli`.
 - Store: Kysely on `bun:sqlite`.
 - Libraries: zod 4, ts-pattern, and xstate for the attempt machine alone. The server writes its
   logs as JSON lines to stderr, with no log library.
@@ -30,7 +29,8 @@ catalog pins each version.
 | Elysia 1.4                                       | Elysia 2.0 rc runs oRPC 1.16 in pepys, and a pepys spike passed with MCP beside it; the project adopts new major versions early |
 | oRPC 1.16                                        | has no MCP integration, and the server serves its contract as MCP too                                                           |
 | a hand-written CLI on `node:util` `parseArgs`    | the earlier decision: each command existed once in the contract and again in the CLI                                            |
-| gunshi for the CLI                               | the contract already names each command and its inputs                                                                          || Turso with pepys's own Kysely dialect            | boxxy needs one local SQLite file with a write transaction, which `bun:sqlite` gives                                            |
+| gunshi for the CLI                               | the contract already names each command and its inputs                                                                          |
+| Turso with pepys's own Kysely dialect            | boxxy needs one local SQLite file with a write transaction, which `bun:sqlite` gives                                            |
 | tsdown for declarations                          | the newer repos emit declarations with tsrs                                                                                     |
 | a result library such as Effect or neverthrow    | no repo uses one; expected outcomes are union values branched with ts-pattern                                                   |
 

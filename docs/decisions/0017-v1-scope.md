@@ -5,9 +5,7 @@ Updated: 2026-12-08
 
 ## Decision
 
-A deployment caps running work with named limits. The
-[kit design](../design/boxxy/kit.md#limits-and-pools) defines a limit, and the
-[dispatch design](../design/boxxy/dispatch.md) describes how the claim takes seats.
+A deployment caps running work with named limits.
 
 - A limit has a maximum and a filter. A running attempt holds one seat in every limit whose filter
   its run matches.

@@ -9,8 +9,7 @@ Some agent sessions need a credential that others must never hold, such as a rev
 token or a live check's prod credentials for one repo. Each session runs as an agent on the worker
 host, and the host's credential broker adds the credentials in that agent's broker profile to the
 session's outbound calls. The server config decides where each such agent may run. The deployment
-decides which agent a step uses, through the settings of the step's recipe
-([the software design](../design/boxxy/software.md)).
+decides which agent a step uses, through the settings of the step's recipe.
 
 - The server config lists each agent whose broker profile holds a credential, with the steps it may
   run and, optionally, the repos. With no repos, the agent may run in any repo.

@@ -5,9 +5,7 @@ Updated: 2026-12-08
 
 ## Decision
 
-A deployment orders work with data. The [kit design](../design/boxxy/kit.md#limits-and-pools)
-defines a pool, and the [dispatch design](../design/boxxy/dispatch.md) describes how the claim
-walks one.
+A deployment orders work with data.
 
 - A pool is a filter for the runs it takes and a list of signal names for their order, such as
   `expedited` and `oldest`. The claim walks a pool's runs in that order.

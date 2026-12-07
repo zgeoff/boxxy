@@ -6,9 +6,8 @@ Updated: 2026-12-08
 ## Decision
 
 The core is items, steps, runs, attempts, facts and the kit. A need of one kind of work goes into
-a plug-in or a deployment, never into a special case in core code. The
-[design index](../design/boxxy/README.md) draws the core, and the
-[kit design](../design/boxxy/kit.md) defines what a plug-in and a deployment declare.
+a plug-in or a deployment, never into a special case in core code. The kit is the set of `define*`
+functions that a plug-in and a deployment declare their steps, flows and policy with.
 
 - The core knows no step by name. Software work, with its pull requests, reviews and merges, is a
   plug-in.

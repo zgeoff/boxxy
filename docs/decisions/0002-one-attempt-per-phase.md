@@ -7,12 +7,10 @@ Updated: 2026-12-08
 
 Triage, design, build and review are steps of an item's flow, not standing roles. Each run of a
 step starts a fresh session with its own recipe, and the session stops when the run settles. A
-retry is a new attempt at the run. The [design index](../design/boxxy/README.md) defines steps,
-runs and attempts.
+retry is a new attempt at the run.
 
 A flow makes one exception, by name: a run started with `continues` picks up the session of an
-earlier run of the same step, such as a build that answers a review's findings. The
-[kit design](../design/boxxy/kit.md) defines `continues`.
+earlier run of the same step, such as a build that answers a review's findings.
 
 ## Rejected alternatives
 

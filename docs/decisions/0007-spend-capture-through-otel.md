@@ -5,9 +5,8 @@ Updated: 2026-12-08
 
 ## Decision
 
-boxxy takes each attempt's token spend from the worker that runs it, and emits it in the record.
-The [dispatch design](../design/boxxy/dispatch.md) defines a worker's reading, and the
-[record design](../design/boxxy/record.md) defines the usage a fact carries.
+boxxy takes each attempt's token spend from the worker that runs it, and emits it in the record:
+the ordered facts boxxy writes for any consumer.
 
 - A worker's reading carries the attempt's token totals by model: input, output, cache read and
   cache write.

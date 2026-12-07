@@ -7,8 +7,7 @@ Updated: 2026-12-08
 
 boxxy splits its workspace into `apps/`, `modules/`, `adapters/`, `libs/`, `plugins/` and
 `packages/`. noslop and nixie use the first four, with wringer's package conventions. The
-[layout doc](../architecture/repo/layout.md) gives the tree and where a helper goes, and the
-[design index](../design/boxxy/README.md#packages) gives the packages of the rebuild.
+[layout doc](../architecture/repo/layout.md) gives the tree and where a helper goes.
 
 - Apps are composition roots: they build the adapters and pass them to modules.
 - Modules hold the domain and do no I/O. A module never imports an adapter.
@@ -31,11 +30,11 @@ boxxy splits its workspace into `apps/`, `modules/`, `adapters/`, `libs/`, `plug
 
 ## Rejected alternatives
 
-| Option                                                           | Why not                                                                                                     |
-| ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| wringer's flat `packages/<folder>`                               | boxxy talks to several outside systems from the start: the store, atc, pepys, GitHub and capacity providers |
-| atc's nested `packages/` with folder zones                       | it enforces direction with zones only, with no package-kind tags                                            |
-| guards against dumping grounds: name, depth or file-count checks | dropped when the layout was signed off; the boundary tags and import zones are the enforced guards          |
+| Option                                                           | Why not                                                                                                             |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| wringer's flat `packages/<folder>`                               | boxxy talks to several outside systems from the start: the store, atc, pepys, GitHub and capacity providers         |
+| atc's nested `packages/` with folder zones                       | it enforces direction with zones only, with no package-kind tags                                                    |
+| guards against dumping grounds: name, depth or file-count checks | dropped when the layout was signed off; the boundary tags and import zones are the enforced guards                  |
 | plug-ins as adapters                                             | the earlier decision: an adapter serves a port that a module owns, so each domain's steps needed a port in the core |
 
 ## Why

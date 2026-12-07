@@ -291,7 +291,7 @@ interface ExploredPath {
 
 **Versions**
 
-- The server builds every bundle itself, from source files: a commit's for the live version, and the files a caller puts for a draft or a challenger. The hash is always the server's.
+- The server builds every bundle itself, from source files: a commit's for the live version and for a challenger, and the files a caller puts for a draft. The hash is always the server's.
 - A deployment imports the kit, published plug-ins, zod and its own files. A bundle that imports anything else fails the put. The bundle holds every import but the kit and zod, which resolve to the evaluator's own copies.
 - An item's version is set when the item is filed, and no call changes it. An item on `live` is evaluated under whichever version is live, so a revert of the live commit moves it.
 - Limits, pools and the planning signals come from the live version for every item.

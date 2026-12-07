@@ -110,7 +110,8 @@ the checks keep the domain logic free of I/O, and
     gives none.
   - To change a decision, edit its record in place, and add an `Updated: YYYY-MM-DD` line under its
     date.
-  - Remove a record when the thing it decides about no longer exists.
+  - Remove a record only when the task asks, and only when the thing it decides about no longer
+    exists.
 
 ## Verify before you hand off
 

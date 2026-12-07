@@ -14,6 +14,9 @@ the owner see where the factory is weak and change it cheaply.
 
 None of this design is built. The code on `main` is the system it replaces.
 
+A builder reads the terms below, then the doc for the part they build. Each doc's Contracts and
+Constraints are what the builder builds to.
+
 ## Shape
 
 ```mermaid
@@ -47,7 +50,8 @@ flowchart LR
 - **Plug-in:** a package of steps, workers and flows for one domain, built on the kit alone.
 - **Deployment:** one owner's plug-ins, recipes, flows, kinds, sources, limits and pools, in a
   repo of its own. The server loads it from a reviewed commit.
-- **Version:** one loaded deployment commit. Each item records the version it runs on.
+- **Version:** one built deployment: the live commit, a draft or a challenger. Each item records
+  the version it runs on.
 - **Draft:** an unmerged version, loaded so that chosen items can run on it.
 - **The record:** the ordered facts boxxy emits about every item and run, for any consumer.
 
@@ -87,8 +91,9 @@ packages/  testing                 history fixtures, and the engine's evaluate
            pepys                   reads the record
 ```
 
-`modules/closeout` and `modules/train` are removed. What they hold moves into the software plug-in
-as steps.
+`modules/closeout` is removed, and what it holds becomes the software plug-in's steps.
+`modules/train` is removed too: [the software plug-in](./software.md) puts a merge train out of
+scope.
 
 - `@boxxy/kit` and `@boxxy/engine` are pure libs: neither reads a file, a clock or the store.
 - A plug-in imports libs and its own outside libraries. It imports no module, no adapter, no app and
@@ -120,5 +125,6 @@ as steps.
 - **The first version carries one software item from filed to merged,** through agent sessions as
   the worker host runs them today, with the record complete and with drafts, the plan and the try.
   Sources, a second agent harness and the explorer come after: the first version exercises a flow
-  through fixtures, the plan and tries. boxxy gives no verdict on an
-  experiment: the record holds the data, and judging it is a consumer's job.
+  through fixtures, the plan and tries. Drafts and tries wait on the open question in
+  [the engine](./engine.md#open-questions) about the evaluator's network. boxxy gives no verdict on
+  an experiment: the record holds the data, and judging it is a consumer's job.

@@ -5,8 +5,7 @@ Updated: 2026-12-08
 
 ## Decision
 
-boxxy's own SQLite store writes every claim, in one write transaction. The
-[dispatch design](../design/boxxy/dispatch.md) describes the claim.
+boxxy's own SQLite store writes every claim, in one write transaction.
 
 - In that transaction, the claim reads the wanted runs, takes a seat in each limit the run counts
   in, and writes the attempt and its facts, or it writes nothing.

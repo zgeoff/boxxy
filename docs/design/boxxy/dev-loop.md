@@ -222,7 +222,7 @@ const why = await client.item.why({ item: 'item-388' });
 ```
 
 ```ts
-// @boxxy/contract. Every field but `wanted[].ahead` and `limits` is the item's stored evaluation.
+// @boxxy/contract. Each field is read from stored data, which Constraints lists.
 interface Why {
   readonly version: string;
   readonly flow: string;
@@ -246,8 +246,9 @@ interface Why {
 
 **Commands and errors**
 
-- Every command is one procedure in the contract. A command that reads the working tree carries a
-  local-only mark, and the server refuses a call to it.
+- Every command is one procedure in the contract. A command the table marks `locally` carries a
+  local-only mark, and the server serves no procedure for it. `plan` and `draft put` read the
+  working tree in the CLI, and send its files to a procedure on the server.
 - The MCP tools come from the same contract, with the same inputs, outputs and errors.
 - Every command prints one line of JSON on stdout, or JSON lines for a command that streams. An
   error goes to stderr in the declared shape.
@@ -277,7 +278,7 @@ interface Why {
 - The server builds, loads and evaluates a plan's and a draft's code in an evaluator process with
   no network access, as [the engine](./engine.md) defines, and never in its own process.
 - The plan writes nothing to the store, and loads no version for an item to run on.
-- A plan over 20,000 open items returns in under 10 seconds.
+- A plan over 20,000 open items returns in under 60 seconds.
 - A draft or a plan never changes a limit or a pool. Both read the live version's policy.
 
 **Drafts**
@@ -313,7 +314,8 @@ interface Why {
 
 **Why**
 
-- `why` reads the stored evaluation and the claim's stored decision. It evaluates nothing.
+- `why` reads the stored evaluation, the state of each wanted run's attempt, and the claim's
+  stored decision. It evaluates nothing.
 
 **Challengers and rollback**
 

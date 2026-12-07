@@ -6,7 +6,7 @@ Date: 2026-11-04
 
 Each kind of fact has one write path, and every code path that sees the fact calls it. A code path
 that reads a fact it is the first to see writes it through that path; it never reads it and moves
-on. The [record design](../design/boxxy/record.md) lists the facts.
+on.
 
 ## Rejected alternatives
 
@@ -14,7 +14,7 @@ on. The [record design](../design/boxxy/record.md) lists the facts.
 | ---------------------------------------------- | ----------------------------------------------------------------------------------- |
 | one write path that only one code path calls   | when that code path stops running, the fact stops being recorded, and nothing fails |
 | each code path writes its own copy of the fact | the copies drift apart, and queries must pick one                                   |
-| recover missing facts later by a backfill | a backfill finds the gap only after the measurements built on it are wrong     |
+| recover missing facts later by a backfill      | a backfill finds the gap only after the measurements built on it are wrong          |
 
 ## Why
 

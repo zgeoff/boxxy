@@ -6,9 +6,7 @@ Updated: 2026-12-08
 ## Decision
 
 boxxy links an attempt to its pull request by the outcome that the attempt's own session sends, and
-to its commits by what the worker host reports. The
-[software design](../design/boxxy/software.md) defines the outcomes, and the
-[record design](../design/boxxy/record.md) defines the commits a fact carries.
+to its commits by what the worker host reports.
 
 - A build's outcome names the pull request it opened. Only the session of an attempt can finish
   that attempt, so the pull request is tied to the attempt that sent it.
