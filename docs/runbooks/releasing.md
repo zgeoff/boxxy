@@ -60,11 +60,10 @@ expires a trusted publisher that no publish uses in its first 2 days.
 ## Publish a new package
 
 Publish a new name once from your own machine, as a placeholder at version `0.0.1` with no code. CI
-publishes every real version, starting with the next release.
-[How boxxy ships](../architecture/repo/release.md#the-first-publish-of-a-new-name) says why. The
-`npm-first-publish` script of the
-[npm-publish skill](https://github.com/zgeoff/skills/tree/main/skills/npm-publish) does the checks
-and the publish.
+publishes every real version, starting with the next release. For the reason, read
+[How boxxy ships](../architecture/repo/release.md#the-first-publish-of-a-new-name). Run the checks
+and the publish with the `npm-first-publish` script of the
+[npm-publish skill](https://github.com/zgeoff/skills/tree/main/skills/npm-publish).
 
 1. Add the package to `release-please-config.json`. Give it an entry under `packages` at its
    `<path>`, with `@boxxy/<folder>` as its `component` and `0.1.0` as its `initial-version`. Add
@@ -216,8 +215,8 @@ any of those tags, and list the `<path>` of each package to publish:
 
 When `apps/cli` is among the listed paths, the run also attaches the CLI's assets. Expect
 `skipping the CLI assets: @boxxy/cli@<version> already holds SHA256SUMS` for a release that holds
-the whole set. The run uploads all three files again only when `SHA256SUMS` is missing.
-[The CLI release assets](../architecture/repo/release.md#the-cli-release-assets) gives the reason.
+the whole set. For any other release, the run uploads all three files again. For the reason, read
+[The CLI release assets](../architecture/repo/release.md#the-cli-release-assets).
 
 **CAUTION:** A new compile can give a binary with a new checksum, which breaks each image that pins
 the old one. Delete `SHA256SUMS` from a release only to replace a set that no image pins yet.
