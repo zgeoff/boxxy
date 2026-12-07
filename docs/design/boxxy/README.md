@@ -107,6 +107,15 @@ packages/  testing                 history fixtures, and the engine's evaluate
 - A deployment repo installs `@boxxy/kit`, `@boxxy/testing`, `@boxxy/software` and
   `@boxxy/worker-atc`, so each is published, with the libs each one imports.
 
+## Build order
+
+- The first version starts from an empty store. `@boxxy/model` is rewritten in place, and each old
+  package that used the old types is deleted in the same change, because the old server is not kept
+  running beside the rebuild.
+- The engine's build includes the refresh loop and the tables that hold an item's evaluation and
+  its wanted runs. Dispatch's build includes the claim and every other table.
+- The explorer is not built in the first version.
+
 ## Decisions
 
 - **The core stays generic.** A need of one kind of work goes into a plug-in or a deployment, never

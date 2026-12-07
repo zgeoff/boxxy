@@ -365,8 +365,9 @@ interface Why {
   local-only procedure can be generated. When it cannot, the builder writes those commands as
   extras that call the same functions, and says so in the pull request.
 - **Assumes a kept session's uncommitted work is not needed to rerun a step.** A run that
-  continues an earlier session starts, in a try, from that session's end commit. Before building
-  the copy form, the builder checks that each software step pushes its work before it settles.
+  continues an earlier session starts, in a try, from the head that run's outcome names. Before
+  building the copy form, the builder checks that each software step pushes its work before it
+  settles.
   When one does not, a try from that key is refused with a declared error.
 
 ## Accepted risks
