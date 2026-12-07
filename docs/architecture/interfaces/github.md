@@ -87,7 +87,7 @@ fact.
 
 `@boxxy/forge-github` is boxxy's adapter for GitHub's REST API. The hook and the watch read pull
 requests through it. The merge job reads checks and merges through it, and reads the verify gate's
-check and report through the [verifier](../repo/verify-journeys.md#what-the-merge-step-reads). A
+check and report through the [verifier](../repo/verify-maps.md#what-the-merge-step-reads). A
 review's close-out reads the files changed since the previous review
 ([the review](../work/pipeline.md#the-review)).
 

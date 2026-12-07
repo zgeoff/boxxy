@@ -12,20 +12,24 @@ import { runBoxxy } from '../run-boxxy.ts';
 import type { VerifyContext } from '../verify-context.ts';
 import { controlRoutes } from './control-routes.ts';
 import { createVerifyHarness } from './create-verify-harness.ts';
-import { fileClosedItem } from './file-closed-item.ts';
 import { fileItem } from './file-item.ts';
 import { landItem } from './land-item.ts';
 import { makeControlHandler } from './make-control-handler.ts';
-import { readItemByTitle } from './read-item-by-title.ts';
-import { readSessionItem } from './read-session-item.ts';
-import { runPlanLever } from './run-plan-lever.ts';
 import { runSession } from './run-session.ts';
 import { serveHarness } from './serve-harness.ts';
-import { costSchema, itemShowSchema, statusSchema, timesSchema } from './types.ts';
+import {
+  costSchema,
+  itemListSchema,
+  itemShowSchema,
+  sessionItemListSchema,
+  sessionItemShowSchema,
+  statusSchema,
+  timesSchema,
+} from './types.ts';
 
-// The journeys of the verify CLI, run against the harness in this process. The CLI steps run the
-// real CLI in this process too, on the argv that `bun verify` runs as a process: `env BOXXY_URL=…
-// BOXXY_SKILLS_URL=… bun <cli> <args>`, since a process start per step outruns the test's limit.
+// The flows that the verify CLI's actions drive, against the harness in this process. The CLI steps
+// run in this process too, on the argv that `bun verify` runs as a process, since a process start
+// per step outruns the test's limit.
 async function setupTest() {
   const folder = await mkdtemp(join(tmpdir(), 'boxxy-test-verify-'));
 
@@ -96,13 +100,65 @@ async function setupTest() {
   const showItem = () =>
     runBoxxy(ctx, { argv: ['item', 'show', '@current'], schema: itemShowSchema });
 
+  const readItemByTitle = async (title: string) => {
+    const listed = await runBoxxy(ctx, { argv: ['item', 'list'], schema: itemListSchema });
+
+    const found = listed.items.find((item) => item.title === title);
+
+    invariant(found !== undefined, `an open item has the title "${title}"`);
+
+    return found.id;
+  };
+
   const showItemTitled = async (title: string) => {
-    const id = await readItemByTitle(ctx, title);
+    const id = await readItemByTitle(title);
 
     return runBoxxy(ctx, { argv: ['item', 'show', id], schema: itemShowSchema });
   };
 
-  return { ctx, showItem, showItemTitled };
+  // a closed item takes no seat, so a later session has another item of its repo to read
+  const fileClosedItem = async (title: string) => {
+    const filed = await runBoxxy(ctx, {
+      argv: ['item', 'file', '--repo', 'example/app', '--title', title, '--outcome', `${title}.`],
+      schema: z.object({ item: z.string() }),
+    });
+
+    await runBoxxy(ctx, {
+      argv: ['item', 'close', filed.item, '--reason', 'Done before this test.'],
+      schema: z.unknown(),
+    });
+
+    return filed;
+  };
+
+  // as the session of the last attempt
+  const readSessionItems = async (text: string) => {
+    const listed = await runBoxxy(ctx, {
+      argv: ['attempt', 'list-items', '--text', text],
+      schema: sessionItemListSchema,
+    });
+
+    return Promise.all(
+      listed.items.map(async (item) => {
+        const shown = await runBoxxy(ctx, {
+          argv: ['attempt', 'show-item', item.id],
+          schema: sessionItemShowSchema,
+        });
+
+        return shown.item;
+      }),
+    );
+  };
+
+  const runPlanLever = async (lever: 'expedite' | 'defer' | 'undefer', title: string) => {
+    const item = await readItemByTitle(title);
+
+    const reasonFlags = lever === 'undefer' ? [] : ['--reason', 'The test orders the plan.'];
+
+    await runBoxxy(ctx, { argv: [lever, item, ...reasonFlags], schema: z.unknown() });
+  };
+
+  return { ctx, showItem, showItemTitled, fileClosedItem, readSessionItems, runPlanLever };
 }
 
 test('it files an item that item show reads back', async () => {
@@ -131,47 +187,35 @@ test('it settles a triage attempt as succeeded with the outcome accepted', async
 
 test('it lets the session of a triage attempt find and read a closed item of its repo', async () => {
   const ctx = await setupTest();
-  const closed = await fileClosedItem(ctx.ctx, { title: 'Read the theme from the desktop' });
+  const closed = await ctx.fileClosedItem('Read the theme from the desktop');
 
   await fileItem(ctx.ctx, { title: 'Read the system theme' });
   await runSession(ctx.ctx, { closeOut: 'accepted', minutes: 4 });
 
-  const shown = await readSessionItem(ctx.ctx, {
-    text: 'theme from the desktop',
-    title: 'Read the theme from the desktop',
-  });
+  const shown = await ctx.readSessionItems('theme from the desktop');
 
-  expect(shown.item).toStrictEqual({ id: closed.item, title: 'Read the theme from the desktop' });
+  expect(shown).toStrictEqual([{ id: closed.item, title: 'Read the theme from the desktop' }]);
 });
 
-test('it lets the session find the closed item when the journey runs a second time', async () => {
+test('it lets the session find each closed item of the title after a second run of the flow', async () => {
   const ctx = await setupTest();
 
-  await fileClosedItem(ctx.ctx, { title: 'Read the theme from the desktop' });
-  await fileItem(ctx.ctx, { title: 'Read the system theme' });
-  await runSession(ctx.ctx, { closeOut: 'accepted', minutes: 4 });
-  await fileClosedItem(ctx.ctx, { title: 'Read the theme from the desktop' });
-  await fileItem(ctx.ctx, { title: 'Read the system theme' });
-  await runSession(ctx.ctx, { closeOut: 'accepted', minutes: 4 });
+  await ctx.fileClosedItem('Read the theme from the desktop');
 
-  const shown = await readSessionItem(ctx.ctx, {
-    text: 'theme from the desktop',
-    title: 'Read the theme from the desktop',
-  });
-
-  expect(shown.item.title).toBe('Read the theme from the desktop');
-});
-
-test('it fails the session read with check-failed when the shown title differs', async () => {
-  const ctx = await setupTest();
-
-  await fileClosedItem(ctx.ctx, { title: 'Read the theme from the desktop' });
   await fileItem(ctx.ctx, { title: 'Read the system theme' });
   await runSession(ctx.ctx, { closeOut: 'accepted', minutes: 4 });
 
-  const read = readSessionItem(ctx.ctx, { text: 'theme from the desktop', title: 'Another title' });
+  await ctx.fileClosedItem('Read the theme from the desktop');
 
-  expect(read).rejects.toMatchObject({ code: 'check-failed' });
+  await fileItem(ctx.ctx, { title: 'Read the system theme' });
+  await runSession(ctx.ctx, { closeOut: 'accepted', minutes: 4 });
+
+  const shown = await ctx.readSessionItems('theme from the desktop');
+
+  expect(shown.map((item) => item.title)).toStrictEqual([
+    'Read the theme from the desktop',
+    'Read the theme from the desktop',
+  ]);
 });
 
 test('it reports 2 requests and 3 USD, a build of 30 minutes and a merge of 20 for a landed item', async () => {
@@ -189,7 +233,7 @@ test('it reports 2 requests and 3 USD, a build of 30 minutes and a merge of 20 f
   }).toStrictEqual({ totals: { requests: 2, costUSD: 3 }, build: 30, merge: 20 });
 });
 
-test('it runs the journeys in any order on one harness', async () => {
+test('it runs the flows in any order on one harness', async () => {
   const ctx = await setupTest();
 
   await landItem(ctx.ctx, { title: 'First landing' });
@@ -207,14 +251,17 @@ test('it claims the expedited item and not the deferred one, and claims the defe
 
   await fileItem(ctx.ctx, { title: 'Sort the settings by use' });
   await fileItem(ctx.ctx, { title: 'Sort the settings by name', keepPrevious: true });
-  await runPlanLever(ctx.ctx, { lever: 'expedite', title: 'Sort the settings by name' });
-  await runPlanLever(ctx.ctx, { lever: 'defer', title: 'Sort the settings by use' });
+
+  await ctx.runPlanLever('expedite', 'Sort the settings by name');
+  await ctx.runPlanLever('defer', 'Sort the settings by use');
+
   await runSession(ctx.ctx, { closeOut: 'accepted', minutes: 4 });
 
   const expedited = await ctx.showItemTitled('Sort the settings by name');
   const deferred = await ctx.showItemTitled('Sort the settings by use');
 
-  await runPlanLever(ctx.ctx, { lever: 'undefer', title: 'Sort the settings by use' });
+  await ctx.runPlanLever('undefer', 'Sort the settings by use');
+
   await postControl(ctx.ctx, controlRoutes.tick, null);
 
   const undeferred = await ctx.showItemTitled('Sort the settings by use');
@@ -226,7 +273,7 @@ test('it claims the expedited item and not the deferred one, and claims the defe
   ]);
 });
 
-test('it closes the peer of a journey when the next journey files its item', async () => {
+test('it closes the item filed beside another when the next file-item runs', async () => {
   const ctx = await setupTest();
 
   await fileItem(ctx.ctx, { title: 'Sort the settings by use' });

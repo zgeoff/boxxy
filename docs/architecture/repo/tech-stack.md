@@ -65,22 +65,22 @@ and pepys joins that telemetry to attempts by the session ID
 
 ## Repo setup files
 
-| File                                               | What it does                                                                                                                                                                                         |
-| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `.bun-version`                                     | the Bun version CI and `packageManager` use                                                                                                                                                          |
-| `bunfig.toml`                                      | Bun's install and test settings                                                                                                                                                                      |
-| `tsconfig.base.json`, `tsconfig.json`              | the shared compiler options, and the root files' typecheck                                                                                                                                           |
-| `turbo.json`                                       | the boundaries tags, and what each may depend on                                                                                                                                                     |
-| `.oxlintrc.json`                                   | the lint rules, the import pins among them                                                                                                                                                           |
-| `oxfmt.config.ts`, `.formatignore`                 | the formatter config, and the files the codemod skips                                                                                                                                                |
-| `lefthook.yml`                                     | the git hooks                                                                                                                                                                                        |
-| `rig.config.ts`                                    | empty, so rig runs its built-in lanes; a lane that differs goes here                                                                                                                                 |
-| `knip.json`                                        | the dead-code check's entries per workspace                                                                                                                                                          |
-| `audit-ignores.json`                               | each ignored advisory, with its package, reason and expiry                                                                                                                                           |
-| `review.json`                                      | the config of noslop, the review tool; it lists the synced files so noslop skips them                                                                                                                |
-| `release-please-config.json` and its manifest      | one release component per package ([one version](./release.md#one-version-for-every-package))                                                                                                        |
-| `.claude/settings.json`, `.claude/skill-gate.json` | wire the agent hooks, and map file globs to the skills an agent loads before an edit                                                                                                                 |
-| `.github/workflows/`                               | `main.yml` checks `main` and publishes, `npm-packages.yml` rehearses the publish, `repo-sync.yml` pulls the shared files, and `verify.yml` runs the [verify gate](./verify-journeys.md#the-ci-check) |
+| File                                               | What it does                                                                                                                 |
+| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `.bun-version`                                     | the Bun version CI and `packageManager` use                                                                                  |
+| `bunfig.toml`                                      | Bun's install and test settings                                                                                              |
+| `tsconfig.base.json`, `tsconfig.json`              | the shared compiler options, and the root files' typecheck                                                                   |
+| `turbo.json`                                       | the boundaries tags, and what each may depend on                                                                             |
+| `.oxlintrc.json`                                   | the lint rules, the import pins among them                                                                                   |
+| `oxfmt.config.ts`, `.formatignore`                 | the formatter config, and the files the codemod skips                                                                        |
+| `lefthook.yml`                                     | the git hooks                                                                                                                |
+| `rig.config.ts`                                    | empty, so rig runs its built-in lanes; a lane that differs goes here                                                         |
+| `knip.json`                                        | the dead-code check's entries per workspace                                                                                  |
+| `audit-ignores.json`                               | each ignored advisory, with its package, reason and expiry                                                                   |
+| `review.json`                                      | the config of noslop, the review tool; it lists the synced files so noslop skips them                                        |
+| `release-please-config.json` and its manifest      | one release component per package ([one version](./release.md#one-version-for-every-package))                                |
+| `.claude/settings.json`, `.claude/skill-gate.json` | wire the agent hooks, and map file globs to the skills an agent loads before an edit                                         |
+| `.github/workflows/`                               | `main.yml` checks `main` and publishes, `npm-packages.yml` rehearses the publish, and `repo-sync.yml` pulls the shared files |
 
 - **`bunfig.toml`** installs with an isolated linker and saves exact versions. Its
   `minimumReleaseAge` refuses a version until it has been on npm for a set time, as a guard against
@@ -94,10 +94,10 @@ and pepys joins that telemetry to attempts by the session ID
 
 CI runs the shared checks in the `pr / checks` job of `pr.yml`, which repo-sync delivers. The
 `BUN_CHECK_SCRIPTS` repo variable, set in GitHub, lists the root scripts the job runs:
-`audit deadcode format:check lint:full typecheck boundaries check:test-layout prose test`. The job
-also runs each docs check that `check:docs` lists, as a separate step. The type-aware lint and the
-dead-code check run only in CI, which keeps them off an agent's host, where memory may be short.
-Locally, run `typecheck`, `lint` and `test`.
+`audit deadcode format:check lint:full typecheck boundaries check:test-layout prose test verify:lint`.
+The job also runs each docs check that `check:docs` lists, as a separate step. The type-aware lint
+and the dead-code check run only in CI, which keeps them off an agent's host, where memory may be
+short. Locally, run `typecheck`, `lint` and `test`.
 
 ### What repo-sync delivers
 

@@ -1,29 +1,45 @@
 # hold-notice
 
-Run this journey to check that boxxy sends one notice to the owner's registered session when it puts
-an item on hold. The owner registers the session with `boxxy notices register`, and
-`action register-notices` runs that command. In the harness, a fake notifier takes the place of atc,
-the service that delivers notices, and keeps each notice it gets. `bun verify boxxy notices` reads
-the fake notifier.
+boxxy tells the owner when an item goes on hold. The owner registers the session that gets each
+notice with `boxxy notices register <gateway-id>`, and boxxy sends one notice for each hold to that
+session, with the item and the reason.
 
-The fake notifier refuses every notice while no session is registered. When
-`bun verify boxxy notices` finds no notice, check that `action register-notices` exited 0.
+## Sub-features
 
-## Journey
+- register: `notices register` answers the session with the time it was set, and `notices show`
+  prints it. Before any is registered, `notices show` prints `session: null`.
+- send: when an item goes on hold, boxxy sends one notice to the registered session.
+- unsent: while no session is registered, boxxy sends nothing, and `boxxy status` counts the notice
+  under `notices.unsent`.
+- refusals: `notices register` exits 2 with no gateway ID, and exits with an error for a name that
+  is no gateway ID.
 
-```bash
-bun verify use --feature hold-notice
-bun verify action register-notices --session workbench.3.owner-notes
+## How a user reaches it
+
+- The owner runs `boxxy notices register` and `boxxy notices show`. The notice arrives in the
+  registered atc session.
+- An MCP client calls `notices_register` and `notices_show`.
+
+## How to drive it
+
+```wringer
+bun verify boxxy run notices register workbench.3.owner-notes
+bun verify boxxy run notices show
 bun verify action file-item --title "Choose the theme source"
 bun verify action run-session --close-out needs-owner --minutes 4
 bun verify action tick
-bun verify boxxy hold --reason needs-owner --state held
-bun verify boxxy notices --count 1 --reason needs-owner --session workbench.3.owner-notes
+bun verify boxxy notices
+bun verify boxxy run status
 ```
 
-## End state
+- `bun verify boxxy notices` reads the fake notifier that stands in for atc: each notice it took in
+  this run, with the item, the reason and the session it went to.
+- Read the notices before and after the hold. The list grows by one notice for the current item.
 
-- `bun verify boxxy hold` exits 0: the session closed out `needs-owner`, and boxxy holds the item
-  with that reason.
-- `bun verify boxxy notices` exits 0: after the last tick, the fake notifier holds one notice for
-  the item, with the reason `needs-owner`, sent to `workbench.3.owner-notes`.
+## Gotchas
+
+- The notices of earlier checks stay in the list for the whole run, so find yours by the current
+  item's ID, which `bun verify boxxy current` gives.
+- The registered session stays for the run. To check the unsent path, run `bun verify up --restart`
+  first, and register no session.
+- The fake notifier never fails, so a failed send and its retry are out of reach here.

@@ -8,7 +8,7 @@ import { attemptSummarySchema, brandSchemas, toJSONValue } from '@boxxy/model';
 import type { AttemptRow, CheckState, CommitSha, ItemId } from '@boxxy/model';
 import { buildMockGateReading } from '@boxxy/model/test-utils/build-mock-gate-reading';
 import { createSQLiteClaimStore } from '@boxxy/store-sqlite';
-import { renderReportComment } from '@wringer/core';
+import { renderReportComment } from '@boxxy/verifier-wringer/test-utils/render-report-comment';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { createTestCLI } from '../test-utils/create-test-cli.ts';

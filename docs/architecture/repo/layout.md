@@ -54,8 +54,8 @@ imports the other.
 Each outside system has its own doc: [agent sessions](../work/sessions.md#the-atc-worker) for atc,
 [GitHub](../interfaces/github.md#the-github-adapter) for the forge, the
 [review gate design](../../design/boxxy/review-and-merge.md#the-review-gate) for noslop,
-[verify journeys](./verify-journeys.md) for wringer, and
-[facts and pepys](../interfaces/facts-and-pepys.md) for pepys.
+[verify maps](./verify-maps.md) for wringer, and [facts and pepys](../interfaces/facts-and-pepys.md)
+for pepys.
 
 ## Dependency rules
 
@@ -89,7 +89,7 @@ another adapter, and only an app depends on an adapter or a deployed package.
   real server, and they live beside the CLI code they drive, as the test layout requires. The CLI
   lists the server only as a dev dependency, may import only the server's test-helper exports, and
   may import them only from a test or a test helper. The CLI's published package leaves out those
-  helpers, including the verify CLI behind `bun verify` ([verify journeys](./verify-journeys.md)).
+  helpers, including the verify CLI behind `bun verify` ([verify maps](./verify-maps.md)).
 - **`scripts/` is not a package,** so the import rules leave it alone and a script may do I/O.
   `turbo boundaries` refuses a root dependency on a module, so in a script that needs a module,
   import its source by relative path.
@@ -113,9 +113,8 @@ These packages break the one-system-per-package rule:
   store.
 - **The notifier reaches atc without the MCP client.** The server builds an atc client with the atc
   worker's factory and passes the notifier its one send call.
-- **wringer is pinned to the verify CLI,** a test helper of the CLI. The verifier adapter also
-  imports wringer's core to read a pull request's verify report, and two CLI merge tests import it
-  to render one.
+- **wringer is pinned to the verify CLI,** a test helper of the CLI. The verifier adapter parses a
+  pull request's verify report itself, and imports no wringer package.
 - **Only the server imports `elysia`.** The auth adapter lists it as a dependency because
   `@zgeoff/mcp-auth`'s Elysia adapter needs it as a peer.
 

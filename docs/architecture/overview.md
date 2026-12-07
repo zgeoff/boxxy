@@ -119,8 +119,8 @@ designs.
 - [Tech stack](./repo/tech-stack.md): the runtime, the libraries and the repo tooling, with the
   reason for each.
 - [Release](./repo/release.md): how the packages publish at one version, and what a deployment pins.
-- [Verify journeys](./repo/verify-journeys.md): the journeys an agent runs before a change merges,
-  and the check that enforces them.
+- [Verify maps](./repo/verify-maps.md): the map of each feature that an agent drives before a change
+  merges, and the local boxxy it drives them on.
 
 Designs for work not yet built are in [docs/design](../design/boxxy/README.md), and the decisions
 behind the system are in [docs/decisions](../decisions/).

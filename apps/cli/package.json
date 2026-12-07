@@ -54,6 +54,7 @@
     "@boxxy/rules": "workspace:*",
     "@boxxy/server": "workspace:*",
     "@boxxy/store-sqlite": "workspace:*",
+    "@boxxy/verifier-wringer": "workspace:*",
     "@wringer/core": "catalog:",
     "@wringer/gunshi": "catalog:",
     "@wringer/http": "catalog:",

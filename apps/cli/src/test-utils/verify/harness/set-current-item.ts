@@ -20,7 +20,7 @@ export async function setCurrentItem(
       ...(previous === null || previous === item ? [] : [previous]),
       ...harness.peers,
     ]) {
-      await harness.server.dispatch.closeItem(open, 'the next journey started');
+      await harness.server.dispatch.closeItem(open, 'the next check started');
     }
 
     harness.peers = [];

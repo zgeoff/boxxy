@@ -41,7 +41,7 @@ export async function mergePullRequest(
     githubId: target.githubId,
     repo: target.ref.repo,
     number: input.number,
-    title: 'the pull request of the journey',
+    title: 'the pull request of the check',
     openedAt,
     mergedAt: mergedAtText,
     mergeCommit,

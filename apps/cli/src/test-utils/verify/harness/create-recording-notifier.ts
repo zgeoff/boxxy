@@ -18,7 +18,7 @@ export function createRecordingNotifier(store: ClaimStore, sent: SentNotice[]): 
       return { kind: 'sent' };
     },
 
-    // no journey runs a runner paused for hours, so the harness records only hold notices
+    // no check runs a runner paused for hours, so the harness records only hold notices
     tellPaused: async () => {
       const session = await store.read((tx) => tx.readNoticeSession());
 

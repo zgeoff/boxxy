@@ -4,6 +4,7 @@ import { runBoxxy } from '../run-boxxy.ts';
 import type { VerifyContext } from '../verify-context.ts';
 import { controlRoutes } from './control-routes.ts';
 import { readCloseOutBody } from './read-close-out-body.ts';
+import { runSessionStart } from './run-session-start.ts';
 import type { CloseOutPreset } from './types.ts';
 
 interface SessionInput {
@@ -22,13 +23,7 @@ interface SessionInput {
 // One attempt of the current item, from the claim to the settle: a tick claims it, the session's
 // hook binds it, the session works and closes out, its turn ends, and two ticks settle it.
 export async function runSession(ctx: VerifyContext, input: SessionInput) {
-  const started = await postControl(ctx, controlRoutes.startSession, { queueMinutes: 0 });
-
-  await runBoxxy(ctx, {
-    argv: ['hook', 'session-start'],
-    stdin: JSON.stringify(started.payload),
-    schema: z.unknown(),
-  });
+  const started = await runSessionStart(ctx);
 
   await postControl(ctx, controlRoutes.advanceClock, { minutes: input.minutes });
 

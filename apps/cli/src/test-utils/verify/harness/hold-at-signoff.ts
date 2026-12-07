@@ -16,7 +16,7 @@ export async function holdAtSignoff(
   harness.nextPullRequest += 1;
 
   for (const open of [...(harness.current === null ? [] : [harness.current]), ...harness.peers]) {
-    await dispatch.closeItem(open, 'the next journey started');
+    await dispatch.closeItem(open, 'the next check started');
   }
 
   harness.current = null;

@@ -1,5 +1,5 @@
 import type { CheckReading, CommitSha, Verifier, VerifyReading } from '@boxxy/model';
-import { parseReportComment } from '@wringer/core';
+import { parseReportComment } from './parse-report-comment.ts';
 import type { WringerVerifierOptions } from './types.ts';
 
 // The `Verifier` port on wringer. The gate check in CI computes the fingerprint, which needs a

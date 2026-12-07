@@ -112,7 +112,7 @@ The verdict reaches the merge in three steps. A repo that requires `verify / gat
 2. The CI check `verify / gate` reads that report and fails a change whose features lack a fresh verdict. The gate computes wringer's fingerprint of the change, which needs a checkout, and the server has none.
 3. The merge job calls `Verifier.readAt(pullRequest, head)`. The wringer adapter builds the `VerifyReading` from the latest `verify / gate` run at the head and the data comment of the report in the body, which holds one claim for each recorded verdict. A head with no gate check run that passed or failed reads `not-covered`, never `verified`; a cancelled or skipped run gave no verdict. A commit status of the gate's name never counts, because any token that may write statuses can post one. `decideMerge` does not gate on this reading, and the close-out records it. A repo that wants the gate to hold a merge requires `verify / gate` in its ruleset, and the merge waits for that check like any other.
 
-[wringer journeys](../../architecture/repo/verify-journeys.md) owns what the grading agent does, the report, and the `verify / gate` workflow. The workflow runs on `pull_request` with the types `opened`, `synchronize`, `reopened` and `edited`, because the report lives in the body.
+[verify maps](../../architecture/repo/verify-maps.md#the-verify-phase-of-a-pipeline) owns what the grading agent does, the report, and the `verify / gate` workflow. The workflow runs on `pull_request` with the types `opened`, `synchronize`, `reopened` and `edited`, because the report lives in the body.
 
 ## The merge step
 
