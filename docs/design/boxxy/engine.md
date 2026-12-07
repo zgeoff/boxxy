@@ -212,7 +212,7 @@ interface Evaluator {
 }
 
 // model lib: what an item records, set when it is filed. `pinned.version` is the version hash of
-// a draft or a challenger.
+// a draft.
 type ItemVersion = { readonly kind: 'live' } | { readonly kind: 'pinned'; readonly version: string };
 ```
 
@@ -291,12 +291,12 @@ interface ExploredPath {
 
 **Versions**
 
-- The server builds every bundle itself, from source files: a commit's for the live version and for a challenger, and the files a caller puts for a draft. The hash is always the server's.
+- The server builds every bundle itself, from source files: a commit's for the live version, and the files a caller puts for a draft. The hash is always the server's.
 - A deployment imports the kit, published plug-ins, zod and its own files. A bundle that imports anything else fails the put. The bundle holds every import but the kit and zod, which resolve to the evaluator's own copies.
 - An item's version is set when the item is filed, and no call changes it. An item on `live` is evaluated under whichever version is live, so a revert of the live commit moves it.
 - Limits, pools and the planning signals come from the live version for every item.
 - An attempt records the hash of the version it was claimed under, and its result is parsed with that version's schema. The server keeps a version's bundle stored while an open item is pinned to it or an attempt claimed under it is unsettled, and loads it again after a restart.
-- The server holds 20 drafts at most, and refuses a put past that. A draft expires 24 hours after it is put. A challenger has no expiry. Once a challenger is removed, no new item is assigned to it, and each item pinned to it runs on it until the item ends.
+- The server holds 20 drafts at most, and refuses a put past that. A draft expires 24 hours after it is put.
 - An item pinned to a draft that has expired holds with the reason `draft expired`, and gets no further evaluation.
 - A source that fails the build or the check stores nothing, and the live version stays.
 - A stored value is never parsed again, so a flow reads a field that a later version added as absent from an older result. [The check](./kit.md) lets a live step's outcome gain only such a field.
@@ -304,7 +304,7 @@ interface ExploredPath {
 **The evaluator**
 
 - The server runs deployment code only in an evaluator: a child process with an empty environment, no store handle and no credential. It gets each request's data over its pipe and nothing else.
-- The server starts every evaluator with no network access. On a host that can't give that, the server loads the live version, which is reviewed code, and refuses every draft and challenger put with a declared error.
+- The server starts every evaluator with no network access. On a host that can't give that, the server loads the live version, which is reviewed code, and refuses every draft put with a declared error.
 - One evaluator runs per loaded version. The server kills an evaluator that passes 100 ms on one evaluation or one parse, or 2 seconds on a load, and starts another for the next request.
 - An evaluation that was killed is a `timed-out` fault for its item, and a flow that throws is a `threw` fault. The item holds, and the loop carries on with the next item.
 
@@ -319,7 +319,7 @@ interface ExploredPath {
 
 - **A flow is evaluated again from stored history.** A run is matched by its key, so a flow whose code changed still reads an old item's results.
 - **The server stores what each item wants,** so the claim's cost doesn't grow with the count of open items.
-- **Each item records the version it runs on, set at filing and never changed.** With this field, the owner tries a draft on chosen items and assigns items to a challenger. The owner gets no staged rollout: to roll back, the owner reverts the deployment commit.
+- **Each item records the version it runs on, set at filing and never changed.** With this field, the owner tries a draft on chosen items, and a later version can assign a share of new items to a second merged version. The owner gets no staged rollout: to roll back, the owner reverts the deployment commit.
 - **The server builds each bundle itself.** A deployment needs no build step of its own.
 
 ## Designer's calls and assumptions
@@ -340,7 +340,7 @@ interface ExploredPath {
 
 ## Open questions
 
-- **For the owner: how the server's host denies an evaluator the network.** A draft's flow gets an item and its history, and with a connection it could send them out unseen. A network namespace for the child process is one way, and an egress rule on the host is another. Until it is settled, the server refuses every draft and challenger, and loads live commits only.
+- **For the owner: how the server's host denies an evaluator the network.** A draft's flow gets an item and its history, and with a connection it could send them out unseen. A network namespace for the child process is one way, and an egress rule on the host is another. Until it is settled, the server refuses every draft, and loads live commits only.
 
 ## Builder decides
 

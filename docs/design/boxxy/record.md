@@ -47,8 +47,7 @@ type SinkAnswer =
   | { readonly kind: 'refused-sink'; readonly status: number; readonly reason: string };
 ```
 
-List the sinks by name in the server's configuration. An entry may set `startAt`, the first
-sequence the sender sends to a sink with no stored cursor.
+List the sinks by name in the server's configuration.
 
 ### The envelope
 
@@ -111,7 +110,7 @@ interface ItemFiled extends Envelope<'item.filed'> {
     | { readonly by: 'flow'; readonly parent: string; readonly trigger: number }; // as on `run.wanted`
 
   // what the item runs on, set here and never changed: the live version, or one pinned version
-  readonly runsOn: 'live' | 'draft' | 'challenger';
+  readonly runsOn: 'live' | 'draft';
 
   // the item a try item copies, or null
   readonly copyOf: string | null;
@@ -231,7 +230,7 @@ interface DecisionRecorded extends Envelope<'decision.recorded'> {
 
 interface VersionLoaded extends Envelope<'version.loaded'> {
   readonly commit: string | null; // null for a draft built from an uncommitted working tree
-  readonly loadedAs: 'live' | 'draft' | 'challenger';
+  readonly loadedAs: 'live' | 'draft';
 
   // the name and hash of every recipe in the version, so a consumer can tell which recipes changed
   readonly recipes: Readonly<Record<string, string>>;
@@ -323,11 +322,8 @@ A consumer that joins the facts of one attempt on `attemptId` can answer these q
 - `sequence` rises by one per fact with no gap, in commit order.
 - The sender stores one cursor per sink name: the last sequence that sink stored. It gives each
   sink the facts after its cursor in `sequence` order, and never skips one.
-- The server stores a sink's first sequence when it first registers the sink, before any delivery:
-  its `startAt`, or the next fact written when it has none. A sink with no cursor starts there,
-  after a restart too. The runner's status shows each sink's first sequence and its cursor.
-- When a sink's `startAt` is lower than the oldest fact the outbox still holds, the server refuses
-  to start, and names the oldest sequence it holds.
+- A sink with no stored cursor starts at the oldest fact the outbox holds, after a restart too. The
+  runner's status shows each sink's cursor and the oldest sequence the outbox holds.
 - A sink that answers `retry` gets the same batch again. A fact reaches a sink at least once, so a
   consumer drops a `sequence` it already holds.
 - A `refused-batch` or `refused-sink` answer stops that sink's stream at the batch, and
@@ -385,12 +381,15 @@ A consumer that joins the facts of one attempt on `attemptId` can answer these q
 
 - **A sink that stays down grows the outbox.** It reaches the owner, who sees the sink and the
   backlog in the runner's status, and fixes or removes the sink.
+- **A sink added later misses the facts the outbox no longer holds.** It reaches the owner, who
+  sees in the runner's status that the oldest sequence held is above 1. The sinks present from the
+  first fact hold those facts, and the owner copies them from one.
 
 ## Builder decides
 
 - The outbox table's columns and the batch size.
-- How long a sent fact stays in the outbox, at 7 days or more, so a sink added with a `startAt`
-  can read recent history.
+- How long a sent fact stays in the outbox, at 7 days or more, so a sink added later reads recent
+  history.
 
 ## Out of scope
 

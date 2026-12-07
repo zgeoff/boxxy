@@ -50,7 +50,7 @@ flowchart LR
 - **Plug-in:** a package of steps, workers and flows for one domain, built on the kit alone.
 - **Deployment:** one owner's plug-ins, recipes, flows, kinds, sources, limits and pools, in a
   repo of its own. The server loads it from a reviewed commit.
-- **Version:** one built deployment: the live commit, a draft or a challenger. Each item records
+- **Version:** one built deployment: the live commit, or a draft. Each item records
   the version it runs on.
 - **Draft:** an unmerged version, loaded so that chosen items can run on it.
 - **The record:** the ordered facts boxxy emits about every item and run, for any consumer.

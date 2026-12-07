@@ -56,7 +56,7 @@ kind       the item's kind
 step       the step's name
 recipe     the recipe's name
 worker     the recipe's worker
-version    `live`, `draft` or `challenger`
+version    `live` or `draft`
 ```
 
 ### The worker port
@@ -168,7 +168,7 @@ attempts          attempt_id, item, key, attempt, recipe, version, state, sessio
                   input, usage, question_id, claimed_at, started_at
 seats             limit, attempt_id; one row per seat held
 levers            item, kind (defer, expedite), until
-versions          hash, role (live, draft, challenger), bundle, manifest, put_by, expires_at
+versions          hash, role (live, draft), bundle, manifest, put_by, expires_at
 outbox            sequence, fact, sent; as the record defines it
 ```
 

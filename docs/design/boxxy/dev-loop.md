@@ -37,8 +37,6 @@ codes.
 | `boxxy draft put`           | on server | sends the working tree's files, which the server builds into a draft   |
 | `boxxy try`                 | on server | files a try item on a draft, and compares its runs with the past ones  |
 | `boxxy why <item>`          | on server | says why the item is where it is                                       |
-| `boxxy challenger put`      | on server | pins a merged commit as a challenger for a share of one kind's filings |
-
 `boxxy try --draft d_7c1e --from item-412 --at build/1` prints:
 
 ```jsonl
@@ -206,9 +204,6 @@ writing worker's try target in the server's configuration: neither a deployment 
 one. [Dispatch](./dispatch.md) applies the rule before each start, and
 [the software plug-in](./software.md) defines the try target of software work.
 
-A challenger is a pinned version with no expiry, for comparing two versions on real work.
-`challenger.put` takes `{ commit, kind, share }`, and `challenger.remove` takes `{ kind }`.
-
 ### Why
 
 ```ts
@@ -317,16 +312,10 @@ interface Why {
 - `why` reads the stored evaluation, the state of each wanted run's attempt, and the claim's
   stored decision. It evaluates nothing.
 
-**Challengers and rollback**
+**Rollback**
 
-- A challenger is built from a commit on the deployment repo's main branch, and has no expiry.
-  One kind has at most one challenger.
-- An item of a kind with a challenger is filed pinned to the challenger with the chance `share`,
-  decided from the item's key, so a second filing under the key picks the same version.
-- An item pinned to a challenger is real work. Removing the challenger stops new filings on it and
-  nothing else: the item stays on that version until it ends, and the server keeps the bundle.
 - A revert of the deployment's commit is the rollback. Every item on the live version follows the
-  reverted commit at its next evaluation, and no item pinned to a draft or a challenger moves.
+  reverted commit at its next evaluation, and no item pinned to a draft moves.
 
 ## Decisions
 
@@ -356,8 +345,6 @@ interface Why {
 - **A copy cannot start at a step that writes to a live pull request.** A review post, a sign-off
   and a merge each name the pull request of the past build. A try of one of them is a fresh try
   item, or a copy from the build's key, which makes a pull request in the try target.
-- **A challenger is a command, with its share stored on the server.** The deployment then needs no
-  field that names another version of itself.
 - **`why` reads facts stored when the decision was made.** An explanation derived later, from a
   reason string, can name the wrong cause.
 - **Assumes `@zgeoff/orpc-cli` can run a procedure locally in place of a call to the server.** Its
@@ -386,7 +373,9 @@ interface Why {
 
 ## Out of scope
 
-- A verdict, a score or a promotion gate for an experiment.
+- An experiment: a share of one kind's new items filed on a second merged version, and a verdict
+  on the result. An item's version field already holds a pinned version, so the first version
+  builds nothing for it. The record's facts are the data a consumer would judge one from.
 - The explorer, which feeds a flow every outcome of its runs. The first version exercises a flow
   through fixtures, the plan and tries. The explorer's contract is in [the engine](./engine.md).
 
