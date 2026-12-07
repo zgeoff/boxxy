@@ -63,9 +63,9 @@ jobs:
   # A release takes two runs:
   # - Run 1, after a releasable commit lands on main: the shared release-please
   #   job opens or updates the release PR (version bumps and changelogs), and
-  #   its sync command repairs the PR's lockfile and formatting. A maintainer
-  #   merges the PR by hand, so merge stays off, and the run of that merge's
-  #   push tags the release. The dispatch-publish job then starts run 2.
+  #   its sync command repairs the PR's lockfile and formatting. The job then
+  #   merges the PR once its checks pass, and the run of that merge's push
+  #   tags the release. The dispatch-publish job then starts run 2.
   # - Run 2, dispatched at the tag: the publish job ships each released
   #   package to npm through OIDC, after the checks of the tagged commit pass.
   #
@@ -87,7 +87,8 @@ jobs:
     uses: zgeoff/tools/.github/workflows/release-please.yml@b6da9f73071d85e6ce583d1f8cf9517783cdb8e0 # main
     with:
       app-id: ${{ vars.RELEASE_APP_ID }}
-      merge: false
+      # below 1.0 a breaking change is a minor bump, so no release has to hold several
+      merge: true
     secrets:
       app-private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
 

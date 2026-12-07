@@ -3,9 +3,9 @@
 boxxy ships as `@boxxy/*` packages on npm, every one at the same version, plus a compiled CLI on
 GitHub. A deployment in another repo never builds from this repo: it installs the packages at one
 version, downloads the CLI from the CLI's GitHub release, and builds its images from those. CI
-publishes each version from a release tag with npm provenance. In a normal release, a maintainer's
-only step is to merge the release pull request. Read this doc before you change the release
-workflows or a package's manifest, or when you upgrade a deployment.
+publishes each version from a release tag with npm provenance. A normal release needs no step from a
+maintainer. Read this doc before you change the release workflows or a package's manifest, or when
+you upgrade a deployment.
 
 For the maintainer's steps, read the [releasing runbook](../../runbooks/releasing.md). For the
 repo's tooling, read [Tech stack](./tech-stack.md), and for the shared terms, the
@@ -16,7 +16,7 @@ repo's tooling, read [Tech stack](./tech-stack.md), and for the shared terms, th
 ```mermaid
 flowchart LR
   land[releasable commit on main] --> pr[release pull request]
-  pr -->|merged by hand| tag[the push run tags every package]
+  pr -->|merged by the release job| tag[the push run tags every package]
   tag -->|dispatches| publish[publish run at the tag]
   publish --> npm[npm publish with OIDC]
   publish --> assets[CLI release assets]
@@ -24,10 +24,11 @@ flowchart LR
 
 1. A releasable commit lands on `main`, and the release job of `main.yml` calls zgeoff/tools'
    release-please workflow, which opens or updates one release pull request with the version bumps
-   and changelogs.
-2. A maintainer merges the release pull request. The `main.yml` run of that push tags every package
-   as `@boxxy/<package>@<version>` on the merge commit, and release-please creates a GitHub release
-   for each tag.
+   and changelogs. The job then merges that pull request once its checks pass. When a check fails or
+   GitHub can't merge it, the job leaves it open, and a maintainer
+   [merges it](../../runbooks/releasing.md#merge-a-release-pull-request).
+2. The `main.yml` run of that merge's push tags every package as `@boxxy/<package>@<version>` on the
+   merge commit, and release-please creates a GitHub release for each tag.
 3. The push run dispatches a second `main.yml` run at the tag, the publish run. It starts at the tag
    because npm provenance records the run's own commit as the source, and only a run at the tag has
    the tagged commit as its own.
@@ -146,16 +147,18 @@ patch.
 
 CI publishes through npm trusted publishing, with no npm token. npm accepts a trusted publisher only
 on a package that already exists, and expires one that no publish uses within a set time of adding
-it. So a new name needs a placeholder published by hand, and the trusted publisher goes on only when
-a release is ready ([the runbook](../../runbooks/releasing.md#publish-a-new-package) gives the
-deadline and commands):
+it. So a new name needs a placeholder published by hand, and the trusted publisher goes on only just
+before the release that publishes the package
+([the runbook](../../runbooks/releasing.md#publish-a-new-package) gives the deadline and commands):
 
 1. A maintainer with two-factor authentication on the `@boxxy` npm org publishes version `0.0.1`
    from their own machine. The placeholder holds only a `package.json` with the name, license and
    `repository`, a README marking it as a placeholder, and the license file. The maintainer builds
    it outside the repo's package folders, so it can reserve a name before the code is on `main`.
-2. When the release pull request that releases the package is ready to merge, the maintainer adds a
-   trusted publisher that lists this repo and `main.yml`.
+2. Just before the pull request that adds the package to `release-please-config.json` merges, the
+   maintainer adds a trusted publisher that lists this repo and `main.yml`. The release job merges
+   the release pull request without waiting for a maintainer, so the trusted publisher must be on
+   first.
 3. The release publishes the first real version from CI, with provenance. It is above `0.0.1`,
    because `initial-version` is `0.1.0` and the group version is at least that.
 
