@@ -9,7 +9,7 @@ The engine turns an item's history into what the item wants next. It runs the it
 ```mermaid
 flowchart LR
   source[deployment source] -->|"build"| version[(stored version)]
-  cause[entry, edit, version change] -->|"marks stale"| stored[(stored evaluation)]
+  cause[entry, edit, claim, version change] -->|"counts a change"| stored[(stored evaluation)]
   stored -->|"stale items"| refresh[refresh loop]
   version -->|"bundle"| evaluator[evaluator process]
   refresh -->|"item, history, going keys"| evaluator
@@ -42,8 +42,10 @@ interface EvaluateInput {
   readonly flow: AnyFlow; // kit
   readonly item: Item<z.ZodObject>; // kit; `fields` as stored, parsed here by the flow's schema
   readonly history: readonly HistoryEntry[]; // oldest first
-  readonly going: readonly string[]; // the keys with an attempt that has not settled
-  // the item's kind: the flow's handle name (the key in its `steps`) to recipe
+  // the keys with an attempt that has not settled, and the keys of filed items that are open
+  readonly going: readonly string[];
+  // The item's kind: the flow's handle name (the key in its `steps`) to recipe. The engine takes
+  // each handle's step from its recipe, so a step a deployment extended is the one it parses with.
   readonly recipes: Readonly<Record<string, AnyRecipe>>;
 }
 
@@ -82,12 +84,15 @@ type EvaluationVerdict =
 type FlowFault =
   | { readonly kind: 'threw'; readonly message: string }
   | { readonly kind: 'timed-out'; readonly limitMs: number } // set by the server, never by `evaluate`
+  // `steps`: step names, or `filing` when the key also names a filed item
   | { readonly kind: 'key-for-two-steps'; readonly key: string; readonly steps: readonly [string, string] }
   | { readonly kind: 'input-refused'; readonly key: string; readonly step: string; readonly issues: readonly string[] }
   | { readonly kind: 'fields-refused'; readonly issues: readonly string[] } // the item's fields
   | { readonly kind: 'continues-unknown'; readonly key: string; readonly continues: string }
   | { readonly kind: 'cannot-continue'; readonly key: string; readonly recipe: string } // its worker can't
+  // the two below are set by the refresh loop, which knows the version's kinds
   | { readonly kind: 'unknown-kind'; readonly key: string; readonly filedKind: string } // a filing's kind
+  | { readonly kind: 'filing-refused'; readonly key: string; readonly issues: readonly string[] } // its fields
   // from the explorer alone: every run settled, and the flow neither ended, held nor asked for more
   | { readonly kind: 'stuck'; readonly path: readonly string[] };
 ```
@@ -105,14 +110,15 @@ type HistoryEntry =
       readonly recipe: string;
       readonly version: string; // the hash of the version the attempt was claimed under
       readonly attemptId: string; // dispatch's id, unique for ever
-      readonly attempt: number; // 1 for the key's first attempt; it never restarts
+      readonly attempt: number; // the display number, as the record defines it
       readonly input: unknown; // the input this attempt ran with
       readonly settled: Settled; // the record
       // for `done`: the value as that version's outcome schema parsed it; no later version parses it
       readonly value: unknown;
     }
-  // a flow, a person or the item's end cancelled the key, whether or not an attempt was going
-  | { readonly kind: 'cancel'; readonly sequence: number; readonly key: string }
+  // A flow, a person or the item's end cancelled the key, whether or not an attempt was going.
+  // `step` binds the key to its step even when no attempt ever ran under it.
+  | { readonly kind: 'cancel'; readonly sequence: number; readonly key: string; readonly step: string }
   // an item filed under `key` has ended; the handle for `key` resolves with the reason
   | { readonly kind: 'filed-item-ended'; readonly sequence: number; readonly key: string; readonly reason: string }
   // a person reopens a key: it gets a fresh budget of attempts, and a kept result or a cancel
@@ -131,13 +137,15 @@ type HistoryEntry =
 ```text
 item_evaluations                 one row per open item
   item              text  key
-  stale             bool  set by a cause; the claim skips a stale item
+  changes           int   counts every cause, from 1 at filing
+  evaluated_changes int   the value of `changes` that the stored evaluation was computed at; the
+                          item is stale while the two differ, and the claim skips a stale item
   version           text  the hash of the version the row was evaluated under
   flow              text  the flow's name
   trigger           int   the record sequence of the fact that caused the evaluation
-  history_sequence  int   the item's newest entry when the evaluation ran
   verdict           json  EvaluationVerdict
   reads             json  string[]
+  filings           json  the keys this item filed under
   faults            json  FlowFault[]
 
 wanted_runs                      one row per start intent whose state is `wanted`
@@ -165,11 +173,21 @@ const parsed = await evaluator.parse({ version: 'b3c1…', step: 'build', outcom
 ```
 
 ```ts
-// dispatch module's ports. Adapters: a bundler on Bun and a child process, wired by the server and
+// engine lib. The one build function: the CLI, CI and the server all call it. Pure: the bundler
+// is an argument.
+declare function buildVersion(files: VersionSource['files'], bundler: Bundler): Promise<Result<Built, readonly string[]>>;
+
+interface Built {
+  readonly bundle: Uint8Array;
+  readonly hash: string; // the content hash of `bundle`
+}
+
+// model lib's ports. `Bundler` turns source files into one module, and refuses an import outside
+// the allowed list. Adapters: a bundler on Bun and a child process, wired by the server and
 // the CLI; in-memory fakes that call `evaluate` directly, in the repo's tests.
 interface Versions {
-  // Builds the source into one bundle with the build function that developing a deployment
-  // defines, loads it in an evaluator, runs `checkDeployment` there, and stores the bundle.
+  // Builds the source with `buildVersion`, loads the bundle in an evaluator, runs
+  // `checkDeployment` there, and stores the bundle.
   put(source: VersionSource): Promise<Result<Version, readonly Fault[]>>; // Fault: kit
   find(hash: string): Version | null; // null once the bundle is no longer stored
 }
@@ -193,7 +211,8 @@ interface Evaluator {
   parse(request: ParseRequest): Promise<Result<unknown, readonly string[]>>;
 }
 
-// model lib: what an item records, set when it is filed. `pinned` names a draft or a challenger.
+// model lib: what an item records, set when it is filed. `pinned.version` is the version hash of
+// a draft or a challenger.
 type ItemVersion = { readonly kind: 'live' } | { readonly kind: 'pinned'; readonly version: string };
 ```
 
@@ -236,35 +255,36 @@ interface ExploredPath {
 - The engine calls the flow's `run` once per evaluation, then drains until no promise can settle. It collects every intent recorded by then, whether or not the flow awaited it.
 - A handle resolves with the newest `done` entry under its key that no later `retry` entry set aside. An entry that settled any other way, or whose outcome is in the recipe's `again`, gives the handle no result.
 - A handle's `state()` is `done` with a kept result, else `cancelled` with a `cancel` entry that no retry set aside, else `going` with its key in `going`, else `used-up`, else `none`.
-- A key belongs to one step for the life of the item. A start under a key whose history entry names another step, or a second step under one key in one evaluation, is a `key-for-two-steps` fault.
-- The engine parses each start's input with the step the deployment resolves by name, so a step a deployment extended is parsed with its extension.
+- A key belongs to one step, or to one filing, for the life of the item. A start under a key whose `attempt` or `cancel` entry names another step, a second step under one key in one evaluation, and a key both started and filed under are each a `key-for-two-steps` fault.
+- The handle of a filed item resolves with the reason of the `filed-item-ended` entry under its key. Its `state()` is `done` with that entry, else `going`.
 - When the history holds a `close` entry, the verdict is `end` with the entry's reason, and the engine doesn't call the flow.
 - When the flow returns nothing, or is still pending after the drain, the verdict is `waiting`.
-- When the verdict is `waiting` and nothing the flow started can still settle, the verdict becomes `hold`, with the reason `attempts used up` and the first used-up key in intent order. Something can still settle while a start is `wanted` or `going`, or a filed item is open.
+- When the verdict is `waiting` and nothing the flow started can still settle, the verdict becomes `hold`. With a used-up key, the reason is `attempts used up` and the key is the first used-up key in intent order. With none, the reason is `nothing to wait for` and the key is null. Something can still settle while a start is `wanted` or `going`, or a filed item is open.
 - An evaluation with a fault has the verdict `hold`, with the reason `flow fault`, and no intents.
 - A verdict of `hold` from the flow keeps the runs the flow started wanted.
 - An item whose kind the version lacks holds with the reason `kind removed`.
 
 **Attempts and cancels**
 
-- A key is used up when the attempts under it that ended with no kept result, counted since its latest `retry` entry, number the recipe's `attempts`.
+- A key is used up when the attempts under it that settled with no kept result, counted since its latest `retry` entry, number the recipe's `attempts`. A returned attempt writes no entry and counts for nothing here. [The record](./record.md) defines the display number and this budget side by side.
 - A new attempt takes the input of the newest evaluation, and its entry records that input.
 - A run with a kept result keeps it when a later evaluation computes a different input for its key.
-- A cancel writes a `cancel` entry for the key in the transaction that stores the evaluation, whether or not an attempt is going. A key with a `cancel` entry gets no wanted run until a `retry` entry lands.
+- A cancel writes a `cancel` entry for the key in the transaction that stores the evaluation, whether or not an attempt is going. A flow never starts a cancelled key again: its start gets no wanted run. A person's `retry` entry under the key reopens it.
 - `cancel()` on the handle of a filed item changes nothing.
 
 **Filings**
 
 - A `file` intent files its item once per key. Under a key the store already holds, it files nothing, and the handle follows the item that holds the key.
-- When an item ends, the transaction that ends it writes a `filed-item-ended` entry into each open item whose stored reads hold its key.
+- When an item ends, the transaction that ends it writes a `filed-item-ended` entry into each open item whose stored `filings` hold its key. A filing that binds to an item that has already ended gets the entry in the transaction that stores the evaluation.
+- Before the refresh loop files anything, it checks each `file` intent: the version has the kind, and the kind's schema accepts the fields. A filing that fails either is an `unknown-kind` or a `filing-refused` fault on the filing item, which holds with `flow fault` and files nothing.
 - A filed item is stored stale and evaluated by the refresh loop. No evaluation runs inside another.
-- A filed item whose fields its flow's schema refuses holds with a `fields-refused` fault.
+- An item whose own fields its flow's schema refuses, such as after an edit, holds with a `fields-refused` fault.
 
 **The stored evaluation**
 
-- These causes mark an item's evaluation stale, each in the transaction that wrote the cause: the filing of the item; a history entry, other than an answer, whose key is in the stored reads; a `close` entry; an edit of the item; a filed item's end; and, for an item on `live`, a change of the live version.
-- The refresh loop evaluates each stale item in the evaluator, outside any store transaction. It then writes the evaluation, the wanted runs, the filings and the cancel entries in one transaction, and clears `stale`.
-- When the item's newest entry moved while the evaluator ran, the loop writes nothing and evaluates the item again.
+- Each of these causes adds 1 to the item's `changes`, in the transaction that wrote the cause: the filing of the item; a history entry, other than an answer, whose key is in the stored reads; a `close` entry; an edit of the item; a claim or a settle under one of its keys, since each changes `going`; a filed item's end; and, for an item on `live`, a change of the live version.
+- The refresh loop reads a stale item's `changes` with its other inputs, and evaluates it in the evaluator, outside any store transaction. It then writes the evaluation, the wanted runs, the filings and the cancel entries in one transaction, and sets `evaluated_changes` to the value it read.
+- When `changes` moved while the evaluator ran, the loop writes nothing and evaluates the item again.
 - The claim skips every wanted run of a stale item, and never calls the evaluator.
 - A wanted row is written per `(item, key)`. It takes the newest evaluation's input, recipe, `continues` and fields, and is removed when its key leaves the `wanted` starts.
 - An item whose verdict is `end` has no wanted runs, and each of its keys with an attempt going gets a `cancel` entry.
@@ -275,16 +295,17 @@ interface ExploredPath {
 - A deployment imports the kit, published plug-ins, zod and its own files. A bundle that imports anything else fails the put. The bundle holds every import but the kit and zod, which resolve to the evaluator's own copies.
 - An item's version is set when the item is filed, and no call changes it. An item on `live` is evaluated under whichever version is live, so a revert of the live commit moves it.
 - Limits, pools and the planning signals come from the live version for every item.
-- An attempt records the hash of the version it was claimed under, and its result is parsed with that version's schema. The server keeps a version's bundle stored while an attempt claimed under it is unsettled, and loads it again after a restart.
-- The server holds 20 drafts at most, and refuses a put past that. A draft expires 24 hours after it is put. A challenger has no expiry, and the owner removes it.
-- An item pinned to a version that is expired or removed holds with the reason `version gone`.
+- An attempt records the hash of the version it was claimed under, and its result is parsed with that version's schema. The server keeps a version's bundle stored while an open item is pinned to it or an attempt claimed under it is unsettled, and loads it again after a restart.
+- The server holds 20 drafts at most, and refuses a put past that. A draft expires 24 hours after it is put. A challenger has no expiry. Removing one stops new items from being assigned to it, and each item pinned to it runs on it until the item ends.
+- An item pinned to a draft that has expired holds with the reason `draft expired`, and gets no further evaluation.
 - A source that fails the build or the check stores nothing, and the live version stays.
-- A field that a live step's outcome gains is optional or has a default. [The check](./kit.md) faults a required one.
+- A stored value is never parsed again, so a flow reads a field that a later version added as absent from an older result. [The check](./kit.md) lets a live step's outcome gain only such a field.
 
 **The evaluator**
 
 - The server runs deployment code only in an evaluator: a child process with an empty environment, no store handle and no credential. It gets each request's data over its pipe and nothing else.
-- One evaluator runs per loaded version. The server kills an evaluator that passes 100 ms on one evaluation or 2 seconds on a load, and starts another for the next request.
+- The server starts every evaluator with no network access. On a host that can't give that, the server loads the live version, which is reviewed code, and refuses every draft and challenger put with a declared error.
+- One evaluator runs per loaded version. The server kills an evaluator that passes 100 ms on one evaluation or one parse, or 2 seconds on a load, and starts another for the next request.
 - An evaluation that was killed is a `timed-out` fault for its item, and a flow that throws is a `threw` fault. The item holds, and the loop carries on with the next item.
 
 **The explorer**
@@ -304,7 +325,7 @@ interface ExploredPath {
 ## Designer's calls and assumptions
 
 - **Deployment code runs in a child process.** A draft is code nobody reviewed, and a time limit inside the server's process stops only synchronous code. The option turned down is a `node:vm` context in the server's process.
-- **An evaluation runs outside the store's transaction, and a stale mark covers the gap.** The store's write lock is then never held while deployment code runs. The option turned down is to evaluate in the transaction that wrote the cause.
+- **An evaluation runs outside the store's transaction, and a change count covers the gap.** The store's write lock is then never held while deployment code runs. The option turned down is to evaluate in the transaction that wrote the cause.
 - **A flow reads the history by key alone.** It has no way to list the history or count entries, so every dependency of an evaluation is a key the flow named. The option turned down is a count over a key prefix, which would refresh an item on every run under the prefix.
 - **A fault holds the item and never stops the server.** One bad flow in a draft then costs one item. The option turned down is removing the whole version at its first fault.
 - **A person's retry adds a budget and never restarts the attempt number.** One attempt number then names one attempt for the life of the key.
@@ -314,9 +335,12 @@ interface ExploredPath {
 
 ## Accepted risks
 
-- **An evaluator can open a network connection** unless the host it runs on blocks it. The code is the work of the owner's own agents, put by an authenticated caller, and it holds no credential and no item data beyond the request in hand. The owner sees a draft's source in the put, and removes the draft.
 - **A new live commit marks every item on `live` stale at once.** It reaches the owner as a pause in claims while the loop works through them. The runner's status shows the count of stale items, and the pause ends by itself.
 - **A run that a changed flow no longer starts runs to its end, and no flow reads it.** It reaches the owner as cost with no use. The plan lists each such run before the commit merges, and the owner cancels it by hand.
+
+## Open questions
+
+- **For the owner: how the server's host denies an evaluator the network.** A draft's flow gets an item and its history, and with a connection it could send them out unseen. A network namespace for the child process is one way, and an egress rule on the host is another. Until it is settled, the server refuses every draft and challenger, and loads live commits only.
 
 ## Builder decides
 
@@ -324,6 +348,7 @@ interface ExploredPath {
 - How the engine drains a pending flow, and how handles are bound to the history.
 - The column types and indexes of the two tables, and how `wanted_at` survives a claim.
 - Whether the bundler and the child process share one adapter package.
+- A parse of a `done` value that was killed at the time limit settles the attempt as `failed`.
 - The shape of `DeploymentManifest`, `EvaluateRequest` and `ParseRequest`, provided they are plain data.
 - How the explorer prunes paths that reach the same history.
 

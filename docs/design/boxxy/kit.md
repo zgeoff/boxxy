@@ -55,7 +55,7 @@ type StepResult<S extends AnyStep> = {
 
 A deployment adds a field to a plug-in's step with `extendStep(step, { input, outcomes })`, under
 the same name. The extended step takes the place of its base everywhere in the core, in a plug-in's
-own flows too.
+own flows too: the engine parses a start with the `step` of the recipe bound to its handle.
 
 ### A worker and a recipe
 
@@ -91,7 +91,7 @@ interface Worker<Name extends string, Settings extends z.ZodObject> {
   // Dispatch says what `write` means for an item on a draft.
   readonly effects?: 'read' | 'write';
 }
-// a run that waits in a queue for a person; dispatch hosts it
+// a run that waits in a queue for a person; dispatch hosts it, and its `effects` is `read`
 declare const person: Worker<'person', z.ZodObject<{ queue: z.ZodString }>>;
 
 interface Recipe<S extends AnyStep, W extends AnyWorker> {
@@ -332,7 +332,8 @@ type Fault =
   evaluation, holds for another step is a fault, and the item holds.
 - `start` under a key the history holds a result for starts nothing, and its handle resolves with
   that result. A second `start` of a key in one evaluation returns the first handle.
-- `cancel` of a run that has a result changes nothing. A cancelled key is never started again.
+- `cancel` of a run that has a result changes nothing. A flow's `start` of a cancelled key starts
+  nothing. Only a person's retry of the key reopens it, as [the engine](./engine.md) defines.
 - When an item ends, each of its runs still going is cancelled. An item it filed carries on.
 - A filing under a key the store holds files nothing, and its handle binds to the item that holds
   the key.
@@ -340,16 +341,16 @@ type Fault =
   that item holds.
 - `extendStep` may add an optional field to an input, add an optional field to an outcome, and add
   an outcome. It removes and narrows nothing.
-- Against the live version, a step may add an outcome, and add an outcome field that is optional or
-  has a default. The check faults a removed outcome, a removed field, a narrowed field and a
-  required new field. A narrowed field is one that turns required, loses an enum member or changes
-  type.
+- Against the live version, a step may add an outcome, and add an optional outcome field. The check
+  faults a new field that is required or has a default, as `outcome-field-required`. It faults a
+  removed outcome, a removed field and a field that turns required, loses an enum member or changes
+  type, as `outcome-narrowed` with the path of what changed.
 - A flow's `item` schema declares no field named `step`, `recipe`, `worker`, `kind` or `version`.
 - `no-pool` faults a kind's handle that no pool can take, judged on `step`, `recipe`, `worker` and
   `kind` alone.
 - `checkDeployment` checks declarations only: it runs no flow. It returns every fault at once, and
   never throws.
-- The server's load, the build and the plan each run `checkDeployment`. A deployment that one
+- The server's load, `boxxy check` and the plan each run `checkDeployment`. A deployment that one
   refuses runs in none.
 
 ## Decisions
@@ -386,8 +387,7 @@ type Fault =
 
 ## Builder decides
 
-- The names of internal functions and files, how the kit's types are split across files, and the
-  wording of each fault.
+- The names of internal functions and files, the split of types across files, and fault wording.
 - The type helpers behind `AnyStep`, `AnyRecipe` and the others, provided a concrete declaration is
   accepted wherever its `Any` form is asked for.
 

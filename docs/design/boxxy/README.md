@@ -83,7 +83,7 @@ adapters/  store-sqlite · auth-oauth · caller-proof-imp · notifier-atc · git
            forge-github · review-noslop · verifier-wringer
 plugins/   software                the steps, flows and job workers of software work
            worker-atc              the agent-session worker; moved from adapters/
-packages/  testing                 history fixtures, and the engine's evaluate and explore
+packages/  testing                 history fixtures, and the engine's evaluate
            pepys                   reads the record
 ```
 

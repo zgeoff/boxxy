@@ -30,8 +30,8 @@ codes.
 
 | Command                     | Runs      | Does                                                                   |
 | --------------------------- | --------- | ---------------------------------------------------------------------- |
-| `boxxy build`               | locally   | builds the working tree, and prints the version hash                   |
-| `boxxy check`               | locally   | builds, then returns every fault `checkDeployment` finds               |
+| `boxxy build`               | locally   | builds and checks the working tree, and prints the version hash        |
+| `boxxy check`               | locally   | the same build, returning every fault `checkDeployment` finds          |
 | `boxxy history pull <item>` | on server | writes an item's history as a fixture file                             |
 | `boxxy plan`                | on server | returns what the working tree's flows would change for existing items  |
 | `boxxy draft put`           | on server | sends the working tree's files, which the server builds into a draft   |
@@ -79,13 +79,13 @@ and no stand-in for the kit.
 // the deployment repo
 import { buildHistory, evaluate, loadHistory } from '@boxxy/testing';
 
-test('a review that asks for changes sends its findings to a second build', () => {
+test('a review that asks for changes sends its findings to a second build', async () => {
   const history = buildHistory(bug)
-    .done('build', 'build/1', 'built', { pullRequest })
-    .done('review', 'review/1', 'changes-requested', { findings })
+    .done('build', 'build/1', 'built', built) // a value that fits the step's `built` schema
+    .done('review', 'review/1', 'changes-requested', { head, findings })
     .done('verify', 'verify/1', 'verified', { head });
 
-  const evaluation = evaluate({ kind: bug, item: bugItem, history });
+  const evaluation = await evaluate({ kind: bug, item: bugItem, history });
 
   expect(evaluation.intents).toMatchObject([{ kind: 'start', step: 'build', key: 'build/2', input: { findings } }]);
 });
@@ -93,7 +93,7 @@ test('a review that asks for changes sends its findings to a second build', () =
 test('the changed flow still merges a real item', async () => {
   const { item, history } = await loadHistory(bug, 'fixtures/item-412.json'); // from `boxxy history pull`
 
-  expect(evaluate({ kind: bug, item, history }).verdict).toStrictEqual({ kind: 'end', reason: 'merged' });
+  expect((await evaluate({ kind: bug, item, history })).verdict).toStrictEqual({ kind: 'end', reason: 'merged' });
 });
 ```
 
@@ -121,8 +121,8 @@ declare function buildHistory<K extends AnyKind>(kind: K): HistoryBuilder<K>;
 declare function loadHistory<K extends AnyKind>(kind: K, path: string): Promise<{ item: Item<z.ZodObject>; history: HistoryBuilder<K> }>;
 
 // The engine's `evaluate`, with a kind in place of the flow and its recipes, and a builder in
-// place of the history and the going keys. It returns the engine's `Evaluation`, unchanged.
-declare function evaluate<K extends AnyKind>(input: { kind: K; item: Item<z.ZodObject>; history: HistoryBuilder<K> }): Evaluation;
+// place of the history and the going keys. It returns what the engine's returns, unchanged.
+declare function evaluate<K extends AnyKind>(input: { kind: K; item: Item<z.ZodObject>; history: HistoryBuilder<K> }): Promise<Evaluation>;
 ```
 
 `Evaluation` and `evaluate` belong to [the engine](./engine.md). The builder gives each entry the
@@ -217,7 +217,7 @@ const why = await client.item.why({ item: 'item-388' });
 //     version: 'b3a9…', flow: 'build', trigger: 91822,
 //     reads: ['design', 'build/1', 'review/1', 'verify/1'],
 //     verdict: { kind: 'waiting' },
-//     wanted: [{ key: 'verify/1', state: 'waiting', pool: 'rest', ahead: 4, limits: [{ name: 'agent-sessions', max: 7, held: 7 }] }]
+//     wanted: [{ key: 'verify/1', state: 'wanted', pool: 'rest', ahead: 4, limits: [{ name: 'agent-sessions', max: 7, held: 7 }] }]
 //   }
 ```
 
@@ -232,7 +232,7 @@ interface Why {
 
   readonly wanted: readonly {
     readonly key: string;
-    readonly state: 'waiting' | 'going' | 'asked' | 'asleep' | 'used-up';
+    readonly state: 'wanted' | 'going' | 'asked' | 'asleep' | 'used-up';
 
     // for a run that waits: its pool, the runs ahead of it, and each full limit it counts in
     readonly pool: string | null;
@@ -274,8 +274,8 @@ interface Why {
 **Plan**
 
 - The plan evaluates every open item, and a sample of ended items of the size asked for.
-- The server evaluates a plan's flows in an evaluator process, as [the engine](./engine.md)
-  defines, and never in the server's own process.
+- The server builds, loads and evaluates a plan's and a draft's code in an evaluator process with
+  no network access, as [the engine](./engine.md) defines, and never in its own process.
 - The plan writes nothing to the store, and loads no version for an item to run on.
 - A plan over 20,000 open items returns in under 10 seconds.
 - A draft or a plan never changes a limit or a pool. Both read the live version's policy.
@@ -302,10 +302,11 @@ interface Why {
 - Before it files a copy, the server evaluates the draft's flow over the copied history. When the
   evaluation starts no run under `at`, the server refuses with `try_key_not_wanted` and files
   nothing.
-- When the run under `at` goes to a writing worker and its input names a pull request outside the
-  try target, the server refuses with `try_needs_scratch_pull_request` and files nothing.
-- A copy's first attempt under `at` gets the image digest and the start commit that the past
-  attempt recorded, through the worker's start.
+- When the run under `at`, or a run that evaluation starts beside it, has an input that names a
+  pull request outside the try target, the server refuses with `try_needs_scratch_pull_request` and
+  files nothing, whatever the worker's effects. A copy at a sign-off is refused the same way.
+- Each run that evaluation starts gets, through the worker's start, the image digest and the start
+  commit that the past item's attempt under `at` recorded.
 - The comparison of a try gives, for each run under a key the past item ran too: both outcomes,
   the paths where the two values differ, both usages and both run times. A usage that the record
   holds as unavailable is given as unavailable.
@@ -320,8 +321,8 @@ interface Why {
   One kind has at most one challenger.
 - An item of a kind with a challenger is filed pinned to the challenger with the chance `share`,
   decided from the item's key, so a second filing under the key picks the same version.
-- An item pinned to a challenger is real work. It stays on that version after the challenger is
-  removed, until it ends.
+- An item pinned to a challenger is real work. Removing the challenger stops new filings on it and
+  nothing else: the item stays on that version until it ends, and the server keeps the bundle.
 - A revert of the deployment's commit is the rollback. Every item on the live version follows the
   reverted commit at its next evaluation, and no item pinned to a draft or a challenger moves.
 
@@ -383,9 +384,8 @@ interface Why {
 ## Out of scope
 
 - A verdict, a score or a promotion gate for an experiment.
-- The explorer, which feeds a flow every outcome of its runs. It is not in the first version, which
-  exercises a flow through fixtures, the plan and tries. [The engine](./engine.md) holds its
-  contract.
+- The explorer, which feeds a flow every outcome of its runs. The first version exercises a flow
+  through fixtures, the plan and tries. [The engine](./engine.md) holds the explorer's contract.
 
 ## Open questions
 
@@ -395,5 +395,4 @@ interface Why {
   each must be. Until they exist, a try of a step that writes fails its attempt, and a try of a
   step that only reads runs.
 - **For the owner: a token minted per try.** It waits on per-session GitHub App tokens at the
-  credential broker. Until then the try target uses one long-lived token scoped to the scratch
-  repo.
+  credential broker. Until then the try target uses one long-lived token scoped to its repo.

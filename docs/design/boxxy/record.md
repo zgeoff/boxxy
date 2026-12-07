@@ -92,6 +92,7 @@ type Fact =
   | AttemptAnswered
   | AttemptSlept
   | AttemptWoke
+  | AttemptResumed
   | AttemptSettled
   | LeverRecorded
   | DecisionRecorded
@@ -135,12 +136,13 @@ interface ItemEnded extends Envelope<'item.ended'> {
 interface RunWanted extends Envelope<'run.wanted'> {
   readonly run: RunRef;
 
-  // The sequence of the fact that caused the evaluation: `item.filed`, `item.edited`,
-  // `attempt.settled`, `item.ended` of an item this one filed, `lever.recorded` or `version.loaded`.
+  // The sequence of the fact that caused the evaluation: `item.filed`, `item.edited`, a fact of
+  // an attempt, `item.ended` of an item this one filed, `lever.recorded` or `version.loaded`.
   readonly trigger: number;
 
-  // every key that evaluation read; with `trigger`, it answers why the run exists
-  readonly reads: readonly string[];
+  // Every key that evaluation read, with the sequence of the history entry that gave the key its
+  // result, or null for a key with none. With `trigger`, it answers why the run exists.
+  readonly reads: readonly { readonly key: string; readonly sequence: number | null }[];
 }
 
 interface RunCancelled extends Envelope<'run.cancelled'> {
@@ -157,8 +159,8 @@ interface AttemptClaimed extends Envelope<'attempt.claimed'> {
   readonly pool: string;
 }
 
-// The worker refused the start for capacity. The claim is undone, the run waits again, and the
-// attempt's number is not spent.
+// The worker refused the start for capacity. The claim is undone and the run waits again. The
+// attempt keeps its number, and spends none of the recipe's attempts.
 interface AttemptReturned extends Envelope<'attempt.returned'> {
   readonly attempt: AttemptRef;
   readonly reason: string;
@@ -181,13 +183,17 @@ interface AttemptAnswered extends Envelope<'attempt.answered'> {
   readonly by: string;
 }
 
-// The attempt gave up its seat while its session sleeps, and took one again when it woke.
 interface AttemptSlept extends Envelope<'attempt.slept'> {
   readonly attempt: AttemptRef;
   readonly reason: string;
 }
 
 interface AttemptWoke extends Envelope<'attempt.woke'> {
+  readonly attempt: AttemptRef;
+}
+
+// The attempt took a seat again, after an answer or a wake. It held none while it asked or slept.
+interface AttemptResumed extends Envelope<'attempt.resumed'> {
   readonly attempt: AttemptRef;
   readonly seats: readonly string[];
 }
@@ -257,8 +263,9 @@ interface AttemptRef extends RunRef {
   // dispatch's id for the attempt, never reused; a consumer joins an attempt's facts on it
   readonly attemptId: string;
 
-  // 1 for the first attempt under the key, counting up for the life of the item; a person's retry
-  // never restarts it
+  // The number shown to people. It counts every claim under the key, a returned one included, and
+  // never repeats or restarts. The recipe's attempts are a separate count: the attempts that
+  // settled with no kept result since the last retry, as the engine defines.
   readonly attempt: number;
 }
 
@@ -302,6 +309,7 @@ A consumer joins the facts of one attempt on `attemptId`, and has:
 | When         | wanted, claimed, started, ended                                        | `at` of `run.wanted` and the three attempt facts |
 | How long     | queue time (wanted to claimed), start time, run time                   | differences of those                             |
 | Time away    | a person's delay, and time asleep with no seat                         | asked to answered, and slept to woke             |
+| Seat wait    | the wait for a seat after an answer or a wake                          | answered or woke, to resumed                     |
 | With what    | deployment version, recipe hash, input versions, image, start commit   | `version`, `RanWith`, `attempt.started`          |
 | At what cost | tokens by model                                                        | `usage`                                          |
 | How it ended | the outcome, or failed, lost, timed out or cancelled; the end commit   | `attempt.settled`                                |
@@ -317,9 +325,9 @@ A consumer joins the facts of one attempt on `attemptId`, and has:
 - `sequence` rises by one per fact with no gap, in commit order.
 - The sender stores one cursor per sink name: the last sequence that sink stored. It gives each
   sink the facts after its cursor in `sequence` order, and never skips one.
-- A sink with no stored cursor starts at its `startAt`, or at the next fact written when it has
-  none. The runner's status shows each sink's first sequence and its cursor, so the owner sees what
-  a sink added late never got.
+- The server stores a sink's first sequence when it first registers the sink, before any delivery:
+  its `startAt`, or the next fact written when it has none. A sink with no cursor starts there,
+  after a restart too. The runner's status shows each sink's first sequence and its cursor.
 - When a sink's `startAt` is lower than the oldest fact the outbox still holds, the server refuses
   to start, and names the oldest sequence it holds.
 - A sink that answers `retry` gets the same batch again. A fact reaches a sink at least once, so a
@@ -334,10 +342,8 @@ A consumer joins the facts of one attempt on `attemptId`, and has:
   a hash of each.
 - `inputTokens` includes cached tokens. A worker whose host reports input tokens without them adds
   the two cache counts before it reports.
-- A worker that cannot read an attempt's usage reports `unavailable`, never an empty list and never
-  zeros for a model.
-- For an attempt that continues an earlier session, `usage` counts this attempt's model calls
-  alone. A worker that cannot separate them reports `unavailable`.
+- `usage` counts one attempt's model calls alone, in a continued session too. A worker that cannot
+  read them, or cannot separate them, reports `unavailable`, never an empty list and never zeros.
 - An attempt by a person produces the same facts as an attempt by an agent, with `usage` reported
   as an empty list.
 - Every fact about a try item, and about a run or an attempt of one, has `try: true`.
@@ -354,8 +360,6 @@ A consumer joins the facts of one attempt on `attemptId`, and has:
 
 ## Decisions
 
-- **The record is a published contract.** Its changes are additive, and a change of meaning takes
-  a new type name.
 - **boxxy emits facts and stores no telemetry.** Reports, cost queries and traces belong to
   consumers.
 - **A step a person runs is recorded like any other,** so the owner's own time is measured with
@@ -366,12 +370,9 @@ A consumer joins the facts of one attempt on `attemptId`, and has:
 - **The token names are OpenTelemetry's,** and boxxy takes nothing else from that standard, which
   has no convention for work that queues for hours or waits on a person.
 - **`run.wanted` carries the trigger and the reads.** One link cannot name a run that waits on two
-  results, or one that a version load caused. The fact that set off the evaluation and the keys
-  the evaluation read are both known when the run first appears, so they are recorded then and
-  never rebuilt by a consumer.
+  results, or one that a version load caused. Both are known when the run first appears.
 - **A trace exporter maps an item to a trace, an attempt to a span, and `trigger` to a span
-  link.** It builds each span when the attempt settles, since a span that lasts hours cannot be
-  exported while it is open. Queue time is a second span, or attributes, at the exporter's choice.
+  link.** It builds each span when the attempt settles, since an open span cannot be exported.
 - **Assumes each agent worker can report tokens by model for one attempt.** The agent host
   exports a usage event per model request. Before building usage capture, the builder confirms
   the worker can read those events for one session, summed by model, and can leave out the

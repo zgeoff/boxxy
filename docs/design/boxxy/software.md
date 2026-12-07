@@ -60,6 +60,7 @@ export const build = defineStep({
   outcomes: {
     built: z.object({
       pullRequest,
+      head: z.string(), // the head the build pushed; review, verify and merge are tied to it
       evidence: z.array(z.object({ criterion: z.string(), check: z.string(), commit: z.string() })),
       openItems: z.array(openItem), // work the build found and did not do
       friction: z.array(friction),
@@ -192,7 +193,7 @@ interface PullRequestReading {
   readonly mergeCommit: string | null;
 }
 
-// Adapters: noslop. `buildCommand` is pure; `accept` runs in the server and posts the result.
+// Adapters: noslop. `buildCommand` is pure. `accept` posts through the `Forge` it is given.
 interface ReviewGate {
   // a round is the pull request and the round's number
   buildCommand(round: ReviewRound & { earlierHead: string | null }): string;
@@ -216,8 +217,8 @@ The plug-in ships four flows:
 | `design-build` | design, then the `build` flow's path from its build                               |
 | `design-only`  | design, then file the open items the design named                                 |
 
-This doc owns the `build` flow. [The kit](./kit.md) shows a shortened form of it, to show how a
-flow is written. A round is one build and what follows it, and `<n>` counts rounds from 1:
+This doc owns the `build` flow, and [the kit](./kit.md) says how a flow is written. A round is one
+build and what follows it, and `<n>` counts rounds from 1:
 
 ```ts
 // @boxxy/software: the build flow, in outline
@@ -315,6 +316,7 @@ Each write uses one identity, and the server's configuration holds or scopes eve
   item with `rounds used up`.
 - On a draft, the `agent-session` worker starts only the try agent, whatever agent the recipe
   names, and points the workspace's remote at the scratch repo of the item's repo.
+- A `ReviewGate` adapter holds no credential, and posts only through the `Forge` it is given.
 - On a draft, the merge job and the review job hold only the scratch `Forge`. They refuse a pull
   request outside the scratch repos in `tryTargets`, and the run ends `blocked`.
 - A worker reads the scratch repo and the try agent from the server's configuration, and never
@@ -379,13 +381,11 @@ Each write uses one identity, and the server's configuration holds or scopes eve
 ## Out of scope
 
 - A merge queue or a merge train. Each item merges alone, and a conflict goes back to the build.
-- A sleep until the account's usage limit resets. The worker host reports no reset time, so a
-  session stopped at the limit fails and uses an attempt, as [dispatch](./dispatch.md) says.
-- A try that starts at a copied item's review, merge or sign-off:
-  [developing a deployment](./dev-loop.md) refuses it.
-- How a run gets a seat, how a person answers, and how a question reaches the owner:
-  [dispatch](./dispatch.md).
-- How a flow is evaluated, and what an item stores: [the engine](./engine.md).
+- A sleep until the account's usage limit resets: [dispatch](./dispatch.md) fails that attempt.
+- A try copied at a run whose input names a live pull request, such as a review, a merge or a
+  sign-off: [developing a deployment](./dev-loop.md) refuses it.
+- How a run gets a seat and how a person answers: [dispatch](./dispatch.md). How a flow is
+  evaluated, and what an item stores: [the engine](./engine.md).
 - The facts each attempt emits: [the record](./record.md).
 - Drafts, the plan and the try: [developing a deployment](./dev-loop.md).
 

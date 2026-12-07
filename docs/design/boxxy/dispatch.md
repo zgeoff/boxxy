@@ -14,7 +14,7 @@ flowchart LR
   claim -->|"start"| worker
   worker -->|"readings"| machine[attempt machine]
   machine -->|"settled"| store
-  store -->|"stale mark"| engine
+  store -->|"change count"| engine
   person -->|"answer, retry"| store
 ```
 
@@ -79,7 +79,8 @@ const started = await worker.start({
 interface WorkerPort {
   start(request: StartRequest): Promise<StartOutcome>;
   read(attempt: HostedAttempt): Promise<Reading>;
-  answer(attempt: HostedAttempt, answer: string): Promise<'sent' | 'gone'>; // a person's answer
+  // A person's answer. `stale`: the question is not the attempt's open one, and nothing was sent.
+  answer(attempt: HostedAttempt, questionId: string, answer: string): Promise<'sent' | 'stale' | 'gone'>;
   wake(attempt: HostedAttempt): Promise<'woken' | 'gone'>; // resumes an attempt that is asleep
   stop(attempt: HostedAttempt): Promise<'stopped' | 'absent'>; // keeps what the attempt wrote
   forget(attempt: HostedAttempt): Promise<'forgotten' | 'absent'>; // frees what the worker kept
@@ -121,7 +122,8 @@ type StartOutcome =
 // `Usage` is the record's: totals for this attempt alone, or `unavailable`
 type Reading =
   | { readonly kind: 'going'; readonly lastActivityAt: number; readonly usage: Usage }
-  | { readonly kind: 'asked'; readonly question: string; readonly usage: Usage }
+  // `questionId`: the worker's id for this question, new for each one it asks
+  | { readonly kind: 'asked'; readonly questionId: string; readonly question: string; readonly usage: Usage }
   // the worker suspended the attempt; `wakeAt` is when the worker wants it woken, when it knows
   | { readonly kind: 'asleep'; readonly wakeAt: number | null; readonly usage: Usage }
   | { readonly kind: 'done'; readonly outcome: string; readonly value: unknown; readonly usage: Usage }
@@ -157,7 +159,7 @@ history           item, sequence, entry (HistoryEntry); append-only
 item_evaluations  as the engine defines it
 wanted_runs       as the engine defines it
 attempts          attempt_id, item, key, attempt, recipe, version, state, session, recorded,
-                  input, usage, claimed_at, started_at
+                  input, usage, question_id, claimed_at, started_at
 seats             limit, attempt_id; one row per seat held
 levers            item, kind (defer, expedite), until
 versions          hash, role (live, draft, challenger), bundle, manifest, put_by, expires_at
@@ -170,12 +172,14 @@ outbox            sequence, fact, sent; as the record defines it
 
 - The claim runs in one store transaction: it reads wanted runs, takes seats, writes the attempt and its facts, and removes the wanted run, or it writes nothing.
 - The claim walks pools in the order the live version lists them. In a pool, it walks resuming attempts first, oldest first, then wanted runs in the order of the pool's signals.
-- A wanted run belongs to the first pool whose `takes` matches its bag. [The check](./kit.md) faults a run that no pool takes.
+- A wanted run belongs to the first pool whose `takes` matches its bag. [The check](./kit.md) faults a kind's handle that no pool can take, judged on `kind`, `step`, `recipe` and `worker`. A run that still matches no pool, because a pool takes on another field, is never claimed, and the runner's status lists it.
 - A run is claimed only when every limit whose `counts` matches its bag has a free seat. The claim takes a seat in each.
 - A run that a limit blocks leaves the runs behind it in the pool free to be claimed.
 - The claim skips every wanted run of an item whose stored evaluation is stale.
+- A claim adds 1 to the item's change count, as [the engine](./engine.md#what-is-stored-per-item) defines it, so the item's other wanted runs wait for its next evaluation.
+- Every claim takes the key's next display number, a returned one included. [The record](./record.md) defines the number and the budget of attempts.
 - The claim evaluates no flow and reads no history.
-- A seat is held from the claim until the attempt settles, asks or sleeps. An attempt that is `resuming` takes a seat through the claim, by the same limits, before dispatch sends its answer or its wake.
+- A seat is held from the claim until the attempt settles, asks or sleeps. An attempt that is `resuming` takes a seat through the claim, by the same limits, before dispatch sends its answer or its wake. The claim writes the fact that says the attempt resumed.
 - A change of a limit applies to the next claim. An attempt keeps a seat it holds until it gives the seat up.
 - The claim's p99 is under 50 ms at 5,000 open items with 500 wanted runs. A benchmark in the store's package fails above it.
 - An item with a `defer` lever has no claimable run until the lever's time. An `expedite` lever puts its runs first in pools that order by `expedited`.
@@ -187,7 +191,7 @@ outbox            sequence, fact, sent; as the record defines it
 - An attempt whose worker answers `gone` settles as `lost`. The next attempt starts from the run's input, and no worker is asked to restore the lost one.
 - A start that the worker refuses for `capacity` or `host-unavailable` ends the attempt as returned: dispatch puts the wanted run back, writes the fact that says so, and spends no attempt. Dispatch claims nothing from that pool for 1 minute, doubling per refusal in a row up to 15 minutes.
 - A start refused for any other cause settles the attempt as `failed`.
-- Each settle writes the attempt's history entry, its facts, its freed seats and the item's stale mark in one transaction.
+- Each settle writes the attempt's history entry, its facts, its freed seats and the item's change count in one transaction.
 - Dispatch forgets an item's attempts when the item ends, and never before, so a later run can continue any earlier session.
 - A run that `continues` a run whose session is gone starts fresh, and its facts say so.
 - Usage on a reading replaces the attempt's stored usage. A lower total than the stored one is ignored.
@@ -195,8 +199,9 @@ outbox            sequence, fact, sent; as the record defines it
 
 **Questions**
 
-- A worker that asks moves the attempt to `asking`. The item shows the question, the key and the step.
-- A person's answer writes an `answer` entry and moves the attempt to `resuming`. Once the attempt holds a seat, dispatch sends the answer, and the attempt is `running` when the worker next reports it going.
+- A worker that asks moves the attempt to `asking`, and dispatch stores the question's id. The item shows the question, the key and the step.
+- A person's answer writes an `answer` entry and moves the attempt to `resuming`. Once the attempt holds a seat, dispatch sends the answer with the stored question id, and the attempt is `running` when the worker next reports it going.
+- A worker sends an answer on only when its question id is the attempt's open question, so an answer sent twice lands once. When the worker answers `stale`, dispatch reads the attempt and follows that reading.
 - An answer or a wake for an attempt whose worker answers `gone` settles the attempt as `lost`.
 - No flow sees a question or an answer. The time an attempt spends `asking` is recorded.
 
