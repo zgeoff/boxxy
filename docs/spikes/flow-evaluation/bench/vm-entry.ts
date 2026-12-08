@@ -7,6 +7,8 @@ import { flows } from '../flows/bundle.ts';
 Object.assign(globalThis, {
   evaluateJSON: async (request: string, drain: Drain): Promise<string> => {
     const { flow, ...rest } = JSON.parse(request);
-    return JSON.stringify(await evaluate({ ...rest, flow: flows[flow], attempts: 2, drain }));
+    return JSON.stringify(
+      await evaluate({ ...rest, flow: flows[flow], attempts: 2, drain, awaitCheck: 'any-pending' }),
+    );
   },
 });

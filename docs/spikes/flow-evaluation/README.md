@@ -14,31 +14,33 @@ warm child process? What on Linux denies that child the network and the filesyst
 
 ## Answer
 
-| Question                                           | Verdict                 | Key number                                                                 |
-| -------------------------------------------------- | ----------------------- | -------------------------------------------------------------------------- |
-| A go-ahead flow and a rollout parent as plain code | holds                   | both read top to bottom, with no replay in sight                           |
-| Telling waiting from working                       | holds with a change     | a full microtask drain is reliable; a drain of 3 ticks fails `Promise.all` |
-| The key check on a changed flow                    | holds                   | a key moved to another step or a report is `key-reused`                    |
-| Cost                                               | holds                   | 20,000 items of 20 entries refresh in 3.3 s through one warm child         |
-| Isolation                                          | open question, informed | only `bwrap` denies both the network and the host files from Bun           |
-| Explorer                                           | holds with a change     | 49 paths in 75 evaluations; one stale answer makes the paths endless       |
+| Question                                           | Verdict                 | Key number                                                                          |
+| -------------------------------------------------- | ----------------------- | ----------------------------------------------------------------------------------- |
+| A go-ahead flow and a rollout parent as plain code | holds                   | both read top to bottom, with no replay in sight                                    |
+| Telling waiting from working                       | holds with a change     | a full microtask drain passes every case; a drain of 3 ticks fails a 50-deep helper |
+| The key check on a changed flow                    | holds                   | a key moved to another step or a report is `key-reused`                             |
+| Cost                                               | holds                   | 20,000 items of 20 entries refresh in 3.2 s through one warm child                  |
+| Isolation                                          | open question, informed | only `bwrap` denies both the network and the host files from Bun                    |
+| Explorer                                           | holds with a change     | 49 paths in 75 evaluations; one stale answer makes the paths endless                |
 
 Keep the plain async flow. The design should make these changes:
 
 1. Specify the drain as a full drain of the microtask queue, and let the evaluator pass it in. One
    macrotask turn or Bun's `drainMicrotasks` both work. A fixed count of ticks fails.
-2. Add a fault for a flow that awaits a promise the engine doesn't own. With plain promises, the
-   engine catches a flow that made no pending handle at all. A bare promise beside an ignored handle
-   waits, then holds with `nothing to wait for`. Exact detection needs a `then` override, and the
-   repo's `unicorn/no-thenable` lint refuses it, on a subclass too.
+2. Add a fault for a flow that awaits a promise the engine doesn't own, and keep handles plain
+   promises. The engine then catches a flow that made no pending handle at all. A bare promise
+   beside an ignored handle waits, then holds with `nothing to wait for`. Exact detection needs a
+   `then` override, and the repo's `unicorn/no-thenable` lint refuses it, on a subclass too.
 3. Have the evaluator remove `Date`, the timers, `Math.random`, `fetch` and `performance.now` before
    it loads a bundle, so these faults show as `threw` and not as a silent wrong branch.
 4. Stop module state from carrying between evaluations in a warm child. A module-level counter
-   changed the answer to the same request. A fresh `node:vm` context per evaluation costs 0.2 ms.
+   changed the answer to the same request. One untested option is a fresh `node:vm` context per
+   evaluation, which costs 0.2 ms. It resets the counter, but has its own `Date` and `Math`, so the
+   guard must run inside it.
 5. Cap how often the explorer feeds one message per path, and say so in the exploration. A `while`
    loop that skips stale answers makes the path space endless.
 6. Keep the kept-result rule for a changed input. A strict input check holds every item a person
-   edits, for good.
+   edits until someone retries the key.
 
 ## Run it
 

@@ -25,7 +25,13 @@ console.log('in process: one evaluation of the sequence flow over N entries');
 for (const size of sizes) {
   const request = buildRequest(size);
   const timings = await time(size === 200 ? 1_000 : 5_000, () =>
-    evaluate({ ...request, flow: sequenceFlow, attempts: 2, drain: drainSync }),
+    evaluate({
+      ...request,
+      flow: sequenceFlow,
+      attempts: 2,
+      drain: drainSync,
+      awaitCheck: 'any-pending',
+    }),
   );
   console.log(`  ${pad(size)} entries  ${summarize(timings)}`);
 }

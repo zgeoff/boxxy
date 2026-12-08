@@ -78,7 +78,8 @@ export async function evaluate(input: EvaluateInput): Promise<Evaluation> {
   const faults: FlowFault[] = [];
   const effects = new Map<string, string>();
   const handles = new Map<string, Run<unknown>>();
-  const pending: { promise: OwnedPromise<unknown>; canSettle: boolean }[] = [];
+  const pending: { promise: Promise<unknown>; canSettle: boolean }[] = [];
+  const plain = input.awaitCheck === 'any-pending';
   const nextCount = new Map<string, number>();
   let open = true;
 
@@ -97,11 +98,13 @@ export async function evaluate(input: EvaluateInput): Promise<Evaluation> {
     return true;
   }
 
-  function own<T>(lookup: Lookup<T>, canSettle: boolean): OwnedPromise<T> {
+  // with `any-pending`, every handle is a plain promise, which the repo's lint accepts
+  function own<T>(lookup: Lookup<T>, canSettle: boolean): Promise<T> {
+    const Made = plain ? Promise : OwnedPromise;
     if (lookup.has) {
-      return new OwnedPromise<T>((resolve) => resolve(lookup.value));
+      return new Made<T>((resolve) => resolve(lookup.value));
     }
-    const promise = new OwnedPromise<T>(() => {});
+    const promise = new Made<T>(() => {});
     // a promise made after the evaluation closed stays pending and counts for nothing
     if (open) {
       pending.push({ promise, canSettle });
@@ -111,7 +114,7 @@ export async function evaluate(input: EvaluateInput): Promise<Evaluation> {
 
   function toRun<T>(
     key: string,
-    promise: OwnedPromise<T>,
+    promise: Promise<T>,
     lookup: Lookup<T>,
     state: Run<T>['state'],
     cancel: () => void,
@@ -303,7 +306,7 @@ function composeEvaluation(state: {
   reads: Set<string>;
   awaits: Set<string>;
   faults: FlowFault[];
-  pending: { promise: OwnedPromise<unknown>; canSettle: boolean }[];
+  pending: { promise: Promise<unknown>; canSettle: boolean }[];
   awaitCheck: 'subscribed' | 'any-pending';
 }): Evaluation {
   const faults = [...state.faults];
@@ -313,7 +316,11 @@ function composeEvaluation(state: {
   if (
     state.settled.kind === 'pending' &&
     faults.length === 0 &&
-    !state.pending.some((entry) => state.awaitCheck === 'any-pending' || entry.promise.subscribed)
+    !state.pending.some(
+      (entry) =>
+        state.awaitCheck === 'any-pending' ||
+        (entry.promise instanceof OwnedPromise && entry.promise.subscribed),
+    )
   ) {
     faults.push({ kind: 'awaits-foreign' });
   }

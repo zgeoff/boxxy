@@ -36,32 +36,35 @@ kit's job, and the spike didn't test it.
 ## Waiting detection
 
 The engine runs the flow, drains, and then reads whether the flow's promise settled.
-`engine/waiting.test.ts` runs each case on a history where `b` landed before `a`.
-`evaluator/evaluator.test.ts` runs the cases that need a separate process.
+`engine/waiting.test.ts` runs each case on a history where `b` landed before `a`, under three drains
+and two forms of handle: a `Promise` subclass that marks each awaited handle, and a plain promise.
+`evaluator/evaluator.test.ts` runs the cases that need a separate process. The table gives the
+subclass's verdicts; plain handles give the same, except where a row says otherwise.
 
-| Case                                         | Full drain                                                           | 3-tick drain           | Why                                                         |
-| -------------------------------------------- | -------------------------------------------------------------------- | ---------------------- | ----------------------------------------------------------- |
-| `Promise.all` over two handles               | `end`                                                                | `awaits-foreign` fault | each `await` of a handle costs several ticks                |
-| `first([a, b])`                              | `end b=built`                                                        | fault                  | `first` picks by history order                              |
-| `Promise.race` over the same handles         | `end a=built`                                                        | fault                  | a native race picks by array position, so `first` is needed |
-| awaited child item, open                     | `waiting`                                                            | `waiting`              | the filing is a pending handle                              |
-| 50 nested async helpers                      | `end`                                                                | fault                  | the full drain follows any depth                            |
-| `await new Promise(() => {})`                | `awaits-foreign` fault                                               | the same               | no engine promise is pending                                |
-| a bare promise beside an ignored start       | `awaits-foreign` with exact detection; `waiting` with plain promises |                        | see the next section                                        |
-| `setTimeout`, no guard                       | `awaits-foreign` fault                                               | the same               | the timer can't fire inside a synchronous drain             |
-| `setTimeout` or `Date.now()` under the guard | `threw` fault                                                        |                        | the guard refuses the call                                  |
-| `Date.now()`, no guard                       | picks a branch silently                                              |                        | only the guard catches it                                   |
-| `try`/`catch` round a reused key             | `key-reused` fault                                                   |                        | a handle never rejects, so the catch never runs             |
-| a flow that throws                           | `threw` fault                                                        |                        |                                                             |
-| `for (;;) {}`                                | killed at 100 ms                                                     |                        | the parent's timer                                          |
-| `for (;;) await Promise.resolve()`           | killed at 100 ms                                                     |                        | the microtask queue never empties                           |
-| module state in a warm child                 | a different answer to the same request                               |                        | nothing in the evaluator resets the module                  |
-| a flow that acts after its evaluation closed | ignored                                                              |                        | each handle checks that its evaluation is open              |
+| Case                                         | Full drain                                                           | 3-tick drain                                     | Why                                                         |
+| -------------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------ | ----------------------------------------------------------- |
+| `Promise.all` over two handles               | `end`                                                                | `awaits-foreign` fault; `end` with plain handles | each `await` of a subclassed handle costs extra ticks       |
+| `first([a, b])`                              | `end b=built`                                                        | fault; `end` with plain handles                  | `first` picks by history order                              |
+| `Promise.race` over the same handles         | `end a=built`                                                        | fault                                            | a native race picks by array position, so `first` is needed |
+| awaited child item, open                     | `waiting`                                                            | `waiting`                                        | the filing is a pending handle                              |
+| 50 nested async helpers                      | `end`                                                                | fault                                            | the full drain follows any depth                            |
+| `await new Promise(() => {})`                | `awaits-foreign` fault                                               | the same                                         | no engine promise is pending                                |
+| a bare promise beside an ignored start       | `awaits-foreign` with exact detection; `waiting` with plain promises |                                                  | see the next section                                        |
+| `setTimeout`, no guard                       | `awaits-foreign` fault                                               | the same                                         | the timer can't fire inside a synchronous drain             |
+| `setTimeout` or `Date.now()` under the guard | `threw` fault                                                        |                                                  | the guard refuses the call                                  |
+| `Date.now()`, no guard                       | picks a branch silently                                              |                                                  | only the guard catches it                                   |
+| `try`/`catch` round a reused key             | `key-reused` fault                                                   |                                                  | a handle never rejects, so the catch never runs             |
+| a flow that throws                           | `threw` fault                                                        | fault; `threw` with plain handles                |                                                             |
+| `for (;;) {}`                                | killed at 100 ms                                                     |                                                  | the parent's timer                                          |
+| `for (;;) await Promise.resolve()`           | killed at 100 ms                                                     |                                                  | the microtask queue never empties                           |
+| module state in a warm child                 | a different answer to the same request                               |                                                  | nothing in the evaluator resets the module                  |
+| a flow that acts after its evaluation closed | ignored                                                              |                                                  | each handle checks that its evaluation is open              |
 
-Both full drains pass every case: Bun's synchronous `drainMicrotasks` from `bun:jsc`, and one
-macrotask turn through `setImmediate`, which runs on Node too. Under the macrotask drain, a flow's
-own `setTimeout(0)` can fire inside the turn, so the guard matters more there. The engine lib must
-not import `bun:jsc`, so the evaluator passes the drain in.
+A drain of a fixed count of ticks fails a native race and the nested helpers with either form of
+handle, so the count is no fix. Both full drains pass every case: Bun's synchronous
+`drainMicrotasks` from `bun:jsc`, and one macrotask turn through `setImmediate`, which runs on Node
+too. Under the macrotask drain, a flow's own `setTimeout(0)` can fire inside the turn, so the guard
+matters more there. The engine lib must not import `bun:jsc`, so the evaluator passes the drain in.
 
 ### Exact detection of a foreign await
 
@@ -79,44 +82,50 @@ as waiting. Once that handle settles, it holds with `nothing to wait for`. It ne
 `engine/replay.test.ts` changes the flow under a history that holds `build/1` as a done `build`
 step.
 
-| Change                                                | Result                                                                                              |
-| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `build/1` now starts the `review` step                | `key-reused`, held `step build`, asked `step review`; the item holds                                |
-| `build/1` now sends a report                          | `key-reused`, held `step build`, asked `report landed`                                              |
-| two steps under one key in one evaluation             | `key-reused`                                                                                        |
-| `build/1` asked with another input, the design's rule | the kept result stands, and the flow moves on to `diff/h1`                                          |
-| the same, under a strict input check                  | `input-changed`, and the item holds for good, since `build/1` reads an item field a person can edit |
-| a failed `build/1` asked with another input           | the next attempt takes the new input                                                                |
+| Change                                                | Result                                                                                                                    |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `build/1` now starts the `review` step                | `key-reused`, held `step build`, asked `step review`; the item holds                                                      |
+| `build/1` now sends a report                          | `key-reused`, held `step build`, asked `report landed`                                                                    |
+| two steps under one key in one evaluation             | `key-reused`                                                                                                              |
+| `build/1` asked with another input, the design's rule | the kept result stands, and the flow moves on to `diff/h1`                                                                |
+| the same, under a strict input check                  | `input-changed`, and the item holds until a person retries the key, since `build/1` reads an item field a person can edit |
+| a failed `build/1` asked with another input           | the next attempt takes the new input                                                                                      |
 
 ## Cost
 
 `bench/cost.ts` runs a flow that awaits `work/1` … `work/N` in turn, over a history of N done
-entries, so each evaluation replays N awaits and waits on the next.
+entries, so each evaluation replays N awaits and waits on the next. The tables give the plain
+handles first, and the subclassed handles from earlier runs second.
 
-| Measure                           | 1 entry  | 20 entries | 200 entries |
-| --------------------------------- | -------- | ---------- | ----------- |
-| in process, p50                   | 3 µs     | 20–26 µs   | 217–282 µs  |
-| warm child round trip, p50        | 35–57 µs | 106–186 µs | 436–478 µs  |
-| warm child round trip, p99        | 0.6 ms   | 1.2–2.0 ms | 2.2–6.1 ms  |
-| `node:vm` context in process, p50 | 4 µs     | 18–25 µs   | 220–223 µs  |
+| Measure                           | 1 entry          | 20 entries         | 200 entries        |
+| --------------------------------- | ---------------- | ------------------ | ------------------ |
+| in process, p50                   | 1 µs; 3 µs       | 8 µs; 20–26 µs     | 83 µs; 217–282 µs  |
+| warm child round trip, p50        | 128 µs; 35–57 µs | 144 µs; 106–186 µs | 295 µs; 436–478 µs |
+| warm child round trip, p99        | 0.4 ms; 0.6 ms   | 0.4 ms; 1.2–2.0 ms | 1.9 ms; 2.2–6.1 ms |
+| `node:vm` context in process, p50 | 3 µs; 4 µs       | 17 µs; 18–25 µs    | 159 µs; 220–223 µs |
 
-| Measure                                                               | Result                                    |
-| --------------------------------------------------------------------- | ----------------------------------------- |
-| refresh of 20,000 items of 20 entries, in turn through one warm child | 3.3–3.6 s; p50 138–160 µs, p99 0.5–1.0 ms |
-| spawn and load of the child until it answers, prebuilt `.js`          | p50 5–7 ms                                |
-| the same from `.ts` source                                            | p50 7–14 ms                               |
-| a busy flow killed at 100 ms, then the next answer from a new child   | 106 ms                                    |
-| create a `node:vm` context and load the bundle into it                | p50 0.18 ms                               |
-| the slowest single round trip seen, 200 entries                       | 39 ms                                     |
+| Measure                                                               | Result                                                    |
+| --------------------------------------------------------------------- | --------------------------------------------------------- |
+| refresh of 20,000 items of 20 entries, in turn through one warm child | 3.15 s; 3.3–3.6 s with subclassed handles; p99 under 1 ms |
+| spawn and load of the child until it answers, prebuilt `.js`          | p50 3.5–7 ms                                              |
+| the same from `.ts` source                                            | p50 5–14 ms                                               |
+| a busy flow killed at 100 ms, then the next answer from a new child   | 106 ms                                                    |
+| create a `node:vm` context and load the bundle into it                | p50 0.18–0.22 ms                                          |
+| the slowest single round trip seen, 200 entries                       | 39 ms                                                     |
 
 The design assumes under 1 ms per evaluation, the pipe included, and a refresh of 20,000 items in
-under 20 seconds. Both hold, with room to spare. Replay costs about 1 µs per history entry in
-process. The pipe and JSON add about 100 µs. A history would need tens of thousands of entries to
-reach the 100 ms limit, but a pause for garbage collection on a busy host reached 39 ms once.
+under 20 seconds. Both hold, with room to spare. Replay costs about 0.4 µs per history entry in
+process with plain handles, and about 1 µs with subclassed ones. The pipe and JSON add about 100 µs.
+A history would need tens of thousands of entries to reach the 100 ms limit, but a pause for garbage
+collection on a busy host reached 39 ms once.
 
 A fresh `node:vm` context per evaluation would cost about 0.2 ms, and add about 4 s to a refresh of
-20,000 items. That fixes module state that carries between evaluations. It doesn't replace the child
-process: a time limit in the same process can't stop a flow that loops on microtasks.
+20,000 items. In Bun, a fresh context starts with a counter at module level reset, and with no
+`setTimeout`, `fetch`, `queueMicrotask`, `process` or `Bun`. It has its own `Date` and `Math`, which
+a guard on the child's global doesn't reach, so the guard must run inside each context. The spike
+checked these by hand, and didn't run the flows through a fresh context per evaluation. A context
+doesn't replace the child process: a time limit in the same process can't stop a flow that loops on
+microtasks.
 
 ## Isolation
 
@@ -166,6 +175,12 @@ prints the go-ahead flow's paths.
   for a steering path and for a plain one. A label per example fixes that.
 
 ## Untested
+
+- A fresh `node:vm` context per evaluation inside the child, end to end.
+- The guard is a list of five globals. `crypto`, `process.hrtime` and `Bun.nanoseconds` still reach
+  randomness and the clock.
+- A child that dies mid-request: the client reports it as `timed-out` after the full 100 ms. A
+  rejected promise that nobody awaits, beside a pending handle, is untested in the child.
 
 - Typed handles: the spike has no zod schemas, and its flows cast step values.
 - A Bun `Worker` as an in-process evaluator, and whether its `terminate()` stops a flow that loops

@@ -21,92 +21,98 @@ const drains: Record<string, Drain> = {
 
 function setupTest() {
   return {
-    evaluate: (flow: Flow, drain: string) =>
-      evaluate({ flow, item, history: bothDone, going: [], attempts: 2, drain: drains[drain]! }),
+    evaluate: (flow: Flow, drain: string, awaitCheck: 'subscribed' | 'any-pending') =>
+      evaluate({
+        flow,
+        item,
+        history: bothDone,
+        going: [],
+        attempts: 2,
+        drain: drains[drain]!,
+        awaitCheck,
+      }),
   };
 }
 
-type Row = [string, Flow, string, EvaluationVerdict, FlowFault[]];
-const fault = (...faults: FlowFault[]): [EvaluationVerdict, FlowFault[]] => [
-  { kind: 'hold', reason: 'flow fault' },
+type Expected = { readonly verdict: EvaluationVerdict; readonly faults: readonly FlowFault[] };
+const ended = (reason: string): Expected => ({ verdict: { kind: 'end', reason }, faults: [] });
+const fault = (...faults: FlowFault[]): Expected => ({
+  verdict: { kind: 'hold', reason: 'flow fault' },
   faults,
-];
+});
+const foreign = fault({ kind: 'awaits-foreign' });
 
-test.each<Row>([
-  ['Promise.all', cases.promiseAllFlow, 'sync', { kind: 'end', reason: 'built+built' }, []],
-  ['Promise.all', cases.promiseAllFlow, 'macrotask', { kind: 'end', reason: 'built+built' }, []],
-  ['Promise.all', cases.promiseAllFlow, 'counted 3', ...fault({ kind: 'awaits-foreign' })],
-  ['first', cases.firstFlow, 'sync', { kind: 'end', reason: 'b=built' }, []],
-  ['native race', cases.nativeRaceFlow, 'sync', { kind: 'end', reason: 'a=built' }, []],
-  ['deep async helper', cases.deepHelperFlow, 'sync', { kind: 'end', reason: 'built+built' }, []],
+// each case's verdict under the sync drain, the macrotask drain, and a drain of 3 ticks with
+// subclassed handles and with plain ones: a subclassed handle costs more ticks per await
+const threw = fault({ kind: 'threw', message: 'the flow broke' });
+const reused = fault({ kind: 'key-reused', key: 'a', held: 'step work', asked: 'step other' });
+const matrix: [string, Flow, Expected, Expected, Expected, Expected][] = [
+  [
+    'Promise.all',
+    cases.promiseAllFlow,
+    ended('built+built'),
+    ended('built+built'),
+    foreign,
+    ended('built+built'),
+  ],
+  ['first', cases.firstFlow, ended('b=built'), ended('b=built'), foreign, ended('b=built')],
+  ['native race', cases.nativeRaceFlow, ended('a=built'), ended('a=built'), foreign, foreign],
   [
     'deep async helper',
     cases.deepHelperFlow,
-    'macrotask',
-    { kind: 'end', reason: 'built+built' },
-    [],
+    ended('built+built'),
+    ended('built+built'),
+    foreign,
+    foreign,
   ],
-  ['deep async helper', cases.deepHelperFlow, 'counted 3', ...fault({ kind: 'awaits-foreign' })],
-  [
-    'a bare pending promise',
-    cases.foreignPromiseFlow,
-    'sync',
-    ...fault({ kind: 'awaits-foreign' }),
-  ],
-  [
-    'a bare promise beside an ignored start',
-    cases.foreignBesideIgnoredStartFlow,
-    'sync',
-    ...fault({ kind: 'awaits-foreign' }),
-  ],
-  ['setTimeout with no guard', cases.timerFlow, 'sync', ...fault({ kind: 'awaits-foreign' })],
-  [
-    'try/catch round a reused key',
-    cases.tryCatchFlow,
-    'sync',
-    ...fault({ kind: 'key-reused', key: 'a', held: 'step work', asked: 'step other' }),
-  ],
-  ['a throw', cases.throwingFlow, 'sync', ...fault({ kind: 'threw', message: 'the flow broke' })],
-])(
-  '#evaluate gives %s under the %s drain the verdict %o',
-  async (_name, flow, drain, verdict, faults) => {
+  ['a bare pending promise', cases.foreignPromiseFlow, foreign, foreign, foreign, foreign],
+  ['setTimeout with no guard', cases.timerFlow, foreign, foreign, foreign, foreign],
+  ['try/catch round a reused key', cases.tryCatchFlow, reused, reused, reused, reused],
+  ['a throw', cases.throwingFlow, threw, threw, foreign, threw],
+];
+
+const rows = (['subscribed', 'any-pending'] as const).flatMap((awaitCheck) =>
+  matrix.flatMap(([name, flow, sync, macrotask, countedSubscribed, countedPlain]) => [
+    [name, 'sync', awaitCheck, flow, sync] as const,
+    [name, 'macrotask', awaitCheck, flow, macrotask] as const,
+    [
+      name,
+      'counted 3',
+      awaitCheck,
+      flow,
+      awaitCheck === 'subscribed' ? countedSubscribed : countedPlain,
+    ] as const,
+  ]),
+);
+
+test.each(rows)(
+  '#evaluate gives %s under the %s drain with %s handles the expected verdict',
+  async (_name, drain, awaitCheck, flow, expected) => {
     const ctx = setupTest();
 
-    const evaluation = await ctx.evaluate(flow, drain);
+    const evaluation = await ctx.evaluate(flow, drain, awaitCheck);
 
-    expect({ verdict: evaluation.verdict, faults: evaluation.faults }).toStrictEqual({
-      verdict,
-      faults,
-    });
+    expect({ verdict: evaluation.verdict, faults: evaluation.faults }).toStrictEqual(expected);
   },
 );
 
-test.each<[string, Flow, EvaluationVerdict, FlowFault[]]>([
-  ['a bare pending promise', cases.foreignPromiseFlow, ...fault({ kind: 'awaits-foreign' })],
-  [
-    'a bare promise beside an ignored start',
-    cases.foreignBesideIgnoredStartFlow,
-    { kind: 'waiting' },
-    [],
-  ],
-  ['Promise.all on an empty history', cases.promiseAllFlow, { kind: 'waiting' }, []],
+test.each<['subscribed' | 'any-pending', Expected]>([
+  ['subscribed', foreign],
+  ['any-pending', { verdict: { kind: 'waiting' }, faults: [] }],
 ])(
-  '#evaluate with plain promises gives %s the verdict %o',
-  async (_name, flow, verdict, faults) => {
+  '#evaluate gives a bare promise beside an ignored, pending start with %s handles the expected verdict',
+  async (awaitCheck, expected) => {
     const evaluation = await evaluate({
-      flow,
+      flow: cases.foreignBesideIgnoredStartFlow,
       item,
       history: [],
       going: [],
       attempts: 2,
       drain: drainSync,
-      awaitCheck: 'any-pending',
+      awaitCheck,
     });
 
-    expect({ verdict: evaluation.verdict, faults: evaluation.faults }).toStrictEqual({
-      verdict,
-      faults,
-    });
+    expect({ verdict: evaluation.verdict, faults: evaluation.faults }).toStrictEqual(expected);
   },
 );
 

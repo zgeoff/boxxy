@@ -30,6 +30,12 @@ for await (const line of console) {
     write({ id: request.id, error: `no flow ${request.flow}` });
     continue;
   }
-  const evaluation = await evaluate({ ...request, flow, attempts: 2, drain: drainSync });
+  const evaluation = await evaluate({
+    ...request,
+    flow,
+    attempts: 2,
+    drain: drainSync,
+    awaitCheck: 'any-pending',
+  });
   write({ id: request.id, evaluation });
 }
