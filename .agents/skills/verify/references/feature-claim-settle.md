@@ -53,8 +53,8 @@ bun verify boxxy run status
 
 ## Gotchas
 
-- `run-session` fails with `check-failed` when its tick claims no attempt for the current item:
-  another open item took the claim, the runner is paused, or the item is held or done.
+- `run-session` fails with `check-failed` when its tick claims no attempt for the current item,
+  because the runner is paused or the item is held or done.
 - A preset for the wrong phase fails at the close-out, and the attempt stays live. Run
   `bun verify up --restart` to start clean.
 - `item wake` answers `not-sleeping` on `local`: the harness's fake worker never reports a session

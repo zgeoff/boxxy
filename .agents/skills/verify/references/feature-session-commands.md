@@ -3,7 +3,8 @@
 A worker session uses the `boxxy attempt` commands inside its attempt. It reads the attempt and the
 close-out it must send, reads other items of its repo, stores progress notes, records evidence for
 the item's acceptance lines, and sends its close-out. boxxy proves which session calls from the
-machine it runs on, so these commands take no attempt ID.
+machine it runs on, so a session's commands take no attempt ID. The owner's commands `attempt get`
+and `attempt transcript` do take one.
 
 ## Sub-features
 

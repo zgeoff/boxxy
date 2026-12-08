@@ -38,5 +38,6 @@ bun verify boxxy run status
 ## Gotchas
 
 - The path is relative to the repo root, where `bun verify` runs the CLI.
-- After `action hold-at-signoff`, the server runs rules with a merge phase, so a dry run of the
-  example rules shows that item as moved. Run `bun verify up --restart` first for a clean answer.
+- From `action hold-at-signoff` until the next `action file-item`, the server runs rules with a
+  merge phase, so a dry run of the example rules shows that item as moved. Run `action file-item`
+  first, as the commands above do, to get the usual rules back.

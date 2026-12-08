@@ -31,8 +31,9 @@ bun verify action tick
 bun verify boxxy run item show @current
 ```
 
-- After the first tick, `status` shows `paused: true` and no attempt for the new item. After the
-  resume and the second tick, `item show` lists one attempt.
+- While the runner is paused, a tick gives the new item no attempt, and `status` shows
+  `paused: true`. After the resume, the next tick gives the item one attempt, which `item show`
+  lists.
 
 ## Gotchas
 

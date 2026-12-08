@@ -16,7 +16,8 @@ closes it with `boxxy item close`.
 - edit: `item edit` replaces only the fields its flags name, and `item show` lists the edit under
   `revisions` with the fields that changed.
 - note: `item note` appends a note, which `item show` lists under `notes` with who wrote it.
-- close: `item close` ends the item's live attempt, and the item shows the state `archived`.
+- close: `item close` ends the item, which then shows the state `archived`. A live attempt of the
+  item stays `closing` until a later tick ends it.
 - refusals: the CLI exits 2 for a missing or unknown flag, and exits 1 with the server's code, such
   as `NOT_FOUND`, for an item that does not exist.
 
@@ -48,5 +49,5 @@ bun verify boxxy run -- item close @current --reason "Not needed."
 
 - The local server knows one repo, `example/app`. `item file` exits 1 for any other repo.
 - The clock is a fake that starts in 1970, so each time the item shows is a time of that clock.
-- `item close` on an item with a live attempt leaves that attempt `closing` in `boxxy status` until
-  a later tick ends it.
+- After `item close` on an item with a live attempt, `boxxy status` lists that attempt as `closing`
+  until you run `bun verify action tick`.

@@ -1,8 +1,8 @@
 # hold-notice
 
-boxxy tells the owner when an item goes on hold. The owner registers the session that gets each
-notice with `boxxy notices register <gateway-id>`, and boxxy sends one notice for each hold to that
-session, with the item and the reason.
+boxxy tells the owner when a close-out or a rule puts an item on hold. The owner registers the
+session that gets each notice with `boxxy notices register <gateway-id>`, and boxxy sends one notice
+for each hold to that session, with the item and the reason.
 
 ## Sub-features
 
