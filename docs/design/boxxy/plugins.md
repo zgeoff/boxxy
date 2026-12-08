@@ -163,13 +163,13 @@ The options of each `query()`:
 
 - `cwd` is the worktree, and `model`, `effort` and the tools come from the recipe's settings.
 - `tools`, always passed, is the agent entry's inventory, so the agent has no other tool; the SDK's
-  default inventory is wide. `allowedTools` is the
-  recipe's `tools`, and `permissionMode: 'dontAsk'` refuses every other call that would prompt.
-  Calls that need no approval, such as file reads and read-only shell commands, still run, so the
-  agent's reach on disk is what its host allows: the host must keep each agent's process to its
-  worktree and the mirrors.
-- `plugins` lists the recipe's `skills` as local plug-in folders, read from the same version as
-  the prompt, so a skill change is a version change.
+  default inventory is wide. `allowedTools` is the recipe's `tools`, and `permissionMode: 'dontAsk'`
+  refuses every other call that would prompt. Calls that need no approval, such as file reads and
+  read-only shell commands, still run, so the agent's reach on disk is what its host allows: the
+  host must keep each agent's process to its worktree and the mirrors.
+- `plugins` holds one local plug-in folder that the worker builds beside the worktree. Its `skills`
+  folder holds each of the recipe's `skills`, since a skill folder is not a Claude plug-in. The
+  skills are read from the same version as the prompt, so a skill change is a version change.
 - `env` is the agent entry's environment and nothing else. The SDK's `env` replaces the child's
   environment, so nothing of the server's reaches the agent.
 - `outputFormat: { type: 'json_schema', schema }`, where `schema` is a JSON Schema draft-07 object
