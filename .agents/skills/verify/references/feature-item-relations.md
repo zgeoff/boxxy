@@ -43,3 +43,6 @@ bun verify boxxy run status
   Close the blocked item with `boxxy run -- item close`, or a later tick claims it once its blocker
   closes.
 - `relation remove` on a relation that does not exist still exits 0. Read `removed` in its answer.
+- `relation add` for a pair and type that a `relation remove` ended exits 1 with
+  `INTERNAL_SERVER_ERROR`. To drive the add again, use another pair of items, or run
+  `bun verify up --restart`.
