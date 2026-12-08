@@ -8,18 +8,13 @@ export type PackageManifest =
       readonly name: string;
       readonly version: string;
       readonly hasBuild: boolean;
-      readonly releasedVersion: string | undefined;
     };
 
 export type ManifestParse =
   | PackageManifest
   | { readonly kind: 'invalid'; readonly message: string };
 
-export function parsePackageManifest(
-  text: string,
-  folder: string,
-  releasedVersion: string | undefined,
-): ManifestParse {
+export function parsePackageManifest(text: string, folder: string): ManifestParse {
   const manifest = parseJSON(text);
 
   if (typeof manifest !== 'object' || manifest === null) {
@@ -46,7 +41,6 @@ export function parsePackageManifest(
     name,
     version,
     hasBuild: typeof scripts === 'object' && scripts !== null && 'build' in scripts,
-    releasedVersion,
   };
 }
 
