@@ -155,7 +155,9 @@ interface FunctionContext<Settings extends z.ZodObject> {
   readonly settings: z.output<Settings>; // the recipe's settings
   readonly signal: AbortSignal; // aborted by `stop`, and when the recipe's timeout passes
   readonly attemptId: string;
-  readonly draft: boolean; // the item runs on a draft
+  // the try target dispatch passes for this attempt, from the server configuration; null for an
+  // item that is not on a draft
+  readonly tryTarget: unknown;
 }
 ```
 
@@ -320,6 +322,9 @@ type Fault =
 
 - Every `define*` function returns its argument as typed data, and reads no file, clock or
   environment.
+- When the server was down past one or more of a schedule's fire times, the schedule fires once,
+  for the most recent missed time. A source keys its filings by the fire time, so a repeated fire
+  files nothing.
 - An item type that binds a recipe to the wrong step, or leaves a flow's report with no reporter,
   fails the type check.
 - `extendStep` may add an optional field to an input, add an optional field to an outcome, and add

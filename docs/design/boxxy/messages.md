@@ -44,6 +44,7 @@ export const landFlow = defineFlow({
   reports: {
     goAheadNeeded: z.object({
       url: z.string(),
+      pullRequest: z.string(),
       head: z.string(),
       paths: z.array(z.string()),
       reply: z.literal('goAhead'),
@@ -51,8 +52,8 @@ export const landFlow = defineFlow({
     landed: z.object({ url: z.string(), commit: z.string() }),
   },
   receives: {
-    // `head` names the head the answer is about
-    goAhead: z.object({ head: z.string(), choice: z.enum(['merge', 'stop']) }),
+    // names the pull request and the head the answer is about
+    goAhead: z.object({ pullRequest: z.string(), head: z.string(), choice: z.enum(['merge', 'stop']) }),
   },
 
   async run(item, { build, diff, merge }, { reports, messages }) {
@@ -65,9 +66,12 @@ export const landFlow = defineFlow({
 
     if (changed.value.paths.some(isSteering)) {
       const paths = changed.value.paths;
-      reports.goAheadNeeded.send('go-ahead/1', { url, head, paths, reply: 'goAhead' });
+      reports.goAheadNeeded.send(`go-ahead/${head}`, { url, pullRequest, head, paths, reply: 'goAhead' });
       let answer = await messages.next('goAhead'); // pending until someone sends it
-      while (answer.head !== head) answer = await messages.next('goAhead'); // skip an older head's
+      // skip an answer for another pull request or head, such as one sent before this report
+      while (answer.pullRequest !== pullRequest || answer.head !== head) {
+        answer = await messages.next('goAhead');
+      }
       if (answer.choice === 'stop') return end('stopped');
     }
 
@@ -158,11 +162,12 @@ type DeliveryAnswer =
 way.
 
 ```bash
-boxxy item send item-388 goAhead --value '{"choice":"merge"}'
+boxxy item send item-388 goAhead --value '{"pullRequest":"acme/widgets#412","head":"9f2c1ab","choice":"merge"}'
 ```
 
 ```ts
-const sent = await client.item.send({ item: 'item-388', message: 'goAhead', value: { choice: 'merge' } });
+const value = { pullRequest: 'acme/widgets#412', head: '9f2c1ab', choice: 'merge' };
+const sent = await client.item.send({ item: 'item-388', message: 'goAhead', value });
 // → { item: 'item-388', message: 'goAhead', sequence: 4411 }
 //   or error { code: 'message_unknown', message: "The flow 'land' receives no message 'goAhead'.",
 //              next: 'boxxy item get item-388' }
@@ -180,7 +185,8 @@ const sent = await client.item.send({ item: 'item-388', message: 'goAhead', valu
   stores the evaluation. The fact holds the value, and the reporter the item type binds the report
   to in the version the item runs on.
 - The server delivers to each reporter from the outbox, in `sequence` order and at least once, with
-  one stored cursor per reporter, the same way it delivers facts to a sink.
+  one stored cursor per reporter, the same way it delivers facts to a sink. A reporter's cursor
+  passes every fact it was offered, delivered or not, so facts bound to no reporter never hold it.
 - A reporter gets one of boxxy's own facts only when the item type binds that fact type to it.
 - A reporter that answers `retry` gets the same delivery again. A `refused` answer stops that
   reporter's stream, and the runner's status shows the reporter, the sequence and the reason.

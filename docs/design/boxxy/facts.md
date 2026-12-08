@@ -140,8 +140,8 @@ interface AttemptSettled extends Envelope<'attempt.settled'> {
   readonly attempt: AttemptRef;
   readonly how: Settled;
 
-  // a hash of the outcome's value, for `done`; null for every other end
-  readonly valueHash: string | null;
+  // the outcome's value, for `done`; null for every other end
+  readonly value: unknown;
   readonly usage: Usage;
 
   // the ids of the outside things the attempt read or changed, as dispatch defines; empty when
@@ -149,7 +149,7 @@ interface AttemptSettled extends Envelope<'attempt.settled'> {
   readonly touched: readonly string[];
 }
 
-// A flow sent a report. Unlike an outcome, a report is written for people, so the fact holds it.
+// A flow sent a report.
 interface ReportSent extends Envelope<'report.sent'> {
   readonly key: string;
   readonly report: string; // its name in the flow
@@ -157,11 +157,11 @@ interface ReportSent extends Envelope<'report.sent'> {
   readonly reporter: string; // the reporter the item type binds it to
 }
 
-// A caller sent the item a message. The value stays in the item's history.
+// A caller sent the item a message.
 interface MessageReceived extends Envelope<'message.received'> {
   readonly name: string;
   readonly by: string;
-  readonly valueHash: string;
+  readonly value: unknown;
 }
 
 // How an attempt ended. The one definition: a history entry holds the same type, beside the value.
@@ -225,7 +225,8 @@ interface AttemptRef extends RunRef {
   readonly attempt: number;
 }
 
-// Everything that decides how the attempt behaves, by version or hash, never by content.
+// Everything that decides how the attempt behaves. Prompts, skills and settings files go by version
+// or hash; the step input goes in whole.
 interface RanWith {
   readonly recipe: string;
   readonly recipeHash: string; // over the recipe's worker, settings and rules
@@ -235,7 +236,7 @@ interface RanWith {
   // source: the name the worker gives it, and a commit or a content hash
   readonly inputs: Readonly<Record<string, string>>;
 
-  readonly inputHash: string; // over the step input the flow passed
+  readonly input: unknown; // the step input the flow passed
 }
 
 type Usage =
@@ -278,9 +279,9 @@ A consumer that joins the facts of one attempt on `attemptId` can answer these q
 - One function writes each fact type. No second code path emits it.
 - Every `attempt.claimed` is followed by one `attempt.returned` or one `attempt.settled` with the
   same `attemptId`, and never both.
-- A fact holds no prompt text, no step input, no outcome value and no message value. It holds a
-  version, a commit or a hash of each. A `report.sent` fact is the one exception: it holds the
-  report's value.
+- A fact holds every step input, outcome value, report value and message value whole, so an agent
+  reading the record alone can explain a run. It holds no prompt text, skill or transcript: those go
+  by version, commit or hash.
 - A person's wait shows as the time from a `report.sent` to the `message.received` that answers
   it. The flow's code links the two, so a consumer reads the link from the report's value.
 - `inputTokens` includes cached tokens. A worker whose host reports input tokens without them adds

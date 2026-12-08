@@ -219,9 +219,10 @@ interface ExploredPath {
   retry set aside, else `going` with its key in `going`, else `used-up`, else `none`.
 - A key belongs to one effect for the life of the item: one step, one filing or one report. On
   every evaluation, the engine checks each effect the flow asks for against what the history and
-  the same evaluation hold under its key. A start under a key whose `attempt`, `cancel` or `report`
-  entry names another effect, two effects under one key in one evaluation, and a report under a
-  key whose entry names another report are each a `key-reused` fault.
+  the same evaluation hold under its key. A start under a key whose claimed attempt, or whose
+  `attempt`, `cancel` or `report` entry, names another effect, two effects under one key in one
+  evaluation, and a report under a key whose entry names another report are each a `key-reused`
+  fault.
 - A report under a key the history holds a `report` entry for sends nothing.
 - The nth call of `messages.next(name)` in one evaluation resolves with the value of the nth
   `message` entry of that name, and stays pending while the history holds fewer. Each name pending
@@ -279,8 +280,9 @@ interface ExploredPath {
   evaluator, outside any store transaction. It then writes the evaluation, the wanted runs, the
   filings, the cancel entries and the report entries in one transaction, and sets
   `evaluated_changes` to the value it read. An entry that transaction writes adds 1 to `changes`, so
-  the item stays stale and the loop evaluates it again over its own entries. The second evaluation
-  writes no entry, because a key with a `cancel` or `report` entry writes none again.
+  the item stays stale and the loop evaluates it again over its own entries. The loop repeats while
+  an evaluation writes any entry; a key with a `cancel` or `report` entry writes none again, so each
+  repeat writes only effects that the last entries newly unlocked.
 - When `changes` moved while the evaluator ran, the loop writes nothing and evaluates the item
   again.
 - The claim skips every wanted run of a stale item, and never calls the evaluator.
@@ -315,9 +317,11 @@ interface ExploredPath {
 - **An evaluation runs outside the store's transaction, and a change count covers the gap.** The
   store's write lock is then never held while deployment code runs. The option turned down is to
   evaluate in the transaction that wrote the cause.
-- **A key binds to its effect when its first history entry is written.** A wanted run that leaves
-  the evaluation before any attempt binds nothing, since nothing ran, and a later effect under its
-  key loses nothing. The option turned down is storing each intent's effect per key.
+- **A key binds to its effect when its first attempt is claimed,** or when its first history entry
+  is written, whichever comes first. The claim records the step on the attempt, so a live change
+  that reuses a claimed key for another step faults before the attempt settles. A wanted run that
+  leaves the evaluation before any claim binds nothing, since nothing ran, and a later effect under
+  its key loses nothing. The option turned down is storing each intent's effect per key.
 - **A flow reads the history by key alone.** It has no way to list the history or count entries, so
   every dependency of an evaluation is a key the flow named. The option turned down is a count over
   a key prefix, which would refresh an item on every run under the prefix.

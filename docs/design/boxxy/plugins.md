@@ -120,7 +120,7 @@ export const agentSession = defineWorker({
     model: z.string(),
     effort: z.enum(['low', 'medium', 'high', 'max']),
     prompt: z.string(), // a prompt in the deployment; its template reads the run's input
-    tools: z.array(z.string()), // the tools approved without a prompt
+    tools: z.array(z.string()), // the tools approved without a prompt, from the agent's inventory
   }),
   can: { continue: true },
   effects: 'write',
@@ -133,14 +133,19 @@ export const agentSession = defineWorker({
   root: '/var/lib/boxxy/work', // mirrors and worktrees live here
   agents: {
     // the whole environment of each agent's process
-    boxxy: { env: { GITHUB_TOKEN: { secret: 'github-boxxy' }, ANTHROPIC_API_KEY: { secret: 'anthropic' } } },
+    boxxy: {
+      env: { GITHUB_TOKEN: { secret: 'github-boxxy' }, ANTHROPIC_API_KEY: { secret: 'anthropic' } },
+      tools: ['Read', 'Edit', 'Write', 'Bash', 'Grep', 'Glob'], // the agent's whole tool inventory
+    },
     // an agent whose entry holds a credential lists the steps, and optionally the repos, it may run
     'live-check': {
       env: { PROD_TOKEN: { secret: 'prod-widgets' } },
+      tools: ['Read', 'Bash'],
       steps: ['verify'],
       repos: ['acme/widgets'],
     },
   },
+  requireListed: ['review'], // each recipe for these steps must name an agent listed for the step
   tryAgent: 'boxxy-try', // the agent every attempt on a draft runs as
 }
 ```
@@ -156,9 +161,11 @@ export const agentSession = defineWorker({
 The options of each `query()`:
 
 - `cwd` is the worktree, and `model`, `effort` and the tools come from the recipe's settings.
-- `allowedTools` is the recipe's `tools`, and `permissionMode: 'dontAsk'` refuses every other call
-  that would prompt. Calls that need no approval, such as file reads in the worktree and read-only
-  shell commands, still run, so the worktree and the agent's environment bound its reach.
+- `tools` is the agent entry's inventory, so the agent has no other tool. `allowedTools` is the
+  recipe's `tools`, and `permissionMode: 'dontAsk'` refuses every other call that would prompt.
+  Calls that need no approval, such as file reads and read-only shell commands, still run, so the
+  agent's reach on disk is what its host allows: the host must keep each agent's process to its
+  worktree and the mirrors.
 - `env` is the agent entry's environment and nothing else. The SDK's `env` replaces the child's
   environment, so nothing of the server's reaches the agent.
 - `outputFormat: { type: 'json_schema', schema }`, where `schema` is the step's outcome union, each
@@ -249,7 +256,7 @@ export function github(config: GithubConfig): ServerPlugin {
     plugin: githubPlugin,
     hosts: {
       'merge-job': hostFunction(mergeJob, (input, context) =>
-        mergeIfGreen(context.draft ? scratch : live, input, context)),
+        mergeIfGreen(context.tryTarget === null ? live : scratch, input, context)),
     },
   };
 }
@@ -298,8 +305,9 @@ means:
 - A value that fails the step's outcome schema fails the attempt, from any worker.
 - An agent process and a command get the environment their configuration names, and nothing from
   the server's own environment.
-- `worker-agent-sdk` refuses a recipe that names an agent with `steps` for a step outside them, at
-  the version's put. Before each start, it checks the run's step and `repo` against the agent's
+- `worker-agent-sdk` refuses a recipe that names an agent with `steps` for a step outside them, a
+  recipe whose `tools` are not all in its agent's inventory, and a recipe for a step in
+  `requireListed` whose agent lists no such step, at the version's put. Before each start, it checks the run's step and `repo` against the agent's
   `steps` and `repos` again, and a run outside them fails with the reason `agent out of scope`, so a
   configuration change after the claim can't move a credential.
   [0019](../../decisions/0019-credential-scope-in-server-config.md)
@@ -310,7 +318,7 @@ means:
   request has no conflict, and every required check is green at that head. A head that differs
   ends the run `stale`. The required checks are the union of `checks` and the base branch's own.
 - The merge job refuses a pull request in a repo outside its configuration's `repos`, and on a
-  draft one outside the scratch repos, and the run ends `blocked`.
+  draft one outside the attempt's own try target, and the run ends `blocked`.
 - A worker reads the scratch repo and the try agent from the server install's configuration, and
   never from a deployment, an item or a run's input.
 - A write worker has a try target for a repo only when its configuration names a scratch repo for
@@ -341,6 +349,9 @@ means:
 - **An agent's outcome is the SDK's structured output.** The SDK checks the value and re-prompts
   while the agent can still correct it. The option turned down is a CLI call the agent makes to
   finish, which needs a token and a procedure per attempt.
+- **A run's repo is checked against an agent's `repos` at start, not at put.** The repo comes from
+  the item's input, which the put never sees, so the check before each start is the earliest. The
+  option turned down is a repo declared on each recipe, which would tie a recipe to one repo.
 - **Assumes an aborted query leaves its session resumable.** The SDK docs leave the session's state
   after an abort open. Before building `stop`, the builder aborts one query and resumes it. When
   the resume fails, a stopped attempt's session is never continued.
