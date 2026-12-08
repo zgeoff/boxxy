@@ -216,8 +216,8 @@ interface RanWith {
   readonly recipeHash: string; // over the recipe's worker, settings and rules
   readonly worker: string;
 
-  // each deployment file the recipe's settings name, such as a prompt or a skill folder: its path,
-  // and the content hash the version stored for it
+  // each deployment file the recipe's settings name, such as a prompt, by path and the content hash
+  // the version stored for it; and each pinned source, such as the skills source, at its pin
   readonly inputs: Readonly<Record<string, string>>;
 
   readonly input: unknown; // the step input the flow passed

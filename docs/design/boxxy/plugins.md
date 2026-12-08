@@ -121,12 +121,15 @@ export const agentSession = defineWorker({
     model: z.string(),
     effort: z.enum(['low', 'medium', 'high', 'max']),
     prompt: deploymentFile(), // its template reads the run's input
-    tools: z.array(z.string()), // the tools approved without a prompt, from the agent's inventory
-    skills: z.array(deploymentFile()), // skill folders
+    tools: z.array(z.string()), // the run's whole tool inventory, within the agent entry's
+    skills: z.array(z.string()), // skill names from the pinned skills source
   }),
   can: { continue: true },
   effects: 'write',
 });
+
+// the deployment's settings for the plug-in, by plug-in name
+{ 'worker-agent-sdk': { skills: { source: 'acme/skills', ref: '<commit>' } } }
 ```
 
 ```ts
@@ -137,7 +140,8 @@ export const agentSession = defineWorker({
     // the whole environment of each agent's process
     boxxy: {
       env: { GITHUB_TOKEN: { secret: 'github-boxxy' }, ANTHROPIC_API_KEY: { secret: 'anthropic' } },
-      tools: ['Read', 'Edit', 'Write', 'Bash', 'Grep', 'Glob'], // the agent's whole tool inventory
+      tools: ['Read', 'Edit', 'Write', 'Bash', 'Grep', 'Glob'], // the most a recipe may give it
+      permissionMode: 'dontAsk', // the default; atc's names
     },
     // an agent whose entry holds a credential lists the steps, and optionally the repos, it may run
     'live-check': {
@@ -162,14 +166,17 @@ export const agentSession = defineWorker({
 The options of each `query()`:
 
 - `cwd` is the worktree, and `model`, `effort` and the tools come from the recipe's settings.
-- `tools`, always passed, is the agent entry's inventory, so the agent has no other tool; the SDK's
-  default inventory is wide. `allowedTools` is the recipe's `tools`, and `permissionMode: 'dontAsk'`
-  refuses every other call that would prompt. Calls that need no approval, such as file reads and
-  read-only shell commands, still run, so the agent's reach on disk is what its host allows: the
-  host must keep each agent's process to its worktree and the mirrors.
+- `tools`, always passed, is the recipe's `tools`, so the agent has no other tool; the SDK's default
+  inventory is wide. `tools` means the agent's whole inventory, as atc's `tools` does, on both
+  agent workers. `allowedTools` is the same list, so each listed tool runs without a prompt.
+- `permissionMode` is the agent entry's, `dontAsk` by default, so a call that would still prompt is
+  refused. Calls that need no approval, such as file reads and read-only shell commands, still run,
+  so the agent's reach on disk is what its host allows: the host must keep each agent's process to
+  its worktree and the mirrors.
 - `plugins` holds one local plug-in folder that the worker builds beside the worktree. Its `skills`
-  folder holds each of the recipe's `skills`, written from the start's `files`, since a skill folder
-  is not a Claude plug-in. The prompt comes from `files` too.
+  folder holds each skill the recipe names, copied from the skills source at the deployment's pin,
+  which the worker keeps checked out under `root`, since a skill folder is not a Claude plug-in. The
+  prompt comes from the start's `files`.
 - `env` is the agent entry's environment and nothing else. The SDK's `env` replaces the child's
   environment, so nothing of the server's reaches the agent.
 - `outputFormat: { type: 'json_schema', schema: outcomes }`, with the request's
@@ -187,7 +194,7 @@ with the basis `list-price`, since Claude Code prices tokens from its own table.
 with `is_error: true` fails the attempt as an agent error.
 `read` reports no `touched`: an agent's outcome names a pull request by repo and number, never by
 GitHub's id. The `recorded` bag holds `repo`, `startCommit`, `sessionId` and the `modelUsage`
-totals. The repo comes from the run's field bag; a run with no `repo` runs in an empty folder.
+totals. `RanWith.inputs` names the prompt's content hash and the skills source at its pin. The repo comes from the run's field bag; a run with no `repo` runs in an empty folder.
 
 ### worker-process
 

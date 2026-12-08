@@ -85,7 +85,7 @@ export const draftV1 = defineRecipe(draft, {
 });
 
 // @boxxy/kit. A worker's settings schema marks each setting that names a file or a folder in the
-// deployment, such as a prompt or a skill, with `deploymentFile()`. The version stores what each
+// deployment, such as a prompt, with `deploymentFile()`. The version stores what each
 // names, and the start hands it to the worker.
 declare function deploymentFile(): z.ZodString;
 
