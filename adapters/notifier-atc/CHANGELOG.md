@@ -2,17 +2,15 @@
 
 ## [0.4.0](https://github.com/zgeoff/boxxy/compare/@boxxy/notifier-atc@0.3.14...@boxxy/notifier-atc@0.4.0) (2026-12-08)
 
-
 ### Miscellaneous Chores
 
-* **@boxxy/notifier-atc:** Synchronize boxxy versions
-
+- **@boxxy/notifier-atc:** Synchronize boxxy versions
 
 ### Dependencies
 
-* The following workspace dependencies were updated
-  * dependencies
-    * @boxxy/model bumped to 0.4.0
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/model bumped to 0.4.0
 
 ## [0.3.14](https://github.com/zgeoff/boxxy/compare/@boxxy/notifier-atc@0.3.13...@boxxy/notifier-atc@0.3.14) (2026-12-05)
 

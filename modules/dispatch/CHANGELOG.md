@@ -2,25 +2,23 @@
 
 ## [0.4.0](https://github.com/zgeoff/boxxy/compare/@boxxy/dispatch@0.3.14...@boxxy/dispatch@0.4.0) (2026-12-08)
 
-
 ### Miscellaneous Chores
 
-* **@boxxy/dispatch:** Synchronize boxxy versions
-
+- **@boxxy/dispatch:** Synchronize boxxy versions
 
 ### Dependencies
 
-* The following workspace dependencies were updated
-  * dependencies
-    * @boxxy/closeout bumped to 0.4.0
-    * @boxxy/content-hash bumped to 0.4.0
-    * @boxxy/model bumped to 0.4.0
-    * @boxxy/planning bumped to 0.4.0
-    * @boxxy/prompt-template bumped to 0.4.0
-  * devDependencies
-    * @boxxy/rules bumped to 0.4.0
-  * peerDependencies
-    * @boxxy/rules bumped to 0.4.0
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/closeout bumped to 0.4.0
+    - @boxxy/content-hash bumped to 0.4.0
+    - @boxxy/model bumped to 0.4.0
+    - @boxxy/planning bumped to 0.4.0
+    - @boxxy/prompt-template bumped to 0.4.0
+  - devDependencies
+    - @boxxy/rules bumped to 0.4.0
+  - peerDependencies
+    - @boxxy/rules bumped to 0.4.0
 
 ## [0.3.14](https://github.com/zgeoff/boxxy/compare/@boxxy/dispatch@0.3.13...@boxxy/dispatch@0.3.14) (2026-12-05)
 
