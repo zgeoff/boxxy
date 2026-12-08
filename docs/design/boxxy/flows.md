@@ -143,13 +143,19 @@ interface Run<Result> extends PromiseLike<Result> {
 // The reports and messages doc adds `reports` and `messages` to these tools.
 interface FlowTools {
   readonly items: {
-    file(type: string, key: string, filing: Omit<Filing, 'key' | 'type'>): Run<{ readonly reason: string }>;
+    file(type: string, key: string, filing: Omit<Filing, 'key' | 'type'>): Run<ItemEnd>;
   };
 }
 
-type Verdict = { readonly kind: 'hold' | 'end'; readonly reason: string };
+type Verdict =
+  | { readonly kind: 'hold'; readonly reason: string }
+  | { readonly kind: 'end'; readonly reason: string; readonly value?: unknown };
 declare function hold(reason: string): Verdict;
-declare function end(reason: string): Verdict;
+// `value`, such as a pull request and a note, reaches the `item.ended` fact and the flow that
+// filed the item, which reads it from the filing's result
+declare function end(reason: string, value?: unknown): Verdict;
+// what a filed item's handle resolves with
+type ItemEnd = { readonly reason: string; readonly value: unknown | null };
 
 // resolves with the member whose result landed first in the item's history
 declare function first<Result>(

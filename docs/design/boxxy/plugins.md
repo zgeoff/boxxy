@@ -121,6 +121,7 @@ export const agentSession = defineWorker({
     effort: z.enum(['low', 'medium', 'high', 'max']),
     prompt: z.string(), // a prompt in the deployment; its template reads the run's input
     tools: z.array(z.string()), // the tools approved without a prompt, from the agent's inventory
+    skills: z.array(z.string()), // skill folders in the deployment, read like `prompt`
   }),
   can: { continue: true },
   effects: 'write',
@@ -166,9 +167,11 @@ The options of each `query()`:
   Calls that need no approval, such as file reads and read-only shell commands, still run, so the
   agent's reach on disk is what its host allows: the host must keep each agent's process to its
   worktree and the mirrors.
+- `plugins` lists the recipe's `skills` as local plug-in folders, read from the same version as
+  the prompt, so a skill change is a version change.
 - `env` is the agent entry's environment and nothing else. The SDK's `env` replaces the child's
   environment, so nothing of the server's reaches the agent.
-- `outputFormat: { type: 'json_schema', schema }`, where `schema` is the step's outcome union, each
+- `outputFormat: { type: 'json_schema', schema }`, where `schema` is the request's `outcomes`, each
   member `{ outcome, value }`. `read` takes the outcome from the result's `structured_output`. The
   SDK re-prompts the agent on a value that misses the schema.
 - The tools never include the built-in `AskUserQuestion`, so the agent never waits on a person

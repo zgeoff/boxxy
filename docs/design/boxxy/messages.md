@@ -35,7 +35,10 @@ flows share.
 
 ```ts
 // the deployment. `build` and `diff` are invented steps; `merge` is @boxxy/github's.
+import { isSamePullRequest } from './pull-requests';
 import { isSteering } from './steering';
+
+const pullRequest = z.object({ repo: z.string(), number: z.number().int() }); // as `merge` takes it
 
 export const landFlow = defineFlow({
   name: 'land',
@@ -44,7 +47,7 @@ export const landFlow = defineFlow({
   reports: {
     goAheadNeeded: z.object({
       url: z.string(),
-      pullRequest: z.string(),
+      pullRequest,
       head: z.string(),
       paths: z.array(z.string()),
       reply: z.literal('goAhead'),
@@ -53,7 +56,7 @@ export const landFlow = defineFlow({
   },
   receives: {
     // names the pull request and the head the answer is about
-    goAhead: z.object({ pullRequest: z.string(), head: z.string(), choice: z.enum(['merge', 'stop']) }),
+    goAhead: z.object({ pullRequest, head: z.string(), choice: z.enum(['merge', 'stop']) }),
   },
 
   async run(item, { build, diff, merge }, { reports, messages }) {
@@ -61,7 +64,7 @@ export const landFlow = defineFlow({
     if (built.outcome !== 'built') return hold(built.outcome);
     const { pullRequest, head, url } = built.value;
 
-    const changed = await diff.start('diff/1', { repo: item.fields.repo, head });
+    const changed = await diff.start(`diff/${head}`, { repo: item.fields.repo, head });
     if (changed.outcome !== 'listed') return hold(changed.outcome);
 
     if (changed.value.paths.some(isSteering)) {
@@ -69,13 +72,13 @@ export const landFlow = defineFlow({
       reports.goAheadNeeded.send(`go-ahead/${head}`, { url, pullRequest, head, paths, reply: 'goAhead' });
       let answer = await messages.next('goAhead'); // pending until someone sends it
       // skip an answer for another pull request or head, such as one sent before this report
-      while (answer.pullRequest !== pullRequest || answer.head !== head) {
+      while (!isSamePullRequest(answer.pullRequest, pullRequest) || answer.head !== head) {
         answer = await messages.next('goAhead');
       }
       if (answer.choice === 'stop') return end('stopped');
     }
 
-    const merged = await merge.start('merge/1', { pullRequest, heads: [head], checks: [] });
+    const merged = await merge.start(`merge/${head}`, { pullRequest, heads: [head], checks: [] });
     if (merged.outcome !== 'merged') return hold(merged.outcome);
 
     reports.landed.send('landed', { url, commit: merged.value.commit });
@@ -156,17 +159,46 @@ type DeliveryAnswer =
   | { readonly kind: 'refused'; readonly reason: string };
 ```
 
+### Filing an item
+
+`item.file` is the contract procedure, served as `boxxy item file` and the MCP tool `item_file`,
+that a caller outside any flow uses to start work, such as a lead agent that heard about a bug. It
+takes the same filing a [source](./kit.md#an-item-type-and-a-source) returns, so the CLI, the MCP
+tools, a source and a flow's `items.file` all file one shape.
+
+```bash
+boxxy item file --type idea --key idea/2026-12-08-login-loop --title 'Login loops on refresh' \
+  --fields '{"report":"Users on the beta see the login page again after a refresh."}'
+```
+
+```ts
+const filed = await client.item.file({
+  type: 'idea',
+  key: 'idea/2026-12-08-login-loop', // the caller's stable key: a repeat files nothing
+  title: 'Login loops on refresh',
+  fields: { report: 'Users on the beta see the login page again after a refresh.' },
+});
+// → { item: 'item-412', filed: true }
+//   or { item: 'item-412', filed: false } when the key is already filed
+//   or error { code: 'fields_refused', message: "The flow 'idea' refuses the fields: …",
+//              next: 'boxxy item file --type idea --key … --fields …' }
+```
+
+The server parses `fields` with the `item` schema of the type's flow, in the live version. The
+filing writes an `item.filed` fact whose `filedBy` names the caller.
+
 ### Sending a message
 
 `item.send` is a procedure in the contract, so the CLI and the MCP tools send a message the same
 way.
 
 ```bash
-boxxy item send item-388 goAhead --value '{"pullRequest":"acme/widgets#412","head":"9f2c1ab","choice":"merge"}'
+boxxy item send item-388 goAhead \
+  --value '{"pullRequest":{"repo":"acme/widgets","number":412},"head":"9f2c1ab","choice":"merge"}'
 ```
 
 ```ts
-const value = { pullRequest: 'acme/widgets#412', head: '9f2c1ab', choice: 'merge' };
+const value = { pullRequest: { repo: 'acme/widgets', number: 412 }, head: '9f2c1ab', choice: 'merge' };
 const sent = await client.item.send({ item: 'item-388', message: 'goAhead', value });
 // → { item: 'item-388', message: 'goAhead', sequence: 4411 }
 //   or error { code: 'message_unknown', message: "The flow 'land' receives no message 'goAhead'.",
@@ -236,8 +268,6 @@ const sent = await client.item.send({ item: 'item-388', message: 'goAhead', valu
   is the newest message alone, which would give both awaits the second message.
 - **Every report must have a reporter.** A report nobody hears is a bug, and the check's list of
   bindings stays complete. The option turned down is an unbound report that nobody receives.
-- **A report's value travels in its fact.** A flow writes a report for people to read, so the
-  record's rule against values doesn't cover it.
 - **A go-ahead reads the changed paths from git,** through a function step. An agent's own list of
   what it changed can miss a file.
 

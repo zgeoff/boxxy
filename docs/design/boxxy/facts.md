@@ -77,6 +77,7 @@ interface ItemHeld extends Envelope<'item.held'> {
 
 interface ItemEnded extends Envelope<'item.ended'> {
   readonly reason: string;
+  readonly value: unknown | null; // the value the flow ended with, or null
 }
 
 // An evaluation asked for a run that the item's stored evaluation did not hold.
@@ -88,9 +89,9 @@ interface RunWanted extends Envelope<'run.wanted'> {
   // `version.loaded`.
   readonly trigger: number;
 
-  // Every key that evaluation read, with the sequence of the history entry that gave the key its
+  // Every key that evaluation read, with the record sequence of the fact that gave the key its
   // result, or null for a key with none. With `trigger`, it answers why the run exists.
-  readonly reads: readonly { readonly key: string; readonly sequence: number | null }[];
+  readonly reads: readonly { readonly key: string; readonly fact: number | null }[];
 }
 
 interface RunCancelled extends Envelope<'run.cancelled'> {

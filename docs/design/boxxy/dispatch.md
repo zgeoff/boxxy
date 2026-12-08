@@ -101,6 +101,9 @@ interface StartRequest {
   readonly step: string;
   readonly settings: unknown; // the recipe's settings, parsed by the worker's schema
   readonly input: unknown; // parsed by the step's input schema
+  // the JSON Schema of the step's outcome union, for a worker that asks its agent for structured
+  // output; the worker's answer is parsed by the step's own schema whatever it asked for
+  readonly outcomes: unknown;
   readonly context: RunContext;
   // the attempt whose session this one picks up, when the run's `continues` names a run
   readonly continues: HostedAttempt | null;

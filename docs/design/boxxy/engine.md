@@ -86,7 +86,7 @@ type EvaluationVerdict =
   | { readonly kind: 'waiting' }
   // `key`: the run a person's retry reopens, when the hold comes from a used-up key
   | { readonly kind: 'hold'; readonly reason: string; readonly key: string | null }
-  | { readonly kind: 'end'; readonly reason: string };
+  | { readonly kind: 'end'; readonly reason: string; readonly value?: unknown };
 
 type FlowFault =
   | { readonly kind: 'threw'; readonly message: string }
@@ -109,7 +109,9 @@ type FlowFault =
 ### The history
 
 ```ts
-// model lib. `sequence` counts the entries of one item, from 1, and `first` reads it.
+// model lib. `sequence` counts the entries of one item, from 1, and `first` reads it. The store
+// keeps each entry beside the record sequence of the fact written with it, which `run.wanted`
+// gives in `reads`.
 type HistoryEntry =
   | {
       readonly kind: 'attempt'; // one per settled attempt
@@ -128,8 +130,14 @@ type HistoryEntry =
   // A flow, a person or the item's end cancelled the key, whether or not an attempt was going.
   // `step` binds the key to its step even when no attempt ever ran under it.
   | { readonly kind: 'cancel'; readonly sequence: number; readonly key: string; readonly step: string }
-  // an item filed under `key` has ended; the handle for `key` resolves with the reason
-  | { readonly kind: 'filed-item-ended'; readonly sequence: number; readonly key: string; readonly reason: string }
+  // an item filed under `key` has ended; the handle for `key` resolves with the reason and value
+  | {
+      readonly kind: 'filed-item-ended';
+      readonly sequence: number;
+      readonly key: string;
+      readonly reason: string;
+      readonly value: unknown | null;
+    }
   // a person reopens a key: it gets a fresh budget of attempts, and a kept result or a cancel
   // under it is set aside
   | { readonly kind: 'retry'; readonly sequence: number; readonly key: string }
@@ -227,7 +235,8 @@ interface ExploredPath {
 - The nth call of `messages.next(name)` in one evaluation resolves with the value of the nth
   `message` entry of that name, and stays pending while the history holds fewer. Each name pending
   at the end of the evaluation goes in `awaits`.
-- The handle of a filed item resolves with the reason of the `filed-item-ended` entry under its key.
+- The handle of a filed item resolves with the reason and value of the `filed-item-ended` entry
+  under its key.
   Its `state()` is `done` with that entry, else `going`.
 - When the history holds a `close` entry, the verdict is `end` with the entry's reason, and the
   engine doesn't call the flow.

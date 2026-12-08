@@ -29,7 +29,7 @@ command per procedure, flags from the input schema, one line of JSON on stdout, 
 codes. `--human` prints the same result for a person to read. The repo commits the generated
 command tree as `cli.json`, so a pull request that changes a command shows the change in its diff.
 The table lists the commands of the loop; [reports and messages](./messages.md) adds
-`boxxy item send`.
+`boxxy item file` and `boxxy item send`.
 
 | Command                     | Runs      | Does                                                                   |
 | --------------------------- | --------- | ---------------------------------------------------------------------- |
