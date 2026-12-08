@@ -101,10 +101,10 @@ The harness keeps these rules:
   features by area.
 
 The registry's other target, `prod`, attaches to the deployed public listener for a check after a
-deploy: an agent runs the reads of the public door's map there. wringer refuses every `bun verify`
-write on it, and its client holds only the read scope, so the listener refuses a write that slips
-past wringer. A `prod` verdict never goes into a pull request. The public repo holds no host name,
-so the agent reads the listener's origin and the client's secret from 1Password.
+deploy: an agent runs the reads of the public door's map there. wringer refuses each `bun verify`
+write on it except `publish`, and its client holds only the read scope, so the listener refuses a
+write that slips past wringer. A `prod` verdict never goes into a pull request. The public repo
+holds no host name, so the agent reads the listener's origin and the client's secret from 1Password.
 
 ## The CI check
 
