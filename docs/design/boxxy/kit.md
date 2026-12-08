@@ -84,7 +84,11 @@ export const draftV1 = defineRecipe(draft, {
   timeoutMinutes: 180,
 });
 
-// @boxxy/kit
+// @boxxy/kit. A worker's settings schema marks each setting that names a file or a folder in the
+// deployment, such as a prompt or a skill, with `deploymentFile()`. The version stores what each
+// names, and the start hands it to the worker.
+declare function deploymentFile(): z.ZodString;
+
 interface Worker<Name extends string, Settings extends z.ZodObject> {
   readonly name: Name;
   readonly settings: Settings;
@@ -332,7 +336,8 @@ type Fault =
 - Against the live version, a step may add an outcome, and add an optional outcome field. The check
   faults a new field that is required or has a default, as `outcome-field-required`. It faults a
   removed outcome, a removed field and a field that turns required, loses an enum member or changes
-  type, as `outcome-narrowed` with the path of what changed.
+  type, as `outcome-narrowed` with the path of what changed. A flow's `receives` schema takes the
+  same rule against the live version, since a stored message is never parsed again.
 - The check faults a flow's `item` schema that declares a field named `step`, `recipe`, `worker`,
   `type` or `version`, as `reserved-field`.
 - `no-pool` faults an item type's handle that no pool can take, judged on `step`, `recipe`, `worker`

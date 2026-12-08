@@ -234,7 +234,7 @@ interface Why {
 
   readonly wanted: readonly {
     readonly key: string;
-    readonly state: 'wanted' | 'going' | 'asleep' | 'used-up';
+    readonly state: 'wanted' | 'going' | 'used-up';
 
     // for a run that waits: its pool, the runs ahead of it, and each full limit it counts in
     readonly pool: string | null;
@@ -297,16 +297,19 @@ interface Why {
 - A try item's version is its draft, pinned at filing and never changed.
 - A try item never becomes real work. No command moves it to the live version.
 - A try item has `try: true` on every fact about it, takes real seats, and counts in real limits.
-- An item that a try item's flow files is a try item on the same draft.
+- An item that a try item's flow files is a try item on the same draft. A try item's filing keys
+  are scoped to its try id, so a try's filing never binds to a live item or another try's.
 - When a draft expires, each open try item on it holds with the reason `draft expired`, and each
   of its runs still going is cancelled.
 - Each `try.file` makes a new try id and a new item, whatever the draft and the past item.
-- A copy holds the past item's history before the first attempt under `at`, and nothing after it.
+- A copy holds the past item's history up to the first claim under `at`, and nothing after it. An
+  attempt's entry lands at its settle, so the store keeps each attempt's history sequence at its
+  claim, and the copy cuts there.
 - Before it files a copy, the server evaluates the draft's flow over the copied history. When the
   evaluation starts no run under `at`, the server refuses with `try_key_not_wanted` and files
   nothing.
-- Each run that evaluation starts gets, through the worker's start, the bag the past item's attempt
-  under `at` recorded, such as the agent worker's start commit.
+- The run under `at` gets, through the worker's start, the bag the past item's attempt under `at`
+  recorded, such as the agent worker's start commit. Every other run starts with no `rerun`.
 - For each run under a key the past item ran too, the comparison of a try shows both outcomes,
   the paths where the two values differ, both usages and both run times. A usage that the record
   holds as unavailable is given as unavailable.

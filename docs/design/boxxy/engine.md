@@ -13,7 +13,7 @@ runs in [the evaluator](./versions.md) of the item's version, never in the serve
 flowchart LR
   cause[entry, edit, claim, version change] -->|"counts a change"| stored[(stored evaluation)]
   stored -->|"stale items"| refresh[refresh loop]
-  refresh -->|"item, history, going keys"| evaluator
+  refresh -->|"item, history, going effects"| evaluator
   evaluator -->|"intents, verdict, reads"| refresh
   refresh -->|"wanted runs, filings, cancels"| stored
   stored -->|"wanted runs"| claim[the claim]
@@ -24,7 +24,13 @@ flowchart LR
 ### An evaluation
 
 ```ts
-const evaluation = await evaluate({ flow, item, history, going: ['verify/1'], recipes });
+const evaluation = await evaluate({
+  flow,
+  item,
+  history,
+  going: [{ key: 'verify/1', effect: { kind: 'step', step: 'verify' } }],
+  recipes,
+});
 // → {
 //     intents: [
 //       { kind: 'start', key: 'build/2', step: 'build', recipe: 'build-bug-v1', state: 'wanted',
@@ -44,8 +50,12 @@ interface EvaluateInput {
   readonly flow: AnyFlow; // kit
   readonly item: Item<z.ZodObject>; // kit; `fields` as stored, parsed here by the flow's schema
   readonly history: readonly HistoryEntry[]; // oldest first
-  // the keys with an attempt that has not settled, and the keys of filed items that are open
-  readonly going: readonly string[];
+  // each key with an attempt that has not settled, and each key of a filed item that is open, with
+  // the effect that holds the key, so the replay check sees a claim before its history entry
+  readonly going: readonly {
+    readonly key: string;
+    readonly effect: { readonly kind: 'step'; readonly step: string } | { readonly kind: 'file'; readonly itemType: string };
+  }[];
   // The item's type: the flow's handle name (the key in its `steps`) to recipe. The engine takes
   // each handle's step from its recipe, so a step a deployment extended is the one it parses with.
   readonly recipes: Readonly<Record<string, AnyRecipe>>;
@@ -230,9 +240,9 @@ interface ExploredPath {
 - A handle's `state()` is `done` with a kept result, else `cancelled` with a `cancel` entry that no
   retry set aside, else `going` with its key in `going`, else `used-up`, else `none`.
 - A key belongs to one effect for the life of the item: one step, one filing or one report. On
-  every evaluation, the engine checks each effect the flow asks for against what the history and
-  the same evaluation hold under its key. A start under a key whose claimed attempt, or whose
-  `attempt`, `cancel` or `report` entry, names another effect, two effects under one key in one
+  every evaluation, the engine checks each effect the flow asks for against what the history,
+  `going` and the same evaluation hold under its key. A start under a key whose `going` effect, or
+  whose `attempt`, `cancel` or `report` entry, names another effect, two effects under one key in one
   evaluation, and a report under a key whose entry names another report are each a `key-reused`
   fault.
 - A report under a key the history holds a `report` entry for sends nothing.
@@ -378,7 +388,7 @@ interface ExploredPath {
 
 ## Out of scope
 
-- The claim, seats, attempts in flight, sleeps and stops, and the store's other tables:
+- The claim, seats, attempts in flight and stops, and the store's other tables:
   [dispatch](./dispatch.md).
 - Sending a message, and delivering a report: [reports and messages](./messages.md).
 - Building, storing and loading a version, and the evaluator process: [versions](./versions.md).

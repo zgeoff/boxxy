@@ -119,9 +119,9 @@ export const agentSession = defineWorker({
     agent: z.string(), // an entry in the server install's configuration, which gives the environment
     model: z.string(),
     effort: z.enum(['low', 'medium', 'high', 'max']),
-    prompt: z.string(), // a prompt in the deployment; its template reads the run's input
+    prompt: deploymentFile(), // its template reads the run's input
     tools: z.array(z.string()), // the tools approved without a prompt, from the agent's inventory
-    skills: z.array(z.string()), // skill folders in the deployment, read like `prompt`
+    skills: z.array(deploymentFile()), // skill folders
   }),
   can: { continue: true },
   effects: 'write',
@@ -155,7 +155,6 @@ export const agentSession = defineWorker({
 | --------- | ----------------------------------------------------------------------------------------- |
 | `start`   | adds a worktree at the start commit and calls `query()` with the options below            |
 | `read`    | `going` while the query runs; on its result, `done` or `failed`                           |
-| `wake`    | never called: the worker never sleeps                                                     |
 | `stop`    | aborts the query through its abort controller; the worktree stays                         |
 | `forget`  | removes the attempt's worktree                                                            |
 
@@ -168,14 +167,13 @@ The options of each `query()`:
   read-only shell commands, still run, so the agent's reach on disk is what its host allows: the
   host must keep each agent's process to its worktree and the mirrors.
 - `plugins` holds one local plug-in folder that the worker builds beside the worktree. Its `skills`
-  folder holds each of the recipe's `skills`, since a skill folder is not a Claude plug-in. The
-  skills are read from the same version as the prompt, so a skill change is a version change.
+  folder holds each of the recipe's `skills`, written from the start's `files`, since a skill folder
+  is not a Claude plug-in. The prompt comes from `files` too.
 - `env` is the agent entry's environment and nothing else. The SDK's `env` replaces the child's
   environment, so nothing of the server's reaches the agent.
-- `outputFormat: { type: 'json_schema', schema }`, where `schema` is a JSON Schema draft-07 object
-  whose one property, `result`, is the request's `outcomes` union, each member `{ outcome, value }`.
-  Zod's `draft-7` target builds it: the CLI exits before any result on draft 2020-12 or a top-level
-  union. `read` takes `structured_output.result`, and the SDK re-prompts on a value that misses it.
+- `outputFormat: { type: 'json_schema', schema: outcomes }`, with the request's
+  [`outcomes`](./dispatch.md#the-worker-port) unchanged. `read` takes `structured_output.result`,
+  and the SDK re-prompts on a value that misses the schema.
 - The tools never include the built-in `AskUserQuestion`, so the agent never waits on a person
   mid-run. A step that needs a person declares an outcome for it.
 - `resume: <session id>` for `continues`.
@@ -183,7 +181,9 @@ The options of each `query()`:
 `read` maps the result's `modelUsage`, never `usage`, which leaves out subagents, to
 [the record's usage](./facts.md#what-a-fact-names). A resumed session's totals cover every earlier
 query, an aborted one included, so `read` reports this result's totals less those the continued
-attempt recorded. A `success` result with `is_error: true` fails the attempt as an agent error.
+attempt recorded. The result's `total_cost_usd`, less the continued attempt's, is the usage's cost,
+with the basis `list-price`, since Claude Code prices tokens from its own table. A `success` result
+with `is_error: true` fails the attempt as an agent error.
 `read` reports no `touched`: an agent's outcome names a pull request by repo and number, never by
 GitHub's id. The `recorded` bag holds `repo`, `startCommit`, `sessionId` and the `modelUsage`
 totals. The repo comes from the run's field bag; a run with no `repo` runs in an empty folder.

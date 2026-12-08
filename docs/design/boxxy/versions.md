@@ -62,10 +62,13 @@ interface VersionSource {
 }
 
 interface Version {
-  readonly hash: string; // the content hash of the built bundle, plug-in code included
+  readonly hash: string; // the content hash of the built bundle, plug-in code included, and `files`
   // the checked deployment as data: item types, recipes, reporter bindings, limits, pools, and
   // each step's contract; the flows and schemas stay in the evaluator
   readonly manifest: DeploymentManifest;
+  // each file a recipe's `deploymentFile()` settings name, a folder as each file under it: path to
+  // text, read from the source at the put
+  readonly files: ReadonlyMap<string, string>;
 }
 
 interface Evaluator {
@@ -101,9 +104,11 @@ type ItemVersion = { readonly kind: 'live' } | { readonly kind: 'pinned'; readon
   is put.
 - An item pinned to a draft that has expired holds with the reason `draft expired`, and gets no
   further evaluation.
-- A source that fails the build or the check stores nothing, and the live version stays.
+- A source that fails the build or the check stores nothing, and the live version stays. A
+  `deploymentFile()` setting that names a path the source lacks fails the check.
 - A stored value is never parsed again, so a flow reads a field that a later version added as absent
-  from an older result. [The check](./kit.md) lets a live step's outcome gain only such a field.
+  from an older result or message. [The check](./kit.md) lets a live step's outcome, and a message a
+  live flow receives, gain only such a field.
 
 **The evaluator**
 

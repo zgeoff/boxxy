@@ -18,7 +18,7 @@ flowchart LR
   worker -->|"readings"| machine[attempt machine]
   machine -->|"settled"| store
   store -->|"change count"| engine
-  person -->|"retry, cancel, wake"| store
+  person -->|"retry, cancel"| store
 ```
 
 ## Contracts
@@ -34,11 +34,10 @@ const claimed = await claimNext({ store, policy, now });
 ```ts
 // dispatch module. `policy` is the live version's limits and pools, with the planning signals.
 type Claimed =
-  // `resumed`: an attempt that slept took a seat again
-  | { readonly kind: 'claimed' | 'resumed'; readonly attemptId: string; readonly item: string; readonly key: string; readonly pool: string }
+  | { readonly kind: 'claimed'; readonly attemptId: string; readonly item: string; readonly key: string; readonly pool: string }
   | {
       readonly kind: 'none';
-      readonly waiting: number; // wanted runs and resuming attempts that took no seat
+      readonly waiting: number; // wanted runs that took no seat
       readonly blocked: readonly { readonly limit: string; readonly waiting: number }[];
     };
 ```
@@ -72,6 +71,7 @@ const started = await worker.start({
     prompt: 'prompts/build-bug-v1.md',
     tools: ['Read', 'Edit', 'Bash(bun test:*)'],
   },
+  files: { 'prompts/build-bug-v1.md': 'Fix the bug in {{ item.title }}. …' },
   input: { plan: null, findings: [] },
   context: { item: 'bx-412', title: 'Fix the parser', fields: { repo: 'acme/widgets' } },
   continues: null,
@@ -91,7 +91,6 @@ const started = await worker.start({
 interface WorkerPort {
   start(request: StartRequest): Promise<StartOutcome>;
   read(attempt: HostedAttempt): Promise<Reading>;
-  wake(attempt: HostedAttempt): Promise<'woken' | 'gone'>; // resumes an attempt that is asleep
   stop(attempt: HostedAttempt): Promise<'stopped' | 'absent'>; // keeps what the attempt wrote
   forget(attempt: HostedAttempt): Promise<'forgotten' | 'absent'>; // frees what the worker kept
 }
@@ -100,9 +99,14 @@ interface StartRequest {
   readonly attemptId: string; // the idempotency key: a second start with it starts nothing
   readonly step: string;
   readonly settings: unknown; // the recipe's settings, parsed by the worker's schema
+  // each file the settings' `deploymentFile()` fields name, from the claimed version: path to text
+  readonly files: Readonly<Record<string, string>>;
   readonly input: unknown; // parsed by the step's input schema
-  // the JSON Schema of the step's outcome union, for a worker that asks its agent for structured
-  // output; the worker's answer is parsed by the step's own schema whatever it asked for
+  // For a worker that asks its agent for structured output: a JSON Schema draft-07 object whose
+  // one required property, `result`, is the union of the step's outcomes, each `{ outcome, value }`.
+  // Dispatch builds it once with zod's `draft-7` target; an agent host refuses a top-level union.
+  // The worker passes it unchanged, and reports the `result` it gets back as its `done` reading.
+  // Dispatch parses that with the step's own schema, whatever the worker asked for.
   readonly outcomes: unknown;
   readonly context: RunContext;
   // the attempt whose session this one picks up, when the run's `continues` names a run
@@ -135,8 +139,6 @@ type StartOutcome =
 // `Usage` is the record's: totals for this attempt alone, or `unavailable`
 type Reading =
   | { readonly kind: 'going'; readonly lastActivityAt: number; readonly usage: Usage }
-  // the worker suspended the attempt; `wakeAt` is when the worker wants it woken, when it knows
-  | { readonly kind: 'asleep'; readonly wakeAt: number | null; readonly usage: Usage }
   | { readonly kind: 'done'; readonly outcome: string; readonly value: unknown; readonly usage: Usage; readonly touched?: Touched }
   | { readonly kind: 'failed'; readonly reason: string; readonly usage: Usage; readonly touched?: Touched }
   | { readonly kind: 'gone' }; // the worker has no trace of the attempt
@@ -155,9 +157,6 @@ owns a worker's declaration, with its `effects`.
 starting     the claim wrote the attempt; the worker has not answered the start
 reconciling  a call's answer is unknown; dispatch reads the worker to learn it
 running      the worker reports the attempt going
-sleeping     the worker suspended the attempt
-resuming     a wake is due; the attempt waits for a seat
-waking       the attempt has a seat; dispatch sent the wake
 closing      the worker reported a result; dispatch is writing the entry
 succeeded    settled `done`
 failed       settled `failed`, `lost` or `timed-out`
@@ -174,7 +173,7 @@ history           item, sequence, entry (HistoryEntry); append-only
 item_evaluations  as the engine defines it
 wanted_runs       as the engine defines it
 attempts          attempt_id, item, key, attempt, recipe, version, state, session, recorded,
-                  input, usage, touched, claimed_at, started_at
+                  input, usage, touched, claimed_at, history_at_claim, started_at
 seats             limit, attempt_id; one row per seat held
 levers            item, lever (defer, expedite), until
 versions          hash, role (live, draft), bundle, manifest, put_by, expires_at
@@ -188,8 +187,8 @@ cursors           consumer (a sink or a reporter), sequence
 
 - The claim runs in one store transaction: it reads wanted runs, takes seats, writes the attempt and
   its facts, and removes the wanted run, or it writes nothing.
-- The claim walks pools in the order the live version lists them. In a pool, it walks resuming
-  attempts first, oldest first, then wanted runs in the order of the pool's signals.
+- The claim walks pools in the order the live version lists them. In a pool, it walks wanted runs in
+  the order of the pool's signals.
 - A wanted run belongs to the first pool whose `takes` matches its bag. [The check](./kit.md) faults
   an item type's handle that no pool can take, judged on `type`, `step`, `recipe` and `worker`. A
   run that still matches no pool, because a pool takes on another field, is never claimed, and the
@@ -203,9 +202,7 @@ cursors           consumer (a sink or a reporter), sequence
 - Every claim takes the key's next display number, a returned one included. [The
   facts](./facts.md#what-a-fact-names) defines the number and the budget of attempts.
 - The claim evaluates no flow and reads no history.
-- A seat is held from the claim until the attempt settles or sleeps. An attempt that is `resuming`
-  takes a seat through the claim, by the same limits, before dispatch sends its wake. The claim
-  writes a fact that records the resume.
+- A seat is held from the claim until the attempt settles.
 - A change of a limit applies to the next claim. An attempt keeps a seat it holds until it gives the
   seat up.
 - The claim's p99 is under 50 ms at 5,000 open items with 500 wanted runs. A benchmark in the
@@ -234,9 +231,6 @@ cursors           consumer (a sink or a reporter), sequence
   start.
 - Usage on a reading replaces the attempt's stored usage. Dispatch ignores a total lower than the
   stored one.
-- A reading of `asleep` moves the attempt to `sleeping`. It moves to `resuming` at `wakeAt`, or when
-  a person wakes it.
-- A wake for an attempt whose worker answers `gone` settles the attempt as `lost`.
 - A worker never asks a person anything mid-run. A step that needs a person ends with an outcome
   that says so, and the flow takes it from there, as
   [reports and messages](./messages.md) defines.
@@ -248,7 +242,10 @@ cursors           consumer (a sink or a reporter), sequence
 - A `cancel` entry for a key with a wanted run and no attempt removes the wanted run.
 - A `cancel` entry for a key with an attempt going stops the attempt through the worker, and the
   attempt settles as `cancelled`. What the attempt already wrote outside boxxy stays.
-- A result that lands before the stop is kept, and the cancel changes nothing.
+- The store's order decides between a cancel and a result. A result whose settle commits before the
+  `cancel` entry stands, and the cancel changes nothing. Once the `cancel` entry commits, the
+  attempt settles as `cancelled` whatever the worker reports next, and dispatch keeps only that
+  report's usage.
 - A person cancels a run the same way: the call writes the `cancel` entry.
 
 **An item on a draft**
@@ -258,8 +255,7 @@ cursors           consumer (a sink or a reporter), sequence
   deployment has no way to set it.
 - With no try target, dispatch settles the attempt as `failed`, with the reason `write refused on a
   draft`, and calls no worker.
-- Dispatch applies the rule whatever the flow and the recipe declare, and before every start and
-  wake.
+- Dispatch applies the rule whatever the flow and the recipe declare, and before every start.
 - An item on a draft takes seats in the live version's limits, like any item.
 
 ## Decisions
@@ -275,9 +271,6 @@ cursors           consumer (a sink or a reporter), sequence
 - **A run sits in the first pool that takes it.** One run in two queues could be claimed twice over,
   and the pool list then reads top to bottom as a priority order. The option turned down is a check
   that refuses overlapping pools.
-- **A sleeping attempt gives up its seat, and takes one again through the claim.** An attempt
-  suspended for hours would otherwise hold a seat that another run could use. The option turned
-  down is a seat held to the end.
 - **A worker reports the outside ids it touched when it can tell,** and never has to. A worker that
   can't tell what it touched still runs; the record then joins its attempt to nothing outside.
 - **A worker promises only to start a lost attempt again from its input.** A worker that can do
@@ -324,6 +317,6 @@ cursors           consumer (a sink or a reporter), sequence
 - The workers boxxy ships, the server install, and the try target of GitHub:
   [plug-ins](./plugins.md).
 - Filing a try, and what a try may start from: [developing a deployment](./dev-loop.md).
-- Sleeping an attempt until an account's usage limit resets. It needs a reading that names the limit
-  and its reset time, which today's worker host doesn't report.
+- Suspending an attempt, such as until an account's usage limit resets. A worker never sleeps: an
+  attempt runs until it settles, and keeps its seat throughout.
 - Routing a run between several accounts or hosts by spare capacity.

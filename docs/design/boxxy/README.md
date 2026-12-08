@@ -92,7 +92,7 @@ and give each concept one word.
 - **Limit:** a cap on the runs going at once that match its filter. Each going run takes one seat in
   each limit it matches.
 - **Seat:** one place in one limit. An attempt takes its seats at the claim, and gives them up when
-  it settles or sleeps.
+  it settles.
 - **Pool:** a filter and an order for the wanted runs it takes. The order is a list of signals.
 - **Signal:** a named measure a pool orders by, such as `expedited` or `oldest`.
 - **Lever:** a person's action on an item, such as expedite, defer or retry. It is a fact, and it
@@ -169,7 +169,7 @@ decide which work waits for the owner's go-ahead.
 | [Flows](./flows.md)                      | a flow, its handles, racing and cancelling, filing items, and verdicts        |
 | [The engine](./engine.md)                | how a flow is evaluated, what is stored per item, and the explorer            |
 | [Versions](./versions.md)                | building and storing a version, drafts, and the evaluator process             |
-| [Dispatch](./dispatch.md)                | the claim, limits and pools, the worker port, attempts, sleeps and cancels    |
+| [Dispatch](./dispatch.md)                | the claim, limits and pools, the worker port, attempts and cancels            |
 | [Reports and messages](./messages.md)    | what a flow sends out to people, what it receives, and reporters              |
 | [The record](./record.md)                | the stream of facts, its order, its sinks, and what a consumer may rely on    |
 | [The facts](./facts.md)                  | each fact type, what it names, and what a consumer can join                   |

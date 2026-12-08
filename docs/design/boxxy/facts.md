@@ -35,9 +35,6 @@ type Fact =
   | AttemptClaimed
   | AttemptReturned
   | AttemptStarted
-  | AttemptSlept
-  | AttemptWoke
-  | AttemptResumed
   | AttemptSettled
   | ReportSent
   | MessageReceived
@@ -120,21 +117,6 @@ interface AttemptStarted extends Envelope<'attempt.started'> {
 
   // the bag of text the worker recorded at the start, as dispatch defines; the core reads none of it
   readonly recorded: Readonly<Record<string, string>>;
-}
-
-interface AttemptSlept extends Envelope<'attempt.slept'> {
-  readonly attempt: AttemptRef;
-  readonly reason: string;
-}
-
-interface AttemptWoke extends Envelope<'attempt.woke'> {
-  readonly attempt: AttemptRef;
-}
-
-// The attempt took a seat again, after a wake. It held none while it slept.
-interface AttemptResumed extends Envelope<'attempt.resumed'> {
-  readonly attempt: AttemptRef;
-  readonly seats: readonly string[];
 }
 
 interface AttemptSettled extends Envelope<'attempt.settled'> {
@@ -234,16 +216,22 @@ interface RanWith {
   readonly recipeHash: string; // over the recipe's worker, settings and rules
   readonly worker: string;
 
-  // the version of each thing the recipe's settings name, such as a prompt file or a skills
-  // source: the name the worker gives it, and a commit or a content hash
+  // each deployment file the recipe's settings name, such as a prompt or a skill folder: its path,
+  // and the content hash the version stored for it
   readonly inputs: Readonly<Record<string, string>>;
 
   readonly input: unknown; // the step input the flow passed
 }
 
 type Usage =
-  // one entry per model the attempt called, for this attempt alone; empty when it called none
-  | { readonly kind: 'reported'; readonly models: readonly ModelUsage[] }
+  | {
+      readonly kind: 'reported';
+      // one entry per model the attempt called, for this attempt alone; empty when it called none
+      readonly models: readonly ModelUsage[];
+      // what the agent's host priced these tokens at, in US dollars, with what the price means;
+      // null when the host gives no price
+      readonly cost: { readonly usd: number; readonly basis: 'charged' | 'list-price' } | null;
+    }
   // the worker could not read this attempt's usage, or could not tell it from an earlier attempt's
   | { readonly kind: 'unavailable' };
 
@@ -267,10 +255,9 @@ A consumer that joins the facts of one attempt on `attemptId` can answer these q
 | What ran     | item, item type, flow, step, key, recipe, worker, attempt number       | `AttemptRef`, `RanWith`                          |
 | When         | wanted, claimed, started, ended                                        | `at` of `run.wanted` and the three attempt facts |
 | How long     | queue time (wanted to claimed), start time, run time                   | differences of those                             |
-| Time asleep  | time suspended with no seat, and the wait for a seat after a wake      | slept to woke, and woke to resumed               |
 | What it hit  | the pull requests, repos and other outside things it touched           | `touched`                                        |
 | With what    | deployment version, recipe hash, input versions, the worker's bag      | `version`, `RanWith`, `attempt.started`          |
-| At what cost | tokens by model                                                        | `usage`                                          |
+| At what cost | tokens by model, and the host's price with its basis                   | `usage`                                          |
 | How it ended | the outcome, or failed, lost, timed out or cancelled                   | `attempt.settled`                                |
 | Why it ran   | the fact that caused the evaluation, and the keys it read              | `trigger` and `reads` of `run.wanted`            |
 | Why then     | the pool, the signals and the seats at the pick                        | `decision.recorded`, `attempt.claimed`           |
@@ -290,6 +277,11 @@ A consumer that joins the facts of one attempt on `attemptId` can answer these q
   the two cache counts before it reports.
 - `usage` counts one attempt's model calls alone, in a continued session too. A worker that cannot
   read them, or cannot separate them, reports `unavailable`, never an empty list and never zeros.
+- A host that gives totals with no split by model gets one `ModelUsage` entry, under the model the
+  worker asked for.
+- `cost.basis` is `list-price` when the host prices tokens from a catalog, such as for a
+  subscription, and `charged` only when the host reports what the provider billed. A price of 0
+  that the host gives for an unknown price is `null`.
 - Every fact about a try item, and about a run or an attempt of one, has `try: true`.
 - `trigger` names a fact with a lower `sequence`: one about the same item, the `item.ended` of an
   item it filed, a `version.loaded`, or the parent's fact for an item a flow filed.
