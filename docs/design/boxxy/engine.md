@@ -91,6 +91,7 @@ type EvaluationVerdict =
 type FlowFault =
   | { readonly kind: 'threw'; readonly message: string }
   | { readonly kind: 'timed-out'; readonly limitMs: number } // set by the server, never by `evaluate`
+  | { readonly kind: 'foreign-await' } // pending after the drain with no handle or message pending
   // `held` and `asked`: the effect the key already names and the one the flow asked for, each
   // `step <name>`, `filing` or `report <name>`
   | { readonly kind: 'key-reused'; readonly key: string; readonly held: string; readonly asked: string }
@@ -218,8 +219,11 @@ interface ExploredPath {
 **Evaluation**
 
 - `evaluate` with the same input returns the same evaluation.
-- The engine calls the flow's `run` once per evaluation, then drains until no promise can settle. It
-  collects every intent recorded by then, whether or not the flow awaited it.
+- The engine calls the flow's `run` once per evaluation, then drains the microtask queue in full,
+  with a drain the evaluator passes in. It collects every intent recorded by then, whether or not
+  the flow awaited it. A drain of a fixed count of ticks misses a deep chain of async helpers.
+- Handles are plain promises. When the flow is still pending after the drain with no handle pending
+  and no message awaited, it awaits a promise the engine doesn't own: a `foreign-await` fault.
 - A handle resolves with the newest `done` entry under its key that no later `retry` entry set
   aside. An entry that settled any other way, or whose outcome is in the recipe's `again`, gives the
   handle no result.
@@ -312,6 +316,8 @@ interface ExploredPath {
 - The explorer takes an outcome's value from the step's `examples` when the step gives one, and
   otherwise builds the smallest value the outcome's schema accepts. It skips an outcome it can't
   build a value for, and lists it in `unbuilt`.
+- The explorer feeds one message name at most 3 times on one path, and lists each capped path. A
+  flow that loops over stale answers otherwise has no end of paths.
 - The explorer stops at `budget` evaluations, and sets `stoppedAtBudget`.
 
 ## Decisions
@@ -336,6 +342,15 @@ interface ExploredPath {
   a key prefix, which would refresh an item on every run under the prefix.
 - **A fault holds the item and never stops the server.** One bad flow in a draft then costs one
   item. The option turned down is removing the whole version at its first fault.
+- **A run with a kept result keeps it when its input changes.** A strict check would hold every item
+  a person edits until someone retries the key. The option turned down is a fault on a changed
+  input.
+- **A bare promise awaited beside a pending handle goes unseen.** The flow waits on the handle, and
+  holds with `nothing to wait for` once the handle settles. Exact tracking of every awaited promise
+  needs a `then` override, which the repo's lint refuses.
+- **The evaluation rules rest on the
+  [flow evaluation spike](https://github.com/zgeoff/boxxy/tree/spike/flow-evaluation/docs/spikes/flow-evaluation),**
+  which ran both example flows, every waiting case and the explorer against a minimal engine.
 - **A person's retry adds a budget and never restarts the attempt number.** One attempt number then
   names one attempt for the life of the key.
 - **The first version starts from an empty store.** The tables of the system this design replaces
@@ -357,7 +372,7 @@ interface ExploredPath {
 ## Builder decides
 
 - The names of internal functions and files.
-- How the engine drains a pending flow, and how handles are bound to the history.
+- How handles are bound to the history.
 - The column types and indexes of the two tables, and how `wanted_at` survives a claim.
 - How the explorer prunes paths that reach the same history.
 

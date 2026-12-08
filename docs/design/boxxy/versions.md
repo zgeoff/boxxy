@@ -113,6 +113,11 @@ type ItemVersion = { readonly kind: 'live' } | { readonly kind: 'pinned'; readon
 - The server starts every evaluator with no network access and no filesystem beyond its bundle. On
   a host that can't give both, the server loads the live version, which is reviewed code, and
   refuses every draft put with a declared error.
+- Before it loads a bundle, the evaluator removes `Date`, the timers, `Math.random`, `fetch` and
+  `performance.now`, so a flow that reaches for one throws and holds as `threw`, never takes a
+  silent wrong branch.
+- No state carries from one evaluation to the next. A module-level value set in one evaluation is
+  absent in the next, so the same request gets the same answer in a warm evaluator.
 - One evaluator runs per loaded version. The server kills an evaluator that passes 100 ms on one
   evaluation or one parse, or 2 seconds on a load, and starts another for the next request.
 - An evaluation that was killed is a `timed-out` fault for its item, and a flow that throws is a
@@ -132,11 +137,18 @@ type ItemVersion = { readonly kind: 'live' } | { readonly kind: 'pinned'; readon
 - **Deployment code runs in a child process.** A draft is code nobody reviewed, and a time limit
   inside the server's process stops only synchronous code. The option turned down is a `node:vm`
   context in the server's process.
-- **Assumes an evaluator answers one evaluation in under 1 ms, the pipe included,** so 20,000 items
-  on `live` refresh in under 20 seconds after a new live commit. A flow over 20,000 items of 10
-  entries ran in under a second in one process on Bun 1.4.3. The builder adds a benchmark of the
-  refresh at 20,000 items through the child process. When it passes 60 seconds, the builder sends
-  items to the evaluator in batches, and says so in the pull request.
+- **An evaluator answers one evaluation in under 1 ms, the pipe included.** In the
+  [flow evaluation spike](https://github.com/zgeoff/boxxy/tree/spike/flow-evaluation/docs/spikes/flow-evaluation),
+  20,000 items of 20 entries refreshed in 3.2 seconds through one warm child process, with a round
+  trip of 144 µs at p50 and under 1 ms at p99, and a child spawned and loaded in 3.5 to 7 ms. The
+  builder keeps a benchmark of the refresh at 20,000 items through the child process. When it passes
+  60 seconds, the builder sends items to the evaluator in batches, and says so in the pull request.
+- **Each evaluation runs in a fresh context inside the evaluator,** such as a new `node:vm` context
+  at about 0.2 ms, with the globals removed inside it. A warm evaluator in the spike carried a
+  module-level counter into the next evaluation and changed its answer. The spike measured the
+  context but didn't run it end to end, so the builder tests both example flows in it first. When
+  the context can't hold the removed globals, the builder starts a new evaluator per evaluation and
+  says so in the pull request. The option turned down is trusting flows to keep no module state.
 - **Assumes a loaded bundle costs about 10 KB of an evaluator's memory.** Measured on Bun 1.4.3. A
   removed version's evaluator exits, which frees that memory.
 
@@ -144,9 +156,11 @@ type ItemVersion = { readonly kind: 'live' } | { readonly kind: 'pinned'; readon
 
 - **For the owner: how the server's host denies an evaluator the network and the filesystem.** A
   draft's flow gets an item and its history, and with a connection, or a file it can read and put in
-  a report, it could send data out unseen. A network and mount namespace for the child process is
-  one way, and an egress rule with a read-only empty root is another. Until it is settled, the
-  server refuses every draft, and loads live commits only.
+  a report, it could send data out unseen. The flow evaluation spike tried each option on Linux
+  under Bun: `bwrap` alone denied both the network and the host's files, at 3.5 to 23 ms more per
+  spawn; `unshare -rn` denied the network only; Node's `--permission` has no network control, and
+  its docs say it doesn't stop malicious code. An egress rule with a read-only empty root is another
+  way. Until it is settled, the server refuses every draft, and loads live commits only.
 
 ## Builder decides
 

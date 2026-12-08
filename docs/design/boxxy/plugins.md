@@ -162,7 +162,8 @@ export const agentSession = defineWorker({
 The options of each `query()`:
 
 - `cwd` is the worktree, and `model`, `effort` and the tools come from the recipe's settings.
-- `tools` is the agent entry's inventory, so the agent has no other tool. `allowedTools` is the
+- `tools`, always passed, is the agent entry's inventory, so the agent has no other tool; the SDK's
+  default inventory is wide. `allowedTools` is the
   recipe's `tools`, and `permissionMode: 'dontAsk'` refuses every other call that would prompt.
   Calls that need no approval, such as file reads and read-only shell commands, still run, so the
   agent's reach on disk is what its host allows: the host must keep each agent's process to its
@@ -171,18 +172,21 @@ The options of each `query()`:
   the prompt, so a skill change is a version change.
 - `env` is the agent entry's environment and nothing else. The SDK's `env` replaces the child's
   environment, so nothing of the server's reaches the agent.
-- `outputFormat: { type: 'json_schema', schema }`, where `schema` is the request's `outcomes`, each
-  member `{ outcome, value }`. `read` takes the outcome from the result's `structured_output`. The
-  SDK re-prompts the agent on a value that misses the schema.
+- `outputFormat: { type: 'json_schema', schema }`, where `schema` is a JSON Schema draft-07 object
+  whose one property, `result`, is the request's `outcomes` union, each member `{ outcome, value }`.
+  Zod's `draft-7` target builds it: the CLI exits before any result on draft 2020-12 or a top-level
+  union. `read` takes `structured_output.result`, and the SDK re-prompts on a value that misses it.
 - The tools never include the built-in `AskUserQuestion`, so the agent never waits on a person
   mid-run. A step that needs a person declares an outcome for it.
 - `resume: <session id>` for `continues`.
 
-`read` maps the result's `usage` and `modelUsage` to
-[the record's usage](./facts.md#what-a-fact-names), and reports no `touched`: an agent's outcome
-names a pull request by repo and number, never by GitHub's own id. The `recorded` bag holds `repo`,
-`startCommit` and `sessionId`. The repo comes from the run's field bag, under `repo`. A run with no
-`repo` field runs in an empty folder.
+`read` maps the result's `modelUsage`, never `usage`, which leaves out subagents, to
+[the record's usage](./facts.md#what-a-fact-names). A resumed session's totals cover every earlier
+query, an aborted one included, so `read` reports this result's totals less those the continued
+attempt recorded. A `success` result with `is_error: true` fails the attempt as an agent error.
+`read` reports no `touched`: an agent's outcome names a pull request by repo and number, never by
+GitHub's id. The `recorded` bag holds `repo`, `startCommit`, `sessionId` and the `modelUsage`
+totals. The repo comes from the run's field bag; a run with no `repo` runs in an empty folder.
 
 ### worker-process
 
@@ -311,8 +315,8 @@ means:
   the server's own environment.
 - `worker-agent-sdk` refuses a recipe that names an agent with `steps` for a step outside them, a
   recipe whose `tools` are not all in its agent's inventory, and a recipe for a step in
-  `requireListed` whose agent lists no such step, at the version's put. Before each start, it checks the run's step and `repo` against the agent's
-  `steps` and `repos` again, and a run outside them fails with the reason `agent out of scope`, so a
+  `requireListed` whose agent lists no such step, at the version's put. Before each start, it
+  checks the run's step and `repo` against the agent's `steps` and `repos` again, and a run outside them fails with the reason `agent out of scope`, so a
   configuration change after the claim can't move a credential.
   [0019](../../decisions/0019-credential-scope-in-server-config.md)
 - When the SDK's structured output retries run out (`error_max_structured_output_retries`), the
@@ -356,15 +360,17 @@ means:
 - **A run's repo is checked against an agent's `repos` at start, not at put.** The repo comes from
   the item's input, which the put never sees, so the check before each start is the earliest. The
   option turned down is a repo declared on each recipe, which would tie a recipe to one repo.
-- **Assumes an aborted query leaves its session resumable.** The SDK docs leave the session's state
-  after an abort open. Before building `stop`, the builder aborts one query and resumes it. When
-  the resume fails, a stopped attempt's session is never continued.
-- **Assumes the SDK reports usage per query.** The result carries `usage` and `modelUsage`. Before
-  building `read`, the builder runs one session and maps both. A resumed session's figures must
-  cover that query alone; when they don't, `read` reports `unavailable`.
+- **The SDK facts above come from the
+  [agent session facts spike](https://github.com/zgeoff/atc/tree/spike/agent-session-facts/docs/design/headless-sessions/spikes/agent-session-facts),**
+  run against a fake provider with no live model: the result fields, the draft-07 schema rule,
+  cumulative usage on resume, and that an aborted query yields no result and then resumes. Before
+  building `read`, the builder runs one live session with one resume and checks the subtraction.
 
 ## Accepted risks
 
+- **An aborted query's tokens count on the next attempt of its session.** An aborted query yields no
+  result, so its usage first shows in the next result's totals. It reaches the owner as one attempt
+  that looks costlier than it was; the record shows the stop before it.
 - **A server restart loses every agent query and command.** It reaches the owner as runs that start
   again from their input. Each lost attempt shows in the record, and the recipe's attempts bound
   the repeats.
