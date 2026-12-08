@@ -4,10 +4,11 @@
   [0005](../../decisions/0005-the-core-stays-generic.md),
   [0013](../../decisions/0013-one-write-path-per-fact.md), [0015](../../decisions/0015-stack.md),
   [0016](../../decisions/0016-layout.md),
-  [0019](../../decisions/0019-credential-scope-in-server-config.md)
+  [0019](../../decisions/0019-credential-scope-in-server-config.md),
+  [0020](../../decisions/0020-boxxy-keeps-its-own-flow-engine.md)
 
 boxxy queues work for a fleet of agents, runs it, and records what each piece of work cost. In this
-design, boxxy is rebuilt around a small core that knows no kind of work. A deployment in its own
+design, boxxy is rebuilt around a small core that knows no sort of work. A deployment in its own
 repo declares one owner's steps, flows, recipes and policy, and the owner's server install picks
 the plug-ins and adapters that reach outside systems. With the record of every run, and the tools
 to try a change against real work, the owner sees where the fleet's work is weak and changes it
@@ -31,6 +32,7 @@ flowchart LR
   store -->|"history"| engine
   store -->|"outbox"| record[the record]
   record --> consumers[consumers]
+  store -->|"outbox"| reporters
 ```
 
 ## Terms
@@ -40,8 +42,9 @@ and give each concept one word.
 
 ### Work and its parts
 
-- **Item:** one piece of work, with a kind, a title, a body and fields.
-- **Kind:** a sort of work. It picks a flow, and the recipe for each of the flow's handles.
+- **Item:** one piece of work, with a type, a title, a body and fields.
+- **Item type:** a sort of work. It picks a flow, the recipe for each of the flow's handles, and the
+  reporter for each of the flow's reports. An item names its item type in its `type` field.
 - **Step:** a published contract for one unit of work: a name, an input and one output per outcome.
 - **Outcome:** one of a step's named results, such as `built` or `changes-requested`, with its
   typed value.
@@ -50,14 +53,22 @@ and give each concept one word.
 - **Run:** one execution of a step for an item, under one key.
 - **Attempt:** one worker's turn at a run. A run that ends with no kept result gets another
   attempt, until the recipe's attempts are used up.
-- **History:** every attempt of an item and every action a person took on it, in order.
+- **History:** every attempt of an item, every report it sent, every message it received, and every
+  action a person took on it, in order.
 - **Fact:** one entry in the record, written in the same transaction as the change it describes.
 
 ### Flows
 
-- **Flow:** a pure function from an item and its history to the intents it has and its verdict.
+- **Flow:** a deterministic async function from an item and its history to the intents it has and
+  its verdict. The engine runs it again from the top at each evaluation, and the author never sees
+  the replay.
 - **Handle:** what a flow holds for one of its steps. A flow reaches a step only through its handle.
-- **Intent:** what one evaluation asks for under a key: start a run, cancel a run, or file an item.
+- **Intent:** what one evaluation asks for under a key: start a run, cancel a run, file an item, or
+  send a report.
+- **Report:** a typed value a flow sends out under a key, for a person or an agent to read.
+- **Reporter:** what delivers a report, such as to a chat channel or an agent's session. A plug-in
+  hosts it.
+- **Message:** a typed value a caller sends to an item, which the item's flow awaits by name.
 - **Verdict:** what one evaluation says of the item: `hold` with a reason, `end` with a reason, or
   `waiting`, when the item waits on what it started.
 - **Evaluation:** one run of a flow over an item's history. Its result is stored per item.
@@ -69,16 +80,16 @@ and give each concept one word.
 
 - **Recipe:** one way to run a step: a worker, its settings, its attempts and its timeout.
 - **Worker:** what runs an attempt. boxxy ships an agent worker, a process worker and the kit's
-  function worker, and the kit declares a `person` worker for a human.
+  function worker. A person is never a worker.
 - **Function worker:** a worker that is one async function from a step's input to an outcome,
   hosted in the server. It lives only in a package the server installs.
 - **Claim:** the one transaction that picks a wanted run, takes its seats and writes its attempt.
-- **Field bag:** the text fields of a run, such as its item's fields, `step` and `kind`, that limits
+- **Field bag:** the text fields of a run, such as its item's fields, `step` and `type`, that limits
   and pools match on.
 - **Limit:** a cap on the runs going at once that match its filter. Each going run takes one seat in
   each limit it matches.
 - **Seat:** one place in one limit. An attempt takes its seats at the claim, and gives them up when
-  it settles, asks a question or sleeps.
+  it settles or sleeps.
 - **Pool:** a filter and an order for the wanted runs it takes. The order is a list of signals.
 - **Signal:** a named measure a pool orders by, such as `expedited` or `oldest`.
 - **Lever:** a person's action on an item, such as expedite, defer or retry. It is a fact, and it
@@ -87,11 +98,11 @@ and give each concept one word.
 
 ### Packages and versions
 
-- **Plug-in:** a package of workers, and the steps those workers serve, for one outside system,
-  built on the kit alone. Its declaration entry goes in a deployment, and its server entry goes in
-  a server install.
-- **Deployment:** one owner's steps, recipes, flows, kinds, sources, limits and pools, in a repo of
-  its own. The server loads it from a reviewed commit.
+- **Plug-in:** a package of workers, the steps those workers serve, and reporters, for one outside
+  system, built on the kit alone. Its declaration entry goes in a deployment, and its server entry
+  goes in a server install.
+- **Deployment:** one owner's steps, recipes, flows, item types, sources, limits and pools, in a
+  repo of its own. The server loads it from a reviewed commit.
 - **Server install:** the owner's entry that starts `@boxxy/server` with the plug-ins and adapters
   they pick, and the server's configuration.
 - **Version:** one built deployment: the live version, or a draft. Each item records the version it
@@ -99,7 +110,8 @@ and give each concept one word.
 - **Live version:** the version built from the deployment repo's current main commit.
 - **Draft:** an unmerged version, built by the server from the files a caller puts, and loaded so
   that chosen items can run on it.
-- **Try:** a throwaway item on a draft: a fresh item of a kind, or a copy of a past item's history.
+- **Try:** a throwaway item on a draft: a fresh item of an item type, or a copy of a past item's
+  history.
   A try never becomes real work.
 - **Try target:** where a write worker writes for a try, in place of the real system. The server
   install's configuration names it.
@@ -110,7 +122,8 @@ and give each concept one word.
 - **The record:** the ordered facts boxxy emits about every item, run and attempt.
 - **Outbox:** the table the facts wait in until every sink has them.
 - **Sink:** an adapter that boxxy delivers facts to, in order, behind the fact sink port.
-- **Consumer:** whoever reads the facts from a sink, such as a telemetry store or a dashboard.
+- **Consumer:** whoever reads the facts from a sink, such as a telemetry store, or an agent that
+  queries one.
 
 ## What lives where
 
@@ -124,13 +137,14 @@ owner's way of working lives in two repos of their own.
 |                             | `worker-agent-sdk`, `worker-process` and the `@boxxy/github` plug-in   |
 |                             | an unpublished example deployment                                      |
 | the owner's deployment repo | steps an agent runs, outcome schemas, prompts and recipes              |
-|                             | flows, kinds, sources, limits and pools                                |
+|                             | flows, item types, sources, limits and pools                           |
 |                             | the owner's plug-ins and adapters, published under the owner's scope   |
 | the owner's server install  | the entry that composes `@boxxy/server` with the parts the owner picks |
 |                             | the configuration: credentials, agent scopes, try targets, sinks       |
 
 The owner's deployment repo holds their coding engine: triage, design, build, review, verify and
-sign-off, with the review and verify tools run by agents inside their sessions.
+merge, with the review and verify tools run by agents inside their sessions, and the flows that
+decide which work waits for the owner's go-ahead.
 
 - A deployment imports `@boxxy/kit`, `@boxxy/testing` and the declaration entry of each plug-in
   whose steps or workers it uses, such as `@boxxy/github` for the `merge` step.
@@ -152,14 +166,16 @@ sign-off, with the review and verify tools run by agents inside their sessions.
 | [Flows](./flows.md)                      | a flow, its handles, racing and cancelling, filing items, and verdicts        |
 | [The engine](./engine.md)                | how a flow is evaluated, what is stored per item, and the explorer            |
 | [Versions](./versions.md)                | building and storing a version, drafts, and the evaluator process             |
-| [Dispatch](./dispatch.md)                | the claim, limits and pools, the worker port, attempts, questions and cancels |
-| [The record](./record.md)                | the facts boxxy emits, their order, and what a consumer may rely on           |
+| [Dispatch](./dispatch.md)                | the claim, limits and pools, the worker port, attempts, sleeps and cancels    |
+| [Reports and messages](./messages.md)    | what a flow sends out to people, what it receives, and reporters              |
+| [The record](./record.md)                | the stream of facts, its order, its sinks, and what a consumer may rely on    |
+| [The facts](./facts.md)                  | each fact type, what it names, and what a consumer can join                   |
 | [Developing a deployment](./dev-loop.md) | the build, drafts, the plan, a try, `why`, and the generated CLI              |
 | [Plug-ins](./plugins.md)                 | the workers and plug-in boxxy ships, and composing the server                 |
 
 ## Packages
 
-The rebuild adds two kinds of folder, `plugins/` and `examples/`, beside the kinds
+The rebuild adds two folders, `plugins/` and `examples/`, beside the ones
 [the layout](../../architecture/repo/layout.md) defines.
 
 ```text
@@ -197,8 +213,7 @@ steps in a deployment.
   helpers, and are not published.
 - `@boxxy/kit`, `@boxxy/testing`, `@boxxy/server`, `@boxxy/worker-agent-sdk`,
   `@boxxy/worker-process` and `@boxxy/github` are published, with the libs and modules each one
-  imports. A plug-in is named for the system it connects to, and a worker for the kind of work it
-  runs.
+  imports. A plug-in is named for the system it connects to, and a worker for the work it runs.
 - The example deployment imports what a deployment in another repo imports, and nothing more. The
   tests and the verify journeys drive it.
 
@@ -213,16 +228,23 @@ steps in a deployment.
 
 ## Decisions
 
-- **The core stays generic.** A need of one kind of work goes into a deployment or a plug-in, never
-  into the core. [0005](../../decisions/0005-the-core-stays-generic.md)
+- **The core stays generic.** A need of one sort of work goes into a deployment or a plug-in, never
+  into the core. The core is built from low-level pieces, and a later need composes them and adds no
+  core feature. [0005](../../decisions/0005-the-core-stays-generic.md)
 - **boxxy's repo carries no owner's way of working.** Steps an agent runs, flows and policy live in
   the owner's deployment repo. The owner's own tools reach boxxy through plug-ins and adapters that
-  the owner publishes from that repo and the owner's server install picks. The same core then runs any owner's work with other parts.
+  the owner publishes from that repo and the owner's server install picks. The same core then runs
+  any owner's work with other parts.
 - **A worker is anything that turns a step's input into one of its outcomes.** An agent is one
-  kind. boxxy ships an agent SDK worker, a command worker and function workers, and a recipe picks
+  sort. A worker exists to touch the outside world; routing on a step's input is flow code. boxxy
+  ships an agent SDK worker, a command worker and function workers, and a recipe picks
   which one runs a step.
 - **boxxy keeps its own engine.** A flow is re-evaluated from stored history, and boxxy adopts no
-  durable execution engine, because the queue and the history are its own job.
+  durable execution engine, because the queue and the history are its own job. An agent's own loop
+  of turns and tool calls belongs to its worker.
+  [0020](../../decisions/0020-boxxy-keeps-its-own-flow-engine.md)
+- **Flows are plain async functions.** The engine owns every promise a handle returns, and the
+  evaluator is the sandbox, so a flow reads like ordinary code.
 - **The deployment is a repo of its own,** loaded live from a reviewed commit, so a change to a
   flow, a recipe or a policy needs no server deploy.
 - **Policy stays data.** Limits and pools are lists, not code.
@@ -234,8 +256,19 @@ steps in a deployment.
 - **Prompts, skills, memory and decision records live outside boxxy.** boxxy passes them to a run
   by version, and records which versions each attempt ran with.
 - **The first version carries one item of the example deployment, and one of the owner's items,
-  from filed to merged,** with the record complete and with drafts, the plan and the try. Sources,
-  the explorer and experiments come after: the first version exercises a flow through fixtures, the
-  plan and tries. Drafts and tries wait on the open question in
-  [versions](./versions.md#open-questions) about the evaluator's network. boxxy gives no verdict on
-  an experiment: the record holds the data, and judging it is a consumer's job.
+  from filed to merged,** with the record complete and with drafts, the plan and the try. Its flows
+  await `build.start(...)`, race runs with `first`, and file and await child items. Sources, the
+  explorer and running a share of new items on a second version come after: the first version
+  exercises a flow through fixtures, the plan and tries. Drafts and tries wait on the open question
+  in [versions](./versions.md#open-questions) about the evaluator's network.
+- **Trying a change costs the owner next to no effort.** One draft put and one try run a changed
+  flow, recipe or prompt on real work beside the live version. Running many trials at once is not a
+  goal of the first version, and nothing in the design blocks it. boxxy gives no verdict on a trial:
+  the record holds the data, and judging it is a consumer's job.
+- **A step's contract and the record are the two published contracts, and both only grow.** A
+  change of a step's meaning takes a new step name; a change of a fact's meaning takes a new fact
+  type.
+- **The record's reader is an agent.** The record keeps complete raw facts with documented meanings,
+  joinable by id, and boxxy builds no views over them. A view of the system, such as a drawn flow
+  or a board of live items, is out of scope; the contract serves an item's history and the
+  explorer's paths, so a viewer can be built later as one more consumer.

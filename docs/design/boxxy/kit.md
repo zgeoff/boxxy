@@ -4,7 +4,7 @@
 
 Write a deployment and a plug-in with the kit, `@boxxy/kit`: a set of `define*` functions that
 return plain typed data, and one check that returns every fault in a deployment's declarations. The
-core knows steps, runs, items, limits and workers by name. Everything about one kind of work, such
+core knows steps, runs, items, limits and workers by name. Everything about one sort of work, such
 as what a review returns, lives in a declaration made with the kit. [Flows](./flows.md) owns the
 flow, the one declaration that is a function.
 
@@ -13,7 +13,7 @@ flow, the one declaration that is a function.
 ```mermaid
 flowchart LR
   plugin[plug-in] -->|"steps, workers"| deployment
-  deployment -->|"recipes, flows, kinds, sources, limits, pools"| check[checkDeployment]
+  deployment -->|"recipes, flows, item types, sources, limits, pools"| check[checkDeployment]
   check -->|"checked deployment"| engine
   plugin -->|"/server entry"| server[server install]
   server -->|"hosts workers"| dispatch
@@ -61,7 +61,7 @@ own flows too: the engine parses a start with the `step` of the recipe bound to 
 
 ### A worker and a recipe
 
-A plug-in declares each kind of worker it hosts: an agent session, a command, a function, or one of
+A plug-in declares each sort of worker it hosts: an agent session, a command, a function, or one of
 its own. A recipe is one way to run a step: a worker, its settings, and the rules for a run that
 fails. [Plug-ins](./plugins.md) declares the workers boxxy ships.
 
@@ -88,8 +88,6 @@ interface Worker<Name extends string, Settings extends z.ZodObject> {
   // Dispatch says what `write` means for an item on a draft.
   readonly effects?: 'read' | 'write';
 }
-// a run that waits in a queue for a person; dispatch hosts it, and its `effects` is `read`
-declare const person: Worker<'person', z.ZodObject<{ queue: z.ZodString }>>;
 
 interface Recipe<S extends AnyStep, W extends AnyWorker> {
   readonly name: string; // unique in a deployment; a changed recipe takes a new name
@@ -100,7 +98,7 @@ interface Recipe<S extends AnyStep, W extends AnyWorker> {
   // ended with an outcome in `again`. A person's retry of the key allows this many again.
   readonly attempts: number;
   readonly again?: readonly (keyof S['outcomes'])[];
-  readonly timeoutMinutes: number | null; // null for a worker with no time limit, such as a person
+  readonly timeoutMinutes: number | null; // null for no time limit
 }
 ```
 
@@ -108,7 +106,9 @@ interface Recipe<S extends AnyStep, W extends AnyWorker> {
 
 A plug-in can write a worker as one async function from a step's input to one of its outcomes. The
 kit turns the declaration and the function into the port [dispatch](./dispatch.md) calls, and the
-server hosts it. A function worker can't ask a question or continue a run, and it serves one step.
+server hosts it. A function worker can't continue a run, and it serves one step. When a flow needs a
+fact about the world, such as the paths a change touched, a function step fetches it, and the record
+keeps what the flow knew when it decided.
 
 ```ts
 // a plug-in's declaration entry, which a deployment imports
@@ -137,7 +137,7 @@ declare function defineFunctionWorker<S extends AnyStep, Settings extends z.ZodO
   step: S; // the one step this worker serves
   settings: Settings; // what a recipe sets
   effects?: 'read' | 'write'; // `write` when left out
-}): FunctionWorker<S, Settings>; // a Worker that cannot continue a run or ask a question
+}): FunctionWorker<S, Settings>; // a Worker that cannot continue a run
 
 // @boxxy/kit/server
 declare function hostFunction<S extends AnyStep, Settings extends z.ZodObject>(
@@ -153,12 +153,13 @@ interface FunctionContext<Settings extends z.ZodObject> {
 }
 ```
 
-### A kind and a source
+### An item type and a source
 
-A kind names a sort of work. It picks the flow, and the recipe for each of the flow's steps, by
-handle name. A source files items from outside any flow: on a schedule, or on an event that a
-plug-in delivers. Its `file` function returns the filings, such as one item of kind `article` each
-Monday.
+An item type names a sort of work. It picks the flow, the recipe for each of the flow's steps by
+handle name, and the reporter for each of the flow's [reports](./messages.md). It can also send
+boxxy's own facts about its items, such as `item.held`, to a reporter. A source files items from
+outside any flow: on a schedule, or on an event that a plug-in delivers. Its `file` function returns
+the filings, such as one item of type `article` each Monday.
 
 ```ts
 // the deployment
@@ -166,17 +167,32 @@ export const weekly = defineSource({
   name: 'weekly-article',
   on: schedule('0 9 * * 1', { timezone: 'Europe/London' }),
   file: ({ firedAt }) => [
-    { key: `article/${firedAt.slice(0, 10)}`, kind: 'article', title: 'This week', fields: { brief: '' } },
+    { key: `article/${firedAt.slice(0, 10)}`, type: 'article', title: 'This week', fields: { brief: '' } },
   ],
 });
 
-export const article = defineKind({ name: 'article', flow: writeFlow, recipes: { draft: draftV1, check: checkV1 } });
+export const article = defineItemType({
+  name: 'article',
+  flow: writeFlow,
+  recipes: { draft: draftV1, check: checkV1 },
+  reporters: { published: { via: chatMessage, settings: { channel: 'writing' } } },
+  facts: { 'item.held': [{ via: chatMessage, settings: { channel: 'writing' } }] },
+});
 
 // @boxxy/kit
-interface Kind<F extends AnyFlow> {
+interface ItemType<F extends AnyFlow> {
   readonly name: string;
   readonly flow: F;
   readonly recipes: { readonly [K in keyof F['steps']]: Recipe<F['steps'][K], AnyWorker> };
+  // one binding per report the flow declares
+  readonly reporters: { readonly [R in keyof F['reports']]: ReporterBinding };
+  // boxxy's own facts about this type's items, by fact type, to the reporters that follow them
+  readonly facts?: Readonly<Partial<Record<'item.held' | 'item.ended', readonly ReporterBinding[]>>>;
+}
+
+interface ReporterBinding {
+  readonly via: AnyReporter; // a reporter a plug-in declares
+  readonly settings: unknown; // parsed by the reporter's settings schema
 }
 
 interface Source<Trigger extends SourceTrigger> {
@@ -190,10 +206,10 @@ type SourceTrigger =
 
 interface Filing {
   readonly key: string; // a filing under a key the store holds files nothing
-  readonly kind: string;
+  readonly type: string; // the item type's name
   readonly title: string;
   readonly body?: string;
-  readonly fields: Readonly<Record<string, unknown>>; // parsed by the `item` schema of the kind's flow
+  readonly fields: Readonly<Record<string, unknown>>; // parsed by the `item` schema of the type's flow
 }
 ```
 
@@ -214,9 +230,10 @@ interface Pool { readonly name: string; readonly takes: FieldFilter; readonly or
 ### A plug-in, a deployment and the check
 
 A plug-in publishes two entries. A deployment imports the declaration entry, which holds the
-plug-in's steps, workers, recipes, flows and kinds. A server install imports the `/server` entry,
-which holds the code that runs each worker. A change to a worker's code reaches the server when its
-package is published and the server is deployed, never when a deployment commit merges.
+plug-in's steps, workers, reporters, recipes, flows and item types. A server install imports the
+`/server` entry, which holds the code that runs each worker and each reporter. A change to a
+worker's code reaches the server when its package is published and the server is deployed, never
+when a deployment commit merges.
 
 ```ts
 // the deployment
@@ -226,7 +243,7 @@ export default defineDeployment({
   steps: [draft],
   recipes: [draftV1, checkV1],
   flows: [writeFlow],
-  kinds: [article],
+  itemTypes: [article],
   limits: [{ name: 'agent-sessions', max: 7, counts: { worker: 'agent-session' } }],
   pools: [{ name: 'all', takes: {}, order: ['expedited', 'oldest'] }],
 });
@@ -240,15 +257,16 @@ interface Plugin {
   readonly name: string;
   readonly steps?: readonly AnyStep[];
   readonly workers?: readonly AnyWorker[];
+  readonly reporters?: readonly AnyReporter[];
   readonly recipes?: readonly AnyRecipe[];
   readonly flows?: readonly AnyFlow[];
-  readonly kinds?: readonly AnyKind[];
+  readonly itemTypes?: readonly AnyItemType[];
   readonly sources?: readonly AnySource[];
   readonly settings?: z.ZodType; // the schema of the settings a deployment gives this plug-in
 }
 
 // The deployment's parts go beside its plug-ins' parts.
-interface Deployment extends Omit<Plugin, 'workers' | 'settings'> {
+interface Deployment extends Omit<Plugin, 'workers' | 'reporters' | 'settings'> {
   readonly plugins: readonly Plugin[];
   readonly limits: readonly Limit[];
   readonly pools: readonly Pool[];
@@ -259,30 +277,34 @@ interface CheckInput {
   readonly deployment: Deployment;
   readonly live: StepContracts | null; // the live version's step contracts; null for a first load
   readonly workers: readonly string[]; // the names of the workers the server can host
+  readonly reporters: readonly string[]; // the names of the reporters the server can host
   readonly signals: readonly string[]; // the names of the planning signals the server knows
 }
 
 // Each step's input and outcomes as JSON Schema, so the contracts cross the API.
 type StepContracts = Readonly<Record<string, { readonly input: JsonSchema; readonly outcomes: Readonly<Record<string, JsonSchema>> }>>;
 
-// The deployment with every name resolved: steps (after `extendStep`), recipes, flows, kinds and
-// sources as maps by name, the limits and pools, each plug-in's parsed settings, and `contracts`.
+// The deployment with every name resolved: steps (after `extendStep`), recipes, flows, item types
+// and sources as maps by name, the limits and pools, each plug-in's parsed settings, and
+// `contracts`.
 // The engine and dispatch read only this.
 interface CheckedDeployment { /* the maps named above */ readonly contracts: StepContracts }
 
 declare function checkDeployment(input: CheckInput): Result<CheckedDeployment, readonly Fault[]>;
 
 type Fault =
-  | { readonly kind: 'duplicate'; readonly of: 'step' | 'recipe' | 'flow' | 'kind' | 'source' | 'limit' | 'pool' | 'worker'; readonly name: string }
+  | { readonly kind: 'duplicate'; readonly of: 'step' | 'recipe' | 'flow' | 'item-type' | 'source' | 'limit' | 'pool' | 'worker' | 'reporter'; readonly name: string }
   | { readonly kind: 'outcome-narrowed'; readonly step: string; readonly outcome: string; readonly path: string }
   | { readonly kind: 'outcome-field-required'; readonly step: string; readonly outcome: string; readonly path: string }
   | { readonly kind: 'extension-narrowed'; readonly step: string; readonly schema: 'input' | 'outcomes'; readonly path: string }
   | { readonly kind: 'reserved-field'; readonly flow: string; readonly field: string }
   | { readonly kind: 'unknown-worker'; readonly recipe: string; readonly worker: string }
-  | { readonly kind: 'unknown-kind'; readonly source: string; readonly name: string }
+  | { readonly kind: 'unknown-reporter'; readonly itemType: string; readonly reporter: string }
+  | { readonly kind: 'report-unbound'; readonly itemType: string; readonly report: string }
+  | { readonly kind: 'unknown-item-type'; readonly source: string; readonly name: string }
   | { readonly kind: 'unknown-signal'; readonly pool: string; readonly signal: string }
   | { readonly kind: 'invalid-settings'; readonly plugin: string; readonly issues: readonly string[] }
-  | { readonly kind: 'no-pool'; readonly kindName: string; readonly handle: string }
+  | { readonly kind: 'no-pool'; readonly itemType: string; readonly handle: string }
   | { readonly kind: 'imports-server-package'; readonly module: string }; // a `/server` entry or an adapter
 ```
 
@@ -290,7 +312,8 @@ type Fault =
 
 - Every `define*` function returns its argument as typed data, and reads no file, clock or
   environment.
-- A kind that binds a recipe to the wrong step fails the type check.
+- An item type that binds a recipe to the wrong step, or leaves a flow's report with no reporter,
+  fails the type check.
 - `extendStep` may add an optional field to an input, add an optional field to an outcome, and add
   an outcome. It removes and narrows nothing.
 - Against the live version, a step may add an outcome, and add an optional outcome field. The check
@@ -298,9 +321,9 @@ type Fault =
   removed outcome, a removed field and a field that turns required, loses an enum member or changes
   type, as `outcome-narrowed` with the path of what changed.
 - The check faults a flow's `item` schema that declares a field named `step`, `recipe`, `worker`,
-  `kind` or `version`, as `reserved-field`.
-- `no-pool` faults a kind's handle that no pool can take, judged on `step`, `recipe`, `worker` and
-  `kind` alone.
+  `type` or `version`, as `reserved-field`.
+- `no-pool` faults an item type's handle that no pool can take, judged on `step`, `recipe`, `worker`
+  and `type` alone.
 - `checkDeployment` checks declarations only: it runs no flow. It returns every fault at once, and
   never throws.
 - A deployment bundle that imports a plug-in's `/server` entry or an adapter package is the fault
@@ -319,24 +342,26 @@ type Fault =
 
 - **Definitions are TypeScript.** A flow is a function, so the path from one step's output to the
   next step's input is ordinary code, checked by the compiler.
-- **The words are step, recipe, kind, flow, source, limit and pool.** A step is the published
-  contract and a recipe is one way to run it, so a new prompt, another agent harness and a try are
-  each another recipe for the same step.
-- **A step's outcomes are add-only** once a version with them is live. A change of meaning takes a
-  new step name.
+- **The words are step, recipe, item type, flow, source, limit, pool, report, reporter and
+  message.** A step is the published contract and a recipe is one way to run it, so a new prompt,
+  another agent harness and a try are each another recipe for the same step. "Kind" names no
+  concept: it is the field every union in the design branches on.
+- **A step's contract only grows** once a version with it is live. A change of meaning takes a new
+  step name, which is the step's next major version.
+- **Caps, timeouts and retries are fields of low-level pieces,** a recipe and a limit, so a later
+  need composes them and adds no concept.
 
 ## Designer's calls and assumptions
 
 - **Attempts, the `again` outcomes and the timeout sit on the recipe.** They belong to how a step is
   run, and a flow then holds no retry code. The option turned down is an option on each `start`.
-- **The kit exports the `person` worker.** The core hosts it, so no plug-in owns it.
 - **A plug-in has a declaration entry and a `/server` entry.** The deployment bundle then holds no
   network or credential code. The option turned down is one entry, which would pull a worker's
   outside libraries into a bundle that runs with no network.
 - **A source has two triggers, a schedule and an event.** A flow files items from a step's output
   itself, so no third trigger exists for that.
-- **The check faults a source that names no kind.** A flow's filings are checked at evaluation,
-  since their kind can come from a step's output; [flows](./flows.md) says why.
+- **The check faults a source that names no item type.** A flow's filings are checked at
+  evaluation, since their item type can come from a step's output; [flows](./flows.md) says why.
 
 ## Builder decides
 
@@ -347,6 +372,7 @@ type Fault =
 ## Out of scope
 
 - The flow, its handles and its verdicts: [flows](./flows.md).
+- A flow's reports and messages, and a reporter's port: [reports and messages](./messages.md).
 - How the engine evaluates a flow and stores what it asked for: [the engine](./engine.md).
 - How a wanted run gets a seat and a worker, and the field bag: [dispatch](./dispatch.md).
 - The workers and plug-in boxxy ships, and how a server install loads them:

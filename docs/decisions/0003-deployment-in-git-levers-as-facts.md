@@ -8,12 +8,13 @@ Updated: 2026-12-08
 boxxy takes two kinds of input, stored in two places.
 
 - **The deployment** lives in git, in a repo of its own: TypeScript declarations of one owner's
-  plug-ins, recipes, flows, kinds, sources, limits and pools. A change is a pull request that takes
-  the full review gate. The server loads a version only from a reviewed commit, and each item
+  plug-ins, recipes, flows, item types, sources, limits and pools. A change is a pull request that
+  takes the full review gate. The server loads a version only from a reviewed commit, and each item
   records the version it runs on. Before a change merges, a plan shows which items the changed
   flow would move.
 - **Levers** are facts written through the API: expedite, defer, retry and release. They act at
-  once and need no pull request.
+  once and need no pull request. A message to an item, such as a go-ahead, comes in through the
+  API the same way.
 - Limits and pools stay data inside the deployment: lists, with no code.
 
 ## Rejected alternatives
@@ -36,3 +37,4 @@ owner's direct steering, and they must act without waiting for a review.
 ## Changes
 
 - 2026-12-08: the rules file and its plug-in code became a deployment of TypeScript declarations.
+  A message to an item joined the levers as input through the API.

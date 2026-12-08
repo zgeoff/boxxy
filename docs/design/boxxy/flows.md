@@ -5,8 +5,10 @@
 Write the order of an item's work as a flow: one TypeScript function in the deployment that starts
 steps and awaits their outcomes. The engine runs the function from the top at every evaluation, and
 each handle resolves from the item's history, so a flow reads like straight-line code and still runs
-steps at once, races them, cancels them and files other items. [The kit](./kit.md) declares the
-steps a flow starts, and [the engine](./engine.md) evaluates it.
+steps at once, races them, cancels them and files other items. The author never sees the replay:
+the engine owns every promise a handle returns, and the evaluator is the sandbox. [The
+kit](./kit.md) declares the steps a flow starts, [reports and messages](./messages.md) covers what a
+flow sends out and receives, and [the engine](./engine.md) evaluates it.
 
 ## Shape
 
@@ -14,7 +16,7 @@ steps a flow starts, and [the engine](./engine.md) evaluates it.
 flowchart LR
   history[(item history)] -->|"results by key"| handles
   handles --> flow[the flow's run function]
-  flow -->|"start, cancel, file"| intents
+  flow -->|"start, cancel, file, report"| intents
   flow -->|"hold, end or waiting"| verdict
   intents --> engine
   verdict --> engine
@@ -78,7 +80,7 @@ const winner = await first([a, b]); // → { index: 0, result: { outcome: 'draft
 
 void check.start('check/early', { text }); // started and never awaited
 
-// files an item of kind `idea`; ignored, it is a hand-off, and awaited, it is a sub-flow
+// files an item of type `idea`; ignored, it is a hand-off, and awaited, it is a sub-flow
 const ended = await items.file('idea', `${item.key}/part-1`, { title, fields: {} });
 // → { reason: 'written' }
 ```
@@ -107,7 +109,7 @@ interface FlowDeclaration<
 
 interface Item<Fields extends z.ZodObject> {
   readonly key: string;
-  readonly kind: string;
+  readonly type: string; // the item type's name
   readonly title: string;
   readonly body: string;
   readonly fields: z.output<Fields>; // parsed by the flow's `item` schema
@@ -136,10 +138,11 @@ interface Run<Result> extends PromiseLike<Result> {
   cancel(): void;
 }
 
-// `kind` is a kind's name: a flow in a plug-in cannot import the deployment's kinds
+// `type` is an item type's name: a flow in a plug-in cannot import the deployment's item types.
+// The reports and messages doc adds `reports` and `messages` to these tools.
 interface FlowTools {
   readonly items: {
-    file(kind: string, key: string, filing: Omit<Filing, 'key' | 'kind'>): Run<{ readonly reason: string }>;
+    file(type: string, key: string, filing: Omit<Filing, 'key' | 'type'>): Run<{ readonly reason: string }>;
   };
 }
 
@@ -160,8 +163,9 @@ declare function first<Result>(
 - A flow that reads a field a step's outcome lacks, or passes an input the step refuses, fails the
   type check.
 - A flow has no way to reach a step outside its `steps`.
-- A key belongs to one step for the life of an item. A start of a key that the history, or the same
-  evaluation, holds for another step is a fault, and the item holds.
+- A key belongs to one effect for the life of an item: one step, one filing or one report. On every
+  evaluation, an effect asked for under a key that the history, or the same evaluation, holds for
+  another effect is a fault, and the item holds.
 - `start` under a key the history holds a result for starts nothing, and its handle resolves with
   that result. A second `start` of a key in one evaluation returns the first handle.
 - `cancel` of a run that has a result changes nothing. A flow's `start` of a cancelled key starts
@@ -177,8 +181,12 @@ declare function first<Result>(
 ## Decisions
 
 - **A flow asks for a set of things, each against a key.** It can run steps in sequence, in
-  parallel, start one and wait later, never wait, race two, cancel one, and file another item. A
-  later need, such as a message to a running step, is one more thing a handle can ask for.
+  parallel, start one and wait later, never wait, race two, cancel one, file another item, send a
+  report and await a message. A later need is one more thing a flow can ask for.
+- **A flow is a plain async function,** written with `await build.start(...)`. The engine owns
+  every promise a handle returns and runs the flow until nothing more can settle, as Temporal's
+  TypeScript workflows run. A generator form would show the replay to every author, and is the
+  fallback only when the engine can't tell a waiting flow from a working one.
 - **A run belongs to its item,** and work meant to outlive an item is filed as its own item, with
   its own history and its own cost.
 - **Cancel is always explicit.** A run that a changed flow no longer starts runs to its end.
@@ -189,10 +197,10 @@ declare function first<Result>(
   to bottom, or reads `get()` and `state()` to write a function of the history. The option turned
   down is a second `define*` function for the second way, which would be a second contract to keep
   in step.
-- **A flow files an item by the kind's name,** which can come from a step's output. So an unknown
-  kind, refused fields and a `continues` on a worker that can't continue are faults at evaluation,
-  which [the engine](./engine.md) defines. The option turned down is importing kinds, which a flow
-  in a plug-in can't do.
+- **A flow files an item by the item type's name,** which can come from a step's output. So an
+  unknown item type, refused fields and a `continues` on a worker that can't continue are faults at
+  evaluation, which [the engine](./engine.md) defines. The option turned down is importing item
+  types, which a flow in a plug-in can't do.
 - **`first` reads the order results landed in the history.** `Promise.race` over two handles that
   both hold results would pick by position in the array.
 - **The handle is a real promise with the methods added.** An object with its own `then` method
@@ -206,7 +214,8 @@ declare function first<Result>(
 
 ## Out of scope
 
-- Declaring steps, recipes, kinds and the deployment: [the kit](./kit.md).
+- Declaring steps, recipes, item types and the deployment: [the kit](./kit.md).
+- Reports, messages and reporters: [reports and messages](./messages.md).
 - How the engine evaluates a flow, stores what it asked for and explores its paths:
   [the engine](./engine.md).
 - How a wanted run gets a seat and a worker: [dispatch](./dispatch.md).

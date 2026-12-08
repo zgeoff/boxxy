@@ -26,7 +26,10 @@ flowchart LR
 
 Each command is one procedure. `@zgeoff/orpc-cli` generates the CLI from the contract, with one
 command per procedure, flags from the input schema, one line of JSON on stdout, and shared exit
-codes.
+codes. `--human` prints the same result for a person to read. The repo commits the generated
+command tree as `cli.json`, so a pull request that changes a command shows the change in its diff.
+The table lists the commands of the loop; [reports and messages](./messages.md) adds
+`boxxy item send`.
 
 | Command                     | Runs      | Does                                                                   |
 | --------------------------- | --------- | ---------------------------------------------------------------------- |
@@ -37,6 +40,7 @@ codes.
 | `boxxy draft put`           | on server | sends the working tree's files, which the server builds into a draft   |
 | `boxxy try`                 | on server | files a try item on a draft, and compares its runs with the past ones  |
 | `boxxy why <item>`          | on server | says why the item is where it is                                       |
+
 `boxxy try --draft d_7c1e --from item-412 --at build/1` prints:
 
 ```jsonl
@@ -83,7 +87,7 @@ test('a review that asks for changes sends its findings to a second build', asyn
     .done('review', 'review/1', 'changes-requested', { head, findings })
     .done('verify', 'verify/1', 'verified', { head });
 
-  const evaluation = await evaluate({ kind: bug, item: bugItem, history });
+  const evaluation = await evaluate({ itemType: bug, item: bugItem, history });
 
   expect(evaluation.intents).toMatchObject([{ kind: 'start', step: 'build', key: 'build/2', input: { findings } }]);
 });
@@ -91,14 +95,14 @@ test('a review that asks for changes sends its findings to a second build', asyn
 test('the changed flow still merges a real item', async () => {
   const { item, history } = await loadHistory(bug, 'fixtures/item-412.json'); // from `boxxy history pull`
 
-  expect((await evaluate({ kind: bug, item, history })).verdict).toStrictEqual({ kind: 'end', reason: 'merged' });
+  expect((await evaluate({ itemType: bug, item, history })).verdict).toStrictEqual({ kind: 'end', reason: 'merged' });
 });
 ```
 
 ```ts
 // @boxxy/testing. It imports libs only: the kit and the engine.
-// A handle name is a key of the kind's flow's `steps`, as in the kind's `recipes`.
-interface HistoryBuilder<K extends AnyKind> {
+// A handle name is a key of the item type's flow's `steps`, as in the item type's `recipes`.
+interface HistoryBuilder<K extends AnyItemType> {
   // a settled attempt; the value must fit the schema of the named outcome of that step
   done<H extends HandleOf<K>, O extends OutcomeOf<K, H>>(handle: H, key: string, outcome: O, value: ValueOf<K, H, O>): HistoryBuilder<K>;
   failed(handle: HandleOf<K>, key: string, how?: 'failed' | 'lost' | 'timed-out'): HistoryBuilder<K>;
@@ -110,22 +114,25 @@ interface HistoryBuilder<K extends AnyKind> {
   // an item this one filed has ended
   filedItemEnded(key: string, reason: string): HistoryBuilder<K>;
 
+  // a message the item received; the value must fit the flow's `receives` schema for the name
+  message<M extends MessageOf<K>>(name: M, value: MessageValueOf<K, M>): HistoryBuilder<K>;
+
   // what a person did: reopened a key, or closed the item
   retry(key: string): HistoryBuilder<K>;
   close(reason: string): HistoryBuilder<K>;
 }
 
-declare function buildHistory<K extends AnyKind>(kind: K): HistoryBuilder<K>;
-declare function loadHistory<K extends AnyKind>(kind: K, path: string): Promise<{ item: Item<z.ZodObject>; history: HistoryBuilder<K> }>;
+declare function buildHistory<K extends AnyItemType>(itemType: K): HistoryBuilder<K>;
+declare function loadHistory<K extends AnyItemType>(itemType: K, path: string): Promise<{ item: Item<z.ZodObject>; history: HistoryBuilder<K> }>;
 
-// The engine's `evaluate`, with a kind in place of the flow and its recipes, and a builder in
-// place of the history and the going keys. It returns what the engine's returns, unchanged.
-declare function evaluate<K extends AnyKind>(input: { kind: K; item: Item<z.ZodObject>; history: HistoryBuilder<K> }): Promise<Evaluation>;
+// The engine's `evaluate`, with an item type in place of the flow and its recipes, and a builder
+// in place of the history and the going keys. It returns what the engine's returns, unchanged.
+declare function evaluate<K extends AnyItemType>(input: { itemType: K; item: Item<z.ZodObject>; history: HistoryBuilder<K> }): Promise<Evaluation>;
 ```
 
 [The engine](./engine.md) defines `Evaluation` and `evaluate`. The history builder gives each
-entry the recipe the kind binds to its handle, counts each key's attempts from 1, and numbers the
-entries in the order of the calls.
+entry the recipe the item type binds to its handle, counts each key's attempts from 1, and numbers
+the entries in the order of the calls.
 
 ### The plan
 
@@ -177,7 +184,7 @@ const draft = await client.draft.put({ files, baseCommit });
 // → { draft: 'd_7c1e', version: 'b3a9…', expiresAt: '2026-03-03T10:15:00Z' }
 //   or error { code: 'draft_refused', message: 'The draft has 2 faults.', next: 'boxxy check' }
 
-const fresh = await client.try.file({ draft: 'd_7c1e', kind: 'bug', title: 'Retry the upload', fields });
+const fresh = await client.try.file({ draft: 'd_7c1e', type: 'bug', title: 'Retry the upload', fields });
 const copy = await client.try.file({ draft: 'd_7c1e', from: 'item-412', at: 'build/1' });
 // → { try: 't_91c2', item: 'try/t_91c2' }
 //   or error { code: 'try_key_not_wanted', message: 'The draft's flow does not ask for build/1 after the copied history.', next: 'boxxy plan' }
@@ -187,8 +194,8 @@ const copy = await client.try.file({ draft: 'd_7c1e', from: 'item-412', at: 'bui
 ```ts
 // @boxxy/contract
 type TryFiling =
-  // an item of a kind, filed on the draft; it runs from its first step to its end in the try target
-  | { readonly draft: string; readonly kind: string; readonly title: string; readonly body?: string; readonly fields: Readonly<Record<string, unknown>> }
+  // an item of a type, filed on the draft; it runs from its first step to its end in the try target
+  | { readonly draft: string; readonly type: string; readonly title: string; readonly body?: string; readonly fields: Readonly<Record<string, unknown>> }
   // A copy of a past item. The copy holds the past item's history before the first attempt under
   // `at`, so the draft's flow asks for that run first.
   | { readonly draft: string; readonly from: string; readonly at: string };
@@ -211,7 +218,7 @@ const why = await client.item.why({ item: 'item-388' });
 // → {
 //     version: 'b3a9…', flow: 'build', trigger: 91822,
 //     reads: ['design', 'build/1', 'review/1', 'verify/1'],
-//     verdict: { kind: 'waiting' },
+//     verdict: { kind: 'waiting' }, awaits: [],
 //     wanted: [{ key: 'verify/1', state: 'wanted', pool: 'rest', ahead: 4, limits: [{ name: 'agent-sessions', max: 7, held: 7 }] }]
 //   }
 ```
@@ -224,10 +231,11 @@ interface Why {
   readonly trigger: number; // the record's sequence of the fact that caused the stored evaluation
   readonly reads: readonly string[]; // the keys that evaluation read
   readonly verdict: EvaluationVerdict;
+  readonly awaits: readonly string[]; // the messages the flow waits on
 
   readonly wanted: readonly {
     readonly key: string;
-    readonly state: 'wanted' | 'going' | 'asked' | 'asleep' | 'used-up';
+    readonly state: 'wanted' | 'going' | 'asleep' | 'used-up';
 
     // for a run that waits: its pool, the runs ahead of it, and each full limit it counts in
     readonly pool: string | null;
@@ -300,7 +308,7 @@ interface Why {
   nothing.
 - When the run under `at`, or a run that evaluation starts beside it, has an input that names a
   pull request outside the try target, the server refuses with `try_needs_scratch_pull_request` and
-  files nothing, whatever the worker's effects. A copy at a sign-off is refused the same way.
+  files nothing, whatever the worker's effects.
 - Each run that evaluation starts gets, through the worker's start, the image digest and the start
   commit that the past item's attempt under `at` recorded.
 - For each run under a key the past item ran too, the comparison of a try shows both outcomes,
@@ -322,10 +330,13 @@ interface Why {
 - **The loop is in the first version.** A draft, a plan and a try matter more than a second agent
   harness.
 - **An item records which version it runs on, set once at filing.** Most items follow the live
-  version. Tries and the assignment of experiments use that one field, and it serves nothing else.
+  version. A try uses that one field, and so would running a share of new items on a second
+  version.
 - **An item on a draft is a throwaway copy.** It never becomes real work.
-- **boxxy gives no verdict on an experiment.** The record holds the data, and whoever reads the
-  record judges it.
+- **Trying a change costs one draft put and one try.** Running many trials at once is not a goal of
+  the first version, and nothing in the design blocks it.
+- **boxxy gives no verdict on a trial.** The record holds the data, and whoever reads the record
+  judges it.
 - **The CLI is generated from the contract,** and a refusal is a declared error with a next command.
 
 ## Designer's calls and assumptions
@@ -342,8 +353,8 @@ interface Why {
 - **A rerun starts from a record of the past run.** A step's start is a fresh workspace from one
   image at one commit, so the image digest, the start commit and the input are enough to start a
   second run from the same place. The option turned down is a disk checkpoint at every run.
-- **A copy cannot start at a step that writes to a live pull request.** A review post, a sign-off
-  and a merge each name the pull request of the past build. A try of one of them is a fresh try
+- **A copy cannot start at a step that writes to a live pull request.** A review post and a
+  merge each name the pull request of the past build. A try of one of them is a fresh try
   item, or a copy from the build's key, which makes a pull request in the try target.
 - **`why` reads facts stored when the decision was made.** An explanation derived later, from a
   reason string, can name the wrong cause.
@@ -373,8 +384,8 @@ interface Why {
 
 ## Out of scope
 
-- An experiment: a share of one kind's new items filed on a second merged version, and a verdict
-  on the result. An item's version field already holds a pinned version, so the first version
+- Running a share of one item type's new items on a second merged version, and a verdict on the
+  result. An item's version field already holds a pinned version, so the first version
   builds nothing for it. The record's facts are the data a consumer would judge one from.
 - The explorer, which feeds a flow every outcome of its runs. The first version exercises a flow
   through fixtures, the plan and tries. The explorer's contract is in [the engine](./engine.md).

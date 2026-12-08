@@ -32,6 +32,7 @@ const evaluation = await evaluate({ flow, item, history, going: ['verify/1'], re
 //     ],
 //     verdict: { kind: 'waiting' },
 //     reads: ['build/1', 'review/1', 'verify/1', 'build/2'],
+//     awaits: [],
 //     faults: [],
 //   }
 ```
@@ -45,7 +46,7 @@ interface EvaluateInput {
   readonly history: readonly HistoryEntry[]; // oldest first
   // the keys with an attempt that has not settled, and the keys of filed items that are open
   readonly going: readonly string[];
-  // The item's kind: the flow's handle name (the key in its `steps`) to recipe. The engine takes
+  // The item's type: the flow's handle name (the key in its `steps`) to recipe. The engine takes
   // each handle's step from its recipe, so a step a deployment extended is the one it parses with.
   readonly recipes: Readonly<Record<string, AnyRecipe>>;
 }
@@ -53,12 +54,15 @@ interface EvaluateInput {
 declare function evaluate(input: EvaluateInput): Promise<Evaluation>;
 
 interface Evaluation {
-  // one per key the flow started that holds no kept result and no cancel, then each cancel and
-  // filing, in the order the flow asked
+  // one per key the flow started that holds no kept result and no cancel, then each cancel,
+  // filing and report, in the order the flow asked
   readonly intents: readonly Intent[];
   readonly verdict: EvaluationVerdict;
-  // every key the flow started, peeked at, cancelled or filed, whether or not the history holds it
+  // every key the flow started, peeked at, cancelled, filed or reported under, whether or not the
+  // history holds it
   readonly reads: readonly string[];
+  // the name of each message the flow awaits and the history doesn't yet hold
+  readonly awaits: readonly string[];
   readonly faults: readonly FlowFault[];
 }
 
@@ -74,7 +78,9 @@ type Intent =
       readonly fields: Readonly<Record<string, string>>;
     }
   | { readonly kind: 'cancel'; readonly key: string } // only for a key with no cancel entry yet
-  | { readonly kind: 'file'; readonly key: string; readonly filing: Filing }; // kit
+  | { readonly kind: 'file'; readonly key: string; readonly filing: Filing } // kit
+  // only for a key with no report entry yet; `value` parsed by the report's schema
+  | { readonly kind: 'report'; readonly key: string; readonly report: string; readonly value: unknown };
 
 type EvaluationVerdict =
   | { readonly kind: 'waiting' }
@@ -85,14 +91,16 @@ type EvaluationVerdict =
 type FlowFault =
   | { readonly kind: 'threw'; readonly message: string }
   | { readonly kind: 'timed-out'; readonly limitMs: number } // set by the server, never by `evaluate`
-  // `steps`: step names, or `filing` when the key also names a filed item
-  | { readonly kind: 'key-for-two-steps'; readonly key: string; readonly steps: readonly [string, string] }
+  // `held` and `asked`: the effect the key already names and the one the flow asked for, each
+  // `step <name>`, `filing` or `report <name>`
+  | { readonly kind: 'key-reused'; readonly key: string; readonly held: string; readonly asked: string }
   | { readonly kind: 'input-refused'; readonly key: string; readonly step: string; readonly issues: readonly string[] }
+  | { readonly kind: 'report-refused'; readonly key: string; readonly report: string; readonly issues: readonly string[] }
   | { readonly kind: 'fields-refused'; readonly issues: readonly string[] } // the item's fields
   | { readonly kind: 'continues-unknown'; readonly key: string; readonly continues: string }
   | { readonly kind: 'cannot-continue'; readonly key: string; readonly recipe: string } // its worker can't
-  // the two below are set by the refresh loop, which knows the version's kinds
-  | { readonly kind: 'unknown-kind'; readonly key: string; readonly filedKind: string } // a filing's kind
+  // the two below are set by the refresh loop, which knows the version's item types
+  | { readonly kind: 'unknown-item-type'; readonly key: string; readonly filedType: string }
   | { readonly kind: 'filing-refused'; readonly key: string; readonly issues: readonly string[] } // its fields
   // from the explorer alone: every run settled, and the flow neither ended, held nor asked for more
   | { readonly kind: 'stuck'; readonly path: readonly string[] };
@@ -125,13 +133,15 @@ type HistoryEntry =
   // a person reopens a key: it gets a fresh budget of attempts, and a kept result or a cancel
   // under it is set aside
   | { readonly kind: 'retry'; readonly sequence: number; readonly key: string }
-  // a person answers a question a worker asked; no flow reads it, and it refreshes nothing
-  | { readonly kind: 'answer'; readonly sequence: number; readonly key: string; readonly answer: string }
+  // the flow sent a report under `key`; `report` names it in the flow, and the record holds the value
+  | { readonly kind: 'report'; readonly sequence: number; readonly key: string; readonly report: string }
+  // a caller sent the item a message; `next(name)` reads these in order
+  | { readonly kind: 'message'; readonly sequence: number; readonly name: string; readonly value: unknown; readonly by: string }
   // a person closes the item, whatever its flow says
   | { readonly kind: 'close'; readonly sequence: number; readonly reason: string };
 ```
 
-[The record](./record.md) owns `Settled`. A lever that only orders the queue, such as defer or
+[The facts](./facts.md) owns `Settled`. A lever that only orders the queue, such as defer or
 expedite, is no history entry: [dispatch](./dispatch.md) reads it.
 
 ### What is stored per item
@@ -147,6 +157,7 @@ item_evaluations                 one row per open item
   trigger           int   the record sequence of the fact that caused the evaluation
   verdict           json  EvaluationVerdict
   reads             json  string[]
+  awaits            json  string[]: the messages the flow waits on
   filings           json  the keys this item filed under
   faults            json  FlowFault[]
 
@@ -206,9 +217,15 @@ interface ExploredPath {
   handle no result.
 - A handle's `state()` is `done` with a kept result, else `cancelled` with a `cancel` entry that no
   retry set aside, else `going` with its key in `going`, else `used-up`, else `none`.
-- A key belongs to one step, or to one filing, for the life of the item. A start under a key whose
-  `attempt` or `cancel` entry names another step, a second step under one key in one evaluation, and
-  a key both started and filed under are each a `key-for-two-steps` fault.
+- A key belongs to one effect for the life of the item: one step, one filing or one report. On
+  every evaluation, the engine checks each effect the flow asks for against what the history and
+  the same evaluation hold under its key. A start under a key whose `attempt`, `cancel` or `report`
+  entry names another effect, two effects under one key in one evaluation, and a report under a
+  key whose entry names another report are each a `key-reused` fault.
+- A report under a key the history holds a `report` entry for sends nothing.
+- The nth call of `messages.next(name)` in one evaluation resolves with the value of the nth
+  `message` entry of that name, and stays pending while the history holds fewer. Each name pending
+  at the end of the evaluation goes in `awaits`.
 - The handle of a filed item resolves with the reason of the `filed-item-ended` entry under its key.
   Its `state()` is `done` with that entry, else `going`.
 - When the history holds a `close` entry, the verdict is `end` with the entry's reason, and the
@@ -217,17 +234,18 @@ interface ExploredPath {
 - When the verdict is `waiting` and nothing the flow started can still settle, the verdict becomes
   `hold`. With a used-up key, the reason is `attempts used up` and the key is the first used-up key
   in intent order. With none, the reason is `nothing to wait for` and the key is null. Something can
-  still settle while a start is `wanted` or `going`, or a filed item is open.
+  still settle while a start is `wanted` or `going`, a filed item is open, or the flow awaits a
+  message.
 - An evaluation with a fault has the verdict `hold`, with the reason `flow fault`, and no intents.
 - A verdict of `hold` from the flow keeps the runs the flow started wanted.
-- An item whose kind the version lacks holds with the reason `kind removed`.
+- An item whose item type the version lacks holds with the reason `item type removed`.
 
 **Attempts and cancels**
 
 - A key is used up when the attempts under it that settled with no kept result, counted since its
   latest `retry` entry, number the recipe's `attempts`. A returned attempt writes no entry and
-  counts for nothing here. [The record](./record.md) defines the display number and this budget side
-  by side.
+  counts for nothing here. [The facts](./facts.md#what-a-fact-names) defines the display number and
+  this budget side by side.
 - A new attempt takes the input of the newest evaluation, and its entry records that input.
 - A run with a kept result keeps it when a later evaluation computes a different input for its key.
 - A cancel writes a `cancel` entry for the key in the transaction that stores the evaluation,
@@ -242,9 +260,10 @@ interface ExploredPath {
 - When an item ends, the transaction that ends it writes a `filed-item-ended` entry into each open
   item whose stored `filings` hold its key. A filing that binds to an item that has already ended
   gets the entry in the transaction that stores the evaluation.
-- Before the refresh loop files anything, it checks each `file` intent: the version has the kind,
-  and the kind's schema accepts the fields. A filing that fails either is an `unknown-kind` or a
-  `filing-refused` fault on the filing item, which holds with `flow fault` and files nothing.
+- Before the refresh loop files anything, it checks each `file` intent: the version has the item
+  type, and the type's schema accepts the fields. A filing that fails either is an
+  `unknown-item-type` or a `filing-refused` fault on the filing item, which holds with `flow fault`
+  and files nothing.
 - A filed item is stored stale and evaluated by the refresh loop. No evaluation runs inside another.
 - An item whose own fields its flow's schema refuses, such as after an edit, holds with a
   `fields-refused` fault.
@@ -252,13 +271,14 @@ interface ExploredPath {
 **The stored evaluation**
 
 - Each of these causes adds 1 to the item's `changes`, in the transaction that wrote the cause: the
-  filing of the item; a history entry, other than an answer, whose key is in the stored reads; a
-  `close` entry; an edit of the item; a claim or a settle under one of its keys, since each changes
-  `going`; a filed item's end; and, for an item on `live`, a change of the live version.
+  filing of the item; a history entry whose key is in the stored reads, other than an entry the
+  refresh loop writes with the evaluation; a `message` entry; a `close` entry; an edit of the
+  item; a claim or a settle under one of its keys, since each changes `going`; a filed item's end;
+  and, for an item on `live`, a change of the live version.
 - The refresh loop reads a stale item's `changes` with its other inputs, and evaluates it in the
   evaluator, outside any store transaction. It then writes the evaluation, the wanted runs, the
-  filings and the cancel entries in one transaction, and sets `evaluated_changes` to the value it
-  read.
+  filings, the cancel entries and the report entries in one transaction, and sets
+  `evaluated_changes` to the value it read.
 - When `changes` moved while the evaluator ran, the loop writes nothing and evaluates the item
   again.
 - The claim skips every wanted run of a stale item, and never calls the evaluator.
@@ -272,7 +292,10 @@ interface ExploredPath {
 - For each run the flow starts, the explorer feeds every outcome of its step, and `failed` until the
   key is used up. For runs going at once, it feeds each order in which they can settle.
 - For a `cancel` intent, the explorer settles the run as `cancelled`. For a filed item, it tries one
-  end reason, `ended`.
+  end reason, `ended`. For a message the flow awaits, it feeds each value it can build from the
+  message's schema, the same way it builds an outcome's value. A report settles nothing.
+- The explorer drives the flow the way the engine does: it runs the flow until nothing can settle,
+  feeds one result for one pending run or message, and runs the flow again from the top.
 - The explorer takes an outcome's value from the step's `examples` when the step gives one, and
   otherwise builds the smallest value the outcome's schema accepts. It skips an outcome it can't
   build a value for, and lists it in `unbuilt`.
@@ -322,10 +345,12 @@ interface ExploredPath {
 
 ## Out of scope
 
-- The claim, seats, attempts in flight, questions and stops, and the store's other tables:
+- The claim, seats, attempts in flight, sleeps and stops, and the store's other tables:
   [dispatch](./dispatch.md).
+- Sending a message, and delivering a report: [reports and messages](./messages.md).
 - Building, storing and loading a version, and the evaluator process: [versions](./versions.md).
 - Putting a draft, the plan and the try: [developing a deployment](./dev-loop.md).
 - The flow's own contract, its handles and its verdicts: [flows](./flows.md).
-- The facts written beside each entry: [the record](./record.md).
-- A diagram drawn from an exploration. The paths are data, and nothing draws them yet.
+- The facts written beside each entry: [the facts](./facts.md).
+- A view of the system, such as a diagram drawn from an exploration or a board of live items. The
+  paths and each item's history are data the contract serves, so a viewer is one more consumer.

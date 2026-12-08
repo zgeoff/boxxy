@@ -24,7 +24,7 @@ flowchart LR
 
 ```ts
 const put = await versions.put({ commit: '4be1…', files });
-// → { ok: true, value: { hash: 'b3c1…', manifest: { kinds: [ … ], limits: [ … ], pools: [ … ] } } }
+// → { ok: true, value: { hash: 'b3c1…', manifest: { itemTypes: [ … ], limits: [ … ], pools: [ … ] } } }
 //   or { ok: false, failure: [{ kind: 'unknown-worker', recipe: 'build-bug-v1', worker: 'agent-session' }] }
 
 const evaluation = await evaluator.evaluate({ version: 'b3c1…', item, history, going });
@@ -62,15 +62,16 @@ interface VersionSource {
 
 interface Version {
   readonly hash: string; // the content hash of the built bundle, plug-in code included
-  // the checked deployment as data: kinds, recipes, limits, pools, and each step's contract; the
-  // flows and schemas stay in the evaluator
+  // the checked deployment as data: item types, recipes, reporter bindings, limits, pools, and
+  // each step's contract; the flows and schemas stay in the evaluator
   readonly manifest: DeploymentManifest;
 }
 
 interface Evaluator {
-  // looks up the item's kind in the version, and calls `evaluate` in that version's process
+  // looks up the item's type in the version, and calls `evaluate` in that version's process
   evaluate(request: EvaluateRequest): Promise<Evaluation>; // Evaluation: the engine
-  // parses a start's settings, an outcome's value or a filing's fields with the version's schema
+  // parses a start's settings, an outcome's value, a filing's fields or a message's value with the
+  // version's schema
   parse(request: ParseRequest): Promise<Result<unknown, readonly string[]>>;
 }
 
@@ -118,9 +119,9 @@ type ItemVersion = { readonly kind: 'live' } | { readonly kind: 'pinned'; readon
 ## Decisions
 
 - **Each item records the version it runs on, set at filing and never changed.** With this field,
-  the owner tries a draft on chosen items, and a later version of boxxy can assign a share of new
-  items to a second merged version. The owner gets no staged rollout: to roll back, the owner
-  reverts the deployment commit.
+  the owner tries a draft on chosen items with one draft put and one try. A later version of boxxy
+  can assign a share of new items to a second merged version, and nothing here blocks it. The owner
+  gets no staged rollout: to roll back, the owner reverts the deployment commit.
 - **The server builds each bundle itself.** A deployment needs no build step of its own.
 
 ## Designer's calls and assumptions
