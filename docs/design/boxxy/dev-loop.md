@@ -202,7 +202,7 @@ interface TryFiled {
 A try target is where a worker writes for an item on a draft, in place of the real thing. Set a
 writing worker's try target in the server's configuration: neither a deployment nor a draft can set
 one. [Dispatch](./dispatch.md) applies the rule before each start, and
-[the software plug-in](./software.md) defines the try target of software work.
+[plug-ins](./plugins.md#the-try-boundary) defines the try target of a forge and of an agent.
 
 ### Why
 
@@ -353,8 +353,8 @@ interface Why {
   extras that call the same functions, and says so in the pull request.
 - **Assumes a kept session's uncommitted work is not needed to rerun a step.** A run that
   continues an earlier session starts, in a try, from the head that run's outcome names. Before
-  building the copy form, the builder checks that each software step pushes its work before it
-  settles.
+  building the copy form, the builder checks that the example deployment's agent steps push their
+  work before they settle.
   When one does not, a try from that key is refused with a declared error.
 
 ## Accepted risks
@@ -381,9 +381,9 @@ interface Why {
 
 ## Open questions
 
-- **For the owner: the try target for software work.** A scratch repo, a token scoped to that
-  repo, and an agent entry on the worker host all live outside boxxy. The owner sets each up as
-  [the software plug-in](./software.md) describes, and names it in the server's configuration.
-  Until they exist, a try of a step that writes fails its attempt, and one that only reads runs.
+- **For the owner: the try target.** A scratch repo, a token scoped to that repo, and a try agent
+  entry all live outside boxxy. The owner sets each up as [plug-ins](./plugins.md#the-try-boundary)
+  describes, and names it in the server's configuration. Until they exist, a try of a step that
+  writes fails its attempt, and one that only reads runs.
 - **For the owner: a token minted per try.** It waits on per-session GitHub App tokens at the
   credential broker. Until then the try target uses one long-lived token scoped to its repo.

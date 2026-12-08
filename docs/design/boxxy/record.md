@@ -375,7 +375,8 @@ A consumer that joins the facts of one attempt on `attemptId` can answer these q
 - **Assumes the worker host can report the image digest and the commit a workspace started at.**
   The host pins a commit when it clones a workspace. The builder checks that the host returns it.
   When it does not, the worker resolves the commit before it starts the attempt, and leaves the
-  image digest out of the bag. [The software plug-in](./software.md) names the bag's keys.
+  image digest out of the bag. Each worker plug-in names its bag's keys, as
+  [`worker-process`](./plugins.md#worker-process) does.
 
 ## Accepted risks
 

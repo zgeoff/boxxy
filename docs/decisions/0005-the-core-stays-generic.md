@@ -9,8 +9,8 @@ The core is items, steps, runs, attempts, facts and the kit. A need of one kind 
 a plug-in or a deployment, never into a special case in core code. The kit is the set of `define*`
 functions that a plug-in and a deployment declare their steps, flows and policy with.
 
-- The core knows no step by name. Software work, with its pull requests, reviews and merges, is a
-  plug-in.
+- The core knows no step by name. Software work lives in the owner's deployment, and only the merge,
+  which the server runs, lives in a plug-in for the forge.
 - Core churn is the measure: the share of new needs that changed core code instead of a plug-in or
   a deployment, beside boxxy's own upkeep cost (proposed).
 - The item model never learns how dispatch works.

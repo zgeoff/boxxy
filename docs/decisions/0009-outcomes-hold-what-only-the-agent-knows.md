@@ -11,10 +11,10 @@ schema for each of its outcomes, and the flow reads the outcome as data.
 
 - When an agent's value fails the step's schema, the server records nothing and returns every
   schema issue.
-- A build's outcome links each criterion to its evidence.
+- The deployment declares the outcome schemas of each step its agents run. boxxy's repo declares
+  none of them.
 - The flow files each open item that an outcome names, under a key, so a second evaluation files
   none twice.
-- `friction` names a target (a skill, a rule or a tool) and the change the agent suggests.
 
 ## Rejected alternatives
 

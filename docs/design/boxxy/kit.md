@@ -4,8 +4,8 @@
 
 Write a deployment and a plug-in with the kit, `@boxxy/kit`: a set of `define*` functions that
 return plain typed data, and one check that returns every fault in a deployment's declarations. The
-core knows steps, runs, items, limits and workers by name. Everything about software work, such as
-what a review returns, lives in a declaration made with the kit.
+core knows steps, runs, items, limits and workers by name. Everything about one kind of work, such
+as what a review returns, lives in a declaration made with the kit.
 
 ## Shape
 
@@ -24,7 +24,8 @@ flowchart LR
 
 A step is a published contract: a name, an input, and one output schema per outcome. It leaves out
 who runs it. The examples in this doc use two invented steps, `draft` and `check`.
-[The software plug-in](./software.md) owns the steps of software work.
+A deployment declares the steps its agents run. A plug-in declares the steps its server-hosted
+workers serve, such as the `merge` step of [`forge-github`](./plugins.md).
 
 ```ts
 // a plug-in
@@ -396,4 +397,4 @@ type Fault =
 
 - How the engine evaluates a flow and stores what it asked for: [the engine](./engine.md).
 - How a wanted run gets a seat and a worker, and the field bag: [dispatch](./dispatch.md).
-- The steps and flows of software work: [the software plug-in](./software.md).
+- The plug-ins boxxy ships, and how a server install loads them: [plug-ins](./plugins.md).

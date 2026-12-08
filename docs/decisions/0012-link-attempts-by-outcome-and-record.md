@@ -8,11 +8,12 @@ Updated: 2026-12-08
 boxxy links an attempt to its pull request by the outcome that the attempt's own session sends, and
 to its commits by what the worker host reports.
 
-- A build's outcome names the pull request it opened. Only the session of an attempt can finish
-  that attempt, so the pull request is tied to the attempt that sent it.
-- The record carries the commit each attempt started at and the commit it ended at, as the worker
-  host reports them.
-- The merge job refuses a pull request in a repo that the item's fields do not name.
+- The outcome of the step that opens a pull request names it, and the head it pushed. Only the
+  session of an attempt can finish that attempt, so the pull request is tied to the attempt that
+  sent it.
+- The record carries the commit each attempt started at, in the bag the worker records at the
+  start.
+- The merge job refuses a pull request in a repo outside its configuration.
 
 ## Rejected alternatives
 
@@ -27,7 +28,8 @@ to its commits by what the worker host reports.
 
 Every outcome query, such as cost to land, survival, reverts and findings per recipe, depends on
 this link. A typed outcome that only the attempt's own session can send gives the pull request,
-and the host's commits bound what the attempt changed, with nothing for an agent to remember.
+and the start commit and the pushed head bound what the attempt changed, with nothing for an agent
+to remember.
 
 ## Changes
 

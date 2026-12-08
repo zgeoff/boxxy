@@ -6,22 +6,22 @@ Updated: 2026-12-08
 ## Decision
 
 Some agent sessions need a credential that others must never hold, such as a review session's clone
-token or a live check's prod credentials for one repo. Each session runs as an agent on the worker
-host, and the host's credential broker adds the credentials in that agent's broker profile to the
-session's outbound calls. Set where each such agent may run in the server config. Pick the agent
-a step uses in the deployment, through the settings of the step's recipe.
+token or a live check's prod credentials for one repo. Each session runs as an agent, and the worker
+plug-in gives it the credentials of that agent's entry: a broker profile on a worker host, or an
+environment in `worker-process`'s configuration. Set where each such agent may run in the server
+config. Pick the agent a step uses in the deployment, through the settings of the step's recipe.
 
-- The server config lists each agent whose broker profile holds a credential, with the steps it may
+- The server config lists each agent whose entry holds a credential, with the steps it may
   run and, optionally, the repos. With no repos, the agent may run in any repo.
 - An agent that the server config doesn't list may run any step in any repo. The operator therefore
-  keeps every credential in a listed agent's profile, because boxxy can't read a broker profile.
+  keeps every credential in a listed agent's entry, because boxxy can't read what an entry holds.
 - The server config can require that every recipe for a step names an agent listed for that step.
-  The review step sets it, so every review runs on the review agent.
-- A live check's agent lists one step and one repo, and its broker profile holds only that repo's
-  credentials.
+  A review step can set it, so every review runs on a read-only review agent.
+- An agent that checks a live system lists one step and one repo, and its entry holds only that
+  repo's credentials.
 - A try's agent is scoped to the scratch repos alone.
 - The server refuses a deployment that would run a listed agent outside its steps or repos. The
-  agent worker checks the same scope before each start, so a server config change after the claim
+  worker plug-in checks the same scope before each start, so a server config change after the claim
   can't move a credential either.
 
 ## Rejected alternatives
@@ -43,4 +43,5 @@ refuses a pull request that would run an agent outside its scope.
 ## Changes
 
 - 2026-12-08: the scope lists steps, where it listed phases, and the deployment took the place of
-  the rules file. The choice is unchanged.
+  the rules file. An agent's entry is a broker profile or a worker plug-in's environment. The
+  choice is unchanged.
