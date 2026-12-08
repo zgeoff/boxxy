@@ -358,9 +358,12 @@ A consumer that joins the facts of one attempt on `attemptId` can answer these q
   traces.
 - **A step a person runs is recorded like any other,** so the owner's own time is measured with
   no extra mechanism.
-
 ## Designer's calls and assumptions
 
+- **Order is the outbox sequence.** Two servers' clocks, or one clock that steps back, would
+  reorder facts sorted by time. The option turned down is ordering by `at`.
+- **One fact per moment of an attempt.** A consumer sees a claim when it happens, and an attempt
+  that never settles still leaves its start. The option turned down is one summary fact at the end.
 - **The token names are OpenTelemetry's,** and boxxy takes nothing else from that standard, which
   has no convention for work that queues for hours or waits on a person.
 - **`run.wanted` carries the trigger and the reads.** One link cannot name a run that waits on two

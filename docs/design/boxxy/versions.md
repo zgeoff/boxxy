@@ -1,0 +1,157 @@
+# Versions and the evaluator
+
+- **Decision records:** [0003](../../decisions/0003-deployment-in-git-levers-as-facts.md)
+
+The server builds each deployment commit, and each draft a caller puts, into one bundle, and stores
+it as a version. Deployment code from a version runs only in the evaluator: a child process with no
+store, no environment, no credential and no network. Each item records the version it runs on when
+it is filed. [The engine](./engine.md) sends the evaluator the items to evaluate.
+
+## Shape
+
+```mermaid
+flowchart LR
+  commit[live commit] -->|"source files"| build[buildVersion]
+  draft[draft put] -->|"source files"| build
+  build -->|"bundle, hash"| check[checkDeployment in an evaluator]
+  check -->|"stored"| version[(version)]
+  version -->|"bundle"| evaluator[evaluator process]
+  refresh[the engine's refresh loop] -->|"item, history, going keys"| evaluator
+  evaluator -->|"evaluation"| refresh
+```
+
+## Contracts
+
+```ts
+const put = await versions.put({ commit: '4be1…', files });
+// → { ok: true, value: { hash: 'b3c1…', manifest: { kinds: [ … ], limits: [ … ], pools: [ … ] } } }
+//   or { ok: false, failure: [{ kind: 'unknown-worker', recipe: 'build-bug-v1', worker: 'agent-session' }] }
+
+const evaluation = await evaluator.evaluate({ version: 'b3c1…', item, history, going });
+const parsed = await evaluator.parse({ version: 'b3c1…', step: 'build', outcome: 'built', value });
+// → { ok: true, value: { pullRequest: { … } } }   or { ok: false, failure: ['pullRequest: required'] }
+```
+
+```ts
+// engine lib. The one build function: the CLI, CI and the server all call it. Pure: the bundler
+// is an argument.
+declare function buildVersion(
+  files: VersionSource['files'],
+  bundler: Bundler,
+): Promise<Result<Built, readonly string[]>>;
+
+interface Built {
+  readonly bundle: Uint8Array;
+  readonly hash: string; // the content hash of `bundle`
+}
+
+// model lib's ports. `Bundler` turns source files into one module, and refuses an import outside
+// the allowed list. Adapters: a bundler on Bun and a child process, wired by the server and
+// the CLI; in-memory fakes that call `evaluate` directly, in the repo's tests.
+interface Versions {
+  // Builds the source with `buildVersion`, loads the bundle in an evaluator, runs
+  // `checkDeployment` there, and stores the bundle.
+  put(source: VersionSource): Promise<Result<Version, readonly Fault[]>>; // Fault: kit
+  find(hash: string): Version | null; // null once the bundle is no longer stored
+}
+
+interface VersionSource {
+  readonly commit: string | null; // null for a draft
+  readonly files: ReadonlyMap<string, Uint8Array>; // source files, path to bytes
+}
+
+interface Version {
+  readonly hash: string; // the content hash of the built bundle, plug-in code included
+  // the checked deployment as data: kinds, recipes, limits, pools, and each step's contract; the
+  // flows and schemas stay in the evaluator
+  readonly manifest: DeploymentManifest;
+}
+
+interface Evaluator {
+  // looks up the item's kind in the version, and calls `evaluate` in that version's process
+  evaluate(request: EvaluateRequest): Promise<Evaluation>; // Evaluation: the engine
+  // parses a start's settings, an outcome's value or a filing's fields with the version's schema
+  parse(request: ParseRequest): Promise<Result<unknown, readonly string[]>>;
+}
+
+// model lib: what an item records, set when it is filed. `pinned.version` is the version hash of
+// a draft.
+type ItemVersion = { readonly kind: 'live' } | { readonly kind: 'pinned'; readonly version: string };
+```
+
+## Constraints
+
+**Versions**
+
+- The server builds every bundle itself, from source files: a commit's for the live version, and the
+  files a caller puts for a draft. The hash is always the server's.
+- A deployment imports the kit, published plug-ins' declaration entries, zod and its own files. A
+  bundle that imports anything else fails the put. The bundle holds every import but the kit and
+  zod, which resolve to the evaluator's own copies.
+- An item's version is set when the item is filed, and no call changes it. An item on `live` is
+  evaluated under whichever version is live, so a revert of the live commit moves it.
+- Limits, pools and the planning signals come from the live version for every item.
+- An attempt records the hash of the version it was claimed under, and its result is parsed with
+  that version's schema. The server keeps a version's bundle stored while an open item is pinned to
+  it or an attempt claimed under it is unsettled, and loads it again after a restart.
+- The server holds 20 drafts at most, and refuses a put past that. A draft expires 24 hours after it
+  is put.
+- An item pinned to a draft that has expired holds with the reason `draft expired`, and gets no
+  further evaluation.
+- A source that fails the build or the check stores nothing, and the live version stays.
+- A stored value is never parsed again, so a flow reads a field that a later version added as absent
+  from an older result. [The check](./kit.md) lets a live step's outcome gain only such a field.
+
+**The evaluator**
+
+- The server runs deployment code only in an evaluator: a child process with an empty environment,
+  no store handle and no credential. It gets each request's data over its pipe and nothing else.
+- The server starts every evaluator with no network access. On a host that can't give that, the
+  server loads the live version, which is reviewed code, and refuses every draft put with a declared
+  error.
+- One evaluator runs per loaded version. The server kills an evaluator that passes 100 ms on one
+  evaluation or one parse, or 2 seconds on a load, and starts another for the next request.
+- An evaluation that was killed is a `timed-out` fault for its item, and a flow that throws is a
+  `threw` fault. The item holds, and the engine's loop carries on with the next item.
+- A parse of a `done` value that was killed at the time limit settles the attempt as `failed`.
+
+## Decisions
+
+- **Each item records the version it runs on, set at filing and never changed.** With this field,
+  the owner tries a draft on chosen items, and a later version of boxxy can assign a share of new
+  items to a second merged version. The owner gets no staged rollout: to roll back, the owner
+  reverts the deployment commit.
+- **The server builds each bundle itself.** A deployment needs no build step of its own.
+
+## Designer's calls and assumptions
+
+- **Deployment code runs in a child process.** A draft is code nobody reviewed, and a time limit
+  inside the server's process stops only synchronous code. The option turned down is a `node:vm`
+  context in the server's process.
+- **Assumes an evaluator answers one evaluation in under 1 ms, the pipe included,** so 20,000 items
+  on `live` refresh in under 20 seconds after a new live commit. A flow over 20,000 items of 10
+  entries ran in under a second in one process on Bun 1.4.3. The builder adds a benchmark of the
+  refresh at 20,000 items through the child process. When it passes 60 seconds, the builder sends
+  items to the evaluator in batches, and says so in the pull request.
+- **Assumes a loaded bundle costs about 10 KB of an evaluator's memory.** Measured on Bun 1.4.3. A
+  removed version's evaluator exits, which frees that memory.
+
+## Open questions
+
+- **For the owner: how the server's host denies an evaluator the network.** A draft's flow gets an
+  item and its history, and with a connection it could send them out unseen. A network namespace for
+  the child process is one way, and an egress rule on the host is another. Until it is settled, the
+  server refuses every draft, and loads live commits only.
+
+## Builder decides
+
+- The names of internal functions and files.
+- Whether the bundler and the child process share one adapter package.
+- The shape of `DeploymentManifest`, `EvaluateRequest` and `ParseRequest`, provided they are plain
+  data.
+
+## Out of scope
+
+- What an evaluation returns, and how its result is stored: [the engine](./engine.md).
+- Putting a draft, the plan and the try: [developing a deployment](./dev-loop.md).
+- The check a version must pass: [the kit](./kit.md).

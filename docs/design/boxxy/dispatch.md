@@ -205,7 +205,7 @@ outbox            sequence, fact, sent; as the record defines it
 
 **Attempts and the worker**
 
-- Dispatch parses a `done` reading through [the evaluator](./engine.md#versions-and-the-evaluator),
+- Dispatch parses a `done` reading through [the evaluator](./versions.md),
   with the outcome's schema in the version the attempt was claimed under. A value the schema
   refuses, or an outcome the step lacks, settles the attempt as `failed`.
 - An attempt that passes its recipe's `timeoutMinutes` is stopped, and settles as `timed-out`.
@@ -290,6 +290,9 @@ outbox            sequence, fact, sent; as the record defines it
 - **What a worker records at a start is a bag of text.** The core passes it back for a rerun and
   puts it in the record, and reads none of it. The option turned down is a commit and an image
   digest as fields of the core.
+- **A worker's effects are one word, `read` or `write`.** The rule for drafts needs to know only
+  whether an attempt can change something outside boxxy. The option turned down is an effect per
+  tool the worker gives its agent, which boxxy can't see.
 - **The capacity back-off is per pool.** When pools split by worker, a full host slows its own pools
   and no others.
 - **Assumes a worker can make a start idempotent by the attempt id.** `worker-agent-sdk` keys the

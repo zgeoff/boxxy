@@ -64,7 +64,7 @@ interface DeclaredError {
 ### The build
 
 One build function turns a deployment's files into a bundle and its version hash.
-[The engine](./engine.md) defines the function, the hash and the port to the bundler. `boxxy build`
+[Versions](./versions.md) defines the function, the hash and the port to the bundler. `boxxy build`
 and `boxxy check` run it on the working tree, CI runs it on a pull request, and the server runs it
 on each live commit and on the files of each draft. No caller sends the server a bundle or a hash.
 
@@ -271,7 +271,7 @@ interface Why {
 
 - The plan evaluates every open item, and a sample of ended items of the size asked for.
 - The server builds, loads and evaluates a plan's and a draft's code in an evaluator process with
-  no network access, as [the engine](./engine.md) defines, and never in its own process.
+  no network access, as [versions](./versions.md) defines, and never in its own process.
 - The plan writes nothing to the store, and loads no version for an item to run on.
 - A plan over 20,000 open items returns in under 60 seconds.
 - A draft or a plan never changes a limit or a pool. Both read the live version's policy.

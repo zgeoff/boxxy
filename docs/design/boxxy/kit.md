@@ -5,7 +5,8 @@
 Write a deployment and a plug-in with the kit, `@boxxy/kit`: a set of `define*` functions that
 return plain typed data, and one check that returns every fault in a deployment's declarations. The
 core knows steps, runs, items, limits and workers by name. Everything about one kind of work, such
-as what a review returns, lives in a declaration made with the kit.
+as what a review returns, lives in a declaration made with the kit. [Flows](./flows.md) owns the
+flow, the one declaration that is a function.
 
 ## Shape
 
@@ -14,8 +15,8 @@ flowchart LR
   plugin[plug-in] -->|"steps, workers"| deployment
   deployment -->|"recipes, flows, kinds, sources, limits, pools"| check[checkDeployment]
   check -->|"checked deployment"| engine
-  engine -->|"handles"| flow
-  flow -->|"intents"| engine
+  plugin -->|"/server entry"| server[server install]
+  server -->|"hosts workers"| dispatch
 ```
 
 ## Contracts
@@ -23,9 +24,9 @@ flowchart LR
 ### A step
 
 A step is a published contract: a name, an input, and one output schema per outcome. It leaves out
-who runs it. The examples in this doc use two invented steps, `draft` and `check`.
-A deployment declares the steps its agents run. A plug-in declares the step each of its function
-workers serves, such as the `merge` step of [`@boxxy/github`](./plugins.md#github).
+who runs it. The examples in this doc use two invented steps, `draft` and `check`. A deployment
+declares the steps its agents run. A plug-in declares the step each of its function workers serves,
+such as the `merge` step of [`@boxxy/github`](./plugins.md#github).
 
 ```ts
 // a plug-in
@@ -105,106 +106,51 @@ interface Recipe<S extends AnyStep, W extends AnyWorker> {
 
 ### A function worker
 
-A plug-in can write a worker as one async function from a step's input to one of its outcomes,
-which the server hosts. [Plug-ins](./plugins.md#writing-a-plug-in) owns `defineFunctionWorker`,
-`hostFunction` and the rule that splits a plug-in into a declaration a deployment imports and a
-`/server` entry only a server install imports.
-
-### A flow
-
-A flow is one function, and the engine runs it from the top at every evaluation. `start` records
-that the flow wants a run under a key, and returns a handle at once. When the item's history holds a
-result under that key, the handle resolves with it. With none, the handle stays pending, and the
-evaluation ends there with the runs the flow asked for. A flow is deterministic, and a key means the
-same run in every version of the flow. A renamed key leaves its old result unread, and the flow asks
-for the run again.
+A plug-in can write a worker as one async function from a step's input to one of its outcomes. The
+kit turns the declaration and the function into the port [dispatch](./dispatch.md) calls, and the
+server hosts it. A function worker can't ask a question or continue a run, and it serves one step.
 
 ```ts
-export const writeFlow = defineFlow({
-  name: 'write',
-  item: z.object({ brief: z.string() }), // the schema of the item's fields
-  steps: { draft, check },
+// a plug-in's declaration entry, which a deployment imports
+export const lengthCheck = defineFunctionWorker({
+  name: 'length-check',
+  step: check,
+  settings: z.object({ maxWords: z.number() }),
+  effects: 'read',
+});
 
-  async run(item, { draft, check }) {
-    let findings: string[] = [];
-
-    // three send-backs, then the item holds
-    for (let round = 1; round <= 4; round += 1) {
-      const drafted = await draft.start(
-        `draft/${round}`,
-        { brief: item.fields.brief, findings },
-        { continues: round > 1 ? `draft/${round - 1}` : null },
-      );
-      if (drafted.outcome !== 'drafted') return hold(drafted.outcome);
-
-      const checked = await check.start(`check/${round}`, { text: drafted.value.text });
-      if (checked.outcome === 'passed') return end('written');
-
-      findings = checked.value.findings;
-    }
-
-    return hold('rounds used up');
-  },
+// the plug-in's `/server` entry, which only a server install imports
+export const lengthCheckPort = hostFunction(lengthCheck, async (input, { settings }) => {
+  const words = input.text.split(/\s+/).length;
+  return words <= settings.maxWords
+    ? { outcome: 'passed', value: {} }
+    : { outcome: 'changes-requested', value: { findings: [`${words} words`] } };
 });
 ```
 
-A handle separates starting a run from waiting on it. The flow above waits on each run in turn.
-With the same handles, a flow runs steps at once, races them, cancels one, starts one and never
-waits, and files another item:
+[`@boxxy/github`](./plugins.md#github) is a function worker that writes.
 
 ```ts
-const [a, b] = [draft.start('draft/a', inputA), draft.start('draft/b', inputB)];
-const both = await Promise.all([a, b]); // two runs at once
-
-const winner = await first([a, b]); // → { index: 0, result: { outcome: 'drafted', value: { … } } }
-(winner.index === 0 ? b : a).cancel();
-
-void check.start('check/early', { text }); // started and never awaited
-
-// files an item of kind `idea`; ignored, it is a hand-off, and awaited, it is a sub-flow
-const ended = await items.file('idea', `${item.key}/part-1`, { title, fields: {} });
-// → { reason: 'written' }
-
 // @boxxy/kit
-interface FlowDeclaration<Fields extends z.ZodObject, Steps extends Readonly<Record<string, AnyStep>>> {
-  readonly name: string;
-  readonly item: Fields;
-  readonly steps: Steps; // the key of each entry is the step's handle name
-  // Pure: no I/O, no clock, no random number. A return of nothing means the item waits on the runs
-  // and items the flow started.
-  readonly run: (
-    item: Item<Fields>,
-    steps: { readonly [K in keyof Steps]: StepHandle<Steps[K]> },
-    tools: FlowTools,
-  ) => Promise<Verdict | void> | Verdict | void;
-}
-// `fields` is the item's fields, parsed by the flow's `item` schema
-interface Item<Fields extends z.ZodObject> { readonly key: string; readonly kind: string; readonly title: string; readonly body: string; readonly fields: z.output<Fields> }
-interface StepHandle<S extends AnyStep> { start(key: string, input: z.input<S['input']>, options?: StartOptions): Run<StepResult<S>> }
-// continues: the key of an earlier run of the same step whose session this run picks up.
-// fields: added to the field bag that limits and pools match on.
-interface StartOptions { readonly continues?: string | null; readonly fields?: Readonly<Record<string, string>> }
+declare function defineFunctionWorker<S extends AnyStep, Settings extends z.ZodObject>(worker: {
+  name: string;
+  step: S; // the one step this worker serves
+  settings: Settings; // what a recipe sets
+  effects?: 'read' | 'write'; // `write` when left out
+}): FunctionWorker<S, Settings>; // a Worker that cannot continue a run or ask a question
 
-// A run or a filed item, as a flow holds it. Awaiting it never rejects: it resolves with the
-// result, or stays pending for the rest of the evaluation.
-interface Run<Result> extends PromiseLike<Result> {
-  readonly key: string;
-  get(): Result | undefined; // the result, or undefined when the history holds none
-  // none: no attempt yet. going: an attempt is claimed, or the filed item is open.
-  // used-up: its attempts are spent. A filed item is never `used-up`.
-  state(): 'none' | 'going' | 'done' | 'used-up' | 'cancelled';
-  // For a run, records a cancel. For a filed item, changes nothing: the item is its own work.
-  cancel(): void;
+// @boxxy/kit/server
+declare function hostFunction<S extends AnyStep, Settings extends z.ZodObject>(
+  worker: FunctionWorker<S, Settings>,
+  run: (input: z.output<S['input']>, context: FunctionContext<Settings>) => Promise<StepResult<S>>,
+): WorkerPort; // WorkerPort: dispatch
+
+interface FunctionContext<Settings extends z.ZodObject> {
+  readonly settings: z.output<Settings>; // the recipe's settings
+  readonly signal: AbortSignal; // aborted by `stop`, and when the recipe's timeout passes
+  readonly attemptId: string;
+  readonly draft: boolean; // the item runs on a draft
 }
-// `kind` is a kind's name: a flow in a plug-in cannot import the deployment's kinds
-interface FlowTools {
-  readonly items: { file(kind: string, key: string, filing: Omit<Filing, 'key' | 'kind'>): Run<{ readonly reason: string }> };
-}
-type Verdict = { readonly kind: 'hold' | 'end'; readonly reason: string };
-declare function hold(reason: string): Verdict;
-declare function end(reason: string): Verdict;
-// resolves with the member whose result landed first in the item's history
-declare function first<Result>(runs: readonly Run<Result>[]): Promise<{ readonly index: number; readonly result: Result }>;
 ```
 
 ### A kind and a source
@@ -216,6 +162,14 @@ Monday.
 
 ```ts
 // the deployment
+export const weekly = defineSource({
+  name: 'weekly-article',
+  on: schedule('0 9 * * 1', { timezone: 'Europe/London' }),
+  file: ({ firedAt }) => [
+    { key: `article/${firedAt.slice(0, 10)}`, kind: 'article', title: 'This week', fields: { brief: '' } },
+  ],
+});
+
 export const article = defineKind({ name: 'article', flow: writeFlow, recipes: { draft: draftV1, check: checkV1 } });
 
 // @boxxy/kit
@@ -258,6 +212,11 @@ interface Pool { readonly name: string; readonly takes: FieldFilter; readonly or
 ```
 
 ### A plug-in, a deployment and the check
+
+A plug-in publishes two entries. A deployment imports the declaration entry, which holds the
+plug-in's steps, workers, recipes, flows and kinds. A server install imports the `/server` entry,
+which holds the code that runs each worker. A change to a worker's code reaches the server when its
+package is published and the server is deployed, never when a deployment commit merges.
 
 ```ts
 // the deployment
@@ -331,32 +290,28 @@ type Fault =
 
 - Every `define*` function returns its argument as typed data, and reads no file, clock or
   environment.
-- A flow that reads a field a step's outcome lacks, passes an input the step refuses, or binds a
-  recipe to the wrong step fails the type check.
-- A key belongs to one step for the life of an item. A start of a key that the history, or the same
-  evaluation, holds for another step is a fault, and the item holds.
-- `start` under a key the history holds a result for starts nothing, and its handle resolves with
-  that result. A second `start` of a key in one evaluation returns the first handle.
-- `cancel` of a run that has a result changes nothing. A flow's `start` of a cancelled key starts
-  nothing. Only a person's retry of the key reopens it, as [the engine](./engine.md) defines.
-- When an item ends, each of its runs still going is cancelled. An item it filed carries on.
-- A filing under a key the store holds files nothing, and its handle binds to the item that holds
-  the key.
-- An awaited filed item resolves when that item ends, with its end reason. It stays pending while
-  that item holds.
+- A kind that binds a recipe to the wrong step fails the type check.
 - `extendStep` may add an optional field to an input, add an optional field to an outcome, and add
   an outcome. It removes and narrows nothing.
 - Against the live version, a step may add an outcome, and add an optional outcome field. The check
   faults a new field that is required or has a default, as `outcome-field-required`. It faults a
   removed outcome, a removed field and a field that turns required, loses an enum member or changes
   type, as `outcome-narrowed` with the path of what changed.
-- A flow's `item` schema declares no field named `step`, `recipe`, `worker`, `kind` or `version`.
+- The check faults a flow's `item` schema that declares a field named `step`, `recipe`, `worker`,
+  `kind` or `version`, as `reserved-field`.
 - `no-pool` faults a kind's handle that no pool can take, judged on `step`, `recipe`, `worker` and
   `kind` alone.
 - `checkDeployment` checks declarations only: it runs no flow. It returns every fault at once, and
   never throws.
 - A deployment bundle that imports a plug-in's `/server` entry or an adapter package is the fault
   `imports-server-package`. Server code reaches the server by publish and server deploy only.
+- A plug-in's declaration entry imports only the kit and zod. Its `/server` entry is the only place
+  its workers' code lives.
+- `hostFunction` starts `run` when dispatch calls `start`, answers `read` with `going` until `run`
+  settles, aborts the signal on `stop`, and parses the returned value with the step's outcome
+  schema.
+- A function worker's `run` may run twice for one attempt after a server restart, so it is safe to
+  run again.
 - The server's load, `boxxy check` and the plan each run `checkDeployment`. A deployment that one
   refuses runs in none.
 
@@ -367,34 +322,32 @@ type Fault =
 - **The words are step, recipe, kind, flow, source, limit and pool.** A step is the published
   contract and a recipe is one way to run it, so a new prompt, another agent harness and a try are
   each another recipe for the same step.
-- **A flow asks for a set of things, each against a key:** runs in sequence or in parallel, a run
-  awaited later or never, a race, a cancel, a filed item. A later need is one more intent.
-- **A run belongs to its item,** and work meant to outlive an item is filed as its own item, with
-  its own history and its own cost.
-- **Cancel is always explicit.** A run that a changed flow no longer starts runs to its end.
-- **A step's outcomes are add-only** once live. A change of meaning takes a new step name.
+- **A step's outcomes are add-only** once a version with them is live. A change of meaning takes a
+  new step name.
 
 ## Designer's calls and assumptions
 
-- **One function shape serves both ways of writing a flow:** awaiting handles, or reading `get()`.
 - **Attempts, the `again` outcomes and the timeout sit on the recipe.** They belong to how a step is
   run, and a flow then holds no retry code. The option turned down is an option on each `start`.
-- **A flow files an item by the kind's name,** which can come from a step's output. So an unknown
-  kind, refused fields and a `continues` on a worker that can't continue are faults at evaluation,
-  which [the engine](./engine.md) defines. The check faults a source that names no kind.
-- **`first` reads the order results landed in the history.** `Promise.race` over two handles that
-  both hold results would pick by position in the array.
-- **The handle is a real promise with the methods added.** An object with its own `then` method
-  fails the repo's lint, and the repo adds no exception to a lint rule.
 - **The kit exports the `person` worker.** The core hosts it, so no plug-in owns it.
+- **A plug-in has a declaration entry and a `/server` entry.** The deployment bundle then holds no
+  network or credential code. The option turned down is one entry, which would pull a worker's
+  outside libraries into a bundle that runs with no network.
+- **A source has two triggers, a schedule and an event.** A flow files items from a step's output
+  itself, so no third trigger exists for that.
+- **The check faults a source that names no kind.** A flow's filings are checked at evaluation,
+  since their kind can come from a step's output; [flows](./flows.md) says why.
 
 ## Builder decides
 
 - The names of internal functions and files, the split of types across files, and fault wording.
 - The type helpers behind `AnyStep` and the others, so long as a concrete declaration fits its form.
+- Whether `extendStep` takes functions of the base schema or schemas to merge.
 
 ## Out of scope
 
+- The flow, its handles and its verdicts: [flows](./flows.md).
 - How the engine evaluates a flow and stores what it asked for: [the engine](./engine.md).
 - How a wanted run gets a seat and a worker, and the field bag: [dispatch](./dispatch.md).
-- The plug-ins boxxy ships, and how a server install loads them: [plug-ins](./plugins.md).
+- The workers and plug-in boxxy ships, and how a server install loads them:
+  [plug-ins](./plugins.md).

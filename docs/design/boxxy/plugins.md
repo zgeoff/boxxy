@@ -82,39 +82,9 @@ interface RunningServer {
 
 ### Writing a plug-in
 
-A plug-in publishes two entries. The declaration entry holds its steps and workers, imports only
-the kit and zod, and is what a deployment imports. The `/server` entry holds the code that runs
-each worker, and only a server install imports it. A deployment that imports a `/server` entry is
-the kit's `imports-server-package` fault, because deployment code runs with no network and no
-credentials. Server code reaches the server only when its package is published and the server is
-deployed, never when a deployment commit merges.
-
-The simplest worker is a function. The kit turns one async function into the port dispatch calls:
-
-```ts
-// @boxxy/kit
-declare function defineFunctionWorker<S extends AnyStep, Settings extends z.ZodObject>(worker: {
-  name: string;
-  step: S; // the one step this worker serves
-  settings: Settings; // what a recipe sets
-  effects?: 'read' | 'write'; // `write` when left out
-}): FunctionWorker<S, Settings>; // a Worker that cannot continue a run or ask a question
-
-declare function hostFunction<S extends AnyStep, Settings extends z.ZodObject>(
-  worker: FunctionWorker<S, Settings>,
-  run: (input: z.output<S['input']>, context: FunctionContext<Settings>) => Promise<StepResult<S>>,
-): WorkerPort;
-
-interface FunctionContext<Settings extends z.ZodObject> {
-  readonly settings: z.output<Settings>; // the recipe's settings
-  readonly signal: AbortSignal; // aborted by `stop`, and when the recipe's timeout passes
-  readonly attemptId: string;
-  readonly draft: boolean; // the item runs on a draft
-}
-```
-
-`hostFunction` starts `run` when dispatch calls `start`, answers `read` with `going` until it
-settles, aborts the signal on `stop`, and parses the returned value with the step's outcome schema.
+Write a plug-in with [the kit](./kit.md#a-function-worker): its two entries, the function worker,
+and `hostFunction`. boxxy's own plug-ins follow the same rules, and `@boxxy/github` below is the
+worked example of a function worker.
 
 ### worker-agent-sdk
 
@@ -283,14 +253,12 @@ rule [dispatch](./dispatch.md) states for an item on a draft; for these plug-ins
 ## Constraints
 
 - No package in boxxy's repo outside `plugins/` names a pull request, a review, a merge or a forge.
-- A plug-in's declaration entry imports only the kit and zod. Its `/server` entry is the only place
-  its workers' code lives.
 - `startServer` refuses to start when two plug-ins declare one worker name, when a plug-in's
   `hosts` misses a worker its declaration names, or when `auth` is empty.
 - A recipe that names a worker no plug-in in the install hosts is the check's `unknown-worker`
   fault, so a deployment that needs a plug-in fails to load where it is missing.
-- A function worker's `run` may run twice for one attempt after a server restart, so it is safe to
-  run again: a merge of a pull request already merged at the head answers `merged`.
+- The merge job is safe to run twice for one attempt, as [the kit](./kit.md#a-function-worker)
+  requires: a merge of a pull request already merged at the head answers `merged`.
 - A value that fails the step's outcome schema fails the attempt, from any worker.
 - An agent process and a command get the environment their configuration names, and nothing from
   the server's own environment.
@@ -331,9 +299,6 @@ rule [dispatch](./dispatch.md) states for an item on a draft; for these plug-ins
   finish, which needs a token and a procedure per attempt.
 - **A question is a deferred `AskUserQuestion`.** The attempt parks with its session id and gives
   up its seat, and the answer resumes the session.
-- **A plug-in has a declaration entry and a `/server` entry.** The deployment bundle then holds no
-  network or credential code. The option turned down is one entry, which would pull a worker's
-  outside libraries into a bundle that runs with no network.
 - **Assumes a deferred `AskUserQuestion` resumes with the person's answer.** The SDK docs describe a
   `PreToolUse` hook that returns `defer`, then a resume. Before building `answer`, the builder
   parks and resumes one session. When it fails, the worker declares that it asks no questions, and

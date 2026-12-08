@@ -95,12 +95,14 @@ sign-off, with the review and verify tools run by agents inside their sessions.
 
 | Doc                                      | Covers                                                                        |
 | ---------------------------------------- | ----------------------------------------------------------------------------- |
-| [The kit](./kit.md)                      | the `define*` functions, the flow's handles, and the check of a deployment    |
-| [The engine](./engine.md)                | how a flow is evaluated, what is stored per item, versions, and the explorer  |
+| [The kit](./kit.md)                      | the `define*` functions, plug-ins and their workers, and the check            |
+| [Flows](./flows.md)                      | a flow, its handles, racing and cancelling, filing items, and verdicts        |
+| [The engine](./engine.md)                | how a flow is evaluated, what is stored per item, and the explorer            |
+| [Versions](./versions.md)                | building and storing a version, drafts, and the evaluator process             |
 | [Dispatch](./dispatch.md)                | the claim, limits and pools, the worker port, attempts, questions and cancels |
 | [The record](./record.md)                | the facts boxxy emits, their order, and what a consumer may rely on           |
 | [Developing a deployment](./dev-loop.md) | the build, drafts, the plan, a try, `why`, and the generated CLI              |
-| [Plug-ins](./plugins.md)                 | the workers boxxy ships, writing a plug-in, and composing the server          |
+| [Plug-ins](./plugins.md)                 | the workers and plug-in boxxy ships, and composing the server                 |
 
 ## Packages
 
@@ -182,5 +184,5 @@ steps in a deployment.
   from filed to merged,** with the record complete and with drafts, the plan and the try. Sources,
   the explorer and experiments come after: the first version exercises a flow through fixtures, the
   plan and tries. Drafts and tries wait on the open question in
-  [the engine](./engine.md#open-questions) about the evaluator's network. boxxy gives no verdict on
+  [versions](./versions.md#open-questions) about the evaluator's network. boxxy gives no verdict on
   an experiment: the record holds the data, and judging it is a consumer's job.
