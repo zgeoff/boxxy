@@ -283,6 +283,9 @@ const sent = await client.item.send({ item: 'item-388', message: 'goAhead', valu
   resumes from the cursor once the reporter is fixed.
 - **A message nobody awaits does nothing.** It reaches the sender as a flow that carries on as if
   unasked. The item's history shows the message.
+- **The check compares `receives` with the live version only.** A message stored under an older
+  version that the new schema no longer accepts faults the flow when it replays. It reaches the
+  owner as a held item whose fault names the message, and the owner edits or closes the item.
 
 ## Builder decides
 
