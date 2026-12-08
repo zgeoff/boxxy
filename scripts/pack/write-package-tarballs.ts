@@ -50,6 +50,11 @@ interface PackedTarball {
   readonly sha256: string;
 }
 
+type PackResult =
+  | { readonly kind: 'packed'; readonly tarball: PackedTarball }
+  | { readonly kind: 'skipped' }
+  | { readonly kind: 'refused'; readonly faults: readonly string[] };
+
 // bun packs, because it turns catalog: and workspace: versions into exact ones, which npm publish
 // ships unchanged. The job that runs this holds no credential, so no package's build script ever
 // shares a runner with a token that can publish.
@@ -85,18 +90,26 @@ export async function writePackageTarballs(options: PackageTarballsOptions): Pro
   const packed: PackedTarball[] = [];
 
   for (const entry of parses) {
-    const tarball = await match(entry.parse)
-      .with({ kind: 'invalid' }, () => Promise.resolve(null))
-      .with({ kind: 'private' }, (manifest) => {
+    const result = await match(entry.parse)
+      .with({ kind: 'invalid' }, (): Promise<PackResult> => Promise.resolve({ kind: 'skipped' }))
+      .with({ kind: 'private' }, (manifest): Promise<PackResult> => {
         options.writeOutput(`skipping ${manifest.name}: private\n`);
 
-        return Promise.resolve(null);
+        return Promise.resolve({ kind: 'skipped' });
       })
       .with({ kind: 'public' }, (manifest) => writePackageTarball(entry.path, manifest, options))
       .exhaustive();
 
-    if (tarball !== null) {
-      packed.push(tarball);
+    if (result.kind === 'refused') {
+      for (const fault of result.faults) {
+        options.writeError(`::error::${fault}\n`);
+      }
+
+      return 1;
+    }
+
+    if (result.kind === 'packed') {
+      packed.push(result.tarball);
     }
   }
 
@@ -129,7 +142,7 @@ async function writePackageTarball(
   path: string,
   manifest: PublicManifest,
   options: PackageTarballsOptions,
-): Promise<PackedTarball> {
+): Promise<PackResult> {
   const destination = join(options.outDir, path);
   const commandOptions = { cwd: manifest.folder, env: options.env };
 
@@ -147,16 +160,20 @@ async function writePackageTarball(
 
   const files = await options.fileSystem.readDirectory(destination);
 
-  const tarball = match(pickTarball(files, destination))
-    .with({ kind: 'found' }, (found) => found.tarball)
-    .with({ kind: 'refused' }, (refused) => {
-      throw new Error(refused.message);
-    })
-    .exhaustive();
+  const pick = pickTarball(files, destination);
 
+  if (pick.kind === 'refused') {
+    return { kind: 'refused', faults: [pick.message] };
+  }
+
+  const tarball = pick.tarball;
   const tarballPath = join(destination, tarball);
 
-  await checkTarballContents(manifest, tarballPath, options);
+  const faults = await readTarballFaults(manifest, tarballPath, options);
+
+  if (faults.length > 0) {
+    return { kind: 'refused', faults: faults.map((fault) => `${manifest.name}: ${fault}`) };
+  }
 
   const bytes = await options.fileSystem.readBytes(tarballPath);
 
@@ -167,21 +184,24 @@ async function writePackageTarball(
   );
 
   return {
-    folder: path,
-    name: manifest.name,
-    version: manifest.version,
-    file: `${path}/${tarball}`,
-    sha256,
+    kind: 'packed',
+    tarball: {
+      folder: path,
+      name: manifest.name,
+      version: manifest.version,
+      file: `${path}/${tarball}`,
+      sha256,
+    },
   };
 }
 
 // A package that names an export its tarball lacks, or ships source that imports a name no
 // dependency field lists, would install and then fail on import.
-async function checkTarballContents(
+async function readTarballFaults(
   manifest: PublicManifest,
   tarballPath: string,
   options: PackageTarballsOptions,
-): Promise<void> {
+): Promise<string[]> {
   const listing = await runCheckedCommand(options.runCommand, ['tar', '-tzf', tarballPath], {
     cwd: manifest.folder,
     env: options.env,
@@ -202,14 +222,10 @@ async function checkTarballContents(
     })),
   );
 
-  const faults = [
+  return [
     ...collectUnshippedExports(manifestText, entries),
     ...collectUnresolvedImports(manifestText, sources),
   ];
-
-  if (faults.length > 0) {
-    throw new Error(faults.map((fault) => `${manifest.name}: ${fault}`).join('\n'));
-  }
 }
 
 if (import.meta.main) {

@@ -227,6 +227,17 @@ The rerun reads the tarballs and the CLI files that the run stored, which GitHub
 After that, run every job again with `gh run rerun <run id> --repo zgeoff/boxxy`, which builds them
 again from the same commit.
 
+When the release-assets job fails with `already holds a different` and a file name, an upload that
+GitHub cut off can have left an empty file of that name. Check the file's size:
+
+```bash
+gh release view '@boxxy/cli@<version>' --repo zgeoff/boxxy --json assets --jq '.assets[] | [.name, .size, .state] | @tsv'
+```
+
+When the file shows size `0` or the state `starter`, delete only that file with
+`gh release delete-asset`, then run the failed jobs again. Expect the release-assets job to attach
+the files the release lacks, then `SHA256SUMS`.
+
 **CAUTION:** A new compile can give a binary with a new checksum. When the release holds some of the
 CLI's files already, a run that compiled again fails on the file whose checksum differs, and
 attaches no `SHA256SUMS`. Follow [Replace the CLI assets](#replace-the-cli-assets) only for a set

@@ -242,16 +242,13 @@ test('it refuses when the tarball folder of a package holds another tarball alre
 
   await writeTreeFiles(ctx.outDir, { 'libs/std/acme-std-0.3.9.tgz': 'an older pack' });
 
-  const failure = await ctx.runPack().then(
-    () => null,
-    (error: unknown) => error,
-  );
+  const exitCode = await ctx.runPack();
 
-  expect(failure).toMatchObject({
-    message: `bun pm pack left 2 tarballs in ${join(ctx.outDir, 'libs/std')}`,
+  expect({ exitCode, errors: ctx.errors, packedTexts: ctx.packedTexts }).toStrictEqual({
+    exitCode: 1,
+    errors: [`::error::bun pm pack left 2 tarballs in ${join(ctx.outDir, 'libs/std')}\n`],
+    packedTexts: [],
   });
-
-  expect(ctx.packedTexts).toStrictEqual([]);
 });
 
 test('it refuses a package whose export names a file the tarball leaves out', async () => {
@@ -268,17 +265,15 @@ test('it refuses a package whose export names a file the tarball leaves out', as
     'libs/std/src/test-utils/build-mock-std.ts': 'export const buildMockStd = 1;\n',
   });
 
-  const failure = await ctx.runPack().then(
-    () => null,
-    (error: unknown) => error,
-  );
+  const exitCode = await ctx.runPack();
 
-  expect(failure).toMatchObject({
-    message:
-      '@acme/std: the export "./test-utils/*" names ./src/test-utils/*.ts, which the tarball does not hold',
+  expect({ exitCode, errors: ctx.errors, packedTexts: ctx.packedTexts }).toStrictEqual({
+    exitCode: 1,
+    errors: [
+      '::error::@acme/std: the export "./test-utils/*" names ./src/test-utils/*.ts, which the tarball does not hold\n',
+    ],
+    packedTexts: [],
   });
-
-  expect(ctx.packedTexts).toStrictEqual([]);
 });
 
 test('it refuses a package whose shipped source imports a name its manifest does not list', async () => {
@@ -294,15 +289,13 @@ test('it refuses a package whose shipped source imports a name its manifest does
     'libs/std/src/index.ts': "import { boil } from 'kettle';\n\nexport const std = boil;\n",
   });
 
-  const failure = await ctx.runPack().then(
-    () => null,
-    (error: unknown) => error,
-  );
+  const exitCode = await ctx.runPack();
 
-  expect(failure).toMatchObject({
-    message:
-      '@acme/std: src/index.ts imports kettle, which the manifest lists in no dependency field',
+  expect({ exitCode, errors: ctx.errors, packedTexts: ctx.packedTexts }).toStrictEqual({
+    exitCode: 1,
+    errors: [
+      '::error::@acme/std: src/index.ts imports kettle, which the manifest lists in no dependency field\n',
+    ],
+    packedTexts: [],
   });
-
-  expect(ctx.packedTexts).toStrictEqual([]);
 });
