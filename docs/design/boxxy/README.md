@@ -35,29 +35,82 @@ flowchart LR
 
 ## Terms
 
+Every design doc uses these words with these meanings. Add a new term here before a doc uses it,
+and give each concept one word.
+
+### Work and its parts
+
 - **Item:** one piece of work, with a kind, a title, a body and fields.
+- **Kind:** a sort of work. It picks a flow, and the recipe for each of the flow's handles.
 - **Step:** a published contract for one unit of work: a name, an input and one output per outcome.
-- **Run:** one execution of a step for an item, under a key the flow chose.
-- **Attempt:** one try at a run by a worker. A run that fails gets another attempt.
-- **Recipe:** one way to run a step: a worker, its settings, its attempts and its timeout.
-- **Worker:** what runs an attempt: an agent session, a job in the server, a person, a timer.
-- **Flow:** a pure function from an item and its history to the runs it wants, or to a hold or an
-  end.
+- **Outcome:** one of a step's named results, such as `built` or `changes-requested`, with its
+  typed value.
+- **Key:** the name a flow gives one run of a step in one item, such as `build/2`. A key belongs to
+  one step, or to one filed item, for the life of the item.
+- **Run:** one execution of a step for an item, under one key.
+- **Attempt:** one worker's turn at a run. A run that ends with no kept result gets another
+  attempt, until the recipe's attempts are used up.
 - **History:** every attempt of an item and every action a person took on it, in order.
-- **Kind:** a sort of work. It picks a flow, and the recipe for each of the flow's steps.
+- **Fact:** one entry in the record, written in the same transaction as the change it describes.
+
+### Flows
+
+- **Flow:** a pure function from an item and its history to the intents it has and its verdict.
+- **Handle:** what a flow holds for one of its steps. A flow reaches a step only through its handle.
+- **Intent:** what one evaluation asks for under a key: start a run, cancel a run, or file an item.
+- **Verdict:** what one evaluation says of the item: `hold` with a reason, `end` with a reason, or
+  `waiting`, when the item waits on what it started.
+- **Evaluation:** one run of a flow over an item's history. Its result is stored per item.
+- **Evaluator:** the child process that runs a version's flows, with no network and no credentials.
+- **Wanted run:** a start intent the stored evaluation holds that has no attempt going. The claim
+  reads only wanted runs.
+
+### Running the work
+
+- **Recipe:** one way to run a step: a worker, its settings, its attempts and its timeout.
+- **Worker:** what runs an attempt. boxxy ships an agent worker, a process worker and the kit's
+  function worker, and the kit declares a `person` worker for a human.
+- **Function worker:** a worker that is one async function from a step's input to an outcome,
+  hosted in the server. It lives only in a package the server installs.
+- **Claim:** the one transaction that picks a wanted run, takes its seats and writes its attempt.
+- **Field bag:** the text fields of a run, such as its item's fields, `step` and `kind`, that limits
+  and pools match on.
+- **Limit:** a cap on the runs going at once that match its filter. Each going run takes one seat in
+  each limit it matches.
+- **Seat:** one place in one limit. An attempt takes its seats at the claim, and gives them up when
+  it settles, asks a question or sleeps.
+- **Pool:** a filter and an order for the wanted runs it takes. The order is a list of signals.
+- **Signal:** a named measure a pool orders by, such as `expedited` or `oldest`.
+- **Lever:** a person's action on an item, such as expedite, defer or retry. It is a fact, and it
+  acts at once.
 - **Source:** what files items from outside a flow: a schedule or an event.
-- **Limit and pool:** policy, as data. A limit caps the runs going at once, and a pool orders the
-  runs that wait.
+
+### Packages and versions
+
 - **Plug-in:** a package of workers, and the steps those workers serve, for one outside system,
-  built on the kit alone. The server loads it as code.
+  built on the kit alone. Its declaration entry goes in a deployment, and its server entry goes in
+  a server install.
 - **Deployment:** one owner's steps, recipes, flows, kinds, sources, limits and pools, in a repo of
   its own. The server loads it from a reviewed commit.
 - **Server install:** the owner's entry that starts `@boxxy/server` with the plug-ins and adapters
   they pick, and the server's configuration.
-- **Version:** one built deployment: the live commit, or a draft. Each item records the version it
-  runs on.
-- **Draft:** an unmerged version, loaded so that chosen items can run on it.
-- **The record:** the ordered facts boxxy emits about every item and run, for any consumer.
+- **Version:** one built deployment: the live version, or a draft. Each item records the version it
+  runs on, at filing.
+- **Live version:** the version built from the deployment repo's current main commit.
+- **Draft:** an unmerged version, built by the server from the files a caller puts, and loaded so
+  that chosen items can run on it.
+- **Try:** a throwaway item on a draft: a fresh item of a kind, or a copy of a past item's history.
+  A try never becomes real work.
+- **Try target:** where a write worker writes for a try, in place of the real system. The server
+  install's configuration names it.
+- **Scratch repo:** the try target for GitHub: a copy of a real repo that only tries write to.
+
+### The record
+
+- **The record:** the ordered facts boxxy emits about every item, run and attempt.
+- **Outbox:** the table the facts wait in until every sink has them.
+- **Sink:** an adapter that boxxy delivers facts to, in order, behind the fact sink port.
+- **Consumer:** whoever reads the facts from a sink, such as a telemetry store or a dashboard.
 
 ## What lives where
 

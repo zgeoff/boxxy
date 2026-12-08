@@ -205,7 +205,7 @@ defines.
 ```ts
 // @boxxy/kit
 type FieldFilter = Readonly<Record<string, string | readonly string[]>>; // a list matches any member
-// max: the runs that hold a seat at once
+// max: the runs that have a seat at once
 interface Limit { readonly name: string; readonly max: number; readonly counts: FieldFilter }
 // order: names of planning signals, such as `expedited` and `oldest`
 interface Pool { readonly name: string; readonly takes: FieldFilter; readonly order: readonly string[] }

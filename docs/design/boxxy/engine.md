@@ -269,8 +269,8 @@ interface ExploredPath {
 
 **The explorer**
 
-- For each run the flow starts, the explorer tries every outcome of its step, and `failed` until the
-  key is used up. For runs going at once, it tries each order in which they can settle.
+- For each run the flow starts, the explorer feeds every outcome of its step, and `failed` until the
+  key is used up. For runs going at once, it feeds each order in which they can settle.
 - For a `cancel` intent, the explorer settles the run as `cancelled`. For a filed item, it tries one
   end reason, `ended`.
 - The explorer takes an outcome's value from the step's `examples` when the step gives one, and

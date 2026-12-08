@@ -336,9 +336,9 @@ interface Why {
 - **The try target is the server's configuration.** A draft is unreviewed code, so the rule that
   keeps a try away from real repos sits where a draft cannot change it. The option turned down is
   a setting in the deployment.
-- **A try redirects a write and never holds it.** An agent that builds must push to have been
-  tried, so its push goes to a target that reaches nothing real. The option turned down is to
-  hold each write and answer it from a fixture.
+- **A try redirects a write and never stops it.** An agent that builds must push for its work to
+  count, so its push goes to a target that reaches nothing real. The option turned down is to
+  stop each write and answer it from a fixture.
 - **A rerun starts from a record of the past run.** A step's start is a fresh workspace from one
   image at one commit, so the image digest, the start commit and the input are enough to start a
   second run from the same place. The option turned down is a disk checkpoint at every run.

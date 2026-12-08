@@ -21,7 +21,7 @@ flowchart LR
 
 ### Sending facts
 
-A consumer is an adapter behind the fact sink port. The sender gives it batches in sequence.
+A sink is an adapter behind the fact sink port. The sender gives it batches in sequence.
 
 ```ts
 const answer = await sink.send(facts);
@@ -31,7 +31,7 @@ const answer = await sink.send(facts);
 ```
 
 ```ts
-// @boxxy/model. Adapters: one per consumer, and an in-memory sink among the repo's test helpers.
+// @boxxy/model. Adapters: one per sink, and an in-memory sink among the repo's test helpers.
 interface FactSink {
   // unique in the server's configuration; the sender stores one cursor under it
   readonly name: string;

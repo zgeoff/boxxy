@@ -28,7 +28,7 @@ flowchart LR
 
 ### The server install
 
-`@boxxy/server` is a library. An install calls its start function once, with every part it picks.
+`@boxxy/server` is a library. A server install calls its start function once, with every part it picks.
 The default entry in boxxy's repo passes only boxxy's own parts.
 
 ```ts
@@ -44,7 +44,7 @@ const server = await startServer({
   bundler: bunBundler(),
   auth: [tokenAuth({ tokens: config.ownerTokens })],
   plugins: [workerAgentSdk(config.agentSdk), github(config.github)],
-  sinks: [], // the record's consumers; with none, the facts stay in the outbox
+  sinks: [], // the record's sinks; with none, the facts stay in the outbox
 });
 // → { url: 'http://127.0.0.1:7410', stop: [Function] }
 //   or throws at start-up, naming each part that refused its configuration
@@ -58,7 +58,7 @@ interface ServerParts {
   readonly config: ServerConfig;
   readonly store: Store; // dispatch owns the tables
   readonly bundler: Bundler; // the engine's port
-  readonly auth: readonly OwnerAuth[]; // at least one; tried in order on each owner call
+  readonly auth: readonly OwnerAuth[]; // at least one; checked in order on each owner call
   readonly plugins: readonly ServerPlugin[];
   readonly sinks: readonly FactSink[]; // the record's port
 }
@@ -96,7 +96,7 @@ Code binary as a child process in a fresh git worktree.
 export const agentSession = defineWorker({
   name: 'agent-session',
   settings: z.object({
-    agent: z.string(), // an entry in the install's configuration, which gives the environment
+    agent: z.string(), // an entry in the server install's configuration, which gives the environment
     model: z.string(),
     effort: z.enum(['low', 'medium', 'high', 'max']),
     prompt: z.string(), // a prompt in the deployment; its template reads the run's input
@@ -108,7 +108,7 @@ export const agentSession = defineWorker({
 ```
 
 ```ts
-// the install's configuration for worker-agent-sdk
+// the server install's configuration for worker-agent-sdk
 {
   root: '/var/lib/boxxy/work', // mirrors and worktrees live here
   agents: {
@@ -229,7 +229,7 @@ interface GithubPort {
   merge(request: MergeRequest): Promise<MergeAnswer>; // the ref, the head, the method, the title
 }
 
-// the install's configuration for @boxxy/github
+// the server install's configuration for @boxxy/github
 {
   app: { id: 1234, key: { secret: 'github-app-key' } },
   repos: ['acme/widgets'], // the repos the merge job may write to
@@ -240,14 +240,14 @@ interface GithubPort {
 
 ### The try boundary
 
-A try writes to a scratch repo that the install's configuration names, and never to the real one.
+A try writes to a scratch repo that the server install's configuration names, and never to the real one.
 No GitHub credential can be limited to a branch pattern, so the boundary is the repo. A deployment
 cannot set a scratch repo, so a draft cannot widen its own reach. Every write worker follows the
 rule [dispatch](./dispatch.md) states for an item on a draft; for these plug-ins that means:
 
 - **A merge** uses the scratch GitHub port on a draft, and the live one
   otherwise.
-- **A push by an agent** runs as the install's `tryAgent` on a draft, whatever agent the recipe
+- **A push by an agent** runs as the server install's `tryAgent` on a draft, whatever agent the recipe
   names, with an environment that reaches the scratch repos alone.
 
 ## Constraints
@@ -255,7 +255,7 @@ rule [dispatch](./dispatch.md) states for an item on a draft; for these plug-ins
 - No package in boxxy's repo outside `plugins/` names a pull request, a review, a merge or a forge.
 - `startServer` refuses to start when two plug-ins declare one worker name, when a plug-in's
   `hosts` misses a worker its declaration names, or when `auth` is empty.
-- A recipe that names a worker no plug-in in the install hosts is the check's `unknown-worker`
+- A recipe that names a worker no plug-in in the server install hosts is the check's `unknown-worker`
   fault, so a deployment that needs a plug-in fails to load where it is missing.
 - The merge job is safe to run twice for one attempt, as [the kit](./kit.md#a-function-worker)
   requires: a merge of a pull request already merged at the head answers `merged`.
@@ -270,7 +270,7 @@ rule [dispatch](./dispatch.md) states for an item on a draft; for these plug-ins
   ends the run `stale`. The required checks are the union of `checks` and the base branch's own.
 - The merge job refuses a pull request in a repo outside its configuration's `repos`, and on a
   draft one outside the scratch repos, and the run ends `blocked`.
-- A worker reads the scratch repo and the try agent from the install's configuration, and never
+- A worker reads the scratch repo and the try agent from the server install's configuration, and never
   from a deployment, an item or a run's input.
 - A write worker has a try target for a repo only when its configuration names a scratch repo for
   it. With none, dispatch refuses the attempt before the worker starts.
@@ -285,7 +285,7 @@ rule [dispatch](./dispatch.md) states for an item on a draft; for these plug-ins
   [0005](../../decisions/0005-the-core-stays-generic.md)
 - **boxxy ships the agent SDK worker, a command worker and function workers.** Agents are one kind
   of worker; a deployment moves a step between kinds by changing its recipe.
-- **A try pushes to a scratch repo that the install's configuration names.**
+- **A try pushes to a scratch repo that the server install's configuration names.**
   [0019](../../decisions/0019-credential-scope-in-server-config.md)
 
 ## Designer's calls and assumptions

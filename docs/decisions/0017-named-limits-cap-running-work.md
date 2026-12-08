@@ -7,7 +7,7 @@ Updated: 2026-12-08
 
 A deployment caps running work with named limits.
 
-- A limit has a maximum and a filter. A running attempt holds one seat in every limit whose filter
+- A limit has a maximum and a filter. A running attempt takes one seat in every limit whose filter
   its run matches.
 - The claim takes all of a run's seats in one transaction, or takes none.
 - A limit never sets a seat aside for one kind of work. A pool keeps a filter for the runs it takes

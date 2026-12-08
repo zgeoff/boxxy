@@ -8,7 +8,7 @@ Updated: 2026-12-08
 The server serves the owner's MCP tools on a third listener, the public door, behind OAuth. The
 OAuth server is a copy of the one in atc's `@atc/mcp`, in the package `@boxxy/auth-oauth`, which
 boxxy's repo ships. A later shared package replaces the copy. The door is on only when the server
-install passes it. The private owner listener takes the install's other auth.
+install passes it. The private owner listener takes the server install's other auth.
 
 - The door serves `/mcp`, the OAuth routes and the sign-in pages, and never `/rpc` or `/healthz`. It
   sits on a port of its own, which the configuration sets, and is off when the configuration has no
@@ -41,4 +41,4 @@ unchanged.
 ## Changes
 
 - 2026-12-08: the door became an adapter that a server install passes, and the private listener
-  takes the install's auth.
+  takes the server install's auth.

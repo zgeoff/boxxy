@@ -77,7 +77,7 @@ const started = await worker.start({
 ```
 
 ```ts
-// model lib. Adapters: one per worker a plug-in declares, such as an agent session host, a job in
+// model lib. Adapters: one per worker a plug-in declares, such as an agent session host, a function in
 // the server, and a person's queue; a scripted worker in the repo's tests.
 // Every call is safe to send twice. After a call that failed with no answer, dispatch reads the
 // attempt before it calls again.
@@ -148,7 +148,7 @@ running      the worker reports the attempt going
 asking       the worker asked a question; the attempt waits for a person's answer
 sleeping     the worker suspended the attempt
 resuming     an answer landed, or a wake is due; the attempt waits for a seat
-waking       the attempt holds a seat; dispatch sent the answer or the wake
+waking       the attempt has a seat; dispatch sent the answer or the wake
 closing      the worker reported a result; dispatch is writing the entry
 succeeded    settled `done`
 failed       settled `failed`, `lost` or `timed-out`
@@ -232,7 +232,7 @@ outbox            sequence, fact, sent; as the record defines it
 - A worker that asks moves the attempt to `asking`, and dispatch stores the question's id. The item
   shows the question, the key and the step.
 - A person's answer writes an `answer` entry and moves the attempt to `resuming`. Once the attempt
-  holds a seat, dispatch sends the answer with the stored question id, and the attempt is `running`
+  has a seat, dispatch sends the answer with the stored question id, and the attempt is `running`
   when the worker next reports it going.
 - A worker sends an answer on only when its question id is the attempt's open question, so an answer
   sent twice lands once. When the worker answers `stale`, dispatch reads the attempt and follows
@@ -306,7 +306,7 @@ outbox            sequence, fact, sent; as the record defines it
   was left.
 - **An attempt lost twice in a row uses up its key.** It reaches the owner as an item on hold with
   `attempts used up`. The owner retries the key.
-- **A worker that never reports a result holds its seat until the timeout.** It reaches the owner as
+- **A worker that never reports a result keeps its seat until the timeout.** It reaches the owner as
   a full limit. The runner's status shows each attempt and its last activity, and the owner stops
   the attempt.
 - **An attempt stopped at an account's usage limit fails, and spends an attempt.** It reaches the
