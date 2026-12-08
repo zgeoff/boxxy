@@ -292,8 +292,8 @@ outbox            sequence, fact, sent; as the record defines it
   digest as fields of the core.
 - **The capacity back-off is per pool.** When pools split by worker, a full host slows its own pools
   and no others.
-- **Assumes a worker can make a start idempotent by the attempt id.** `worker-process` keys the
-  worktree and the process by it. For a host that takes no such key, the builder makes its adapter
+- **Assumes a worker can make a start idempotent by the attempt id.** `worker-agent-sdk` keys the
+  worktree and the query by it. For a host that takes no such key, the builder makes its adapter
   look the attempt up before it starts one.
 
 ## Accepted risks
@@ -322,7 +322,7 @@ outbox            sequence, fact, sent; as the record defines it
 
 - How a flow is evaluated and what a wanted run holds: [the engine](./engine.md).
 - The facts dispatch writes: [the record](./record.md).
-- The workers boxxy ships, the server install, and the try target of a forge:
+- The workers boxxy ships, the server install, and the try target of GitHub:
   [plug-ins](./plugins.md).
 - Filing a try, and what a try may start from: [developing a deployment](./dev-loop.md).
 - Sleeping an attempt until an account's usage limit resets. It needs a reading that names the limit

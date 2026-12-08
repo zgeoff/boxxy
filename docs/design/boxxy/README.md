@@ -68,19 +68,22 @@ owner's way of working lives in two repos of their own.
 | --------------------------- | ---------------------------------------------------------------------- |
 | boxxy's repo, public        | the core, the kit, the testing package, the CLI and `@boxxy/server`    |
 |                             | the adapters with no opinion: the store, git, the bundler, two auths   |
-|                             | the `worker-process` and `forge-github` plug-ins                       |
+|                             | `worker-agent-sdk`, `worker-process` and the `@boxxy/github` plug-in   |
 |                             | an unpublished example deployment                                      |
 | the owner's deployment repo | steps an agent runs, outcome schemas, prompts and recipes              |
 |                             | flows, kinds, sources, limits and pools                                |
+|                             | the owner's plug-ins and adapters, published under the owner's scope   |
 | the owner's server install  | the entry that composes `@boxxy/server` with the parts the owner picks |
-|                             | the owner's adapters for their own tools                               |
 |                             | the configuration: credentials, agent scopes, try targets, sinks       |
 
 The owner's deployment repo holds their coding engine: triage, design, build, review, verify and
 sign-off, with the review and verify tools run by agents inside their sessions.
 
-- A deployment imports `@boxxy/kit`, `@boxxy/testing` and the plug-ins whose steps it uses, such as
-  `@boxxy/forge-github` for the `merge` step.
+- A deployment imports `@boxxy/kit`, `@boxxy/testing` and the declaration entry of each plug-in
+  whose steps or workers it uses, such as `@boxxy/github` for the `merge` step.
+- The owner's plug-ins and adapters, such as the ones for atc, imp and pepys, live in the deployment
+  repo beside the deployment, and publish under the owner's scope. They reach the server only when
+  they are published and the server is deployed, never when a deployment commit merges.
 - A step that an agent runs is a prompt and a schema, so it lives in the deployment. A step that a
   server-hosted worker runs lives in that worker's plug-in, because the worker needs the step's
   exact input.
@@ -97,7 +100,7 @@ sign-off, with the review and verify tools run by agents inside their sessions.
 | [Dispatch](./dispatch.md)                | the claim, limits and pools, the worker port, attempts, questions and cancels |
 | [The record](./record.md)                | the facts boxxy emits, their order, and what a consumer may rely on           |
 | [Developing a deployment](./dev-loop.md) | the build, drafts, the plan, a try, `why`, and the generated CLI              |
-| [Plug-ins](./plugins.md)                 | `worker-process`, `forge-github`, and how an install composes the server      |
+| [Plug-ins](./plugins.md)                 | the workers boxxy ships, writing a plug-in, and composing the server          |
 
 ## Packages
 
@@ -119,10 +122,11 @@ adapters/  store-sqlite · git-subprocess
            bundler-bun             builds a deployment's sources into one bundle
            auth-oauth              the OAuth door for the MCP endpoint
            auth-token              a plain token that needs nothing outside the server
-plugins/   worker-process          runs each agent session as a local process
-           forge-github            the Forge port, the merge step and the merge job
+plugins/   worker-agent-sdk        runs each agent session through the Claude Agent SDK
+           worker-process          runs a command in a worktree, for a plug-in that parses its output
+           github                  the merge step, the merge job and its GitHub port
 packages/  testing                 history fixtures, and the engine's evaluate
-examples/  deployment              an unpublished deployment of invented steps on worker-process
+examples/  deployment              an unpublished deployment of invented steps
 ```
 
 These packages are removed: `modules/closeout`, `modules/train`, `adapters/review-noslop`,
@@ -136,8 +140,10 @@ steps in a deployment.
 - No module, lib or adapter imports a plug-in. Only a server entry names a plug-in.
 - `@boxxy/testing` imports libs only. The repo's own in-memory store and scripted worker are test
   helpers, and are not published.
-- `@boxxy/kit`, `@boxxy/testing`, `@boxxy/server`, `@boxxy/worker-process` and
-  `@boxxy/forge-github` are published, with the libs and modules each one imports.
+- `@boxxy/kit`, `@boxxy/testing`, `@boxxy/server`, `@boxxy/worker-agent-sdk`,
+  `@boxxy/worker-process` and `@boxxy/github` are published, with the libs and modules each one
+  imports. A plug-in is named for the system it connects to, and a worker for the kind of work it
+  runs.
 - The example deployment imports what a deployment in another repo imports, and nothing more. The
   tests and the verify journeys drive it.
 
@@ -155,8 +161,11 @@ steps in a deployment.
 - **The core stays generic.** A need of one kind of work goes into a deployment or a plug-in, never
   into the core. [0005](../../decisions/0005-the-core-stays-generic.md)
 - **boxxy's repo carries no owner's way of working.** Steps an agent runs, flows and policy live in
-  the owner's deployment repo. The owner's own tools reach boxxy through adapters and plug-ins that
-  the owner's server install picks. The same core then runs any owner's work with other parts.
+  the owner's deployment repo. The owner's own tools reach boxxy through plug-ins and adapters that
+  the owner publishes from that repo and the owner's server install picks. The same core then runs any owner's work with other parts.
+- **A worker is anything that turns a step's input into one of its outcomes.** An agent is one
+  kind. boxxy ships an agent SDK worker, a command worker and function workers, and a recipe picks
+  which one runs a step.
 - **boxxy keeps its own engine.** A flow is re-evaluated from stored history, and boxxy adopts no
   durable execution engine, because the queue and the history are its own job.
 - **The deployment is a repo of its own,** loaded live from a reviewed commit, so a change to a
@@ -164,8 +173,8 @@ steps in a deployment.
 - **Policy stays data.** Limits and pools are lists, not code.
 - **The core hosts no agent, holds no agent's credential and stores no telemetry.** A worker
   plug-in runs each agent, a credential broker or the server install's configuration gives each
-  agent its secrets, and consumers of the record store the telemetry. A forge plug-in holds its
-  own token, from the server's configuration.
+  agent its secrets, and consumers of the record store the telemetry. A plug-in such as
+  `@boxxy/github` holds its own token, from the server's configuration.
   [0019](../../decisions/0019-credential-scope-in-server-config.md)
 - **Prompts, skills, memory and decision records live outside boxxy.** boxxy passes them to a run
   by version, and records which versions each attempt ran with.
@@ -175,11 +184,3 @@ steps in a deployment.
   plan and tries. Drafts and tries wait on the open question in
   [the engine](./engine.md#open-questions) about the evaluator's network. boxxy gives no verdict on
   an experiment: the record holds the data, and judging it is a consumer's job.
-
-## Open questions
-
-- **For the owner: where do the adapters for the owner's own tools live?** These are the worker
-  host for atc, the caller proof for imp, the notifier through atc, and the consumer that sends the
-  record to pepys. The lean is that each tool's own repo publishes its boxxy adapter, because the
-  adapter changes when that tool's API changes. Until then, the design names them only as the
-  owner's adapters in the owner's server install, and boxxy's repo holds none of them.

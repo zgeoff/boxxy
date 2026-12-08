@@ -24,8 +24,8 @@ flowchart LR
 
 A step is a published contract: a name, an input, and one output schema per outcome. It leaves out
 who runs it. The examples in this doc use two invented steps, `draft` and `check`.
-A deployment declares the steps its agents run. A plug-in declares the steps its server-hosted
-workers serve, such as the `merge` step of [`forge-github`](./plugins.md).
+A deployment declares the steps its agents run. A plug-in declares the step each of its function
+workers serves, such as the `merge` step of [`@boxxy/github`](./plugins.md#github).
 
 ```ts
 // a plug-in
@@ -60,19 +60,14 @@ own flows too: the engine parses a start with the `step` of the recipe bound to 
 
 ### A worker and a recipe
 
-A plug-in declares each kind of worker it can host. A recipe is one way to run a step: a worker, its
-settings, and the rules for a run that fails.
+A plug-in declares each kind of worker it hosts: an agent session, a command, a function, or one of
+its own. A recipe is one way to run a step: a worker, its settings, and the rules for a run that
+fails. [Plug-ins](./plugins.md) declares the workers boxxy ships.
 
 ```ts
-// a plug-in that hosts agent sessions
-export const agentSession = defineWorker({
-  name: 'agent-session',
-  settings: z.object({ agent: z.string(), model: z.string(), prompt: z.string() }),
-  can: { continue: true },
-  effects: 'write',
-});
-
 // the deployment
+import { agentSession } from '@boxxy/worker-agent-sdk';
+
 export const draftV1 = defineRecipe(draft, {
   name: 'draft-v1',
   worker: agentSession,
@@ -107,6 +102,13 @@ interface Recipe<S extends AnyStep, W extends AnyWorker> {
   readonly timeoutMinutes: number | null; // null for a worker with no time limit, such as a person
 }
 ```
+
+### A function worker
+
+A plug-in can write a worker as one async function from a step's input to one of its outcomes,
+which the server hosts. [Plug-ins](./plugins.md#writing-a-plug-in) owns `defineFunctionWorker`,
+`hostFunction` and the rule that splits a plug-in into a declaration a deployment imports and a
+`/server` entry only a server install imports.
 
 ### A flow
 
@@ -321,7 +323,8 @@ type Fault =
   | { readonly kind: 'unknown-kind'; readonly source: string; readonly name: string }
   | { readonly kind: 'unknown-signal'; readonly pool: string; readonly signal: string }
   | { readonly kind: 'invalid-settings'; readonly plugin: string; readonly issues: readonly string[] }
-  | { readonly kind: 'no-pool'; readonly kindName: string; readonly handle: string };
+  | { readonly kind: 'no-pool'; readonly kindName: string; readonly handle: string }
+  | { readonly kind: 'imports-server-package'; readonly module: string }; // a `/server` entry or an adapter
 ```
 
 ## Constraints
@@ -352,6 +355,8 @@ type Fault =
   `kind` alone.
 - `checkDeployment` checks declarations only: it runs no flow. It returns every fault at once, and
   never throws.
+- A deployment bundle that imports a plug-in's `/server` entry or an adapter package is the fault
+  `imports-server-package`. Server code reaches the server by publish and server deploy only.
 - The server's load, `boxxy check` and the plan each run `checkDeployment`. A deployment that one
   refuses runs in none.
 
@@ -362,25 +367,21 @@ type Fault =
 - **The words are step, recipe, kind, flow, source, limit and pool.** A step is the published
   contract and a recipe is one way to run it, so a new prompt, another agent harness and a try are
   each another recipe for the same step.
-- **A flow asks for a set of things, each against a key.** It can run steps in sequence, in
-  parallel, start one and wait later, never wait, race two, cancel one, and file another item. A
-  later need, such as a message to a running step, is one more thing a handle can ask for.
+- **A flow asks for a set of things, each against a key:** runs in sequence or in parallel, a run
+  awaited later or never, a race, a cancel, a filed item. A later need is one more intent.
 - **A run belongs to its item,** and work meant to outlive an item is filed as its own item, with
   its own history and its own cost.
 - **Cancel is always explicit.** A run that a changed flow no longer starts runs to its end.
-- **A step's outcomes are add-only** once a version with them is live. A change of meaning takes a
-  new step name.
+- **A step's outcomes are add-only** once live. A change of meaning takes a new step name.
 
 ## Designer's calls and assumptions
 
-- **One function shape serves both ways of writing a flow.** An author awaits a handle to write top
-  to bottom, or reads `get()` and `state()` to write a function of the history.
+- **One function shape serves both ways of writing a flow:** awaiting handles, or reading `get()`.
 - **Attempts, the `again` outcomes and the timeout sit on the recipe.** They belong to how a step is
   run, and a flow then holds no retry code. The option turned down is an option on each `start`.
-- **A flow files an item by the kind's name.** A flow in a plug-in cannot import a deployment's
-  kinds. The check faults a source that names no kind. A flow's filing can take its kind from a
-  step's output, so a name no kind has and fields the kind refuses are faults at evaluation. So is
-  a `continues` on a worker that cannot continue. [The engine](./engine.md) defines these faults.
+- **A flow files an item by the kind's name,** which can come from a step's output. So an unknown
+  kind, refused fields and a `continues` on a worker that can't continue are faults at evaluation,
+  which [the engine](./engine.md) defines. The check faults a source that names no kind.
 - **`first` reads the order results landed in the history.** `Promise.race` over two handles that
   both hold results would pick by position in the array.
 - **The handle is a real promise with the methods added.** An object with its own `then` method
@@ -390,8 +391,7 @@ type Fault =
 ## Builder decides
 
 - The names of internal functions and files, the split of types across files, and fault wording.
-- The type helpers behind `AnyStep`, `AnyRecipe` and the others, provided a concrete declaration is
-  accepted wherever its `Any` form is asked for.
+- The type helpers behind `AnyStep` and the others, so long as a concrete declaration fits its form.
 
 ## Out of scope
 

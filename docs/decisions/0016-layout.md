@@ -15,16 +15,20 @@ tree and where a helper goes, read the [layout doc](../architecture/repo/layout.
 - Libs hold the types, schemas and pure helpers that two or more packages use, and do no I/O.
   `@boxxy/model`, the home of every shared type, is a lib, so `@boxxy/contract` can import it. The
   kit and the engine's evaluation are libs too, so a deployed package can import them.
-- Plug-ins hold the workers for one outside system and the steps those workers serve, such as
-  `forge-github`. A port that only a plug-in uses lives inside it, with its adapter. A plug-in
-  imports libs and its own outside libraries, and no module, adapter, app or other plug-in. A
-  module, a lib or an adapter never imports a plug-in. Only a server entry names a plug-in.
+- Plug-ins hold workers and the steps those workers serve. A plug-in is named for the system it
+  connects to, such as `github`, and a worker plug-in for the kind of work it runs, such as
+  `worker-agent-sdk`. A port that only a plug-in uses lives inside it, with its adapter. A plug-in
+  publishes a declaration entry, which imports only the kit and zod and which a deployment
+  imports, and a `/server` entry, which only a server entry imports. A plug-in imports libs and its
+  own outside libraries, and no module, adapter, app or other plug-in. A module, a lib or an
+  adapter never imports a plug-in.
 - Deployed packages are the ones another repo installs, such as `@boxxy/testing`. A deployed
   package imports libs only.
 - `examples/` holds an unpublished example deployment, which imports only what a deployment in
   another repo imports.
 - boxxy's repo holds no owner's way of working. An owner's steps, flows and policy live in their
-  deployment repo, and the adapters for their own tools live in their server install, as the
+  deployment repo, beside the plug-ins and adapters for their own tools, which they publish under
+  their own scope and which reach the server only through a server deploy, as the
   [design index](../design/boxxy/README.md#what-lives-where) lays out.
 - `turbo boundaries` tags enforce which kind may import which. `zgeoff/import-zones` pins each
   single-owner import, such as `bun:sqlite` to `adapters/store-sqlite`, and bans I/O, `Date` and

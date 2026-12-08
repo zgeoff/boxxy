@@ -3,26 +3,25 @@
 - **Decision records:** [0005](../../decisions/0005-the-core-stays-generic.md),
   [0019](../../decisions/0019-credential-scope-in-server-config.md)
 
-boxxy's repo ships two plug-ins: `worker-process`, which runs each agent session as a local
-process, and `forge-github`, which reads and merges pull requests on GitHub. Each carries next to no
-opinion on how the owner works, so the example deployment runs on them with nothing outside the
-repo. An owner's server install composes `@boxxy/server` with these plug-ins, the adapters it
-picks, and the owner's own adapters for their own tools.
-[What lives where](./README.md#what-lives-where) says which repo holds each part.
+A plug-in gives the server workers: what runs a step out in the world. boxxy's repo ships two worker
+plug-ins with next to no opinion, `worker-agent-sdk` for agent sessions and `worker-process` for
+commands, and `@boxxy/github`, a plug-in with one function worker that merges pull requests. A
+plug-in author reads this doc to write one, with `@boxxy/github` as the worked example of a
+function worker. An owner's server install composes `@boxxy/server` with the plug-ins and adapters
+it picks. [What lives where](./README.md#what-lives-where) says which repo holds each part.
 
 ## Shape
 
 ```mermaid
 flowchart LR
   install[server install] -->|"startServer(parts)"| server["@boxxy/server"]
-  install --> plugins[plug-ins]
-  install --> adapters[adapters]
   server --> dispatch
+  dispatch -->|"WorkerPort"| sdk[worker-agent-sdk]
   dispatch -->|"WorkerPort"| process[worker-process]
-  dispatch -->|"WorkerPort"| merge[forge-github merge job]
-  process -->|"claude -p"| agent[agent process]
-  agent -->|"attempt.finish"| server
-  merge --> github[GitHub]
+  dispatch -->|"WorkerPort"| fn[function workers]
+  sdk -->|"query()"| agent[Claude Code child process]
+  process --> command[a command in a worktree]
+  fn --> gh[GitHub]
 ```
 
 ## Contracts
@@ -36,16 +35,16 @@ The default entry in boxxy's repo passes only boxxy's own parts.
 // the owner's server install
 import { startServer } from '@boxxy/server';
 import { sqliteStore, bunBundler, tokenAuth } from '@boxxy/server/adapters';
-import { workerProcess } from '@boxxy/worker-process';
-import { forgeGithub } from '@boxxy/forge-github';
+import { workerAgentSdk } from '@boxxy/worker-agent-sdk/server';
+import { github } from '@boxxy/github/server';
 
 const server = await startServer({
   config, // the server's configuration, parsed at start-up
   store: sqliteStore({ path: '/var/lib/boxxy/boxxy.db' }),
   bundler: bunBundler(),
   auth: [tokenAuth({ tokens: config.ownerTokens })],
-  plugins: [workerProcess(config.workerProcess), forgeGithub(config.forgeGithub)],
-  sinks: [], // the record's consumers; none keeps the facts in the outbox only
+  plugins: [workerAgentSdk(config.agentSdk), github(config.github)],
+  sinks: [], // the record's consumers; with none, the facts stay in the outbox
 });
 // → { url: 'http://127.0.0.1:7410', stop: [Function] }
 //   or throws at start-up, naming each part that refused its configuration
@@ -64,13 +63,12 @@ interface ServerParts {
   readonly sinks: readonly FactSink[]; // the record's port
 }
 
-// what a plug-in package exports for the server; the kit's `Plugin` is what a deployment imports
+// what a plug-in's `/server` entry returns; the kit's `Plugin` is what a deployment imports
 interface ServerPlugin {
-  readonly plugin: Plugin; // the kit's declaration: its workers and the steps they serve
+  readonly plugin: Plugin; // the declaration: its workers and the steps they serve
   readonly hosts: Readonly<Record<string, WorkerPort>>; // one per worker name, as dispatch defines
 }
 
-// proves that a call to the owner's procedures comes from the owner
 interface OwnerAuth {
   readonly name: string;
   check(request: Request): Promise<{ kind: 'owner'; who: string } | { kind: 'not-mine' }>;
@@ -82,20 +80,57 @@ interface RunningServer {
 }
 ```
 
-### worker-process
+### Writing a plug-in
 
-`worker-process` runs `claude -p --output-format json` in a fresh git worktree, one process per
-attempt.
+A plug-in publishes two entries. The declaration entry holds its steps and workers, imports only
+the kit and zod, and is what a deployment imports. The `/server` entry holds the code that runs
+each worker, and only a server install imports it. A deployment that imports a `/server` entry is
+the kit's `imports-server-package` fault, because deployment code runs with no network and no
+credentials. Server code reaches the server only when its package is published and the server is
+deployed, never when a deployment commit merges.
+
+The simplest worker is a function. The kit turns one async function into the port dispatch calls:
 
 ```ts
-// @boxxy/worker-process
-export const agentProcess = defineWorker({
-  name: 'agent-process',
+// @boxxy/kit
+declare function defineFunctionWorker<S extends AnyStep, Settings extends z.ZodObject>(worker: {
+  name: string;
+  step: S; // the one step this worker serves
+  settings: Settings; // what a recipe sets
+  effects?: 'read' | 'write'; // `write` when left out
+}): FunctionWorker<S, Settings>; // a Worker that cannot continue a run or ask a question
+
+declare function hostFunction<S extends AnyStep, Settings extends z.ZodObject>(
+  worker: FunctionWorker<S, Settings>,
+  run: (input: z.output<S['input']>, context: FunctionContext<Settings>) => Promise<StepResult<S>>,
+): WorkerPort;
+
+interface FunctionContext<Settings extends z.ZodObject> {
+  readonly settings: z.output<Settings>; // the recipe's settings
+  readonly signal: AbortSignal; // aborted by `stop`, and when the recipe's timeout passes
+  readonly attemptId: string;
+  readonly draft: boolean; // the item runs on a draft
+}
+```
+
+`hostFunction` starts `run` when dispatch calls `start`, answers `read` with `going` until it
+settles, aborts the signal on `stop`, and parses the returned value with the step's outcome schema.
+
+### worker-agent-sdk
+
+`worker-agent-sdk` runs each agent attempt through the Claude Agent SDK, which spawns the Claude
+Code binary as a child process in a fresh git worktree.
+
+```ts
+// @boxxy/worker-agent-sdk
+export const agentSession = defineWorker({
+  name: 'agent-session',
   settings: z.object({
     agent: z.string(), // an entry in the install's configuration, which gives the environment
     model: z.string(),
-    effort: z.string(),
+    effort: z.enum(['low', 'medium', 'high', 'max']),
     prompt: z.string(), // a prompt in the deployment; its template reads the run's input
+    tools: z.array(z.string()), // the tools the agent may use; it sees no others
   }),
   can: { continue: true },
   effects: 'write',
@@ -103,115 +138,133 @@ export const agentProcess = defineWorker({
 ```
 
 ```ts
-// the install's configuration for worker-process
+// the install's configuration for worker-agent-sdk
 {
   root: '/var/lib/boxxy/work', // mirrors and worktrees live here
   agents: {
-    // the environment each agent's process gets, and nothing else
-    boxxy: {
-      env: { GITHUB_TOKEN: { secret: 'github-boxxy' }, ANTHROPIC_API_KEY: { secret: 'anthropic' } },
-    },
+    // the whole environment of each agent's process
+    boxxy: { env: { GITHUB_TOKEN: { secret: 'github-boxxy' }, ANTHROPIC_API_KEY: { secret: 'anthropic' } } },
   },
+  tryAgent: 'boxxy-try', // the agent every attempt on a draft runs as
 }
 ```
 
-| Port call | What `worker-process` does                                                            |
-| --------- | ------------------------------------------------------------------------------------- |
-| `start`   | fetches the repo mirror, adds a worktree at the start commit, spawns `claude -p`      |
-| `read`    | `going` while the process runs; on exit, `done` or `failed` from the JSON output      |
-| `answer`  | never called: the worker asks no questions                                            |
-| `wake`    | never called: the worker never sleeps                                                 |
-| `stop`    | kills the process; the worktree stays                                                 |
-| `forget`  | removes the attempt's worktree                                                        |
+| Port call | What `worker-agent-sdk` does                                                              |
+| --------- | ----------------------------------------------------------------------------------------- |
+| `start`   | adds a worktree at the start commit and calls `query()` with the options below            |
+| `read`    | `going` while the query runs; on its result, `done`, `asked` or `failed`                  |
+| `answer`  | resumes the session by its id with the person's answer to the deferred question           |
+| `wake`    | never called: the worker never sleeps                                                     |
+| `stop`    | aborts the query through its abort controller; the worktree stays                         |
+| `forget`  | removes the attempt's worktree                                                            |
 
-The repo comes from the run's field bag, under `repo`. A run with no `repo` field runs in an empty
-folder. A start with `continues` spawns `claude -p --resume <session id>` in the worktree of the
-attempt it continues. The `recorded` bag holds `repo` and `startCommit`.
+The options of each `query()`:
 
-An agent ends its attempt with one call to the server. The server checks the value against the
-step's schema at the call, and returns an invalid value to the agent without failing the attempt:
+- `cwd` is the worktree, and `model`, `effort` and the tools come from the recipe's settings.
+- `permissionMode: 'dontAsk'`, so a tool outside the recipe's list is refused, never prompted.
+- `env` is the agent entry's environment and nothing else. The SDK's `env` replaces the child's
+  environment, so nothing of the server's reaches the agent.
+- `outputFormat: { type: 'json_schema', schema }`, where `schema` is the step's outcome union, each
+  member `{ outcome, value }`. `read` takes the outcome from the result's `structured_output`. The
+  SDK re-prompts the agent on a value that misses the schema.
+- A `PreToolUse` hook defers the built-in `AskUserQuestion` tool, so a question parks the attempt.
+- `resume: <session id>` for `continues` and for an answer.
 
-```sh
-boxxy attempt finish --outcome built --value-file out.json
-# → {"kind":"recorded","run":"build/1","attempt":2}
-#   or exit 1: {"error":{"code":"invalid_value","issues":[{"path":"pullRequest.number",
-#   "message":"expected number"}]}}
-```
+`read` maps the result's `usage` and `modelUsage` to [the record's usage](./record.md). The
+`recorded` bag holds `repo`, `startCommit` and `sessionId`. The repo comes from the run's field bag,
+under `repo`. A run with no `repo` field runs in an empty folder.
 
-`worker-process` puts the server's URL and a token for this attempt alone in the process's
-environment. On exit, `read` answers `done` with the value the call recorded, or `failed` with the
-reason `exited with no outcome`. The JSON output gives the session id and the usage by model.
+### worker-process
 
-### forge-github
-
-`forge-github` holds the `Forge` port, its GitHub adapter, the `merge` step and the merge job. The
-port is internal to the plug-in.
+`worker-process` runs one command in a fresh worktree, then turns what the command left into the
+step's outcome. A test suite, a linter and a review tool with a CLI are examples. A plug-in for the
+tool supplies both functions in its `/server` entry, so the command and its parsing stay with the
+tool's owner.
 
 ```ts
-// @boxxy/forge-github
+// @boxxy/worker-process
+declare function defineProcessWorker<S extends AnyStep, Settings extends z.ZodObject>(worker: {
+  name: string;
+  step: S;
+  settings: Settings;
+  effects?: 'read' | 'write';
+}): ProcessWorker<S, Settings>;
+
+// @boxxy/worker-process/server
+declare function hostProcess<S extends AnyStep, Settings extends z.ZodObject>(
+  worker: ProcessWorker<S, Settings>,
+  run: {
+    command(input: z.output<S['input']>, settings: z.output<Settings>): readonly string[]; // argv
+    env: Readonly<Record<string, string>>; // the whole environment; nothing of the server's
+    outcome(folder: string, exit: { code: number; stderr: string }): Promise<StepResult<S>>;
+  },
+): WorkerPort;
+```
+
+The command never asks a question and never continues. `stop` kills it.
+
+### github
+
+`@boxxy/github` is boxxy's reference plug-in: one step, `merge`, served by one function worker
+over a small GitHub port. It carries no rule about when to merge. The deployment's flow decides
+which checks and heads must hold. A flow that needs a sign-off runs a `person` step first, and puts
+the signed-off head in `heads`.
+
+```ts
+// @boxxy/github
+const pullRequest = z.object({ repo: z.string(), number: z.number().int() });
+
 export const merge = defineStep({
   name: 'merge',
   input: z.object({
     pullRequest,
     heads: z.array(z.string()).min(1), // every head the flow requires; each must be the current one
-    signedOffHead: z.string().nullable(), // the head a person approved, when a sign-off ran
+    checks: z.array(z.string()), // required beside the base branch's own required checks
   }),
   outcomes: {
     merged: z.object({ commit: z.string() }),
     repair: z.object({ cause: z.enum(['conflict', 'checks-red']), failed: z.array(z.string()) }),
     stale: z.object({ head: z.string() }), // the current head is not every head in `heads`
-    'needs-signoff': z.object({
-      head: z.string(),
-      rules: z.array(z.string()), // the sign-off rules that matched
-      truncated: z.boolean(), // GitHub cut the changed paths short
-    }),
     closed: z.object({}),
     stalled: z.object({ pending: z.array(z.string()) }), // a required check stayed pending
     refused: z.object({ reason: z.string() }), // GitHub refused a clean, green head
-    // no pull request to read, or a repo the job may not write to
-    blocked: z.object({ reason: z.string() }),
+    blocked: z.object({ reason: z.string() }), // a repo the job may not write to
   },
 });
 
-export const mergeJob = defineWorker({
+export const mergeJob = defineFunctionWorker({
   name: 'merge-job',
-  settings: z.object({
-    method: z.enum(['merge', 'squash', 'rebase']),
-    checks: z.array(z.string()), // required beside the base branch's own required checks
-    signoff: z.array(z.object({ name: z.string(), paths: z.array(z.string()) })), // path globs
-  }),
-  can: { continue: false },
-  effects: 'write',
+  step: merge,
+  settings: z.object({ method: z.enum(['merge', 'squash', 'rebase']) }),
 });
-
-const pullRequest = z.object({ repo: z.string(), number: z.number().int(), url: z.string() });
 ```
 
 ```ts
-// inside @boxxy/forge-github. Adapters: GitHub, and an in-memory fake for its tests.
-interface Forge {
+// @boxxy/github/server
+export function github(config: GithubConfig): ServerPlugin {
+  const live = githubPort(config.app); // the App's installation token
+  const scratch = githubPort(config.scratchToken); // reaches the scratch repos alone
+  return {
+    plugin: githubPlugin,
+    hosts: {
+      'merge-job': hostFunction(mergeJob, (input, context) =>
+        mergeIfGreen(context.draft ? scratch : live, input, context)),
+    },
+  };
+}
+
+// inside @boxxy/github. Adapters: GitHub, and an in-memory fake for its tests.
+interface GithubPort {
   readPullRequest(ref: PullRequestRef): Promise<PullRequestReading | Unreadable>;
   merge(request: MergeRequest): Promise<MergeAnswer>; // the ref, the head, the method, the title
 }
 
-interface PullRequestReading {
-  readonly state: 'open' | 'merged' | 'closed';
-  readonly head: string;
-  readonly mergeable: 'clean' | 'conflict' | 'unknown';
-  readonly baseRequired: readonly string[]; // the base branch's required checks
-  readonly checks: ReadonlyMap<string, 'success' | 'failure' | 'pending'>;
-  readonly changedPaths: { kind: 'all' | 'truncated'; paths: readonly string[] };
-  readonly mergeCommit: string | null;
-}
-```
-
-```ts
-// the install's configuration for forge-github
+// the install's configuration for @boxxy/github
 {
-  app: { id: 1234, key: { secret: 'github-app-key' } }, // the live token: the App's installation
+  app: { id: 1234, key: { secret: 'github-app-key' } },
   repos: ['acme/widgets'], // the repos the merge job may write to
   scratch: { 'acme/widgets': 'acme/widgets-scratch' }, // the try target: real repo to scratch repo
-  scratchToken: { secret: 'github-scratch' }, // a token that reaches the scratch repos alone
+  scratchToken: { secret: 'github-scratch' },
 }
 ```
 
@@ -219,100 +272,104 @@ interface PullRequestReading {
 
 A try writes to a scratch repo that the install's configuration names, and never to the real one.
 No GitHub credential can be limited to a branch pattern, so the boundary is the repo. A deployment
-cannot set a scratch repo, so a draft cannot widen its own reach.
+cannot set a scratch repo, so a draft cannot widen its own reach. Every write worker follows the
+rule [dispatch](./dispatch.md) states for an item on a draft; for these plug-ins that means:
 
-- **A merge or a read of a pull request.** For a live item, the App's installation token. On a
-  draft, the scratch token. `forge-github` builds one `Forge` adapter with each, and gives the merge
-  job the scratch one for an item on a draft.
-- **A push by an agent.** For a live item, the environment of the agent the recipe names. On a
-  draft, the environment of the try agent that the worker's configuration names, whatever agent
-  the recipe names. Every worker plug-in that hosts agents follows this rule.
+- **A merge** uses the scratch GitHub port on a draft, and the live one
+  otherwise.
+- **A push by an agent** runs as the install's `tryAgent` on a draft, whatever agent the recipe
+  names, with an environment that reaches the scratch repos alone.
 
 ## Constraints
 
 - No package in boxxy's repo outside `plugins/` names a pull request, a review, a merge or a forge.
+- A plug-in's declaration entry imports only the kit and zod. Its `/server` entry is the only place
+  its workers' code lives.
 - `startServer` refuses to start when two plug-ins declare one worker name, when a plug-in's
   `hosts` misses a worker its declaration names, or when `auth` is empty.
-- A deployment's recipe that names a worker no plug-in in the install hosts is the check's
-  `unknown-worker` fault, so a deployment that needs a plug-in fails to load where it is missing.
-- An agent process gets the environment its agent entry names, and nothing from the server's own
-  environment.
-- An attempt's token reaches only `attempt.finish` and the reads of that attempt's own run, and
-  stops working when the attempt settles.
-- Only the attempt's own token can finish it. A second call with the same outcome and value answers
-  `recorded` again and changes nothing.
-- When the agent's value fails the step's schema, the server records nothing and returns every
-  schema issue.
-- A process that exits before a finish call settles `failed`. A server restart kills every agent
-  process, and each attempt reads `gone` and is lost.
+- A recipe that names a worker no plug-in in the install hosts is the check's `unknown-worker`
+  fault, so a deployment that needs a plug-in fails to load where it is missing.
+- A function worker's `run` may run twice for one attempt after a server restart, so it is safe to
+  run again: a merge of a pull request already merged at the head answers `merged`.
+- A value that fails the step's outcome schema fails the attempt, from any worker.
+- An agent process and a command get the environment their configuration names, and nothing from
+  the server's own environment.
+- When the SDK's structured output retries run out (`error_max_structured_output_retries`), the
+  attempt fails and spends an attempt.
+- A server restart ends every agent query and command; each attempt reads `gone` and is lost.
 - The merge job merges only when the pull request's head equals every head in `heads`, the pull
   request has no conflict, and every required check is green at that head. A head that differs
-  ends the run `stale`.
-- The required checks are the union of the merge job's `checks` and the base branch's required
-  checks.
-- When a sign-off rule's paths match the changed paths, or GitHub cut the changed paths short, the
-  merge ends `needs-signoff` unless `signedOffHead` is the current head.
-- The merge job refuses a pull request in a repo outside its configuration's `repos`, and the run
-  ends `blocked`.
-- On a draft, the merge job holds only the scratch `Forge`. It refuses a pull request outside the
-  scratch repos, and the run ends `blocked`.
+  ends the run `stale`. The required checks are the union of `checks` and the base branch's own.
+- The merge job refuses a pull request in a repo outside its configuration's `repos`, and on a
+  draft one outside the scratch repos, and the run ends `blocked`.
 - A worker reads the scratch repo and the try agent from the install's configuration, and never
   from a deployment, an item or a run's input.
-- A worker has a try target for a repo only when its configuration names a scratch repo for it.
-  With none, [dispatch](./dispatch.md) refuses the attempt before a worker starts.
-- The server refuses to start when a scratch repo is also a real repo in `repos`, or when the try
-  agent's entry is not scoped to the scratch repos alone.
+- A write worker has a try target for a repo only when its configuration names a scratch repo for
+  it. With none, dispatch refuses the attempt before the worker starts.
+- The server refuses to start when a scratch repo is also in `repos`, or when the try agent's
+  environment reaches a repo outside the scratch repos.
 
 ## Decisions
 
 - **An agent never decides a merge.** The merge job applies one pure rule to what GitHub reports.
-- **A worker hosted in the server defines the step it serves.** The merge job needs the merge
-  step's exact input, so the step lives in `forge-github`. A step an agent runs lives in the
-  deployment. [0005](../../decisions/0005-the-core-stays-generic.md)
+- **A worker hosted in the server defines the step it serves,** so the merge step lives in
+  `@boxxy/github`. A step an agent runs lives in the deployment.
+  [0005](../../decisions/0005-the-core-stays-generic.md)
+- **boxxy ships the agent SDK worker, a command worker and function workers.** Agents are one kind
+  of worker; a deployment moves a step between kinds by changing its recipe.
 - **A try pushes to a scratch repo that the install's configuration names.**
   [0019](../../decisions/0019-credential-scope-in-server-config.md)
 
 ## Designer's calls and assumptions
 
-- **The merge step takes a list of heads.** A deployment's flow decides which steps must cover a
-  head before a merge, such as a review and a verify. The option turned down is one named field per
-  kind of check, which would put one owner's flow into the plug-in.
-- **An agent reports its outcome through a call, not through its last message.** The call is
-  checked against the schema while the agent can still correct the value. The option turned down is
-  parsing the JSON output's final message, which the agent can no longer change.
-- **`worker-process` asks no questions.** A step that needs a person declares an outcome for it,
-  and the flow starts a run on the `person` worker.
-- **Assumes `claude -p --output-format json` prints the session id and the usage by model.** Its
-  docs list both. Before building `read`, the builder runs one session and reads the output. When
-  usage by model is missing, `read` reports the usage under the recipe's model.
-- **Assumes `--resume` continues a session from the same working folder.** Before building
-  `continues`, the builder resumes one session in its worktree. When it fails, the worker declares
-  `can: { continue: false }`.
+- **The merge step takes a list of heads and a list of checks.** The flow decides what must cover a
+  head before a merge, such as a review, a verify or a person's sign-off. The option turned down is
+  a field per kind of check, or sign-off rules in the merge job, which would put one owner's flow
+  into the plug-in.
+- **An agent's outcome is the SDK's structured output.** The SDK checks the value and re-prompts
+  while the agent can still correct it. The option turned down is a CLI call the agent makes to
+  finish, which needs a token and a procedure per attempt.
+- **A question is a deferred `AskUserQuestion`.** The attempt parks with its session id and gives
+  up its seat, and the answer resumes the session.
+- **A plug-in has a declaration entry and a `/server` entry.** The deployment bundle then holds no
+  network or credential code. The option turned down is one entry, which would pull a worker's
+  outside libraries into a bundle that runs with no network.
+- **Assumes a deferred `AskUserQuestion` resumes with the person's answer.** The SDK docs describe a
+  `PreToolUse` hook that returns `defer`, then a resume. Before building `answer`, the builder
+  parks and resumes one session. When it fails, the worker declares that it asks no questions, and
+  a step that needs a person declares an outcome for it.
+- **Assumes an aborted query leaves its session resumable.** The SDK docs leave the session's state
+  after an abort open. Before building `stop`, the builder aborts one query and resumes it. When
+  the resume fails, a stopped attempt's session is never continued.
+- **Assumes the SDK reports usage per query.** The result carries `usage` and `modelUsage`. Before
+  building `read`, the builder runs one session and maps both. A resumed session's figures must
+  cover that query alone; when they don't, `read` reports `unavailable`.
 
 ## Accepted risks
 
-- **A server restart loses every agent process.** It reaches the owner as runs that start again
-  from their input, at the cost of the lost work. Each lost attempt shows in the record, and the
-  recipe's attempts bound the repeats.
-- **A scratch repo falls behind its real repo.** It reaches the owner, whose try fails to apply or
-  runs against old code. The try's record shows the start commit, and a push of the real repo's
-  branch to the scratch repo puts it right.
-- **Two tries that push to one scratch repo can collide on a branch name.** It reaches the owner as
-  a failed try, which shows in the try's record. A second try puts it right.
+- **A server restart loses every agent query and command.** It reaches the owner as runs that start
+  again from their input. Each lost attempt shows in the record, and the recipe's attempts bound
+  the repeats.
+- **A session resumes only on the host that ran it,** because the SDK keeps transcripts in local
+  files. A move to another host loses the sessions a `continues` or an answer needs; those attempts
+  fail and show in the record.
+- **A scratch repo falls behind its real repo.** The try's record shows the start commit, and a push
+  of the real repo's branch to the scratch repo puts it right.
+- **Two tries that push to one scratch repo can collide on a branch name.** It shows as a failed try
+  in its record, and a second try puts it right.
 
 ## Builder decides
 
 - The names of internal functions and files, and the adapters' module paths.
-- How `worker-process` keeps one mirror per repo and names each worktree.
+- How the agent worker keeps one mirror per repo and names each worktree.
 - The wording of each refusal at start-up.
 
 ## Out of scope
 
-- A worker host for any tool of the owner's, a caller proof, a notifier and a consumer of the
-  record: the owner's adapters, in the owner's server install. See
-  [the open question](./README.md#open-questions).
-- A review or a verify tool: an agent runs it inside its session, and the deployment's step holds
-  its outcome.
+- The owner's plug-ins and adapters for their own tools: they live in the owner's deployment repo
+  and are published under the owner's scope. See [What lives where](./README.md#what-lives-where).
+- Review and verify: a deployment runs them as agent steps, as commands, or through a plug-in of
+  its own.
 - A merge queue or a merge train. A deployment's flow decides how its items land.
 - How a run gets a seat: [dispatch](./dispatch.md). The facts each attempt emits:
   [the record](./record.md). Drafts and tries: [developing a deployment](./dev-loop.md).
@@ -320,5 +377,5 @@ cannot set a scratch repo, so a draft cannot widen its own reach.
 ## Open questions
 
 - **For the owner: which repos get a scratch repo first?** The scratch repos, the scratch token and
-  the try agent's entry are set up outside boxxy. Until then, no write worker can run for an item
-  on a draft. Tests and the plan still work.
+  the try agent are set up outside boxxy. Until then, no write worker runs for an item on a draft.
+  Tests and the plan still work.

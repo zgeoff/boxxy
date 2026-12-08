@@ -8,7 +8,7 @@ Updated: 2026-12-08
 Some agent sessions need a credential that others must never hold, such as a review session's clone
 token or a live check's prod credentials for one repo. Each session runs as an agent, and the worker
 plug-in gives it the credentials of that agent's entry: a broker profile on a worker host, or an
-environment in `worker-process`'s configuration. Set where each such agent may run in the server
+environment in `worker-agent-sdk`'s configuration. Set where each such agent may run in the server
 config. Pick the agent a step uses in the deployment, through the settings of the step's recipe.
 
 - The server config lists each agent whose entry holds a credential, with the steps it may

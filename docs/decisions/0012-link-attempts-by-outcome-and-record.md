@@ -9,8 +9,8 @@ boxxy links an attempt to its pull request by the outcome that the attempt's own
 to its commits by what the worker host reports.
 
 - The outcome of the step that opens a pull request names it, and the head it pushed. Only the
-  session of an attempt can finish that attempt, so the pull request is tied to the attempt that
-  sent it.
+  attempt's own session returns its outcome, so the pull request is tied to the attempt that sent
+  it.
 - The record carries the commit each attempt started at, in the bag the worker records at the
   start.
 - The merge job refuses a pull request in a repo outside its configuration.

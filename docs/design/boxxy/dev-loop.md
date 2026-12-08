@@ -202,7 +202,7 @@ interface TryFiled {
 A try target is where a worker writes for an item on a draft, in place of the real thing. Set a
 writing worker's try target in the server's configuration: neither a deployment nor a draft can set
 one. [Dispatch](./dispatch.md) applies the rule before each start, and
-[plug-ins](./plugins.md#the-try-boundary) defines the try target of a forge and of an agent.
+[plug-ins](./plugins.md#the-try-boundary) defines the try target of GitHub and of an agent.
 
 ### Why
 

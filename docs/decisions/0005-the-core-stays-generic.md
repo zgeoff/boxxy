@@ -10,7 +10,7 @@ a plug-in or a deployment, never into a special case in core code. The kit is th
 functions that a plug-in and a deployment declare their steps, flows and policy with.
 
 - The core knows no step by name. Software work lives in the owner's deployment, and only the merge,
-  which the server runs, lives in a plug-in for the forge.
+  which the server runs, lives in a plug-in, `@boxxy/github`.
 - Core churn is the measure: the share of new needs that changed core code instead of a plug-in or
   a deployment, beside boxxy's own upkeep cost (proposed).
 - The item model never learns how dispatch works.
