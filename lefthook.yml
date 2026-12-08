@@ -35,6 +35,7 @@ pre-commit:
         - '**/coverage/**'
         - '.worktrees/**'
         - 'docs/design/boxxy/sketches/**'
+        - 'docs/spikes/**'
         - 'packages/pepys/src/generated/**'
       run: node_modules/.bin/format-codemod --quiet {staged_files}
       stage_fixed: true

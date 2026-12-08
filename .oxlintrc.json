@@ -11,6 +11,7 @@
     ".reviews/**",
     ".worktrees/**",
     "docs/design/boxxy/sketches/**",
+    "docs/spikes/**",
     "packages/pepys/src/generated/**"
   ],
   "rules": {
