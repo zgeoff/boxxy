@@ -13,13 +13,13 @@ your worktree.
 
 1. Run `bun verify use --target prod`, then `bun verify use --feature owner-mcp`. Expect: `ok: true`
    from each.
-2. Read the door's origin and the secret of the read-scope client `service:wringer-ro` from the item
-   `boxxy verify prod mcp client` in the `boxxy` vault of 1Password. Set both only on the `attach`
-   line. Never print the secret:
+2. Check that `BOXXY_PROD_ITEM_REF` is set. It is the 1Password `op://` reference to the item that
+   holds the door's origin in its `origin` field, and the secret of the read-scope client in its
+   `credential` field. When it is empty, give that in your reply, and go to step 6. Set the origin
+   and the secret only on the `attach` line. Never print the secret:
 
    ```bash
-   item='op://boxxy/boxxy verify prod mcp client'
-   origin="$(op read "$item/origin")" && secret="$(op read "$item/credential")" &&
+   origin="$(op read "$BOXXY_PROD_ITEM_REF/origin")" && secret="$(op read "$BOXXY_PROD_ITEM_REF/credential")" &&
      BOXXY_PROD_ORIGIN="$origin" BOXXY_PROD_MCP_SECRET="$secret" bun verify attach
    unset secret
    ```

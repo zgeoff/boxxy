@@ -115,29 +115,31 @@ from wringer's template. It never starts boxxy and reads no verdict.
 
 ## The verify phase of a pipeline
 
-An agent that opens a pull request in this repo follows `AGENTS.md`. The rest of this doc covers
+An agent that opens a pull request in this repo follows `AGENTS.md`. The rest of this section covers
 what boxxy's server does for a repo it runs work in. Inside boxxy's pipeline, the `verify` phase
 grades a change between review and merge when a repo's rules put it there; the
-[review and merge design](../../design/boxxy/review-and-merge.md#the-verifier) owns it. The phase
-and the verifier read the report and the `verify / gate` check of a wringer release that has a gate,
-in which each feature has a journey, a script of commands with the values it expects. This repo's
-own verify setup has neither, so the verifier reads a pull request of this repo as `not-covered`.
+[review and merge design](../../design/boxxy/review-and-merge.md#the-verifier) owns it.
+
+The phase and the verifier read the report and the `verify / gate` check of a repo on a wringer
+release that has a gate, any release before 0.6.0. In such a repo, each feature has a journey, a
+script of commands with the values it expects, and a path map that tells the gate which changed
+files touch it. This repo's own verify setup has neither a gate nor journeys, so the verifier reads
+a pull request of this repo as `not-covered`.
 
 The grader closes out `verified` or `failed` when it graded the change, so the attempt succeeds
 either way and the item goes on to merge or back to build. `blocked` and `abandoned` mean it graded
 nothing, so the attempt fails. A grader that ran in the builder's
 [kept session](../work/sessions.md#the-kept-session) leaves that session on the item after either
 graded outcome, so the next build wakes it. The grader never changes the code, so the merge reads
-the head the review passed. When a rework pushes a new head, the next grader reruns only the
-journeys of features the rework touched; the others keep their verdicts.
+the head the review passed. In a repo with a gate, when a rework pushes a new head, the next grader
+reruns only the journeys of features the rework touched; the others keep their verdicts.
 
-A rules file that skips the verify step once `verify / gate` passes
-([step gates and skips](../work/pipeline.md#step-gates-and-skips)) leaves every verdict to the
-verify phase, so its prompts split the work:
+A repo with a gate can skip the verify step once `verify / gate` passes
+([step gates and skips](../work/pipeline.md#step-gates-and-skips)). Its rules file then leaves every
+verdict to the verify phase, so its prompts split the work:
 
 - The build phase writes or changes the journey, the feature file and the path map of each feature
-  it adds or changes, and runs `bun verify lint`, the command `bun run verify:lint` runs. It records
-  no verdict and publishes no report.
+  it adds or changes, and runs `bun verify lint`. It records no verdict and publishes no report.
 - The build and rework prompts say that `verify / gate` stays red until the verify phase runs, so
   the builder leaves it red.
 - Only the verify phase records verdicts and runs `bun verify publish`.
@@ -157,8 +159,9 @@ against the deployed system, through the repo's own verify CLI. Give the repo's 
 
 ## What the merge step reads
 
-The merge step never reads the grader's outcome. It reads the gate through the verifier adapter,
-which reads the gate's check run at the pull request's head and the body's data comment:
+The merge step never reads the grader's outcome. In a repo with a gate, it reads the gate through
+the verifier adapter, which reads the gate's check run at the pull request's head and the body's
+data comment:
 
 - `verified` when the gate's check run succeeded and the comment parses, with one verified feature
   per entry;

@@ -12,7 +12,7 @@ interface CheckedRefusal {
 const recordInstead = 'record a test or a live-check that you ran';
 
 const recordVerdict =
-  'record the verdict that `bun verify done` gave on your machine as a live-check';
+  "record as a live-check the verdict you gave on your machine by the repo's verify skill";
 
 // One line for the agent to act on. The rules repository's pipeline contract tells a builder never
 // to wait for CI, so each line points at a `test` or a `live-check`.
@@ -45,13 +45,13 @@ export function describeCheckedRefusal(refusal: CheckedRefusal): string {
     .with(
       'verify-pending',
       () =>
-        `the verify gate has not finished at ${head}: do not wait for CI; ${recordVerdict}, and close out`,
+        `boxxy read no finished verify gate at ${head}: do not wait for CI; ${recordVerdict}, and close out`,
     )
     .with('verify-failed', () => `the verify gate did not pass at ${head}${note}: ${recordVerdict}`)
     .with(
       'verdict-missing',
       () =>
-        `the verify report at ${head} lists no verified feature "${feature}": run its journey and \`bun verify done\`, then record that verdict as a live-check`,
+        `the verify report at ${head} lists no verified feature "${feature}": check that feature and record its verdict as the repo's verify skill says, then record that verdict as a live-check`,
     )
     .otherwise(() => `boxxy refused: ${refusal.reason}`);
 }

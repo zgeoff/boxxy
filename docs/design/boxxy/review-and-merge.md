@@ -97,7 +97,7 @@ Section 4 of [`01-usage.ts`](./sketches/next/review-and-merge/01-usage.ts) maps 
 
 ## The verifier
 
-The `verify` phase runs an agent session that drives the real app with the repo's verify CLI and records a verdict for each changed feature. Its input is the pull request and its head. wringer picks the features in scope from the paths the pull request changed. The agent closes out with one of four outcomes:
+The `verify` phase runs an agent session that drives the real app with the repo's verify CLI and records a verdict for each changed feature. Its input is the pull request and its head. The agent reads the change and picks the features it touches; on a wringer release with a gate, wringer picks them from the paths the pull request changed. The agent closes out with one of four outcomes:
 
 | Outcome | Edge |
 | --- | --- |
@@ -106,13 +106,13 @@ The `verify` phase runs an agent session that drives the real app with the repo'
 | `blocked`, with a question | hold, and the question reaches the owner |
 | `abandoned` | runs once more; a second `abandoned` in a row holds the item with `attempts used up` |
 
-The verdict reaches the merge in three steps. A repo that requires `verify / gate` holds the merge on step 2, and step 3 only records the reading:
+In a repo on a wringer release with a gate, any release before 0.6.0, the verdict reaches the merge in three steps. A repo that requires `verify / gate` holds the merge on step 2, and step 3 only records the reading:
 
 1. The verify agent runs the journeys, writes wringer's report into the pull request body with `bun verify publish`, and then closes out `verified`, which moves the item on to merge.
 2. The CI check `verify / gate` reads that report and fails a change whose features lack a fresh verdict. The gate computes wringer's fingerprint of the change, which needs a checkout, and the server has none.
 3. The merge job calls `Verifier.readAt(pullRequest, head)`. The wringer adapter builds the `VerifyReading` from the latest `verify / gate` run at the head and the data comment of the report in the body, which holds one claim for each recorded verdict. A head with no gate check run that passed or failed reads `not-covered`, never `verified`; a cancelled or skipped run gave no verdict. A commit status of the gate's name never counts, because any token that may write statuses can post one. `decideMerge` does not gate on this reading, and the close-out records it. A repo that wants the gate to hold a merge requires `verify / gate` in its ruleset, and the merge waits for that check like any other.
 
-[verify maps](../../architecture/repo/verify-maps.md#the-verify-phase-of-a-pipeline) owns what the grading agent does, the report, and the `verify / gate` workflow. The workflow runs on `pull_request` with the types `opened`, `synchronize`, `reopened` and `edited`, because the report lives in the body.
+[verify maps](../../architecture/repo/verify-maps.md#the-verify-phase-of-a-pipeline) owns what the grading agent does and what the merge step reads. A repo with a gate runs `verify / gate` again when someone edits the pull request's body, because the report lives in the body ([evidence](../../architecture/work/attempts.md#evidence)).
 
 ## The merge step
 
