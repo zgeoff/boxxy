@@ -100,16 +100,22 @@ export async function writePackageTarballs(options: PackageTarballsOptions): Pro
       .with({ kind: 'public' }, (manifest) => writePackageTarball(entry.path, manifest, options))
       .exhaustive();
 
-    if (result.kind === 'refused') {
-      for (const fault of result.faults) {
+    const refusals = match(result)
+      .with({ kind: 'packed' }, (entryResult) => {
+        packed.push(entryResult.tarball);
+
+        return [];
+      })
+      .with({ kind: 'skipped' }, () => [])
+      .with({ kind: 'refused' }, (entryResult) => entryResult.faults)
+      .exhaustive();
+
+    if (refusals.length > 0) {
+      for (const fault of refusals) {
         options.writeError(`::error::${fault}\n`);
       }
 
       return 1;
-    }
-
-    if (result.kind === 'packed') {
-      packed.push(result.tarball);
     }
   }
 
@@ -160,14 +166,21 @@ async function writePackageTarball(
 
   const files = await options.fileSystem.readDirectory(destination);
 
-  const pick = pickTarball(files, destination);
+  return match(pickTarball(files, destination))
+    .with({ kind: 'refused' }, (refused): Promise<PackResult> =>
+      Promise.resolve({ kind: 'refused', faults: [refused.message] }),
+    )
+    .with({ kind: 'found' }, (found) => readPackedTarball(path, manifest, found.tarball, options))
+    .exhaustive();
+}
 
-  if (pick.kind === 'refused') {
-    return { kind: 'refused', faults: [pick.message] };
-  }
-
-  const tarball = pick.tarball;
-  const tarballPath = join(destination, tarball);
+async function readPackedTarball(
+  path: string,
+  manifest: PublicManifest,
+  tarball: string,
+  options: PackageTarballsOptions,
+): Promise<PackResult> {
+  const tarballPath = join(options.outDir, path, tarball);
 
   const faults = await readTarballFaults(manifest, tarballPath, options);
 
