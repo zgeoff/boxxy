@@ -1,8 +1,8 @@
 # Releasing
 
 A maintainer does four parts of a release by hand: the one-time setup, the first publish of a
-package that is new to npm, the merge of each release pull request, and the recovery of a release
-that failed. CI does the rest.
+package that is new to npm, the merge of a release pull request that the release job left open, and
+the recovery of a release that failed. CI does the rest.
 
 CI releases every `@boxxy/*` package to npm at one shared version, as
 [How boxxy ships](../architecture/repo/release.md) describes:
@@ -11,7 +11,11 @@ CI releases every `@boxxy/*` package to npm at one shared version, as
    The release job in `.github/workflows/main.yml` runs release-please, which opens one release pull
    request. That pull request sets every package to the same new version, and adds a changelog entry
    for each package.
-2. A maintainer merges the release pull request. The release job never merges it.
+2. The release job merges the release pull request once its checks pass. When a check fails or
+   GitHub can't merge the pull request, the job leaves it open, and the next push to `main` tries
+   again. When the checks run past 15 minutes, the job turns on GitHub's auto-merge if the `main`
+   ruleset requires every check still running, and leaves the pull request open if not. To merge it
+   yourself, follow [Merge a release pull request](#merge-a-release-pull-request).
 3. The merge starts a run of the `Main` workflow, `main.yml`, which creates a tag for each released
    package, `@boxxy/<folder>@<version>`. Every tag of one release sits on the same merge commit. The
    run then starts a second `Main` run at one of those tags.
@@ -26,7 +30,7 @@ repo root, such as `libs/model`.
 npm sets up trusted publishing only for a package that exists on the registry. So publish each
 package by hand first, then turn CI releases on.
 
-**CAUTION:** Finish steps 6 and 7 within 2 days of adding the first trusted publisher in step 6. npm
+**CAUTION:** Finish steps 5 and 6 within 2 days of adding the first trusted publisher in step 4. npm
 expires a trusted publisher that no publish uses in its first 2 days.
 
 1. Do steps 1 to 4 of [Publish a new package](#publish-a-new-package) for every package. Expect
@@ -38,7 +42,9 @@ expires a trusted publisher that no publish uses in its first 2 days.
    `gh variable list --repo zgeoff/boxxy` to list `RELEASE_APP_ID`.
 3. In the repo's Settings, open Actions, then General, and check "Allow GitHub Actions to create and
    approve pull requests". Expect the box to stay checked after you save.
-4. Turn the release job on:
+4. Do step 5 of [Publish a new package](#publish-a-new-package) for every package. Expect each
+   package's npm access page to list a trusted publisher.
+5. Turn the release job on:
 
    ```bash
    gh variable set RELEASE_ENABLED --repo zgeoff/boxxy --body true
@@ -46,22 +52,18 @@ expires a trusted publisher that no publish uses in its first 2 days.
 
    Expect `gh variable list --repo zgeoff/boxxy` to show `RELEASE_ENABLED` with the value `true`.
 
-5. Merge a `feat` or `fix` commit to `main`. Expect the release job to open a release pull request
-   that sets every package to one version, `<version>`.
-6. Do step 5 of [Publish a new package](#publish-a-new-package) for every package. Expect each
-   package's npm access page to list a trusted publisher.
-7. Merge the release pull request, as [Merge a release pull request](#merge-a-release-pull-request)
-   describes. Expect `npm view @boxxy/<folder>@<version> version` to print `<version>` for each
-   package, which CI published through each trusted publisher.
+6. Merge a `feat` or `fix` commit to `main`. Expect the release job to open a release pull request
+   that sets every package to one version, `<version>`, and to merge it once its checks pass. Expect
+   `npm view @boxxy/<folder>@<version> version` to print `<version>` for each package, which CI
+   published through each trusted publisher.
 
 ## Publish a new package
 
 Publish a new name once from your own machine, as a placeholder at version `0.0.1` with no code. CI
-publishes every real version, starting with the next release.
-[How boxxy ships](../architecture/repo/release.md#the-first-publish-of-a-new-name) says why. The
-`npm-first-publish` script of the
-[npm-publish skill](https://github.com/zgeoff/skills/tree/main/skills/npm-publish) does the checks
-and the publish.
+publishes every real version, starting with the next release. For the reason, read
+[How boxxy ships](../architecture/repo/release.md#the-first-publish-of-a-new-name). Run the checks
+and the publish with the `npm-first-publish` script of the
+[npm-publish skill](https://github.com/zgeoff/skills/tree/main/skills/npm-publish).
 
 1. Add the package to `release-please-config.json`. Give it an entry under `packages` at its
    `<path>`, with `@boxxy/<folder>` as its `component` and `0.1.0` as its `initial-version`. Add
@@ -89,8 +91,9 @@ and the publish.
 
    Expect `published @boxxy/<folder>@0.0.1` for each placeholder.
 
-5. **CAUTION:** Do this step only when a release pull request that releases the package is ready to
-   merge. npm expires a trusted publisher that no publish uses in its first 2 days.
+5. **CAUTION:** Do this step only when the pull request that holds step 1 is ready to merge with a
+   `feat` or `fix` commit, so that its merge starts a release. npm expires a trusted publisher that
+   no publish uses in its first 2 days.
 
    Add the trusted publisher of each new package:
 
@@ -100,10 +103,14 @@ and the publish.
 
    Expect `trusted publishing on` for each package.
 
-6. Merge the release pull request. Expect `npm view @boxxy/<folder>@<version> version` to print the
-   release's `<version>`.
+6. Merge the pull request that holds step 1. Expect the release job to open a release pull request
+   and merge it once its checks pass. Expect `npm view @boxxy/<folder>@<version> version` to print
+   the release's `<version>`.
 
 ## Merge a release pull request
+
+The release job merges each release pull request once its checks pass. Follow these steps when the
+job left one open.
 
 1. Find the open pull request from the `release-please--branches--main` branch. Expect it to bump
    the version and update the changelog of each package it releases. When the bump changes the
@@ -208,8 +215,8 @@ any of those tags, and list the `<path>` of each package to publish:
 
 When `apps/cli` is among the listed paths, the run also attaches the CLI's assets. Expect
 `skipping the CLI assets: @boxxy/cli@<version> already holds SHA256SUMS` for a release that holds
-the whole set. The run uploads all three files again only when `SHA256SUMS` is missing.
-[The CLI release assets](../architecture/repo/release.md#the-cli-release-assets) gives the reason.
+the whole set. For any other release, the run uploads all three files again. For the reason, read
+[The CLI release assets](../architecture/repo/release.md#the-cli-release-assets).
 
 **CAUTION:** A new compile can give a binary with a new checksum, which breaks each image that pins
 the old one. Delete `SHA256SUMS` from a release only to replace a set that no image pins yet.

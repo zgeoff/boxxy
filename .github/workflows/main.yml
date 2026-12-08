@@ -63,18 +63,18 @@ jobs:
   # A release takes two runs:
   # - Run 1, after a releasable commit lands on main: the shared release-please
   #   job opens or updates the release PR (version bumps and changelogs), and
-  #   its sync command repairs the PR's lockfile and formatting. A maintainer
-  #   merges the PR by hand, so merge stays off, and the run of that merge's
-  #   push tags the release. The dispatch-publish job then starts run 2.
+  #   its sync command repairs the PR's lockfile and formatting. The job then
+  #   merges the PR once its checks pass, and the run of that merge's push
+  #   tags the release. The dispatch-publish job then starts run 2.
   # - Run 2, dispatched at the tag: the publish job ships each released
   #   package to npm through OIDC, after the checks of the tagged commit pass.
   #
-  # The release job waits for no checks: the release PR passed its own, and
-  # the tag must land while the merge commit is still main's head, as the
-  # release App's token cannot tag a commit behind a workflow change. The
-  # release waits for its one-time setup, which the RELEASE_ENABLED repo
-  # variable marks done. Its queue keeps every waiting run; the default
-  # replaces a waiting run, which would skip its release.
+  # The release job needs no job of this run: the release PR passed its own
+  # checks, and the tag must land while the merge commit is still main's
+  # head, as the release App's token cannot tag a commit behind a workflow
+  # change. The release waits for its one-time setup, which the
+  # RELEASE_ENABLED repo variable marks done. Its queue keeps every waiting
+  # run; the default replaces a waiting run, which would skip its release.
   release:
     if: github.event_name == 'push' && vars.RELEASE_ENABLED == 'true'
     concurrency:
@@ -87,7 +87,8 @@ jobs:
     uses: zgeoff/tools/.github/workflows/release-please.yml@c0ba1809021da352702df7f5c5949e22b11e15ce # main
     with:
       app-id: ${{ vars.RELEASE_APP_ID }}
-      merge: false
+      # below 1.0 a breaking change is a minor bump, so no release has to hold several
+      merge: true
     secrets:
       app-private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
 
