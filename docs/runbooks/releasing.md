@@ -2,7 +2,7 @@
 
 A maintainer does four parts of a release by hand: the one-time setup, the first publish of a
 package that is new to npm, the merge of a release pull request that the release job left open, and
-the recovery of a release that failed. CI does the rest.
+the recovery of a release that failed to publish. CI does the rest.
 
 CI releases every `@boxxy/*` package to npm at one shared version, as
 [How boxxy ships](../architecture/repo/release.md) describes:
@@ -16,11 +16,11 @@ CI releases every `@boxxy/*` package to npm at one shared version, as
    again. When the checks run past 15 minutes, the job turns on GitHub's auto-merge if the `main`
    ruleset requires every check still running, and leaves the pull request open if not. To merge it
    yourself, follow [Merge a release pull request](#merge-a-release-pull-request).
-3. The merge starts a run of the `Main` workflow, `main.yml`, which creates a tag for each released
-   package, `@boxxy/<folder>@<version>`. Every tag of one release sits on the same merge commit. The
-   run then starts a second `Main` run at one of those tags.
-4. The second run publishes each released package from the tag, with npm provenance, once its checks
-   pass.
+3. The merge starts a run of the `Main` workflow, `main.yml`. Once its checks, its pack and its CLI
+   build pass, it creates a tag for each released package, `@boxxy/<folder>@<version>`. Every tag of
+   one release sits on the same merge commit.
+4. The same run publishes each released package with npm provenance, and attaches the CLI's files to
+   the `@boxxy/cli@<version>` release.
 
 `<folder>` is the package's folder name, such as `model`. `<path>` is the folder's path from the
 repo root, such as `libs/model`.
@@ -77,7 +77,7 @@ and the publish with the `npm-first-publish` script of the
 3. From the repo root, run the check:
 
    ```bash
-   npm-first-publish check <placeholder folder>... main.yml
+   npm-first-publish check <placeholder folder>... main.yml --env release
    ```
 
    Expect `npm accepts the dry run` for each placeholder, then `plan saved`.
@@ -98,7 +98,7 @@ and the publish with the `npm-first-publish` script of the
    Add the trusted publisher of each new package:
 
    ```bash
-   npm-first-publish trust <path>... main.yml
+   npm-first-publish trust <path>... main.yml --env release
    ```
 
    Expect `trusted publishing on` for each package.
@@ -118,16 +118,16 @@ job left one open.
 2. Wait for the pull request's checks to pass. Expect `gh pr checks <pr number> --repo zgeoff/boxxy`
    to show each check as `pass`.
 3. Merge the pull request. Expect a new `Main` run whose release job creates a tag for each released
-   package. Expect its `Dispatch the release publish` job to start a second `Main` run at one of the
-   tags.
-4. Watch the second run:
+   package.
+4. Watch the run:
 
    ```bash
    gh run watch --repo zgeoff/boxxy
    ```
 
-   Expect its publish step to end with an `npm publish` for each released package. Expect its
-   `Attach the CLI release assets` job to print `uploaded the CLI assets to @boxxy/cli@<version>`.
+   Expect its publish job to run `npm publish` for each released package. Expect its release-assets
+   job to attach `boxxy-linux-x64`, `boxxy-hook-plugin.tar.gz` and `SHA256SUMS` to
+   `@boxxy/cli@<version>`.
 
 5. Check the registry:
 
@@ -182,49 +182,62 @@ scope.
 
    Expect the pull request to carry the `autorelease: tagged` label.
 
-6. Publish the released packages, as
-   [Republish a release that failed to publish](#republish-a-release-that-failed-to-publish)
-   describes. Expect the release job to pass on the next push to `main`.
-
-## Republish a release that failed to publish
-
-A release can create its tags and then fail to publish, such as during an npm outage. A republish
-skips each version that npm already holds. It publishes a version below the package's `latest`
-dist-tag under the `backport` dist-tag, so `latest` stays on the newer version.
-
-Every package of one release pull request has its tag on the same merge commit. Dispatch one run at
-any of those tags, and list the `<path>` of each package to publish:
-
-1. Dispatch the run:
+6. Find the `Main` run of the merge commit, `<run id>`:
 
    ```bash
-   gh workflow run main.yml --repo zgeoff/boxxy --ref '@boxxy/<folder>@<version>' -f republish_paths='["<path>"]'
+   gh run list --repo zgeoff/boxxy --workflow main.yml --commit <merge commit> --json databaseId --jq '.[0].databaseId'
    ```
 
-   Expect a new `Main` run. It skips the release job, and once its checks pass, it publishes each
-   listed package from the tag.
+   Expect one run ID.
 
-2. Watch the run:
+7. Run every job of that run again, so its publish job and its release-assets job find the tags at
+   the run's commit:
 
    ```bash
-   gh run watch --repo zgeoff/boxxy
+   gh run rerun <run id> --repo zgeoff/boxxy
    ```
 
-   Expect the publish step to publish each package, or to print
+   Expect the run to publish each released package. Expect the release job to pass on the next push
+   to `main`.
+
+## Recover a release that failed to publish
+
+A release can create its tags and then fail to publish to npm, such as during an npm outage. Run the
+failed jobs of the run that created the tags again. The publish skips each version that npm already
+holds.
+
+1. Find the failed run, `<run id>`:
+
+   ```bash
+   gh run list --repo zgeoff/boxxy --workflow main.yml --status failure --limit 5
+   ```
+
+   Expect the run of the release's merge commit near the top.
+
+2. Run its failed jobs again:
+
+   ```bash
+   gh run rerun <run id> --failed --repo zgeoff/boxxy
+   ```
+
+   Expect the publish job to publish each package npm lacks, or to print
    `skipping @boxxy/<folder>@<version>: already published` for a version npm holds.
 
-When `apps/cli` is among the listed paths, the run also attaches the CLI's assets. Expect
-`skipping the CLI assets: @boxxy/cli@<version> already holds SHA256SUMS` for a release that holds
-the whole set. For any other release, the run uploads all three files again. For the reason, read
-[The CLI release assets](../architecture/repo/release.md#the-cli-release-assets).
+The rerun reads the tarballs that the run stored, which GitHub keeps for 7 days. After that, run
+every job again with `gh run rerun <run id> --repo zgeoff/boxxy`, which builds them again from the
+same commit.
 
-**CAUTION:** A new compile can give a binary with a new checksum, which breaks each image that pins
-the old one. Delete `SHA256SUMS` from a release only to replace a set that no image pins yet.
+## A release without its CLI files
 
-To replace the whole set, delete the checksum file, then dispatch the run with `["apps/cli"]`:
+A release gets all its CLI files or the `Main` run goes red. When the newest `@boxxy/cli` release
+lacks `SHA256SUMS`, every push run fails until the next release. Ship the next release. Do not
+upload files by hand, and do not delete files to run the job again.
 
-```bash
-gh release delete-asset '@boxxy/cli@<version>' SHA256SUMS --repo zgeoff/boxxy --yes
-```
+## A release that a later run tagged
 
-Expect the next run to print `uploaded the CLI assets to @boxxy/cli@<version>`.
+GitHub keeps one waiting `Main` run, and a newer push replaces it. When that happens to the run of a
+release's merge, the newer run tags the merge commit, which is not its own commit. Its publish job
+and its release-assets job then warn `no release tag ... points at` the run's commit, and ship
+nothing. A rerun of that run ships nothing either.
+
+Leave its tags in place and ship the next release, which carries the same changes at a new version.
