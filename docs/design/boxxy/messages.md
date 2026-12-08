@@ -168,7 +168,8 @@ tools, a source and a flow's `items.file` all file one shape.
 
 ```bash
 boxxy item file --type idea --key idea/2026-12-08-login-loop --title 'Login loops on refresh' \
-  --fields '{"report":"Users on the beta see the login page again after a refresh."}'
+  --fields '{"repo":"acme/web","designMode":"agent",
+    "body":"Users on the beta see the login page again after a refresh."}'
 ```
 
 ```ts
@@ -176,7 +177,11 @@ const filed = await client.item.file({
   type: 'idea',
   key: 'idea/2026-12-08-login-loop', // the caller's stable key: a repeat files nothing
   title: 'Login loops on refresh',
-  fields: { report: 'Users on the beta see the login page again after a refresh.' },
+  fields: {
+    repo: 'acme/web',
+    body: 'Users on the beta see the login page again after a refresh.',
+    designMode: 'agent', // the fields the example deployment's triage step takes
+  },
 });
 // → { item: 'item-412', filed: true }
 //   or { item: 'item-412', filed: false } when the key is already filed

@@ -145,8 +145,9 @@ interface AttemptSettled extends Envelope<'attempt.settled'> {
   readonly value: unknown;
   readonly usage: Usage;
 
-  // the ids of the outside things the attempt read or changed, as dispatch defines; empty when
-  // the worker can't tell
+  // entity ids of the outside things the attempt read or changed, as `<system>:<type>:<id>` with
+  // the outside system's own id, such as `github:pull_request:2214790315` for a pull request;
+  // empty when the worker can't tell
   readonly touched: readonly string[];
 }
 

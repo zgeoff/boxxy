@@ -179,10 +179,10 @@ The options of each `query()`:
 - `resume: <session id>` for `continues`.
 
 `read` maps the result's `usage` and `modelUsage` to
-[the record's usage](./facts.md#what-a-fact-names), and reports `touched` as the run's `repo` and
-each pull request the step's outcome names. The `recorded` bag holds `repo`, `startCommit` and
-`sessionId`. The repo comes from the run's field bag, under `repo`. A run with no `repo` field runs
-in an empty folder.
+[the record's usage](./facts.md#what-a-fact-names), and reports no `touched`: an agent's outcome
+names a pull request by repo and number, never by GitHub's own id. The `recorded` bag holds `repo`,
+`startCommit` and `sessionId`. The repo comes from the run's field bag, under `repo`. A run with no
+`repo` field runs in an empty folder.
 
 ### worker-process
 
@@ -300,7 +300,8 @@ means:
   or a forge.
 - `startServer` refuses to start when two plug-ins declare one worker or reporter name, when a
   plug-in's `hosts` or `reporters` misses one its declaration names, or when `auth` is empty.
-- The merge job reports `touched` as the pull request and its repo.
+- The merge job reports `touched` as the pull request's entity id, `github:pull_request:` with
+  GitHub's own id, which its call to GitHub returns.
 - A recipe that names a worker no plug-in in the server install hosts is the check's
   `unknown-worker` fault, so a deployment that needs a plug-in fails to load where it is missing.
 - The merge job is safe to run twice for one attempt, as [the kit](./kit.md#a-function-worker)

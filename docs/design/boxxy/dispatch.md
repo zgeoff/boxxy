@@ -141,8 +141,8 @@ type Reading =
   | { readonly kind: 'failed'; readonly reason: string; readonly usage: Usage; readonly touched?: Touched }
   | { readonly kind: 'gone' }; // the worker has no trace of the attempt
 
-// The outside things the attempt read or changed, as ids a consumer can join on, such as
-// `github:acme/widgets#42` or `repo:acme/widgets`. A worker reports them when it can tell.
+// The outside things the attempt read or changed, as entity ids a consumer can join on, in the
+// form the facts define. A worker reports them when it can tell.
 type Touched = readonly string[];
 ```
 
