@@ -146,59 +146,13 @@ job left one open.
 
    Expect `OK` for `boxxy-linux-x64` and `boxxy-hook-plugin.tar.gz`.
 
-## Recover a release blocked by a workflow change
+## A release blocked by a workflow change
 
 The release App's token has no permission to change workflows. When a commit after the release merge
 commit on `main` changes a file in `.github/workflows/`, GitHub refuses to let that token create a
-tag on the merge commit. The release job then fails before release-please runs. Every later release
-run fails the same way until you create the tags with your own token, which needs the `workflow`
-scope.
-
-1. Read the merge commit of the release pull request:
-
-   ```bash
-   gh pr view <pr number> --repo zgeoff/boxxy --json mergeCommit --jq .mergeCommit.oid
-   ```
-
-   Expect a 40-character commit ID, `<merge commit>`.
-
-2. Do steps 3 and 4 for each package that the pull request released.
-3. Print the package's changelog at the merge commit, with
-   `git show <merge commit>:<path>/CHANGELOG.md`. Save the section for the released version to a
-   file, `<notes file>`. Expect the file to start with the version's heading.
-4. Create the package's release and tag at the merge commit:
-
-   ```bash
-   gh release create '@boxxy/<folder>@<version>' --repo zgeoff/boxxy --target <merge commit> --title '@boxxy/<folder>@<version>' --notes-file <notes file>
-   ```
-
-   Expect `gh release view '@boxxy/<folder>@<version>' --repo zgeoff/boxxy` to show the release.
-
-5. Mark the pull request as tagged, so release-please stops retrying it:
-
-   ```bash
-   gh pr edit <pr number> --repo zgeoff/boxxy --remove-label 'autorelease: pending' --add-label 'autorelease: tagged'
-   ```
-
-   Expect the pull request to carry the `autorelease: tagged` label.
-
-6. Find the `Main` run of the merge commit, `<run id>`:
-
-   ```bash
-   gh run list --repo zgeoff/boxxy --workflow main.yml --commit <merge commit> --json databaseId --jq '.[0].databaseId'
-   ```
-
-   Expect one run ID.
-
-7. Run every job of that run again, so its publish job and its release-assets job find the tags at
-   the run's commit:
-
-   ```bash
-   gh run rerun <run id> --repo zgeoff/boxxy
-   ```
-
-   Expect the run to publish each released package. Expect the release job to pass on the next push
-   to `main`.
+tag on the merge commit, and the release job fails before release-please runs. That release ships
+nothing: a release gets all its files or the main run goes red, and the fix is to ship the next
+release. Land no workflow change right after a release pull request merges.
 
 ## Recover a release that failed to publish
 

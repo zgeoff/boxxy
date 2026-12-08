@@ -173,4 +173,4 @@ jobs:
     with:
       artifact: cli-assets-${{ github.sha }}
       sums-sha256: ${{ needs.cli-assets.outputs.sums-sha256 }}
-      tag-match: '@boxxy/cli@*'
+      tag-match: '@boxxy/cli@[0-9]*.[0-9]*.[0-9]*'
