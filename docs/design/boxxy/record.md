@@ -35,7 +35,7 @@ const answer = await sink.send(facts);
 ```
 
 ```ts
-// @boxxy/model. Adapters: one per sink, such as `@boxxy/jsonl`'s file sink, and an in-memory sink
+// @boxxy/model. Adapters: one per sink, such as `@boxxy/sink-jsonl`, and an in-memory sink
 // among the repo's test helpers.
 interface FactSink {
   // unique in the server's configuration; the sender stores one cursor under it

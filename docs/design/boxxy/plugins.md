@@ -34,17 +34,17 @@ picks. The default entry in boxxy's repo passes only boxxy's own parts.
 ```ts
 // the owner's server install
 import { startServer } from '@boxxy/server';
-import { sqliteStore, bunBundler, tokenAuth } from '@boxxy/server/adapters';
+import { sqliteStore, bunBundler, tokenAuth, jsonlSink } from '@boxxy/server/adapters';
 import { workerAgentSdk } from '@boxxy/worker-agent-sdk/server';
 import { github } from '@boxxy/github/server';
-import { jsonl, jsonlSink } from '@boxxy/jsonl/server';
+import { reporterJsonl } from '@boxxy/reporter-jsonl/server';
 
 const server = await startServer({
   config, // the server's configuration, parsed at start-up
   store: sqliteStore({ path: '/var/lib/boxxy/boxxy.db' }),
   bundler: bunBundler(),
   auth: [tokenAuth({ tokens: config.ownerTokens })],
-  plugins: [workerAgentSdk(config.agentSdk), github(config.github), jsonl(config.jsonl)],
+  plugins: [workerAgentSdk(config.agentSdk), github(config.github), reporterJsonl(config.reporterJsonl)],
   sinks: [jsonlSink(config.jsonlSink)], // with none, the facts stay in the outbox
 });
 // → { url: 'http://127.0.0.1:7410', stop: [Function] }
@@ -291,20 +291,23 @@ interface GithubPort {
 }
 ```
 
-### jsonl
+### sink-jsonl and reporter-jsonl
 
-`@boxxy/jsonl` is boxxy's built-in sink and reporter. Each appends one JSON line to a file, so boxxy
-runs a deployment end to end with nothing outside it, and an agent reads the record from a file.
+`@boxxy/sink-jsonl` is boxxy's built-in fact sink, and `@boxxy/reporter-jsonl` its built-in
+reporter. Each appends one JSON line to a file, so boxxy runs a deployment end to end with nothing
+outside it, and an agent reads the record from a file.
 
 ```ts
-// @boxxy/jsonl/server
-export function jsonl(config: { reportsPath: string }): ServerPlugin; // the `jsonl-file` reporter
+// @boxxy/sink-jsonl, an adapter that @boxxy/server/adapters exports
 export function jsonlSink(config: { path: string }): FactSink; // the record's port
+
+// @boxxy/reporter-jsonl/server
+export function reporterJsonl(config: { path: string }): ServerPlugin; // the `jsonl-file` reporter
 
 // the server install's configuration
 {
-  jsonl: { reportsPath: '/var/lib/boxxy/reports.jsonl' },
   jsonlSink: { path: '/var/lib/boxxy/facts.jsonl' },
+  reporterJsonl: { path: '/var/lib/boxxy/reports.jsonl' },
 }
 // facts.jsonl   → {"sequence":41,"type":"attempt.settled",…}
 // reports.jsonl → {"kind":"report","sequence":42,"item":"it_7k2","report":"goAhead","value":{…}}
