@@ -155,15 +155,16 @@ with `bun verify <group> --help`. A read-only target refuses each `[write]` comm
   `bun verify boxxy run item show @current`. `@current` stands for the current item. Put `--` before
   words that start with `-`, and each `bun verify` flag before the `--`:
   `bun verify boxxy run --get items -- item list --held`. `--stdin '<text>'` feeds stdin.
+  `bun verify boxxy run -- <command> --help` prints a command's help.
 - `bun verify action tick` runs one tick. `--minutes` moves the clock first.
 - `bun verify action file-item` files the item you drive, makes it current, and closes the item
   before it. An item filed through `boxxy run` stays open, and a tick can claim it: file it
   `--held`, or close it.
-- `bun verify action run-session` runs a whole attempt. To act as the session, run
-  `bun verify action start-session`, then `attempt` and `hook` commands through `boxxy run`, then
-  `bun verify action end-session --attempt <attempt>`.
-- `action` and `boxxy` commands reach `local` only.
-- Publish as [Publish the report](references/publish.md) says: it reads the upload token.
+- `bun verify action run-session` runs a whole attempt. To act as the session, run the
+  `start-session` action, `attempt` and `hook` commands through `boxxy run`, then the `end-session`
+  action with `--attempt <attempt>`.
+- `action` and `boxxy` commands reach `local` only. Publish as
+  [Publish the report](references/publish.md) says.
 
 <!-- /repo -->
 
