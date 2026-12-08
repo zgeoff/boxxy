@@ -271,14 +271,16 @@ interface ExploredPath {
 **The stored evaluation**
 
 - Each of these causes adds 1 to the item's `changes`, in the transaction that wrote the cause: the
-  filing of the item; a history entry whose key is in the stored reads, other than an entry the
-  refresh loop writes with the evaluation; a `message` entry; a `close` entry; an edit of the
+  filing of the item; a history entry whose key is in the stored reads, the refresh loop's own
+  `cancel` and `report` entries included; a `message` entry; a `close` entry; an edit of the
   item; a claim or a settle under one of its keys, since each changes `going`; a filed item's end;
   and, for an item on `live`, a change of the live version.
 - The refresh loop reads a stale item's `changes` with its other inputs, and evaluates it in the
   evaluator, outside any store transaction. It then writes the evaluation, the wanted runs, the
   filings, the cancel entries and the report entries in one transaction, and sets
-  `evaluated_changes` to the value it read.
+  `evaluated_changes` to the value it read. An entry that transaction writes adds 1 to `changes`, so
+  the item stays stale and the loop evaluates it again over its own entries. The second evaluation
+  writes no entry, because a key with a `cancel` or `report` entry writes none again.
 - When `changes` moved while the evaluator ran, the loop writes nothing and evaluates the item
   again.
 - The claim skips every wanted run of a stale item, and never calls the evaluator.
@@ -313,6 +315,9 @@ interface ExploredPath {
 - **An evaluation runs outside the store's transaction, and a change count covers the gap.** The
   store's write lock is then never held while deployment code runs. The option turned down is to
   evaluate in the transaction that wrote the cause.
+- **A key binds to its effect when its first history entry is written.** A wanted run that leaves
+  the evaluation before any attempt binds nothing, since nothing ran, and a later effect under its
+  key loses nothing. The option turned down is storing each intent's effect per key.
 - **A flow reads the history by key alone.** It has no way to list the history or count entries, so
   every dependency of an evaluation is a key the flow named. The option turned down is a count over
   a key prefix, which would refresh an item on every run under the prefix.

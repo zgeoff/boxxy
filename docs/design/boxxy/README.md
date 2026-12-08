@@ -48,13 +48,14 @@ and give each concept one word.
 - **Step:** a published contract for one unit of work: a name, an input and one output per outcome.
 - **Outcome:** one of a step's named results, such as `built` or `changes-requested`, with its
   typed value.
-- **Key:** the name a flow gives one run of a step in one item, such as `build/2`. A key belongs to
-  one step, or to one filed item, for the life of the item.
+- **Key:** the name a flow gives one effect in one item, such as `build/2`. A key belongs to one
+  effect for the life of the item: one step, one filing or one report.
 - **Run:** one execution of a step for an item, under one key.
 - **Attempt:** one worker's turn at a run. A run that ends with no kept result gets another
   attempt, until the recipe's attempts are used up.
 - **History:** every attempt of an item, every report it sent, every message it received, and every
-  action a person took on it, in order.
+  action of a person that its flow reads, such as a retry, a cancel or a close, in order. A lever
+  that only orders the queue, such as defer, is a fact but no history entry.
 - **Fact:** one entry in the record, written in the same transaction as the change it describes.
 
 ### Flows
@@ -72,9 +73,11 @@ and give each concept one word.
 - **Verdict:** what one evaluation says of the item: `hold` with a reason, `end` with a reason, or
   `waiting`, when the item waits on what it started.
 - **Evaluation:** one run of a flow over an item's history. Its result is stored per item.
-- **Evaluator:** the child process that runs a version's flows, with no network and no credentials.
-- **Wanted run:** a start intent the stored evaluation holds that has no attempt going. The claim
-  reads only wanted runs.
+- **Evaluator:** the child process that runs a version's flows. It reads only its bundle, and gets
+  no credentials, no processes and no network. A host that can't deny it the network loads only the
+  live version.
+- **Wanted run:** a start intent in the stored evaluation whose state is `wanted`: no attempt
+  going, and attempts left. The claim reads only wanted runs.
 
 ### Running the work
 
@@ -203,11 +206,12 @@ examples/  deployment              an unpublished deployment of invented steps
 These packages are removed: `modules/closeout`, `modules/train`, `adapters/review-noslop`,
 `adapters/verifier-wringer`, `adapters/worker-atc`, `adapters/notifier-atc`,
 `adapters/caller-proof-imp` and `packages/pepys`. What closeout held becomes typed outcomes of the
-steps in a deployment.
+steps in a deployment. The merge code of `adapters/forge-github` moves into `@boxxy/github`, and
+the adapter is removed.
 
 - `@boxxy/kit` and `@boxxy/engine` are pure libs: neither reads a file, a clock or the store.
-- A plug-in imports libs and its own outside libraries. It imports no module, no adapter, no app and
-  no other plug-in.
+- A plug-in imports libs, its own outside libraries, and the two entries of a worker plug-in it
+  builds on, such as `@boxxy/worker-process`. It imports no module, no adapter and no app.
 - No module, lib or adapter imports a plug-in. Only a server entry names a plug-in.
 - `@boxxy/testing` imports libs only. The repo's own in-memory store and scripted worker are test
   helpers, and are not published.
@@ -222,8 +226,8 @@ steps in a deployment.
 - The first version starts from an empty store. `@boxxy/model` is rewritten in place, and each old
   package that used the old types is deleted in the same change, because the old server is not kept
   running beside the rebuild.
-- The engine's build includes the refresh loop and the tables that hold an item's evaluation and
-  its wanted runs. Dispatch's build includes the claim and every other table.
+- The engine is the pure `evaluate`. Dispatch owns every store table, the refresh loop and the
+  stored evaluations, as well as the claim.
 - The explorer is not built in the first version.
 
 ## Decisions

@@ -306,10 +306,10 @@ A consumer that joins the facts of one attempt on `attemptId` can answer these q
   the worker can read those events for one session, summed by model, and can leave out the
   requests of an earlier attempt in a continued session. When it cannot do either, the worker
   reports `unavailable` for those attempts and the builder says so in the pull request.
-- **Assumes the worker host can report the image digest and the commit a workspace started at.**
-  The host pins a commit when it clones a workspace. The builder checks that the host returns it.
-  When it does not, the worker resolves the commit before it starts the attempt, and leaves the
-  image digest out of the bag. Each worker plug-in names its bag's keys, as
+- **Assumes the worker host can report the commit a workspace started at.** The host pins a commit
+  when it clones a workspace. The builder checks that the host returns it. When it does not, the
+  worker resolves the commit before it starts the attempt. Each worker plug-in names its bag's keys,
+  as
   [`worker-agent-sdk`](./plugins.md#worker-agent-sdk) does.
 
 ## Builder decides

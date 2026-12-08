@@ -57,7 +57,7 @@ declare function startServer(parts: ServerParts): Promise<RunningServer>;
 interface ServerParts {
   readonly config: ServerConfig;
   readonly store: Store; // dispatch owns the tables
-  readonly bundler: Bundler; // the engine's port
+  readonly bundler: Bundler; // the model lib's port
   readonly auth: readonly OwnerAuth[]; // at least one; checked in order on each owner call
   readonly plugins: readonly ServerPlugin[];
   readonly sinks: readonly FactSink[]; // the record's port
@@ -69,6 +69,17 @@ interface ServerPlugin {
   readonly hosts: Readonly<Record<string, WorkerPort>>; // one per worker name, as dispatch defines
   // one per reporter name, as reports and messages defines
   readonly reporters?: Readonly<Record<string, ReporterPort>>;
+  // one per event a source can wait on; the server starts each feed at start-up
+  readonly feeds?: Readonly<Record<string, Feed>>;
+  // Called for each recipe that names one of this plug-in's workers when a version is put; a reason
+  // fails the put with the kit's `recipe-refused` fault.
+  refuseRecipe?(recipe: { step: string; worker: string; settings: unknown }): string | null;
+}
+
+interface Feed {
+  // Delivers each event to every source on this event name. `deliver` resolves once the filings
+  // commit; a filing under a key the store holds files nothing.
+  start(deliver: (payload: unknown) => Promise<void>): { stop(): Promise<void> };
 }
 
 interface OwnerAuth {
@@ -89,10 +100,11 @@ and `hostFunction`. boxxy's own plug-ins follow the same rules, and `@boxxy/gith
 worked example of a function worker.
 
 A plug-in that delivers events from an outside feed to a
-[source](./kit.md#an-item-type-and-a-source) keeps a saved position in that feed, and after a
-restart reads on from it, so it misses no event. When the feed can't serve the events since the
-saved position, the plug-in reports the gap, with the two positions, in the runner's status, and
-never skips it quietly. A source's filing keys make a repeated event file nothing.
+[source](./kit.md#an-item-type-and-a-source) keeps a saved position in that feed, saves it only
+after `deliver` resolves, and after a restart reads on from it, so it misses no event. When the
+feed can't serve the events since the saved position, the plug-in reports the gap, with the two
+positions, in the runner's status, and never skips it quietly. A source's filing keys make a
+repeated event file nothing.
 
 ### worker-agent-sdk
 
@@ -108,7 +120,7 @@ export const agentSession = defineWorker({
     model: z.string(),
     effort: z.enum(['low', 'medium', 'high', 'max']),
     prompt: z.string(), // a prompt in the deployment; its template reads the run's input
-    tools: z.array(z.string()), // the tools the agent may use; it sees no others
+    tools: z.array(z.string()), // the tools approved without a prompt
   }),
   can: { continue: true },
   effects: 'write',
@@ -122,6 +134,12 @@ export const agentSession = defineWorker({
   agents: {
     // the whole environment of each agent's process
     boxxy: { env: { GITHUB_TOKEN: { secret: 'github-boxxy' }, ANTHROPIC_API_KEY: { secret: 'anthropic' } } },
+    // an agent whose entry holds a credential lists the steps, and optionally the repos, it may run
+    'live-check': {
+      env: { PROD_TOKEN: { secret: 'prod-widgets' } },
+      steps: ['verify'],
+      repos: ['acme/widgets'],
+    },
   },
   tryAgent: 'boxxy-try', // the agent every attempt on a draft runs as
 }
@@ -138,7 +156,9 @@ export const agentSession = defineWorker({
 The options of each `query()`:
 
 - `cwd` is the worktree, and `model`, `effort` and the tools come from the recipe's settings.
-- `permissionMode: 'dontAsk'`, so a tool outside the recipe's list is refused, never prompted.
+- `allowedTools` is the recipe's `tools`, and `permissionMode: 'dontAsk'` refuses every other call
+  that would prompt. Calls that need no approval, such as file reads in the worktree and read-only
+  shell commands, still run, so the worktree and the agent's environment bound its reach.
 - `env` is the agent entry's environment and nothing else. The SDK's `env` replaces the child's
   environment, so nothing of the server's reaches the agent.
 - `outputFormat: { type: 'json_schema', schema }`, where `schema` is the step's outcome union, each
@@ -259,12 +279,15 @@ means:
 
 - **A merge** uses the scratch GitHub port on a draft, and the live one
   otherwise.
+- **A pull request outside the try target** ends a merge `blocked`, so a try copied at a step
+  that writes to a live pull request reaches nothing real.
 - **A push by an agent** runs as the server install's `tryAgent` on a draft, whatever agent the
   recipe names, with an environment that reaches the scratch repos alone.
 
 ## Constraints
 
-- No package in boxxy's repo outside `plugins/` names a pull request, a review, a merge or a forge.
+- No package in `libs/`, `modules/`, `adapters/` or `apps/` names a pull request, a review, a merge
+  or a forge.
 - `startServer` refuses to start when two plug-ins declare one worker or reporter name, when a
   plug-in's `hosts` or `reporters` misses one its declaration names, or when `auth` is empty.
 - The merge job reports `touched` as the pull request and its repo.
@@ -275,6 +298,11 @@ means:
 - A value that fails the step's outcome schema fails the attempt, from any worker.
 - An agent process and a command get the environment their configuration names, and nothing from
   the server's own environment.
+- `worker-agent-sdk` refuses a recipe that names an agent with `steps` for a step outside them, at
+  the version's put. Before each start, it checks the run's step and `repo` against the agent's
+  `steps` and `repos` again, and a run outside them fails with the reason `agent out of scope`, so a
+  configuration change after the claim can't move a credential.
+  [0019](../../decisions/0019-credential-scope-in-server-config.md)
 - When the SDK's structured output retries run out (`error_max_structured_output_retries`), the
   attempt fails and spends an attempt.
 - A server restart ends every agent query and command; each attempt reads `gone` and is lost.

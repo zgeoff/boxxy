@@ -188,7 +188,6 @@ const fresh = await client.try.file({ draft: 'd_7c1e', type: 'bug', title: 'Retr
 const copy = await client.try.file({ draft: 'd_7c1e', from: 'item-412', at: 'build/1' });
 // → { try: 't_91c2', item: 'try/t_91c2' }
 //   or error { code: 'try_key_not_wanted', message: 'The draft's flow does not ask for build/1 after the copied history.', next: 'boxxy plan' }
-//   or error { code: 'try_needs_scratch_pull_request', message: 'merge/1 writes to a live pull request.', next: 'boxxy try --draft d_7c1e --from item-412 --at build/1' }
 ```
 
 ```ts
@@ -306,11 +305,8 @@ interface Why {
 - Before it files a copy, the server evaluates the draft's flow over the copied history. When the
   evaluation starts no run under `at`, the server refuses with `try_key_not_wanted` and files
   nothing.
-- When the run under `at`, or a run that evaluation starts beside it, has an input that names a
-  pull request outside the try target, the server refuses with `try_needs_scratch_pull_request` and
-  files nothing, whatever the worker's effects.
-- Each run that evaluation starts gets, through the worker's start, the image digest and the start
-  commit that the past item's attempt under `at` recorded.
+- Each run that evaluation starts gets, through the worker's start, the bag the past item's attempt
+  under `at` recorded, such as the agent worker's start commit.
 - For each run under a key the past item ran too, the comparison of a try shows both outcomes,
   the paths where the two values differ, both usages and both run times. A usage that the record
   holds as unavailable is given as unavailable.
@@ -350,12 +346,13 @@ interface Why {
 - **A try redirects a write and never stops it.** An agent that builds must push for its work to
   count, so its push goes to a target that reaches nothing real. The option turned down is to
   stop each write and answer it from a fixture.
-- **A rerun starts from a record of the past run.** A step's start is a fresh workspace from one
-  image at one commit, so the image digest, the start commit and the input are enough to start a
-  second run from the same place. The option turned down is a disk checkpoint at every run.
-- **A copy cannot start at a step that writes to a live pull request.** A review post and a
-  merge each name the pull request of the past build. A try of one of them is a fresh try
-  item, or a copy from the build's key, which makes a pull request in the try target.
+- **A rerun starts from a record of the past run.** A step's start is a fresh workspace at one
+  commit, so the worker's recorded bag and the input are enough to start a second run from the same
+  place. The option turned down is a disk checkpoint at every run.
+- **The core never checks what a try's input names.** A copy at a step that writes to a live pull
+  request, such as a merge, reaches the write worker, which refuses a target outside the try target:
+  the merge job ends the run `blocked`. A try that must reach that step is a fresh try item, or a
+  copy from the build's key, which makes a pull request in the try target.
 - **`why` reads facts stored when the decision was made.** An explanation derived later, from a
   reason string, can name the wrong cause.
 - **Assumes `@zgeoff/orpc-cli` can run a procedure locally in place of a call to the server.** Its

@@ -65,14 +65,21 @@ version    `live` or `draft`
 const started = await worker.start({
   attemptId: 'at_7k2',
   step: 'build',
-  settings: { agent: 'boxxy', model: 'claude-opus-5-5', effort: 'medium', prompt: 'prompts/build-bug-v1.md' },
+  settings: {
+    agent: 'boxxy',
+    model: 'claude-opus-5-5',
+    effort: 'medium',
+    prompt: 'prompts/build-bug-v1.md',
+    tools: ['Read', 'Edit', 'Bash(bun test:*)'],
+  },
   input: { plan: null, findings: [] },
   context: { item: 'bx-412', title: 'Fix the parser', fields: { repo: 'acme/widgets' } },
   continues: null,
   tryTarget: null,
   rerun: null,
 });
-// → { kind: 'started', session: 'ses_91', recorded: { startCommit: '9f2c…', imageDigest: 'sha256:…' } }
+// → { kind: 'started', session: 'ses_91',
+//     recorded: { repo: 'acme/widgets', startCommit: '9f2c…', sessionId: 'ses_91' } }
 //   or { kind: 'refused', cause: 'capacity', reason: 'no free slot on the target' }
 ```
 

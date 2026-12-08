@@ -91,7 +91,8 @@ interface Envelope<Type extends string> {
 - A `refused-batch` or `refused-sink` answer stops that sink's stream at the batch, and
   the runner's status shows the sink, the sequence and the reason. The other sinks carry on. The
   sink's cursor stays, and the sender resumes from it at the next start of the server.
-- The server never deletes a fact before every configured sink has stored it.
+- The server never deletes a fact before every configured sink has stored it and every reporter's
+  cursor has passed it.
 - A later version of boxxy may add a fact type, and may add a field to an existing type. It never
   removes a field, never changes a field's type or meaning, and never reuses a type name for
   another meaning.

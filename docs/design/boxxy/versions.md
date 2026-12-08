@@ -3,9 +3,10 @@
 - **Decision records:** [0003](../../decisions/0003-deployment-in-git-levers-as-facts.md)
 
 The server builds each deployment commit, and each draft a caller puts, into one bundle, and stores
-it as a version. Deployment code from a version runs only in the evaluator: a child process with no
-store, no environment, no credential and no network. Each item records the version it runs on when
-it is filed. [The engine](./engine.md) sends the evaluator the items to evaluate.
+it as a version. Deployment code from a version runs only in the evaluator: a child process that
+reads only its bundle, with no store, environment, credential, process or network. Each item
+records the version it runs on when it is filed. [The engine](./engine.md) sends the evaluator the
+items to evaluate.
 
 ## Shape
 
@@ -90,7 +91,8 @@ type ItemVersion = { readonly kind: 'live' } | { readonly kind: 'pinned'; readon
   bundle that imports anything else fails the put. The bundle holds every import but the kit and
   zod, which resolve to the evaluator's own copies.
 - An item's version is set when the item is filed, and no call changes it. An item on `live` is
-  evaluated under whichever version is live, so a revert of the live commit moves it.
+  evaluated under whichever version is live, so a merged change or a revert moves it. Before a
+  change merges, [the plan](./dev-loop.md) shows each open item on `live` that it would change.
 - Limits, pools and the planning signals come from the live version for every item.
 - An attempt records the hash of the version it was claimed under, and its result is parsed with
   that version's schema. The server keeps a version's bundle stored while an open item is pinned to
@@ -106,10 +108,11 @@ type ItemVersion = { readonly kind: 'live' } | { readonly kind: 'pinned'; readon
 **The evaluator**
 
 - The server runs deployment code only in an evaluator: a child process with an empty environment,
-  no store handle and no credential. It gets each request's data over its pipe and nothing else.
-- The server starts every evaluator with no network access. On a host that can't give that, the
-  server loads the live version, which is reviewed code, and refuses every draft put with a declared
-  error.
+  no store handle and no credential. It gets each request's data over its pipe and nothing else. It
+  reads no file but its bundle, and starts no process.
+- The server starts every evaluator with no network access and no filesystem beyond its bundle. On
+  a host that can't give both, the server loads the live version, which is reviewed code, and
+  refuses every draft put with a declared error.
 - One evaluator runs per loaded version. The server kills an evaluator that passes 100 ms on one
   evaluation or one parse, or 2 seconds on a load, and starts another for the next request.
 - An evaluation that was killed is a `timed-out` fault for its item, and a flow that throws is a
@@ -139,9 +142,10 @@ type ItemVersion = { readonly kind: 'live' } | { readonly kind: 'pinned'; readon
 
 ## Open questions
 
-- **For the owner: how the server's host denies an evaluator the network.** A draft's flow gets an
-  item and its history, and with a connection it could send them out unseen. A network namespace for
-  the child process is one way, and an egress rule on the host is another. Until it is settled, the
+- **For the owner: how the server's host denies an evaluator the network and the filesystem.** A
+  draft's flow gets an item and its history, and with a connection, or a file it can read and put in
+  a report, it could send data out unseen. A network and mount namespace for the child process is
+  one way, and an egress rule with a read-only empty root is another. Until it is settled, the
   server refuses every draft, and loads live commits only.
 
 ## Builder decides

@@ -131,7 +131,8 @@ interface StartOptions {
 interface Run<Result> extends PromiseLike<Result> {
   readonly key: string;
   get(): Result | undefined; // the result, or undefined when the history holds none
-  // none: no attempt yet. going: an attempt is claimed, or the filed item is open.
+  // none: no kept result and no attempt going, with attempts left. going: an attempt is claimed,
+  // or the filed item is open.
   // used-up: its attempts are spent. A filed item is never `used-up`.
   state(): 'none' | 'going' | 'done' | 'used-up' | 'cancelled';
   // For a run, records a cancel. For a filed item, changes nothing: the item is its own work.
@@ -189,7 +190,8 @@ declare function first<Result>(
   fallback only when the engine can't tell a waiting flow from a working one.
 - **A run belongs to its item,** and work meant to outlive an item is filed as its own item, with
   its own history and its own cost.
-- **Cancel is always explicit.** A run that a changed flow no longer starts runs to its end.
+- **A flow never cancels a run implicitly.** A run that a changed flow no longer starts runs to its
+  end. Only the item's end, and a draft's expiry for an item on it, cancel what is still going.
 
 ## Designer's calls and assumptions
 

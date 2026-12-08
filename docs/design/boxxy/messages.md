@@ -42,11 +42,17 @@ export const landFlow = defineFlow({
   item: z.object({ repo: z.string(), spec: z.string() }),
   steps: { build, diff, merge },
   reports: {
-    goAheadNeeded: z.object({ url: z.string(), paths: z.array(z.string()), reply: z.literal('goAhead') }),
+    goAheadNeeded: z.object({
+      url: z.string(),
+      head: z.string(),
+      paths: z.array(z.string()),
+      reply: z.literal('goAhead'),
+    }),
     landed: z.object({ url: z.string(), commit: z.string() }),
   },
   receives: {
-    goAhead: z.object({ choice: z.enum(['merge', 'stop']) }),
+    // `head` names the head the answer is about
+    goAhead: z.object({ head: z.string(), choice: z.enum(['merge', 'stop']) }),
   },
 
   async run(item, { build, diff, merge }, { reports, messages }) {
@@ -58,8 +64,10 @@ export const landFlow = defineFlow({
     if (changed.outcome !== 'listed') return hold(changed.outcome);
 
     if (changed.value.paths.some(isSteering)) {
-      reports.goAheadNeeded.send('go-ahead/1', { url, paths: changed.value.paths, reply: 'goAhead' });
-      const answer = await messages.next('goAhead'); // pending until someone sends it
+      const paths = changed.value.paths;
+      reports.goAheadNeeded.send('go-ahead/1', { url, head, paths, reply: 'goAhead' });
+      let answer = await messages.next('goAhead'); // pending until someone sends it
+      while (answer.head !== head) answer = await messages.next('goAhead'); // skip an older head's
       if (answer.choice === 'stop') return end('stopped');
     }
 
@@ -97,7 +105,7 @@ interface FlowTools</* …existing parameters */ Reports, Receives> {
 
 A plug-in declares a reporter, and hosts its code in the plug-in's `/server` entry, the same split
 as a function worker's. [An item type](./kit.md#an-item-type-and-a-source) binds each of its flow's
-reports, and any of boxxy's own facts about its items, to a reporter.
+reports, and boxxy's own `item.held` and `item.ended` facts about its items, to a reporter.
 
 ```ts
 // a plug-in's declaration entry
@@ -135,7 +143,6 @@ type Delivery =
       readonly key: string;
       readonly report: string; // the report's name in the flow
       readonly value: unknown; // parsed by the report's schema
-      readonly try: boolean;
     }
   | { readonly kind: 'fact'; readonly fact: Fact }; // Fact: the record
 
@@ -177,7 +184,8 @@ const sent = await client.item.send({ item: 'item-388', message: 'goAhead', valu
 - A reporter gets one of boxxy's own facts only when the item type binds that fact type to it.
 - A reporter that answers `retry` gets the same delivery again. A `refused` answer stops that
   reporter's stream, and the runner's status shows the reporter, the sequence and the reason.
-- A report about a try item is delivered with `try: true`.
+- A report or a fact about a try item is recorded and never delivered to a reporter, so a try
+  reaches no real channel. The try's record shows what it would have sent.
 
 **Messages**
 

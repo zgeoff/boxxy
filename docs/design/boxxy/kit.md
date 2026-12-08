@@ -72,7 +72,13 @@ import { agentSession } from '@boxxy/worker-agent-sdk';
 export const draftV1 = defineRecipe(draft, {
   name: 'draft-v1',
   worker: agentSession,
-  settings: { agent: 'writer', model: 'claude-opus-5-5', prompt: 'prompts/draft-v1.md' },
+  settings: {
+    agent: 'writer',
+    model: 'claude-opus-5-5',
+    effort: 'high',
+    prompt: 'prompts/draft-v1.md',
+    tools: ['Read', 'Edit', 'Write'],
+  },
   attempts: 2,
   again: ['abandoned'],
   timeoutMinutes: 180,
@@ -143,7 +149,7 @@ declare function defineFunctionWorker<S extends AnyStep, Settings extends z.ZodO
 declare function hostFunction<S extends AnyStep, Settings extends z.ZodObject>(
   worker: FunctionWorker<S, Settings>,
   run: (input: z.output<S['input']>, context: FunctionContext<Settings>) => Promise<StepResult<S>>,
-): WorkerPort; // WorkerPort: dispatch
+): WorkerPort; // the model lib owns WorkerPort; dispatch calls it
 
 interface FunctionContext<Settings extends z.ZodObject> {
   readonly settings: z.output<Settings>; // the recipe's settings
@@ -248,7 +254,7 @@ export default defineDeployment({
   pools: [{ name: 'all', takes: {}, order: ['expedited', 'oldest'] }],
 });
 
-const checked = checkDeployment({ deployment, live, workers, signals });
+const checked = checkDeployment({ deployment, live, workers, reporters, signals });
 // → { ok: true, value: CheckedDeployment }
 //   or { ok: false, failure: [{ kind: 'outcome-narrowed', step: 'check', outcome: 'changes-requested', path: 'findings' }] }
 
@@ -299,6 +305,8 @@ type Fault =
   | { readonly kind: 'extension-narrowed'; readonly step: string; readonly schema: 'input' | 'outcomes'; readonly path: string }
   | { readonly kind: 'reserved-field'; readonly flow: string; readonly field: string }
   | { readonly kind: 'unknown-worker'; readonly recipe: string; readonly worker: string }
+  // the server's put only: the worker's plug-in refused the recipe, such as an agent out of scope
+  | { readonly kind: 'recipe-refused'; readonly recipe: string; readonly reason: string }
   | { readonly kind: 'unknown-reporter'; readonly itemType: string; readonly reporter: string }
   | { readonly kind: 'report-unbound'; readonly itemType: string; readonly report: string }
   | { readonly kind: 'unknown-item-type'; readonly source: string; readonly name: string }
@@ -328,8 +336,9 @@ type Fault =
   never throws.
 - A deployment bundle that imports a plug-in's `/server` entry or an adapter package is the fault
   `imports-server-package`. Server code reaches the server by publish and server deploy only.
-- A plug-in's declaration entry imports only the kit and zod. Its `/server` entry is the only place
-  its workers' code lives.
+- A plug-in's declaration entry imports only the kit, zod, and the declaration entry of a worker
+  plug-in it builds on, such as `@boxxy/worker-process`. Its `/server` entry is the only place its
+  workers' code lives.
 - `hostFunction` starts `run` when dispatch calls `start`, answers `read` with `going` until `run`
   settles, aborts the signal on `stop`, and parses the returned value with the step's outcome
   schema.
@@ -344,8 +353,8 @@ type Fault =
   next step's input is ordinary code, checked by the compiler.
 - **The words are step, recipe, item type, flow, source, limit, pool, report, reporter and
   message.** A step is the published contract and a recipe is one way to run it, so a new prompt,
-  another agent harness and a try are each another recipe for the same step. "Kind" names no
-  concept: it is the field every union in the design branches on.
+  another agent harness and a try are each another recipe for the same step. An item's sort of work
+  is its item type, named for what it is, so no concept is called a kind.
 - **A step's contract only grows** once a version with it is live. A change of meaning takes a new
   step name, which is the step's next major version.
 - **Caps, timeouts and retries are fields of low-level pieces,** a recipe and a limit, so a later
