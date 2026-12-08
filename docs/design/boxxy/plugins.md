@@ -37,14 +37,15 @@ import { startServer } from '@boxxy/server';
 import { sqliteStore, bunBundler, tokenAuth } from '@boxxy/server/adapters';
 import { workerAgentSdk } from '@boxxy/worker-agent-sdk/server';
 import { github } from '@boxxy/github/server';
+import { jsonl, jsonlSink } from '@boxxy/jsonl/server';
 
 const server = await startServer({
   config, // the server's configuration, parsed at start-up
   store: sqliteStore({ path: '/var/lib/boxxy/boxxy.db' }),
   bundler: bunBundler(),
   auth: [tokenAuth({ tokens: config.ownerTokens })],
-  plugins: [workerAgentSdk(config.agentSdk), github(config.github)],
-  sinks: [], // the record's sinks; with none, the facts stay in the outbox
+  plugins: [workerAgentSdk(config.agentSdk), github(config.github), jsonl(config.jsonl)],
+  sinks: [jsonlSink(config.jsonlSink)], // with none, the facts stay in the outbox
 });
 // → { url: 'http://127.0.0.1:7410', stop: [Function] }
 //   or throws at start-up, naming each part that refused its configuration
@@ -282,6 +283,31 @@ interface GithubPort {
   scratchToken: { secret: 'github-scratch' },
 }
 ```
+
+### jsonl
+
+`@boxxy/jsonl` is boxxy's built-in sink and reporter. Each appends one JSON line to a file, so boxxy
+runs a deployment end to end with nothing outside it, and an agent reads the record from a file.
+
+```ts
+// @boxxy/jsonl/server
+export function jsonl(config: { reportsPath: string }): ServerPlugin; // the `jsonl-file` reporter
+export function jsonlSink(config: { path: string }): FactSink; // the record's port
+
+// the server install's configuration
+{
+  jsonl: { reportsPath: '/var/lib/boxxy/reports.jsonl' },
+  jsonlSink: { path: '/var/lib/boxxy/facts.jsonl' },
+}
+// facts.jsonl   → {"sequence":41,"type":"attempt.settled",…}
+// reports.jsonl → {"kind":"report","sequence":42,"item":"it_7k2","report":"goAhead","value":{…}}
+```
+
+- The sink appends each fact as one line, in the batch's order, and answers `stored` only after the
+  append is flushed. A sink restart can append a batch twice; a consumer drops a repeat by
+  `sequence`.
+- The `jsonl-file` reporter takes no settings, and appends each delivery as one line.
+- The server install's configuration names both paths. A deployment names neither.
 
 ### The try boundary
 

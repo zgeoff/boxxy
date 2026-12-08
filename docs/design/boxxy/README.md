@@ -137,7 +137,7 @@ owner's way of working lives in two repos of their own.
 | --------------------------- | ---------------------------------------------------------------------- |
 | boxxy's repo, public        | the core, the kit, the testing package, the CLI and `@boxxy/server`    |
 |                             | the adapters with no opinion: the store, git, the bundler, two auths   |
-|                             | `worker-agent-sdk`, `worker-process` and the `@boxxy/github` plug-in   |
+|                             | `worker-agent-sdk`, `worker-process`, `@boxxy/github`, `@boxxy/jsonl`  |
 |                             | an unpublished example deployment                                      |
 | the owner's deployment repo | steps an agent runs, outcome schemas, prompts and recipes              |
 |                             | flows, item types, sources, limits and pools                           |
@@ -199,6 +199,7 @@ adapters/  store-sqlite · git-subprocess
 plugins/   worker-agent-sdk        runs each agent session through the Claude Agent SDK
            worker-process          runs a command in a worktree, for a plug-in that parses its output
            github                  the merge step, the merge job and its GitHub port
+           jsonl                   the built-in fact sink and reporter, each a JSON-lines file
 packages/  testing                 history fixtures, and the engine's evaluate
 examples/  deployment              an unpublished deployment of invented steps
 ```
@@ -216,10 +217,12 @@ the adapter is removed.
 - `@boxxy/testing` imports libs only. The repo's own in-memory store and scripted worker are test
   helpers, and are not published.
 - `@boxxy/kit`, `@boxxy/testing`, `@boxxy/server`, `@boxxy/worker-agent-sdk`,
-  `@boxxy/worker-process` and `@boxxy/github` are published, with the libs and modules each one
-  imports. A plug-in is named for the system it connects to, and a worker for the work it runs.
+  `@boxxy/worker-process`, `@boxxy/github` and `@boxxy/jsonl` are published, with the libs and
+  modules each one imports. A plug-in is named for the system it connects to, and a worker for the
+  work it runs.
 - The example deployment imports what a deployment in another repo imports, and nothing more. The
-  tests and the verify journeys drive it.
+  tests and the verify journeys drive it. It binds every report to `@boxxy/jsonl`'s `jsonl-file`
+  reporter, and runs on the default entry, which passes `jsonlSink` as the record's one sink.
 
 ## Build order
 
@@ -259,12 +262,15 @@ the adapter is removed.
   [0019](../../decisions/0019-credential-scope-in-server-config.md)
 - **Prompts, skills, memory and decision records live outside boxxy.** boxxy passes them to a run
   by version, and records which versions each attempt ran with.
-- **The first version carries one item of the example deployment, and one of the owner's items,
-  from filed to merged,** with the record complete and with drafts, the plan and the try. Its flows
-  await `build.start(...)`, race runs with `first`, and file and await child items. Sources, the
-  explorer and running a share of new items on a second version come after: the first version
-  exercises a flow through fixtures, the plan and tries. Drafts and tries wait on the open question
-  in [versions](./versions.md#open-questions) about the evaluator's network.
+- **The first version carries one item of the example deployment from filed to merged, on boxxy's
+  own parts alone:** the three workers, `@boxxy/github`, and `@boxxy/jsonl` for the record and the
+  reports. The record is complete, with drafts, the plan and the try. boxxy ships a built-in
+  for each kind of part an owner fills with their own tools, so the core is proven before any
+  owner's deployment runs on it. The example deployment's flows await `build.start(...)`, race runs
+  with `first`, and file and await child items. Sources, the explorer and running a share of new
+  items on a second version come after: the first version exercises a flow through fixtures, the
+  plan and tries. Drafts and tries wait on the open question in
+  [versions](./versions.md#open-questions) about the evaluator's network.
 - **Trying a change costs the owner next to no effort.** One draft put and one try run a changed
   flow, recipe or prompt on real work beside the live version. Running many trials at once is not a
   goal of the first version, and nothing in the design blocks it. boxxy gives no verdict on a trial:
