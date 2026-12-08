@@ -54,7 +54,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
-    uses: zgeoff/tools/.github/workflows/bun-checks.yml@c0ba1809021da352702df7f5c5949e22b11e15ce # main
+    uses: zgeoff/tools/.github/workflows/bun-checks.yml@a1b6958dd69dc9f92572b17f142193fbe2d3cf6a # main
     with:
       scripts: ${{ vars.BUN_CHECK_SCRIPTS }}
       # the pull request that landed the commits already scanned them
@@ -84,7 +84,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-    uses: zgeoff/tools/.github/workflows/release-please.yml@c0ba1809021da352702df7f5c5949e22b11e15ce # main
+    uses: zgeoff/tools/.github/workflows/release-please.yml@a1b6958dd69dc9f92572b17f142193fbe2d3cf6a # main
     with:
       app-id: ${{ vars.RELEASE_APP_ID }}
       # below 1.0 a breaking change is a minor bump, so no release has to hold several
