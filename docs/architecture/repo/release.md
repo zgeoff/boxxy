@@ -3,9 +3,9 @@
 boxxy ships as `@boxxy/*` packages on npm, every one at the same version, plus a compiled CLI on
 GitHub. A deployment in another repo never builds from this repo: it installs the packages at one
 version, downloads the CLI from the CLI's GitHub release, and builds its images from those. CI
-publishes each version from a release tag with npm provenance. A normal release needs no step from a
-maintainer. Read this doc before you change the release workflows or a package's manifest, or when
-you upgrade a deployment.
+publishes each version from the commit its release tag names, with npm provenance. A normal release
+needs no step from a maintainer. Read this doc before you change the release workflows or a
+package's manifest, or when you upgrade a deployment.
 
 For the maintainer's steps, read the [releasing runbook](../../runbooks/releasing.md). For the
 repo's tooling, read [Tech stack](./tech-stack.md), and for the shared terms, the
@@ -16,10 +16,11 @@ repo's tooling, read [Tech stack](./tech-stack.md), and for the shared terms, th
 ```mermaid
 flowchart LR
   land[releasable commit on main] --> pr[release pull request]
-  pr -->|merged by the release job| tag[the push run tags every package]
-  tag -->|dispatches| publish[publish run at the tag]
-  publish --> npm[npm publish with OIDC]
-  publish --> assets[CLI release assets]
+  pr -->|merged by the release job| run[the merge's main run]
+  run --> build[pack and CLI build]
+  build --> tag[release job tags every package]
+  tag --> npm[npm publish with OIDC]
+  tag --> assets[CLI release assets]
 ```
 
 1. A releasable commit lands on `main`, and the release job of `main.yml` calls zgeoff/tools'
@@ -29,32 +30,31 @@ flowchart LR
    turns on GitHub's auto-merge if the `main` ruleset requires every check still running, and leaves
    the pull request open if not. The next push to `main` tries an open one again, or a maintainer
    [merges it](../../runbooks/releasing.md#merge-a-release-pull-request).
-2. The `main.yml` run of that merge's push tags every package as `@boxxy/<package>@<version>` on the
-   merge commit, and release-please creates a GitHub release for each tag.
-3. The push run dispatches a second `main.yml` run at the tag, the publish run. It starts at the tag
-   because npm provenance records the run's own commit as the source, and only a run at the tag has
-   the tagged commit as its own.
-4. The publish run waits for the tagged commit's checks, then runs `npm publish` from Node 24's
-   bundled npm with the job's OIDC token. The repo holds no npm token, and `bun publish` has no OIDC
-   support.
-5. When the release holds `@boxxy/cli`, a separate job uploads the
-   [CLI release assets](#the-cli-release-assets). That job alone has `contents: write`, so that
-   permission never shares a job with the OIDC token.
+2. The `main.yml` run of that merge's push runs the checks. With no credential, it packs every
+   package and builds the [CLI release assets](#the-cli-release-assets). The pack refuses a tarball
+   that would break on install, as [The packages](#the-packages) says.
+3. Once every one of those jobs passes, the release job tags every package as
+   `@boxxy/<package>@<version>` on the merge commit, and release-please creates a GitHub release for
+   each tag.
+4. The publish job calls zgeoff/tools' `npm-publish.yml`, which runs `npm publish` on each tarball
+   that npm lacks, with the job's OIDC token, in the `release` environment. It publishes a version
+   only when a tag that names it points at the run's commit, because npm provenance records that
+   commit as the source. The repo holds no npm token.
+5. The release-assets job calls zgeoff/tools' `release-assets.yml`, which attaches the CLI assets to
+   the release of the `@boxxy/cli` tag at the run's commit, and attests them.
 
-Publish runs share one queue and never cancel, so releases publish in the order their push runs
-dispatched them, and no release stops halfway. A version below a package's `latest` dist-tag
-publishes under `backport`, so `latest` stays on the newest version.
+A release ships only from the run of the commit it tags, because each tarball and each CLI file
+holds that run's code. Push runs never cancel, so a release never stops halfway. GitHub keeps one
+waiting push run, though, and a newer push replaces it. When that happens to the merge's run, the
+newer run tags the merge commit, an ancestor of its own commit, and its publish job and
+release-assets job warn and ship nothing. No workflow in this repo ships such a release, and the
+next release ships its changes
+([the runbook](../../runbooks/releasing.md#a-release-that-a-later-run-tagged)).
 
-`npm-packages.yml` rehearses all of this without publishing or uploading: it packs each package,
-dry-runs its publish, and builds and checks the CLI assets. It runs on every push to `main`, and on
-each pull request that changes a file a package or the publish reads, so a pull request that would
-break the publish fails before it merges.
-
-When a publish run fails after the tags exist, such as during an npm outage, a maintainer dispatches
-`main.yml` again at a tag of that release. The republish runs the `main.yml` the tagged commit
-holds, publishes each package the maintainer lists, skips each version npm already holds, and
-uploads the CLI assets when the list includes `apps/cli`
-([the runbook](../../runbooks/releasing.md#republish-a-release-that-failed-to-publish)).
+When the publish or the attach fails after the tags exist, such as during an npm outage, a
+maintainer reruns the failed jobs of that run. The rerun skips each version npm already holds and
+each file the release already holds
+([the runbook](../../runbooks/releasing.md#recover-a-release-that-failed-to-ship)).
 
 ## The packages
 
@@ -78,11 +78,10 @@ and `zod` as required peer dependencies, so it uses the deployment's own copy of
 is a caret range on the pepys minor version boxxy builds against, so a deployment can take any patch
 of it. Inside this repo, the root catalog pins every `@pepys/*` package to one exact version.
 
-The publish refuses a package whose tarball would break on install. It packs each package, reads the
-file list, and stops before `npm publish` when an `exports` target has no packed file, or when a
-packed `src` file imports a bare name that no `dependencies`, `peerDependencies` or
-`optionalDependencies` field lists (`bun`, `node:` and `bun:` modules count as listed). The
-rehearsal runs the same checks, so a pull request finds the fault first.
+The pack job refuses a package whose tarball would break on install. It packs each package, reads
+the file list, and fails the run before the release job when an `exports` target has no packed file,
+or when a packed `src` file imports a bare name that no `dependencies`, `peerDependencies` or
+`optionalDependencies` field lists (`bun`, `node:` and `bun:` modules count as listed).
 
 A package's `src/test-utils/` ships with it, so its users can call its test helpers in their own
 tests. When a helper imports a package only those users need, the package lists it twice: as an
@@ -94,7 +93,7 @@ ingest packages that way. When the optional peer is another `@boxxy/*` package, 
 ## The CLI release assets
 
 An agent image runs no package manager: its build downloads pinned files and checks their SHA-256.
-So the publish run attaches three files to the GitHub release of each `@boxxy/cli@<version>` tag:
+So each release attaches three files to the GitHub release of its `@boxxy/cli@<version>` tag:
 
 | Asset                      | What it holds                                                                                         |
 | -------------------------- | ----------------------------------------------------------------------------------------------------- |
@@ -111,22 +110,17 @@ gh release download '@boxxy/cli@<version>' --repo zgeoff/boxxy -p boxxy-linux-x6
 sha256sum -c SHA256SUMS
 ```
 
-The job builds the files from the tagged commit, with the pinned Bun and the frozen lockfile. Before
-the upload it runs the binary to check that it starts, prints its version and usage, and refuses a
-hook call with no server URL, then checks the files against `SHA256SUMS`.
+The cli-assets job of `main.yml` builds the files from the run's commit, with the pinned Bun and the
+frozen lockfile, and holds no credential. It runs the binary to check that it starts, prints its
+version and usage, and refuses a hook call with no server URL, then checks the files against
+`SHA256SUMS`. The release-assets job attaches the files that job stored, and never builds them
+again.
 
-Once a GitHub release holds a complete set, the job never replaces it, because an image may already
-pin its checksums, and Bun doesn't promise the same bytes from two compiles of one commit. The job
-uploads `SHA256SUMS` last, so a `SHA256SUMS` that GitHub marks uploaded, with a size above zero,
-means the set is complete and the job skips that release. In any other state, including a
-half-failed upload that GitHub leaves in the state `starter`, the job uploads all three files again
-with `--clobber`.
-
-The job uploads nothing, and fails, when the tag has no GitHub release, since release-please creates
-it and the job doesn't, or when the run's checkout isn't the tag's commit, such as a dispatch by
-hand at `main`. The job reads the upload tag from the version in `package.json`, and a later commit
-can hold the same version, so without that check it could upload other code's binaries under an
-existing tag.
+The release-assets job never replaces a file a release holds, because an image may already pin its
+checksum, and Bun doesn't promise the same bytes from two compiles of one commit. It uploads each
+file the release lacks, then `SHA256SUMS` last, so a release that lists `SHA256SUMS` holds the whole
+set. When the release holds a file of the same name with other content, the job fails and uploads no
+`SHA256SUMS`.
 
 ## One version for every package
 
@@ -158,9 +152,9 @@ before the release that publishes the package
    `repository`, a README marking it as a placeholder, and the license file. The maintainer builds
    it outside the repo's package folders, so it can reserve a name before the code is on `main`.
 2. Just before the pull request that adds the package to `release-please-config.json` merges, the
-   maintainer adds a trusted publisher that lists this repo and `main.yml`. The release job merges
-   the release pull request without waiting for a maintainer, so the trusted publisher must be on
-   first.
+   maintainer adds a trusted publisher that lists this repo, `main.yml` and the `release`
+   environment. The release job merges the release pull request without waiting for a maintainer, so
+   the trusted publisher must be on first.
 3. The release publishes the first real version from CI, with provenance. It is above `0.0.1`,
    because `initial-version` is `0.1.0` and the group version is at least that.
 
