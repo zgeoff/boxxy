@@ -2,7 +2,7 @@
 
 A maintainer does four parts of a release by hand: the one-time setup, the first publish of a
 package that is new to npm, the merge of a release pull request that the release job left open, and
-the recovery of a release that failed. CI does the rest.
+the recovery of a release that failed to publish. CI does the rest.
 
 CI releases every `@boxxy/*` package to npm at one shared version, as
 [How boxxy ships](../architecture/repo/release.md) describes:
@@ -197,14 +197,14 @@ scope.
    gh run rerun <run id> --repo zgeoff/boxxy
    ```
 
-   Expect the run to publish each released package and attach the CLI's files. Expect the release
-   job to pass on the next push to `main`.
+   Expect the run to publish each released package. Expect the release job to pass on the next push
+   to `main`.
 
-## Recover a release that failed to ship
+## Recover a release that failed to publish
 
-A release can create its tags and then fail to publish or to attach the CLI's files, such as during
-an npm outage. Run the failed jobs of the run that created the tags again. The publish skips each
-version that npm already holds, and the attach uploads only the files that the release lacks.
+A release can create its tags and then fail to publish to npm, such as during an npm outage. Run the
+failed jobs of the run that created the tags again. The publish skips each version that npm already
+holds.
 
 1. Find the failed run, `<run id>`:
 
@@ -223,46 +223,15 @@ version that npm already holds, and the attach uploads only the files that the r
    Expect the publish job to publish each package npm lacks, or to print
    `skipping @boxxy/<folder>@<version>: already published` for a version npm holds.
 
-The rerun reads the tarballs and the CLI files that the run stored, which GitHub keeps for 7 days.
-After that, run every job again with `gh run rerun <run id> --repo zgeoff/boxxy`, which builds them
-again from the same commit.
+The rerun reads the tarballs that the run stored, which GitHub keeps for 7 days. After that, run
+every job again with `gh run rerun <run id> --repo zgeoff/boxxy`, which builds them again from the
+same commit.
 
-When the release-assets job fails with `already holds a different` and a file name, an upload that
-GitHub cut off can have left an empty file of that name. Check the file's size:
+## A release without its CLI files
 
-```bash
-gh release view '@boxxy/cli@<version>' --repo zgeoff/boxxy --json assets --jq '.assets[] | [.name, .size, .state] | @tsv'
-```
-
-When the file shows size `0` or the state `starter`, delete only that file with
-`gh release delete-asset`, then run the failed jobs again. Expect the release-assets job to attach
-the files the release lacks, then `SHA256SUMS`.
-
-**CAUTION:** A new compile can give a binary with a new checksum. When the release holds some of the
-CLI's files already, a run that compiled again fails on the file whose checksum differs, and
-attaches no `SHA256SUMS`. Follow [Replace the CLI assets](#replace-the-cli-assets) only for a set
-that no image pins yet.
-
-## Replace the CLI assets
-
-The release-assets job never replaces a file that a release holds. To replace the set of a release
-that no image pins yet, delete all three files, then run every job of the release's run again.
-
-1. Delete the files:
-
-   ```bash
-   gh release delete-asset '@boxxy/cli@<version>' boxxy-linux-x64 --repo zgeoff/boxxy --yes
-   gh release delete-asset '@boxxy/cli@<version>' boxxy-hook-plugin.tar.gz --repo zgeoff/boxxy --yes
-   gh release delete-asset '@boxxy/cli@<version>' SHA256SUMS --repo zgeoff/boxxy --yes
-   ```
-
-   Expect
-   `gh release view '@boxxy/cli@<version>' --repo zgeoff/boxxy --json assets --jq '.assets | length'`
-   to print `0`.
-
-2. Run every job of the run that created the tag again, with
-   `gh run rerun <run id> --repo zgeoff/boxxy`. Expect its release-assets job to attach the three
-   files.
+A release gets all its CLI files or the `Main` run goes red. When the newest `@boxxy/cli` release
+lacks `SHA256SUMS`, every push run fails until the next release. Ship the next release. Do not
+upload files by hand, and do not delete files to run the job again.
 
 ## A release that a later run tagged
 
@@ -271,5 +240,4 @@ release's merge, the newer run tags the merge commit, which is not its own commi
 and its release-assets job then warn `no release tag ... points at` the run's commit, and ship
 nothing. A rerun of that run ships nothing either.
 
-No workflow in this repo ships such a release. Leave its tags in place: the next release ships its
-changes, at a new version.
+Leave its tags in place and ship the next release, which carries the same changes at a new version.

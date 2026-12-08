@@ -51,10 +51,11 @@ release-assets job warn and ship nothing. No workflow in this repo ships such a 
 next release ships its changes
 ([the runbook](../../runbooks/releasing.md#a-release-that-a-later-run-tagged)).
 
-When the publish or the attach fails after the tags exist, such as during an npm outage, a
-maintainer reruns the failed jobs of that run. The rerun skips each version npm already holds and
-each file the release already holds
-([the runbook](../../runbooks/releasing.md#recover-a-release-that-failed-to-ship)).
+When the publish fails after the tags exist, such as during an npm outage, a maintainer reruns the
+failed jobs of that run. The rerun skips each version npm already holds
+([the runbook](../../runbooks/releasing.md#recover-a-release-that-failed-to-publish)). A release
+gets all its CLI files or the main run goes red, and the fix is to ship the next release
+([the runbook](../../runbooks/releasing.md#a-release-without-its-cli-files)).
 
 ## The packages
 
@@ -119,8 +120,8 @@ again.
 The release-assets job never replaces a file a release holds, because an image may already pin its
 checksum, and Bun doesn't promise the same bytes from two compiles of one commit. It uploads each
 file the release lacks, then `SHA256SUMS` last, so a release that lists `SHA256SUMS` holds the whole
-set. When the release holds a file of the same name with other content, the job fails and uploads no
-`SHA256SUMS`.
+set. A release either gets all its files or the main run goes red, and the fix is to ship the next
+release.
 
 ## One version for every package
 
