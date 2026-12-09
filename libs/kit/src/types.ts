@@ -1,3 +1,4 @@
+import type { ItemEnded, ItemHeld } from '@boxxy/model';
 import type { z } from 'zod';
 
 export type OutcomeSchemas = Readonly<Record<string, z.ZodObject>>;
@@ -121,22 +122,293 @@ export interface Recipe<S extends AnyStep, W extends AnyWorker> {
 
 export type AnyRecipe = Recipe<AnyStep, AnyWorker>;
 
-// Stand-ins for the declarations a later part of the kit defines. Each holds only the name every
-// declaration has.
-interface AnyReporter {
-  readonly name: string;
+export interface Reporter<Name extends string, SettingsSchema extends z.ZodObject> {
+  readonly name: Name;
+  readonly settings: SettingsSchema;
 }
 
-interface AnyFlow {
-  readonly name: string;
+export type AnyReporter = Reporter<string, z.ZodObject>;
+
+export interface ReporterBinding {
+  readonly via: AnyReporter;
+
+  // parsed by the reporter's settings schema
+  readonly settings: unknown;
 }
 
-interface AnyItemType {
-  readonly name: string;
+export interface Filing {
+  // a filing under a key the store holds files nothing
+  readonly key: string;
+
+  // the item type's name
+  readonly type: string;
+  readonly title: string;
+  readonly body?: string;
+
+  // parsed by the item type's schema
+  readonly fields: Readonly<Record<string, unknown>>;
 }
 
-interface AnySource {
+export interface FlowItem<Fields> {
+  readonly key: string;
+
+  // the item type's name
+  readonly type: string;
+  readonly title: string;
+  readonly body: string;
+
+  // parsed by the flow's input; fields it doesn't declare are dropped
+  readonly fields: Fields;
+}
+
+// an item as the store holds it, with the fields its item type's schema parsed at filing
+export type ItemBase = FlowItem<object>;
+
+export interface StartOptions {
+  // the key of an earlier run of the same step whose session this run picks up
+  readonly continues?: string | null;
+
+  // added to the field bag that limits and pools match on
+  readonly fields?: Readonly<Record<string, string>>;
+}
+
+// A run or a filed item, as a flow holds it. Awaiting it never rejects: it resolves with the
+// result, or stays pending for the rest of the evaluation.
+export interface Run<Result> extends PromiseLike<Result> {
+  readonly key: string;
+
+  // undefined when the history holds no result
+  readonly get: () => Result | undefined;
+
+  // none: no kept result and no attempt going, with attempts left. going: an attempt is claimed, or
+  // the filed item is open. used-up: its attempts are spent. A filed item is never `used-up`.
+  readonly state: () => 'none' | 'going' | 'done' | 'used-up' | 'cancelled';
+
+  // For a run, records a cancel. For a filed item, changes nothing: the item is its own work.
+  readonly cancel: () => void;
+}
+
+export interface StepHandle<S extends AnyStep> {
+  readonly start: (
+    key: string,
+    input: z.input<S['input']>,
+    options?: StartOptions,
+  ) => Run<StepResult<S>>;
+}
+
+// what a filed item's handle resolves with
+export interface ItemEnd {
+  readonly reason: string;
+  readonly value: unknown;
+}
+
+export type ReportSchemas = Readonly<Record<string, z.ZodObject>>;
+
+export type MessageSchemas = Readonly<Record<string, z.ZodObject>>;
+
+export interface ReceivedMessage<Schema extends z.ZodObject> {
+  readonly value: z.output<Schema>;
+
+  // the caller that the server install's middleware named for the call that sent the message
+  readonly by: string;
+}
+
+export interface FlowTools<Reports extends ReportSchemas, Messages extends MessageSchemas> {
+  readonly items: {
+    // `type` is an item type's name: a flow in a plug-in can't import the deployment's item types
+    readonly file: (
+      type: string,
+      key: string,
+      filing: Omit<Filing, 'key' | 'type'>,
+    ) => Run<ItemEnd>;
+  };
+  readonly reports: {
+    readonly [R in keyof Reports]: {
+      readonly send: (key: string, value: z.input<Reports[R]>) => void;
+    };
+  };
+  readonly messages: {
+    // The nth call in one evaluation resolves with the nth message of that name in the history, and
+    // stays pending while the history holds fewer.
+    readonly next: <M extends keyof Messages>(name: M) => Promise<ReceivedMessage<Messages[M]>>;
+  };
+}
+
+export type Verdict =
+  | { readonly kind: 'hold'; readonly reason: string }
+  | { readonly kind: 'end'; readonly reason: string; readonly value?: unknown };
+
+// boxxy's own facts about a flow's items, by fact type, to the reporters that follow them
+export type FactBindings = Readonly<
+  Partial<Record<ItemHeld['type'] | ItemEnded['type'], readonly ReporterBinding[]>>
+>;
+
+export type StepSchemas = Readonly<Record<string, AnyStep>>;
+
+export type StepHandles<Steps extends StepSchemas> = {
+  readonly [K in keyof Steps]: StepHandle<Steps[K]>;
+};
+
+// A flow as data. `in`: a flow that needs fewer fields can stand where one that needs more is
+// asked for, so a route may return any flow whose input the item type's fields satisfy.
+export interface Flow<
+  in Fields,
+  out Reports extends ReportSchemas = ReportSchemas,
+  out Messages extends MessageSchemas = MessageSchemas,
+> {
   readonly name: string;
+  readonly input: z.ZodObject;
+  readonly steps: StepSchemas;
+  readonly recipes: Readonly<Record<string, AnyRecipe>>;
+  readonly reports?: Reports | undefined;
+  readonly receives?: Messages | undefined;
+  readonly reporters?: Readonly<Record<string, ReporterBinding>> | undefined;
+  readonly facts?: FactBindings | undefined;
+
+  // Each flow's handles and tools have their own types, keyed by its own steps, reports and
+  // messages, so no one type of the two arguments fits every flow.
+  readonly run: (
+    item: FlowItem<Fields>,
+    steps: never,
+    tools: never,
+  ) => Promise<Verdict | void> | Verdict | void;
+}
+
+export type AnyFlow = Flow<never>;
+
+export interface RouteView<Fields> {
+  readonly key: string;
+  readonly title: string;
+
+  // parsed by the item type's schema
+  readonly fields: Fields;
+}
+
+interface ItemTypeBase<Name extends string, Schema extends z.ZodObject> {
+  // kept as a literal, so `Item` carries it as `type`
+  readonly name: Name;
+
+  // the item's fields
+  readonly schema: Schema;
+}
+
+// A constant `flow`, or a `route` that picks one. A route is pure, like a flow.
+export type ItemType<Name extends string, Schema extends z.ZodObject> = ItemTypeBase<Name, Schema> &
+  (
+    | { readonly flow: Flow<z.output<Schema>> }
+    | { readonly route: (item: RouteView<z.output<Schema>>) => Flow<z.output<Schema>> }
+  );
+
+export type AnyItemType = ItemTypeBase<string, z.ZodObject> &
+  ({ readonly flow: AnyFlow } | { readonly route: (item: RouteView<never>) => AnyFlow });
+
+export interface ScheduleTrigger {
+  readonly kind: 'schedule';
+  readonly cron: string;
+  readonly timezone: string;
+}
+
+export interface EventTrigger<Payload extends z.ZodType> {
+  readonly kind: 'event';
+  readonly name: string;
+  readonly payload: Payload;
+}
+
+export type SourceTrigger = ScheduleTrigger | EventTrigger<z.ZodType>;
+
+// `firedAt` is the firing time as an ISO 8601 string, so a source keys its filings by it
+export type Fired<Trigger extends SourceTrigger> =
+  Trigger extends EventTrigger<infer Payload>
+    ? { readonly firedAt: string; readonly payload: z.output<Payload> }
+    : { readonly firedAt: string };
+
+export interface Source<Trigger extends SourceTrigger> {
+  readonly name: string;
+  readonly on: Trigger;
+
+  // pure: the firing time is an argument
+  readonly file: (fired: Fired<Trigger>) => readonly Filing[];
+}
+
+export type AnySource = Source<SourceTrigger>;
+
+type OneOrMany<T> = T | readonly T[];
+
+type ItemFieldValue = string | number | boolean;
+
+// Each key is a list of matches any member.
+export interface Match {
+  readonly step?: OneOrMany<AnyStep>;
+  readonly recipe?: OneOrMany<AnyRecipe>;
+  readonly worker?: OneOrMany<AnyWorker>;
+  readonly type?: OneOrMany<AnyItemType>;
+  readonly version?: 'live' | 'draft';
+  readonly item?: Readonly<Record<string, OneOrMany<ItemFieldValue>>>;
+}
+
+type AdmittedItemType<M> = M extends { readonly type: infer T }
+  ? T extends readonly (infer Member)[]
+    ? Member
+    : T
+  : never;
+
+type FieldsOf<M> = [AdmittedItemType<M>] extends [never]
+  ? Readonly<Record<string, unknown>>
+  : AdmittedItemType<M> extends infer T extends AnyItemType
+    ? z.output<T['schema']>
+    : never;
+
+// The fields of the item types a match admits. A match that names no item type admits every one.
+export type ItemFieldsOf<M extends Match> = FieldsOf<M>;
+
+type FieldNameOf<M> =
+  FieldsOf<M> extends infer Fields ? (Fields extends unknown ? keyof Fields : never) : never;
+
+// An `item` match on a field that none of the admitted item types declares asks for a value that
+// no match fills.
+export type MatchCheck<M extends Match> = M extends { readonly item: infer Filter }
+  ? {
+      readonly item: { readonly [K in keyof Filter]: K extends FieldNameOf<M> ? Filter[K] : never };
+    }
+  : unknown;
+
+export interface Limit<M extends Match> {
+  readonly name: string;
+
+  // the most matching runs that hold a seat at once
+  readonly max: number;
+  readonly counts: M;
+}
+
+export type AnyLimit = Limit<Match>;
+
+export interface RunView<M extends Match> {
+  readonly item: ItemFieldsOf<M>;
+  readonly step: string;
+  readonly recipe: string;
+
+  // ms since the epoch: when the key was first wanted since its latest retry
+  readonly wantedAt: number;
+
+  // ms since the epoch: when the item was filed, for an oldest-first order
+  readonly filedAt: number;
+}
+
+// ascending, element by element; null sorts last
+export type SortKey = readonly (string | number | boolean | null)[];
+
+export interface Pool<M extends Match> {
+  readonly name: string;
+  readonly takes: M;
+
+  // pure, like a flow
+  readonly order: (run: RunView<M>) => SortKey;
+}
+
+export interface AnyPool {
+  readonly name: string;
+  readonly takes: Match;
+  readonly order: (run: never) => SortKey;
 }
 
 export interface Plugin {
@@ -155,13 +427,31 @@ export interface Plugin {
   readonly settings?: z.ZodType;
 }
 
+// The deployment's parts go beside its plug-ins' parts.
+export interface Deployment extends Omit<
+  Plugin,
+  'workers' | 'functions' | 'processes' | 'reporters' | 'settings'
+> {
+  readonly plugins: readonly Plugin[];
+  readonly limits: readonly AnyLimit[];
+  readonly pools: readonly AnyPool[];
+
+  // literal values, by plug-in name
+  readonly settings?: Readonly<Record<string, unknown>>;
+}
+
 // The kit objects that serve one step: the step itself, a recipe, a function and a process.
 type ServesStep = AnyStep | { readonly step: AnyStep };
 
 type StepOf<T extends ServesStep> = T extends { readonly step: infer S extends AnyStep } ? S : T;
 
-// a step's input, as the step's schema parses it
-export type Input<T extends ServesStep> = z.output<StepOf<T>['input']>;
+// a flow's input, or a step's, as its schema parses it
+export type Input<T extends ServesStep | AnyFlow> =
+  T extends Flow<infer Fields>
+    ? Fields
+    : T extends ServesStep
+      ? z.output<StepOf<T>['input']>
+      : never;
 
 // a step's outcome union: each outcome's name with its value
 export type Outcome<T extends ServesStep> = StepResult<StepOf<T>>;
@@ -172,3 +462,22 @@ export type Settings<T extends AnyRecipe | { readonly settings: z.ZodObject }> =
   : T extends { readonly settings: infer Schema extends z.ZodObject }
     ? z.output<Schema>
     : never;
+
+// an item of an item type, with the fields its schema parses
+export interface Item<T extends AnyItemType> {
+  readonly key: string;
+  readonly type: T['name'];
+  readonly title: string;
+  readonly body: string;
+  readonly fields: z.output<T['schema']>;
+}
+
+// the value of a message a flow receives, as its schema parses it
+export type Message<F extends AnyFlow, Name extends keyof NonNullable<F['receives']>> = z.output<
+  NonNullable<F['receives']>[Name]
+>;
+
+// the value of a report a flow sends, as its schema parses it
+export type Report<F extends AnyFlow, Name extends keyof NonNullable<F['reports']>> = z.output<
+  NonNullable<F['reports']>[Name]
+>;

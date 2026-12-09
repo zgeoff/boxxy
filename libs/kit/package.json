@@ -35,6 +35,7 @@
     "typecheck": "tsrs --fast --noEmit"
   },
   "dependencies": {
+    "@boxxy/model": "workspace:*",
     "zod": "catalog:"
   },
   "engines": {
