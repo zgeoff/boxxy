@@ -11,12 +11,13 @@ metadata:
 
 # Verify boxxy
 
+boxxy has no `bun verify` command and no feature until the example deployment brings them back.
+Until then, run no command that this skill or its references name, and say in your reply that you
+verified nothing, and why. The rest of this skill describes `bun verify` for when it is back.
+
 Use `bun verify` to start the app, drive what your change touches the way a user would, and record a
 verdict of what you checked. Publish the report to the PR, and hand back its link and each feature
 you could not check.
-
-boxxy has no `bun verify` command and no feature until the example deployment brings them back.
-Until then, say in your reply that you verified nothing, and why.
 
 ## Key rules
 
@@ -140,9 +141,9 @@ boxxy has no target.
 
 ## Commands
 
-Run `bun verify --help` for the commands, each marked `[read]` or `[write]`, and
-`bun verify <command> --help` for a command's flags. A read-only target refuses each `[write]`
-command but `publish`.
+When `bun verify` is back, run `bun verify --help` for the commands, each marked `[read]` or
+`[write]`, and `bun verify <command> --help` for a command's flags. A read-only target refuses each
+`[write]` command but `publish`.
 
 <!-- repo: commands -->
 
