@@ -2,10 +2,9 @@
 
 ## [0.6.0](https://github.com/zgeoff/boxxy/compare/@boxxy/git-subprocess@0.5.0...@boxxy/git-subprocess@0.6.0) (2026-12-09)
 
-
 ### Miscellaneous Chores
 
-* **@boxxy/git-subprocess:** Synchronize boxxy versions
+- **@boxxy/git-subprocess:** Synchronize boxxy versions
 
 ## [0.5.0](https://github.com/zgeoff/boxxy/compare/@boxxy/git-subprocess@0.4.1...@boxxy/git-subprocess@0.5.0) (2026-12-09)
 
