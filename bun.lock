@@ -73,6 +73,13 @@
         "gunshi": "catalog:",
       },
     },
+    "libs/kit": {
+      "name": "@boxxy/kit",
+      "version": "0.0.0",
+      "dependencies": {
+        "zod": "catalog:",
+      },
+    },
     "libs/model": {
       "name": "@boxxy/model",
       "version": "0.6.0",
@@ -163,6 +170,8 @@
     "@boxxy/contract": ["@boxxy/contract@workspace:libs/contract"],
 
     "@boxxy/git-subprocess": ["@boxxy/git-subprocess@workspace:adapters/git-subprocess"],
+
+    "@boxxy/kit": ["@boxxy/kit@workspace:libs/kit"],
 
     "@boxxy/model": ["@boxxy/model@workspace:libs/model"],
 

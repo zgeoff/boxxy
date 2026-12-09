@@ -153,7 +153,7 @@ type Touched = readonly string[];
 ```
 
 `Usage` and `ModelUsage` are in [the facts](../../architecture/facts.md#usage). A worker's
-declaration, with its `effects`, is in [the kit](./kit.md#a-worker-and-a-recipe).
+declaration, with its `effects`, is in [the kit](../../architecture/kit.md#workers-and-recipes).
 
 ### An attempt's states
 

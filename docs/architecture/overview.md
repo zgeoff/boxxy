@@ -18,6 +18,12 @@ Every command a person or an agent runs is one procedure in boxxy's API contract
 [the API contract](./contract.md) for how procedures are named, what each one's effect means, and
 the errors a call can answer.
 
+## Declarations
+
+A deployment and a plug-in declare their steps, workers, recipes, functions and processes with the
+kit. Read [the kit](./kit.md) for what the types refuse, and how a recipe runs a function or a
+process.
+
 ## The repo
 
 - [Layout](./repo/layout.md) covers the packages, which package may import which, and where a file

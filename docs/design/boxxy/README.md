@@ -14,10 +14,13 @@ the plug-ins and adapters that reach outside systems. With the record of every r
 to try a change against real work, the owner sees where the fleet's work is weak and changes it
 cheaply.
 
-Two of the rebuild's libs are built. The model lib holds the fact types, described in
-[the facts](../../architecture/facts.md), and the history and fact sink types. The contract lib
-holds the API's oRPC contract, described in [the API contract](../../architecture/contract.md). The
-other packages on `main` are the ones the rebuild keeps.
+Three of the rebuild's libs are built. The model lib holds the fact types, described in
+[the facts](../../architecture/facts.md), and the history and fact sink types. The kit holds steps,
+workers, recipes, functions, processes and the plug-in declaration, described in
+[the kit](../../architecture/kit.md); its item types, sources, limits, pools and check are still
+unbuilt. The contract lib holds the API's oRPC contract, described in
+[the API contract](../../architecture/contract.md). The other packages on `main` are the ones the
+rebuild keeps.
 
 A builder reads the terms below and [what lives where](#what-lives-where), then the doc for the
 part they build, and builds to that doc's Contracts and Constraints.
@@ -183,13 +186,13 @@ decide which work waits for the owner's go-ahead.
 
 ## Packages
 
-The rebuild adds two folders, `plugins/` and `examples/`, beside the ones
-[the layout](../../architecture/repo/layout.md) defines.
+The packages below sit in the folders [the layout](../../architecture/repo/layout.md) defines,
+`plugins/` and `examples/` among them.
 
 ```text
 apps/      server                  published as a library; its default entry wires boxxy's parts
            cli                     generated from the contract
-libs/      kit                     the define* functions and the check
+libs/      kit                     the define* functions (built in part) and the check
            engine                  evaluates a flow over a history; the explorer
            model                   rewritten: item, run, attempt, history, seat, fact
            contract                rewritten: the API, with the CLI generated from it

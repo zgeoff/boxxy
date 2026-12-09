@@ -15,6 +15,23 @@
   "rules": {
     // a name that a port or a library fixes, which the code can't rename
     "zgeoff/function-verb": ["error", { "exemptNames": ["fetch"] }],
+    // the shared config's abbreviations less `proc`, the name the kit's design gives the worker that
+    // runs a process; the rule's `allowedKeys` covers object keys only, never a function's name
+    "zgeoff/no-abbreviated-names": [
+      "error",
+      {
+        "names": {
+          "mgr": "`manager`",
+          "dir": "`directory`",
+          "tmp": "`temporary`",
+          "src": "`source`",
+          "dest": "`destination`",
+          "prev": "`previous`",
+          "msg": "`message`",
+          "ms": "a name for the value with `Ms` as its unit suffix, such as `timeoutMs`"
+        }
+      }
+    ],
     // the layout doc's import pins: each outside library has one package that may import it, and
     // the modules and libs do no I/O
     "zgeoff/import-zones": [

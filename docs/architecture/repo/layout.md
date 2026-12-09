@@ -27,6 +27,7 @@ boxxy/
 ├── libs/                  shared types, schemas and pure helpers; no I/O
 │   ├── content-hash/      the content hash type and its hashes
 │   ├── contract/          the API's oRPC contract, which the CLI is generated from
+│   ├── kit/               the declarations a deployment and a plug-in are written with
 │   ├── model/             the fact types and their schemas, and the types packages share
 │   └── prompt-template/   the launch prompt's placeholders, load check and render
 ├── packages/              deployed packages, which another repo's deployment installs
