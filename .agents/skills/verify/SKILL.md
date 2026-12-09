@@ -155,8 +155,8 @@ boxxy has no command of its own.
 
 <!-- repo: registry -->
 
-boxxy has no verify registry, and CI runs no verify check.
-[Verify maps](../../../docs/architecture/repo/verify-maps.md) describes what verify covers.
+boxxy has no verify registry, and CI runs no verify check. Read
+[Verify maps](../../../docs/architecture/repo/verify-maps.md) for what verify covers.
 
 <!-- /repo -->
 

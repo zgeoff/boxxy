@@ -28,8 +28,7 @@ flowchart LR
    the pull request open if not. The next push to `main` tries an open one again, or a maintainer
    [merges it](../../runbooks/releasing.md#merge-a-release-pull-request).
 2. The `main.yml` run of that merge's push runs the checks. With no credential, it packs every
-   package. The pack refuses a tarball that would break on install, as [The packages](#the-packages)
-   says.
+   package. The pack refuses a tarball that would break on install ([The packages](#the-packages)).
 3. Once every one of those jobs passes, the release job tags every package as
    `@boxxy/<folder>@<version>` on the merge commit, and release-please creates a GitHub release for
    each tag.

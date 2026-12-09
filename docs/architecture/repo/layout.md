@@ -12,8 +12,8 @@ before you add a package, a dependency or a file whose home isn't obvious.
 
 [Decision 0016](../../decisions/0016-layout.md) records why the repo is split this way.
 [Tech stack](./tech-stack.md) covers the libraries and the repo's setup files. The packages below
-are the ones on `main`: the [boxxy design](../../design/boxxy/README.md) lists the packages the
-rebuild adds.
+are the ones on `main`. Find the packages the rebuild adds in the
+[boxxy design](../../design/boxxy/README.md).
 
 ## Workspace
 
@@ -35,10 +35,10 @@ boxxy/
 ```
 
 `apps/`, `modules/`, `packages/`, `plugins/` and `examples/` hold no package yet, and git keeps no
-empty folder, so create the folder with its first package. Each folder's package is named for it
-under `@boxxy/`, so `libs/content-hash` is `@boxxy/content-hash`. Add a package in the same pull
-request as the first code that needs it. Put a type that two or more packages share in a lib, so two
-modules that share a type both import the lib and neither imports the other.
+empty folder, so create the folder with its first package. Name each package for its folder, under
+`@boxxy/`: `libs/content-hash` is `@boxxy/content-hash`. Add a package in the same pull request as
+the first code that needs it. Put a type that two or more packages share in a lib, so two modules
+that share a type both import the lib and neither imports the other.
 
 ## Dependency rules
 
@@ -74,8 +74,7 @@ fails the same imports of a plug-in in lint.
   a module or lib. A lib it depends on gets installed with it, so list that lib's test-only
   libraries in the lib's own `devDependencies`.
 - **A plug-in imports only libs and other plug-ins,** such as the entries of the worker plug-in it
-  builds on. Only another plug-in or an example imports a plug-in, so no app, module, adapter, lib
-  or deployed package depends on one.
+  builds on. Only another plug-in or an example imports a plug-in.
 - **An example imports what a deployment in another repo imports:** libs, plug-ins and deployed
   packages. A package never imports an example, and neither does another example.
 - **An app never depends on another app.**
@@ -107,8 +106,8 @@ The rule has these other entries:
   The `zgeoff/no-domain-io` rule fails the same I/O, and `zgeoff/no-unported-call` fails `fetch`,
   `Date.now()`, `new Date()` and `Bun.spawn` in an app, outside `src/main.ts` and `src/start-*.ts`.
   In an app, reach those through a port that an adapter implements.
-- **`unresolved`** fails a deep import, such as `@boxxy/content-hash/src/content-hash.ts`. A package
-  imports another only through an entry in its `exports`, such as `.` or `./test-utils/*`.
+- **`unresolved`** fails a deep import, such as `@boxxy/content-hash/src/content-hash.ts`. Import
+  another package only through an entry in its `exports`, such as `.` or `./test-utils/*`.
 
 ## Inside a package
 

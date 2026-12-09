@@ -223,7 +223,7 @@ same commit.
 
 GitHub keeps one waiting `Main` run, and a newer push replaces it. When that happens to the run of a
 release's merge, the newer run tags the merge commit, which is not its own commit. Its publish job
-then warns `no release tag ... points at` the run's commit, and ship nothing. A rerun of that run
+then warns `no release tag ... points at` the run's commit, and ships nothing. A rerun of that run
 ships nothing either.
 
 Leave its tags in place and ship the next release, which carries the same changes at a new version.
