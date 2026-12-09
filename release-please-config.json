@@ -20,6 +20,7 @@
         "@boxxy/auth-oauth",
         "@boxxy/content-hash",
         "@boxxy/git-subprocess",
+        "@boxxy/model",
         "@boxxy/prompt-template"
       ]
     }
@@ -39,6 +40,10 @@
     },
     "adapters/auth-oauth": {
       "component": "@boxxy/auth-oauth",
+      "initial-version": "0.1.0"
+    },
+    "libs/model": {
+      "component": "@boxxy/model",
       "initial-version": "0.1.0"
     }
   }
