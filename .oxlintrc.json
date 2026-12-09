@@ -10,74 +10,77 @@
     ".claude/**",
     ".reviews/**",
     ".worktrees/**",
-    "docs/design/boxxy/sketches/**",
-    "packages/pepys/src/generated/**"
+    "docs/design/boxxy/sketches/**"
   ],
   "rules": {
     // a name that a port or a library fixes, which the code can't rename
     "zgeoff/function-verb": ["error", { "exemptNames": ["fetch"] }],
-    "zgeoff/verb-contract": [
-      "error",
-      {
-        "exemptNames": ["findAttemptBySession", "findAttemptByAgentSession", "findSessionByCaller"]
-      }
-    ],
     // the layout doc's import pins: each outside library has one package that may import it, and
     // the modules and libs do no I/O
     "zgeoff/import-zones": [
       "error",
       {
-        "workspaces": ["apps/*", "modules/*", "adapters/*", "libs/*", "packages/*"],
+        "workspaces": [
+          "apps/*",
+          "modules/*",
+          "adapters/*",
+          "libs/*",
+          "packages/*",
+          "plugins/*",
+          "examples/*"
+        ],
         "zones": {
-          "packages": ["apps/**", "modules/**", "adapters/**", "libs/**", "packages/**"],
-          "cli": ["apps/cli/**"],
-          "server": ["apps/server", "apps/server/**"],
-          // the rule resolves a package import to its export path, such as apps/server/test-utils/x
-          "server-test-utils": ["apps/server/test-utils/**"],
+          "packages": [
+            "apps/**",
+            "modules/**",
+            "adapters/**",
+            "libs/**",
+            "packages/**",
+            "plugins/**",
+            "examples/**"
+          ],
+          "apps": ["apps/**"],
+          "modules": ["modules/**"],
           "adapters": ["adapters/**"],
           "deployed": ["packages/**"],
           "domain": ["modules/**", "libs/**"],
-          "rules": ["modules/rules/**"],
-          "dispatch": ["modules/dispatch/**"],
-          "train": ["modules/train/**"],
+          "plugins": ["plugins/**"],
+          "examples": ["examples/**"],
           "prompt-template": ["libs/prompt-template/**"],
-          "store-sqlite": ["adapters/store-sqlite/**"],
-          "auth-oauth": ["adapters/auth-oauth/**"],
-          "worker-atc": ["adapters/worker-atc/**"],
-          "caller-proof-imp": ["adapters/caller-proof-imp/**"],
-          "review-noslop": ["adapters/review-noslop/**"],
-          "forge-github": ["adapters/forge-github/**"],
-          "pepys-package": ["packages/pepys/**"],
-          "verify-cli": ["apps/cli/src/test-utils/verify/**"]
+          "auth-oauth": ["adapters/auth-oauth/**"]
         },
         "edges": [
           {
-            "name": "server-test-utils",
-            "from": ["cli"],
-            "to": ["server"],
-            "allow": ["server-test-utils"],
-            "reason": "the CLI reaches the server only through @boxxy/server/test-utils/*, to drive the real server in its tests"
-          },
-          {
-            "name": "server-in-tests",
-            "from": ["cli"],
-            "to": ["server"],
-            "ignore": ["apps/cli/src/**/*.test.ts", "apps/cli/src/test-utils/**"],
-            "reason": "every test outside e2e/, evals/ and bench/ is a unit test, so a test of the CLI against the real server is a CLI test; the CLI itself never imports the server"
-          },
-          {
-            "name": "pepys",
+            "name": "deployed",
             "from": ["domain"],
             "to": ["deployed"],
-            "reason": "no module and no lib imports @boxxy/pepys; an app passes its sink and reader in through the ports"
+            "reason": "no module and no lib imports a deployed package; an app passes what it needs in through the ports"
+          },
+          {
+            "name": "plugin-dependents",
+            "from": ["apps", "domain", "adapters", "deployed"],
+            "to": ["plugins"],
+            "reason": "only another plug-in or an example imports a plug-in"
+          },
+          {
+            "name": "plugin-dependencies",
+            "from": ["plugins"],
+            "to": ["apps", "modules", "adapters", "deployed", "examples"],
+            "reason": "a plug-in imports only libs and other plug-ins"
+          },
+          {
+            "name": "example-dependencies",
+            "from": ["examples"],
+            "to": ["apps", "modules", "adapters"],
+            "reason": "an example imports only libs, plug-ins and deployed packages"
           }
         ],
         "modules": [
           {
             "name": "sqlite",
             "modules": ["bun:sqlite", "kysely", "@zgeoff/kysely-bun-sqlite"],
-            "allow": ["store-sqlite", "auth-oauth"],
-            "reason": "only adapters/store-sqlite opens the store, and only adapters/auth-oauth opens the auth database; use the ClaimStore or the public door"
+            "allow": ["auth-oauth"],
+            "reason": "only adapters/auth-oauth opens the auth database; take its public door"
           },
           {
             "name": "oauth",
@@ -86,80 +89,10 @@
             "reason": "only adapters/auth-oauth opens the OAuth server of @zgeoff/mcp-auth; take its public door"
           },
           {
-            "name": "atc",
-            "modules": ["@modelcontextprotocol/client"],
-            "allow": ["worker-atc"],
-            "reason": "only adapters/worker-atc talks to atc; use its WorkerKind"
-          },
-          {
-            "name": "imp-identity",
-            "modules": ["@impz/client", "@impz/client/identity"],
-            "allow": ["caller-proof-imp"],
-            "reason": "only adapters/caller-proof-imp verifies the imp identity token; take its CallerProof"
-          },
-          {
-            "name": "noslop",
-            "modules": ["@noslop/cli", "@noslop/cli/check", "@noslop/cli/post"],
-            "allow": ["review-noslop"],
-            "reason": "only adapters/review-noslop checks and posts a review result; take its ReviewGate"
-          },
-          {
-            "name": "pepys-kit",
-            "modules": [
-              "@pepys/api",
-              "@pepys/ingest",
-              "@pepys/kit",
-              "@pepys/kit/send",
-              "@pepys/source-github",
-              "@pepys/source-telemetry",
-              "@pepys/testing"
-            ],
-            "allow": ["pepys-package"],
-            "reason": "only packages/pepys binds to the pepys kit; take its sink and reader through the ports"
-          },
-          {
-            "name": "wringer",
-            "modules": [
-              "@wringer/browser",
-              "@wringer/core",
-              "@wringer/db",
-              "@wringer/gunshi",
-              "@wringer/http",
-              "@wringer/mcp",
-              "@wringer/stream"
-            ],
-            "allow": ["verify-cli"],
-            "reason": "only the verify CLI imports wringer; the CLI, its registry and its harness live in apps/cli/src/test-utils/verify/"
-          },
-          {
-            "name": "github-app",
-            "modules": ["@octokit/auth-app", "@octokit/request"],
-            "allow": ["forge-github"],
-            "reason": "only adapters/forge-github mints the boxxy App's installation token; take createGithubAppAuth"
-          },
-          {
-            "name": "yaml",
-            "modules": ["yaml"],
-            "allow": ["rules"],
-            "reason": "only modules/rules parses YAML; load a rules checkout with its loadRules"
-          },
-          {
             "name": "liquid",
             "modules": ["liquidjs"],
             "allow": ["prompt-template"],
             "reason": "only libs/prompt-template parses and renders a launch prompt; use its findPromptTemplateFault and renderPromptTemplate"
-          },
-          {
-            "name": "glob",
-            "modules": ["picomatch"],
-            "allow": ["train"],
-            "reason": "only modules/train matches changed paths against the sign-off globs; use its matchSignoffRules"
-          },
-          {
-            "name": "xstate",
-            "modules": ["xstate"],
-            "allow": ["dispatch"],
-            "reason": "only modules/dispatch runs the attempt machine; build attempt writes with its buildAttemptChange"
           },
           {
             "name": "domain-io",
@@ -200,27 +133,6 @@
           {
             "name": "Bun",
             "message": "A module or a lib does no I/O; take an adapter through a port."
-          }
-        ]
-      }
-    },
-    // the planning core reads concepts only through the loaded rules, so a new concept is one file
-    {
-      "files": [
-        "modules/planning/src/build-frame.ts",
-        "modules/planning/src/decide.ts",
-        "modules/planning/src/propagate.ts"
-      ],
-      "rules": {
-        "no-restricted-imports": [
-          "error",
-          {
-            "patterns": [
-              {
-                "group": ["**/concepts", "**/concepts/**", "**/concepts.ts"],
-                "message": "The planning core never names a concept; read plug-ins from the loaded rules."
-              }
-            ]
           }
         ]
       }

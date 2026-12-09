@@ -1,22 +1,24 @@
 import { expect, test } from 'bun:test';
-import { readdir } from 'node:fs/promises';
-import { join } from 'node:path';
+import { basename, dirname } from 'node:path';
+import { Glob } from 'bun';
 import releaseConfig from './release-please-config.json' with { type: 'json' };
 
 test('it gives each package in apps, modules, adapters, libs and packages the release component @boxxy/<folder>', async () => {
-  const listed = await Promise.all(
-    ['apps', 'modules', 'adapters', 'libs', 'packages'].map(async (parent) => {
-      const folders = await readdir(join(import.meta.dir, parent));
-
-      return folders.map((folder) => [`${parent}/${folder}`, `@boxxy/${folder}`] as const);
-    }),
+  const manifests = await Array.fromAsync(
+    new Glob('{apps,modules,adapters,libs,packages}/*/package.json').scan(import.meta.dir),
   );
+
+  const listed = manifests.map((manifest) => {
+    const path = dirname(manifest);
+
+    return [path, `@boxxy/${basename(path)}`] as const;
+  });
 
   const components = Object.entries(releaseConfig.packages).map(
     ([path, entry]) => [path, entry.component] as const,
   );
 
-  expect(Object.fromEntries(components)).toStrictEqual(Object.fromEntries(listed.flat()));
+  expect(Object.fromEntries(components)).toStrictEqual(Object.fromEntries(listed));
 });
 
 test('it links every package into one version group after the workspace plugin, which skips its own merge', () => {

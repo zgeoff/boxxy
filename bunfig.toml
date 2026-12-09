@@ -13,22 +13,6 @@ minimumReleaseAge = 604800
 # as soon as they publish, so each one boxxy installs needs a
 # permanent entry here by its full name, or bun install refuses the bump.
 minimumReleaseAgeExcludes = [
-  "@impz/client",
-  "@impz/testing",
-  "@pepys/api",
-  "@pepys/cli",
-  "@pepys/contract",
-  "@pepys/ingest",
-  "@pepys/kit",
-  "@pepys/kysely-turso",
-  "@pepys/schema",
-  "@pepys/source-github",
-  "@pepys/source-telemetry",
-  "@pepys/testing",
-  "@wringer/core",
-  "@wringer/gunshi",
-  "@wringer/http",
-  "@wringer/mcp",
   "@zgeoff/agent-hooks",
   "@zgeoff/bun-test-extended",
   "@zgeoff/testing/preload",
@@ -46,12 +30,8 @@ minimumReleaseAgeExcludes = [
 ]
 
 [test]
-# registers the jest-extended matchers, restores the env that a test changed, seeds faker so a
-# rerun of the same files gives the same test data, and answers GitHub requests from the MSW
-# handlers
+# registers the jest-extended matchers, and restores the env that a test changed
 preload = [
   "@zgeoff/bun-test-extended",
   "@zgeoff/testing/preload",
-  "./libs/model/src/test-utils/pin-faker-seed.ts",
-  "./adapters/forge-github/src/test-utils/mock-network.ts",
 ]

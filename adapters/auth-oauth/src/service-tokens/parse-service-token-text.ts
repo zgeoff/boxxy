@@ -1,8 +1,8 @@
-import type { GrantScope } from '@boxxy/contract';
-import { grantScopes } from '@boxxy/contract';
 import { parseServiceTokenFile } from '@zgeoff/mcp-auth';
 import type { ParsedServiceTokenFile } from '@zgeoff/mcp-auth';
 import { z } from 'zod';
+import { grantScopes } from '../utils/grant-scopes.ts';
+import type { GrantScope } from '../utils/types.ts';
 import { serviceTokenPrefix } from './constants.ts';
 
 // The package's parser, with two departures that the public door's design explains: a file of no

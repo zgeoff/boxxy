@@ -1,8 +1,6 @@
 import type { Database } from 'bun:sqlite';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
-import type { GrantScope } from '@boxxy/contract';
-import { grantScopes } from '@boxxy/contract';
 import { DEFAULT_PATHS, openMCPAuth } from '@zgeoff/mcp-auth';
 import type { MCPAuth, Requester, ServiceTokenFile } from '@zgeoff/mcp-auth';
 import { createMCPHTTPApp } from '@zgeoff/mcp-auth/elysia';
@@ -16,7 +14,8 @@ import { serviceTokenPrefix } from '../service-tokens/constants.ts';
 import { readServiceTokenFile } from '../service-tokens/read-service-token-file.ts';
 import type { ServiceTokenReload } from '../service-tokens/reload-service-tokens.ts';
 import { startServiceTokenReloads } from '../service-tokens/start-service-token-reloads.ts';
-import type { AuthClock } from '../utils/types.ts';
+import { grantScopes } from '../utils/grant-scopes.ts';
+import type { AuthClock, GrantScope } from '../utils/types.ts';
 import { isLoopbackHost } from './is-loopback-host.ts';
 import { normalizePublicURL } from './normalize-public-url.ts';
 import type { McpServe } from './types.ts';

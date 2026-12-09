@@ -31,7 +31,6 @@
     "typecheck": "tsrs --fast --noEmit"
   },
   "dependencies": {
-    "@boxxy/contract": "workspace:*",
     "@zgeoff/kysely-bun-sqlite": "catalog:",
     "@zgeoff/mcp-auth": "catalog:",
     "@zgeoff/std": "catalog:",

@@ -3,19 +3,13 @@
   // repo-sync delivers .claude/ verbatim, and the design sketches only show the planned shapes
   "ignore": [".claude/**", "docs/design/boxxy/sketches/**"],
   // the shared oxlint config loads the plugin, and the agent hooks stub in .claude/ imports
-  // the package, so knip sees neither; the server's declaration emit names types from
-  // @orpc/contract, so the build needs it although no source file imports it
-  "ignoreDependencies": ["@stylistic/eslint-plugin", "@zgeoff/agent-hooks", "@orpc/contract"],
+  // the package, so knip sees neither
+  "ignoreDependencies": ["@stylistic/eslint-plugin", "@zgeoff/agent-hooks"],
   // the test script names its roots, so knip reads no package's tests from it
   "workspaces": {
     ".": { "entry": ["*.test.ts", "scripts/**/*.test.ts", "rig.config.ts"] },
-    "{apps,modules,adapters,libs,packages}/*": {
+    "{apps,modules,adapters,libs,packages,plugins,examples}/*": {
       "entry": ["src/**/*.test.ts", "e2e/**/*.test.ts", "bench/*.bench.ts"]
     }
-  },
-  "ignoreIssues": {
-    // `pepys build` writes the glue whole: an ID helper or a row type of a table that the entry
-    // file does not use is still part of the generated boundary
-    "packages/pepys/src/generated/*.ts": ["exports", "types"]
   }
 }

@@ -1,5 +1,5 @@
-import type { GrantScope } from '@boxxy/contract';
 import type { MCPAuth } from '@zgeoff/mcp-auth';
+import type { GrantScope } from '../utils/types.ts';
 import { reloadServiceTokens } from './reload-service-tokens.ts';
 import type { ServiceTokenReload } from './reload-service-tokens.ts';
 

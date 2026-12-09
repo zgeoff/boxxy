@@ -1,23 +1,6 @@
 {
-  "apps/cli": "0.4.1",
-  "modules/dispatch": "0.4.1",
-  "libs/model": "0.4.1",
-  "adapters/store-sqlite": "0.4.1",
   "libs/content-hash": "0.4.1",
-  "modules/closeout": "0.4.1",
-  "modules/planning": "0.4.1",
-  "modules/rules": "0.4.1",
-  "adapters/caller-proof-imp": "0.4.1",
-  "libs/contract": "0.4.1",
-  "adapters/forge-github": "0.4.1",
-  "adapters/notifier-atc": "0.4.1",
   "adapters/git-subprocess": "0.4.1",
-  "packages/pepys": "0.4.1",
-  "apps/server": "0.4.1",
-  "adapters/worker-atc": "0.4.1",
   "adapters/auth-oauth": "0.4.1",
-  "adapters/review-noslop": "0.4.1",
-  "adapters/verifier-wringer": "0.4.1",
-  "modules/train": "0.4.1",
   "libs/prompt-template": "0.4.1"
 }
