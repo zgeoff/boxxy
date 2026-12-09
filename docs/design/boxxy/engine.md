@@ -265,8 +265,8 @@ interface ExploredPath {
   evaluation, and a report under a key whose entry names another report are each a `key-reused`
   fault.
 - A report under a key the history holds a `report` entry for sends nothing.
-- The nth call of `messages.next(name)` in one evaluation resolves with the value of the nth
-  `message` entry of that name, and stays pending while the history holds fewer. Each name pending
+- The nth call of `messages.next(name)` in one evaluation resolves with the value and the sender of
+  the nth `message` entry of that name, and stays pending while the history holds fewer. Each name pending
   at the end of the evaluation goes in `awaits`.
 - The handle of a filed item resolves with the reason and value of the `filed-item-ended` entry
   under its key.
@@ -288,7 +288,9 @@ interface ExploredPath {
 
 - A key is used up when the attempts under it that settled with no kept result, counted since its
   latest `retry` entry, number the recipe's `attempts`. A returned attempt writes no entry and
-  counts for nothing here. [The facts](./facts.md#what-a-fact-names) defines the display number and
+  counts for nothing here.
+- A key is also used up when its `attempt.returned` facts since its latest `retry` entry number the
+  recipe's `returnedMax`. Its item holds with the reason `returns used up`. [The facts](./facts.md#what-a-fact-names) defines the display number and
   this budget side by side.
 - A new attempt takes the input of the newest evaluation, and its entry records that input.
 - A run with a kept result keeps it when a later evaluation computes a different input for its key.

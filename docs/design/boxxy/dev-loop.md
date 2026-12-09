@@ -105,7 +105,7 @@ test('the changed flow still merges a real item', async () => {
 interface HistoryBuilder<K extends AnyFlow> {
   // a settled attempt; the value must fit the schema of the named outcome of that step
   done<H extends HandleOf<K>, O extends OutcomeOf<K, H>>(handle: H, key: string, outcome: O, value: ValueOf<K, H, O>): HistoryBuilder<K>;
-  failed(handle: HandleOf<K>, key: string, how?: 'failed' | 'lost' | 'timed-out'): HistoryBuilder<K>;
+  failed(handle: HandleOf<K>, key: string, how?: 'failed' | 'timed-out'): HistoryBuilder<K>;
   cancelled(handle: HandleOf<K>, key: string): HistoryBuilder<K>;
 
   // an attempt going now under the key, so the flow's handle reports `going`

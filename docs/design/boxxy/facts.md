@@ -105,11 +105,12 @@ interface AttemptClaimed extends Envelope<'attempt.claimed'> {
   readonly pool: string;
 }
 
-// The worker refused the start for `capacity` or `host-unavailable`. The run waits again. The
-// attempt keeps its number, and spends none of the recipe's attempts.
+// The attempt ended through no fault of the work, and the run waits again. The attempt keeps its
+// number, and spends none of the recipe's attempts.
 interface AttemptReturned extends Envelope<'attempt.returned'> {
   readonly attempt: AttemptRef;
-  readonly reason: string;
+  readonly reason: 'capacity' | 'host-unavailable' | 'usage-limit' | 'lost';
+  readonly usage: Usage | null; // what the attempt spent before it ended; null when it never started
 }
 
 interface AttemptStarted extends Envelope<'attempt.started'> {
@@ -152,7 +153,6 @@ interface MessageReceived extends Envelope<'message.received'> {
 type Settled =
   | { readonly kind: 'done'; readonly outcome: string }
   | { readonly kind: 'failed'; readonly cause: string }
-  | { readonly kind: 'lost' }
   | { readonly kind: 'timed-out' }
   | { readonly kind: 'cancelled' };
 
@@ -258,7 +258,7 @@ A consumer that joins the facts of one attempt on `attemptId` can answer these q
 | What it hit  | the pull requests, repos and other outside things it touched           | `touched`                                        |
 | With what    | deployment version, recipe hash, input versions, the worker's bag      | `version`, `RanWith`, `attempt.started`          |
 | At what cost | tokens by model, and the host's price with its basis                   | `usage`                                          |
-| How it ended | the outcome, or failed, lost, timed out or cancelled                   | `attempt.settled`                                |
+| How it ended | the outcome, or failed, timed out, cancelled or returned               | `attempt.settled`, `attempt.returned`            |
 | Why it ran   | the fact that caused the evaluation, and the keys it read              | `trigger` and `reads` of `run.wanted`            |
 | Why then     | the pool, the run's sort key and the seats at the pick                 | `decision.recorded`, `attempt.claimed`           |
 | Is it real   | whether the item is a try                                              | `try`                                            |

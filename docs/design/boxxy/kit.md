@@ -104,9 +104,12 @@ interface Recipe<S extends AnyStep, W extends AnyWorker> {
   readonly step: S;
   readonly worker: W;
   readonly settings: z.input<W['settings']>;
-  // The most attempts under one key that end with no kept result: failed, lost, timed out, or
-  // ended with an outcome in `again`. A person's retry of the key allows this many again.
+  // The most attempts under one key that end with no kept result: failed, timed out, or ended
+  // with an outcome in `again`. A person's retry of the key allows this many again.
   readonly attempts: number;
+  // The most returns under one key: a full host, a usage limit or a lost attempt. Default 10.
+  // A person's retry of the key allows this many again.
+  readonly returnedMax?: number;
   readonly again?: readonly (keyof S['outcomes'])[];
   readonly timeoutMinutes: number | null; // null for no time limit
 }
@@ -318,6 +321,7 @@ interface RunView<M extends Match> {
   readonly step: string;
   readonly recipe: string;
   readonly wantedAt: number; // ms since the epoch; when the key was first wanted since its latest retry
+  readonly filedAt: number; // ms since the epoch; when the item was filed, for an oldest-first order
 }
 
 type SortKey = readonly (string | number | boolean | null)[]; // null sorts last

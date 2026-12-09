@@ -143,6 +143,8 @@ type Reading =
   | { readonly kind: 'going'; readonly lastActivityAt: number; readonly usage: Usage }
   | { readonly kind: 'done'; readonly outcome: string; readonly value: unknown; readonly usage: Usage; readonly touched?: Touched }
   | { readonly kind: 'failed'; readonly reason: string; readonly usage: Usage; readonly touched?: Touched }
+  // the host stopped the attempt at its account's usage limit; not the work's fault
+  | { readonly kind: 'usage-limit'; readonly usage: Usage }
   | { readonly kind: 'gone' }; // the worker has no trace of the attempt
 
 // The outside things the attempt read or changed, as entity ids a consumer can join on, in the
@@ -161,7 +163,8 @@ reconciling  a call's answer is unknown; dispatch reads the worker to learn it
 running      the worker reports the attempt going
 closing      the worker reported a result; dispatch is writing the entry
 succeeded    settled `done`
-failed       settled `failed`, `lost` or `timed-out`
+failed       settled `failed` or `timed-out`
+returned     the run waits again, and the attempt spends nothing
 cancelled    settled `cancelled`
 ```
 
@@ -216,12 +219,18 @@ cursors           consumer (a sink or a reporter), sequence
   with the outcome's schema in the version the attempt was claimed under. A value the schema
   refuses, or an outcome the step lacks, settles the attempt as `failed`.
 - An attempt that passes its recipe's `timeoutMinutes` is stopped, and settles as `timed-out`.
-- An attempt whose worker answers `gone` settles as `lost`. The next attempt starts from the run's
-  input, and dispatch asks no worker to restore the lost one.
 - A start that the worker refuses for `capacity` or `host-unavailable` ends the attempt as returned:
   dispatch puts the wanted run back, writes a fact that records the return, and spends no attempt.
-  Dispatch claims nothing from that pool for 1 minute, doubling per refusal in a row up to 15
+  Dispatch claims nothing from that pool for 1 minute, doubling per return in a row up to 15
   minutes.
+- An attempt whose worker reads `usage-limit` is returned the same way, with the reason
+  `usage-limit` and the same back-off. Its usage goes on the `attempt.returned` fact.
+- An attempt whose worker answers `gone`, such as after a server restart, is returned with the
+  reason `lost`. The next attempt starts from the run's input, and dispatch asks no worker to restore
+  the lost one.
+- A return writes no history entry and spends none of the recipe's `attempts`. The recipe's
+  `returnedMax` bounds the returns, as [the engine](./engine.md#constraints) defines, so a
+  worker that loses every attempt holds its item.
 - A start refused for any other cause settles the attempt as `failed`.
 - Each settle writes the attempt's history entry, its facts, its freed seats and the item's change
   count in one transaction.
@@ -273,6 +282,9 @@ cursors           consumer (a sink or a reporter), sequence
   that refuses overlapping pools.
 - **A worker reports the outside ids it touched when it can tell,** and never has to. A worker that
   can't tell what it touched still runs; the record then joins its attempt to nothing outside.
+- **A lost attempt and a usage limit return the run, and spend no attempt.** Neither is the work's
+  fault, so neither uses up a key that a person then retries by hand. `returnedMax` stops a worker
+  that loses every attempt from looping.
 - **A worker promises only to start a lost attempt again from its input.** A worker that can do
   better does so inside its own `start`. The option turned down is a restore call on the port, which
   every worker would have to implement.
@@ -293,14 +305,15 @@ cursors           consumer (a sink or a reporter), sequence
 - **A cancelled attempt leaves what it pushed.** It reaches the owner as a branch or a pull request
   with no item going. The record names the attempt and its last reading, and the owner closes what
   was left.
-- **An attempt lost twice in a row uses up its key.** It reaches the owner as an item on hold with
-  `attempts used up`. The owner retries the key.
+- **A run returned more often than its recipe's `returnedMax` holds,** even when each return was a
+  full host or a usage limit and not the work's fault. It reaches the owner as an item on hold with
+  `returns used up`. The owner retries the key.
 - **A worker that never reports a result keeps its seat until the timeout.** It reaches the owner as
   a full limit. The runner's status shows each attempt and its last activity, and the owner stops
   the attempt.
-- **An attempt stopped at an account's usage limit fails, and spends an attempt.** It reaches the
-  owner as items on hold with `attempts used up` while the account is over its limit. The owner
-  retries them after the reset.
+- **Work waits while an account is over its usage limit.** Each claim returns at the limit, and the
+  pool's back-off retries it every 15 minutes until the reset. It reaches the owner as a pool that
+  claims nothing, and the runner's status shows the returns and their reason.
 
 ## Builder decides
 

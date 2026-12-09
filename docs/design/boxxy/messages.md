@@ -38,6 +38,8 @@ flows share.
 import { isSamePullRequest } from './pull-requests';
 import { isSteering } from './steering';
 
+const OWNER = 'owner'; // the `who` that the server install's token auth gives the owner's token
+
 const pullRequest = z.object({ repo: z.string(), number: z.number().int() }); // as `merge` takes it
 
 export const landFlow = defineFlow({
@@ -76,11 +78,15 @@ export const landFlow = defineFlow({
       const paths = changed.value.paths;
       reports.goAheadNeeded.send(`go-ahead/${head}`, { url, pullRequest, head, paths, reply: 'goAhead' });
       let answer = await messages.next('goAhead'); // pending until someone sends it
-      // skip an answer for another pull request or head, such as one sent before this report
-      while (!isSamePullRequest(answer.pullRequest, pullRequest) || answer.head !== head) {
+      // skip an answer from anyone but the owner, or for another pull request or head
+      while (
+        answer.by !== OWNER ||
+        !isSamePullRequest(answer.value.pullRequest, pullRequest) ||
+        answer.value.head !== head
+      ) {
         answer = await messages.next('goAhead');
       }
-      if (answer.choice === 'stop') return end('stopped');
+      if (answer.value.choice === 'stop') return end('stopped');
     }
 
     const merged = await merge.start(`merge/${head}`, { pullRequest, heads: [head], checks: [] });
@@ -108,8 +114,9 @@ interface FlowTools</* …existing parameters */ Reports, Receives> {
   };
   readonly messages: {
     // The nth call in one evaluation resolves with the nth message of that name in the history,
-    // and stays pending while the history holds fewer.
-    next<M extends keyof Receives>(name: M): Promise<z.output<Receives[M]>>;
+    // and stays pending while the history holds fewer. `by` is the sender: the `who` that the
+    // server's `OwnerAuth` gave for the call that sent it.
+    next<M extends keyof Receives>(name: M): Promise<{ readonly value: z.output<Receives[M]>; readonly by: string }>;
   };
 }
 ```
@@ -247,7 +254,11 @@ const sent = await client.item.send({ item: 'item-388', message: 'goAhead', valu
 - A message writes a `message` history entry and a `message.received` fact in one transaction, and
   adds 1 to the item's change count.
 - A message stays in the history for the life of the item. No evaluation consumes it.
-- The entry and the fact name who sent the message, as the server's auth names the caller.
+- The entry and the fact name who sent the message, as the server's auth names the caller, and
+  `messages.next` hands that name to the flow as `by`. A flow that must hear from one person, such
+  as a go-ahead, skips every message whose `by` is another caller.
+- The server install gives each caller its own token, each agent included, so `by` tells an agent
+  from the owner. An agent that holds the owner's token sends as the owner.
 
 **The check**
 
