@@ -1,6 +1,6 @@
-import type { GrantScope } from '@boxxy/contract';
 import { MCPAuthError } from '@zgeoff/mcp-auth';
 import type { MCPAuth } from '@zgeoff/mcp-auth';
+import type { GrantScope } from '../utils/types.ts';
 import { readServiceTokenFile } from './read-service-token-file.ts';
 
 export type ServiceTokenReload =

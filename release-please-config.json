@@ -9,72 +9,22 @@
   "tag-separator": "@",
   "separate-pull-requests": false,
   "plugins": [
-    { "type": "node-workspace", "merge": false },
+    {
+      "type": "node-workspace",
+      "merge": false
+    },
     {
       "type": "linked-versions",
       "groupName": "boxxy",
       "components": [
         "@boxxy/auth-oauth",
-        "@boxxy/caller-proof-imp",
-        "@boxxy/cli",
-        "@boxxy/closeout",
         "@boxxy/content-hash",
-        "@boxxy/contract",
-        "@boxxy/dispatch",
-        "@boxxy/forge-github",
         "@boxxy/git-subprocess",
-        "@boxxy/model",
-        "@boxxy/notifier-atc",
-        "@boxxy/pepys",
-        "@boxxy/planning",
-        "@boxxy/prompt-template",
-        "@boxxy/review-noslop",
-        "@boxxy/rules",
-        "@boxxy/server",
-        "@boxxy/store-sqlite",
-        "@boxxy/train",
-        "@boxxy/verifier-wringer",
-        "@boxxy/worker-atc"
+        "@boxxy/prompt-template"
       ]
     }
   ],
   "packages": {
-    "apps/cli": {
-      "component": "@boxxy/cli",
-      "initial-version": "0.1.0"
-    },
-    "apps/server": {
-      "component": "@boxxy/server",
-      "initial-version": "0.1.0"
-    },
-    "modules/dispatch": {
-      "component": "@boxxy/dispatch",
-      "initial-version": "0.1.0"
-    },
-    "modules/closeout": {
-      "component": "@boxxy/closeout",
-      "initial-version": "0.1.0"
-    },
-    "modules/train": {
-      "component": "@boxxy/train",
-      "initial-version": "0.1.0"
-    },
-    "modules/planning": {
-      "component": "@boxxy/planning",
-      "initial-version": "0.1.0"
-    },
-    "modules/rules": {
-      "component": "@boxxy/rules",
-      "initial-version": "0.1.0"
-    },
-    "adapters/store-sqlite": {
-      "component": "@boxxy/store-sqlite",
-      "initial-version": "0.1.0"
-    },
-    "adapters/worker-atc": {
-      "component": "@boxxy/worker-atc",
-      "initial-version": "0.1.0"
-    },
     "libs/prompt-template": {
       "component": "@boxxy/prompt-template",
       "initial-version": "0.1.0"
@@ -83,44 +33,12 @@
       "component": "@boxxy/content-hash",
       "initial-version": "0.1.0"
     },
-    "adapters/notifier-atc": {
-      "component": "@boxxy/notifier-atc",
-      "initial-version": "0.1.0"
-    },
     "adapters/git-subprocess": {
       "component": "@boxxy/git-subprocess",
       "initial-version": "0.1.0"
     },
-    "adapters/forge-github": {
-      "component": "@boxxy/forge-github",
-      "initial-version": "0.1.0"
-    },
-    "adapters/review-noslop": {
-      "component": "@boxxy/review-noslop",
-      "initial-version": "0.1.0"
-    },
-    "adapters/verifier-wringer": {
-      "component": "@boxxy/verifier-wringer",
-      "initial-version": "0.1.0"
-    },
     "adapters/auth-oauth": {
       "component": "@boxxy/auth-oauth",
-      "initial-version": "0.1.0"
-    },
-    "adapters/caller-proof-imp": {
-      "component": "@boxxy/caller-proof-imp",
-      "initial-version": "0.1.0"
-    },
-    "libs/contract": {
-      "component": "@boxxy/contract",
-      "initial-version": "0.1.0"
-    },
-    "libs/model": {
-      "component": "@boxxy/model",
-      "initial-version": "0.1.0"
-    },
-    "packages/pepys": {
-      "component": "@boxxy/pepys",
       "initial-version": "0.1.0"
     }
   }

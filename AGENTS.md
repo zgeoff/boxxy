@@ -1,8 +1,8 @@
 # Working in boxxy
 
 boxxy decides which task a fleet of coding agents works on next, and measures what each task costs.
-The repo is being rebuilt to the [design](docs/design/boxxy/README.md): the code on `main` is the
-system that design replaces. Make one change, from one task. Build what the task and its design doc
+The repo is being rebuilt to the [design](docs/design/boxxy/README.md): `main` holds only the
+packages the rebuild keeps. Make one change, from one task. Build what the task and its design doc
 specify, and keep the docs true: describe what you built in the architecture docs, and rewrite each
 sentence that your change makes false. Hand back an open pull request with green CI: watch its
 checks after each push, and fix each failure. Don't merge it: the repo owner merges every pull
@@ -20,8 +20,7 @@ These mistakes cost the most here:
   task builds, and load the skills your work needs.
 - [Layout](#layout): follow the layout doc. Code under `modules/` and `libs/` does no I/O.
 - [Docs and decisions](#docs-and-decisions): change a doc in the same PR as the code.
-- [Verify before you hand off](#verify-before-you-hand-off): check each feature your change touches
-  with the `verify` skill, and publish the verify report to the pull request.
+- [Verify before you hand off](#verify-before-you-hand-off): boxxy has no feature to verify yet.
 - [Packages](#packages): one exact version per dependency, in the root catalog.
 - [Checks](#checks): run the local checks before you push. The type-aware lint runs in CI only.
 - [Commits and pull requests](#commits-and-pull-requests): Conventional Commits, one PR per
@@ -56,23 +55,24 @@ These mistakes cost the most here:
   wrong, say so in your PR description.
 - You may edit `verify`, `project-testing` and `project-ci-design`: the repo owns them. The
   `project-` skills hold this repo's commands and the shared rules they replace.
-- After you change the `verify` skill, a feature file or its registry, run `bun verify lint`. When
-  it fails with check `template`, or when the `@wringer/gunshi` version in the root catalog changes,
-  run `bun verify guide maintain`, and follow its steps.
 
 ## Layout
 
 Follow [the layout doc](docs/architecture/repo/layout.md) for packages, folders and imports, and
 read it before you add a package, a file or an import. The workspace has these kinds of package:
 
-- `apps/`: the CLI and the server. They build the adapters and pass them in.
+- `apps/`: the programs. They build the adapters and pass them in.
 - `modules/`: the domain logic. A module reads no files, starts no processes, makes no network
   calls, and reads neither the clock nor the environment. It gets time and settings as arguments.
-- `adapters/`: one package for each outside system, such as the store or GitHub.
-- `libs/`: types, schemas and pure helpers that two or more packages use, such as `@boxxy/model`.
-  A lib does no I/O, the same as a module.
-- `packages/`: deployed packages, which another repo's deployment installs, such as `@boxxy/pepys`.
-  A deployed package imports libs only, and only an app imports a deployed package.
+- `adapters/`: one package for each outside system, such as git.
+- `libs/`: types, schemas and pure helpers that two or more packages use, such as
+  `@boxxy/content-hash`. A lib does no I/O, the same as a module.
+- `packages/`: deployed packages, which another repo's deployment installs. A deployed package
+  imports libs only.
+- `plugins/`: plug-ins, each for one outside system or one kind of work. A plug-in imports libs and
+  other plug-ins only, and only another plug-in or an example imports a plug-in.
+- `examples/`: deployments that the repo's tests drive. An example imports libs, plug-ins and
+  deployed packages.
 
 These checks enforce the layout in CI:
 
@@ -116,14 +116,7 @@ the checks keep the domain logic free of I/O, and
 
 ## Verify before you hand off
 
-`bun verify` starts boxxy locally, and you drive each feature your change touches, such as filing an item, with the commands a user would run. The `verify` skill holds a map of each feature: what it does, how a user reaches it and how to drive it. `bun verify done` records your verdict, which says what you checked and what you could not reach. The reviewer reads the verdicts in the pull request's description, and no CI check reads them. Read [Verify maps](docs/architecture/repo/verify-maps.md) for what the local boxxy is made of and what a verdict proves.
-
-After your last code change:
-
-1. Load the `verify` skill, and follow its "Check a change" steps for each feature your change touches. Find the features in the skill's index.
-2. Push the branch and open the pull request, then publish with the command in the `verify` skill. The command writes the report into the open pull request's description, and fails when none is open.
-
-After a later edit to the app's code, drive the feature and run `done` again, then `publish`. When a feature fails, fix the code. When a map disagrees with the app, or your change means to change what the map describes, fix the map in the same pull request.
+boxxy has no `bun verify` command and no feature to verify until the example deployment brings them back. Say in your reply that you verified no feature, and why. Read [Verify maps](docs/architecture/repo/verify-maps.md) for what a verdict proves.
 
 ## Packages
 
@@ -142,7 +135,7 @@ After a later edit to the app's code, drive the feature and run `done` again, th
 - `bun run typecheck`, `bun run lint` and `bun run test` are the local checks. Run them before you
   push, and fix every failure. `bun run test` runs `rig unit`, which runs the tests in random order
   with no isolation between the files of a worker. It runs every test outside `e2e/`, `evals/` and
-  `bench/`, the CLI's tests against the real server among them.
+  `bench/`.
 - `bun run check:docs` runs the docs checks. `bun run bench` runs the benchmarks through
   `rig bench`. CI does not run the benchmarks.
 - `bun run lint:full` adds the type-aware pass and the type check. oxlint runs both through
@@ -188,5 +181,5 @@ Everything pushed here is public, including commit messages and PR descriptions.
   Remove each match. Search your PR description for the same strings before you open the PR. When a
   match is already in a commit on your branch, rewrite that commit before you push.
 
-**Reply:** the pull request link, its CI state, and each feature you could not verify; or, when
+**Reply:** the pull request link, its CI state, and that you verified no feature, and why; or, when
 unmerged work blocked you, that pull request or issue.

@@ -1,7 +1,7 @@
 {
   "name": "@boxxy/git-subprocess",
   "version": "0.4.1",
-  "description": "boxxy's git subprocess: runs git for the CLI and for the server's rules checkout",
+  "description": "boxxy's git subprocess: runs git and gives its exit code and output",
   "homepage": "https://github.com/zgeoff/boxxy/tree/main/adapters/git-subprocess#readme",
   "bugs": "https://github.com/zgeoff/boxxy/issues",
   "license": "MIT",

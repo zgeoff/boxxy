@@ -9,9 +9,6 @@ export default defineConfig({
     // verbatim copies that repo-sync delivers from zgeoff/tools; edit them there
     '.claude/hooks/start.ts',
 
-    // the pepys glue, which `pepys build` writes and its check compares byte for byte
-    'packages/pepys/src/generated/**',
-
     // the design docs and decision records keep the wrapping and tables their authors gave them
     'docs/decisions/**',
     'docs/design/**',

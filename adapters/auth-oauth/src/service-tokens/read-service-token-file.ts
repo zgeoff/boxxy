@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
-import type { GrantScope } from '@boxxy/contract';
 import type { ParsedServiceTokenFile } from '@zgeoff/mcp-auth';
+import type { GrantScope } from '../utils/types.ts';
 import { parseServiceTokenText } from './parse-service-token-text.ts';
 
 // The service clients in the file at `path`. A file that is missing or fails to parse gives the

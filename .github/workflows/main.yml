@@ -1,10 +1,9 @@
 # Runs the shared Bun checks on every push to main and on dispatch, with the script list that the
-# BUN_CHECK_SCRIPTS repo variable sets for pull requests, then packs every @boxxy/* package and
-# builds the CLI's release assets with no credential. On a push, once every one of those jobs
-# passed, the release jobs ship what this run tested: release-please opens or updates the release
-# PR and tags a merged one, the publish job sends each package version that npm lacks from the
-# tarballs that the pack job made, and the release-assets job attaches the CLI assets that the
-# cli-assets job built. A dispatch runs the checks, the pack and the build only.
+# BUN_CHECK_SCRIPTS repo variable sets for pull requests, then packs every @boxxy/* package with no
+# credential. On a push, once both jobs passed, the release jobs ship what this run tested:
+# release-please opens or updates the release PR and tags a merged one, and the publish job sends
+# each package version that npm lacks from the tarballs that the pack job made. A dispatch runs the
+# checks and the pack only.
 name: Main # repo sync and audit-fix find the workflow by this name
 
 on:
@@ -70,54 +69,20 @@ jobs:
           overwrite: true
           retention-days: 7
 
-  # An agent image downloads the CLI as a compiled binary, so this job builds the binary, the hook
-  # plug-in archive and their SHA256SUMS with no credential, checks that the binary runs, and
-  # stores the three files. The release-assets job attaches them and never builds them again.
-  # chex-allow main-run-shape: the release ships this build every run, so no slow-tests entry skips it
-  cli-assets:
-    needs: checks
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    env:
-      LEFTHOOK: '0'
-    outputs:
-      sums-sha256: ${{ steps.build.outputs.sums-sha256 }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version-file: .bun-version
-      - run: bun install --frozen-lockfile
-      - name: Build and check the CLI assets
-        id: build
-        env:
-          CLI_ASSETS: ${{ runner.temp }}/cli-assets
-        run: bun run --silent ci:build-cli-assets
-      # A rerun of the job replaces the files of its earlier attempt, so overwrite stays on.
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: cli-assets-${{ github.sha }}
-          path: ${{ runner.temp }}/cli-assets
-          if-no-files-found: error
-          overwrite: true
-          retention-days: 7
-
   # A release takes two runs of this job, through the shared release-please job:
   # - after a releasable commit lands on main, release-please opens or updates the release PR, and
   #   its sync command repairs the PR's lockfile and formatting. The job then merges the PR once
   #   its checks pass.
-  # - the passed run of that merge's push tags every package on the merge commit, and the jobs
-  #   below ship the tarballs and the CLI assets that this run built.
+  # - the passed run of that merge's push tags every package on the merge commit, and the publish
+  #   job below ships the tarballs that this run built.
   #
   # It runs on a push only, after every other job passed, so it ships the commit that the run
   # tested, and only once the RELEASE_ENABLED repo variable marks the one-time setup done. Its
   # queue keeps every waiting run; the default replaces a waiting run, which would skip its
   # release.
-  # chex-allow release-shape: publish and release-assets need release, so release cannot need them
+  # chex-allow release-shape: publish needs release, so release cannot need it
   release:
-    needs: [checks, pack, cli-assets]
+    needs: [checks, pack]
     if: >-
       ${{ !cancelled() && github.event_name == 'push' && vars.RELEASE_ENABLED == 'true' &&
       !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
@@ -156,21 +121,3 @@ jobs:
     with:
       artifact: npm-tarballs
       packed: ${{ needs.pack.outputs.packed }}
-
-  # Attaches the CLI assets that this run built to the release of the @boxxy/cli tag that points
-  # at this run's commit, and attests them. It uploads each file the release lacks, then
-  # SHA256SUMS last, and replaces none, because an image may already pin a checksum.
-  release-assets:
-    needs: [release, cli-assets]
-    if: >-
-      ${{ !cancelled() && github.event_name == 'push' && needs.release.result == 'success' &&
-      needs.cli-assets.result == 'success' }}
-    permissions:
-      contents: write
-      id-token: write
-      attestations: write
-    uses: zgeoff/tools/.github/workflows/release-assets.yml@5176a99db5d7ef2901df0ead929bc4f8f5758a69 # main
-    with:
-      artifact: cli-assets-${{ github.sha }}
-      sums-sha256: ${{ needs.cli-assets.outputs.sums-sha256 }}
-      tag-match: '@boxxy/cli@[0-9]*.[0-9]*.[0-9]*'

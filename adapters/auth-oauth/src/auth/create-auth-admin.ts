@@ -1,8 +1,8 @@
-import type { GrantScope } from '@boxxy/contract';
-import { grantScopes } from '@boxxy/contract';
 import { MCPAuthError } from '@zgeoff/mcp-auth';
 import type { ClientView, GrantID, GrantView, MCPAuth, OAuthClientID } from '@zgeoff/mcp-auth';
 import { toTagged } from '@zgeoff/std';
+import { grantScopes } from '../utils/grant-scopes.ts';
+import type { GrantScope } from '../utils/types.ts';
 
 export interface AuthAdminInput {
   readonly auth: MCPAuth<GrantScope>;

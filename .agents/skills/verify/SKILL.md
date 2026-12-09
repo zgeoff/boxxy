@@ -11,6 +11,12 @@ metadata:
 
 # Verify boxxy
 
+boxxy has no `bun verify` command and no feature until the example deployment brings them back.
+Until then, run no command that this skill or its references name, `bun verify lint` included. In
+place of the **Reply** line at the end, say in your reply that you verified nothing, and why. The
+rest of this skill describes `bun verify` for when it is back. This note sits outside the repo
+blocks, so the template upgrade that comes back with `bun verify` removes it.
+
 Use `bun verify` to start the app, drive what your change touches the way a user would, and record a
 verdict of what you checked. Publish the report to the PR, and hand back its link and each feature
 you could not check.
@@ -74,23 +80,7 @@ These hold for every feature, so keep them here and out of each map.
 
 <!-- repo: conventions -->
 
-- The first `bun verify up` of a run starts boxxy on an empty store, with a fake clock, worker,
-  GitHub and notifier. A later `up` reuses the running app and its store. The local server knows one
-  repo, `example/app`, and refuses an item for any other.
-- Each time boxxy shows comes from the fake clock, which starts in 1970. Only a command moves it, so
-  never wait for it. Pass `--minutes` to `action run-session`, which refuses to run without it, and
-  to `action tick` whenever a step waits on time: a tick without it moves no time, so a merge after
-  a sign-off never runs.
-- State from earlier checks stays for the whole run: items, notices, a registered session and the
-  rules an action loaded. Find yours by the current item's ID, which `bun verify boxxy current`
-  gives, or run `bun verify up --restart` for a clean store.
-- The `file-item`, `land-item` and `hold-at-signoff` actions file a new item and close the item that
-  was current. Close each other item you leave open with `boxxy run -- item close`, or a later tick
-  claims it.
-- The fakes never fail on their own, so a failure of GitHub, the worker or the notifier is out of
-  reach unless a command sets it. Name such a path in `--not-reached`.
-- `boxxy run` fails with `check-failed` when the CLI exits non-zero, and its message holds what the
-  CLI printed. Read the refusal there.
+- boxxy has no local app for `bun verify` to start.
 
 <!-- /repo -->
 
@@ -147,42 +137,26 @@ picks the target for later commands.
 
 <!-- repo: targets -->
 
-| Target  | Start with                                                 | Access     | Notes                                                                           |
-| ------- | ---------------------------------------------------------- | ---------- | ------------------------------------------------------------------------------- |
-| `local` | `bun verify use --target local`, then `bun verify up`      | read-write | Starts boxxy on an empty store, with a fake clock, worker, GitHub and notifier. |
-| `prod`  | the steps in [Check the deployed door](references/prod.md) | read-only  | The deployed public door. Only the `mcp` and `http` commands reach it.          |
+boxxy has no target.
 
 <!-- /repo -->
 
 ## Commands
 
-Run `bun verify --help` for the commands, each marked `[read]` or `[write]`, and
-`bun verify <command> --help` for a command's flags. A read-only target refuses each `[write]`
-command but `publish`.
+When `bun verify` is back, run `bun verify --help` for the commands, each marked `[read]` or
+`[write]`, and `bun verify <command> --help` for a command's flags. A read-only target refuses each
+`[write]` command but `publish`.
 
 <!-- repo: commands -->
 
-- `bun verify boxxy run <words>` runs the real `boxxy` CLI, as the owner or a session:
-  `bun verify boxxy run item show @current`. `@current` stands for the current item. Put `--` before
-  words that start with `-`, and each `bun verify` flag before the `--`:
-  `bun verify boxxy run --get items -- item list --held`. `--stdin '<text>'` feeds stdin.
-  `bun verify boxxy run -- <command> --help` prints a command's help.
-- `bun verify action tick` runs one tick. `--minutes` moves the clock first.
-- `bun verify action file-item` files the item you drive, as the conventions above say. An item
-  filed through `boxxy run` stays open, and a tick can claim it: file it `--held`, or close it.
-- `bun verify action run-session` runs a whole attempt. To act as the session, run the
-  `start-session` action, `attempt` and `hook` commands through `boxxy run`, then the `end-session`
-  action with `--attempt <attempt>`.
-- `action` and `boxxy` commands reach `local` only. Publish as
-  [Publish the report](references/publish.md) says.
+boxxy has no command of its own.
 
 <!-- /repo -->
 
 <!-- repo: registry -->
 
-[The registry](../../../apps/cli/src/test-utils/verify/verify-registry.ts) declares the targets,
-actions, commands, doctor checks and features. CI runs `bun run verify:lint` on each PR.
-[Verify maps](../../../docs/architecture/repo/verify-maps.md) describes the harness behind `local`.
+boxxy has no verify registry, and CI runs no verify check. Read
+[Verify maps](../../../docs/architecture/repo/verify-maps.md) for what verify covers.
 
 <!-- /repo -->
 
