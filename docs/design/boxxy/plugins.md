@@ -277,7 +277,9 @@ export const lintV1 = defineRecipe(check, { name: 'lint-v1', worker: proc(lintCh
 export const lintBody = hostProcess(lintCheck, {
   command: () => ['bun', 'run', 'lint'],
   env: () => ({ PATH: '/usr/bin:/bin' }),
-  outcome: async (folder, exit) => (exit.code === 0 ? { outcome: 'passed', value: {} } : { outcome: 'changes-requested', value: { findings: [exit.stdout] } }),
+  outcome: async (input, context, folder, exit) => ({
+    result: exit.code === 0 ? { outcome: 'passed', value: {} } : { outcome: 'changes-requested', value: { findings: [exit.stdout] } },
+  }),
 });
 ```
 
@@ -299,16 +301,24 @@ declare function proc<S extends AnyStep, Settings extends z.ZodObject>(
 // @boxxy/worker-process/server
 declare function hostProcess<S extends AnyStep, Settings extends z.ZodObject>(
   handle: ProcessHandle<S, Settings>,
+  // `context` is a function's: the recipe's settings, the attempt id, and the try target
   run: {
-    command(input: z.output<S['input']>, settings: z.output<Settings>): readonly string[]; // argv
-    // the whole environment, nothing of the server's; `tryTarget` is null off a draft
-    env(tryTarget: unknown): Readonly<Record<string, string>>;
-    outcome(folder: string, exit: { code: number; stdout: string; stderr: string }): Promise<StepResult<S>>;
+    command(input: z.output<S['input']>, context: FunctionContext<Settings>): readonly string[]; // argv
+    // the whole environment, nothing of the server's
+    env(input: z.output<S['input']>, context: FunctionContext<Settings>): Readonly<Record<string, string>>;
+    // `usage` is the attempt's, such as a model the command called; `unavailable` when left out
+    outcome(
+      input: z.output<S['input']>,
+      context: FunctionContext<Settings>,
+      folder: string,
+      exit: { code: number; stdout: string; stderr: string },
+    ): Promise<{ result: StepResult<S>; usage?: Usage }>;
   },
 ): ProcessBody; // the server's `proc` worker runs it
 ```
 
-The command never continues. `stop` kills it. A recipe whose process no plug-in in the server
+[The kit](./kit.md#a-function) owns `FunctionContext`, and [the facts](./facts.md) own `Usage`.
+The command never continues. `stop` kills it, and aborts the context's `signal`. A recipe whose process no plug-in in the server
 install hosts is the check's `unknown-process` fault.
 
 ### github
@@ -432,6 +442,8 @@ means:
   reason `no caller`.
 - A refused call writes one `call.refused` fact and nothing else. The server writes it, after the
   chain answers `refused`.
+- A middleware refuses only before it calls `next()`. Once `next()` resolves, the call's answer is
+  the one `next()` gave: the server ignores any other answer the middleware returns.
 - A middleware that calls `next` more than once gets the first answer again, and the call runs once.
 - A call made through `call.boxxy` more than 4 calls deep answers `call_refused` with the reason
   `too deep`, so a middleware that calls the procedure it guards can't loop.
@@ -515,8 +527,8 @@ means:
   again from their input. Each returned attempt shows in the record, and the recipe's
   `returnedMax` bounds the repeats.
 - **A session resumes only on the host that ran it,** because the SDK keeps transcripts in local
-  files. A move to another host loses the sessions a `continues` needs; those attempts fail and show
-  in the record.
+  files. A move to another host loses the sessions a `continues` needs; those attempts start fresh
+  from their input, and the record shows each fresh start.
 - **A scratch repo falls behind its real repo.** The try's record shows the start commit, and a push
   of the real repo's branch to the scratch repo puts it right.
 - **Two tries that push to one scratch repo can collide on a branch name.** It shows as a failed try

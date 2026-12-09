@@ -236,8 +236,11 @@ cursors           consumer (a sink or a reporter), sequence
   count in one transaction.
 - Dispatch forgets an item's attempts when the item ends, and never before, so a later run can
   continue any earlier session.
-- A run that `continues` a run whose session is gone starts fresh, and its facts record the fresh
-  start.
+- A worker whose `continues` names a session it no longer has starts the attempt fresh from its
+  input, and sets `fresh: 'true'` in `recorded`, so the start's fact records the fresh start.
+- A start that answers `unknown` leaves the attempt `reconciling`. Dispatch reads it: a `gone`
+  reading sends the start again under the same `attemptId`, which a worker answers with the first
+  start's answer when that start reached it, and any other reading moves the attempt on from it.
 - Usage on a reading replaces the attempt's stored usage. Dispatch ignores a total lower than the
   stored one.
 - A worker never asks a person anything mid-run. A step that needs a person ends with an outcome
