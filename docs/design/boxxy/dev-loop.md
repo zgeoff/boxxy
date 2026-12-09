@@ -193,7 +193,7 @@ const copy = await client.try.file({ draft: 'd_7c1e', from: 'item-412', at: 'bui
 ```ts
 // @boxxy/contract
 type TryFiling =
-  // an item of a type, filed on the draft; it runs from its first step to its end in the try target
+  // an item of a type, filed on the draft; it runs from its first step to its end on try branches
   | { readonly draft: string; readonly type: string; readonly title: string; readonly body?: string; readonly fields: Readonly<Record<string, unknown>> }
   // A copy of a past item. The copy holds the past item's history before the first attempt under
   // `at`, so the draft's flow asks for that run first.
@@ -205,10 +205,10 @@ interface TryFiled {
 }
 ```
 
-A try target is where a worker writes for an item on a draft, in place of the real thing. Set a
-writing worker's try target in the server's configuration: neither a deployment nor a draft can set
-one. [Dispatch](./dispatch.md) applies the rule before each start, and
-[plug-ins](./plugins.md#the-try-boundary) defines the try target of GitHub and of an agent.
+A try writes to the real repo, on branches under `try/<try id>/`, and its pull requests are drafts
+labelled `try` that never merge. [Dispatch](./dispatch.md) passes each attempt its try, and
+[plug-ins](./plugins.md#the-try-boundary) says how GitHub's workers confine their writes to it and
+clear them when the try ends.
 
 ### Why
 
@@ -343,19 +343,16 @@ interface Why {
 - **The server builds every bundle from files.** A hash the server computed itself names what it
   runs. The option turned down is to take a built bundle from the CLI, which would let a caller
   send code under another tree's hash.
-- **The try target is the server's configuration.** A draft is unreviewed code, so the rule that
-  keeps a try away from real repos sits where a draft cannot change it. The option turned down is
-  a setting in the deployment.
-- **A try redirects a write and never stops it.** An agent that builds must push for its work to
-  count, so its push goes to a target that reaches nothing real. The option turned down is to
-  stop each write and answer it from a fixture.
+- **A try writes to the real repo and never lands.** An agent that builds must push for its work
+  to count, so it pushes a try branch and opens a draft pull request, which the merge job refuses.
+  Two options were turned down: a scratch copy of each repo, which costs a setup per repo and drifts
+  from the real one, and stopping each write to answer it from a fixture.
 - **A rerun starts from a record of the past run.** A step's start is a fresh workspace at one
   commit, so the worker's recorded bag and the input are enough to start a second run from the same
   place. The option turned down is a disk checkpoint at every run.
 - **The core never checks what a try's input names.** A copy at a step that writes to a live pull
-  request, such as a merge, reaches the write worker, which refuses a target outside the try target:
-  the merge job ends the run `blocked`. A try that must reach that step is a fresh try item, or a
-  copy from the build's key, which makes a pull request in the try target.
+  request, such as a merge, reaches the write worker, which refuses every merge on a try: the merge
+  job ends the run `blocked`.
 - **`why` reads facts stored when the decision was made.** An explanation derived later, from a
   reason string, can name the wrong cause.
 - **Assumes `@zgeoff/orpc-cli` can run a procedure locally in place of a call to the server.** Its
@@ -374,8 +371,6 @@ interface Why {
   the queue and in the record, and stops one with a cancel.
 - **A try of a step that reads live data sees today's data.** The past run saw the data of its own
   day. It reaches whoever reads the comparison, which shows both inputs.
-- **Two tries that push to one scratch repo can collide on a branch name.** It reaches the agent
-  running the try, whose push fails, and a second try puts it right.
 
 ## Builder decides
 
@@ -391,9 +386,4 @@ interface Why {
 
 ## Open questions
 
-- **For the owner: the try target.** A scratch repo, a token scoped to that repo, and a try agent
-  entry all live outside boxxy. The owner sets each up as [plug-ins](./plugins.md#the-try-boundary)
-  describes, and names it in the server's configuration. Until they exist, a try of a step that
-  writes fails its attempt, and one that only reads runs.
-- **For the owner: a token minted per try.** It waits on per-session GitHub App tokens at the
-  credential broker. Until then the try target uses one long-lived token scoped to its repo.
+None.

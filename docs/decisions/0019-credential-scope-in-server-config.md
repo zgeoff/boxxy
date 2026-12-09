@@ -1,7 +1,7 @@
 # 0019: The server config scopes each credentialed agent
 
 Date: 2026-11-19
-Updated: 2026-12-08
+Updated: 2026-12-10
 
 ## Decision
 
@@ -19,7 +19,6 @@ config. Pick the agent a step uses in the deployment, through the settings of th
   A review step can set it, so every review runs on a read-only review agent.
 - An agent that checks a live system lists one step and one repo, and its entry holds only that
   repo's credentials.
-- A try's agent is scoped to the scratch repos alone.
 - The server refuses a deployment that would run a listed agent outside its steps or repos. The
   worker plug-in checks the same scope before each start, so a server config change after the claim
   can't move a credential either.
@@ -45,3 +44,5 @@ refuses a pull request that would run an agent outside its scope.
 - 2026-12-08: the scope lists steps, where it listed phases, and the deployment took the place of
   the rules file. An agent's entry is a broker profile or a worker plug-in's environment. The
   choice is unchanged.
+- 2026-12-10: a try writes to the real repo on try branches, so a try's agent has no scope of its
+  own.

@@ -35,8 +35,8 @@ const answer = await sink.send(facts);
 ```
 
 ```ts
-// @boxxy/model. Adapters: one per sink, such as `@boxxy/sink-jsonl`, and an in-memory sink
-// among the repo's test helpers.
+// @boxxy/model. A plug-in's `/server` entry hands its sinks to the server, such as
+// `@boxxy/sink-jsonl`; an in-memory sink is among the repo's test helpers.
 interface FactSink {
   // unique in the server's configuration; the sender stores one cursor under it
   readonly name: string;
@@ -52,7 +52,7 @@ type SinkAnswer =
   | { readonly kind: 'refused-sink'; readonly status: number; readonly reason: string };
 ```
 
-List the sinks by name in the server's configuration.
+The server sends to every sink of every plug-in in the server install.
 
 ### The envelope
 

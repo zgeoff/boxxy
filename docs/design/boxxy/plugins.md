@@ -35,19 +35,24 @@ picks. The default entry in boxxy's repo passes only boxxy's own parts.
 ```ts
 // the owner's server install
 import { startServer } from '@boxxy/server';
-import { sqliteStore, bunBundler, tokenAuth, jsonlSink } from '@boxxy/server/adapters';
+import { sqliteStore, bunBundler, tokenAuth } from '@boxxy/server/adapters';
 import { onlyOwnerSends } from './middleware'; // the owner's own, an invented example
 import { workerAgentSdk } from '@boxxy/worker-agent-sdk/server';
 import { github } from '@boxxy/github/server';
 import { reporterJsonl } from '@boxxy/reporter-jsonl/server';
+import { sinkJsonl } from '@boxxy/sink-jsonl/server';
 
 const server = await startServer({
   config, // the server's configuration, parsed at start-up
   store: sqliteStore({ path: '/var/lib/boxxy/boxxy.db' }),
   bundler: bunBundler(),
   middleware: [tokenAuth({ tokens: config.callerTokens }), onlyOwnerSends], // run in this order
-  plugins: [workerAgentSdk(config.agentSdk), github(config.github), reporterJsonl(config.reporterJsonl)],
-  sinks: [jsonlSink(config.jsonlSink)], // with none, the facts stay in the outbox
+  plugins: [
+    workerAgentSdk(config.agentSdk),
+    github(config.github),
+    reporterJsonl(config.reporterJsonl),
+    sinkJsonl(config.sinkJsonl), // with no sink in any plug-in, the facts stay in the outbox
+  ],
 });
 // → { url: 'http://127.0.0.1:7410', stop: [Function] }
 //   or throws at start-up, naming each part that refused its configuration
@@ -63,7 +68,6 @@ interface ServerParts {
   readonly bundler: Bundler; // the model lib's port
   readonly middleware: readonly Middleware[]; // at least one; each call runs through them in order
   readonly plugins: readonly ServerPlugin[];
-  readonly sinks: readonly FactSink[]; // the record's port
 }
 
 // what a plug-in's `/server` entry returns; the kit's `Plugin` is what a deployment imports
@@ -76,6 +80,11 @@ interface ServerPlugin {
   readonly reporters?: Readonly<Record<string, ReporterPort>>;
   // one per event a source can wait on; the server starts each feed at start-up
   readonly feeds?: Readonly<Record<string, Feed>>;
+  // the record's port, as the record defines; the sender keeps one cursor per sink name
+  readonly sinks?: readonly FactSink[];
+  // Called once when a try ends, by its item ending, a cancel or its draft's expiry. It removes
+  // what the plug-in's workers wrote for the try, and a second call for one try does nothing.
+  endTry?(tryID: string): Promise<void>;
   // Called for each recipe that names one of this plug-in's workers when a version is put; a reason
   // fails the put with the kit's `recipe-refused` fault.
   refuseRecipe?(recipe: { step: string; worker: string; settings: unknown }): string | null;
@@ -213,7 +222,6 @@ export const agentSession = defineWorker({
     },
   },
   requireListed: ['review'], // each recipe for these steps must name an agent listed for the step
-  tryAgent: 'boxxy-try', // the agent every attempt on a draft runs as
 }
 ```
 
@@ -262,9 +270,10 @@ totals. `RanWith.inputs` names the prompt's content hash and the skills source a
 
 `worker-process` runs one command in a fresh worktree, then turns what the command left into the
 step's outcome. A test suite, a linter and a review tool with a CLI are examples. A process takes the
-shape of a [function](./kit.md#a-step): a plug-in for the tool declares a typed handle, a recipe runs
-it through the one generic `proc` worker, and the plug-in's `/server` entry gives the command and its
-parsing, so both stay with the tool's owner.
+shape of a [function](./kit.md#a-function): a plug-in for the tool declares a typed handle with the
+kit's `defineProcess`, a recipe runs it through the kit's one generic `proc` worker, and the
+plug-in's `/server` entry gives the command and its parsing through `hostProcess`, so both stay
+with the tool's owner.
 
 ```ts
 // a plug-in's declaration entry: a typed handle with no body
@@ -284,27 +293,13 @@ export const lintBody = hostProcess(lintCheck, {
 ```
 
 ```ts
-// @boxxy/worker-process
-declare function defineProcess<S extends AnyStep, Settings extends z.ZodObject>(process: {
-  name: string; // unique among the server's processes
-  step: S; // the one step this process serves
-  settings: Settings; // what a recipe sets
-  effects?: 'read' | 'write'; // `write` when left out
-}): ProcessHandle<S, Settings>;
-
-// The generic worker. Its name is `proc` for every process, so a limit or a pool names process work
-// as one kind; the recipe's stored version names the process as a string beside it.
-declare function proc<S extends AnyStep, Settings extends z.ZodObject>(
-  handle: ProcessHandle<S, Settings>,
-): ProcessWorker<S, Settings>; // a Worker named 'proc' that cannot continue a run
-
 // @boxxy/worker-process/server
 declare function hostProcess<S extends AnyStep, Settings extends z.ZodObject>(
   handle: ProcessHandle<S, Settings>,
   run: {
     command(input: z.output<S['input']>, settings: z.output<Settings>): readonly string[]; // argv
-    // the whole environment, nothing of the server's; `tryTarget` is null off a draft
-    env(tryTarget: unknown): Readonly<Record<string, string>>;
+    // the whole environment, nothing of the server's; `attemptTry` is null off a draft
+    env(attemptTry: { id: string } | null): Readonly<Record<string, string>>;
     // `usage` is the attempt's, such as the models the command called; `unavailable` when left out
     outcome(folder: string, exit: { code: number; stdout: string; stderr: string }): Promise<{ result: StepResult<S>; usage?: Usage }>;
   },
@@ -354,15 +349,16 @@ export const mergeJob = defineFunction({
 ```ts
 // @boxxy/github/server
 export function github(config: GithubConfig): ServerPlugin {
-  const live = githubPort(config.app); // the App's installation token
-  const scratch = githubPort(config.scratchToken); // reaches the scratch repos alone
+  const port = githubPort(config.app); // the App's installation token
   return {
     plugin: githubPlugin,
     hosts: {},
     functions: {
-      'merge-job': hostFunction(mergeJob, (input, context) =>
-        mergeIfGreen(context.tryTarget === null ? live : scratch, input, context)),
+      // on a try, the merge answers `blocked` and calls GitHub for nothing
+      'merge-job': hostFunction(mergeJob, (input, context) => mergeIfGreen(port, input, context)),
     },
+    // closes the try's draft pull requests and deletes its `try/<try id>/` branches
+    endTry: (tryID) => removeTryWork(port, tryID),
   };
 }
 
@@ -370,33 +366,34 @@ export function github(config: GithubConfig): ServerPlugin {
 interface GithubPort {
   readPullRequest(ref: PullRequestRef): Promise<PullRequestReading | Unreadable>;
   merge(request: MergeRequest): Promise<MergeAnswer>; // the ref, the head, the method, the title
+  // the try's open pull requests, labelled `try`, from branches under `try/<try id>/`
+  listTryWork(tryID: string): Promise<readonly TryWork[]>;
+  closeTryWork(work: TryWork): Promise<void>; // closes the pull request and deletes its branch
 }
 
 // the server install's configuration for @boxxy/github
 {
   app: { id: 1234, key: { secret: 'github-app-key' } },
   repos: ['acme/widgets'], // the repos the merge job may write to
-  scratch: { 'acme/widgets': 'acme/widgets-scratch' }, // the try target: real repo to scratch repo
-  scratchToken: { secret: 'github-scratch' },
 }
 ```
 
 ### sink-jsonl and reporter-jsonl
 
 `@boxxy/sink-jsonl` is boxxy's built-in fact sink, and `@boxxy/reporter-jsonl` its built-in
-reporter. Each appends one JSON line to a file, so boxxy runs a deployment end to end with nothing
+reporter. Both are plug-ins. Each appends one JSON line to a file, so boxxy runs a deployment end to end with nothing
 outside it, and an agent reads the record from a file.
 
 ```ts
-// @boxxy/sink-jsonl, an adapter that @boxxy/server/adapters exports
-export function jsonlSink(config: { path: string }): FactSink; // the record's port
+// @boxxy/sink-jsonl/server
+export function sinkJsonl(config: { path: string }): ServerPlugin; // one sink, named `jsonl-file`
 
 // @boxxy/reporter-jsonl/server
 export function reporterJsonl(config: { path: string }): ServerPlugin; // the `jsonl-file` reporter
 
 // the server install's configuration
 {
-  jsonlSink: { path: '/var/lib/boxxy/facts.jsonl' },
+  sinkJsonl: { path: '/var/lib/boxxy/facts.jsonl' },
   reporterJsonl: { path: '/var/lib/boxxy/reports.jsonl' },
 }
 // facts.jsonl   → {"sequence":41,"type":"attempt.settled",…}
@@ -411,24 +408,22 @@ export function reporterJsonl(config: { path: string }): ServerPlugin; // the `j
 
 ### The try boundary
 
-A try writes to a scratch repo that the server install's configuration names, and never to the
-real one. No GitHub credential can be limited to a branch pattern, so the boundary is the repo. A
-deployment cannot set a scratch repo, so a draft cannot widen its own reach. Every write worker
-follows the rule [dispatch](./dispatch.md) states for an item on a draft; for these plug-ins that
-means:
+A try writes to the real repo, inside a space that can never land and that boxxy clears when the
+try ends. Dispatch passes each attempt its try, and each write worker confines its writes to it.
+For these plug-ins that means:
 
-- **A merge** uses the scratch GitHub port on a draft, and the live one
-  otherwise.
-- **A pull request outside the try target** ends a merge `blocked`, so a try copied at a step
-  that writes to a live pull request reaches nothing real.
-- **A push by an agent** runs as the server install's `tryAgent` on a draft, whatever agent the
-  recipe names, with an environment that reaches the scratch repos alone.
+- **A push by an agent** goes only to a branch under `try/<try id>/`, and the pull request it opens
+  is a draft labelled `try`. The agent worker puts the try's id in the agent's environment as
+  `BOXXY_TRY` and in its prompt's context.
+- **A merge** on a try answers `blocked` with the reason `try`, so a try never lands code.
+- **The try's end** calls each plug-in's `endTry`. `@boxxy/github` closes the try's pull requests
+  and deletes their branches.
 
 ## Constraints
 
 - No package in `libs/`, `modules/`, `adapters/` or `apps/` names a pull request, a review, a merge
   or a forge.
-- `startServer` refuses to start when two plug-ins declare one worker, function or reporter name, when a
+- `startServer` refuses to start when two plug-ins declare one worker, function, reporter or sink name, when a
   plug-in's `hosts`, `functions` or `reporters` misses one its declaration names, or when
   `middleware` is empty.
 - The server refuses a call that leaves the chain with no `caller`, as `call_refused` with the
@@ -461,14 +456,10 @@ means:
 - The merge job merges only when the pull request's head equals every head in `heads`, the pull
   request has no conflict, and every required check is green at that head. A head that differs
   ends the run `stale`. The required checks are the union of `checks` and the base branch's own.
-- The merge job refuses a pull request in a repo outside its configuration's `repos`, and on a
-  draft one outside the attempt's own try target, and the run ends `blocked`.
-- A worker reads the scratch repo and the try agent from the server install's configuration, and
-  never from a deployment, an item or a run's input.
-- A write worker has a try target for a repo only when its configuration names a scratch repo for
-  it. With none, dispatch refuses the attempt before the worker starts.
-- The server refuses to start when a scratch repo is also in `repos`, or when the try agent's
-  environment reaches a repo outside the scratch repos.
+- The merge job refuses a pull request in a repo outside its configuration's `repos`, and every
+  pull request on a try, and the run ends `blocked`.
+- `endTry` closes only pull requests labelled `try` from branches under `try/<try id>/`, and a
+  second call for the same try does nothing.
 
 ## Decisions
 
@@ -482,8 +473,10 @@ means:
 - **The agent loop belongs to the worker.** Turns, tool calls and their retries happen inside an
   attempt, and the engine sees only the attempt's outcome.
   [0020](../../decisions/0020-boxxy-keeps-its-own-flow-engine.md)
-- **A try pushes to a scratch repo that the server install's configuration names.**
-  [0019](../../decisions/0019-credential-scope-in-server-config.md)
+- **A sink arrives in a plug-in, like a worker or a reporter.** An owner then adds every outside
+  system the same way, and the JSONL sink and reporter sit together under `plugins/`.
+- **A try writes to the real repo, on `try/<try id>/` branches and draft pull requests labelled
+  `try`, and never merges.** A try then needs no copy of a repo to set up or keep current.
 - **Middleware in the server install names each caller and decides what it may do.** boxxy keeps no
   person, role or permission of its own.
   [0021](../../decisions/0021-server-middleware-names-and-checks-callers.md)
@@ -522,10 +515,11 @@ means:
 - **A session resumes only on the host that ran it,** because the SDK keeps transcripts in local
   files. A move to another host loses the sessions a `continues` needs; those attempts start fresh
   from their input, and the record shows each fresh start.
-- **A scratch repo falls behind its real repo.** The try's record shows the start commit, and a push
-  of the real repo's branch to the scratch repo puts it right.
-- **Two tries that push to one scratch repo can collide on a branch name.** It shows as a failed try
-  in its record, and a second try puts it right.
+- **A try's agent can push to a real branch outside `try/`.** Only its prompt and environment keep
+  it on its try's branches. It is rare, it shows in the repo's branch history, and the owner puts it
+  right with a force-push back.
+- **Try pull requests run the repo's CI and show in its list of pull requests while the try runs.**
+  They are drafts labelled `try`, and `endTry` closes them.
 
 ## Builder decides
 
@@ -545,6 +539,4 @@ means:
 
 ## Open questions
 
-- **For the owner: which repos get a scratch repo first?** The scratch repos, the scratch token and
-  the try agent are set up outside boxxy. Until then, no write worker runs for an item on a draft.
-  Tests and the plan still work.
+None.

@@ -179,10 +179,31 @@ interface FunctionContext<Settings extends z.ZodObject> {
   readonly settings: z.output<Settings>; // the recipe's settings
   readonly signal: AbortSignal; // aborted by `stop`, and when the recipe's timeout passes
   readonly attemptId: string;
-  // the try target dispatch passes for this attempt, from the server configuration; null for an
-  // item that is not on a draft
-  readonly tryTarget: unknown;
+  // the try this attempt runs for, null for an item that is not on a draft; a function that
+  // writes confines its writes to it, as its plug-in defines
+  readonly try: { readonly id: string } | null;
 }
+```
+
+A process has the same shape: `defineProcess` declares its handle, a recipe writes
+`worker: proc(handle)`, and a plug-in hosts the command through
+[`hostProcess`](./plugins.md#worker-process). Both handles live in the kit, so a deployment declares
+every step's worker from one package.
+
+```ts
+// @boxxy/kit
+declare function defineProcess<S extends AnyStep, Settings extends z.ZodObject>(process: {
+  name: string; // unique among the server's processes
+  step: S; // the one step this process serves
+  settings: Settings; // what a recipe sets
+  effects?: 'read' | 'write'; // `write` when left out
+}): ProcessHandle<S, Settings>;
+
+// The generic worker. Its name is `proc` for every process, so a limit or a pool names process work
+// as one kind; the recipe's stored version names the process as a string beside it.
+declare function proc<S extends AnyStep, Settings extends z.ZodObject>(
+  handle: ProcessHandle<S, Settings>,
+): ProcessWorker<S, Settings>; // a Worker named 'proc' that cannot continue a run
 ```
 
 ### An item type and a source
@@ -484,8 +505,9 @@ type Fault =
   to the function. The option turned down is a function step that a flow binds without a
   recipe.
 - **A recipe runs a process through the generic `proc` worker, given the process's declaration,**
-  the same way it runs a function through `fn`. The option turned down is a process worker bound to
-  one step, which named the step twice: on the worker and on the recipe.
+  the same way it runs a function through `fn`. The kit owns both handles, and `@boxxy/worker-process`
+  only hosts the command. The option turned down is a process worker bound to one step, which named
+  the step twice: on the worker and on the recipe.
 - **An item type is a name, a schema and a route; a flow has its own input schema, recipes and
   reporters.** Which flow runs an item is its own decision, so a split between two flows for an
   experiment is a route and needs no other mechanism. A flow's input is a subset of each item type

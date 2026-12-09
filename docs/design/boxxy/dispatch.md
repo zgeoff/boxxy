@@ -75,7 +75,7 @@ const started = await worker.start({
   input: { plan: null, findings: [] },
   context: { item: 'bx-412', title: 'Fix the parser', fields: { repo: 'acme/widgets' } },
   continues: null,
-  tryTarget: null,
+  try: null,
   rerun: null,
 });
 // → { kind: 'started', session: 'ses_91',
@@ -113,9 +113,9 @@ interface StartRequest {
   readonly context: RunContext;
   // the attempt whose session this one picks up, when the run's `continues` names a run
   readonly continues: HostedAttempt | null;
-  // For an item on a draft, the server configuration's try target for this worker. The worker
-  // writes there and nowhere else. null for every other item.
-  readonly tryTarget: unknown;
+  // For an item on a draft, the try it runs for; null for every other item. A worker that writes
+  // confines its writes to the try, as its plug-in defines.
+  readonly try: { readonly id: string } | null;
   // for a try that runs a past run again: what that run's worker recorded at its start
   readonly rerun: Readonly<Record<string, string>> | null;
 }
@@ -262,12 +262,8 @@ cursors           consumer (a sink or a reporter), sequence
 
 **An item on a draft**
 
-- An attempt for an item on a draft starts on a worker whose `effects` is `write` only when the
-  server's configuration gives that worker a try target. Dispatch passes the target in the start. A
-  deployment has no way to set it.
-- With no try target, dispatch settles the attempt as `failed`, with the reason `write refused on a
-  draft`, and calls no worker.
-- Dispatch applies the rule whatever the flow and the recipe declare, and before every start.
+- Dispatch passes the try in every start for an item on a draft, whatever the flow and the recipe
+  declare. A deployment has no way to change it.
 - An item on a draft takes seats in the live version's limits, like any item.
 
 ## Decisions
@@ -332,7 +328,7 @@ cursors           consumer (a sink or a reporter), sequence
 
 - How a flow is evaluated and what a wanted run holds: [the engine](./engine.md).
 - The facts dispatch writes: [the facts](./facts.md).
-- The workers boxxy ships, the server install, and the try target of GitHub:
+- The workers boxxy ships, the server install, and how GitHub's workers confine a try:
   [plug-ins](./plugins.md).
 - Filing a try, and what a try may start from: [developing a deployment](./dev-loop.md).
 - Suspending an attempt, such as until an account's usage limit resets. A worker never sleeps: an

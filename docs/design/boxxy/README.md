@@ -116,9 +116,8 @@ and give each concept one word.
 - **Try:** a throwaway item on a draft: a fresh item of an item type, or a copy of a past item's
   history.
   A try never becomes real work.
-- **Try target:** where a write worker writes for a try, in place of the real system. The server
-  install's configuration names it.
-- **Scratch repo:** the try target for GitHub: a copy of a real repo that only tries write to.
+- **Try branch:** a branch under `try/<try id>/` in the real repo, the only place a try's agent
+  pushes. Its pull request is a draft labelled `try`, never merges, and closes when the try ends.
 
 ### The record
 
@@ -136,16 +135,16 @@ owner's way of working lives in two repos of their own.
 | Home                        | Holds                                                                  |
 | --------------------------- | ---------------------------------------------------------------------- |
 | boxxy's repo, public        | the core, the kit, the testing package, the CLI and `@boxxy/server`    |
-|                             | the adapters with no opinion: the store, git, the bundler, the JSONL   |
-|                             | sink, and the token and OAuth middleware                               |
+|                             | the adapters with no opinion: the store, git, the bundler, and the     |
+|                             | token and OAuth middleware                                             |
 |                             | `worker-agent-sdk`, `worker-process`, `@boxxy/github`                  |
-|                             | the JSONL reporter                                                     |
+|                             | the JSONL sink and the JSONL reporter                                  |
 |                             | an unpublished example deployment                                      |
 | the owner's deployment repo | steps an agent runs, outcome schemas, prompts and recipes              |
 |                             | flows, item types, sources, limits and pools                           |
 |                             | the owner's plug-ins and adapters, published under the owner's scope   |
 | the owner's server install  | the entry that composes `@boxxy/server` with the parts the owner picks |
-|                             | the configuration: credentials, agent scopes, try targets, sinks       |
+|                             | the configuration: credentials, agent scopes                           |
 |                             | the middleware: who each caller is, and what each may do               |
 
 The owner's deployment repo holds their coding engine: triage, design, build, review, verify and
@@ -195,7 +194,6 @@ libs/      kit                     the define* functions and the check
 modules/   dispatch                the claim, the attempt machine, stored evaluations, the outbox
            rules                   becomes the deployment loader
 adapters/  store-sqlite · git-subprocess
-           sink-jsonl              the built-in fact sink, a JSON-lines file
            bundler-bun             builds a deployment's sources into one bundle
            auth-oauth              the OAuth door for the MCP endpoint, and its middleware
            auth-token              middleware that names a caller from a plain token
@@ -203,6 +201,7 @@ plugins/   worker-agent-sdk        runs each agent session through the Claude Ag
            worker-process          runs a command in a worktree, for a plug-in that parses its output
            github                  the merge step, the merge job and its GitHub port
            reporter-jsonl          the built-in reporter, a JSON-lines file
+           sink-jsonl              the built-in fact sink, a JSON-lines file
 packages/  testing                 history fixtures, and the engine's evaluate
 examples/  deployment              an unpublished deployment of invented steps
 ```
@@ -220,12 +219,12 @@ the adapter is removed.
 - `@boxxy/testing` imports libs only. The repo's own in-memory store and scripted worker are test
   helpers, and are not published.
 - `@boxxy/kit`, `@boxxy/testing`, `@boxxy/server`, `@boxxy/worker-agent-sdk`,
-  `@boxxy/worker-process`, `@boxxy/github` and `@boxxy/reporter-jsonl` are published, with the libs and
+  `@boxxy/worker-process`, `@boxxy/github`, `@boxxy/reporter-jsonl` and `@boxxy/sink-jsonl` are published, with the libs and
   modules each one imports. A plug-in is named for the system it connects to, and a worker for the
   work it runs.
 - The example deployment imports what a deployment in another repo imports, and nothing more. The
   tests and the verify journeys drive it. It binds every report to `@boxxy/reporter-jsonl`'s
-  `jsonl-file` reporter, and runs on the default entry, which passes `@boxxy/sink-jsonl` as the
+  `jsonl-file` reporter, and runs on the default entry, whose `@boxxy/sink-jsonl` plug-in is the
   record's one sink.
 
 ## Build order
