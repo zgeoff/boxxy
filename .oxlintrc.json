@@ -47,6 +47,7 @@
           "plugins": ["plugins/**"],
           "examples": ["examples/**"],
           "prompt-template": ["libs/prompt-template/**"],
+          "contract": ["libs/contract/**"],
           "auth-oauth": ["adapters/auth-oauth/**"]
         },
         "edges": [
@@ -100,6 +101,12 @@
             "modules": ["liquidjs"],
             "allow": ["prompt-template"],
             "reason": "only libs/prompt-template parses and renders a launch prompt; use its findPromptTemplateFault and renderPromptTemplate"
+          },
+          {
+            "name": "orpc-contract",
+            "modules": ["@orpc/contract"],
+            "allow": ["contract"],
+            "reason": "only libs/contract defines boxxy's API; import the contract from @boxxy/contract"
           },
           {
             "name": "domain-io",

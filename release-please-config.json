@@ -19,6 +19,7 @@
       "components": [
         "@boxxy/auth-oauth",
         "@boxxy/content-hash",
+        "@boxxy/contract",
         "@boxxy/git-subprocess",
         "@boxxy/model",
         "@boxxy/prompt-template"
@@ -44,6 +45,10 @@
     },
     "libs/model": {
       "component": "@boxxy/model",
+      "initial-version": "0.1.0"
+    },
+    "libs/contract": {
+      "component": "@boxxy/contract",
       "initial-version": "0.1.0"
     }
   }
