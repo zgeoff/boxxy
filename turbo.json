@@ -23,8 +23,7 @@
       "lib": {
         "dependencies": { "allow": ["lib"] }
       },
-      // another repo's deployment installs a package, so it reaches only libs, and only an app
-      // imports it
+      // another repo's deployment installs a package, so it reaches only libs
       "package": {
         "dependencies": { "allow": ["lib"] }
       },

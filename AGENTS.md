@@ -1,8 +1,8 @@
 # Working in boxxy
 
 boxxy decides which task a fleet of coding agents works on next, and measures what each task costs.
-The repo is being rebuilt to the [design](docs/design/boxxy/README.md): the code on `main` is the
-system that design replaces. Make one change, from one task. Build what the task and its design doc
+The repo is being rebuilt to the [design](docs/design/boxxy/README.md): `main` holds only the
+packages the rebuild keeps. Make one change, from one task. Build what the task and its design doc
 specify, and keep the docs true: describe what you built in the architecture docs, and rewrite each
 sentence that your change makes false. Hand back an open pull request with green CI: watch its
 checks after each push, and fix each failure. Don't merge it: the repo owner merges every pull
