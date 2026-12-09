@@ -2,6 +2,11 @@ import { z } from 'zod';
 
 export const itemKeySchema = z.string().min(1).describe("The item's key, such as item-412.");
 export const fieldsSchema = z.record(z.string(), z.unknown());
+export const keysSchema = z.array(z.string());
+export const countSchema = z.number().int();
+
+// The engine owns a verdict's full shape; the contract reads its kind.
+export const verdictSchema = z.looseObject({ kind: z.string() });
 
 export const itemSchema = z.object({
   item: itemKeySchema,

@@ -1,18 +1,22 @@
 import { z } from 'zod';
 import { buildProcedure } from './build-procedure.ts';
 import { declaredErrors } from './declared-errors.ts';
-import { fieldsSchema, itemKeySchema, itemSchema } from './item-schema.ts';
+import {
+  countSchema,
+  fieldsSchema,
+  itemKeySchema,
+  itemSchema,
+  keysSchema,
+  verdictSchema,
+} from './item-schema.ts';
 
 const filesSchema = z
   .record(z.string(), z.string())
   .describe("The deployment's files: path to text.");
 
-// The engine and the kit own a verdict's and a fault's full shape; the contract reads their kind.
-const verdictSchema = z.looseObject({ kind: z.string() });
+// The kit owns a fault's full shape; the contract reads its kind.
 const faultSchema = z.looseObject({ kind: z.string() });
 const versionSchema = z.string().describe('The hash of the version the files built.');
-const keysSchema = z.array(z.string());
-const countSchema = z.number().int();
 const historyEntrySchema = z.looseObject({ kind: z.string(), sequence: countSchema });
 
 const historyOutputSchema = z.object({
@@ -84,28 +88,6 @@ const tryFiledSchema = z.object({
   item: itemKeySchema.describe("The try item's key, which holds the try's id."),
 });
 
-const limitSchema = z.object({ name: z.string(), max: countSchema, held: countSchema });
-
-const wantedRunSchema = z.object({
-  key: z.string(),
-  state: z.enum(['wanted', 'going', 'used-up']),
-  pool: z.string().nullable(),
-  ahead: countSchema.nullable(),
-  limits: z.array(limitSchema),
-});
-
-const whyOutputSchema = z.object({
-  version: z.string(),
-  flow: z.string(),
-  trigger: countSchema.describe(
-    'The record sequence of the fact that caused the stored evaluation.',
-  ),
-  reads: keysSchema.describe('The keys that evaluation read.'),
-  verdict: verdictSchema,
-  awaits: keysSchema.describe('The messages the flow waits on.'),
-  wanted: z.array(wantedRunSchema),
-});
-
 const versionsPutInputSchema = z.object({
   commit: z.string().min(1).describe('The deployment commit the files come from.'),
   files: filesSchema,
@@ -116,7 +98,7 @@ const manifestSchema = z.looseObject({});
 const itemInputSchema = z.object({ item: itemKeySchema });
 
 // The commands of the deployment loop: build and check locally, then plan, draft and try on the
-// server.
+// server. `item.why` sits with the item calls.
 export const loopContract = {
   build: buildProcedure('build')
     .errors({ build_failed: declaredErrors.build_failed })
@@ -139,10 +121,12 @@ export const loopContract = {
       .output(historyOutputSchema),
   },
 
-  plan: buildProcedure('plan')
-    .errors({ build_failed: declaredErrors.build_failed })
-    .input(planInputSchema)
-    .output(planOutputSchema),
+  deployment: {
+    plan: buildProcedure('deployment.plan')
+      .errors({ build_failed: declaredErrors.build_failed })
+      .input(planInputSchema)
+      .output(planOutputSchema),
+  },
 
   draft: {
     put: buildProcedure('draft.put')
@@ -162,11 +146,6 @@ export const loopContract = {
       .input(z.union([tryFreshSchema, tryCopySchema]))
       .output(tryFiledSchema),
   },
-
-  why: buildProcedure('why')
-    .errors({ item_not_found: declaredErrors.item_not_found })
-    .input(itemInputSchema)
-    .output(whyOutputSchema),
 
   versions: {
     put: buildProcedure('versions.put')

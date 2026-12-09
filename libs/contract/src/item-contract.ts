@@ -2,9 +2,37 @@ import { itemEditedSchema } from '@boxxy/model';
 import { z } from 'zod';
 import { buildProcedure } from './build-procedure.ts';
 import { declaredErrors } from './declared-errors.ts';
-import { fieldsSchema, itemKeySchema, itemSchema } from './item-schema.ts';
+import {
+  countSchema,
+  fieldsSchema,
+  itemKeySchema,
+  itemSchema,
+  keysSchema,
+  verdictSchema,
+} from './item-schema.ts';
 
 const itemSummarySchema = itemSchema.omit({ body: true, fields: true });
+const limitSchema = z.object({ name: z.string(), max: countSchema, held: countSchema });
+
+const wantedRunSchema = z.object({
+  key: z.string(),
+  state: z.enum(['wanted', 'going', 'used-up']),
+  pool: z.string().nullable(),
+  ahead: countSchema.nullable(),
+  limits: z.array(limitSchema),
+});
+
+const whyOutputSchema = z.object({
+  version: z.string(),
+  flow: z.string(),
+  trigger: countSchema.describe(
+    'The record sequence of the fact that caused the stored evaluation.',
+  ),
+  reads: keysSchema.describe('The keys that evaluation read.'),
+  verdict: verdictSchema,
+  awaits: keysSchema.describe('The messages the flow waits on.'),
+  wanted: z.array(wantedRunSchema),
+});
 
 export const itemContract = {
   file: buildProcedure('item.file')
@@ -89,4 +117,9 @@ export const itemContract = {
       }),
     )
     .output(z.object({ item: itemKeySchema })),
+
+  why: buildProcedure('item.why')
+    .errors({ item_not_found: declaredErrors.item_not_found })
+    .input(z.object({ item: itemKeySchema }))
+    .output(whyOutputSchema),
 };

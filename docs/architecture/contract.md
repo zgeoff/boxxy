@@ -19,6 +19,10 @@ server install matches on these names, so renaming a procedure silently stops a 
 Add a procedure under a new name instead, and give it its own row in the procedure table,
 `procedures`, which middleware reads by name.
 
+Two commands are shorter than their procedure's path: `boxxy plan` runs `deployment.plan`, and
+`boxxy why` runs `item.why`. The generator names them `boxxy deployment plan` and `boxxy item why`,
+so a CLI built from the contract must name those two commands itself.
+
 ## Effects
 
 Each procedure's `effect` is `write` when the call changes state, and `read` otherwise. Middleware

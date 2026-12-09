@@ -45,8 +45,8 @@ The contract has one procedure for each command of the loop, and one for each ot
 or an agent makes. [The API contract](../../architecture/contract.md) describes the built contract.
 Its procedures, by name, are these:
 
-- the loop: `build` and `check`, which are local-only, `history.pull`, `plan`, `draft.put`,
-  `try.file` and `why`;
+- the loop: `build` and `check`, which are local-only, `history.pull`, `deployment.plan`,
+  `draft.put`, `try.file` and `item.why`;
 - the items: `item.file`, `item.send`, `item.get`, `item.list`, `item.edit` and `item.close`;
 - the runs: `run.retry` and `run.cancel`;
 - the versions: `versions.put`.
