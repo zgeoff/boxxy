@@ -12,6 +12,12 @@ A fact says one thing that happened to an item, a run, an attempt or a deploymen
 consumer on an older version working. Read the [record design](../design/boxxy/record.md) for the
 stream of facts and its delivery to consumers.
 
+## The API
+
+Every command a person or an agent runs is one procedure in boxxy's API contract. Read
+[the API contract](./contract.md) for how procedures are named, what each one's effect means, and
+the errors a call can answer.
+
 ## Declarations
 
 A deployment and a plug-in declare their steps, workers, recipes, functions and processes with the

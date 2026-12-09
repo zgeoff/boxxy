@@ -1,0 +1,277 @@
+import { expect, test } from 'bun:test';
+import { ORPCError } from '@orpc/client';
+import { getProcedureContractOrThrow, reconcileORPCError } from '@orpc/contract';
+import { getMcpToolMeta } from '@orpc/mcp';
+import { buildCLISnapshot } from '@zgeoff/orpc-cli';
+import { z } from 'zod';
+import { procedures } from './constants.ts';
+import { contract } from './contract.ts';
+import { findErrorMap } from './find-error-map.ts';
+import { findProcedureMeta } from './find-procedure-meta.ts';
+
+test.each([
+  ['build', 'read', true],
+  ['check', 'read', true],
+  ['history.pull', 'read', false],
+  ['deployment.plan', 'read', false],
+  ['draft.put', 'write', false],
+  ['draft.list', 'read', false],
+  ['try.file', 'write', false],
+  ['item.file', 'write', false],
+  ['item.send', 'write', false],
+  ['item.get', 'read', false],
+  ['item.list', 'read', false],
+  ['item.edit', 'write', false],
+  ['item.close', 'write', false],
+  ['item.why', 'read', false],
+  ['run.retry', 'write', false],
+  ['run.cancel', 'write', false],
+  ['versions.put', 'write', false],
+] as const)(
+  'it gives the procedure %s the effect %s and its local-only mark',
+  (name, effect, localOnly) => {
+    const procedure = getProcedureContractOrThrow(contract, name.split('.'));
+
+    expect(findProcedureMeta(procedure)).toStrictEqual({ name, effect, localOnly });
+  },
+);
+
+test.each(Object.keys(procedures))(
+  'it gives the procedure %s an MCP tool name and description',
+  (name) => {
+    const procedure = getProcedureContractOrThrow(contract, name.split('.'));
+
+    expect(getMcpToolMeta(procedure)).toStrictEqual({
+      name: `boxxy_${name.replaceAll('.', '_')}`,
+      description: expect.stringMatching(/^[A-Z].+\. .+\. .+\.$/u),
+    });
+  },
+);
+
+test('it names every procedure in the table that middleware reads by name', () => {
+  expect(Object.keys(procedures).toSorted()).toStrictEqual([
+    'build',
+    'check',
+    'deployment.plan',
+    'draft.list',
+    'draft.put',
+    'history.pull',
+    'item.close',
+    'item.edit',
+    'item.file',
+    'item.get',
+    'item.list',
+    'item.send',
+    'item.why',
+    'run.cancel',
+    'run.retry',
+    'try.file',
+    'versions.put',
+  ]);
+});
+
+test('it generates one CLI command per procedure, and skips none', () => {
+  const commandSchema = z.object({ path: z.string() });
+
+  const snapshotSchema = z.object({
+    commands: z.record(z.string(), commandSchema),
+    skipped: z.array(z.unknown()),
+  });
+
+  const text = buildCLISnapshot({ name: 'boxxy', contract });
+
+  expect(snapshotSchema.parse(JSON.parse(text))).toStrictEqual({
+    commands: {
+      build: { path: 'build' },
+      check: { path: 'check' },
+      'deployment plan': { path: 'deployment.plan' },
+      'draft list': { path: 'draft.list' },
+      'draft put': { path: 'draft.put' },
+      'history pull': { path: 'history.pull' },
+      'item close': { path: 'item.close' },
+      'item edit': { path: 'item.edit' },
+      'item file': { path: 'item.file' },
+      'item get': { path: 'item.get' },
+      'item list': { path: 'item.list' },
+      'item send': { path: 'item.send' },
+      'item why': { path: 'item.why' },
+      'run cancel': { path: 'run.cancel' },
+      'run retry': { path: 'run.retry' },
+      'try file': { path: 'try.file' },
+      'versions put': { path: 'versions.put' },
+    },
+    skipped: [],
+  });
+});
+
+test.each([
+  'build',
+  'check',
+  'history.pull',
+  'deployment.plan',
+  'draft.put',
+  'draft.list',
+  'try.file',
+  'item.why',
+  'item.file',
+  'item.send',
+  'item.get',
+  'item.list',
+  'item.edit',
+  'item.close',
+  'run.retry',
+  'run.cancel',
+  'versions.put',
+])('it declares call_refused on the procedure %s', (name) => {
+  const procedure = getProcedureContractOrThrow(contract, name.split('.'));
+
+  expect(procedure['~orpc'].errorMap).toContainKey('call_refused');
+});
+
+test.each(
+  Object.keys(procedures).flatMap((name) => {
+    const procedure = getProcedureContractOrThrow(contract, name.split('.'));
+
+    return Object.keys(findErrorMap(procedure)).map((code) => [name, code] as const);
+  }),
+)(
+  'it keeps the error %s answers with %s declared, with a default next and family, when thrown with no data',
+  async (name, code) => {
+    const procedure = getProcedureContractOrThrow(contract, name.split('.'));
+
+    const reconciled = await reconcileORPCError(
+      findErrorMap(procedure),
+      new ORPCError(code, { message: 'm' }),
+    );
+
+    const data: unknown = reconciled.data;
+
+    expect({ defined: reconciled.defined, data }).toStrictEqual({
+      defined: true,
+      data: { next: expect.stringMatching(/^boxxy /u), family: expect.any(String) },
+    });
+  },
+);
+
+test('it answers a draft put past the server limit with the command that lists the drafts', async () => {
+  const procedure = getProcedureContractOrThrow(contract, ['draft', 'put']);
+
+  const reconciled = await reconcileORPCError(
+    findErrorMap(procedure),
+    new ORPCError('draft_limit_reached', { message: 'm' }),
+  );
+
+  const data: unknown = reconciled.data;
+
+  expect({ defined: reconciled.defined, data }).toStrictEqual({
+    defined: true,
+    data: { next: 'boxxy draft list', family: 'refused' },
+  });
+});
+
+test.each([
+  ['item.file', { type: 'idea', key: 'idea/login-loop', fields: {} }],
+  ['item.send', { item: '', message: 'goAhead', value: null }],
+  ['deployment.plan', { files: {}, sample: -1 }],
+  ['try.file', { draft: 'd_7c1e', from: 'item-412' }],
+  [
+    'try.file',
+    {
+      draft: 'd_7c1e',
+      from: 'item-412',
+      at: 'build/1',
+      type: 'bug',
+      title: 'Retry the upload',
+      fields: {},
+    },
+  ],
+  ['run.retry', { item: 'item-412' }],
+])('it refuses an input to %s that breaks its schema', async (name, input) => {
+  const procedure = getProcedureContractOrThrow(contract, name.split('.'));
+  const [schema] = procedure['~orpc'].inputSchemas ?? [];
+
+  const result = await schema?.['~standard'].validate(input);
+
+  expect(result).toStrictEqual({
+    issues: expect.toBeArrayOfSize(1),
+  });
+});
+
+test.each([
+  [
+    'history.pull',
+    {
+      item: {
+        key: 'item-412',
+        type: 'bug',
+        title: 'Retry the upload',
+        body: 'The upload stops at 2 MB.',
+        fields: { repo: 'acme/web' },
+      },
+      entries: [{ kind: 'filed', sequence: 1 }],
+    },
+  ],
+  [
+    'check',
+    {
+      version: 'b3a9',
+      faults: [],
+      bindings: [{ flow: 'build', report: 'landed', reporter: 'chat-message' }],
+    },
+  ],
+  [
+    'deployment.plan',
+    {
+      version: 'b3a9',
+      evaluated: { open: 3104, ended: 200 },
+      changed: [
+        { item: 'item-388', wanted: { before: ['review/2'], after: ['review/2', 'verify/2'] } },
+      ],
+      verdicts: [
+        {
+          item: 'item-120',
+          before: { kind: 'hold', reason: 'blocked', key: null },
+          after: { kind: 'end', reason: 'declined' },
+        },
+      ],
+      unread: [{ item: 'item-391', key: 'lint/1' }],
+      inputs: [{ item: 'item-402', key: 'build/2', paths: ['testPlan'] }],
+      faults: [],
+    },
+  ],
+  ['draft.put', { draft: 'd_7c1e', version: 'b3a9', expiresAt: '2026-03-03T10:15:00Z' }],
+  [
+    'draft.list',
+    { drafts: [{ draft: 'd_7c1e', version: 'b3a9', expiresAt: '2026-03-03T10:15:00Z' }] },
+  ],
+  ['try.file', { try: 't_91c2', item: 'try/t_91c2' }],
+  [
+    'item.why',
+    {
+      version: 'b3a9',
+      flow: 'build',
+      trigger: 91_822,
+      reads: ['design', 'build/1', 'review/1', 'verify/1'],
+      verdict: { kind: 'waiting' },
+      awaits: [],
+      wanted: [
+        {
+          key: 'verify/1',
+          state: 'wanted',
+          pool: 'rest',
+          ahead: 4,
+          limits: [{ name: 'agent-sessions', max: 7, held: 7 }],
+        },
+      ],
+    },
+  ],
+  ['item.file', { item: 'item-412', filed: true }],
+  ['item.send', { item: 'item-388', message: 'goAhead', sequence: 4411 }],
+])('it passes a designed output of %s through unchanged', async (name, output) => {
+  const procedure = getProcedureContractOrThrow(contract, name.split('.'));
+  const [schema] = procedure['~orpc'].outputSchemas ?? [];
+
+  const result = await schema?.['~standard'].validate(output);
+
+  expect(result).toStrictEqual({ value: output });
+});

@@ -1,0 +1,183 @@
+import { z } from 'zod';
+import { declaredErrors } from '../declared-errors.ts';
+import { buildProcedure } from '../procedure-builder/build-procedure.ts';
+import {
+  countSchema,
+  fieldsSchema,
+  itemKeySchema,
+  keysSchema,
+  verdictSchema,
+} from './item-schema.ts';
+
+const filesSchema = z
+  .record(z.string(), z.string())
+  .describe("The deployment's files: path to text.");
+
+// The kit owns a fault's full shape; the contract reads its kind.
+const faultSchema = z.looseObject({ kind: z.string() });
+const versionSchema = z.string().describe('The hash of the version the files built.');
+const historyEntrySchema = z.looseObject({ kind: z.string(), sequence: countSchema });
+
+// The item as the store holds it and a flow reads it, so a test loads the pulled item unchanged.
+const flowItemSchema = z.object({
+  key: itemKeySchema,
+  type: z.string().describe("The item's item type."),
+  title: z.string(),
+  body: z.string(),
+  fields: fieldsSchema.describe("The item's fields, as its item type's schema parsed them."),
+});
+
+const historyOutputSchema = z.object({
+  item: flowItemSchema,
+  entries: z
+    .array(historyEntrySchema)
+    .describe("The item's history entries with their values, in sequence order."),
+});
+
+const planInputSchema = z.object({
+  files: filesSchema,
+  sample: countSchema
+    .nonnegative()
+    .describe('How many ended items to evaluate beside every open one.'),
+});
+
+const wantedChangeSchema = z.object({ before: keysSchema, after: keysSchema });
+const itemRunSchema = z.object({ item: z.string(), key: z.string() });
+const changedItemSchema = z.object({ item: z.string(), wanted: wantedChangeSchema });
+
+const verdictChangeSchema = z.object({
+  item: z.string(),
+  before: verdictSchema,
+  after: verdictSchema,
+});
+
+const changedInputSchema = itemRunSchema.extend({ paths: keysSchema });
+const itemFaultSchema = z.object({ item: z.string(), fault: faultSchema });
+
+const planOutputSchema = z.object({
+  version: versionSchema,
+  evaluated: z.object({ open: countSchema, ended: countSchema }),
+  changed: z.array(changedItemSchema),
+  verdicts: z.array(verdictChangeSchema),
+  unread: z.array(itemRunSchema),
+  inputs: z.array(changedInputSchema),
+  faults: z.array(itemFaultSchema),
+});
+
+const draftPutInputSchema = z.object({
+  files: filesSchema,
+  baseCommit: z.string().min(1).describe('The commit the working tree is based on.'),
+});
+
+const draftSchema = z.object({
+  draft: z.string(),
+  version: versionSchema,
+  expiresAt: z.iso.datetime({ offset: true }),
+});
+
+const draftListOutputSchema = z.object({
+  drafts: z.array(draftSchema).describe("The caller's own drafts that have not expired."),
+});
+
+const draftIDSchema = z.string().min(1).describe("The draft's id, as `draft put` gave it.");
+
+// Strict, so an input that mixes the two forms is refused before a try spends usage.
+const tryFreshSchema = z.strictObject({
+  draft: draftIDSchema,
+  type: z.string().min(1).describe('The item type to file on the draft.'),
+  title: z.string().min(1),
+  body: z.string().optional(),
+  fields: fieldsSchema,
+});
+
+const tryCopySchema = z.strictObject({
+  draft: draftIDSchema,
+  from: itemKeySchema.describe('The past item to copy.'),
+  at: z.string().min(1).describe('The key whose first attempt the copy starts before.'),
+});
+
+const tryFiledSchema = z.object({
+  try: z.string().describe('Unique per try, so one draft can try one item twice.'),
+  item: itemKeySchema.describe("The try item's key, which holds the try's id."),
+});
+
+const versionsPutInputSchema = z.object({
+  commit: z.string().min(1).describe('The deployment commit the files come from.'),
+  files: filesSchema,
+});
+
+const bindingSchema = z.object({
+  flow: z.string().describe('The flow that binds the report or the fact.'),
+  report: z.string().describe("The report's name, or a fact type such as item.held."),
+  reporter: z.string().describe("The reporter's name."),
+});
+
+// The kit owns the manifest's shape.
+const manifestSchema = z.looseObject({});
+const itemInputSchema = z.object({ item: itemKeySchema });
+
+// The commands of the deployment loop: build and check locally, then plan, draft and try on the
+// server. `item.why` sits with the item calls.
+export const loopContract = {
+  build: buildProcedure('build')
+    .errors({ build_failed: declaredErrors.build_failed })
+    .input(z.object({}))
+    .output(z.object({ version: versionSchema })),
+
+  check: buildProcedure('check')
+    .input(z.object({}))
+    .output(
+      z.object({
+        version: versionSchema.nullable(),
+        faults: z.array(faultSchema).describe('Every fault of the build and the check.'),
+        bindings: z
+          .array(bindingSchema)
+          .describe('Every report and fact binding of every flow, with its reporter.'),
+      }),
+    ),
+
+  history: {
+    pull: buildProcedure('history.pull')
+      .errors({ item_not_found: declaredErrors.item_not_found })
+      .input(itemInputSchema)
+      .output(historyOutputSchema),
+  },
+
+  deployment: {
+    plan: buildProcedure('deployment.plan')
+      .errors({ build_failed: declaredErrors.build_failed })
+      .input(planInputSchema)
+      .output(planOutputSchema),
+  },
+
+  draft: {
+    put: buildProcedure('draft.put')
+      .errors({
+        draft_refused: declaredErrors.draft_refused,
+        draft_limit_reached: declaredErrors.draft_limit_reached,
+      })
+      .input(draftPutInputSchema)
+      .output(draftSchema),
+
+    list: buildProcedure('draft.list').input(z.object({})).output(draftListOutputSchema),
+  },
+
+  try: {
+    file: buildProcedure('try.file')
+      .errors({
+        draft_not_found: declaredErrors.draft_not_found,
+        item_not_found: declaredErrors.item_not_found,
+        fields_refused: declaredErrors.fields_refused,
+        try_key_not_wanted: declaredErrors.try_key_not_wanted,
+      })
+      .input(z.union([tryFreshSchema, tryCopySchema]))
+      .output(tryFiledSchema),
+  },
+
+  versions: {
+    put: buildProcedure('versions.put')
+      .errors({ version_refused: declaredErrors.version_refused })
+      .input(versionsPutInputSchema)
+      .output(z.object({ hash: versionSchema, manifest: manifestSchema })),
+  },
+};

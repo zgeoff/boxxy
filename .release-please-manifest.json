@@ -3,5 +3,6 @@
   "adapters/git-subprocess": "0.6.0",
   "adapters/auth-oauth": "0.6.0",
   "libs/prompt-template": "0.6.0",
-  "libs/model": "0.6.0"
+  "libs/model": "0.6.0",
+  "libs/contract": "0.6.0"
 }

@@ -38,8 +38,19 @@ The table lists the commands of the loop; [reports and messages](./messages.md) 
 | `boxxy history pull <item>` | on server | writes an item's history as a fixture file                             |
 | `boxxy plan`                | on server | returns what the working tree's flows would change for existing items  |
 | `boxxy draft put`           | on server | sends the working tree's files, which the server builds into a draft   |
+| `boxxy draft list`          | on server | lists the caller's own drafts that have not expired                    |
 | `boxxy try`                 | on server | files a try item on a draft, and compares its runs with the past ones  |
 | `boxxy why <item>`          | on server | says why the item is where it is                                       |
+
+The contract has one procedure for each command of the loop, and one for each other call a person
+or an agent makes. [The API contract](../../architecture/contract.md) describes the built contract.
+Its procedures, by name, are these:
+
+- the loop: `build` and `check`, which are local-only, `history.pull`, `deployment.plan`,
+  `draft.put`, `draft.list`, `try.file` and `item.why`;
+- the items: `item.file`, `item.send`, `item.get`, `item.list`, `item.edit` and `item.close`;
+- the runs: `run.retry` and `run.cancel`;
+- the versions: `versions.put`.
 
 `boxxy try --draft d_7c1e --from item-412 --at build/1` prints:
 
@@ -289,8 +300,8 @@ interface Why {
 - A draft belongs to the caller who put it, and expires 24 hours after the put.
 - The server refuses a draft that fails the build or `checkDeployment`.
 - A draft loads as a version beside the live one. No item moves to it, and no source files on it.
-- The server holds at most 20 loaded drafts. A put past that is refused, with the command that
-  lists the caller's drafts in `next`.
+- The server holds at most 20 loaded drafts. It refuses a put past that with `draft_limit_reached`,
+  whose `next`, `boxxy draft list`, lists the caller's drafts.
 
 **Tries**
 

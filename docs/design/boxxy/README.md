@@ -14,11 +14,13 @@ the plug-ins and adapters that reach outside systems. With the record of every r
 to try a change against real work, the owner sees where the fleet's work is weak and changes it
 cheaply.
 
-Two of the rebuild's libs are built. The model lib holds the fact types, described in
+Three of the rebuild's libs are built. The model lib holds the fact types, described in
 [the facts](../../architecture/facts.md), and the history and fact sink types. The kit holds steps,
 workers, recipes, functions, processes and the plug-in declaration, described in
 [the kit](../../architecture/kit.md); its item types, sources, limits, pools and check are still
-unbuilt. The other packages on `main` are the ones the rebuild keeps.
+unbuilt. The contract lib holds the API's oRPC contract, described in
+[the API contract](../../architecture/contract.md). The other packages on `main` are the ones the
+rebuild keeps.
 
 A builder reads the terms below and [what lives where](#what-lives-where), then the doc for the
 part they build, and builds to that doc's Contracts and Constraints.
@@ -193,7 +195,7 @@ apps/      server                  published as a library; its default entry wir
 libs/      kit                     the define* functions (built in part) and the check
            engine                  evaluates a flow over a history; the explorer
            model                   rewritten: item, run, attempt, history, seat, fact
-           contract                rewritten: the API, with the CLI generated from it
+           contract                built: the API, with the CLI generated from it
            content-hash · prompt-template
 modules/   dispatch                the claim, the attempt machine, stored evaluations, the outbox
            rules                   becomes the deployment loader

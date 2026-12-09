@@ -26,6 +26,7 @@ boxxy/
 │   └── git-subprocess/    runs git in a subprocess
 ├── libs/                  shared types, schemas and pure helpers; no I/O
 │   ├── content-hash/      the content hash type and its hashes
+│   ├── contract/          the API's oRPC contract, which the CLI is generated from
 │   ├── kit/               the declarations a deployment and a plug-in are written with
 │   ├── model/             the fact types and their schemas, and the types packages share
 │   └── prompt-template/   the launch prompt's placeholders, load check and render
@@ -93,7 +94,9 @@ package. A library the domain needs for one job is pinned to the one package who
 - `@zgeoff/mcp-auth`, the OAuth server, to the auth adapter;
 - `bun:sqlite`, `kysely` and `@zgeoff/kysely-bun-sqlite` to the auth adapter, which opens its own
   auth database;
-- Liquid to the prompt-template lib, which parses and renders a launch prompt.
+- Liquid to the prompt-template lib, which parses and renders a launch prompt;
+- `@orpc/contract` to the contract lib, which defines the API. Every other package in the repo
+  imports the contract from `@boxxy/contract`.
 
 The auth adapter lists `elysia` as a dependency because the Elysia adapter of `@zgeoff/mcp-auth`
 needs it as a peer.
