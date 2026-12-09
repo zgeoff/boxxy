@@ -7,7 +7,7 @@
   </p>
 
   <p>
-    <a href="../../docs/architecture/overview.md">Documentation</a>
+    <a href="../../docs/design/boxxy/README.md">Documentation</a>
   </p>
 </div>
 
@@ -47,8 +47,3 @@ const reviewGate = createNoslopReviewGate({ appEnv: process.env });
   command ran no plain review. That result reads `not-covered` too, and the reading's `reason` holds
   noslop's error, such as a missing `github.app`.
 - `accept` throws only when GitHub gives no answer. On a throw, the session sends the file again.
-
-## Documentation
-
-Read [The review gate](../../docs/design/boxxy/review-and-merge.md#the-review-gate) for each reading
-and for when the core sends a pull request back.

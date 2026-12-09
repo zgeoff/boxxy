@@ -7,7 +7,7 @@
   </p>
 
   <p>
-    <a href="../../docs/architecture/overview.md">Documentation</a>
+    <a href="../../docs/design/boxxy/README.md">Documentation</a>
   </p>
 </div>
 
@@ -45,7 +45,3 @@ hashTree([{ path: 'a.md', bytes: new TextEncoder().encode('x'), executable: fals
 - `contentHash`, the SHA-256 hex of a value's canonical JSON, as a branded `ContentHash`.
 - `hashBytes`, the SHA-256 hex of a file's bytes.
 - `hashTree`, the content hash of a folder's files, whatever order the caller walks them in.
-
-## Documentation
-
-Read [Rules](../../docs/architecture/overview.md#rules) for the hashes boxxy records.

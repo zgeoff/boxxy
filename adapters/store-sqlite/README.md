@@ -7,7 +7,7 @@
   </p>
 
   <p>
-    <a href="../../docs/architecture/overview.md">Documentation</a>
+    <a href="../../docs/design/boxxy/README.md">Documentation</a>
   </p>
 </div>
 
@@ -39,12 +39,10 @@ await store.close();
 ## Features
 
 - Items, levers, attempts, leases, limit seats, notes, notices and the outbox in one file, with each
-  change applied whole or not at all
-  ([one change at a time](../../docs/architecture/work/store.md#one-change-at-a-time)).
+  change applied whole or not at all.
 - `exclusive` calls that run one at a time in a `BEGIN IMMEDIATE` transaction, and `read` calls that
-  see the last commit ([SQLite settings](../../docs/architecture/work/store.md#sqlite-settings)).
-- Each item's position and state derived on each read, from the rows and the loaded rules
-  ([the pipeline](../../docs/architecture/work/pipeline.md)).
+  see the last commit.
+- Each item's position and state derived on each read, from the rows and the loaded rules.
 
 ## Documentation
 

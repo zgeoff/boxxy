@@ -9,8 +9,9 @@ the shared types, schemas and pure helpers, and do no I/O either. A deployed pac
 beside it. Read this doc before you add a package, a dependency or a file whose home isn't obvious.
 
 [Decision 0016](../../decisions/0016-layout.md) records why the repo is split this way.
-[Tech stack](./tech-stack.md) covers the libraries and the repo's setup files. The
-[overview](../overview.md#terms) defines the shared terms.
+[Tech stack](./tech-stack.md) covers the libraries and the repo's setup files. The packages below
+are the ones on `main`: the [boxxy design](../../design/boxxy/README.md) lists the packages the
+rebuild adds, rewrites and removes.
 
 ## Workspace
 
@@ -50,12 +51,6 @@ Each folder's package is named for it under `@boxxy/`, so `modules/planning` is 
 Add a package in the same pull request as the first code that needs it. A type two or more packages
 share goes in `@boxxy/model`, so two modules that share a type both import the model and neither
 imports the other.
-
-Each outside system has its own doc: [agent sessions](../work/sessions.md#the-atc-worker) for atc,
-[GitHub](../interfaces/github.md#the-github-adapter) for the forge, the
-[review gate design](../../design/boxxy/review-and-merge.md#the-review-gate) for noslop,
-[verify maps](./verify-maps.md) for wringer, and [facts and pepys](../interfaces/facts-and-pepys.md)
-for pepys.
 
 ## Dependency rules
 
@@ -113,8 +108,9 @@ These packages break the one-system-per-package rule:
   store.
 - **The notifier reaches atc without the MCP client.** The server builds an atc client with the atc
   worker's factory and passes the notifier its one send call.
-- **wringer is pinned to the verify CLI,** a test helper of the CLI. The verifier adapter parses a
-  pull request's verify report itself, and imports no wringer package.
+- **wringer is pinned to the verify CLI,** a test helper of the CLI. The verifier adapter also
+  imports wringer's core to read a pull request's verify report, and two CLI merge tests import it
+  to render one.
 - **Only the server imports `elysia`.** The auth adapter lists it as a dependency because
   `@zgeoff/mcp-auth`'s Elysia adapter needs it as a peer.
 

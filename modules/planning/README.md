@@ -7,7 +7,7 @@
   </p>
 
   <p>
-    <a href="../../docs/architecture/overview.md">Documentation</a>
+    <a href="../../docs/design/boxxy/README.md">Documentation</a>
   </p>
 </div>
 
@@ -41,17 +41,9 @@ const decision = decide({ frame, pools: rules.pools, snapshot, backoff });
 ## Features
 
 - `buildFrame`, which returns the candidates, their holds, lifts, signal values and filter-field
-  values, and each plug-in fault ([planning](../../docs/architecture/work/planning.md)).
+  values, and each plug-in fault.
 - `decide`, which puts each wake first, then picks pool by pool while each limit that counts a pick
   has a free seat. It returns the reason for each item and wake it passes over. It reads the pools
-  and their order from the frame as data, so its code never names a concept
-  ([planning: limits and the decision](../../docs/design/boxxy/planning.md#limits-and-the-decision)).
-- `concepts`, the `pool`, `defer` and `expedite` concepts
-  ([signals and propagation](../../docs/architecture/work/planning.md#signals-and-propagation)).
-- `conceptPins`, each concept's pin, which the build generates from the concept's source
-  ([rules](../../docs/architecture/overview.md#rules)).
-
-## Documentation
-
-Read the [planning design](../../docs/design/boxxy/planning.md) for why concepts are plug-ins, and
-[`04-planning.ts`](../../docs/design/boxxy/sketches/04-planning.ts) for the shapes.
+  and their order from the frame as data, so its code never names a concept.
+- `concepts`, the `pool`, `defer` and `expedite` concepts.
+- `conceptPins`, each concept's pin, which the build generates from the concept's source.

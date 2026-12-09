@@ -7,7 +7,7 @@
   </p>
 
   <p>
-    <a href="../../docs/architecture/overview.md">Documentation</a>
+    <a href="../../docs/design/boxxy/README.md">Documentation</a>
   </p>
 </div>
 
@@ -45,8 +45,3 @@ const ready = await client.item.list({ state: 'ready' });
   procedure that is an MCP tool carries its tool name and description.
 - `access`, one row for each procedure: who calls it, the actor its fact records, the MCP endpoint
   that lists it, and the CLI command that calls it.
-
-## Documentation
-
-Read [API and auth in v1](../../docs/architecture/interfaces/api-and-auth.md) for the three
-listeners, the procedures and the scope of the worker token.

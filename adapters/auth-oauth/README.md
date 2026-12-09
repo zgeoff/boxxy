@@ -7,7 +7,7 @@
   </p>
 
   <p>
-    <a href="../../docs/architecture/overview.md">Documentation</a>
+    <a href="../../docs/design/boxxy/README.md">Documentation</a>
   </p>
 </div>
 
@@ -64,6 +64,5 @@ const door = await createPublicDoor({
 
 ## Documentation
 
-Read [the public door](../../docs/architecture/interfaces/api-and-auth.md#the-public-door) for the
-endpoints, the scopes and the token lifetimes, and
-[decision 0018](../../docs/decisions/0018-public-owner-mcp.md) for the decision behind it.
+Read [decision 0018](../../docs/decisions/0018-public-owner-mcp.md) for the decision behind the
+public door.

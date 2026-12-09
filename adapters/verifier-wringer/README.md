@@ -7,7 +7,7 @@
   </p>
 
   <p>
-    <a href="../../docs/architecture/overview.md">Documentation</a>
+    <a href="../../docs/design/boxxy/README.md">Documentation</a>
   </p>
 </div>
 
@@ -48,8 +48,3 @@ const verdict = await verifier.readAt(pullRequest, head);
 - A head with no gate check run, or one still running, cancelled or skipped, reads `not-covered`.
   The adapter then never reads the body. A commit status with the gate's name never counts.
 - The adapter does no I/O of its own. It reads the forge, and parses the data comment itself.
-
-## Documentation
-
-To see how the verdict reaches the merge, read
-[The verifier](../../docs/design/boxxy/review-and-merge.md#the-verifier).

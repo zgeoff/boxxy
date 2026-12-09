@@ -7,7 +7,7 @@
   </p>
 
   <p>
-    <a href="../../docs/architecture/overview.md">Documentation</a>
+    <a href="../../docs/design/boxxy/README.md">Documentation</a>
   </p>
 </div>
 
@@ -43,11 +43,10 @@ const result = loadRules({ checkout, concepts, pins: conceptPins, phases, worker
 ## Features
 
 - `loadRules`, which returns the loaded rules, or every rejection with its file, its path in the
-  file and its reason ([the pipeline](../../docs/architecture/work/pipeline.md#phases-and-edges)).
+  file and its reason.
 - The rules version: one content hash over the commit, the files the caller passed in, each concept
-  pin and each phase kind ([the rules version](../../docs/design/boxxy/rules.md#the-rules-version)).
+  pin and each phase kind.
 
 ## Documentation
 
-Read the [rules design](../../docs/design/boxxy/rules.md) for why rules live in git, and
-`@boxxy/model` for the shape of the loaded rules.
+Read `@boxxy/model` for the shape of the loaded rules.

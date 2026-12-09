@@ -7,7 +7,7 @@
   </p>
 
   <p>
-    <a href="../../docs/architecture/overview.md">Documentation</a>
+    <a href="../../docs/design/boxxy/README.md">Documentation</a>
   </p>
 </div>
 
@@ -63,8 +63,3 @@ const forge = createGithubForge({ fetch, baseUrl, readToken: auth.readToken });
   for the forge contract. The repo's test preload runs `src/test-utils/mock-network.ts`, which
   starts one mock network per test process and resets the collections after each test. Give each
   request a test makes a handler: a request that no handler matches fails the test.
-
-## Documentation
-
-For the calls and the GitHub permissions they need, read
-[The pull request watch](../../docs/architecture/interfaces/github.md#the-pull-request-watch).

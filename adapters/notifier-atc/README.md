@@ -7,7 +7,7 @@
   </p>
 
   <p>
-    <a href="../../docs/architecture/overview.md">Documentation</a>
+    <a href="../../docs/design/boxxy/README.md">Documentation</a>
   </p>
 </div>
 
@@ -48,10 +48,4 @@ const notifier = createAtcNotifier({
 - The adapter sends the key it gets from the notice as the idempotency key, and keeps no state.
 - When atc refuses a send with a code that means nothing ran, the adapter returns `refused`. On
   every other failure, apart from the missing session, it returns `uncertain`. The adapter never
-  throws. For the codes, and what the server does with each outcome, see
-  [Notice delivery](../../docs/architecture/work/notices.md).
-
-## Documentation
-
-For when a notice is written and sent, see
-[Notices in v1](../../docs/architecture/work/pipeline.md#when-an-item-needs-the-owner).
+  throws.

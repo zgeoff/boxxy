@@ -11,8 +11,7 @@ harness, the registry or a map.
 
 The `verify` skill in `.agents/skills/verify/` holds the maps and the steps of a check. `bun verify`
 is built on [wringer](https://github.com/zgeoff/wringer)
-([its terms](https://github.com/zgeoff/wringer/blob/main/docs/reference/terms.md)). The
-[overview](../overview.md#terms) defines the boxxy terms.
+([its terms](https://github.com/zgeoff/wringer/blob/main/docs/reference/terms.md)).
 
 ## From change to report
 
@@ -41,17 +40,13 @@ from the pull request. The `prod` target keeps its evidence on the agent's machi
 folder that wringer creates, so each `up` starts empty. The harness builds the same parts as the
 CLI's end-to-end merge tests:
 
-- the real server from the server's test composition, on a SQLite store, with the
-  [example rules](../work/pipeline.md) and a local skills repo they pin;
-- a fake clock, and fakes in place of the adapters for [atc](../work/sessions.md#the-atc-worker),
-  [GitHub](../interfaces/github.md) and the
-  [caller proof](../interfaces/api-and-auth.md#the-proven-caller);
-- a fake notifier that keeps each notice it sends, and refuses one while no
-  [notice session](../work/notices.md#the-registered-notice-session) is registered;
-- the real ingest and query API of [pepys](../interfaces/facts-and-pepys.md), in the harness's
-  process;
-- the [public listener](../interfaces/api-and-auth.md#the-public-door), with its OAuth server in
-  front.
+- the real server from the server's test composition, on a SQLite store, with the example rules and
+  a local skills repo they pin;
+- a fake clock, and fakes in place of the adapters for atc, GitHub and the caller proof;
+- a fake notifier that keeps each notice it sends, and refuses one while no notice session is
+  registered;
+- the real ingest and query API of pepys, in the harness's process;
+- the public listener, with its OAuth server in front.
 
 When the listeners answer, the harness prints one ready line with four endpoints: `boxxy`, a
 stand-in for the imp broker that routes each call to the right listener and adds the worker token;
@@ -117,8 +112,7 @@ from wringer's template. It never starts boxxy and reads no verdict.
 
 An agent that opens a pull request in this repo follows `AGENTS.md`. The rest of this section covers
 what boxxy's server does for a repo it runs work in. Inside boxxy's pipeline, the `verify` phase
-grades a change between review and merge when a repo's rules put it there; the
-[review and merge design](../../design/boxxy/review-and-merge.md#the-verifier) owns it.
+grades a change between review and merge when a repo's rules put it there.
 
 The phase and the verifier read the report and the `verify / gate` check of a repo on a wringer
 release that has a gate, any release before 0.6.0. In such a repo, each feature has a journey, a
@@ -128,15 +122,14 @@ a pull request of this repo as `not-covered`.
 
 The grader closes out `verified` or `failed` when it graded the change, so the attempt succeeds
 either way and the item goes on to merge or back to build. `blocked` and `abandoned` mean it graded
-nothing, so the attempt fails. A grader that ran in the builder's
-[kept session](../work/sessions.md#the-kept-session) leaves that session on the item after either
-graded outcome, so the next build wakes it. The grader never changes the code, so the merge reads
-the head the review passed. In a repo with a gate, when a rework pushes a new head, the next grader
-reruns only the journeys of features the rework touched; the others keep their verdicts.
+nothing, so the attempt fails. A grader that ran in the builder's kept session leaves that session
+on the item after either graded outcome, so the next build wakes it. The grader never changes the
+code, so the merge reads the head the review passed. In a repo with a gate, when a rework pushes a
+new head, the next grader reruns only the journeys of features the rework touched; the others keep
+their verdicts.
 
-A repo with a gate can skip the verify step once `verify / gate` passes
-([step gates and skips](../work/pipeline.md#step-gates-and-skips)). Its rules file then leaves every
-verdict to the verify phase, so its prompts split the work:
+A repo with a gate can skip the verify step once `verify / gate` passes. Its rules file then leaves
+every verdict to the verify phase, so its prompts split the work:
 
 - The build phase writes or changes the journey, the feature file and the path map of each feature
   it adds or changes, and runs `bun verify lint`. It records no verdict and publishes no report.
@@ -146,16 +139,15 @@ verdict to the verify phase, so its prompts split the work:
 
 ## A prod target for live checks
 
-A [live step](../work/pipeline.md#the-live-phase-kind) checks an item's tagged acceptance lines
-against the deployed system, through the repo's own verify CLI. Give the repo's live agent:
+A live step checks an item's tagged acceptance lines against the deployed system, through the repo's
+own verify CLI. Give the repo's live agent:
 
 - a prod target in its verify registry, with `access: 'read-only'` and `evidence: 'local'`, which
   the agent checks with `bun verify doctor --target prod` before any line;
 - a guard in each of the repo's QA scripts that writes to prod outside the verify CLI. The guard
   confines each write to a QA area and refuses any other. When a line needs a write outside the
   guards, the agent closes out `blocked` and names the write;
-- its prod credentials in its own vault, which only the broker profile of its scoped agent reads
-  ([who holds a credential](../work/sessions.md#who-holds-a-credential)).
+- its prod credentials in its own vault, which only the broker profile of its scoped agent reads.
 
 ## What the merge step reads
 

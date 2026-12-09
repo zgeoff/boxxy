@@ -27,5 +27,4 @@ None.
   [the tech stack](../../../docs/architecture/repo/tech-stack.md) that gives its value. Ask the
   owner to set the variable.
 - Leave `bench` out of the list. The claim benchmark misses its own latency target, so `rig bench`
-  fails. [dispatch](../../../docs/design/boxxy/dispatch.md#the-built-claim-measured) has the
-  numbers. The test budget in Facts is a different limit, on the test suite's run time.
+  fails. The test budget in Facts is a different limit, on the test suite's run time.

@@ -7,7 +7,7 @@
   </p>
 
   <p>
-    <a href="../../docs/architecture/overview.md">Documentation</a>
+    <a href="../../docs/design/boxxy/README.md">Documentation</a>
   </p>
 </div>
 
@@ -54,8 +54,3 @@ of the fact they recorded.
 - `boxxy hook session-start` and `boxxy hook post-tool-use`, which the plug-in in `hook-plugin/`
   runs.
 - `runCLI`, which runs one command line against dependencies the caller passes in.
-
-## Documentation
-
-For the environment, the exit codes and what each hook does, see
-[The CLI and the hooks](../../docs/architecture/interfaces/cli-and-hooks.md).
