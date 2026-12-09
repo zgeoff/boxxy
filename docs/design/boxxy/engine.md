@@ -291,7 +291,7 @@ interface ExploredPath {
   counts for nothing here.
 - A key is also used up when its `attempt.returned` facts since its latest `retry` entry number the
   recipe's `returnedMax`. Its item holds with the reason `returns used up`. [The facts](../../architecture/facts.md#the-attempt-number) defines the display number and
-  this budget side by side.
+  how it differs from this budget.
 - A new attempt takes the input of the newest evaluation, and its entry records that input.
 - A run with a kept result keeps it when a later evaluation computes a different input for its key.
 - A cancel writes a `cancel` entry for the key in the transaction that stores the evaluation,

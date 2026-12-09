@@ -15,14 +15,15 @@ what a consumer can join.
 
 ## The schemas
 
-Each fact type's schema is the one place its fields and their meanings live. Write a field's meaning
-in its schema's description, and keep every field described, because the published schema is all
-that an agent reading the record has. The TypeScript type of each fact is the schema's output, so a
-field added to the schema reaches every caller's type with no second edit.
+Each fact type's schema, in [`fact-schema.ts`](../../libs/model/src/fact-schema.ts), is the one
+place its fields and their meanings live. Write a field's meaning in its schema's description, and
+keep every field described, because the published schema is all that an agent reading the record
+has. The TypeScript type of each fact is the schema's output, so a field added to the schema reaches
+every caller's type with no second edit.
 
 A consumer written against one version of the record keeps working on the next, by the rules for
-changing a fact type that the [record design](../design/boxxy/record.md#constraints) owns. Two rules
-for the schemas follow from them:
+changing a fact type that the [record design](../design/boxxy/record.md#constraints) owns. To keep
+to those rules, write each schema this way:
 
 - Keep each schema as wide as the contract. A check that the contract doesn't state, such as a
   number format, refuses facts that an older consumer accepted. A rule that the contract states
