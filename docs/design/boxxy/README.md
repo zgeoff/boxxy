@@ -195,7 +195,7 @@ apps/      server                  published as a library; its default entry wir
 libs/      kit                     the define* functions (built in part) and the check
            engine                  evaluates a flow over a history; the explorer
            model                   rewritten: item, run, attempt, history, seat, fact
-           contract                rewritten: the API, with the CLI generated from it
+           contract                built: the API, with the CLI generated from it
            content-hash · prompt-template
 modules/   dispatch                the claim, the attempt machine, stored evaluations, the outbox
            rules                   becomes the deployment loader
