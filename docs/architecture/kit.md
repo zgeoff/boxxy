@@ -5,8 +5,8 @@ work and its outcomes, a worker names what can run one, and a recipe binds a ste
 its settings and its rules for a run that fails. Each `define*` function returns plain typed data
 and reads no file, clock or environment, so a test loads a deployment's declarations the same way
 the server does. The types carry most of the checking: a recipe that a deployment could never run
-fails to compile. The check that runs over a whole deployment is still in
-[the kit design](../design/boxxy/kit.md). `defineReporter` and `hostReporter` are still in
+fails to compile, and `checkDeployment` returns each fault the types can't see that it can judge
+without a server install. `defineReporter` and `hostReporter` are still in
 [the reports and messages design](../design/boxxy/messages.md). The kit holds the type of a
 reporter, which a flow binds to its reports.
 
@@ -123,7 +123,92 @@ declaration entry holds this, so a deployment imports it without the code that r
 steps, recipes, flows, item types and sources beside theirs, its limits and pools, and each
 plug-in's settings by plug-in name. The workers, functions, processes and reporters of a deployment
 come only from its plug-ins: `defineDeployment` refuses any key that a deployment lacks, such as
-`workers`.
+`workers`. The check ignores a `workers` key that gets past the types, and a recipe that needs such
+a worker faults as `unknown-worker`.
+
+## The check
+
+`checkDeployment` takes a deployment, the live version's contracts, and the names of the workers,
+functions, processes and reporters that the server install hosts. It returns the checked deployment,
+or every fault it finds at once. It runs no flow, no route and no pool order. It still runs the code
+inside a schema while it writes the schema as JSON Schema, such as a default, a catch or a lazy
+getter, and it throws what that code throws. A settings schema that throws an `Error` while it
+parses is an `invalid-settings` fault. The checked deployment holds the steps, recipes, flows, item
+types and sources as maps by name, the limits and pools, each plug-in's settings as its schema
+parsed them, and the contracts. The engine and dispatch read only the checked deployment.
+
+The check resolves names as follows:
+
+- One object listed in two places, such as a recipe in `recipes` that a flow also binds, is one
+  declaration. Two objects under one name, two plug-ins included, are a `duplicate`, and the check
+  still returns the faults of each.
+- A step that the deployment declares under another step's name extends that step and takes its
+  place. A step that only a recipe or a flow names joins the plug-ins' steps.
+- The recipes include each recipe a flow binds, and the flows include each item type's constant
+  `flow`.
+- The checked recipes, flows and constant `flow`s hold the declaration each name resolves to. So an
+  extended step takes its base's place in a plug-in's own recipes and flows too.
+
+The check also faults these declarations:
+
+- An item type field named `step`, `recipe`, `worker`, `type` or `version`, as `reserved-field`.
+- A recipe whose worker, function or process the server install lacks, as `unknown-worker`,
+  `unknown-function` or `unknown-process`.
+- A reporter binding to a reporter the server install lacks, as `unknown-reporter`, and a report
+  with no reporter, as `report-unbound`.
+- A plug-in's settings that its schema refuses or throws on, as `invalid-settings`.
+
+The check compares schemas as JSON Schema. A step's input compares on the input side, because a
+start parses it. An outcome and a message compare on the output side, because the record stores what
+the parse returned and never parses it again. So an optional outcome field that gains a default
+narrows: a stored result lacks the field that the new type promises. A type that JSON Schema can't
+express, such as a date or a transform's output, compares as a schema with no constraint. Three
+comparisons ask that a schema only grows:
+
+- An extension against its base, as `extension-narrowed`. This catches a narrowing inside one schema
+  type, such as a shorter maximum length, which the types of `extendStep` let through.
+- Each live step's outcomes against the deployment's, as `outcome-narrowed`, or
+  `outcome-field-required` for a new field that is required or has a default.
+- Each live flow's `receives` schemas against the deployment's, as `receives-narrowed`.
+
+A schema grows when it keeps every field, enum member and union branch, keeps each field's type,
+keeps or loosens each bound, keeps each pattern and format, takes every extra field it took, and
+adds only optional fields with no default. The check can't tell whether one pattern takes every
+string another takes, so a looser pattern faults too. The comparison fails closed: a keyword it
+doesn't model, such as `not`, narrows unless the old schema holds the same value, and so does an
+exclusive union whose branches can overlap. A step or a flow whose name the deployment drops leaves
+nothing to compare, because nothing stored misreads under a name that no flow uses. A flow that the
+deployment keeps with no `receives` receives no message, so each live message narrows.
+
+The contracts carry each step's input and outcomes and each flow's `receives`, as JSON Schema, so
+they cross the API as data. Pass the live version's contracts, as its check returned them, to the
+next check as `live`. A deployment's own contracts always pass against themselves.
+
+An item type with a constant `flow` faults as `route-mismatch` when the flow's input needs a field
+that the item type's parsed fields lack or type otherwise, or when a flow input that refuses extra
+fields lacks one of the item type's fields. A field of the flow's input with a default needs nothing
+from the item. A route runs no code in the check, so the compiler and the parse at filing are the
+only checks of a route's flows. A transform on an item type's field passes the check, because its
+output has no JSON Schema, so a flow that can't take its output refuses the item at filing.
+
+The check sees only the flows a deployment lists, its plug-ins list or a constant `flow` names. List
+each flow a route returns in `flows`, so the check checks it and the checked deployment holds it.
+[The engine design](../design/boxxy/engine.md) holds an item that a route sends to a flow the
+version lacks.
+
+`no-pool` faults a flow's handle when no pool's `takes` matches its step, recipe, worker and item
+type, by name. A pool's `version` and `item` matches never disqualify it, so a pool that takes the
+run only for some items still counts. The check judges a flow for each item type whose constant
+`flow` it is. A flow that no constant `flow` names needs a pool for at least one item type with a
+route, because the check can't tell which flow a route returns.
+
+The kit exports two helpers that build the faults only a server install can judge. The kit never
+calls them, and [the kit design](../design/boxxy/kit.md) describes the server's put that uses them.
+
+- `collectRecipeRefusals` asks the plug-in that hosts each recipe's worker, function or process to
+  judge it, and turns each reason into `recipe-refused`.
+- `buildServerImportFaults` turns each module that the bundler names, a plug-in's server entry or an
+  adapter, into `imports-server-package`.
 
 ## Types read back from a declaration
 

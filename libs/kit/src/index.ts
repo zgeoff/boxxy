@@ -1,3 +1,20 @@
+export { buildServerImportFaults } from './checks/build-server-import-faults.ts';
+export { checkDeployment } from './checks/check-deployment.ts';
+export { collectRecipeRefusals } from './checks/collect-recipe-refusals.ts';
+export type { JudgedRecipe, RecipeJudge } from './checks/collect-recipe-refusals.ts';
+
+export type {
+  CheckInput,
+  CheckedDeployment,
+  Contracts,
+  DuplicateOf,
+  Fault,
+  JsonSchema,
+  ReceivesContracts,
+  Result,
+  StepContracts,
+} from './checks/types.ts';
+
 export { defineDeployment } from './deployments/define-deployment.ts';
 export { defineFlow } from './flows/define-flow.ts';
 export { end } from './flows/end.ts';

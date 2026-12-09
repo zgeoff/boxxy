@@ -21,6 +21,7 @@
         "@boxxy/content-hash",
         "@boxxy/contract",
         "@boxxy/git-subprocess",
+        "@boxxy/kit",
         "@boxxy/model",
         "@boxxy/prompt-template"
       ]
@@ -49,6 +50,10 @@
     },
     "libs/contract": {
       "component": "@boxxy/contract",
+      "initial-version": "0.1.0"
+    },
+    "libs/kit": {
+      "component": "@boxxy/kit",
       "initial-version": "0.1.0"
     }
   }

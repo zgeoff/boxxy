@@ -85,10 +85,13 @@
     },
     "libs/kit": {
       "name": "@boxxy/kit",
-      "version": "0.0.0",
+      "version": "0.7.0",
       "dependencies": {
         "@boxxy/model": "workspace:*",
         "zod": "catalog:",
+      },
+      "devDependencies": {
+        "tiny-invariant": "catalog:",
       },
     },
     "libs/model": {

@@ -64,7 +64,7 @@ interface VersionSource {
 interface Version {
   readonly hash: string; // the content hash of the built bundle, plug-in code included, and `files`
   // the checked deployment as data: item types, recipes, reporter bindings, limits, pools, and
-  // each step's contract; the flows and schemas stay in the evaluator
+  // the contracts the check returns; the flows and schemas stay in the evaluator
   readonly manifest: DeploymentManifest;
   // each file a recipe's `deploymentFile()` settings name, a folder as each file under it: path to
   // text, read from the source at the put
@@ -108,7 +108,7 @@ type ItemVersion = { readonly kind: 'live' } | { readonly kind: 'pinned'; readon
 - A source that fails the build or the check stores nothing, and the live version stays. A
   `deploymentFile()` setting that names a path the source lacks fails the check.
 - A stored value is never parsed again, so a flow reads a field that a later version added as absent
-  from an older result or message. [The check](./kit.md) lets a live step's outcome, and a message a
+  from an older result or message. [The check](../../architecture/kit.md#the-check) lets a live step's outcome, and a message a
   live flow receives, gain only such a field.
 
 **The evaluator**
@@ -180,4 +180,4 @@ type ItemVersion = { readonly kind: 'live' } | { readonly kind: 'pinned'; readon
 
 - What an evaluation returns, and how its result is stored: [the engine](./engine.md).
 - Putting a draft, the plan and the try: [developing a deployment](./dev-loop.md).
-- The check a version must pass: [the kit](./kit.md).
+- The check a version must pass: [the kit](../../architecture/kit.md#the-check).

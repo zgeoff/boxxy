@@ -3,7 +3,8 @@
 - **Decision records:** [0005](../../decisions/0005-the-core-stays-generic.md)
 
 Write a deployment and a plug-in with the kit, `@boxxy/kit`: a set of `define*` functions that
-return plain typed data, and one check that returns every fault in a deployment's declarations. The
+return plain typed data, and one check that returns each fault in a deployment's declarations that
+it can judge without a server install. The
 core knows steps, runs, items, limits and workers by name. Everything about one sort of work, such
 as what a review returns, lives in a declaration made with the kit. [Flows](./flows.md) owns the
 flow, the one declaration that is a function.
@@ -177,129 +178,32 @@ export const builds = definePool({
 
 ### A plug-in, a deployment and the check
 
-A plug-in publishes two entries. A deployment imports the declaration entry, which holds the
-plug-in's steps, workers, functions, processes, reporters, recipes, flows and item types. A server install
-imports the `/server` entry, which holds the code that runs each worker, function, process and reporter. A change to a
-worker's code reaches the server when its package is published and the server is deployed, never
-when a deployment commit merges.
+The plug-in, the deployment and the check are built: read
+[the kit](../../architecture/kit.md#the-check) and the kit's code. A plug-in publishes two entries.
+A deployment imports the declaration entry, which holds the plug-in's steps, workers, functions,
+processes, reporters, recipes, flows and item types. A server install imports the `/server` entry,
+which holds the code that runs each worker, function, process and reporter. A change to a worker's
+code reaches the server when its package is published and the server is deployed, never when a
+deployment commit merges.
 
-```ts
-// the deployment
-export default defineDeployment({
-  name: 'main',
-  plugins: [writing, sessions],
-  steps: [draft],
-  recipes: [draftV1, checkV1],
-  flows: [writeFlow, writeFlowTerse],
-  itemTypes: [article, essay],
-  limits: [agentSessions],
-  pools: [definePool({ name: 'all', takes: {}, order: (run) => [run.wantedAt] })],
-});
-
-const checked = checkDeployment({ deployment, live, workers, functions, processes, reporters });
-// → { ok: true, value: CheckedDeployment }
-//   or { ok: false, failure: [{ kind: 'outcome-narrowed', step: 'check', outcome: 'changes-requested', path: 'findings' }] }
-
-// @boxxy/kit
-interface Plugin {
-  readonly name: string;
-  readonly steps?: readonly AnyStep[];
-  readonly workers?: readonly AnyWorker[];
-  readonly functions?: readonly AnyFunctionHandle[];
-  readonly processes?: readonly AnyProcessHandle[];
-  readonly reporters?: readonly AnyReporter[];
-  readonly recipes?: readonly AnyRecipe[];
-  readonly flows?: readonly AnyFlow[];
-  readonly itemTypes?: readonly AnyItemType[];
-  readonly sources?: readonly AnySource[];
-  readonly settings?: z.ZodType; // the schema of the settings a deployment gives this plug-in
-}
-
-// The deployment's parts go beside its plug-ins' parts.
-interface Deployment extends Omit<Plugin, 'workers' | 'functions' | 'processes' | 'reporters' | 'settings'> {
-  readonly plugins: readonly Plugin[];
-  readonly limits: readonly Limit[];
-  readonly pools: readonly Pool[];
-  readonly settings?: Readonly<Record<string, unknown>>; // literal values, by plug-in name
-}
-
-interface CheckInput {
-  readonly deployment: Deployment;
-  readonly live: StepContracts | null; // the live version's step contracts; null for a first load
-  readonly workers: readonly string[]; // the names of the workers the server can host
-  readonly functions: readonly string[]; // the names of the functions the server's `fn` runs
-  readonly processes: readonly string[]; // the names of the processes the server's `proc` runs
-  readonly reporters: readonly string[]; // the names of the reporters the server can host
-}
-
-// Each step's input and outcomes as JSON Schema, so the contracts cross the API.
-type StepContracts = Readonly<Record<string, { readonly input: JsonSchema; readonly outcomes: Readonly<Record<string, JsonSchema>> }>>;
-
-// The deployment with every name resolved: steps (after `extendStep`), recipes, flows, item types
-// and sources as maps by name, the limits and pools, each plug-in's parsed settings, and
-// `contracts`.
-// The engine and dispatch read only this.
-interface CheckedDeployment { /* the maps named above */ readonly contracts: StepContracts }
-
-declare function checkDeployment(input: CheckInput): Result<CheckedDeployment, readonly Fault[]>;
-
-type Fault =
-  | { readonly kind: 'duplicate'; readonly of: 'step' | 'recipe' | 'flow' | 'item-type' | 'source' | 'limit' | 'pool' | 'worker' | 'function' | 'process' | 'reporter'; readonly name: string }
-  | { readonly kind: 'outcome-narrowed'; readonly step: string; readonly outcome: string; readonly path: string }
-  | { readonly kind: 'outcome-field-required'; readonly step: string; readonly outcome: string; readonly path: string }
-  | { readonly kind: 'extension-narrowed'; readonly step: string; readonly schema: 'input' | 'outcomes'; readonly path: string }
-  | { readonly kind: 'reserved-field'; readonly itemType: string; readonly field: string }
-  | { readonly kind: 'unknown-worker'; readonly recipe: string; readonly worker: string }
-  | { readonly kind: 'unknown-function'; readonly recipe: string; readonly function: string }
-  | { readonly kind: 'unknown-process'; readonly recipe: string; readonly process: string }
-  // the server's put only: the worker's plug-in refused the recipe, such as an agent out of scope
-  | { readonly kind: 'recipe-refused'; readonly recipe: string; readonly reason: string }
-  | { readonly kind: 'unknown-reporter'; readonly flow: string; readonly reporter: string }
-  | { readonly kind: 'report-unbound'; readonly flow: string; readonly report: string }
-  // an item type's constant `flow` whose input needs a field the item type's schema lacks or types
-  // otherwise, judged on the two JSON Schemas
-  | { readonly kind: 'route-mismatch'; readonly itemType: string; readonly flow: string; readonly path: string }
-  | { readonly kind: 'unknown-item-type'; readonly source: string; readonly name: string }
-  | { readonly kind: 'invalid-settings'; readonly plugin: string; readonly issues: readonly string[] }
-  | { readonly kind: 'no-pool'; readonly flow: string; readonly handle: string }
-  | { readonly kind: 'imports-server-package'; readonly module: string }; // a `/server` entry or an adapter
-```
+The server's put adds two faults to those of `checkDeployment`, with the kit's helpers. It passes
+each [`ServerPlugin`](./plugins.md) to `collectRecipeRefusals`, which faults each recipe a plug-in's
+`refuseRecipe` refuses as `recipe-refused`, such as an agent out of scope. It passes each module of
+the bundle that is a plug-in's `/server` entry or an adapter package to `buildServerImportFaults`,
+which faults it as `imports-server-package`.
 
 ## Constraints
 
-- Every `define*` function returns its argument as typed data, and reads no file, clock or
-  environment.
 - When the server was down past one or more of a schedule's fire times, the schedule fires once,
   for the most recent missed time. A source keys its filings by the fire time, so a repeated fire
   files nothing.
-- A flow that binds a recipe to the wrong step, or leaves a report with no reporter, fails the type
-  check.
-- `extendStep` may add an optional field to an input, add an optional field to an outcome, and add
-  an outcome. It removes and narrows nothing.
-- Against the live version, a step may add an outcome, and add an optional outcome field. The check
-  faults a new field that is required or has a default, as `outcome-field-required`. It faults a
-  removed outcome, a removed field and a field that turns required, loses an enum member or changes
-  type, as `outcome-narrowed` with the path of what changed. A flow's `receives` schema takes the
-  same rule against the live version, since a stored message is never parsed again.
-- The check faults an item type's schema that declares a field named `step`, `recipe`, `worker`,
-  `type` or `version`, as `reserved-field`.
-- A route returns only a flow whose input the item type's fields satisfy. The kit's `Flow` is
-  contravariant in its input, so TypeScript refuses a route to a flow that needs a field the item
-  type lacks, as TS2322. For an item type with a constant `flow`, `checkDeployment` also compares the
-  flow's input with the item type's schema as JSON Schema, and faults a mismatch as
-  `route-mismatch`. It runs no route, so for a `route` the compiler's check and the parse at filing
-  are the checks.
 - A route is pure: it reads only its argument, and returns the same flow for the same item. It runs
   in the evaluator, under the rules for a flow in [versions](./versions.md).
-- `no-pool` faults a flow's handle that no pool can take, judged on `step`, `recipe`, `worker` and
-  `type` alone, for each item type that routes to the flow.
 - A pool's `order` is pure: it reads only its `run` argument, and returns the same key for the same
   run. It runs in the evaluator, under the rules for a flow in
   [versions](./versions.md).
 - The stored version names each matched object by its name, so a limit and a pool cross the API as
   data.
-- `checkDeployment` checks declarations only: it runs no flow. It returns every fault at once, and
-  never throws.
 - A deployment bundle that imports a plug-in's `/server` entry or an adapter package is the fault
   `imports-server-package`. Server code reaches the server by publish and server deploy only.
 - A plug-in's declaration entry imports only the kit, zod, and the declaration entry of a worker
@@ -308,8 +212,6 @@ type Fault =
 - The server's `fn` worker starts the recipe's function when dispatch calls `start`, answers `read`
   with `going` until it settles, aborts the signal on `stop`, and parses the returned value with
   the step's outcome schema.
-- A recipe whose function no plug-in in the server install hosts is the check's `unknown-function`
-  fault.
 - A function's `run` may run twice for one attempt after a server restart, so it is safe to
   run again.
 - The server's load, `boxxy check` and the plan each run `checkDeployment`. A deployment that one
@@ -357,8 +259,14 @@ type Fault =
   outside libraries into a bundle that runs with no network.
 - **A source has two triggers, a schedule and an event.** A flow files items from a step's output
   itself, so no third trigger exists for that.
-- **The check faults a source that names no item type.** A flow's filings are checked at
-  evaluation, since their item type can come from a step's output; [flows](./flows.md) says why.
+
+## Accepted risks
+
+- A source that names an unknown item type faults when it first files, not at check time.
+- [The check's](../../architecture/kit.md#the-check) only-grows comparison fails closed, so a
+  looser pattern, or a change to a keyword it doesn't model, faults as narrowed even when the new
+  schema takes every old value. The author sees the fault, and keeps the old schema or takes a new
+  step name.
 
 ## Builder decides
 

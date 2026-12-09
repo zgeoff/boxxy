@@ -11,15 +11,18 @@
 </div>
 
 **kit** holds the declarations a boxxy deployment and a plug-in are written with: steps, workers,
-recipes, functions, processes, flows, item types, sources, limits, pools, plug-ins and deployments.
-
-Each `define*` function returns plain typed data, so the types refuse a recipe that a deployment
-could never run, such as one whose settings break its worker's settings schema.
+recipes, functions, processes, flows, item types, sources, limits, pools, plug-ins and deployments,
+and the check of a deployment. The types refuse a recipe that a deployment could never run, and the
+check finds the faults the types can't see, except the two that need a server install.
 
 ## Install
 
-The package is private to the boxxy repo until its first release. Inside the workspace, depend on it
-with `"@boxxy/kit": "workspace:*"`.
+Install the package and zod from [npm](https://www.npmjs.com/package/@boxxy/kit) with Bun. A
+plug-in's server entry imports `@boxxy/kit/server` from the same package:
+
+```bash
+bun add @boxxy/kit zod
+```
 
 The package runs on [Bun](https://bun.sh) 1.3 or newer.
 
@@ -53,17 +56,15 @@ export const checkV1 = defineRecipe(check, {
 });
 ```
 
-A plug-in's server entry hosts the function's body with `hostFunction` from `@boxxy/kit/server`.
-
 ## Features
 
 - `defineStep` and `extendStep`, which adds optional fields and outcomes to a step under its name.
 - `defineWorker` and `deploymentFile`, which marks a setting that names a file in the deployment.
 - `defineRecipe`, which binds a step to a worker with its settings, attempts and timeout.
-- `defineFunction` and `fn`, and `defineProcess` and `proc`, which run a function or a process as a
-  recipe's worker.
+- `defineFunction`, `fn`, `defineProcess` and `proc`, which run a function or a process as a worker.
 - `defineFlow`, `defineItemType`, `defineSource`, `defineLimit` and `definePool`, which declare
   flows, route items to them, file items, and cap and queue runs.
 - `definePlugin` and `defineDeployment`, which gather declarations under a name.
+- `checkDeployment`, which returns every fault in a deployment at once, or its checked form.
 - `hostFunction`, from `@boxxy/kit/server`, which gives a function its body.
 - `Input`, `Outcome`, `Settings`, `Item`, `Message` and `Report`, which read back a type.
