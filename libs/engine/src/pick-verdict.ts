@@ -8,8 +8,12 @@ const verdictSchema = z.discriminatedUnion('kind', [
 ]);
 
 // What the flow returned, else `waiting`. A waiting flow that nothing it started can still settle
-// holds, under its first used-up key when it has one.
-export function pickVerdict(returned: unknown, starts: readonly StartIntent[]): EvaluationVerdict {
+// holds, under its first used-up key in intent order, with that key's reason, when it has one.
+export function pickVerdict(
+  returned: unknown,
+  starts: readonly StartIntent[],
+  usedUpReasons: ReadonlyMap<string, string>,
+): EvaluationVerdict {
   const parsed = verdictSchema.safeParse(returned);
 
   if (parsed.success) {
@@ -20,11 +24,11 @@ export function pickVerdict(returned: unknown, starts: readonly StartIntent[]): 
     return { kind: 'waiting' };
   }
 
-  const usedUp = starts.find((start) => start.state === 'used-up');
+  const [usedUp] = usedUpReasons;
 
   return usedUp === undefined
     ? { kind: 'hold', reason: 'nothing to wait for', key: null }
-    : { kind: 'hold', reason: 'attempts used up', key: usedUp.key };
+    : { kind: 'hold', reason: usedUp[1], key: usedUp[0] };
 }
 
 function toEvaluationVerdict(verdict: z.output<typeof verdictSchema>): EvaluationVerdict {

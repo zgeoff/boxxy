@@ -5,8 +5,8 @@ The engine turns an item's history into what the item wants next. `evaluate`, in
 history entries under the run's key. A flow is deterministic, so a replay against the same history
 makes the same calls and returns the same evaluation: the runs the item wants, a verdict, and the
 keys the flow read. The lib is pure: it reads no store, clock or environment, and its caller passes
-in the item, the history, the keys with work still going, and a function that drains the microtask
-queue.
+in the item, the history, the keys with work still going, each key's count of returned attempts, and
+a function that drains the microtask queue.
 
 A key names one effect for the life of an item, such as `draft/1` for one run of the `draft` step. A
 kept result is the value of the newest attempt under a key that ended with an outcome the recipe
@@ -52,8 +52,9 @@ the first call's input.
 
 The engine counts a key's attempts from its latest `retry` entry. An attempt that ended `done` with
 an outcome outside the recipe's `again` gives the kept result, and every other attempt spends one of
-the recipe's `attempts`. A key whose spent attempts reach the budget is used up. `evaluate` counts
-no returned attempt, because the history holds no entry for one.
+the recipe's `attempts`. A key whose spent attempts reach the budget is used up. A returned attempt
+writes no history entry, so the caller passes each key's count of returns since its latest `retry`
+entry, and a key whose count reaches the recipe's `returnedMax` is used up too.
 
 The engine records a start intent for a key in any state but `done` and `cancelled`, and only a
 `wanted` start gets a wanted run. Only a start it records checks its input, so a kept result stands
@@ -84,5 +85,6 @@ doesn't call the flow either.
 An evaluation with any fault holds with the reason `flow fault` and gives no intents, so a fault
 costs its own item and no other. A `hold` or `end` the flow returns is the verdict, and a hold keeps
 the runs the flow started wanted. A flow that returns nothing, or is still pending, is `waiting`.
-When nothing it started can still settle, it holds instead: on the first used-up key in intent order
-with the reason `attempts used up`, or with `nothing to wait for` and no key.
+When nothing it started can still settle, it holds instead: on the first used-up key in intent
+order, with the reason `attempts used up` when its attempts reached the budget and `returns used up`
+when only its returns did, or with `nothing to wait for` and no key.

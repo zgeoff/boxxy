@@ -38,6 +38,8 @@ export function buildReplay(input: EvaluateInput): Replay {
     input.going.map((going) => [going.key, toEffectLabel(going.effect)]),
   );
 
+  // a map, so a key such as `constructor` never reads a prototype's value
+  const returnedCounts = new Map(Object.entries(input.returned));
   const effects = new Map<string, string>();
   const handles = new Map<string, Run<unknown>>();
 
@@ -46,6 +48,9 @@ export function buildReplay(input: EvaluateInput): Replay {
 
   const cancelled = new Set<string>();
   const reads = new Set<string>();
+
+  // the hold reason of each used-up key: its attempts or its returns
+  const usedUpReasons = new Map<string, string>();
 
   const faults: FlowFault[] = [];
   const counts = { pendingHandles: 0 };
@@ -96,13 +101,16 @@ export function buildReplay(input: EvaluateInput): Replay {
 
     const attempts = record?.attempts ?? [];
     const kept = findKept(attempts, recipe);
+    const spent = countSpent(attempts, recipe);
 
     const runState = pickRunState({
       kept: kept !== null,
       cancelled: record?.cancelled ?? false,
       going: goingEffects.has(key),
-      spent: countSpent(attempts, recipe),
+      spent,
       attempts: recipe.attempts,
+      returned: returnedCounts.get(key) ?? 0,
+      returnedMax: recipe.returnedMax,
     });
 
     const continues = options?.continues ?? null;
@@ -128,6 +136,12 @@ export function buildReplay(input: EvaluateInput): Replay {
           step: recipe.step.name,
           issues: formatIssues('input', parsed.error.issues),
         });
+      }
+
+      if (runState === 'used-up') {
+        const reason = spent >= recipe.attempts ? 'attempts used up' : 'returns used up';
+
+        usedUpReasons.set(key, reason);
       }
 
       starts.push({
@@ -209,7 +223,7 @@ export function buildReplay(input: EvaluateInput): Replay {
 
     return {
       intents: [...starts, ...others],
-      verdict: pickVerdict(returned, starts),
+      verdict: pickVerdict(returned, starts, usedUpReasons),
       reads: [...reads],
       awaits: [],
       faults: [],
@@ -262,6 +276,10 @@ function isKept(attempt: AttemptEntry, recipe: AnyRecipe): boolean {
   return attempt.settled.kind === 'done' && !(recipe.again ?? []).includes(attempt.settled.outcome);
 }
 
+function countSpent(attempts: readonly AttemptEntry[], recipe: AnyRecipe): number {
+  return attempts.filter((attempt) => !isKept(attempt, recipe)).length;
+}
+
 interface RunFacts {
   readonly kept: boolean;
   readonly cancelled: boolean;
@@ -272,6 +290,12 @@ interface RunFacts {
 
   // the recipe's budget of attempts
   readonly attempts: number;
+
+  // returned attempts since the latest retry
+  readonly returned: number;
+
+  // the recipe's budget of returns
+  readonly returnedMax: number | undefined;
 }
 
 function pickRunState(run: RunFacts): RunState {
@@ -287,11 +311,9 @@ function pickRunState(run: RunFacts): RunState {
     return 'going';
   }
 
-  return run.spent >= run.attempts ? 'used-up' : 'none';
-}
+  const returnsUsedUp = run.returnedMax !== undefined && run.returned >= run.returnedMax;
 
-function countSpent(attempts: readonly AttemptEntry[], recipe: AnyRecipe): number {
-  return attempts.filter((attempt) => !isKept(attempt, recipe)).length;
+  return run.spent >= run.attempts || returnsUsedUp ? 'used-up' : 'none';
 }
 
 interface ContinuesCheck {

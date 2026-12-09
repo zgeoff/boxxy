@@ -30,6 +30,7 @@ const evaluation = await evaluate({
   item,
   history,
   going: [{ key: 'verify/1', effect: { kind: 'step', step: 'verify' } }],
+  returned: { 'build/2': 1 },
   drain,
 });
 // → {
@@ -58,6 +59,9 @@ interface EvaluateInput {
     readonly key: string;
     readonly effect: { readonly kind: 'step'; readonly step: string } | { readonly kind: 'file'; readonly itemType: string };
   }[];
+  // each key's count of `attempt.returned` facts since its latest `retry` entry, which the refresh
+  // loop fills the way it fills `going`; a key with no returns is left out
+  readonly returned: Readonly<Record<string, number>>;
   // runs every queued microtask and every microtask those queue; the evaluator passes it in
   readonly drain: () => Promise<void> | void;
 }
@@ -232,7 +236,7 @@ const explored = await explore({ flow, itemType, item, drain, budget: 10_000 });
 
 ```ts
 // engine lib
-interface ExploreInput extends Omit<EvaluateInput, 'history' | 'going'> {
+interface ExploreInput extends Omit<EvaluateInput, 'history' | 'going' | 'returned'> {
   readonly budget: number; // the most evaluations in one exploration
 }
 

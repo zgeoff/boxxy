@@ -10,6 +10,7 @@ interface EvaluateCase {
   readonly flow: AnyFlow;
   readonly history: readonly HistoryEntry[];
   readonly going?: readonly { readonly key: string; readonly effect: GoingEffect }[];
+  readonly returned?: Readonly<Record<string, number>>;
   readonly fields?: object;
   readonly itemSchema?: z.ZodObject;
 }
@@ -71,6 +72,7 @@ function setupTest() {
       },
       history: evaluated.history,
       going: evaluated.going ?? [],
+      returned: evaluated.returned ?? {},
       drain: () =>
         new Promise<void>((resolve) => {
           setImmediate(resolve);
@@ -78,7 +80,7 @@ function setupTest() {
     });
   };
 
-  return { draft, check, draftV1, checkV1, evaluateFlow };
+  return { draft, check, writer, draftV1, checkV1, evaluateFlow };
 }
 
 test('it makes the same calls and gives the same evaluation when replayed against the same history', async () => {
@@ -773,6 +775,94 @@ test('it wants a used-up key again after a retry', async () => {
         key: 'draft/1',
         step: 'draft',
         recipe: 'draft-v1',
+        state: 'wanted',
+        input: { brief: 'Say hello' },
+        continues: null,
+        fields: {},
+      },
+    ],
+    verdict: { kind: 'waiting' },
+    reads: ['draft/1'],
+    awaits: [],
+    faults: [],
+  });
+});
+
+test('it holds with returns used up when a key reaches its recipe returnedMax', async () => {
+  const ctx = setupTest();
+
+  const draftOnce = defineRecipe(ctx.draft, {
+    name: 'draft-once',
+    worker: ctx.writer,
+    settings: {},
+    attempts: 2,
+    returnedMax: 1,
+    timeoutMinutes: null,
+  });
+
+  const flow = defineFlow({
+    name: 'write',
+    input: z.object({ brief: z.string() }),
+    steps: { draft: ctx.draft },
+    recipes: { draft: draftOnce },
+    async run(item, steps) {
+      await steps.draft.start('draft/1', { brief: item.fields.brief });
+    },
+  });
+
+  const evaluation = await ctx.evaluateFlow({ flow, history: [], returned: { 'draft/1': 1 } });
+
+  expect(evaluation).toStrictEqual({
+    intents: [
+      {
+        kind: 'start',
+        key: 'draft/1',
+        step: 'draft',
+        recipe: 'draft-once',
+        state: 'used-up',
+        input: { brief: 'Say hello' },
+        continues: null,
+        fields: {},
+      },
+    ],
+    verdict: { kind: 'hold', reason: 'returns used up', key: 'draft/1' },
+    reads: ['draft/1'],
+    awaits: [],
+    faults: [],
+  });
+});
+
+test('it wants a key whose returns are below its recipe returnedMax', async () => {
+  const ctx = setupTest();
+
+  const draftTwice = defineRecipe(ctx.draft, {
+    name: 'draft-twice',
+    worker: ctx.writer,
+    settings: {},
+    attempts: 2,
+    returnedMax: 2,
+    timeoutMinutes: null,
+  });
+
+  const flow = defineFlow({
+    name: 'write',
+    input: z.object({ brief: z.string() }),
+    steps: { draft: ctx.draft },
+    recipes: { draft: draftTwice },
+    async run(item, steps) {
+      await steps.draft.start('draft/1', { brief: item.fields.brief });
+    },
+  });
+
+  const evaluation = await ctx.evaluateFlow({ flow, history: [], returned: { 'draft/1': 1 } });
+
+  expect(evaluation).toStrictEqual({
+    intents: [
+      {
+        kind: 'start',
+        key: 'draft/1',
+        step: 'draft',
+        recipe: 'draft-twice',
         state: 'wanted',
         input: { brief: 'Say hello' },
         continues: null,
