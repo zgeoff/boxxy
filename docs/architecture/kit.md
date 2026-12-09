@@ -74,10 +74,11 @@ designs how the engine runs the `run` function.
 ## Item types and routes
 
 An item type is a name, the schema of its items' fields, and either a constant `flow` or a `route`
-that picks a flow from the item's key, title and fields. `Flow` is contravariant in its fields: a
-flow that reads fewer fields stands where one that reads more is asked for. So a route to a flow
-whose input needs a field the item type lacks fails to compile with TS2322. A flow typed with a
-union of fields, such as `Flow<Bug | Refactor>`, takes the items of both item types.
+that picks a flow from the item's key, title and fields, never both. `Flow` is contravariant in its
+fields: a flow that reads fewer fields stands where one that reads more is asked for. So a route to
+a flow whose input needs a field the item type lacks fails to compile with TS2322. A flow typed with
+a union of fields, such as `Flow<Bug | Refactor>`, takes the items of both item types, and a flow
+whose input reads no field takes the items of every item type.
 
 `hashKey` gives a 32-bit FNV-1a hash of a key's UTF-8 bytes. A route that splits items between two
 flows for an experiment hashes the key, so every evaluator picks the same flow for one item.
@@ -96,6 +97,8 @@ object or a list. A match can also take only runs of the live version or of a dr
 with given values in their fields. The item types a match names type the item's fields: a pool's
 `order` reads `run.item` with those fields, and a field filter on a field that none of those item
 types declares fails to compile. A match that names no item type reads the fields as unknown values.
+Declare a match inline, or check it with `satisfies Match`: a match typed as `Match` has lost its
+item types and field names, so `defineLimit` and `definePool` refuse it.
 
 A pool's `order` returns a sort key that sorts ascending, element by element, with `null` last. The
 run it reads holds the item's fields, the step and recipe names, and two times in milliseconds since
@@ -112,7 +115,8 @@ declaration entry holds this, so a deployment imports it without the code that r
 `defineDeployment` returns a deployment as it is given. A deployment lists its plug-ins, its own
 steps, recipes, flows, item types and sources beside theirs, its limits and pools, and each
 plug-in's settings by plug-in name. The workers, functions, processes and reporters of a deployment
-come only from its plug-ins.
+come only from its plug-ins: `defineDeployment` refuses any key that a deployment lacks, such as
+`workers`.
 
 ## Types read back from a declaration
 

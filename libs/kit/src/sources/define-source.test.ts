@@ -1,6 +1,6 @@
 import { expect, expectTypeOf, test } from 'bun:test';
 import { z } from 'zod';
-import type { Fired, ScheduleTrigger } from '../types.ts';
+import type { AnySource, Fired, ScheduleTrigger } from '../types.ts';
 import { defineSource } from './define-source.ts';
 import { schedule } from './schedule.ts';
 
@@ -27,4 +27,24 @@ test('it types the firing of an event source by the payload schema of its event'
     readonly firedAt: string;
     readonly payload: { repo: string };
   }>();
+});
+
+test('it takes no firing for a source of any trigger', () => {
+  const weekly = defineSource({
+    name: 'weekly-article',
+    on: schedule('0 9 * * 1', { timezone: 'Europe/London' }),
+    file: (fired) => [
+      { key: `article/${fired.firedAt}`, type: 'article', title: 'Week', fields: {} },
+    ],
+  });
+
+  const reported = defineSource({
+    name: 'bug-reported',
+    on: { kind: 'event', name: 'bug-reported', payload: z.object({ repo: z.string() }) },
+    file: (fired) => [{ key: `bug/${fired.payload.repo}`, type: 'bug', title: 'Bug', fields: {} }],
+  });
+
+  expectTypeOf(weekly).toExtend<AnySource>();
+  expectTypeOf(reported).toExtend<AnySource>();
+  expectTypeOf<Parameters<AnySource['file']>[0]>().toBeNever();
 });

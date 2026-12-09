@@ -295,12 +295,18 @@ interface ItemTypeBase<Name extends string, Schema extends z.ZodObject> {
 // A constant `flow`, or a `route` that picks one. A route is pure, like a flow.
 export type ItemType<Name extends string, Schema extends z.ZodObject> = ItemTypeBase<Name, Schema> &
   (
-    | { readonly flow: Flow<z.output<Schema>> }
-    | { readonly route: (item: RouteView<z.output<Schema>>) => Flow<z.output<Schema>> }
+    | { readonly flow: Flow<z.output<Schema>>; readonly route?: never }
+    | {
+        readonly route: (item: RouteView<z.output<Schema>>) => Flow<z.output<Schema>>;
+        readonly flow?: never;
+      }
   );
 
 export type AnyItemType = ItemTypeBase<string, z.ZodObject> &
-  ({ readonly flow: AnyFlow } | { readonly route: (item: RouteView<never>) => AnyFlow });
+  (
+    | { readonly flow: AnyFlow; readonly route?: never }
+    | { readonly route: (item: RouteView<never>) => AnyFlow; readonly flow?: never }
+  );
 
 export interface ScheduleTrigger {
   readonly kind: 'schedule';
@@ -330,7 +336,12 @@ export interface Source<Trigger extends SourceTrigger> {
   readonly file: (fired: Fired<Trigger>) => readonly Filing[];
 }
 
-export type AnySource = Source<SourceTrigger>;
+// `never`: no one firing fits every source's trigger
+export interface AnySource {
+  readonly name: string;
+  readonly on: SourceTrigger;
+  readonly file: (fired: never) => readonly Filing[];
+}
 
 type OneOrMany<T> = T | readonly T[];
 
@@ -364,13 +375,23 @@ export type ItemFieldsOf<M extends Match> = FieldsOf<M>;
 type FieldNameOf<M> =
   FieldsOf<M> extends infer Fields ? (Fields extends unknown ? keyof Fields : never) : never;
 
+type FilterKeyOf<M> = M extends { readonly item?: infer Filter }
+  ? keyof NonNullable<Filter>
+  : never;
+
 // An `item` match on a field that none of the admitted item types declares asks for a value that
-// no match fills.
-export type MatchCheck<M extends Match> = M extends { readonly item: infer Filter }
-  ? {
-      readonly item: { readonly [K in keyof Filter]: K extends FieldNameOf<M> ? Filter[K] : never };
-    }
-  : unknown;
+// no match fills. A match typed as the whole `Match` has lost its item types and field names, so
+// it can't take an `item` match at all.
+export type MatchCheck<M extends Match> =
+  string extends FilterKeyOf<M>
+    ? { readonly item?: never }
+    : M extends { readonly item: infer Filter }
+      ? {
+          readonly item: {
+            readonly [K in keyof Filter]: K extends FieldNameOf<M> ? Filter[K] : never;
+          };
+        }
+      : unknown;
 
 export interface Limit<M extends Match> {
   readonly name: string;

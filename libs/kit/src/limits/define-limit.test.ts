@@ -2,7 +2,7 @@ import { expect, expectTypeOf, test } from 'bun:test';
 import { z } from 'zod';
 import { defineFlow } from '../flows/define-flow.ts';
 import { defineItemType } from '../item-types/define-item-type.ts';
-import type { Item, ItemFieldsOf } from '../types.ts';
+import type { Item, ItemFieldsOf, Match } from '../types.ts';
 import { defineWorker } from '../workers/define-worker.ts';
 import { defineLimit } from './define-limit.ts';
 
@@ -60,4 +60,24 @@ test('it refuses the type of a limit that counts a field its item type lacks', (
 
   expectTypeOf({ type: bug, item: { repo: 'acme/web' } }).toExtend<Counts<{ repo: string }>>();
   expectTypeOf({ type: bug, item: { team: 'web' } }).not.toExtend<Counts<{ team: string }>>();
+});
+
+test('it refuses the type of a limit whose match is typed as any match', () => {
+  const bug = defineItemType({
+    name: 'bug',
+    schema: z.object({ repo: z.string() }),
+    route: () => repoFlow,
+  });
+
+  const repoFlow = defineFlow({
+    name: 'repo',
+    input: z.object({ repo: z.string() }),
+    steps: {},
+    recipes: {},
+    run: () => ({ kind: 'end', reason: 'done' }),
+  });
+
+  const counts: Match = { type: bug, item: { team: 'web' } };
+
+  expectTypeOf(counts).not.toExtend<Parameters<typeof defineLimit<Match>>[0]['counts']>();
 });

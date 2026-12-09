@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { defineFlow } from '../flows/define-flow.ts';
 import { defineItemType } from '../item-types/define-item-type.ts';
 import { defineStep } from '../steps/define-step.ts';
-import type { Item, RunView } from '../types.ts';
+import type { Item, Match, RunView } from '../types.ts';
 import { definePool } from './define-pool.ts';
 
 test('it returns the pool it is given', () => {
@@ -109,4 +109,24 @@ test('it refuses the type of a pool that matches a field its item type lacks', (
 
   expectTypeOf({ type: bug, item: { repo: 'acme/web' } }).toExtend<Takes<{ repo: string }>>();
   expectTypeOf({ type: bug, item: { team: 'web' } }).not.toExtend<Takes<{ team: string }>>();
+});
+
+test('it refuses the type of a pool whose match is typed as any match', () => {
+  const bug = defineItemType({
+    name: 'bug',
+    schema: z.object({ repo: z.string() }),
+    route: () => repoFlow,
+  });
+
+  const repoFlow = defineFlow({
+    name: 'repo',
+    input: z.object({ repo: z.string() }),
+    steps: {},
+    recipes: {},
+    run: () => ({ kind: 'end', reason: 'done' }),
+  });
+
+  const takes: Match = { type: bug, item: { team: 'web' } };
+
+  expectTypeOf(takes).not.toExtend<Parameters<typeof definePool<Match>>[0]['takes']>();
 });
