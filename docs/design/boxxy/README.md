@@ -14,7 +14,10 @@ the plug-ins and adapters that reach outside systems. With the record of every r
 to try a change against real work, the owner sees where the fleet's work is weak and changes it
 cheaply.
 
-Only the model lib is built: the fact types, described in [the facts](../../architecture/facts.md), and the history and fact sink types. The other packages on `main` are the ones the rebuild keeps.
+Two of the rebuild's libs are built. The model lib holds the fact types, described in
+[the facts](../../architecture/facts.md), and the history and fact sink types. The contract lib
+holds the API's oRPC contract, described in [the API contract](../../architecture/contract.md). The
+other packages on `main` are the ones the rebuild keeps.
 
 A builder reads the terms below and [what lives where](#what-lives-where), then the doc for the
 part they build, and builds to that doc's Contracts and Constraints.
