@@ -10,6 +10,7 @@ const evaluation = await evaluate({
   item,
   history,
   going: [],
+  returned: {},
   drain: () => new Promise((resolve) => setImmediate(resolve)),
 });
 ```
