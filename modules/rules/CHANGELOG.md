@@ -2,19 +2,17 @@
 
 ## [0.4.1](https://github.com/zgeoff/boxxy/compare/@boxxy/rules@0.4.0...@boxxy/rules@0.4.1) (2026-12-09)
 
-
 ### Miscellaneous Chores
 
-* **@boxxy/rules:** Synchronize boxxy versions
-
+- **@boxxy/rules:** Synchronize boxxy versions
 
 ### Dependencies
 
-* The following workspace dependencies were updated
-  * dependencies
-    * @boxxy/content-hash bumped to 0.4.1
-    * @boxxy/model bumped to 0.4.1
-    * @boxxy/prompt-template bumped to 0.4.1
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/content-hash bumped to 0.4.1
+    - @boxxy/model bumped to 0.4.1
+    - @boxxy/prompt-template bumped to 0.4.1
 
 ## [0.4.0](https://github.com/zgeoff/boxxy/compare/@boxxy/rules@0.3.14...@boxxy/rules@0.4.0) (2026-12-08)
 

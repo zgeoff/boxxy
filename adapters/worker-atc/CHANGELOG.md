@@ -2,19 +2,17 @@
 
 ## [0.4.1](https://github.com/zgeoff/boxxy/compare/@boxxy/worker-atc@0.4.0...@boxxy/worker-atc@0.4.1) (2026-12-09)
 
-
 ### Miscellaneous Chores
 
-* **@boxxy/worker-atc:** Synchronize boxxy versions
-
+- **@boxxy/worker-atc:** Synchronize boxxy versions
 
 ### Dependencies
 
-* The following workspace dependencies were updated
-  * dependencies
-    * @boxxy/model bumped to 0.4.1
-  * devDependencies
-    * @boxxy/dispatch bumped to 0.4.1
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/model bumped to 0.4.1
+  - devDependencies
+    - @boxxy/dispatch bumped to 0.4.1
 
 ## [0.4.0](https://github.com/zgeoff/boxxy/compare/@boxxy/worker-atc@0.3.14...@boxxy/worker-atc@0.4.0) (2026-12-08)
 

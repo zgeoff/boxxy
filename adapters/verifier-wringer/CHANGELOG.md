@@ -2,19 +2,19 @@
 
 ## [0.4.1](https://github.com/zgeoff/boxxy/compare/@boxxy/verifier-wringer@0.4.0...@boxxy/verifier-wringer@0.4.1) (2026-12-09)
 
-
 ### Features
 
-* describe each feature as a map, on the new wringer ([#445](https://github.com/zgeoff/boxxy/issues/445)) ([dea6df2](https://github.com/zgeoff/boxxy/commit/dea6df21611b06e77b777a07237162a9ce548c66))
-
+- describe each feature as a map, on the new wringer
+  ([#445](https://github.com/zgeoff/boxxy/issues/445))
+  ([dea6df2](https://github.com/zgeoff/boxxy/commit/dea6df21611b06e77b777a07237162a9ce548c66))
 
 ### Dependencies
 
-* The following workspace dependencies were updated
-  * dependencies
-    * @boxxy/model bumped to 0.4.1
-  * devDependencies
-    * @boxxy/dispatch bumped to 0.4.1
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/model bumped to 0.4.1
+  - devDependencies
+    - @boxxy/dispatch bumped to 0.4.1
 
 ## [0.4.0](https://github.com/zgeoff/boxxy/compare/@boxxy/verifier-wringer@0.3.14...@boxxy/verifier-wringer@0.4.0) (2026-12-08)
 

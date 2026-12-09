@@ -2,21 +2,19 @@
 
 ## [0.4.1](https://github.com/zgeoff/boxxy/compare/@boxxy/closeout@0.4.0...@boxxy/closeout@0.4.1) (2026-12-09)
 
-
 ### Miscellaneous Chores
 
-* **@boxxy/closeout:** Synchronize boxxy versions
-
+- **@boxxy/closeout:** Synchronize boxxy versions
 
 ### Dependencies
 
-* The following workspace dependencies were updated
-  * dependencies
-    * @boxxy/model bumped to 0.4.1
-    * @boxxy/train bumped to 0.4.1
-  * devDependencies
-    * @boxxy/planning bumped to 0.4.1
-    * @boxxy/rules bumped to 0.4.1
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/model bumped to 0.4.1
+    - @boxxy/train bumped to 0.4.1
+  - devDependencies
+    - @boxxy/planning bumped to 0.4.1
+    - @boxxy/rules bumped to 0.4.1
 
 ## [0.4.0](https://github.com/zgeoff/boxxy/compare/@boxxy/closeout@0.3.14...@boxxy/closeout@0.4.0) (2026-12-08)
 
