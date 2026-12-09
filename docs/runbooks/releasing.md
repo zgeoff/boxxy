@@ -16,14 +16,13 @@ CI releases every `@boxxy/*` package to npm at one shared version, as
    again. When the checks run past 15 minutes, the job turns on GitHub's auto-merge if the `main`
    ruleset requires every check still running, and leaves the pull request open if not. To merge it
    yourself, follow [Merge a release pull request](#merge-a-release-pull-request).
-3. The merge starts a run of the `Main` workflow, `main.yml`. Once its checks, its pack and its CLI
-   build pass, it creates a tag for each released package, `@boxxy/<folder>@<version>`. Every tag of
-   one release sits on the same merge commit.
-4. The same run publishes each released package with npm provenance, and attaches the CLI's files to
-   the `@boxxy/cli@<version>` release.
+3. The merge starts a run of the `Main` workflow, `main.yml`. Once its checks and its pack pass, it
+   creates a tag for each released package, `@boxxy/<folder>@<version>`. Every tag of one release
+   sits on the same merge commit.
+4. The same run publishes each released package with npm provenance.
 
-`<folder>` is the package's folder name, such as `model`. `<path>` is the folder's path from the
-repo root, such as `libs/model`.
+`<folder>` is the package's folder name, such as `content-hash`. `<path>` is the folder's path from
+the repo root, such as `libs/content-hash`.
 
 ## One-time setup
 
@@ -125,9 +124,7 @@ job left one open.
    gh run watch --repo zgeoff/boxxy
    ```
 
-   Expect its publish job to run `npm publish` for each released package. Expect its release-assets
-   job to attach `boxxy-linux-x64`, `boxxy-hook-plugin.tar.gz` and `SHA256SUMS` to
-   `@boxxy/cli@<version>`.
+   Expect its publish job to run `npm publish` for each released package.
 
 5. Check the registry:
 
@@ -137,14 +134,6 @@ job left one open.
 
    Expect the version you released. Right after a publish, `npm view` can print nothing, or answer
    `E404` for a package that npm never held. Run the command again until it prints the version.
-
-6. Check the CLI's release assets in an empty folder:
-
-   ```bash
-   gh release download '@boxxy/cli@<version>' --repo zgeoff/boxxy -p boxxy-linux-x64 -p boxxy-hook-plugin.tar.gz -p SHA256SUMS && sha256sum -c SHA256SUMS
-   ```
-
-   Expect `OK` for `boxxy-linux-x64` and `boxxy-hook-plugin.tar.gz`.
 
 ## Recover a release blocked by a workflow change
 
@@ -190,8 +179,7 @@ scope.
 
    Expect one run ID.
 
-7. Run every job of that run again, so its publish job and its release-assets job find the tags at
-   the run's commit:
+7. Run every job of that run again, so its publish job finds the tags at the run's commit:
 
    ```bash
    gh run rerun <run id> --repo zgeoff/boxxy
@@ -227,17 +215,11 @@ The rerun reads the tarballs that the run stored, which GitHub keeps for 7 days.
 every job again with `gh run rerun <run id> --repo zgeoff/boxxy`, which builds them again from the
 same commit.
 
-## A release without its CLI files
-
-A release gets all its CLI files or the `Main` run goes red. When the newest `@boxxy/cli` release
-lacks `SHA256SUMS`, every push run fails until the next release. Ship the next release. Do not
-upload files by hand, and do not delete files to run the job again.
-
 ## A release that a later run tagged
 
 GitHub keeps one waiting `Main` run, and a newer push replaces it. When that happens to the run of a
 release's merge, the newer run tags the merge commit, which is not its own commit. Its publish job
-and its release-assets job then warn `no release tag ... points at` the run's commit, and ship
-nothing. A rerun of that run ships nothing either.
+then warns `no release tag ... points at` the run's commit, and ship nothing. A rerun of that run
+ships nothing either.
 
 Leave its tags in place and ship the next release, which carries the same changes at a new version.

@@ -4,53 +4,41 @@ boxxy is one Bun workspace, split so the domain never does I/O. Modules hold the
 that needs an outside system declares a port, an interface for that system, and an adapter
 implements the port for one system. Apps build the adapters and hand them to the modules. Libs hold
 the shared types, schemas and pure helpers, and do no I/O either. A deployed package, under
-`packages/`, is one that another repo's deployment installs. Lint, `turbo boundaries` and
-`check:test-layout` enforce most of the rules below, and a reviewer checks each rule with no check
-beside it. Read this doc before you add a package, a dependency or a file whose home isn't obvious.
+`packages/`, is one that another repo's deployment installs. A plug-in, under `plugins/`, connects
+boxxy to one outside system or runs one kind of work, and an example, under `examples/`, is a
+deployment that the repo's own tests drive. Lint, `turbo boundaries` and `check:test-layout` enforce
+most of the rules below, and a reviewer checks each rule with no check beside it. Read this doc
+before you add a package, a dependency or a file whose home isn't obvious.
 
 [Decision 0016](../../decisions/0016-layout.md) records why the repo is split this way.
 [Tech stack](./tech-stack.md) covers the libraries and the repo's setup files. The packages below
 are the ones on `main`: the [boxxy design](../../design/boxxy/README.md) lists the packages the
-rebuild adds, rewrites and removes.
+rebuild adds.
 
 ## Workspace
 
 ```text
 boxxy/
 ├── apps/                  build the adapters and pass them to the modules
-│   ├── cli/               the boxxy command and the hooks
-│   └── server/            the Elysia + oRPC API and the runner loop
 ├── modules/               the domain; no I/O, no adapter imports
-│   ├── rules/             loads the rules file, registers its plug-ins, hashes the rules version
-│   ├── planning/          orders the ready items by the pools and levers
-│   ├── dispatch/          the claim, the lease and the attempt machine
-│   ├── closeout/          the phase kinds: each phase's input, close-out parser and settle rule
-│   └── train/             the merge rule: what a merge job does on each read of its pull request
 ├── adapters/              one package per port on an outside system, named <port>-<system>
-│   ├── store-sqlite/      the store and its migrations
 │   ├── auth-oauth/        the public listener's OAuth server and its auth database
-│   ├── worker-atc/        starts and reads attempt sessions through atc
-│   ├── notifier-atc/      sends a hold notice as an atc message
-│   ├── forge-github/      pull request and commit links, checks and the merge
-│   ├── git-subprocess/    runs git for the CLI and for the server's rules checkout
-│   ├── review-noslop/     checks and posts a review session's noslop result
-│   ├── verifier-wringer/  reads a pull request's verify check and report
-│   └── caller-proof-imp/  proves a session's caller from the imp broker's identity token
+│   └── git-subprocess/    runs git in a subprocess
 ├── libs/                  shared types, schemas and pure helpers; no I/O
-│   ├── model/             every type two or more packages share, the fact catalog, the ports
-│   ├── contract/          the oRPC contract the server serves and the CLI calls
 │   ├── content-hash/      the content hash type and its hashes
 │   └── prompt-template/   the launch prompt's placeholders, load check and render
 ├── packages/              deployed packages, which another repo's deployment installs
-│   └── pepys/             the pepys plug-in, the fact sink and the pepys reader
+├── plugins/               plug-ins, each for one outside system or one kind of work
+├── examples/              deployments that the repo's tests drive
 ├── docs/
 └── scripts/               repo tooling; may do I/O
 ```
 
-Each folder's package is named for it under `@boxxy/`, so `modules/planning` is `@boxxy/planning`.
-Add a package in the same pull request as the first code that needs it. A type two or more packages
-share goes in `@boxxy/model`, so two modules that share a type both import the model and neither
-imports the other.
+`apps/`, `modules/`, `packages/`, `plugins/` and `examples/` hold no package yet, and git keeps no
+empty folder, so create the folder with its first package. Each folder's package is named for it
+under `@boxxy/`, so `libs/content-hash` is `@boxxy/content-hash`. Add a package in the same pull
+request as the first code that needs it. Put a type that two or more packages share in a lib, so two
+modules that share a type both import the lib and neither imports the other.
 
 ## Dependency rules
 
@@ -66,25 +54,31 @@ flowchart LR
   adapter --> lib
   deployed --> lib
   lib --> lib
-  cli -. tests only .-> server
+  plugin --> lib
+  plugin --> plugin
+  example --> lib
+  example --> plugin
+  example --> deployed
 ```
 
 `turbo boundaries` fails any dependency the diagram doesn't show, so an adapter never depends on
-another adapter, and only an app depends on an adapter or a deployed package.
+another adapter, and only an app depends on an adapter. An import-zones edge in `.oxlintrc.json`
+fails the same imports of a plug-in in lint.
 
-- **A module never imports an adapter.** It takes each outside system through a port in `libs/model`
-  that the app fills, so a module runs on plain values: a test runs it without a store or a network,
-  and a replay can rerun it on recorded inputs.
+- **A module never imports an adapter.** It takes each outside system through a port in a lib that
+  the app fills, so a module runs on plain values: a test runs it without a store or a network, and
+  a replay can rerun it on recorded inputs.
 - **A deployed package depends on libs only,** so it pulls as little of boxxy as possible into the
   other repo's deployment; a module would drag the domain in. When it needs an adapter's work, it
   takes a port, as a module does. An import-zones entry fails any import of a deployed package from
   a module or lib. A lib it depends on gets installed with it, so list that lib's test-only
   libraries in the lib's own `devDependencies`.
-- **An app never depends on another app.** The CLI is the one exception, because its tests drive the
-  real server, and they live beside the CLI code they drive, as the test layout requires. The CLI
-  lists the server only as a dev dependency, may import only the server's test-helper exports, and
-  may import them only from a test or a test helper. The CLI's published package leaves out those
-  helpers, including the verify CLI behind `bun verify` ([verify maps](./verify-maps.md)).
+- **A plug-in imports only libs and other plug-ins,** such as the entries of the worker plug-in it
+  builds on. Only another plug-in or an example imports a plug-in, so no app, module, adapter, lib
+  or deployed package depends on one.
+- **An example imports what a deployment in another repo imports:** libs, plug-ins and deployed
+  packages.
+- **An app never depends on another app.**
 - **`scripts/` is not a package,** so the import rules leave it alone and a script may do I/O.
   `turbo boundaries` refuses a root dependency on a module, so in a script that needs a module,
   import its source by relative path.
@@ -95,43 +89,26 @@ Each outside system has one adapter or deployed package that talks to it, apart 
 below. The `zgeoff/import-zones` rule in `.oxlintrc.json` pins that system's client library to that
 package. A library the domain needs for one job is pinned to the one package whose job needs it:
 
-- the YAML parser to the rules module, which every rules file passes through;
-- xstate to dispatch, which runs only the attempt machine;
-- picomatch to the train module, which matches a pull request's changed paths against the rules'
-  sign-off globs;
-- Liquid to the prompt-template lib, because the rules module checks templates at load and dispatch
-  renders them at claim, so both import the lib.
+- `@zgeoff/mcp-auth`, the OAuth server, to the auth adapter;
+- `bun:sqlite`, `kysely` and `@zgeoff/kysely-bun-sqlite` to the auth adapter, which opens its own
+  auth database;
+- Liquid to the prompt-template lib, which parses and renders a launch prompt.
 
-These packages break the one-system-per-package rule:
-
-- **The auth adapter opens its own database with the store's SQLite libraries,** and never opens the
-  store.
-- **The notifier reaches atc without the MCP client.** The server builds an atc client with the atc
-  worker's factory and passes the notifier its one send call.
-- **wringer is pinned to the verify CLI,** a test helper of the CLI. The verifier adapter also
-  imports wringer's core to read a pull request's verify report, and two CLI merge tests import it
-  to render one.
-- **Only the server imports `elysia`.** The auth adapter lists it as a dependency because
-  `@zgeoff/mcp-auth`'s Elysia adapter needs it as a peer.
+The auth adapter lists `elysia` as a dependency because the Elysia adapter of `@zgeoff/mcp-auth`
+needs it as a peer.
 
 The rule has these other entries:
 
 - **`network`** lets only an adapter or a deployed package call `fetch`; an app passes `fetch` in as
-  an argument. Lint can't tell which system a `fetch` reaches, so a reviewer checks that GitHub
-  calls go through the GitHub adapter and pepys calls through `packages/pepys`.
+  an argument.
 - **`domain-io`** fails an import of `node:fs`, `node:child_process`, `node:net`, `node:http` or
   `node:https` in a module or lib, and oxlint's `no-restricted-globals` fails any use of `Date`,
   `process` or `Bun` there. Time and settings come in as arguments, so a test or a replay sets them.
   The `zgeoff/no-domain-io` rule fails the same I/O, and `zgeoff/no-unported-call` fails `fetch`,
   `Date.now()`, `new Date()` and `Bun.spawn` in an app, outside `src/main.ts` and `src/start-*.ts`.
   In an app, reach those through a port that an adapter implements.
-- **`unresolved`** fails a deep import, such as `@boxxy/planning/src/decide.ts`. A package imports
-  another only through an entry in its `exports`, such as `.` or `./test-utils/*`.
-
-oRPC has no entry, so a reviewer checks its rule: only the contract lib defines procedures, the
-server serves them and calls the pepys query API through `packages/pepys`, and the CLI calls the
-server. Two test helpers outside the apps also import the oRPC or MCP libraries: the atc stand-in in
-the atc worker serves atc's tools over MCP, and the test pepys deployment calls the pepys query API.
+- **`unresolved`** fails a deep import, such as `@boxxy/content-hash/src/content-hash.ts`. A package
+  imports another only through an entry in its `exports`, such as `.` or `./test-utils/*`.
 
 ## Inside a package
 
@@ -141,7 +118,7 @@ These rules of `@zgeoff/oxlint-config` shape a package's `src/`:
   are exempt.
 - **The root of `src/` holds at most 8 loose source files,** not counting `index.ts`, `types.ts`,
   `constants.ts`, tests and the package's entry points. When a package outgrows that, move its files
-  into one folder per thing it does, such as `attempts/` and `claims/` in dispatch.
+  into one folder per thing it does, such as `auth/` and `service-tokens/` in the auth adapter.
 - **Code two feature folders share lives in `src/utils/`,** which imports no feature folder, not
   even for types.
 
@@ -150,21 +127,7 @@ To place a new file:
 - **Code** goes at the root of `src/` or in the feature folder of its subject. `src/index.ts` only
   re-exports. A folder's types go in its own `types.ts`, and its fixed values in its own
   `constants.ts`.
-- **A planning concept,** the code behind a kind of pool or a lever the rules file names, gets its
-  own file in `modules/planning/src/concepts/`, named for the concept and listed in `concepts.ts`.
-  The planning core never imports a concept, and an override in `.oxlintrc.json` fails such an
-  import, so the core reads concepts only through the loaded rules.
-- **A phase kind** gets its own file in `modules/closeout/src/phases/`, named the same way.
-- **A migration** gets its own file in `adapters/store-sqlite/src/migrations/`, or in
-  `adapters/auth-oauth/src/migrations/` for the auth database.
-- **Generated code** stays with the script that writes it. The planning module's build writes each
-  concept's version and source hash, which the rules version includes, so a replay reruns the same
-  concept code. `pepys build` writes the glue in `packages/pepys/src/generated/`, which lint and the
-  formatter skip.
-- **Writes to attempts, attempt sessions or seats** come only from the attempt builder in dispatch,
-  the one caller of the attempt machine, and a repo test fails on any other such write in that
-  package; tests may still seed those tables. The one exception is the runner's limit sync, which
-  rewrites the seats when the loaded limits change which attempts they count.
+- **A migration** of the auth database gets its own file in `adapters/auth-oauth/src/migrations/`.
 
 Tests follow the layout `bun run check:test-layout` enforces. A package's test helpers live in its
 `src/test-utils/`, exported as `./test-utils/*`, and production code never imports one. A helper

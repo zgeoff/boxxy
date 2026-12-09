@@ -31,7 +31,4 @@ minimumReleaseAgeExcludes = [
 
 [test]
 # registers the jest-extended matchers, and restores the env that a test changed
-preload = [
-  "@zgeoff/bun-test-extended",
-  "@zgeoff/testing/preload",
-]
+preload = ["@zgeoff/bun-test-extended", "@zgeoff/testing/preload"]

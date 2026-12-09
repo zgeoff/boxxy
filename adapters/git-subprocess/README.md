@@ -11,9 +11,7 @@
   </p>
 </div>
 
-**git-subprocess** runs `git` as a subprocess for boxxy's CLI and server.
-
-It implements the CLI's `runGit` port and the server's rules-checkout `git` port.
+**git-subprocess** runs `git` as a subprocess for boxxy.
 
 ## Install
 
@@ -47,4 +45,5 @@ const readGit = createGitReader();
 
 ## Documentation
 
-For where each caller wires the adapter, see the [layout](../../docs/architecture/repo/layout.md).
+For where the adapter sits in the workspace, see the
+[layout](../../docs/architecture/repo/layout.md).
