@@ -14,8 +14,8 @@ the plug-ins and adapters that reach outside systems. With the record of every r
 to try a change against real work, the owner sees where the fleet's work is weak and changes it
 cheaply.
 
-Four of the rebuild's libs are built, the engine in part. The model lib holds the fact types, described in
-[the facts](../../architecture/facts.md), and the history and fact sink types. The kit holds steps,
+Four of the rebuild's libs are built, the engine in part. The model lib holds the fact types,
+described in [the facts](../../architecture/facts.md), and the history and fact sink types. The kit holds steps,
 workers, recipes, functions, processes, flows, item types, sources, limits, pools, and the plug-in
 and deployment declarations, described in [the kit](../../architecture/kit.md); its check is still
 unbuilt. The contract lib holds the API's oRPC contract, described in

@@ -12,19 +12,19 @@ A key names one effect for the life of an item, such as `draft/1` for one run of
 kept result is the value of the newest attempt under a key that ended with an outcome the recipe
 doesn't retry. An intent is one thing the flow asked for: a run to start, or a cancel.
 
-[Flows](../design/boxxy/flows.md) designs what a flow author writes, and [the kit](./kit.md) types
-it. The history entry type is in the model lib, beside [the facts](./facts.md).
-[The engine design](../design/boxxy/engine.md) owns the parts of the engine that `evaluate` doesn't
-serve: filing an item, sending a report, reading a message, routing and the explorer. A flow that
+Read [flows](../design/boxxy/flows.md) for what a flow author writes, and [the kit](./kit.md) for
+its types. The history entry type is in the model lib, beside [the facts](./facts.md). Filing an
+item, sending a report, reading a message, routing and the explorer are still in
+[the engine design](../design/boxxy/engine.md), because `evaluate` doesn't serve them. A flow that
 files an item, sends a report or awaits a message faults with `threw`.
 
 ## The replay
 
 `evaluate` calls the flow's `run` once, then awaits the drain its caller passes in, and collects
-every intent the flow recorded by then, whether or not the flow awaited it. The drain must run every
-queued microtask and every microtask those queue. A drain of a fixed count of ticks misses a flow
-that awaits a deep chain of its own async helpers, and the item then waits on runs it never asked
-for.
+every intent the flow recorded by then, whether or not the flow awaited it. Pass a drain that runs
+every queued microtask and every microtask those queue. A drain of a fixed count of ticks misses a
+flow that awaits a deep chain of its own async helpers, and the item then waits on runs it never
+asked for.
 
 Each handle is a plain promise with the run's methods added. A handle whose key holds a kept result
 resolves with it, and any other handle stays pending for the rest of the evaluation. When the flow
@@ -34,7 +34,7 @@ handle goes unseen, because telling an awaited promise from an ignored one needs
 which the repo's lint refuses.
 
 A callback the flow chains on a handle without awaiting it can throw during the drain. Nothing in
-the lib handles that rejection, so the process that calls `evaluate` must catch it.
+the lib handles that rejection, so catch it in the process that calls `evaluate`.
 
 ## Keys and effects
 
@@ -53,15 +53,15 @@ the first call's input.
 The engine counts a key's attempts from its latest `retry` entry. An attempt that ended `done` with
 an outcome outside the recipe's `again` gives the kept result, and every other attempt spends one of
 the recipe's `attempts`. A key whose spent attempts reach the budget is used up. A returned attempt
-writes no history entry, so the caller passes each key's count of returns since its latest `retry`
-entry, and a key whose count reaches the recipe's `returnedMax` is used up too.
+writes no history entry, so pass `evaluate` each key's count of returns since its latest `retry`
+entry. A key whose count reaches the recipe's `returnedMax` is used up too.
 
 The engine records a start intent for a key in any state but `done` and `cancelled`, and only a
 `wanted` start gets a wanted run. Only a start it records checks its input, so a kept result stands
 whatever input the flow computes now. A start that names `continues` on a worker that can't continue
-a session faults with `cannot-continue`. One whose continued key no history entry, `going` claim or
-earlier start in the evaluation binds to the same step faults with `continues-unknown`. A going run
-counts, so a flow can continue a session before its first attempt settles.
+a session faults with `cannot-continue`. A start faults with `continues-unknown` when no history
+entry, `going` claim or earlier start in the evaluation binds its continued key to the same step. A
+going run counts, so a flow can continue a session before its first attempt settles.
 
 `cancel()` records a cancel intent once, after every start intent, and only for a key with no kept
 result and no `cancel` entry.
@@ -70,11 +70,11 @@ result and no `cancel` entry.
 
 The kit's `first` resolves with the member whose result landed first in the history. Every handle
 with a result resolves at once in a replay, so `Promise.race` would pick by position in the array.
-The engine sets each handle that holds a result to carry the sequence of the history entry that gave
-it, under the registered symbol `Symbol.for('boxxy.run.landed-at')`, and `first` reads it. Keep the
-symbol's name the same in the kit and the engine: with another name, `first` sees no result and
-stays pending. When no member holds a result, `first` stays pending too, and the members' pending
-handles keep the evaluation from a `foreign-await` fault.
+The engine marks each handle that holds a result with the sequence of the history entry that gave
+it, under the registered symbol `Symbol.for('boxxy.run.landed-at')`, and `first` reads the mark.
+Keep the symbol's name the same in the kit and the engine: with another name, `first` sees no result
+and stays pending. When no member holds a result, `first` stays pending too, and the members'
+pending handles keep the evaluation from a `foreign-await` fault.
 
 ## Verdicts
 
