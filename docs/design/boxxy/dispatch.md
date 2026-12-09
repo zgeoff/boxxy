@@ -223,7 +223,7 @@ cursors           consumer (a sink or a reporter), sequence
   dispatch puts the wanted run back, writes a fact that records the return, and spends no attempt.
   Dispatch claims nothing from that pool for 1 minute, doubling per return in a row up to 15
   minutes.
-- An attempt whose worker reads `usage-limit` is returned the same way, with the reason
+- An attempt whose reading is `usage-limit` is returned the same way, with the reason
   `usage-limit` and the same back-off. Its usage goes on the `attempt.returned` fact.
 - An attempt whose worker answers `gone`, such as after a server restart, is returned with the
   reason `lost`. The next attempt starts from the run's input, and dispatch asks no worker to restore
@@ -312,8 +312,10 @@ cursors           consumer (a sink or a reporter), sequence
   a full limit. The runner's status shows each attempt and its last activity, and the owner stops
   the attempt.
 - **Work waits while an account is over its usage limit.** Each claim returns at the limit, and the
-  pool's back-off retries it every 15 minutes until the reset. It reaches the owner as a pool that
-  claims nothing, and the runner's status shows the returns and their reason.
+  pool's back-off tries again up to every 15 minutes. A limit that outlasts a run's `returnedMax`
+  holds that run. It reaches the owner as a pool that claims nothing, then as items on hold with
+  `returns used up`, and the runner's status shows the returns and their reason. The owner retries
+  the items after the reset.
 
 ## Builder decides
 
