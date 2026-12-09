@@ -23,126 +23,18 @@ flowchart LR
 
 ### An evaluation
 
-```ts
-const evaluation = await evaluate({
-  flow,
-  itemType,
-  item,
-  history,
-  going: [{ key: 'verify/1', effect: { kind: 'step', step: 'verify' } }],
-  returned: { 'build/2': 1 },
-  drain,
-});
-// → {
-//     intents: [
-//       { kind: 'start', key: 'build/2', step: 'build', recipe: 'build-bug-v1', state: 'wanted',
-//         input: { plan: null, findings: [ … ] }, continues: 'build/1', fields: {} },
-//     ],
-//     verdict: { kind: 'waiting' },
-//     reads: ['build/1', 'review/1', 'verify/1', 'build/2'],
-//     awaits: [],
-//     faults: [],
-//   }
-```
-
-```ts
-// engine lib (`@boxxy/engine`). Pure: it reads no store, clock or environment, and awaits nothing
-// but the flow's own promises and the drain.
-interface EvaluateInput {
-  readonly flow: AnyFlow; // kit; the flow the item was routed to at filing
-  readonly itemType: AnyItemType; // kit; its schema parses the item's stored fields first
-  readonly item: ItemBase; // kit; `fields` as stored, which the flow's `input` then parses
-  readonly history: readonly HistoryEntry[]; // oldest first
-  // each key with an attempt that has not settled, and each key of a filed item that is open, with
-  // the effect that holds the key, so the replay check sees a claim before its history entry
-  readonly going: readonly {
-    readonly key: string;
-    readonly effect: { readonly kind: 'step'; readonly step: string } | { readonly kind: 'file'; readonly itemType: string };
-  }[];
-  // each key's count of `attempt.returned` facts since its latest `retry` entry, which the refresh
-  // loop fills the way it fills `going`; a key with no returns is left out
-  readonly returned: Readonly<Record<string, number>>;
-  // runs every queued microtask and every microtask those queue; the evaluator passes it in
-  readonly drain: () => Promise<void> | void;
-}
-// The engine takes each handle's recipe from the flow's `recipes`, and the handle's step from that
-// recipe, so a step a deployment extended is the one it parses with.
-
-declare function evaluate(input: EvaluateInput): Promise<Evaluation>;
-
-interface Evaluation {
-  // one per key the flow started that holds no kept result and no cancel, then each cancel,
-  // filing and report, in the order the flow asked
-  readonly intents: readonly Intent[];
-  readonly verdict: EvaluationVerdict;
-  // every key the flow started, peeked at, cancelled, filed or reported under, whether or not the
-  // history holds it
-  readonly reads: readonly string[];
-  // the name of each message the flow awaits and the history doesn't yet hold
-  readonly awaits: readonly string[];
-  readonly faults: readonly FlowFault[];
-}
-
-type Intent =
-  | {
-      readonly kind: 'start';
-      readonly key: string;
-      readonly step: string; // the step's name
-      readonly recipe: string; // the recipe's name
-      readonly state: 'wanted' | 'going' | 'used-up'; // only `wanted` gets a wanted run
-      readonly input: unknown; // parsed by the step's input schema
-      readonly continues: string | null;
-      readonly fields: Readonly<Record<string, string>>;
-    }
-  | { readonly kind: 'cancel'; readonly key: string } // only for a key with no cancel entry yet
-  | { readonly kind: 'file'; readonly key: string; readonly filing: Filing } // kit
-  // only for a key with no report entry yet; `value` parsed by the report's schema
-  | { readonly kind: 'report'; readonly key: string; readonly report: string; readonly value: unknown };
-
-type EvaluationVerdict =
-  | { readonly kind: 'waiting' }
-  // `key`: the run a person's retry reopens, when the hold comes from a used-up key
-  | { readonly kind: 'hold'; readonly reason: string; readonly key: string | null }
-  | { readonly kind: 'end'; readonly reason: string; readonly value?: unknown };
-
-type FlowFault =
-  | { readonly kind: 'threw'; readonly message: string }
-  | { readonly kind: 'timed-out'; readonly limitMs: number } // set by the server, never by `evaluate`
-  | { readonly kind: 'foreign-await' } // pending after the drain with no handle or message pending
-  // `held` and `asked`: the effect the key already names and the one the flow asked for, each
-  // `step <name>`, `filing` or `report <name>`
-  | { readonly kind: 'key-reused'; readonly key: string; readonly held: string; readonly asked: string }
-  | { readonly kind: 'input-refused'; readonly key: string; readonly step: string; readonly issues: readonly string[] }
-  | { readonly kind: 'report-refused'; readonly key: string; readonly report: string; readonly issues: readonly string[] }
-  | { readonly kind: 'fields-refused'; readonly issues: readonly string[] } // the item's fields
-  | { readonly kind: 'continues-unknown'; readonly key: string; readonly continues: string }
-  | { readonly kind: 'cannot-continue'; readonly key: string; readonly recipe: string } // its worker can't
-  // the two below are set by the refresh loop, which knows the version's item types
-  | { readonly kind: 'unknown-item-type'; readonly key: string; readonly filedType: string }
-  | { readonly kind: 'filing-refused'; readonly key: string; readonly issues: readonly string[] } // its fields
-  // from the explorer alone: every run settled, and the flow neither ended, held nor asked for more
-  | { readonly kind: 'stuck'; readonly path: readonly string[] };
-```
-
-`evaluate` is built for step handles, racing, cancelling and verdicts: read
-[the engine](../../architecture/engine.md) and the engine lib's code. Its `file` and `report`
-intents, `awaits`, and the `report-refused` fault are still unbuilt.
+`evaluate` is built: read [the engine](../../architecture/engine.md) and the engine lib's code for
+its input, its evaluation and its faults.
 
 ### Routing
 
-```ts
-// engine lib. Pure, like `evaluate`, and run in the same evaluator.
-const routed = route({ itemType: bug, item });
-// → { ok: true, value: { flow: 'build' } }
-//   or { ok: false, failure: { kind: 'fields-refused', issues: ['fields.repo: Required'] } }
-declare function route(input: { itemType: AnyItemType; item: ItemBase }): Result<{ flow: string }, FlowFault>;
-```
+The engine lib's `route` is built: read [the engine](../../architecture/engine.md#routing). It runs
+in the same evaluator as `evaluate`.
 
 - The server routes an item once, when it files it, whether a person, a source or a flow files it.
   The filing stores the flow's name on the item and on its `item.filed` fact, and no later
   evaluation routes it again. A changed route applies only to items filed after the change.
-- Routing calls the item type's `route`, or takes its constant `flow`, then parses the item's fields
-  with that flow's `input`. A refusal files nothing: the API answers `fields_refused`, a flow's
+- A refusal from `route` files nothing: the API answers `fields_refused`, a flow's
   filing is a `filing-refused` fault, and a source logs the filing it dropped.
 - A route that throws or passes the evaluator's time limit files nothing, the same way.
 
