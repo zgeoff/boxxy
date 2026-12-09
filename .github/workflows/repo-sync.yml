@@ -43,7 +43,7 @@ jobs:
       checks: read
       statuses: read
       actions: read
-    uses: zgeoff/tools/.github/workflows/repo-sync.yml@c0ba1809021da352702df7f5c5949e22b11e15ce # main
+    uses: zgeoff/tools/.github/workflows/repo-sync.yml@5176a99db5d7ef2901df0ead929bc4f8f5758a69 # main
     with:
       ref: ${{ github.event.client_payload.sha }}
       # memory-cap is the copy of the memory cap that diet replaces
