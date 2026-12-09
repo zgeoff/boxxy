@@ -193,7 +193,8 @@ The options of each `query()`:
 query, an aborted one included, so `read` reports this result's totals less those the continued
 attempt recorded. The result's `total_cost_usd`, less the continued attempt's, is the usage's cost,
 with the basis `list-price`, since Claude Code prices tokens from its own table. A `success` result
-with `is_error: true` fails the attempt as an agent error.
+with `is_error: true` fails the attempt as an agent error, unless its message says the account hit
+its usage limit: then `read` answers the `usage-limit` reading, and the attempt is returned.
 `read` reports no `touched`: an agent's outcome names a pull request by repo and number, never by
 GitHub's id. The `recorded` bag holds `repo`, `startCommit`, `sessionId` and the `modelUsage`
 totals. `RanWith.inputs` names the prompt's content hash and the skills source at its pin. The repo comes from the run's field bag; a run with no `repo` runs in an empty folder.
@@ -384,7 +385,7 @@ means:
   [0019](../../decisions/0019-credential-scope-in-server-config.md)
 - When the SDK's structured output retries run out (`error_max_structured_output_retries`), the
   attempt fails and spends an attempt.
-- A server restart ends every agent query and command; each attempt reads `gone` and is lost.
+- A server restart ends every agent query and command; each attempt reads `gone` and is returned.
 - The merge job merges only when the pull request's head equals every head in `heads`, the pull
   request has no conflict, and every required check is green at that head. A head that differs
   ends the run `stale`. The required checks are the union of `checks` and the base branch's own.
@@ -436,8 +437,8 @@ means:
   result, so its usage first shows in the next result's totals. It reaches the owner as one attempt
   that looks costlier than it was; the record shows the stop before it.
 - **A server restart loses every agent query and command.** It reaches the owner as runs that start
-  again from their input. Each lost attempt shows in the record, and the recipe's attempts bound
-  the repeats.
+  again from their input. Each returned attempt shows in the record, and the recipe's
+  `returnedMax` bounds the repeats.
 - **A session resumes only on the host that ran it,** because the SDK keeps transcripts in local
   files. A move to another host loses the sessions a `continues` needs; those attempts fail and show
   in the record.
