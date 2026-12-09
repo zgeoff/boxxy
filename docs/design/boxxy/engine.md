@@ -178,7 +178,7 @@ type HistoryEntry =
   | { readonly kind: 'close'; readonly sequence: number; readonly reason: string };
 ```
 
-[The facts](./facts.md) owns `Settled`.
+[The facts](../../architecture/facts.md) owns `Settled`.
 
 ### What is stored per item
 
@@ -290,7 +290,7 @@ interface ExploredPath {
   latest `retry` entry, number the recipe's `attempts`. A returned attempt writes no entry and
   counts for nothing here.
 - A key is also used up when its `attempt.returned` facts since its latest `retry` entry number the
-  recipe's `returnedMax`. Its item holds with the reason `returns used up`. [The facts](./facts.md#what-a-fact-names) defines the display number and
+  recipe's `returnedMax`. Its item holds with the reason `returns used up`. [The facts](../../architecture/facts.md#the-attempt-number) defines the display number and
   this budget side by side.
 - A new attempt takes the input of the newest evaluation, and its entry records that input.
 - A run with a kept result keeps it when a later evaluation computes a different input for its key.
