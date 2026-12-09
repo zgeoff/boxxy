@@ -1,4 +1,4 @@
-export { buildEnvelopeSchema, type Envelope } from './build-envelope-schema.ts';
+export type { Envelope } from './build-envelope-schema.ts';
 
 export {
   type AttemptClaimed,
