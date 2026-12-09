@@ -382,7 +382,7 @@ test('it rejects a text bag with a __proto__ key', () => {
       attemptId: 'attempt-2',
       attempt: 2,
     },
-    recorded: JSON.parse('{"__proto__":"kept"}'),
+    recorded: Object.fromEntries([['__proto__', 'kept']]),
   });
 
   expect(result.error?.issues).toPartiallyContain({ path: ['recorded', '__proto__'] });
