@@ -130,8 +130,8 @@ use the source and the item types below.
 export const weekly = defineSource({
   name: 'weekly-article',
   on: schedule('0 9 * * 1', { timezone: 'Europe/London' }),
-  file: ({ firedAt }) => [
-    { key: `article/${firedAt.slice(0, 10)}`, type: 'article', title: 'This week', fields: { brief: '' } },
+  file: ({ at }) => [
+    { key: `article/${at.slice(0, 10)}`, type: 'article', title: 'This week', fields: { brief: '' } },
   ],
 });
 

@@ -327,11 +327,12 @@ export interface EventTrigger<Payload extends z.ZodType> {
 
 export type SourceTrigger = ScheduleTrigger | EventTrigger<z.ZodType>;
 
-// `firedAt` is the firing time as an ISO 8601 string, so a source keys its filings by it
+// `at` is the firing time as an ISO 8601 string, as the record writes each time, so a source can
+// key and title its filings by it
 export type Fired<Trigger extends SourceTrigger> =
   Trigger extends EventTrigger<infer Payload>
-    ? { readonly firedAt: string; readonly payload: z.output<Payload> }
-    : { readonly firedAt: string };
+    ? { readonly at: string; readonly payload: z.output<Payload> }
+    : { readonly at: string };
 
 export interface Source<Trigger extends SourceTrigger> {
   readonly name: string;

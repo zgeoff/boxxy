@@ -86,9 +86,11 @@ flows for an experiment hashes the key, so every evaluator picks the same flow f
 ## Sources
 
 A source files items from outside any flow. Its trigger is a schedule, made with `schedule`, or an
-event with a payload schema. Its `file` function takes the firing time as an ISO 8601 string, and an
-event's parsed payload, and returns the filings. The firing time is an argument, so the function
-stays pure.
+event with a payload schema. Its `file` function takes the firing and returns the filings. A
+schedule source's firing is `{ at }`, and an event source's is `{ at, payload }`, with the payload
+parsed by the event's schema. `at` is the firing time as an ISO 8601 string, the form of every time
+in the record. The time is an argument, so the function stays pure, and a schedule source builds its
+keys and titles from it.
 
 ## Limits and pools
 
