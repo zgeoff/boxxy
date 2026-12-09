@@ -22,8 +22,8 @@ It ties my whole ecosystem together:
 - [pepys](https://github.com/zgeoff/pepys) keeps the receipts.
 
 boxxy is being rebuilt around a small core that knows nothing about software work. The
-[design](./docs/design/boxxy/README.md) describes the rebuild. Until the rebuild lands, boxxy runs
-nothing: `main` holds the four packages the rebuild keeps, and no server or CLI.
+[design](./docs/design/boxxy/README.md) describes the rebuild. Nothing on `main` runs: it holds the
+four packages the rebuild keeps, and no server or CLI.
 
 ## Documentation
 
