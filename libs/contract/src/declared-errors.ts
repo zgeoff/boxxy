@@ -56,13 +56,13 @@ export const declaredErrors = {
 };
 
 function buildErrorMapItem(family: ErrorFamily, message: string, next: string) {
-  return {
-    message,
-    data: z.object({
-      next: z.string().default(next),
-      family: z.literal(family).default(family),
-      file: z.string().optional(),
-      line: z.number().int().optional(),
-    }),
-  };
+  const data = z.object({
+    next: z.string().default(next),
+    family: z.literal(family).default(family),
+    file: z.string().optional(),
+    line: z.number().int().optional(),
+  });
+
+  // oRPC marks an error whose data fails its schema as undeclared, and a server may send no data.
+  return { message, data: data.prefault({}) };
 }

@@ -83,6 +83,7 @@
     "check:workflows": "chex workflows",
     "check:uncommitted": "chex uncommitted",
     "ci:pack-packages": "bun scripts/pack/write-package-tarballs.ts",
+    "render:contract": "bun scripts/contract/write-contract-snapshot.ts && oxfmt libs/contract/contract.json",
     "test:e2e": "rig e2e"
   },
   "devDependencies": {

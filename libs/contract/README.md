@@ -55,5 +55,6 @@ console.log(filed.item, procedures['item.file'].effect);
 - `procedures`, each procedure's `effect` and local-only mark by its dotted name, for middleware
   that matches on a call's name.
 - `declaredErrors`, every declared error with its default message, `next` command and family.
+- Each procedure's MCP tool name and description, in the metadata that `@orpc/mcp` reads.
 - `findProcedureMeta`, which reads a procedure's name, effect and local-only mark off the procedure.
 - The `DeclaredError`, `Effect` and `ErrorFamily` types.

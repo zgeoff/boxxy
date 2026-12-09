@@ -1,0 +1,2466 @@
+{
+  "build": {
+    "meta": {
+      "boxxy": {
+        "name": "build",
+        "effect": "read",
+        "localOnly": true
+      },
+      "~mcp/tool": {
+        "name": "boxxy_build",
+        "description": "Builds the deployment in the working tree, and returns the version hash the files build to. Use it to see whether the working tree builds before you check it, plan it or put a draft. To see every fault as well, use boxxy_check. It runs on your machine and sends nothing to the server."
+      }
+    },
+    "input": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {}
+      }
+    ],
+    "output": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string",
+            "description": "The hash of the version the files built."
+          }
+        },
+        "required": ["version"],
+        "additionalProperties": false
+      }
+    ],
+    "errors": {
+      "build_failed": {
+        "message": "The deployment files fail to build.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy check",
+              "type": "string"
+            },
+            "family": {
+              "default": "usage",
+              "type": "string",
+              "const": "usage"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        }
+      },
+      "call_refused": {
+        "message": "The server refused the call.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy --help",
+              "type": "string"
+            },
+            "family": {
+              "default": "refused",
+              "type": "string",
+              "const": "refused"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        }
+      }
+    }
+  },
+  "check": {
+    "meta": {
+      "boxxy": {
+        "name": "check",
+        "effect": "read",
+        "localOnly": true
+      },
+      "~mcp/tool": {
+        "name": "boxxy_check",
+        "description": "Builds the working tree and checks the deployment, and returns the version hash, every fault of the build and the check, and every report and fact binding of every flow with its reporter. Use it before you plan or put a draft, so you can fix every fault at once. To build only, use boxxy_build. It runs on your machine, and returns a null version when the files don't build."
+      }
+    },
+    "input": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {}
+      }
+    ],
+    "output": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "The hash of the version the files built."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "faults": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string"
+                }
+              },
+              "required": ["kind"],
+              "additionalProperties": {}
+            },
+            "description": "Every fault of the build and the check."
+          },
+          "bindings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "flow": {
+                  "type": "string",
+                  "description": "The flow that binds the report or the fact."
+                },
+                "report": {
+                  "type": "string",
+                  "description": "The report's name, or a fact type such as item.held."
+                },
+                "reporter": {
+                  "type": "string",
+                  "description": "The reporter's name."
+                }
+              },
+              "required": ["flow", "report", "reporter"],
+              "additionalProperties": false
+            },
+            "description": "Every report and fact binding of every flow, with its reporter."
+          }
+        },
+        "required": ["version", "faults", "bindings"],
+        "additionalProperties": false
+      }
+    ],
+    "errors": {
+      "call_refused": {
+        "message": "The server refused the call.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy --help",
+              "type": "string"
+            },
+            "family": {
+              "default": "refused",
+              "type": "string",
+              "const": "refused"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        }
+      }
+    }
+  },
+  "deployment.plan": {
+    "meta": {
+      "boxxy": {
+        "name": "deployment.plan",
+        "effect": "read",
+        "localOnly": false
+      },
+      "~mcp/tool": {
+        "name": "boxxy_deployment_plan",
+        "description": "Evaluates the working tree's flows over every open item and a sample of ended items, and returns the items whose wanted runs, verdicts or run inputs would change, the runs the changed flows never read, and each evaluation that faulted. Use it before you merge a deployment change, to see which open items it would move. To run a change on one item, put a draft with boxxy_draft_put and file a try with boxxy_try_file. It writes nothing and starts no run."
+      }
+    },
+    "input": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "files": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The deployment's files: path to text."
+          },
+          "sample": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "How many ended items to evaluate beside every open one."
+          }
+        },
+        "required": ["files", "sample"]
+      }
+    ],
+    "output": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string",
+            "description": "The hash of the version the files built."
+          },
+          "evaluated": {
+            "type": "object",
+            "properties": {
+              "open": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "ended": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": ["open", "ended"],
+            "additionalProperties": false
+          },
+          "changed": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "item": {
+                  "type": "string"
+                },
+                "wanted": {
+                  "type": "object",
+                  "properties": {
+                    "before": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "after": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": ["before", "after"],
+                  "additionalProperties": false
+                }
+              },
+              "required": ["item", "wanted"],
+              "additionalProperties": false
+            }
+          },
+          "verdicts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "item": {
+                  "type": "string"
+                },
+                "before": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["kind"],
+                  "additionalProperties": {}
+                },
+                "after": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["kind"],
+                  "additionalProperties": {}
+                }
+              },
+              "required": ["item", "before", "after"],
+              "additionalProperties": false
+            }
+          },
+          "unread": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "item": {
+                  "type": "string"
+                },
+                "key": {
+                  "type": "string"
+                }
+              },
+              "required": ["item", "key"],
+              "additionalProperties": false
+            }
+          },
+          "inputs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "item": {
+                  "type": "string"
+                },
+                "key": {
+                  "type": "string"
+                },
+                "paths": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": ["item", "key", "paths"],
+              "additionalProperties": false
+            }
+          },
+          "faults": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "item": {
+                  "type": "string"
+                },
+                "fault": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["kind"],
+                  "additionalProperties": {}
+                }
+              },
+              "required": ["item", "fault"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["version", "evaluated", "changed", "verdicts", "unread", "inputs", "faults"],
+        "additionalProperties": false
+      }
+    ],
+    "errors": {
+      "build_failed": {
+        "message": "The deployment files fail to build.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy check",
+              "type": "string"
+            },
+            "family": {
+              "default": "usage",
+              "type": "string",
+              "const": "usage"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        }
+      },
+      "call_refused": {
+        "message": "The server refused the call.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy --help",
+              "type": "string"
+            },
+            "family": {
+              "default": "refused",
+              "type": "string",
+              "const": "refused"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        }
+      }
+    }
+  },
+  "draft.put": {
+    "meta": {
+      "boxxy": {
+        "name": "draft.put",
+        "effect": "write",
+        "localOnly": false
+      },
+      "~mcp/tool": {
+        "name": "boxxy_draft_put",
+        "description": "Sends the working tree's files to the server, which builds and checks them into a draft, and returns the draft's id, its version hash and when it expires. Use it before you file a try with boxxy_try_file. It refuses files that fail the build or the check, so run boxxy_check first. A draft never changes, and expires 24 hours after the put."
+      }
+    },
+    "input": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "files": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The deployment's files: path to text."
+          },
+          "baseCommit": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The commit the working tree is based on."
+          }
+        },
+        "required": ["files", "baseCommit"]
+      }
+    ],
+    "output": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "draft": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string",
+            "description": "The hash of the version the files built."
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          }
+        },
+        "required": ["draft", "version", "expiresAt"],
+        "additionalProperties": false
+      }
+    ],
+    "errors": {
+      "call_refused": {
+        "message": "The server refused the call.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy --help",
+              "type": "string"
+            },
+            "family": {
+              "default": "refused",
+              "type": "string",
+              "const": "refused"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        }
+      },
+      "draft_refused": {
+        "message": "The draft fails the build or the check.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy check",
+              "type": "string"
+            },
+            "family": {
+              "default": "refused",
+              "type": "string",
+              "const": "refused"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        }
+      }
+    }
+  },
+  "history.pull": {
+    "meta": {
+      "boxxy": {
+        "name": "history.pull",
+        "effect": "read",
+        "localOnly": false
+      },
+      "~mcp/tool": {
+        "name": "boxxy_history_pull",
+        "description": "Returns an item and its history entries with their values, in sequence order, to save as a test fixture. Use it to test a changed flow against a real item's history. To see why an item is where it is now, use boxxy_item_why."
+      }
+    },
+    "input": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "item": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The item's key, such as item-412."
+          }
+        },
+        "required": ["item"]
+      }
+    ],
+    "output": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "item": {
+            "type": "object",
+            "properties": {
+              "key": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The item's key, such as item-412."
+              },
+              "type": {
+                "type": "string",
+                "description": "The item's item type."
+              },
+              "title": {
+                "type": "string"
+              },
+              "body": {
+                "type": "string"
+              },
+              "fields": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {},
+                "description": "The item's fields, as its item type's schema parsed them."
+              }
+            },
+            "required": ["key", "type", "title", "body", "fields"],
+            "additionalProperties": false
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string"
+                },
+                "sequence": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": ["kind", "sequence"],
+              "additionalProperties": {}
+            },
+            "description": "The item's history entries with their values, in sequence order."
+          }
+        },
+        "required": ["item", "entries"],
+        "additionalProperties": false
+      }
+    ],
+    "errors": {
+      "call_refused": {
+        "message": "The server refused the call.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy --help",
+              "type": "string"
+            },
+            "family": {
+              "default": "refused",
+              "type": "string",
+              "const": "refused"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        }
+      },
+      "item_not_found": {
+        "message": "No item has that key.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy item list",
+              "type": "string"
+            },
+            "family": {
+              "default": "refused",
+              "type": "string",
+              "const": "refused"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        }
+      }
+    }
+  },
+  "item.close": {
+    "meta": {
+      "boxxy": {
+        "name": "item.close",
+        "effect": "write",
+        "localOnly": false
+      },
+      "~mcp/tool": {
+        "name": "boxxy_item_close",
+        "description": "Closes a live item with a one-sentence reason, and returns the item's key. Use it when the work is no longer wanted. To stop one run and keep the item, use boxxy_run_cancel. It refuses an item that has ended."
+      }
+    },
+    "input": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "item": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The item's key, such as item-412."
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Why the item closes, in one sentence."
+          }
+        },
+        "required": ["item", "reason"]
+      }
+    ],
+    "output": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "item": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The item's key, such as item-412."
+          }
+        },
+        "required": ["item"],
+        "additionalProperties": false
+      }
+    ],
+    "errors": {
+      "call_refused": {
+        "message": "The server refused the call.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy --help",
+              "type": "string"
+            },
+            "family": {
+              "default": "refused",
+              "type": "string",
+              "const": "refused"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        }
+      },
+      "item_ended": {
+        "message": "The item has ended.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy item list",
+              "type": "string"
+            },
+            "family": {
+              "default": "refused",
+              "type": "string",
+              "const": "refused"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        }
+      },
+      "item_not_found": {
+        "message": "No item has that key.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy item list",
+              "type": "string"
+            },
+            "family": {
+              "default": "refused",
+              "type": "string",
+              "const": "refused"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        }
+      }
+    }
+  },
+  "item.edit": {
+    "meta": {
+      "boxxy": {
+        "name": "item.edit",
+        "effect": "write",
+        "localOnly": false
+      },
+      "~mcp/tool": {
+        "name": "boxxy_item_edit",
+        "description": "Changes a live item's title, body or fields, and returns the item's key with what changed. Use it to correct or add to an item after it is filed. To send a flow a message, use boxxy_item_send. The fields you pass replace the old fields whole, and it refuses fields the item type's schema refuses and an item that has ended."
+      }
+    },
+    "input": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "item": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The item's key, such as item-412."
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "body": {
+            "type": "string"
+          },
+          "fields": {
+            "description": "The whole new fields, which replace the old.",
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          }
+        },
+        "required": ["item"]
+      }
+    ],
+    "output": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "item": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The item's key, such as item-412."
+          },
+          "changed": {
+            "readOnly": true,
+            "description": "The parts of the item the edit changed.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["title", "body", "fields"]
+            }
+          }
+        },
+        "required": ["item", "changed"],
+        "additionalProperties": false
+      }
+    ],
+    "errors": {
+      "call_refused": {
+        "message": "The server refused the call.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy --help",
+              "type": "string"
+            },
+            "family": {
+              "default": "refused",
+              "type": "string",
+              "const": "refused"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        }
+      },
+      "fields_refused": {
+        "message": "The item type's schema refuses the fields.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy item file --help",
+              "type": "string"
+            },
+            "family": {
+              "default": "usage",
+              "type": "string",
+              "const": "usage"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        }
+      },
+      "item_ended": {
+        "message": "The item has ended.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy item list",
+              "type": "string"
+            },
+            "family": {
+              "default": "refused",
+              "type": "string",
+              "const": "refused"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        }
+      },
+      "item_not_found": {
+        "message": "No item has that key.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy item list",
+              "type": "string"
+            },
+            "family": {
+              "default": "refused",
+              "type": "string",
+              "const": "refused"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        }
+      }
+    }
+  },
+  "item.file": {
+    "meta": {
+      "boxxy": {
+        "name": "item.file",
+        "effect": "write",
+        "localOnly": false
+      },
+      "~mcp/tool": {
+        "name": "boxxy_item_file",
+        "description": "Files an item of an item type with a title and fields, and returns the item's key and whether this call filed it. Use it to give boxxy new work, with a stable key of your own, such as idea/login-loop, so a repeat of the call files nothing. To change an item already filed, use boxxy_item_edit. It refuses fields that the item type's schema refuses."
+      }
+    },
+    "input": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The item type to file."
+          },
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The caller's stable key: a repeat files nothing."
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "body": {
+            "type": "string"
+          },
+          "fields": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {},
+            "description": "The fields the item type's schema parses."
+          }
+        },
+        "required": ["type", "key", "title", "fields"]
+      }
+    ],
+    "output": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "item": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The item's key, such as item-412."
+          },
+          "filed": {
+            "type": "boolean",
+            "description": "False when the key was already filed."
+          }
+        },
+        "required": ["item", "filed"],
+        "additionalProperties": false
+      }
+    ],
+    "errors": {
+      "call_refused": {
+        "message": "The server refused the call.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy --help",
+              "type": "string"
+            },
+            "family": {
+              "default": "refused",
+              "type": "string",
+              "const": "refused"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        }
+      },
+      "fields_refused": {
+        "message": "The item type's schema refuses the fields.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy item file --help",
+              "type": "string"
+            },
+            "family": {
+              "default": "usage",
+              "type": "string",
+              "const": "usage"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        }
+      }
+    }
+  },
+  "item.get": {
+    "meta": {
+      "boxxy": {
+        "name": "item.get",
+        "effect": "read",
+        "localOnly": false
+      },
+      "~mcp/tool": {
+        "name": "boxxy_item_get",
+        "description": "Returns one item by its key, with its item type, title, body, fields and whether it is live. Use it when you know the item's key. To find items by item type, or by whether they are live, use boxxy_item_list. To see why an item is where it is, use boxxy_item_why."
+      }
+    },
+    "input": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "item": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The item's key, such as item-412."
+          }
+        },
+        "required": ["item"]
+      }
+    ],
+    "output": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "item": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The item's key, such as item-412."
+          },
+          "type": {
+            "type": "string",
+            "description": "The item's item type."
+          },
+          "title": {
+            "type": "string"
+          },
+          "body": {
+            "type": ["string", "null"]
+          },
+          "fields": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {},
+            "description": "The item's fields, as its item type's schema parsed them."
+          },
+          "live": {
+            "type": "boolean",
+            "description": "True until the item ends."
+          }
+        },
+        "required": ["item", "type", "title", "body", "fields", "live"],
+        "additionalProperties": false
+      }
+    ],
+    "errors": {
+      "call_refused": {
+        "message": "The server refused the call.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy --help",
+              "type": "string"
+            },
+            "family": {
+              "default": "refused",
+              "type": "string",
+              "const": "refused"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        }
+      },
+      "item_not_found": {
+        "message": "No item has that key.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy item list",
+              "type": "string"
+            },
+            "family": {
+              "default": "refused",
+              "type": "string",
+              "const": "refused"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        }
+      }
+    }
+  },
+  "item.list": {
+    "meta": {
+      "boxxy": {
+        "name": "item.list",
+        "effect": "read",
+        "localOnly": false
+      },
+      "~mcp/tool": {
+        "name": "boxxy_item_list",
+        "description": "Lists items, each with its key, item type, title and whether it is live. Use it to find an item's key. To read one item with its body and fields, use boxxy_item_get. It never returns bodies or fields."
+      }
+    },
+    "input": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "type": {
+            "description": "Only items of this item type.",
+            "type": "string",
+            "minLength": 1
+          },
+          "live": {
+            "description": "Only live items when true, only ended when false.",
+            "type": "boolean"
+          }
+        }
+      }
+    ],
+    "output": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "item": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The item's key, such as item-412."
+                },
+                "type": {
+                  "type": "string",
+                  "description": "The item's item type."
+                },
+                "title": {
+                  "type": "string"
+                },
+                "live": {
+                  "type": "boolean",
+                  "description": "True until the item ends."
+                }
+              },
+              "required": ["item", "type", "title", "live"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["items"],
+        "additionalProperties": false
+      }
+    ],
+    "errors": {
+      "call_refused": {
+        "message": "The server refused the call.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy --help",
+              "type": "string"
+            },
+            "family": {
+              "default": "refused",
+              "type": "string",
+              "const": "refused"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        }
+      }
+    }
+  },
+  "item.send": {
+    "meta": {
+      "boxxy": {
+        "name": "item.send",
+        "effect": "write",
+        "localOnly": false
+      },
+      "~mcp/tool": {
+        "name": "boxxy_item_send",
+        "description": "Sends a message, such as a go-ahead, to an item's flow, and returns the record sequence of the received message. Use it to answer a report that asks for a reply, or to tell a flow something it receives. To change the item's own title or fields, use boxxy_item_edit. It refuses a message name the item's flow doesn't receive, a value its schema refuses, and an item that has ended."
+      }
+    },
+    "input": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "item": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The item's key, such as item-412."
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The message's name in the flow's `receives`."
+          },
+          "value": {
+            "description": "The value the flow's schema for the message parses."
+          }
+        },
+        "required": ["item", "message", "value"]
+      }
+    ],
+    "output": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "item": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The item's key, such as item-412."
+          },
+          "message": {
+            "type": "string"
+          },
+          "sequence": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "The record sequence of the `message.received` fact."
+          }
+        },
+        "required": ["item", "message", "sequence"],
+        "additionalProperties": false
+      }
+    ],
+    "errors": {
+      "call_refused": {
+        "message": "The server refused the call.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy --help",
+              "type": "string"
+            },
+            "family": {
+              "default": "refused",
+              "type": "string",
+              "const": "refused"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        }
+      },
+      "item_ended": {
+        "message": "The item has ended.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy item list",
+              "type": "string"
+            },
+            "family": {
+              "default": "refused",
+              "type": "string",
+              "const": "refused"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        }
+      },
+      "item_not_found": {
+        "message": "No item has that key.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy item list",
+              "type": "string"
+            },
+            "family": {
+              "default": "refused",
+              "type": "string",
+              "const": "refused"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        }
+      },
+      "message_refused": {
+        "message": "The flow's schema for the message refuses the value.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy item send --help",
+              "type": "string"
+            },
+            "family": {
+              "default": "usage",
+              "type": "string",
+              "const": "usage"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        }
+      },
+      "message_unknown": {
+        "message": "The item's flow receives no message of that name.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy item send --help",
+              "type": "string"
+            },
+            "family": {
+              "default": "usage",
+              "type": "string",
+              "const": "usage"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        }
+      }
+    }
+  },
+  "item.why": {
+    "meta": {
+      "boxxy": {
+        "name": "item.why",
+        "effect": "read",
+        "localOnly": false
+      },
+      "~mcp/tool": {
+        "name": "boxxy_item_why",
+        "description": "Says why an item is where it is: the version and flow that evaluated it, the fact that caused that evaluation, the keys it read, its verdict, the messages it waits on, and each wanted run with its state, its pool, the runs ahead of it and each full limit it counts in. Use it when an item seems stuck or a run has not started. To get the item's whole history, use boxxy_history_pull. It reads what boxxy stored when it decided, and evaluates nothing."
+      }
+    },
+    "input": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "item": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The item's key, such as item-412."
+          }
+        },
+        "required": ["item"]
+      }
+    ],
+    "output": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "flow": {
+            "type": "string"
+          },
+          "trigger": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "The record sequence of the fact that caused the stored evaluation."
+          },
+          "reads": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The keys that evaluation read."
+          },
+          "verdict": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string"
+              }
+            },
+            "required": ["kind"],
+            "additionalProperties": {}
+          },
+          "awaits": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The messages the flow waits on."
+          },
+          "wanted": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "state": {
+                  "type": "string",
+                  "enum": ["wanted", "going", "used-up"]
+                },
+                "pool": {
+                  "type": ["string", "null"]
+                },
+                "ahead": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "limits": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "max": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "held": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": ["name", "max", "held"],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": ["key", "state", "pool", "ahead", "limits"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["version", "flow", "trigger", "reads", "verdict", "awaits", "wanted"],
+        "additionalProperties": false
+      }
+    ],
+    "errors": {
+      "call_refused": {
+        "message": "The server refused the call.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy --help",
+              "type": "string"
+            },
+            "family": {
+              "default": "refused",
+              "type": "string",
+              "const": "refused"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        }
+      },
+      "item_not_found": {
+        "message": "No item has that key.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy item list",
+              "type": "string"
+            },
+            "family": {
+              "default": "refused",
+              "type": "string",
+              "const": "refused"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        }
+      }
+    }
+  },
+  "run.cancel": {
+    "meta": {
+      "boxxy": {
+        "name": "run.cancel",
+        "effect": "write",
+        "localOnly": false
+      },
+      "~mcp/tool": {
+        "name": "boxxy_run_cancel",
+        "description": "Cancels an item's run under a key, and returns the item and the key. Use it to stop a run you no longer want. To end the whole item, use boxxy_item_close, and to find an item's run keys, use boxxy_item_why. It refuses an item that has ended."
+      }
+    },
+    "input": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "item": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The item's key, such as item-412."
+          },
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The key the flow gave the run, such as build/1."
+          }
+        },
+        "required": ["item", "key"]
+      }
+    ],
+    "output": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "item": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The item's key, such as item-412."
+          },
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The key the flow gave the run, such as build/1."
+          }
+        },
+        "required": ["item", "key"],
+        "additionalProperties": false
+      }
+    ],
+    "errors": {
+      "call_refused": {
+        "message": "The server refused the call.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy --help",
+              "type": "string"
+            },
+            "family": {
+              "default": "refused",
+              "type": "string",
+              "const": "refused"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        }
+      },
+      "item_ended": {
+        "message": "The item has ended.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy item list",
+              "type": "string"
+            },
+            "family": {
+              "default": "refused",
+              "type": "string",
+              "const": "refused"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        }
+      },
+      "item_not_found": {
+        "message": "No item has that key.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy item list",
+              "type": "string"
+            },
+            "family": {
+              "default": "refused",
+              "type": "string",
+              "const": "refused"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        }
+      },
+      "run_not_found": {
+        "message": "The item has no run under that key.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy why --help",
+              "type": "string"
+            },
+            "family": {
+              "default": "refused",
+              "type": "string",
+              "const": "refused"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        }
+      }
+    }
+  },
+  "run.retry": {
+    "meta": {
+      "boxxy": {
+        "name": "run.retry",
+        "effect": "write",
+        "localOnly": false
+      },
+      "~mcp/tool": {
+        "name": "boxxy_run_retry",
+        "description": "Reopens an item's used-up run key with a fresh budget of attempts, and returns the item and the key. Use it after you fix what made every attempt under the key fail. To find an item's run keys, use boxxy_item_why. It refuses a key that still has attempts left, and an item that has ended."
+      }
+    },
+    "input": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "item": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The item's key, such as item-412."
+          },
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The key the flow gave the run, such as build/1."
+          }
+        },
+        "required": ["item", "key"]
+      }
+    ],
+    "output": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "item": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The item's key, such as item-412."
+          },
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The key the flow gave the run, such as build/1."
+          }
+        },
+        "required": ["item", "key"],
+        "additionalProperties": false
+      }
+    ],
+    "errors": {
+      "call_refused": {
+        "message": "The server refused the call.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy --help",
+              "type": "string"
+            },
+            "family": {
+              "default": "refused",
+              "type": "string",
+              "const": "refused"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        }
+      },
+      "item_ended": {
+        "message": "The item has ended.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy item list",
+              "type": "string"
+            },
+            "family": {
+              "default": "refused",
+              "type": "string",
+              "const": "refused"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        }
+      },
+      "item_not_found": {
+        "message": "No item has that key.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy item list",
+              "type": "string"
+            },
+            "family": {
+              "default": "refused",
+              "type": "string",
+              "const": "refused"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        }
+      },
+      "key_not_used_up": {
+        "message": "The run under that key has attempts left, so it needs no retry.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy why --help",
+              "type": "string"
+            },
+            "family": {
+              "default": "refused",
+              "type": "string",
+              "const": "refused"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        }
+      },
+      "run_not_found": {
+        "message": "The item has no run under that key.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy why --help",
+              "type": "string"
+            },
+            "family": {
+              "default": "refused",
+              "type": "string",
+              "const": "refused"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        }
+      }
+    }
+  },
+  "try.file": {
+    "meta": {
+      "boxxy": {
+        "name": "try.file",
+        "effect": "write",
+        "localOnly": false
+      },
+      "~mcp/tool": {
+        "name": "boxxy_try_file",
+        "description": "Files a try item on a draft, and returns the try's id and the try item's key. Pass type, title and fields to file a new item that runs from its first step, or pass from and at to copy a past item's history up to its first attempt under at, so the draft's flow runs that step again. Use it to try a deployment change on real work beside the live version. To see what a change would do without running it, use boxxy_deployment_plan. A try item never becomes real work."
+      }
+    },
+    "input": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "draft": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The draft's id, as `draft put` gave it."
+              },
+              "type": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The item type to file on the draft."
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1
+              },
+              "body": {
+                "type": "string"
+              },
+              "fields": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {}
+              }
+            },
+            "required": ["draft", "type", "title", "fields"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "draft": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The draft's id, as `draft put` gave it."
+              },
+              "from": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The past item to copy."
+              },
+              "at": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The key whose first attempt the copy starts before."
+              }
+            },
+            "required": ["draft", "from", "at"],
+            "additionalProperties": false
+          }
+        ]
+      }
+    ],
+    "output": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "try": {
+            "type": "string",
+            "description": "Unique per try, so one draft can try one item twice."
+          },
+          "item": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The try item's key, which holds the try's id."
+          }
+        },
+        "required": ["try", "item"],
+        "additionalProperties": false
+      }
+    ],
+    "errors": {
+      "call_refused": {
+        "message": "The server refused the call.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy --help",
+              "type": "string"
+            },
+            "family": {
+              "default": "refused",
+              "type": "string",
+              "const": "refused"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        }
+      },
+      "draft_not_found": {
+        "message": "No draft has that id, or the draft has expired.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy draft put",
+              "type": "string"
+            },
+            "family": {
+              "default": "refused",
+              "type": "string",
+              "const": "refused"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        }
+      },
+      "fields_refused": {
+        "message": "The item type's schema refuses the fields.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy item file --help",
+              "type": "string"
+            },
+            "family": {
+              "default": "usage",
+              "type": "string",
+              "const": "usage"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        }
+      },
+      "item_not_found": {
+        "message": "No item has that key.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy item list",
+              "type": "string"
+            },
+            "family": {
+              "default": "refused",
+              "type": "string",
+              "const": "refused"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        }
+      },
+      "try_key_not_wanted": {
+        "message": "The draft's flow does not ask for a run under that key after the copied history.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy plan",
+              "type": "string"
+            },
+            "family": {
+              "default": "refused",
+              "type": "string",
+              "const": "refused"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        }
+      }
+    }
+  },
+  "versions.put": {
+    "meta": {
+      "boxxy": {
+        "name": "versions.put",
+        "effect": "write",
+        "localOnly": false
+      },
+      "~mcp/tool": {
+        "name": "boxxy_versions_put",
+        "description": "Builds and checks a deployment commit's files, stores them as a version, and returns the version's hash and its manifest of item types, limits and pools. Use it to load a deployment commit as a version. To try a change without loading it, put a draft with boxxy_draft_put. It refuses files that fail the build or the check, and then stores nothing."
+      }
+    },
+    "input": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "commit": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The deployment commit the files come from."
+          },
+          "files": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The deployment's files: path to text."
+          }
+        },
+        "required": ["commit", "files"]
+      }
+    ],
+    "output": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "hash": {
+            "type": "string",
+            "description": "The hash of the version the files built."
+          },
+          "manifest": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": {}
+          }
+        },
+        "required": ["hash", "manifest"],
+        "additionalProperties": false
+      }
+    ],
+    "errors": {
+      "call_refused": {
+        "message": "The server refused the call.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy --help",
+              "type": "string"
+            },
+            "family": {
+              "default": "refused",
+              "type": "string",
+              "const": "refused"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        }
+      },
+      "version_refused": {
+        "message": "The commit fails the build or the check.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy check",
+              "type": "string"
+            },
+            "family": {
+              "default": "refused",
+              "type": "string",
+              "const": "refused"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        }
+      }
+    }
+  }
+}

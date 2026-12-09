@@ -1,11 +1,10 @@
 import { z } from 'zod';
-import { buildProcedure } from './build-procedure.ts';
-import { declaredErrors } from './declared-errors.ts';
+import { declaredErrors } from '../declared-errors.ts';
+import { buildProcedure } from '../procedure-builder/build-procedure.ts';
 import {
   countSchema,
   fieldsSchema,
   itemKeySchema,
-  itemSchema,
   keysSchema,
   verdictSchema,
 } from './item-schema.ts';
@@ -19,8 +18,17 @@ const faultSchema = z.looseObject({ kind: z.string() });
 const versionSchema = z.string().describe('The hash of the version the files built.');
 const historyEntrySchema = z.looseObject({ kind: z.string(), sequence: countSchema });
 
+// The item as the store holds it and a flow reads it, so a test loads the pulled item unchanged.
+const flowItemSchema = z.object({
+  key: itemKeySchema,
+  type: z.string().describe("The item's item type."),
+  title: z.string(),
+  body: z.string(),
+  fields: fieldsSchema.describe("The item's fields, as its item type's schema parsed them."),
+});
+
 const historyOutputSchema = z.object({
-  item: itemSchema,
+  item: flowItemSchema,
   entries: z
     .array(historyEntrySchema)
     .describe("The item's history entries with their values, in sequence order."),
@@ -69,7 +77,8 @@ const draftPutOutputSchema = z.object({
 
 const draftIDSchema = z.string().min(1).describe("The draft's id, as `draft put` gave it.");
 
-const tryFreshSchema = z.object({
+// Strict, so an input that mixes the two forms is refused before a try spends usage.
+const tryFreshSchema = z.strictObject({
   draft: draftIDSchema,
   type: z.string().min(1).describe('The item type to file on the draft.'),
   title: z.string().min(1),
@@ -77,7 +86,7 @@ const tryFreshSchema = z.object({
   fields: fieldsSchema,
 });
 
-const tryCopySchema = z.object({
+const tryCopySchema = z.strictObject({
   draft: draftIDSchema,
   from: itemKeySchema.describe('The past item to copy.'),
   at: z.string().min(1).describe('The key whose first attempt the copy starts before.'),
@@ -91,6 +100,12 @@ const tryFiledSchema = z.object({
 const versionsPutInputSchema = z.object({
   commit: z.string().min(1).describe('The deployment commit the files come from.'),
   files: filesSchema,
+});
+
+const bindingSchema = z.object({
+  flow: z.string().describe('The flow that binds the report or the fact.'),
+  report: z.string().describe("The report's name, or a fact type such as item.held."),
+  reporter: z.string().describe("The reporter's name."),
 });
 
 // The kit owns the manifest's shape.
@@ -111,6 +126,9 @@ export const loopContract = {
       z.object({
         version: versionSchema.nullable(),
         faults: z.array(faultSchema).describe('Every fault of the build and the check.'),
+        bindings: z
+          .array(bindingSchema)
+          .describe('Every report and fact binding of every flow, with its reporter.'),
       }),
     ),
 

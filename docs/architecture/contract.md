@@ -36,10 +36,33 @@ disagree.
 A refusal is a declared error, never an output: the server answers with the error's code, a
 one-sentence message and `next`, a command the caller can run as written. Every procedure declares
 `call_refused`, because middleware can refuse any call. Each error's data schema gives `next` and
-the error's family a default, so a server that throws the error with no data still sends both in the
-error's data. Declare each error in the table of declared errors, `declaredErrors`, with a default
-`next` that runs as written, such as `boxxy check`: the contract's tests fail on an entry of that
-table whose `next` is not a `boxxy` command.
+the error's family a default, so a server that throws the error with no data still sends both, and
+oRPC still counts the error as declared. Declare each error in the table of declared errors,
+`declaredErrors`, with a default `next` that runs as written, such as `boxxy check`. The contract's
+tests throw every error each procedure declares with no data, and fail when oRPC counts it as
+undeclared or its `next` is not a `boxxy` command.
+
+The CLI generator, `@zgeoff/orpc-cli`, reads no family: it exits with 1 for every declared error. So
+a CLI built from the contract gives a `usage` error and a `refused` one the same exit code, and a
+caller tells them apart by the family in the error's data.
+
+## Tool names and descriptions
+
+Each procedure's metadata holds its MCP tool's name, such as `boxxy_item_file`, and a description
+written for the model that calls it. The MCP tools and the generated CLI's help both show that
+description. Write each description in the table of tool descriptions, `toolDescriptions`, by the
+[tool description rules](https://github.com/zgeoff/skills/blob/main/skills/code-style/references/tool-descriptions.md).
+The contract writes the metadata under the key `@orpc/mcp` reads, without importing `@orpc/mcp`, so
+a caller of the contract never installs the MCP server SDK. A test reads each procedure's tool
+through `@orpc/mcp`, and fails when the key moves.
+
+## The snapshot
+
+`libs/contract/contract.json` holds the whole contract as JSON: each procedure's metadata, the JSON
+Schema of its input and output, and each declared error. A pull request that changes the contract
+shows the change in that file's diff. After you change the contract, run `bun run render:contract`
+to write the file again. The test beside the render script fails when the committed file differs
+from the contract.
 
 ## Local-only procedures
 

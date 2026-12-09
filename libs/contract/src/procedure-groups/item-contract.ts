@@ -1,7 +1,7 @@
 import { itemEditedSchema } from '@boxxy/model';
 import { z } from 'zod';
-import { buildProcedure } from './build-procedure.ts';
-import { declaredErrors } from './declared-errors.ts';
+import { declaredErrors } from '../declared-errors.ts';
+import { buildProcedure } from '../procedure-builder/build-procedure.ts';
 import {
   countSchema,
   fieldsSchema,

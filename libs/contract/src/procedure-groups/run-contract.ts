@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { buildProcedure } from './build-procedure.ts';
-import { declaredErrors } from './declared-errors.ts';
+import { declaredErrors } from '../declared-errors.ts';
+import { buildProcedure } from '../procedure-builder/build-procedure.ts';
 
 const runSchema = z.object({
   item: z.string().min(1).describe("The item's key, such as item-412."),
