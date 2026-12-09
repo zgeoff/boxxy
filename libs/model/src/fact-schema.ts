@@ -1,8 +1,10 @@
 import { z } from 'zod';
+import { anyValueSchema } from './any-value-schema.ts';
 import { buildEnvelopeSchema } from './build-envelope-schema.ts';
 import { ranWithSchema } from './ran-with-schema.ts';
 import { attemptRefSchema, runRefSchema } from './run-ref-schema.ts';
 import { settledSchema } from './settled-schema.ts';
+import { stringRecordSchema } from './string-record-schema.ts';
 import { usageSchema } from './usage-schema.ts';
 
 const filedByPersonSchema = z
@@ -84,7 +86,7 @@ export type ItemHeld = z.output<typeof itemHeldSchema>;
 export const itemEndedSchema = buildEnvelopeSchema('item.ended')
   .extend({
     reason: z.string().describe('Why the item ended.'),
-    value: z.unknown().describe('The value the flow ended with, or null.'),
+    value: anyValueSchema.describe('The value the flow ended with, or null.'),
   })
   .readonly()
   .describe('An item ended.');
@@ -165,8 +167,7 @@ export type AttemptReturned = z.output<typeof attemptReturnedSchema>;
 export const attemptStartedSchema = buildEnvelopeSchema('attempt.started')
   .extend({
     attempt: attemptRefSchema.describe('The attempt that started.'),
-    recorded: z
-      .record(z.string(), z.string())
+    recorded: stringRecordSchema
       .readonly()
       .describe(
         'The bag of text the worker recorded at the start, as dispatch defines it. The core reads none of it.',
@@ -181,7 +182,7 @@ export const attemptSettledSchema = buildEnvelopeSchema('attempt.settled')
   .extend({
     attempt: attemptRefSchema.describe('The attempt that settled.'),
     how: settledSchema.describe('How the attempt ended.'),
-    value: z.unknown().describe("The outcome's value, for `done`; null for every other end."),
+    value: anyValueSchema.describe("The outcome's value, for `done`; null for every other end."),
     usage: usageSchema.describe('What the attempt spent.'),
     touched: z
       .array(z.string())
@@ -189,6 +190,10 @@ export const attemptSettledSchema = buildEnvelopeSchema('attempt.settled')
       .describe(
         "Entity ids of the outside things the attempt read or changed, as `<system>:<type>:<id>` with the outside system's own id, such as `github:pull_request:2214790315` for a pull request; empty when the worker can't tell.",
       ),
+  })
+  .refine((fact) => fact.how.kind === 'done' || fact.value === null, {
+    message: 'Give a null value for every end but done.',
+    path: ['value'],
   })
   .readonly()
   .describe('An attempt ended: done with an outcome, failed, timed out or cancelled.');
@@ -199,7 +204,7 @@ export const reportSentSchema = buildEnvelopeSchema('report.sent')
   .extend({
     key: z.string().describe('The key the flow sent the report under.'),
     report: z.string().describe("The report's name in the flow."),
-    value: z.unknown().describe("The report's value, whole."),
+    value: anyValueSchema.describe("The report's value, whole."),
     reporter: z.string().describe('The reporter the flow binds the report to.'),
   })
   .readonly()
@@ -211,7 +216,7 @@ export const messageReceivedSchema = buildEnvelopeSchema('message.received')
   .extend({
     name: z.string().describe("The message's name, which the item's flow awaits."),
     by: z.string().describe('The caller who sent the message.'),
-    value: z.unknown().describe("The message's value, whole."),
+    value: anyValueSchema.describe("The message's value, whole."),
   })
   .readonly()
   .describe('A caller sent the item a message.');
@@ -253,8 +258,7 @@ export const versionLoadedSchema = buildEnvelopeSchema('version.loaded')
     loadedAs: z
       .enum(['live', 'draft'])
       .describe('Whether the version loaded as the live version or as a draft.'),
-    recipes: z
-      .record(z.string(), z.string())
+    recipes: stringRecordSchema
       .readonly()
       .describe(
         'The name and hash of every recipe in the version, so a consumer can tell which recipes changed.',

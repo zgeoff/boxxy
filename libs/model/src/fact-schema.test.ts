@@ -322,6 +322,72 @@ test('it rejects a fact with a missing value', () => {
   expect(result.error?.issues).toPartiallyContain({ path: ['value'] });
 });
 
+test('it rejects a fact whose value is undefined', () => {
+  const result = factSchema.safeParse({
+    sequence: 5,
+    type: 'item.ended',
+    item: 'item-1',
+    at: '2026-03-01T09:03:00.000Z',
+    version: 'version-hash-a',
+    try: false,
+    reason: 'merged',
+    value: undefined,
+  });
+
+  expect(result.error?.issues).toPartiallyContain({ path: ['value'] });
+});
+
+test.each([
+  { kind: 'failed', cause: 'tests failed' },
+  { kind: 'timed-out' },
+  { kind: 'cancelled' },
+])('it rejects a $kind attempt.settled with a value other than null', (how) => {
+  const result = factSchema.safeParse({
+    sequence: 11,
+    type: 'attempt.settled',
+    item: 'item-1',
+    at: '2026-03-01T09:09:00.000Z',
+    version: 'version-hash-a',
+    try: false,
+    attempt: {
+      itemType: 'bug',
+      flow: 'fix-bug',
+      step: 'build',
+      key: 'build/1',
+      attemptId: 'attempt-2',
+      attempt: 2,
+    },
+    how,
+    value: 'kept',
+    usage: { kind: 'unavailable' },
+    touched: [],
+  });
+
+  expect(result.error?.issues).toPartiallyContain({ path: ['value'] });
+});
+
+test('it rejects a text bag with a __proto__ key', () => {
+  const result = factSchema.safeParse({
+    sequence: 10,
+    type: 'attempt.started',
+    item: 'item-1',
+    at: '2026-03-01T09:08:00.000Z',
+    version: 'version-hash-a',
+    try: false,
+    attempt: {
+      itemType: 'bug',
+      flow: 'fix-bug',
+      step: 'build',
+      key: 'build/1',
+      attemptId: 'attempt-2',
+      attempt: 2,
+    },
+    recorded: JSON.parse('{"__proto__":"kept"}'),
+  });
+
+  expect(result.error?.issues).toPartiallyContain({ path: ['recorded', '__proto__'] });
+});
+
 test('it rejects a runsOn outside live and draft', () => {
   const result = factSchema.safeParse({
     sequence: 1,

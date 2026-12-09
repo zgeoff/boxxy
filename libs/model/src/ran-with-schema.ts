@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { anyValueSchema } from './any-value-schema.ts';
+import { stringRecordSchema } from './string-record-schema.ts';
 
 export const ranWithSchema = z
   .object({
@@ -9,13 +11,12 @@ export const ranWithSchema = z
       .string()
       .nullable()
       .describe('The function or process that a recipe on `fn` or `proc` names, or null.'),
-    inputs: z
-      .record(z.string(), z.string())
+    inputs: stringRecordSchema
       .readonly()
       .describe(
         "Each deployment file the recipe's settings name, such as a prompt, by path and the content hash the version stored for it; and each pinned source, such as the skills source, at its pin.",
       ),
-    input: z.unknown().describe('The step input the flow passed, whole.'),
+    input: anyValueSchema.describe('The step input the flow passed, whole.'),
   })
   .readonly()
   .describe(

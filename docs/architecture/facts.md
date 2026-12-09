@@ -24,14 +24,19 @@ A consumer written against one version of the record keeps working on the next, 
 changing a fact type that the [record design](../design/boxxy/record.md#constraints) owns. Two rules
 for the schemas follow from them:
 
-- Keep each schema as wide as the contract. A check such as a number format or a rule across two
-  fields refuses facts that an older consumer accepted.
+- Keep each schema as wide as the contract. A check that the contract doesn't state, such as a
+  number format, refuses facts that an older consumer accepted. A rule that the contract states
+  stays in the schema, such as a null value for every end of an attempt but `done`.
 - Keep each object open. A schema that refuses a field it doesn't know breaks every consumer on an
   older version the first time a field is added, so the parse drops an unknown field.
 
 A field that holds a value of any shape, such as an outcome's value, must be present, with null for
 no value. A fact that leaves it out fails to parse, so a consumer can tell a missing field from an
 empty one.
+
+A map of text, such as the bag of text an attempt records when it starts, refuses the key
+`__proto__`. zod drops that key from a parsed map with no error, so the parse fails rather than lose
+the entry.
 
 ## The attempt number
 
