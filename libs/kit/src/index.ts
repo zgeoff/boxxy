@@ -1,5 +1,8 @@
 export { defineDeployment } from './deployments/define-deployment.ts';
 export { defineFlow } from './flows/define-flow.ts';
+export { end } from './flows/end.ts';
+export { first } from './flows/first.ts';
+export { hold } from './flows/hold.ts';
 export { defineFunction } from './functions/define-function.ts';
 export { fn } from './functions/fn.ts';
 export { defineItemType } from './item-types/define-item-type.ts';
