@@ -2,14 +2,16 @@
 
 ## [0.5.0](https://github.com/zgeoff/boxxy/compare/@boxxy/git-subprocess@0.4.1...@boxxy/git-subprocess@0.5.0) (2026-12-09)
 
-
 ### ⚠ BREAKING CHANGES
 
-* boxxy v1 is gone; the CLI, the server and their packages no longer build or release from this repo.
+- boxxy v1 is gone; the CLI, the server and their packages no longer build or release from this
+  repo.
 
 ### Miscellaneous Chores
 
-* delete the v1 packages and admit plugins and examples ([#456](https://github.com/zgeoff/boxxy/issues/456)) ([9763ba6](https://github.com/zgeoff/boxxy/commit/9763ba6023f76cf09cd3080770fd01b15a6effb2))
+- delete the v1 packages and admit plugins and examples
+  ([#456](https://github.com/zgeoff/boxxy/issues/456))
+  ([9763ba6](https://github.com/zgeoff/boxxy/commit/9763ba6023f76cf09cd3080770fd01b15a6effb2))
 
 ## [0.4.1](https://github.com/zgeoff/boxxy/compare/@boxxy/git-subprocess@0.4.0...@boxxy/git-subprocess@0.4.1) (2026-12-09)
 
