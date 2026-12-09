@@ -59,9 +59,8 @@ export interface FactSink {
 export type SinkAnswer =
   | { readonly kind: 'stored' }
   | {
-      readonly kind: 'retry';
-
       // the batch may or may not be stored
+      readonly kind: 'retry';
       readonly reason: string;
     }
   | { readonly kind: 'refused-batch'; readonly status: number; readonly reason: string }

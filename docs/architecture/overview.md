@@ -7,9 +7,10 @@ package.
 
 ## The data
 
-boxxy records each thing that happens to an item, a run, an attempt or a deployment version as a
-fact, in one ordered stream that any consumer can read. [The facts](./facts.md) covers the fact
-types, their published schemas, and the rules that keep a consumer on an older version working.
+A fact says one thing that happened to an item, a run, an attempt or a deployment version.
+[The facts](./facts.md) covers the fact types, their published schemas, and the rules that keep a
+consumer on an older version working. The [record design](../design/boxxy/record.md) covers the
+stream of facts and its delivery to consumers.
 
 ## The repo
 

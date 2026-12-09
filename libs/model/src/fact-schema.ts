@@ -7,21 +7,21 @@ import { usageSchema } from './usage-schema.ts';
 
 const filedByPersonSchema = z
   .object({
-    by: z.literal('person'),
+    by: z.literal('person').describe('A person filed the item.'),
     who: z.string().describe('The person who filed the item.'),
   })
   .readonly();
 
 const filedBySourceSchema = z
   .object({
-    by: z.literal('source'),
+    by: z.literal('source').describe('A source filed the item.'),
     source: z.string().describe('The name of the source that filed the item.'),
   })
   .readonly();
 
 const filedByFlowSchema = z
   .object({
-    by: z.literal('flow'),
+    by: z.literal('flow').describe("Another item's flow filed the item."),
     parent: z.string().describe('The key of the item whose flow filed this one.'),
     trigger: z
       .number()
@@ -64,7 +64,7 @@ export const itemEditedSchema = buildEnvelopeSchema('item.edited')
       .describe('The parts of the item the edit changed.'),
   })
   .readonly()
-  .describe('A person edited an item.');
+  .describe("An item's title, body or fields changed.");
 
 export type ItemEdited = z.output<typeof itemEditedSchema>;
 
@@ -77,7 +77,7 @@ export const itemHeldSchema = buildEnvelopeSchema('item.held')
       .describe("The run the hold names, when one run's spent attempts caused it; null otherwise."),
   })
   .readonly()
-  .describe('An item holds, and starts no run until a person acts on it.');
+  .describe('An item held.');
 
 export type ItemHeld = z.output<typeof itemHeldSchema>;
 
@@ -267,11 +267,11 @@ export type VersionLoaded = z.output<typeof versionLoadedSchema>;
 
 export const draftPutSchema = buildEnvelopeSchema('draft.put')
   .extend({
-    owner: z.string().describe('The person who put the draft.'),
+    owner: z.string().describe('Who put the draft.'),
     expiresAt: z.string().describe('When the draft expires.'),
   })
   .readonly()
-  .describe('A person put a draft version.');
+  .describe('A draft version was put.');
 
 export type DraftPut = z.output<typeof draftPutSchema>;
 

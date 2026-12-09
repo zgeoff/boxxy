@@ -45,7 +45,7 @@ const costSchema = z
 
 const reportedUsageSchema = z
   .object({
-    kind: z.literal('reported'),
+    kind: z.literal('reported').describe("The worker read this attempt's usage."),
     models: z
       .array(modelUsageSchema)
       .readonly()
@@ -62,7 +62,9 @@ const reportedUsageSchema = z
   .describe("The worker read this attempt's usage.");
 
 const unavailableUsageSchema = z
-  .object({ kind: z.literal('unavailable') })
+  .object({
+    kind: z.literal('unavailable').describe("The worker could not read this attempt's usage."),
+  })
   .readonly()
   .describe(
     "The worker could not read this attempt's usage, or could not tell it from an earlier attempt's.",

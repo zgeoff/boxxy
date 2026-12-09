@@ -1,11 +1,12 @@
 # The facts
 
-boxxy records each thing that happens to an item, a run, an attempt or a deployment version as one
-fact. The record's main reader is an agent that has only the record, so each fact type is a
-published zod schema that describes every field, and the TypeScript type comes from the schema. The
-schemas live in the model lib, `@boxxy/model`, beside the parts a fact names: a run, an attempt,
-what the attempt ran with, how it settled, and what it spent. Every fact joins to the others on an
-id: the item's key, the run's key or the attempt's `attemptId`.
+A fact says one thing that happened to an item, a run, an attempt or a deployment version, and the
+[record](../design/boxxy/record.md) is the ordered stream of them that boxxy publishes. The record's
+main reader is an agent that has only the record, so each fact type is a published zod schema that
+describes every field, and the TypeScript type comes from the schema. The schemas live in the model
+lib, `@boxxy/model`, beside the parts a fact names: a run, an attempt, what the attempt ran with,
+how it settled, and what it spent. Every fact joins to the others on an id: the item's key, the
+run's key or the attempt's `attemptId`.
 
 The [record design](../design/boxxy/record.md) owns the envelope every fact carries, the order of
 the stream and delivery to sinks. The [facts design](../design/boxxy/facts.md) owns what each fact
@@ -19,10 +20,10 @@ in its schema's description, and keep every field described, because the publish
 that an agent reading the record has. The TypeScript type of each fact is the schema's output, so a
 field added to the schema reaches every caller's type with no second edit.
 
-A consumer written against one version of the record keeps working on the next, so:
+A consumer written against one version of the record keeps working on the next, by the rules for
+changing a fact type that the [record design](../design/boxxy/record.md#constraints) owns. Two rules
+for the schemas follow from them:
 
-- Add a field or a fact type freely, but never remove a field, change its type or meaning, or reuse
-  a type name for another meaning.
 - Keep each schema as wide as the contract. A check such as a number format or a rule across two
   fields refuses facts that an older consumer accepted.
 - Keep each object open. A schema that refuses a field it doesn't know breaks every consumer on an
