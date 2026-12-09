@@ -1,4 +1,5 @@
 export { evaluate } from './evaluate.ts';
+export { route } from './route.ts';
 
 export type {
   EvaluateInput,
@@ -7,4 +8,7 @@ export type {
   FlowFault,
   GoingEffect,
   Intent,
+  Result,
+  RouteInput,
+  Routed,
 } from './types.ts';

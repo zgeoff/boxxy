@@ -1,4 +1,6 @@
-import type { AnyRecipe, Run, StartOptions } from '@boxxy/kit';
+import type { AnyRecipe, Filing, Run, StartOptions } from '@boxxy/kit';
+import type { HistoryEntry } from '@boxxy/model';
+import type { z } from 'zod';
 import type { AttemptEntry } from './collect-key-records.ts';
 import { collectKeyRecords } from './collect-key-records.ts';
 import { formatIssues } from './format-issues.ts';
@@ -30,6 +32,13 @@ interface Replay {
 
 type RunState = ReturnType<Run<unknown>['state']>;
 
+interface ReceivedMessage {
+  readonly value: unknown;
+
+  // the caller who sent the message
+  readonly by: string;
+}
+
 // The handles and tools one evaluation hands the flow, and what the flow asked for through them.
 export function buildReplay(input: EvaluateInput): Replay {
   const records = collectKeyRecords(input.history);
@@ -53,7 +62,7 @@ export function buildReplay(input: EvaluateInput): Replay {
   const usedUpReasons = new Map<string, string>();
 
   const faults: FlowFault[] = [];
-  const counts = { pendingHandles: 0 };
+  const counts = { pendingHandles: 0, openFilings: 0 };
 
   const buildPendingRun = (
     key: string,
@@ -205,12 +214,144 @@ export function buildReplay(input: EvaluateInput): Replay {
     }),
   );
 
+  // A filing binds its key to `filing` and asks for the item on every evaluation until the history
+  // holds the item's end, since the refresh loop stores each evaluation's filings whole.
+  const fileItem = (
+    type: string,
+    key: string,
+    filing: Omit<Filing, 'key' | 'type'>,
+  ): Run<unknown> => {
+    const asked = 'filing';
+    const existing = handles.get(key);
+
+    if (existing !== undefined && effects.get(key) === asked) {
+      return existing;
+    }
+
+    reads.add(key);
+
+    const record = records.get(key);
+    const held = findHeldEffect(asked, [record?.effect, goingEffects.get(key), effects.get(key)]);
+
+    if (held !== undefined) {
+      faults.push({ kind: 'key-reused', key, held, asked });
+
+      return buildPendingRun(
+        key,
+        () => 'none',
+        () => {},
+      );
+    }
+
+    effects.set(key, asked);
+
+    const ended = record?.ended ?? null;
+
+    if (ended !== null) {
+      const run = buildKeptRun(structuredClone({ reason: ended.reason, value: ended.value }), {
+        key,
+        state: () => 'done',
+        cancel: () => {},
+        landedAt: ended.sequence,
+      });
+
+      handles.set(key, run);
+
+      return run;
+    }
+
+    counts.openFilings += 1;
+
+    others.push({ kind: 'file', key, filing: { ...filing, key, type } });
+
+    const run = buildPendingRun(
+      key,
+      () => 'going',
+      () => {},
+    );
+
+    handles.set(key, run);
+
+    return run;
+  };
+
+  // A report binds its key to `report <name>`, and sends once: never again under a key the history
+  // holds its entry for, and once for a repeat in one evaluation.
+  const sendReport = (report: string, schema: z.ZodObject, key: string, value: unknown): void => {
+    const asked = `report ${report}`;
+
+    if (effects.get(key) === asked) {
+      return;
+    }
+
+    reads.add(key);
+
+    const record = records.get(key);
+    const held = findHeldEffect(asked, [record?.effect, goingEffects.get(key), effects.get(key)]);
+
+    if (held !== undefined) {
+      faults.push({ kind: 'key-reused', key, held, asked });
+
+      return;
+    }
+
+    effects.set(key, asked);
+
+    if (record?.effect === asked) {
+      return;
+    }
+
+    const parsed = schema.safeParse(value);
+
+    if (!parsed.success) {
+      faults.push({
+        kind: 'report-refused',
+        key,
+        report,
+        issues: formatIssues('value', parsed.error.issues),
+      });
+
+      return;
+    }
+
+    others.push({ kind: 'report', key, report, value: parsed.data });
+  };
+
   const reports = Object.fromEntries(
-    Object.keys(input.flow.reports ?? {}).map((report) => [report, { send: throwUnserved }]),
+    Object.entries(input.flow.reports ?? {}).map(([report, schema]) => [
+      report,
+      { send: (key: string, value: unknown) => sendReport(report, schema, key, value) },
+    ]),
   );
 
+  const messages = collectMessages(input.history);
+
+  const messageCalls = new Map<string, number>();
+  const awaits = new Set<string>();
+
+  // The nth call for a name resolves with a copy of the nth message of that name, and stays pending
+  // while the history holds fewer.
+  const resolveNextMessage = (name: string): Promise<ReceivedMessage> => {
+    const index = messageCalls.get(name) ?? 0;
+
+    messageCalls.set(name, index + 1);
+
+    const message = messages.get(name)?.at(index);
+
+    if (message === undefined) {
+      awaits.add(name);
+
+      return new Promise<ReceivedMessage>(() => {});
+    }
+
+    return Promise.resolve(structuredClone({ value: message.value, by: message.by }));
+  };
+
   const collectEvaluation = (outcome: FlowOutcome): Evaluation => {
-    const allFaults = [...faults, ...collectOutcomeFaults(outcome, counts.pendingHandles)];
+    const allFaults = [
+      ...faults,
+      ...collectOutcomeFaults(outcome, counts.pendingHandles + awaits.size),
+    ];
 
     if (allFaults.length > 0) {
       return {
@@ -226,16 +367,20 @@ export function buildReplay(input: EvaluateInput): Replay {
 
     return {
       intents: [...starts, ...others],
-      verdict: pickVerdict(returned, starts, usedUpReasons),
+      verdict: pickVerdict(
+        returned,
+        { starts, othersOpen: counts.openFilings > 0 || awaits.size > 0 },
+        usedUpReasons,
+      ),
       reads: [...reads],
-      awaits: [],
+      awaits: [...awaits],
       faults: [],
     };
   };
 
   return {
     steps,
-    tools: { items: { file: throwUnserved }, reports, messages: { next: throwUnserved } },
+    tools: { items: { file: fileItem }, reports, messages: { next: resolveNextMessage } },
     collectEvaluation,
   };
 }
@@ -356,9 +501,9 @@ interface KeptRunParts {
   readonly landedAt: number;
 }
 
-// A handle that resolves with its own copy of the kept result, so a flow that changes the value
-// changes nothing in the history the next replay reads.
-function buildKeptRun(result: Kept['result'], parts: KeptRunParts): Run<unknown> {
+// A handle that resolves with its own copy of the kept result, or of a filed item's end, so a flow
+// that changes the value changes nothing in the history the next replay reads.
+function buildKeptRun(result: unknown, parts: KeptRunParts): Run<unknown> {
   return Object.assign(Promise.resolve<unknown>(result), {
     key: parts.key,
     get: () => result,
@@ -368,13 +513,25 @@ function buildKeptRun(result: Kept['result'], parts: KeptRunParts): Run<unknown>
   });
 }
 
-// A flow that calls a tool this engine doesn't serve faults with `threw`.
-function throwUnserved(): never {
-  throw new Error('the engine does not serve filings, reports or messages');
+type MessageEntry = Extract<HistoryEntry, { readonly kind: 'message' }>;
+
+// each name's messages, oldest first
+function collectMessages(
+  history: readonly HistoryEntry[],
+): ReadonlyMap<string, readonly MessageEntry[]> {
+  const messages = new Map<string, MessageEntry[]>();
+
+  for (const entry of history) {
+    if (entry.kind === 'message') {
+      messages.set(entry.name, [...(messages.get(entry.name) ?? []), entry]);
+    }
+  }
+
+  return messages;
 }
 
-// A flow still pending after the drain, with no handle pending, awaits a promise the engine
-// doesn't own.
+// A flow still pending after the drain, with no handle or message pending, awaits a promise the
+// engine doesn't own.
 function collectOutcomeFaults(outcome: FlowOutcome, pendingHandles: number): FlowFault[] {
   if (outcome.kind === 'threw') {
     return [{ kind: 'threw', message: outcome.message }];

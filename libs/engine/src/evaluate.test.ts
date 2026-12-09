@@ -1080,7 +1080,7 @@ test('it records the key a run continues on a worker that can continue', async (
   });
 });
 
-test('it faults with threw when the flow files an item', async () => {
+test('it asks to file an item under the key the flow gives, and waits on it', async () => {
   const ctx = setupTest();
 
   const flow = defineFlow({
@@ -1089,7 +1089,276 @@ test('it faults with threw when the flow files an item', async () => {
     steps: {},
     recipes: {},
     async run(item, _steps, tools) {
-      await tools.items.file('idea', `${item.key}/part-1`, { title: 'A part', fields: {} });
+      await tools.items.file('idea', `${item.key}/part-1`, {
+        title: 'A part',
+        fields: { brief: item.fields.brief },
+      });
+    },
+  });
+
+  const evaluation = await ctx.evaluateFlow({ flow, history: [] });
+
+  expect(evaluation).toStrictEqual({
+    intents: [
+      {
+        kind: 'file',
+        key: 'note-1/part-1',
+        filing: {
+          key: 'note-1/part-1',
+          type: 'idea',
+          title: 'A part',
+          fields: { brief: 'Say hello' },
+        },
+      },
+    ],
+    verdict: { kind: 'waiting' },
+    reads: ['note-1/part-1'],
+    awaits: [],
+    faults: [],
+  });
+});
+
+test('it asks again for an item a going filing holds, and waits on it', async () => {
+  const ctx = setupTest();
+
+  const flow = defineFlow({
+    name: 'write',
+    input: z.object({ brief: z.string() }),
+    steps: {},
+    recipes: {},
+    run(_item, _steps, tools) {
+      const filed = tools.items.file('idea', 'part-1', { title: 'A part', fields: {} });
+
+      return filed.state() === 'going' ? undefined : hold('not going');
+    },
+  });
+
+  const evaluation = await ctx.evaluateFlow({
+    flow,
+    history: [],
+    going: [{ key: 'part-1', effect: { kind: 'file', itemType: 'idea' } }],
+  });
+
+  expect(evaluation).toStrictEqual({
+    intents: [
+      {
+        kind: 'file',
+        key: 'part-1',
+        filing: { key: 'part-1', type: 'idea', title: 'A part', fields: {} },
+      },
+    ],
+    verdict: { kind: 'waiting' },
+    reads: ['part-1'],
+    awaits: [],
+    faults: [],
+  });
+});
+
+test('it resolves a filed item with the end the history holds, and files it no more', async () => {
+  const ctx = setupTest();
+
+  const flow = defineFlow({
+    name: 'write',
+    input: z.object({ brief: z.string() }),
+    steps: {},
+    recipes: {},
+    async run(_item, _steps, tools) {
+      const ended = await tools.items.file('idea', 'part-1', { title: 'A part', fields: {} });
+
+      return end(`part ${ended.reason}`, ended.value);
+    },
+  });
+
+  const evaluation = await ctx.evaluateFlow({
+    flow,
+    history: [
+      {
+        kind: 'filed-item-ended',
+        sequence: 1,
+        key: 'part-1',
+        reason: 'written',
+        value: { words: 120 },
+      },
+    ],
+  });
+
+  expect(evaluation).toStrictEqual({
+    intents: [],
+    verdict: { kind: 'end', reason: 'part written', value: { words: 120 } },
+    reads: ['part-1'],
+    awaits: [],
+    faults: [],
+  });
+});
+
+test('it faults with key-reused when a filing takes a key the history holds for a step', async () => {
+  const ctx = setupTest();
+
+  const flow = defineFlow({
+    name: 'write',
+    input: z.object({ brief: z.string() }),
+    steps: {},
+    recipes: {},
+    run(_item, _steps, tools) {
+      void tools.items.file('idea', 'draft/1', { title: 'A part', fields: {} });
+    },
+  });
+
+  const evaluation = await ctx.evaluateFlow({
+    flow,
+    history: [{ kind: 'cancel', sequence: 1, key: 'draft/1', step: 'draft' }],
+  });
+
+  expect(evaluation).toStrictEqual({
+    intents: [],
+    verdict: { kind: 'hold', reason: 'flow fault', key: null },
+    reads: ['draft/1'],
+    awaits: [],
+    faults: [{ kind: 'key-reused', key: 'draft/1', held: 'step draft', asked: 'filing' }],
+  });
+});
+
+test('it sends a report and waits on the message the history does not yet hold', async () => {
+  const ctx = setupTest();
+
+  const flow = defineFlow({
+    name: 'land',
+    input: z.object({ brief: z.string() }),
+    steps: {},
+    recipes: {},
+    reports: { goAheadNeeded: z.object({ head: z.string() }) },
+    receives: { goAhead: z.object({ choice: z.enum(['merge', 'stop']) }) },
+    reporters: {
+      goAheadNeeded: { via: { name: 'chat', settings: z.object({}) }, settings: {} },
+    },
+    async run(_item, _steps, tools) {
+      tools.reports.goAheadNeeded.send('go-ahead/9f2c1ab', { head: '9f2c1ab' });
+
+      const answer = await tools.messages.next('goAhead');
+
+      return end(answer.value.choice, { by: answer.by });
+    },
+  });
+
+  const evaluation = await ctx.evaluateFlow({ flow, history: [] });
+
+  expect(evaluation).toStrictEqual({
+    intents: [
+      {
+        kind: 'report',
+        key: 'go-ahead/9f2c1ab',
+        report: 'goAheadNeeded',
+        value: { head: '9f2c1ab' },
+      },
+    ],
+    verdict: { kind: 'waiting' },
+    reads: ['go-ahead/9f2c1ab'],
+    awaits: ['goAhead'],
+    faults: [],
+  });
+});
+
+test('it resumes with the value and sender of the message the history holds, and sends the report no more', async () => {
+  const ctx = setupTest();
+
+  const flow = defineFlow({
+    name: 'land',
+    input: z.object({ brief: z.string() }),
+    steps: {},
+    recipes: {},
+    reports: { goAheadNeeded: z.object({ head: z.string() }) },
+    receives: { goAhead: z.object({ choice: z.enum(['merge', 'stop']) }) },
+    reporters: {
+      goAheadNeeded: { via: { name: 'chat', settings: z.object({}) }, settings: {} },
+    },
+    async run(_item, _steps, tools) {
+      tools.reports.goAheadNeeded.send('go-ahead/9f2c1ab', { head: '9f2c1ab' });
+
+      const answer = await tools.messages.next('goAhead');
+
+      return end(answer.value.choice, { by: answer.by });
+    },
+  });
+
+  const evaluation = await ctx.evaluateFlow({
+    flow,
+    history: [
+      { kind: 'report', sequence: 1, key: 'go-ahead/9f2c1ab', report: 'goAheadNeeded' },
+      {
+        kind: 'message',
+        sequence: 2,
+        name: 'goAhead',
+        value: { choice: 'merge' },
+        by: 'owner',
+      },
+    ],
+  });
+
+  expect(evaluation).toStrictEqual({
+    intents: [],
+    verdict: { kind: 'end', reason: 'merge', value: { by: 'owner' } },
+    reads: ['go-ahead/9f2c1ab'],
+    awaits: [],
+    faults: [],
+  });
+});
+
+test('it waits on a second call for a message when the history holds one of that name', async () => {
+  const ctx = setupTest();
+
+  const flow = defineFlow({
+    name: 'land',
+    input: z.object({ brief: z.string() }),
+    steps: {},
+    recipes: {},
+    receives: { goAhead: z.object({ choice: z.enum(['merge', 'stop']) }) },
+    async run(_item, _steps, tools) {
+      const answer = await tools.messages.next('goAhead');
+
+      if (answer.by !== 'owner') {
+        await tools.messages.next('goAhead');
+      }
+
+      return end('merged');
+    },
+  });
+
+  const evaluation = await ctx.evaluateFlow({
+    flow,
+    history: [
+      {
+        kind: 'message',
+        sequence: 1,
+        name: 'goAhead',
+        value: { choice: 'merge' },
+        by: 'agent-7',
+      },
+    ],
+  });
+
+  expect(evaluation).toStrictEqual({
+    intents: [],
+    verdict: { kind: 'waiting' },
+    reads: [],
+    awaits: ['goAhead'],
+    faults: [],
+  });
+});
+
+test('it faults with report-refused when a report value breaks its schema', async () => {
+  const ctx = setupTest();
+
+  const flow = defineFlow({
+    name: 'land',
+    input: z.object({ brief: z.string() }),
+    steps: {},
+    recipes: {},
+    reports: { landed: z.object({ commit: z.string().length(7) }) },
+    reporters: { landed: { via: { name: 'chat', settings: z.object({}) }, settings: {} } },
+    run(_item, _steps, tools) {
+      tools.reports.landed.send('landed', { commit: 'abc' });
+
+      return end('merged');
     },
   });
 
@@ -1098,9 +1367,16 @@ test('it faults with threw when the flow files an item', async () => {
   expect(evaluation).toStrictEqual({
     intents: [],
     verdict: { kind: 'hold', reason: 'flow fault', key: null },
-    reads: [],
+    reads: ['landed'],
     awaits: [],
-    faults: [{ kind: 'threw', message: 'the engine does not serve filings, reports or messages' }],
+    faults: [
+      {
+        kind: 'report-refused',
+        key: 'landed',
+        report: 'landed',
+        issues: ['value.commit: Too small: expected string to have exactly 7 characters'],
+      },
+    ],
   });
 });
 

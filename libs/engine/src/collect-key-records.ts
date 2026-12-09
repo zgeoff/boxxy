@@ -3,6 +3,8 @@ import { match } from 'ts-pattern';
 
 export type AttemptEntry = Extract<HistoryEntry, { readonly kind: 'attempt' }>;
 
+export type FiledItemEndedEntry = Extract<HistoryEntry, { readonly kind: 'filed-item-ended' }>;
+
 export interface KeyRecord {
   // `step <name>`, `filing` or `report <name>`: the effect of the key's first entry
   readonly effect: string | null;
@@ -12,9 +14,12 @@ export interface KeyRecord {
 
   // a cancel entry since the key's latest retry
   readonly cancelled: boolean;
+
+  // the end of the item filed under the key
+  readonly ended: FiledItemEndedEntry | null;
 }
 
-const EMPTY_RECORD: KeyRecord = { effect: null, attempts: [], cancelled: false };
+const EMPTY_RECORD: KeyRecord = { effect: null, attempts: [], cancelled: false, ended: null };
 
 // what the history holds under each key, read oldest first
 export function collectKeyRecords(
@@ -47,7 +52,10 @@ export function collectKeyRecords(
       .with({ kind: 'filed-item-ended' }, (ended) => {
         const record = records.get(ended.key) ?? EMPTY_RECORD;
 
-        return { key: ended.key, record: { ...record, effect: record.effect ?? 'filing' } };
+        return {
+          key: ended.key,
+          record: { ...record, effect: record.effect ?? 'filing', ended },
+        };
       })
       .with({ kind: 'report' }, (report) => {
         const record = records.get(report.key) ?? EMPTY_RECORD;

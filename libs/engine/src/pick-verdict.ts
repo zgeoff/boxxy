@@ -7,11 +7,18 @@ const verdictSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('end'), reason: z.string(), value: z.unknown().optional() }),
 ]);
 
+interface Waits {
+  readonly starts: readonly StartIntent[];
+
+  // a filed item is open, or the flow awaits a message
+  readonly othersOpen: boolean;
+}
+
 // What the flow returned, else `waiting`. A waiting flow that nothing it started can still settle
 // holds, under its first used-up key in intent order, with that key's reason, when it has one.
 export function pickVerdict(
   returned: unknown,
-  starts: readonly StartIntent[],
+  waits: Waits,
   usedUpReasons: ReadonlyMap<string, string>,
 ): EvaluationVerdict {
   const parsed = verdictSchema.safeParse(returned);
@@ -20,7 +27,10 @@ export function pickVerdict(
     return toEvaluationVerdict(parsed.data);
   }
 
-  if (starts.some((start) => start.state === 'wanted' || start.state === 'going')) {
+  if (
+    waits.othersOpen ||
+    waits.starts.some((start) => start.state === 'wanted' || start.state === 'going')
+  ) {
     return { kind: 'waiting' };
   }
 

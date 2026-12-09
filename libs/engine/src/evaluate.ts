@@ -1,6 +1,7 @@
 import type { AnyFlow, AnyItemType } from '@boxxy/kit';
 import type { FlowOutcome } from './build-replay.ts';
 import { buildReplay } from './build-replay.ts';
+import { describeThrown } from './describe-thrown.ts';
 import { formatIssues } from './format-issues.ts';
 import type { EvaluateInput, Evaluation } from './types.ts';
 
@@ -84,14 +85,4 @@ async function resolveFields(
   }
 
   return { ok: true, value: read.data };
-}
-
-// A thrown value with no string form, such as an object with no prototype or an error whose message
-// throws, still gives a message, so the flow settles as `threw` instead of staying pending.
-function describeThrown(error: unknown): string {
-  try {
-    return error instanceof Error ? error.message : String(error);
-  } catch {
-    return 'a thrown value with no string form';
-  }
 }
