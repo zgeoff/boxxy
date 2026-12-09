@@ -64,8 +64,12 @@ for the base.
 parses. A flow's recipes take the flow's steps by handle name, so a recipe bound to another step
 fails to compile. A flow that declares reports must bind a reporter to each one. A flow can also
 bind reporters to the `item.held` and `item.ended` facts of its items, and the kit takes those two
-fact types from the model lib. [Flows](../design/boxxy/flows.md) designs how the engine runs a
-flow's `run` function.
+fact types from the model lib.
+
+The kit also types what a flow's `run` function gets. Each step handle's `start` takes the step's
+input and gives a run that resolves with the step's outcome union. The tools file items by item type
+name, send the flow's reports and read the messages it receives. [Flows](../design/boxxy/flows.md)
+designs how the engine runs the `run` function.
 
 ## Item types and routes
 
