@@ -180,7 +180,8 @@ declare function first<Result>(
 ): Promise<{ readonly index: number; readonly result: Result }>;
 ```
 
-`StepResult` and `Filing` belong to [the kit](./kit.md).
+`StepResult` belongs to [the built kit](../../architecture/kit.md), and `Filing` to
+[the kit design](./kit.md).
 
 ## Constraints
 
