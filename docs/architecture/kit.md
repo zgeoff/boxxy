@@ -8,7 +8,8 @@ the server does. The types carry most of the checking: a recipe that a deploymen
 fails to compile. The check that runs over a whole deployment is still in
 [the kit design](../design/boxxy/kit.md). The helpers a flow calls, `hold`, `end` and `first`, are
 still in [the flows design](../design/boxxy/flows.md), and `defineReporter` and `hostReporter` are
-still in [the reports and messages design](../design/boxxy/messages.md).
+still in [the reports and messages design](../design/boxxy/messages.md). The kit holds the type of a
+reporter, which a flow binds to its reports.
 
 A flow is the order of an item's work, and an item type routes each new item to a flow. A source
 files items on a schedule or on an event. A limit caps the runs that hold a seat at once, and a pool

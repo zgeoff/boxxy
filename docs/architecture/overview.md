@@ -20,8 +20,9 @@ the errors a call can answer.
 
 ## Declarations
 
-A deployment and a plug-in declare their steps, workers, recipes, functions, processes, flows, item
-types and sources with the kit, and a deployment declares its limits and pools with it too. Read
+A plug-in declares its steps, workers, recipes, functions, processes, flows, item types and sources
+with the kit. A deployment declares its own steps, recipes, flows, item types and sources, its
+limits and pools, and the plug-ins it gathers, and takes every worker from those plug-ins. Read
 [the kit](./kit.md) for what the types refuse, and how a recipe runs a function or a process.
 
 ## The repo
