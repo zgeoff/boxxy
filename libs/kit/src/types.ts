@@ -379,11 +379,21 @@ type FilterKeyOf<M> = M extends { readonly item?: infer Filter }
   ? keyof NonNullable<Filter>
   : never;
 
-// An `item` match on a field that none of the admitted item types declares asks for a value that
-// no match fills. A match typed as the whole `Match` has lost its item types and field names, so
-// it can't take an `item` match at all.
-export type MatchCheck<M extends Match> =
+// a match typed as the whole `Match`, or one that names an item type typed as any item type
+type HasLostFieldNames<M> =
   string extends FilterKeyOf<M>
+    ? true
+    : [AdmittedItemType<M>] extends [never]
+      ? false
+      : string extends FieldNameOf<M>
+        ? true
+        : false;
+
+// An `item` match on a field that none of the admitted item types declares asks for a value that
+// no match fills. A match that has lost its item types' field names can't take an `item` match at
+// all.
+export type MatchCheck<M extends Match> =
+  HasLostFieldNames<M> extends true
     ? { readonly item?: never }
     : M extends { readonly item: infer Filter }
       ? {

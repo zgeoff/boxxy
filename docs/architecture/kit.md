@@ -98,7 +98,8 @@ with given values in their fields. The item types a match names type the item's 
 `order` reads `run.item` with those fields, and a field filter on a field that none of those item
 types declares fails to compile. A match that names no item type reads the fields as unknown values.
 Declare a match inline, or check it with `satisfies Match`: a match typed as `Match` has lost its
-item types and field names, so `defineLimit` and `definePool` refuse it.
+item types and field names, so `defineLimit` and `definePool` refuse it. They also refuse a field
+filter beside an item type typed as `AnyItemType`, which has lost its field names the same way.
 
 A pool's `order` returns a sort key that sorts ascending, element by element, with `null` last. The
 run it reads holds the item's fields, the step and recipe names, and two times in milliseconds since
