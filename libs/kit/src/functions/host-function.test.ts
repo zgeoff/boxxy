@@ -5,7 +5,7 @@ import type { Outcome } from '../types.ts';
 import { defineFunction } from './define-function.ts';
 import { hostFunction } from './host-function.ts';
 
-test("it runs the function's body with the input and the attempt's context", async () => {
+test("it runs the function's body with the input and the attempt's context", () => {
   const check = defineStep({
     name: 'check',
     input: z.object({ text: z.string() }),
@@ -42,7 +42,7 @@ test("it runs the function's body with the input and the attempt's context", asy
     },
   );
 
-  await expect(result).resolves.toStrictEqual({
+  expect(result).resolves.toStrictEqual({
     outcome: 'changes-requested',
     value: { findings: ['3 words'] },
   });
