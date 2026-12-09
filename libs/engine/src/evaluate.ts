@@ -19,7 +19,13 @@ export async function evaluate(input: EvaluateInput): Promise<Evaluation> {
     };
   }
 
-  const fields = await resolveFields(input.itemType, input.flow, input.item.fields);
+  // A copy of the stored fields, which are plain data, so a flow that changes a field changes
+  // nothing the caller holds. A copy after the parse would refuse a transform's function output.
+  const fields = await resolveFields(
+    input.itemType,
+    input.flow,
+    structuredClone(input.item.fields),
+  );
 
   if (!fields.ok) {
     return {
@@ -33,9 +39,7 @@ export async function evaluate(input: EvaluateInput): Promise<Evaluation> {
 
   const replay = buildReplay(input);
   const settled: { outcome: FlowOutcome } = { outcome: { kind: 'pending' } };
-
-  // its own copy, so a flow that changes a field changes nothing the caller holds
-  const item = structuredClone({ ...input.item, fields: fields.value });
+  const item = { ...input.item, fields: fields.value };
 
   void (async () => {
     try {

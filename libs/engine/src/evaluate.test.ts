@@ -1078,14 +1078,52 @@ test('it hands the flow a copy of the item fields', async () => {
     },
   });
 
-  await ctx.evaluateFlow({
+  const evaluation = await ctx.evaluateFlow({
     flow,
     history: [],
     fields,
     itemSchema: z.object({ brief: z.string(), tags: z.unknown() }),
   });
 
+  expect(evaluation).toStrictEqual({
+    intents: [],
+    verdict: { kind: 'end', reason: 'written' },
+    reads: [],
+    awaits: [],
+    faults: [],
+  });
+
   expect(fields).toStrictEqual({ brief: 'Say hello', tags: ['short'] });
+});
+
+test('it hands the flow a field that the item schema transforms into a function', async () => {
+  const ctx = setupTest();
+
+  const flow = defineFlow({
+    name: 'write',
+    input: z.object({ greet: z.unknown() }),
+    steps: {},
+    recipes: {},
+    run: (item) => end(typeof item.fields.greet),
+  });
+
+  const evaluation = await ctx.evaluateFlow({
+    flow,
+    history: [],
+    fields: { brief: 'Say hello', greet: 'Hello' },
+    itemSchema: z.object({
+      brief: z.string(),
+      greet: z.string().transform((text) => () => text),
+    }),
+  });
+
+  expect(evaluation).toStrictEqual({
+    intents: [],
+    verdict: { kind: 'end', reason: 'function' },
+    reads: [],
+    awaits: [],
+    faults: [],
+  });
 });
 
 test('it keeps a kept result when the flow now computes an input the step refuses', async () => {
@@ -1148,9 +1186,18 @@ test('it gives no handle for a recipe whose step the flow does not declare', asy
     },
   });
 
-  await ctx.evaluateFlow({ flow, history: [] });
+  const evaluation = await ctx.evaluateFlow({ flow, history: [] });
 
-  expect(handleNames).toStrictEqual([]);
+  expect({ handleNames, evaluation }).toStrictEqual({
+    handleNames: [],
+    evaluation: {
+      intents: [],
+      verdict: { kind: 'end', reason: 'written' },
+      reads: [],
+      awaits: [],
+      faults: [],
+    },
+  });
 });
 
 test('it gives a handle for a step declared under the name __proto__', async () => {
@@ -1169,9 +1216,18 @@ test('it gives a handle for a step declared under the name __proto__', async () 
     },
   });
 
-  await ctx.evaluateFlow({ flow, history: [] });
+  const evaluation = await ctx.evaluateFlow({ flow, history: [] });
 
-  expect(handleNames).toStrictEqual(['__proto__']);
+  expect({ handleNames, evaluation }).toStrictEqual({
+    handleNames: ['__proto__'],
+    evaluation: {
+      intents: [],
+      verdict: { kind: 'end', reason: 'written' },
+      reads: [],
+      awaits: [],
+      faults: [],
+    },
+  });
 });
 
 test('it faults with continues-unknown when the continued key names no run of the step', async () => {

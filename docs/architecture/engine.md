@@ -33,8 +33,8 @@ doesn't own, and the evaluation faults with `foreign-await`. A bare promise awai
 handle goes unseen, because telling an awaited promise from an ignored one needs a `then` override,
 which the repo's lint refuses.
 
-A callback the flow chains on a handle without awaiting it can throw after `evaluate` returns. The
-lib can't see that rejection, so the process that calls `evaluate` must catch it.
+A callback the flow chains on a handle without awaiting it can throw during the drain. Nothing in
+the lib handles that rejection, so the process that calls `evaluate` must catch it.
 
 ## Keys and effects
 
