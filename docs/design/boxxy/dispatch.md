@@ -32,7 +32,7 @@ const claimed = await claimNext({ store, policy, now });
 ```
 
 ```ts
-// dispatch module. `policy` is the live version's limits and pools, with the planning signals.
+// dispatch module. `policy` is the live version's limits and pools.
 type Claimed =
   | { readonly kind: 'claimed'; readonly attemptId: string; readonly item: string; readonly key: string; readonly pool: string }
   | {
@@ -45,8 +45,8 @@ type Claimed =
 ### The field bag
 
 Each wanted run carries one bag, built when the server stores the run. [A limit and a
-pool](./kit.md#limits-and-pools) match on it, and so do the planning signals. A later row wins over
-an earlier one of the same name.
+pool](./kit.md#limits-and-pools) match on it, by the names of the kit objects they reference. A
+later row wins over an earlier one of the same name.
 
 ```text
 …          each of the item's fields that is text, a number or a boolean, as text
@@ -176,7 +176,6 @@ wanted_runs       as the engine defines it
 attempts          attempt_id, item, key, attempt, recipe, version, state, session, recorded,
                   input, usage, touched, claimed_at, history_at_claim, started_at
 seats             limit, attempt_id; one row per seat held
-levers            item, lever (defer, expedite), until
 versions          hash, role (live, draft), bundle, manifest, put_by, expires_at
 outbox            sequence, fact, sent; as the record defines it
 cursors           consumer (a sink or a reporter), sequence
@@ -189,7 +188,8 @@ cursors           consumer (a sink or a reporter), sequence
 - The claim runs in one store transaction: it reads wanted runs, takes seats, writes the attempt and
   its facts, and removes the wanted run, or it writes nothing.
 - The claim walks pools in the order the live version lists them. In a pool, it walks wanted runs in
-  the order of the pool's signals.
+  ascending `sort_key`, as [the engine](./engine.md#what-is-stored-per-item) stores it. The claim
+  runs no deployment code.
 - A wanted run belongs to the first pool whose `takes` matches its bag. [The check](./kit.md) faults
   an item type's handle that no pool can take, judged on `type`, `step`, `recipe` and `worker`. A
   run that still matches no pool, because a pool takes on another field, is never claimed, and the
@@ -208,8 +208,6 @@ cursors           consumer (a sink or a reporter), sequence
   seat up.
 - The claim's p99 is under 50 ms at 5,000 open items with 500 wanted runs. A benchmark in the
   store's package fails above it.
-- An item with a `defer` lever has no claimable run until the lever's time. An `expedite` lever puts
-  its runs first in pools that order by `expedited`.
 
 **Attempts and the worker**
 
@@ -307,7 +305,7 @@ cursors           consumer (a sink or a reporter), sequence
 
 - The names of internal functions and files.
 - The tick's period, and the order of reads inside one tick.
-- How the planning signals are computed and indexed for the pool walk.
+- The index the pool walk reads.
 - The moves between an attempt's states, provided each state above keeps its meaning.
 - The column types and indexes of each table, and the columns no doc names.
 

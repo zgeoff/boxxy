@@ -244,16 +244,51 @@ interface Filing {
 
 ### Limits and pools
 
-Policy is data. A limit and a pool match on a run's field bag, which [dispatch](./dispatch.md)
-defines.
+A limit caps the runs that hold a seat at once, and a pool is a queue with an order. Both match a
+run by kit objects, and a pool's order is a sort key the deployment writes. A run's urgency is a
+field of the owner's item type, such as `urgent`, which a person sets by editing the item.
 
 ```ts
+// the deployment
+export const agentSessions = defineLimit({
+  name: 'agent-sessions',
+  max: 7,
+  counts: { worker: agentSession },
+});
+
+export const builds = definePool({
+  name: 'builds',
+  takes: { step: build, type: bug }, // `run.item` is then typed by bug's flow
+  order: (run) => [run.item.urgent ? 0 : 1, run.wantedAt], // ascending, element by element
+});
+
 // @boxxy/kit
-type FieldFilter = Readonly<Record<string, string | readonly string[]>>; // a list matches any member
-// max: the runs that have a seat at once
-interface Limit { readonly name: string; readonly max: number; readonly counts: FieldFilter }
-// order: names of planning signals, such as `expedited` and `oldest`
-interface Pool { readonly name: string; readonly takes: FieldFilter; readonly order: readonly string[] }
+declare function defineLimit<M extends Match>(limit: { name: string; max: number; counts: M }): Limit<M>;
+declare function definePool<M extends Match>(pool: {
+  name: string;
+  takes: M;
+  order: (run: RunView<M>) => SortKey; // pure, like a flow
+}): Pool<M>;
+
+// Each key is a list of matches any member. Item fields are those of the flows of the item types
+// the match admits, and the type check refuses a field none of them declares.
+interface Match {
+  readonly step?: AnyStep | readonly AnyStep[];
+  readonly recipe?: AnyRecipe | readonly AnyRecipe[];
+  readonly worker?: AnyWorker | readonly AnyWorker[];
+  readonly type?: AnyItemType | readonly AnyItemType[];
+  readonly version?: 'live' | 'draft';
+  readonly item?: Readonly<Record<string, string | number | boolean | readonly (string | number | boolean)[]>>;
+}
+
+interface RunView<M extends Match> {
+  readonly item: ItemFieldsOf<M>; // the item's fields, typed by the admitted item types' flows
+  readonly step: string;
+  readonly recipe: string;
+  readonly wantedAt: number; // ms since the epoch; when the key was first wanted since its latest retry
+}
+
+type SortKey = readonly (string | number | boolean | null)[]; // null sorts last
 ```
 
 ### A plug-in, a deployment and the check
@@ -273,11 +308,11 @@ export default defineDeployment({
   recipes: [draftV1, checkV1],
   flows: [writeFlow],
   itemTypes: [article],
-  limits: [{ name: 'agent-sessions', max: 7, counts: { worker: 'agent-session' } }],
-  pools: [{ name: 'all', takes: {}, order: ['expedited', 'oldest'] }],
+  limits: [agentSessions],
+  pools: [definePool({ name: 'all', takes: {}, order: (run) => [run.wantedAt] })],
 });
 
-const checked = checkDeployment({ deployment, live, workers, functions, reporters, signals });
+const checked = checkDeployment({ deployment, live, workers, functions, reporters });
 // → { ok: true, value: CheckedDeployment }
 //   or { ok: false, failure: [{ kind: 'outcome-narrowed', step: 'check', outcome: 'changes-requested', path: 'findings' }] }
 
@@ -309,7 +344,6 @@ interface CheckInput {
   readonly workers: readonly string[]; // the names of the workers the server can host
   readonly functions: readonly string[]; // the names of the functions the server's `fn` runs
   readonly reporters: readonly string[]; // the names of the reporters the server can host
-  readonly signals: readonly string[]; // the names of the planning signals the server knows
 }
 
 // Each step's input and outcomes as JSON Schema, so the contracts cross the API.
@@ -336,7 +370,6 @@ type Fault =
   | { readonly kind: 'unknown-reporter'; readonly itemType: string; readonly reporter: string }
   | { readonly kind: 'report-unbound'; readonly itemType: string; readonly report: string }
   | { readonly kind: 'unknown-item-type'; readonly source: string; readonly name: string }
-  | { readonly kind: 'unknown-signal'; readonly pool: string; readonly signal: string }
   | { readonly kind: 'invalid-settings'; readonly plugin: string; readonly issues: readonly string[] }
   | { readonly kind: 'no-pool'; readonly itemType: string; readonly handle: string }
   | { readonly kind: 'imports-server-package'; readonly module: string }; // a `/server` entry or an adapter
@@ -362,6 +395,11 @@ type Fault =
   `type` or `version`, as `reserved-field`.
 - `no-pool` faults an item type's handle that no pool can take, judged on `step`, `recipe`, `worker`
   and `type` alone.
+- A pool's `order` is pure: it reads only its `run` argument, and returns the same key for the same
+  run. It runs in the evaluator, under the rules for a flow in
+  [versions](./versions.md).
+- The stored version names each matched object by its name, so a limit and a pool cross the API as
+  data.
 - `checkDeployment` checks declarations only: it runs no flow. It returns every fault at once, and
   never throws.
 - A deployment bundle that imports a plug-in's `/server` entry or an adapter package is the fault
@@ -395,6 +433,11 @@ type Fault =
   Every recipe's `worker` then names a sort of worker, and the types still tie the recipe's step and settings
   to the function. The option turned down is a function step that an item type binds without a
   recipe.
+- **A pool's order is a sort key the deployment writes, and urgency is a field of the owner's item
+  type.** boxxy then holds no meaning of its own for "urgent" or "deferred": a person edits the
+  item, and the pool's `takes` or `order` reads the field. Limits and pools match by kit objects,
+  so a misspelt match fails the type check. The option turned down is named planning signals, such
+  as `expedited` and `oldest`, with expedite and defer as levers.
 
 ## Designer's calls and assumptions
 

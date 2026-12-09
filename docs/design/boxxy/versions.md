@@ -96,7 +96,8 @@ type ItemVersion = { readonly kind: 'live' } | { readonly kind: 'pinned'; readon
 - An item's version is set when the item is filed, and no call changes it. An item on `live` is
   evaluated under whichever version is live, so a merged change or a revert moves it. Before a
   change merges, [the plan](./dev-loop.md) shows each open item on `live` that it would change.
-- Limits, pools and the planning signals come from the live version for every item.
+- Limits and pools come from the live version for every item, and a pool's `order` runs in the live
+  version's evaluator.
 - An attempt records the hash of the version it was claimed under, and its result is parsed with
   that version's schema. The server keeps a version's bundle stored while an open item is pinned to
   it or an attempt claimed under it is unsettled, and loads it again after a restart.

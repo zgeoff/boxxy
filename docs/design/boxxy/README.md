@@ -54,8 +54,7 @@ and give each concept one word.
 - **Attempt:** one worker's turn at a run. A run that ends with no kept result gets another
   attempt, until the recipe's attempts are used up.
 - **History:** every attempt of an item, every report it sent, every message it received, and every
-  action of a person that its flow reads, such as a retry, a cancel or a close, in order. A lever
-  that only orders the queue, such as defer, is a fact but no history entry.
+  action of a person that its flow reads, such as a retry, a cancel or a close, in order.
 - **Fact:** one entry in the record, written in the same transaction as the change it describes.
 
 ### Flows
@@ -93,10 +92,8 @@ and give each concept one word.
   each limit it matches.
 - **Seat:** one place in one limit. An attempt takes its seats at the claim, and gives them up when
   it settles.
-- **Pool:** a filter and an order for the wanted runs it takes. The order is a list of signals.
-- **Signal:** a named measure a pool orders by, such as `expedited` or `oldest`.
-- **Lever:** a person's action on an item, such as expedite, defer or retry. It is a fact, and it
-  acts at once.
+- **Pool:** a filter and an order for the wanted runs it takes. The order is a sort key that the
+  deployment computes from each run, such as an item field the owner sets to mark urgent work.
 - **Source:** what files items from outside a flow: a schedule or an event.
 
 ### Packages and versions
@@ -192,7 +189,6 @@ libs/      kit                     the define* functions and the check
            contract                rewritten: the API, with the CLI generated from it
            content-hash · prompt-template
 modules/   dispatch                the claim, the attempt machine, stored evaluations, the outbox
-           planning                pools and levers
            rules                   becomes the deployment loader
 adapters/  store-sqlite · git-subprocess
            sink-jsonl              the built-in fact sink, a JSON-lines file
@@ -207,10 +203,10 @@ packages/  testing                 history fixtures, and the engine's evaluate
 examples/  deployment              an unpublished deployment of invented steps
 ```
 
-These packages are removed: `modules/closeout`, `modules/train`, `adapters/review-noslop`,
+These packages are removed: `modules/closeout`, `modules/planning`, `modules/train`, `adapters/review-noslop`,
 `adapters/verifier-wringer`, `adapters/worker-atc`, `adapters/notifier-atc`,
 `adapters/caller-proof-imp` and `packages/pepys`. What closeout held becomes typed outcomes of the
-steps in a deployment. The merge code of `adapters/forge-github` moves into `@boxxy/github`, and
+steps in a deployment. What planning held becomes each pool's `order`, written in the deployment. The merge code of `adapters/forge-github` moves into `@boxxy/github`, and
 the adapter is removed.
 
 - `@boxxy/kit` and `@boxxy/engine` are pure libs: neither reads a file, a clock or the store.

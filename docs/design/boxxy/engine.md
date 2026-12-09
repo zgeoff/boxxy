@@ -160,8 +160,7 @@ type HistoryEntry =
   | { readonly kind: 'close'; readonly sequence: number; readonly reason: string };
 ```
 
-[The facts](./facts.md) owns `Settled`. A lever that only orders the queue, such as defer or
-expedite, is no history entry: [dispatch](./dispatch.md) reads it.
+[The facts](./facts.md) owns `Settled`.
 
 ### What is stored per item
 
@@ -189,7 +188,9 @@ wanted_runs                      one row per start intent whose state is `wanted
   continues     text  null when the run starts fresh
   fields        json  the run's field bag, as dispatch defines it
   attempt       int   the number the next attempt takes
-  wanted_at     int   when the key was first wanted since its latest retry; `oldest` reads it
+  wanted_at     int   when the key was first wanted since its latest retry
+  pool          text  the first pool whose `takes` matches the bag; null when none does
+  sort_key      json  that pool's `order` for the run, the claim's index within the pool
 ```
 
 ### The explorer
@@ -309,6 +310,9 @@ interface ExploredPath {
 - When `changes` moved while the evaluator ran, the loop writes nothing and evaluates the item
   again.
 - The claim skips every wanted run of a stale item, and never calls the evaluator.
+- The refresh loop computes each wanted run's `pool` and `sort_key` in the evaluator of the live
+  version, beside the item's evaluation, and writes them with the wanted row. An edit of the item
+  and a change of the live version each make the item stale, so its keys are computed again.
 - A wanted row is written per `(item, key)`. It takes the newest evaluation's input, recipe,
   `continues` and fields, and is removed when its key leaves the `wanted` starts.
 - An item whose verdict is `end` has no wanted runs, and each of its keys with an attempt going gets

@@ -38,7 +38,7 @@ type Fact =
   | AttemptSettled
   | ReportSent
   | MessageReceived
-  | LeverRecorded
+  | RunRetried
   | DecisionRecorded
   | VersionLoaded
   | DraftPut
@@ -82,7 +82,7 @@ interface RunWanted extends Envelope<'run.wanted'> {
   readonly run: RunRef;
 
   // The sequence of the fact that caused the evaluation: `item.filed`, `item.edited`, a fact of
-  // an attempt, `item.ended` of an item this one filed, `message.received`, `lever.recorded` or
+  // an attempt, `item.ended` of an item this one filed, `message.received`, `run.retried` or
   // `version.loaded`.
   readonly trigger: number;
 
@@ -156,11 +156,10 @@ type Settled =
   | { readonly kind: 'timed-out' }
   | { readonly kind: 'cancelled' };
 
-// A person changed what runs or when: a retry, a defer, an expedite, a release.
-interface LeverRecorded extends Envelope<'lever.recorded'> {
-  readonly lever: string;
+// A person reopened a used-up key with a fresh budget of attempts.
+interface RunRetried extends Envelope<'run.retried'> {
+  readonly key: string;
   readonly by: string;
-  readonly key: string | null;
 }
 
 // Why the claim picked this run over the others that waited.
@@ -168,7 +167,7 @@ interface DecisionRecorded extends Envelope<'decision.recorded'> {
   readonly attempt: AttemptRef;
   readonly pool: string;
   readonly waiting: number; // runs in the pool at the pick
-  readonly signals: Readonly<Record<string, number>>; // the planning signals that ordered it
+  readonly sortKey: readonly (string | number | boolean | null)[]; // the pool's order for this run
 }
 
 interface VersionLoaded extends Envelope<'version.loaded'> {
@@ -261,7 +260,7 @@ A consumer that joins the facts of one attempt on `attemptId` can answer these q
 | At what cost | tokens by model, and the host's price with its basis                   | `usage`                                          |
 | How it ended | the outcome, or failed, lost, timed out or cancelled                   | `attempt.settled`                                |
 | Why it ran   | the fact that caused the evaluation, and the keys it read              | `trigger` and `reads` of `run.wanted`            |
-| Why then     | the pool, the signals and the seats at the pick                        | `decision.recorded`, `attempt.claimed`           |
+| Why then     | the pool, the run's sort key and the seats at the pick                 | `decision.recorded`, `attempt.claimed`           |
 | Is it real   | whether the item is a try                                              | `try`                                            |
 
 ## Constraints
