@@ -12,7 +12,8 @@ writes nothing.
   inside it and the reason.
 - unreadable: the CLI refuses a file it cannot read, and names the file.
 - live rules: `boxxy status` shows the version and commit of the rules in use under `rules`, and the
-  last rejected load.
+  last rejected load. Can't be driven: the last rejected load, because the harness always reports
+  none.
 
 ## How a user reaches it
 

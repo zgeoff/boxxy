@@ -17,7 +17,8 @@ and `attempt transcript` do take one.
 - evidence: `attempt evidence --kind test` records what the session observed, and prints an ID to
   cite in the close-out. For `--kind check` and `--kind verdict` the server reads the result from
   the pull request's head on GitHub: it records a passed one with that head, records a check with no
-  run yet as `pending`, and refuses one that failed or that the report lacks.
+  run yet as `pending`, and refuses one that failed or that the report lacks. Can't be driven: a
+  failed check, because `action seed-checks` seeds only passed ones.
 - close-out: `attempt close-out` reads JSON from stdin, and refuses a body the phase's schema
   rejects, with each problem.
 - transcript: `attempt transcript` prints the saved transcript of an attempt.

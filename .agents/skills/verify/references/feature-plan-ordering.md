@@ -9,8 +9,8 @@ until `boxxy undefer`, and `boxxy expedite` puts items at the front of their poo
 - defer: a deferred item gets no attempt on a tick, though it still shows the state `ready`.
 - undefer: after `undefer`, the next tick claims the item.
 - expedite: `expedite` takes one item or several, and puts them at the front in the order given.
-  `--expires` ends the expedite at a time. Can't be driven: the reorder itself, because the local
-  rules let seven workers run at once, so one tick claims every ready item.
+  `--expires` ends the expedite at a time. Can't be driven: the reorder itself, because each pool in
+  the local rules sorts by age alone, so an expedite changes no claim.
 - unexpedite: `unexpedite` ends the expedite of one item.
 - refusals: `defer` and `expedite` refuse a missing `--reason`, and an item that does not exist.
 

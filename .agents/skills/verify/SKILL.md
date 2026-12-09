@@ -74,15 +74,16 @@ These hold for every feature, so keep them here and out of each map.
 
 <!-- repo: conventions -->
 
-- Each `bun verify up` starts boxxy on an empty store, with a fake clock, worker, GitHub and
-  notifier. The local server knows one repo, `example/app`, and refuses an item for any other.
+- The first `bun verify up` of a run starts boxxy on an empty store, with a fake clock, worker,
+  GitHub and notifier. A later `up` reuses the running app and its store. The local server knows one
+  repo, `example/app`, and refuses an item for any other.
 - Each time boxxy shows comes from the fake clock, which starts in 1970. Time moves, and a tick
   runs, only when a command moves it, such as `bun verify action tick`, so never wait for it.
 - State from earlier checks stays for the whole run: items, notices, a registered session and the
   rules an action loaded. Find yours by the current item's ID, which `bun verify boxxy current`
   gives, or run `bun verify up --restart` for a clean store.
-- The `file-item`, `land-item` and `hold-at-signoff` actions close the current item before they file
-  the next. Close each other item you leave open with `boxxy run -- item close`, or a later tick
+- The `file-item`, `land-item` and `hold-at-signoff` actions file a new item and close the item that
+  was current. Close each other item you leave open with `boxxy run -- item close`, or a later tick
   claims it.
 - The fakes never fail on their own, so a failure of GitHub, the worker or the notifier is out of
   reach unless a command sets it. Name such a path in `--not-reached`.
@@ -165,8 +166,8 @@ command but `publish`.
   `bun verify boxxy run --get items -- item list --held`. `--stdin '<text>'` feeds stdin.
   `bun verify boxxy run -- <command> --help` prints a command's help.
 - `bun verify action tick` runs one tick. `--minutes` moves the clock first.
-- `bun verify action file-item` files the item you drive, makes it current, and closes the item
-  before it. An item filed through `boxxy run` stays open, and a tick can claim it: file it
+- `bun verify action file-item` files the item you drive, makes it current, and closes the item that
+  was current. An item filed through `boxxy run` stays open, and a tick can claim it: file it
   `--held`, or close it.
 - `bun verify action run-session` runs a whole attempt. To act as the session, run the
   `start-session` action, `attempt` and `hook` commands through `boxxy run`, then the `end-session`

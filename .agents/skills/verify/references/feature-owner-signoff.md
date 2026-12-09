@@ -13,7 +13,7 @@ through at that head, or `send-back` to return the item to build with the owner'
 - list: `signoff list` shows each waiting item with its title, pull request, the head to answer, and
   the rules and paths that matched.
 - approve: after `--verdict approve` at the waiting head, the next ticks run a merge attempt that
-  ends `merged`, the item shows `done`, and `signoff list` is empty.
+  ends `merged`, the item shows `done`, and the item leaves `signoff list`.
 - send back: `--verdict send-back` needs `--findings` or `--findings-file`. The merge attempt ends
   `changes-requested`, the item goes back to build, and the build's launch prompt holds the
   findings.

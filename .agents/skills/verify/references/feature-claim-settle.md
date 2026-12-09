@@ -18,9 +18,9 @@ phase. Under the local rules, an item goes through triage, design, build and rev
 - pull request: a build links the pull request that `gh pr create` printed, through the
   post-tool-use hook, and `item show` lists it under `pullRequests`. After a passed review the item
   shows `waiting` with the reason `pull request open`.
-- wake: an attempt sleeps when the runner reads its session as suspended. `boxxy item wake <item>`
-  asks the runner to wake the item's sleeping attempt, and says so when the item has none. Can't be
-  driven: the harness's fake worker never reports a session as suspended, so no attempt sleeps.
+- wake: an attended design session that the owner leaves alone falls asleep, and its attempt shows
+  `sleeping`. `boxxy item wake <item>` asks the runner to wake it, and the next tick runs it again.
+  `item wake` says so when the item has no sleeping attempt.
 
 ## How a user reaches it
 
@@ -48,6 +48,11 @@ bun verify boxxy run status
 - `--pull-request opened` makes a `built` or `blocked` session link the pull request that
   `action open-pull-request` opened.
 - To see a claim with no session, run `bun verify action tick`, then read `boxxy status`.
+- To put an attempt to sleep, settle triage, then run
+  `bun verify boxxy run -- item edit @current --design-mode attended` and
+  `bun verify action start-session`. Run `bun verify action tick --minutes 241`, and `item show`
+  lists the design attempt as `sleeping`. Run `bun verify boxxy run item wake @current` and one more
+  tick, and the attempt runs again.
 - To send a close-out of your own, drive the session as
   [session-commands](feature-session-commands.md) says.
 
