@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.4.1](https://github.com/zgeoff/boxxy/compare/@boxxy/train@0.4.0...@boxxy/train@0.4.1) (2026-12-09)
+
+
+### Miscellaneous Chores
+
+* **@boxxy/train:** Synchronize boxxy versions
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @boxxy/model bumped to 0.4.1
+
 ## [0.4.0](https://github.com/zgeoff/boxxy/compare/@boxxy/train@0.3.14...@boxxy/train@0.4.0) (2026-12-08)
 
 ### Miscellaneous Chores

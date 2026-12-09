@@ -1,5 +1,35 @@
 # Changelog
 
+## [0.4.1](https://github.com/zgeoff/boxxy/compare/@boxxy/server@0.4.0...@boxxy/server@0.4.1) (2026-12-09)
+
+
+### Miscellaneous Chores
+
+* **@boxxy/server:** Synchronize boxxy versions
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @boxxy/auth-oauth bumped to 0.4.1
+    * @boxxy/caller-proof-imp bumped to 0.4.1
+    * @boxxy/closeout bumped to 0.4.1
+    * @boxxy/content-hash bumped to 0.4.1
+    * @boxxy/contract bumped to 0.4.1
+    * @boxxy/dispatch bumped to 0.4.1
+    * @boxxy/forge-github bumped to 0.4.1
+    * @boxxy/git-subprocess bumped to 0.4.1
+    * @boxxy/model bumped to 0.4.1
+    * @boxxy/notifier-atc bumped to 0.4.1
+    * @boxxy/pepys bumped to 0.4.1
+    * @boxxy/planning bumped to 0.4.1
+    * @boxxy/review-noslop bumped to 0.4.1
+    * @boxxy/rules bumped to 0.4.1
+    * @boxxy/store-sqlite bumped to 0.4.1
+    * @boxxy/verifier-wringer bumped to 0.4.1
+    * @boxxy/worker-atc bumped to 0.4.1
+
 ## [0.4.0](https://github.com/zgeoff/boxxy/compare/@boxxy/server@0.3.14...@boxxy/server@0.4.0) (2026-12-08)
 
 ### ⚠ BREAKING CHANGES

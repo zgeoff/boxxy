@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.4.1](https://github.com/zgeoff/boxxy/compare/@boxxy/cli@0.4.0...@boxxy/cli@0.4.1) (2026-12-09)
+
+
+### Features
+
+* describe each feature as a map, on the new wringer ([#445](https://github.com/zgeoff/boxxy/issues/445)) ([dea6df2](https://github.com/zgeoff/boxxy/commit/dea6df21611b06e77b777a07237162a9ce548c66))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @boxxy/contract bumped to 0.4.1
+    * @boxxy/git-subprocess bumped to 0.4.1
+    * @boxxy/model bumped to 0.4.1
+  * devDependencies
+    * @boxxy/auth-oauth bumped to 0.4.1
+    * @boxxy/dispatch bumped to 0.4.1
+    * @boxxy/rules bumped to 0.4.1
+    * @boxxy/server bumped to 0.4.1
+    * @boxxy/store-sqlite bumped to 0.4.1
+    * @boxxy/verifier-wringer bumped to 0.4.1
+
 ## [0.4.0](https://github.com/zgeoff/boxxy/compare/@boxxy/cli@0.3.14...@boxxy/cli@0.4.0) (2026-12-08)
 
 ### ⚠ BREAKING CHANGES
