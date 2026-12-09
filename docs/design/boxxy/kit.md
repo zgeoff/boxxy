@@ -23,7 +23,8 @@ flowchart LR
 
 ### A step
 
-Steps, `extendStep`, workers, recipes, functions and processes are built: read
+Steps, `extendStep`, workers, recipes, functions, processes, flows, item types, sources, limits,
+pools, the plug-in and the deployment are built: read
 [the kit](../../architecture/kit.md) and the kit's code. The examples in this doc use two invented
 steps, `draft` and `check`, and the recipes and the function below.
 
@@ -118,11 +119,11 @@ every step's worker from one package.
 
 ### An item type and a source
 
-An item type is a name, the schema of its items' fields, and a route. The route picks the flow that
-runs each new item. Filing, sources, limits and pools read the fields through the item type's
-schema, and the chosen flow parses them with its own `input`, so the flow sees only the fields it
-declares. A source files items from outside any flow: on a schedule, or on an event that a plug-in
-delivers. Its `file` function returns the filings, such as one item of type `article` each Monday.
+Item types, routes, `hashKey`, sources and filings are built: read
+[the kit](../../architecture/kit.md#item-types-and-routes) and the kit's code. Filing, sources,
+limits and pools read an item's fields through its item type's schema, and the chosen flow parses
+them with its own `input`, so the flow sees only the fields it declares. The examples in this doc
+use the source and the item types below.
 
 ```ts
 // the deployment
@@ -146,73 +147,18 @@ export const essay = defineItemType({
   schema: z.object({ brief: z.string(), urgent: z.boolean().default(false) }),
   route: (item) => (hashKey(item.key) % 2 === 0 ? writeFlow : writeFlowTerse),
 });
-
-// @boxxy/kit
-declare function defineItemType<Name extends string, Schema extends z.ZodObject>(
-  itemType: { name: Name; schema: Schema } & (
-    | { flow: Flow<z.output<Schema>> }
-    | { route: (item: RouteView<z.output<Schema>>) => Flow<z.output<Schema>> } // pure, like a flow
-  ),
-): ItemType<Name, Schema>;
-
-interface ItemType<Name extends string, Schema extends z.ZodObject> {
-  readonly name: Name; // kept as a literal, so `boxxy.Item` carries it as `type`
-  readonly schema: Schema; // the item's fields
-}
-
-interface RouteView<Fields> {
-  readonly key: string;
-  readonly title: string;
-  readonly fields: Fields; // parsed by the item type's schema
-}
-
-// a deterministic hash, so a split gives the same flow for the same key in every evaluator
-declare function hashKey(key: string): number;
-
-interface ReporterBinding {
-  readonly via: AnyReporter; // a reporter a plug-in declares
-  readonly settings: unknown; // parsed by the reporter's settings schema
-}
-
-interface Source<Trigger extends SourceTrigger> {
-  readonly name: string;
-  readonly on: Trigger;
-  readonly file: (fired: Fired<Trigger>) => readonly Filing[]; // pure: the firing time is an argument
-}
-type SourceTrigger =
-  | { readonly kind: 'schedule'; readonly cron: string; readonly timezone: string }
-  | { readonly kind: 'event'; readonly name: string; readonly payload: z.ZodType };
-
-interface Filing {
-  readonly key: string; // a filing under a key the store holds files nothing
-  readonly type: string; // the item type's name
-  readonly title: string;
-  readonly body?: string;
-  readonly fields: Readonly<Record<string, unknown>>; // parsed by the item type's schema
-}
 ```
 
 ### Types read back from the kit
 
-The kit exports types that read a type back off a kit object, as `z.infer` does off a schema. A
-deployment imports them through a namespace:
-
-```ts
-import type * as boxxy from '@boxxy/kit';
-
-type Article = boxxy.Item<typeof article>; // { key; type: 'article'; title; body; fields: { brief; urgent } }
-type WriteInput = boxxy.Input<typeof writeFlow>; // a flow's input, or a step's: `boxxy.Input<typeof draft>`
-type DraftOutcome = boxxy.Outcome<typeof draft>; // a step's outcome union
-type DraftSettings = boxxy.Settings<typeof draftV1>; // a recipe's, a worker's or a function's settings
-type GoAhead = boxxy.Message<typeof landFlow, 'goAhead'>; // a message a flow receives
-type Landed = boxxy.Report<typeof landFlow, 'landed'>; // a report a flow sends
-```
+The types read back from the kit are built: read
+[the kit](../../architecture/kit.md#types-read-back-from-a-declaration).
 
 ### Limits and pools
 
-A limit caps the runs that hold a seat at once, and a pool is a queue with an order. Both match a
-run by kit objects, and a pool's order is a sort key the deployment writes. A run's urgency is a
-field of the owner's item type, such as `urgent`, which a person sets by editing the item.
+Limits and pools are built: read [the kit](../../architecture/kit.md#limits-and-pools) and the
+kit's code. A run's urgency is a field of the owner's item type, such as `urgent`, which a person
+sets by editing the item. The examples in this doc use the limit and the pool below.
 
 ```ts
 // the deployment
@@ -227,35 +173,6 @@ export const builds = definePool({
   takes: { step: build, type: bug }, // `run.item` is then typed by bug's schema
   order: (run) => [run.item.urgent ? 0 : 1, run.wantedAt], // ascending, element by element
 });
-
-// @boxxy/kit
-declare function defineLimit<M extends Match>(limit: { name: string; max: number; counts: M }): Limit<M>;
-declare function definePool<M extends Match>(pool: {
-  name: string;
-  takes: M;
-  order: (run: RunView<M>) => SortKey; // pure, like a flow
-}): Pool<M>;
-
-// Each key is a list of matches any member. Item fields are those of the item types the match
-// admits, and the type check refuses a field none of them declares.
-interface Match {
-  readonly step?: AnyStep | readonly AnyStep[];
-  readonly recipe?: AnyRecipe | readonly AnyRecipe[];
-  readonly worker?: AnyWorker | readonly AnyWorker[];
-  readonly type?: AnyItemType | readonly AnyItemType[];
-  readonly version?: 'live' | 'draft';
-  readonly item?: Readonly<Record<string, string | number | boolean | readonly (string | number | boolean)[]>>;
-}
-
-interface RunView<M extends Match> {
-  readonly item: ItemFieldsOf<M>; // the item's fields, typed by the admitted item types' schemas
-  readonly step: string;
-  readonly recipe: string;
-  readonly wantedAt: number; // ms since the epoch; when the key was first wanted since its latest retry
-  readonly filedAt: number; // ms since the epoch; when the item was filed, for an oldest-first order
-}
-
-type SortKey = readonly (string | number | boolean | null)[]; // null sorts last
 ```
 
 ### A plug-in, a deployment and the check

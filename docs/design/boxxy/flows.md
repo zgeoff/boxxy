@@ -180,8 +180,9 @@ declare function first<Result>(
 ): Promise<{ readonly index: number; readonly result: Result }>;
 ```
 
-`StepResult` belongs to [the built kit](../../architecture/kit.md), and `Filing` to
-[the kit design](./kit.md).
+The kit's declarations of a flow, its handles and its tools are built: read
+[the kit](../../architecture/kit.md#flows) and the kit's code, which also holds `StepResult` and
+`Filing`. `hold`, `end` and `first` are still unbuilt.
 
 ## Constraints
 

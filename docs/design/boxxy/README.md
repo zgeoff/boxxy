@@ -16,8 +16,8 @@ cheaply.
 
 Three of the rebuild's libs are built. The model lib holds the fact types, described in
 [the facts](../../architecture/facts.md), and the history and fact sink types. The kit holds steps,
-workers, recipes, functions, processes and the plug-in declaration, described in
-[the kit](../../architecture/kit.md); its item types, sources, limits, pools and check are still
+workers, recipes, functions, processes, flows, item types, sources, limits, pools, and the plug-in
+and deployment declarations, described in [the kit](../../architecture/kit.md); its check is still
 unbuilt. The contract lib holds the API's oRPC contract, described in
 [the API contract](../../architecture/contract.md). The other packages on `main` are the ones the
 rebuild keeps.
