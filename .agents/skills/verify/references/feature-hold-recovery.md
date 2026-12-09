@@ -9,8 +9,8 @@ with `--phase`.
 
 - hold: after a `needs-owner` triage or a `blocked` build settles, the item shows the state
   `waiting` with that reason, and its position shows `kind: hold`.
-- retry: `item retry` lifts the hold and resets the attempt counts. The item shows `ready` again, in
-  the phase the hold named.
+- retry: `item retry` lifts the hold. The item shows `ready` again, in the phase the hold named.
+- attempt counts: a retry resets the item's attempt counts. Can't be driven: no command shows them.
 - retry to a phase: `item retry --phase <phase>` sets the position to that phase, in a new round. It
   refuses a phase the pipeline lacks.
 - next attempt: the next tick claims the item in the chosen phase.
@@ -33,6 +33,9 @@ bun verify boxxy run item show @current
 
 - After the `needs-owner` session, `item show` gives the hold in `item.position`. After the retry
   and the next session, `attempts` lists a design attempt.
+- To lift the hold through MCP, run
+  `bun verify mcp call item_retry --args '{"item":"<item ID>","phase":"design"}'` in place of
+  `item retry`. Take the ID from `bun verify boxxy current`.
 - For a hold from a build, take the item through `accepted` and `designed` sessions, open a pull
   request, and run a build with `--close-out blocked --pull-request opened`. A retry to `review`
   then needs that pull request for its `passed` review.

@@ -12,7 +12,8 @@ read tools, such as `item_get`. With a `write` token, it may call every tool, su
 - read tools: `mcp tools` marks the tools that a read token may call. A write tool refuses a read
   token. Can't be driven on `local`: the local client holds both scopes.
 - tool calls: a tool answers what the matching CLI command answers, in `structuredContent`. A failed
-  call is marked as an error, with the server's reason.
+  call sets `isError` and has no `structuredContent`. Its `content` holds the server's error as
+  text, with the error's code and reason.
 - one handler: an item that a tool files shows in the CLI, and the reverse.
 - client admin: the owner manages clients and grants with `boxxy auth`. Can't be driven on `local`:
   the harness serves the door beside the server, and the server's own listener has none.

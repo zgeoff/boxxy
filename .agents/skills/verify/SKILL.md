@@ -77,8 +77,10 @@ These hold for every feature, so keep them here and out of each map.
 - The first `bun verify up` of a run starts boxxy on an empty store, with a fake clock, worker,
   GitHub and notifier. A later `up` reuses the running app and its store. The local server knows one
   repo, `example/app`, and refuses an item for any other.
-- Each time boxxy shows comes from the fake clock, which starts in 1970. Time moves, and a tick
-  runs, only when a command moves it, such as `bun verify action tick`, so never wait for it.
+- Each time boxxy shows comes from the fake clock, which starts in 1970. Only a command moves it, so
+  never wait for it. Pass `--minutes` to `action run-session`, which refuses to run without it, and
+  to `action tick` whenever a step waits on time: a tick without it moves no time, so a merge after
+  a sign-off never runs.
 - State from earlier checks stays for the whole run: items, notices, a registered session and the
   rules an action loaded. Find yours by the current item's ID, which `bun verify boxxy current`
   gives, or run `bun verify up --restart` for a clean store.

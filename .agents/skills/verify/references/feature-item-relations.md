@@ -34,6 +34,11 @@ bun verify boxxy run status
   answer, and read it with `bun verify boxxy run item show <ref>`: `relations` holds the `blocks`
   relation, and `item.derived.state` reads `blocked`.
 - After the tick, `status` lists a live attempt for the blocker and none for the blocked item.
+- To add a relation from a close-out, start a session with `bun verify action start-session`, and
+  close it out by the steps in [session-commands](feature-session-commands.md), with
+  `"relations":[{"type":"blocks","target":"<item ID>"}]` in the body. After
+  `bun verify action end-session --attempt <attempt>`, `item show` of the target lists the relation,
+  added by the runner.
 - Remove the relation with `bun verify boxxy run relation remove <source> blocks <target>`. Add one
   for another pair of items with `bun verify boxxy run relation add <source> blocks <target>`.
 

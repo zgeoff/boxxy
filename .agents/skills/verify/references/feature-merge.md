@@ -7,7 +7,8 @@ at the reviewed head.
 
 ## Sub-features
 
-- waiting: after a passed review, the item shows `waiting` with the reason `pull request open`.
+- waiting: after a passed review, the item shows `waiting` with the reason `pull request open`. An
+  item held at the sign-off shows `waiting` too, with the reason `owner sign-off`.
 - watched merge: when the pull request merges on GitHub, boxxy's watch marks the item `done`, and
   `item show` lists the pull request as `merged`.
 - merge step: under rules with a merge phase, a merge attempt reads the checks and merges at the
@@ -32,11 +33,11 @@ bun verify boxxy run -- item list --state done
 
 - `action land-item` files an item, runs its triage, design, build and review sessions, and merges
   its pull request on the fake forge. boxxy's watch then sees the merge.
-- To see boxxy's own merge step, hold an item at the sign-off and approve it, as
-  [owner-signoff](feature-owner-signoff.md) says: two ticks after the approval, a merge attempt ends
-  `merged`.
-- To stop before the merge, run the sessions of [claim-settle](feature-claim-settle.md) yourself,
-  and read the item after the passed review.
+- To see boxxy's own merge step, hold an item at the sign-off and approve it with `item signoff`, as
+  [owner-signoff](feature-owner-signoff.md) says. After two runs of `action tick --minutes 1`, a
+  merge attempt ends `merged`.
+- To stop before the merge, run the commands under "How to drive it" in
+  [claim-settle](feature-claim-settle.md) up to its `passed` session, and read the item.
 
 ## Gotchas
 
