@@ -43,8 +43,9 @@ and give each concept one word.
 ### Work and its parts
 
 - **Item:** one piece of work, with a type, a title, a body and fields.
-- **Item type:** a sort of work. It picks a flow, the recipe for each of the flow's handles, and the
-  reporter for each of the flow's reports. An item names its item type in its `type` field.
+- **Item type:** a sort of work, with the schema of its items' fields. Its binding picks a flow, the
+  recipe for each of the flow's handles, and the reporter for each of the flow's reports. An item
+  names its item type in its `type` field.
 - **Step:** a published contract for one unit of work: a name, an input and one output per outcome.
 - **Outcome:** one of a step's named results, such as `built` or `changes-requested`, with its
   typed value.
@@ -60,7 +61,7 @@ and give each concept one word.
 ### Flows
 
 - **Flow:** a deterministic async function from an item and its history to the intents it has and
-  its verdict. The engine runs it again from the top at each evaluation, and the author never sees
+  its verdict. Its type states the fields it reads, a subset of each item type it serves. The engine runs it again from the top at each evaluation, and the author never sees
   the replay.
 - **Handle:** what a flow holds for one of its steps. A flow reaches a step only through its handle.
 - **Intent:** what one evaluation asks for under a key: start a run, cancel a run, file an item, or

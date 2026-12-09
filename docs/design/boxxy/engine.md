@@ -48,7 +48,8 @@ const evaluation = await evaluate({
 // but the flow's own promises.
 interface EvaluateInput {
   readonly flow: AnyFlow; // kit
-  readonly item: Item<z.ZodObject>; // kit; `fields` as stored, parsed here by the flow's schema
+  readonly itemType: AnyItemType; // kit; its schema parses the item's fields here
+  readonly item: ItemBase; // kit; `fields` as stored
   readonly history: readonly HistoryEntry[]; // oldest first
   // each key with an attempt that has not settled, and each key of a filed item that is open, with
   // the effect that holds the key, so the replay check sees a claim before its history entry
@@ -290,7 +291,7 @@ interface ExploredPath {
   `unknown-item-type` or a `filing-refused` fault on the filing item, which holds with `flow fault`
   and files nothing.
 - A filed item is stored stale and evaluated by the refresh loop. No evaluation runs inside another.
-- An item whose own fields its flow's schema refuses, such as after an edit, holds with a
+- An item whose own fields its item type's schema refuses, such as after an edit, holds with a
   `fields-refused` fault.
 
 **The stored evaluation**

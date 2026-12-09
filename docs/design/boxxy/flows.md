@@ -35,11 +35,13 @@ for the run again.
 
 The examples use two invented steps, `draft` and `check`, which [the kit](./kit.md#a-step) declares.
 
+A flow states the fields it reads as a TypeScript type, and an item type whose items have those
+fields can bind it. The [item type](./kit.md#an-item-type-and-a-source) owns the schema.
+
 ```ts
 // the deployment
-export const writeFlow = defineFlow({
+export const writeFlow = defineFlow<{ readonly fields: { readonly brief: string } }>()({
   name: 'write',
-  item: z.object({ brief: z.string() }), // the schema of the item's fields
   steps: { draft, check },
 
   async run(item, { draft, check }) {
@@ -90,30 +92,33 @@ what it finds.
 
 ```ts
 // @boxxy/kit
-interface FlowDeclaration<
-  Fields extends z.ZodObject,
-  Steps extends Readonly<Record<string, AnyStep>>,
-> {
+// Need is what the flow reads, such as `{ fields: { brief: string } }`, or a union of
+// `boxxy.Item<typeof …>` that the flow narrows on `item.type`.
+declare function defineFlow<Need extends ItemNeed>(): <Steps extends Readonly<Record<string, AnyStep>>>(
+  flow: FlowDeclaration<Need, Steps>,
+) => Flow<Need, Steps>;
+
+interface FlowDeclaration<Need extends ItemNeed, Steps extends Readonly<Record<string, AnyStep>>> {
   readonly name: string;
-  readonly item: Fields;
   readonly steps: Steps; // the key of each entry is the step's handle name
 
   // Pure: no I/O, no clock, no random number. A return of nothing means the item waits on the
   // runs and items the flow started.
   readonly run: (
-    item: Item<Fields>,
+    item: ItemBase & Need,
     steps: { readonly [K in keyof Steps]: StepHandle<Steps[K]> },
     tools: FlowTools,
   ) => Promise<Verdict | void> | Verdict | void;
 }
 
-interface Item<Fields extends z.ZodObject> {
+interface ItemBase {
   readonly key: string;
   readonly type: string; // the item type's name
   readonly title: string;
   readonly body: string;
-  readonly fields: z.output<Fields>; // parsed by the flow's `item` schema
+  readonly fields: object; // parsed by the item type's schema
 }
+type ItemNeed = { readonly type?: string; readonly fields: object };
 
 interface StepHandle<S extends AnyStep> {
   start(key: string, input: z.input<S['input']>, options?: StartOptions): Run<StepResult<S>>;
@@ -182,8 +187,6 @@ declare function first<Result>(
   the key.
 - An awaited filed item resolves when that item ends, with its end reason. It stays pending while
   that item holds.
-- A flow's `item` schema declares no field that the field bag reserves. The check in
-  [the kit](./kit.md) faults one.
 
 ## Decisions
 

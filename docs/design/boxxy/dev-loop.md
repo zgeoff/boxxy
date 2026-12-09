@@ -123,11 +123,11 @@ interface HistoryBuilder<K extends AnyItemType> {
 }
 
 declare function buildHistory<K extends AnyItemType>(itemType: K): HistoryBuilder<K>;
-declare function loadHistory<K extends AnyItemType>(itemType: K, path: string): Promise<{ item: Item<z.ZodObject>; history: HistoryBuilder<K> }>;
+declare function loadHistory<K extends AnyItemType>(itemType: K, path: string): Promise<{ item: ItemBase; history: HistoryBuilder<K> }>;
 
 // The engine's `evaluate`, with an item type in place of the flow and its recipes, and a builder
 // in place of the history and the going keys. It returns what the engine's returns, unchanged.
-declare function evaluate<K extends AnyItemType>(input: { itemType: K; item: Item<z.ZodObject>; history: HistoryBuilder<K> }): Promise<Evaluation>;
+declare function evaluate<K extends AnyItemType>(input: { itemType: K; item: ItemBase; history: HistoryBuilder<K> }): Promise<Evaluation>;
 ```
 
 [The engine](./engine.md) defines `Evaluation` and `evaluate`. The history builder gives each

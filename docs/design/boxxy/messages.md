@@ -40,9 +40,8 @@ import { isSteering } from './steering';
 
 const pullRequest = z.object({ repo: z.string(), number: z.number().int() }); // as `merge` takes it
 
-export const landFlow = defineFlow({
+export const landFlow = defineFlow<{ readonly fields: { readonly repo: string; readonly spec: string } }>()({
   name: 'land',
-  item: z.object({ repo: z.string(), spec: z.string() }),
   steps: { build, diff, merge },
   reports: {
     goAheadNeeded: z.object({
@@ -185,11 +184,11 @@ const filed = await client.item.file({
 });
 // → { item: 'item-412', filed: true }
 //   or { item: 'item-412', filed: false } when the key is already filed
-//   or error { code: 'fields_refused', message: "The flow 'idea' refuses the fields: …",
+//   or error { code: 'fields_refused', message: "The item type 'idea' refuses the fields: …",
 //              next: 'boxxy item file --type idea --key … --fields …' }
 ```
 
-The server parses `fields` with the `item` schema of the type's flow, in the live version. The
+The server parses `fields` with the item type's schema, in the live version. The
 filing writes an `item.filed` fact whose `filedBy` names the caller.
 
 ### Sending a message

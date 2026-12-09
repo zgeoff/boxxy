@@ -184,9 +184,12 @@ interface FunctionContext<Settings extends z.ZodObject> {
 
 ### An item type and a source
 
-An item type names a sort of work. It picks the flow, the recipe for each of the flow's steps by
-handle name, and the reporter for each of the flow's [reports](./messages.md). It can also send
-boxxy's own facts about its items, such as `item.held`, to a reporter. A source files items from
+An item type names a sort of work and owns the schema of its items' fields. Filing, sources,
+limits and pools read the fields through that one schema. A binding picks the item type's flow, the
+recipe for each of the flow's steps by handle name, and the reporter for each of the flow's
+[reports](./messages.md). It can also send boxxy's own facts about its items, such as `item.held`,
+to a reporter. The item type and its binding are two calls, so a flow can name the item type in its
+own type. A source files items from
 outside any flow: on a schedule, or on an event that a plug-in delivers. Its `file` function returns
 the filings, such as one item of type `article` each Monday.
 
@@ -202,15 +205,25 @@ export const weekly = defineSource({
 
 export const article = defineItemType({
   name: 'article',
-  flow: writeFlow,
+  schema: z.object({ brief: z.string(), urgent: z.boolean().default(false) }),
+});
+
+export const articleWork = bindItemType(article, {
+  flow: writeFlow, // a type error unless an article is what writeFlow needs
   recipes: { draft: draftV1, check: checkV1 },
   reporters: { published: { via: chatMessage, settings: { channel: 'writing' } } },
   facts: { 'item.held': [{ via: chatMessage, settings: { channel: 'writing' } }] },
 });
 
 // @boxxy/kit
-interface ItemType<F extends AnyFlow> {
-  readonly name: string;
+interface ItemType<Name extends string, Schema extends z.ZodObject> {
+  readonly name: Name; // kept as a literal, so `boxxy.Item` carries it as `type`
+  readonly schema: Schema; // the item's fields
+}
+
+// An item type's work: `boxxy.Item<T>` must be assignable to the flow's need.
+interface ItemTypeBinding<T extends AnyItemType, F extends AnyFlow> {
+  readonly itemType: T;
   readonly flow: F;
   readonly recipes: { readonly [K in keyof F['steps']]: Recipe<F['steps'][K], AnyWorker> };
   // one binding per report the flow declares
@@ -238,8 +251,24 @@ interface Filing {
   readonly type: string; // the item type's name
   readonly title: string;
   readonly body?: string;
-  readonly fields: Readonly<Record<string, unknown>>; // parsed by the `item` schema of the type's flow
+  readonly fields: Readonly<Record<string, unknown>>; // parsed by the item type's schema
 }
+```
+
+### Types read back from the kit
+
+The kit exports types that read a type back off a kit object, as `z.infer` does off a schema. A
+deployment imports them through a namespace:
+
+```ts
+import type * as boxxy from '@boxxy/kit';
+
+type Article = boxxy.Item<typeof article>; // { key; type: 'article'; title; body; fields: { brief; urgent } }
+type DraftInput = boxxy.Input<typeof draft>; // a step's input
+type DraftOutcome = boxxy.Outcome<typeof draft>; // a step's outcome union
+type DraftSettings = boxxy.Settings<typeof draftV1>; // a recipe's, a worker's or a function's settings
+type GoAhead = boxxy.Message<typeof landFlow, 'goAhead'>; // a message a flow receives
+type Landed = boxxy.Report<typeof landFlow, 'landed'>; // a report a flow sends
 ```
 
 ### Limits and pools
@@ -258,7 +287,7 @@ export const agentSessions = defineLimit({
 
 export const builds = definePool({
   name: 'builds',
-  takes: { step: build, type: bug }, // `run.item` is then typed by bug's flow
+  takes: { step: build, type: bug }, // `run.item` is then typed by bug's schema
   order: (run) => [run.item.urgent ? 0 : 1, run.wantedAt], // ascending, element by element
 });
 
@@ -270,8 +299,8 @@ declare function definePool<M extends Match>(pool: {
   order: (run: RunView<M>) => SortKey; // pure, like a flow
 }): Pool<M>;
 
-// Each key is a list of matches any member. Item fields are those of the flows of the item types
-// the match admits, and the type check refuses a field none of them declares.
+// Each key is a list of matches any member. Item fields are those of the item types the match
+// admits, and the type check refuses a field none of them declares.
 interface Match {
   readonly step?: AnyStep | readonly AnyStep[];
   readonly recipe?: AnyRecipe | readonly AnyRecipe[];
@@ -282,7 +311,7 @@ interface Match {
 }
 
 interface RunView<M extends Match> {
-  readonly item: ItemFieldsOf<M>; // the item's fields, typed by the admitted item types' flows
+  readonly item: ItemFieldsOf<M>; // the item's fields, typed by the admitted item types' schemas
   readonly step: string;
   readonly recipe: string;
   readonly wantedAt: number; // ms since the epoch; when the key was first wanted since its latest retry
@@ -307,7 +336,7 @@ export default defineDeployment({
   steps: [draft],
   recipes: [draftV1, checkV1],
   flows: [writeFlow],
-  itemTypes: [article],
+  itemTypes: [articleWork],
   limits: [agentSessions],
   pools: [definePool({ name: 'all', takes: {}, order: (run) => [run.wantedAt] })],
 });
@@ -325,7 +354,7 @@ interface Plugin {
   readonly reporters?: readonly AnyReporter[];
   readonly recipes?: readonly AnyRecipe[];
   readonly flows?: readonly AnyFlow[];
-  readonly itemTypes?: readonly AnyItemType[];
+  readonly itemTypes?: readonly AnyItemTypeBinding[];
   readonly sources?: readonly AnySource[];
   readonly settings?: z.ZodType; // the schema of the settings a deployment gives this plug-in
 }
@@ -362,7 +391,7 @@ type Fault =
   | { readonly kind: 'outcome-narrowed'; readonly step: string; readonly outcome: string; readonly path: string }
   | { readonly kind: 'outcome-field-required'; readonly step: string; readonly outcome: string; readonly path: string }
   | { readonly kind: 'extension-narrowed'; readonly step: string; readonly schema: 'input' | 'outcomes'; readonly path: string }
-  | { readonly kind: 'reserved-field'; readonly flow: string; readonly field: string }
+  | { readonly kind: 'reserved-field'; readonly itemType: string; readonly field: string }
   | { readonly kind: 'unknown-worker'; readonly recipe: string; readonly worker: string }
   | { readonly kind: 'unknown-function'; readonly recipe: string; readonly function: string }
   // the server's put only: the worker's plug-in refused the recipe, such as an agent out of scope
@@ -391,8 +420,13 @@ type Fault =
   removed outcome, a removed field and a field that turns required, loses an enum member or changes
   type, as `outcome-narrowed` with the path of what changed. A flow's `receives` schema takes the
   same rule against the live version, since a stored message is never parsed again.
-- The check faults a flow's `item` schema that declares a field named `step`, `recipe`, `worker`,
+- The check faults an item type's schema that declares a field named `step`, `recipe`, `worker`,
   `type` or `version`, as `reserved-field`.
+- An item type binds a flow only when `boxxy.Item` of the item type is assignable to the flow's
+  need. TypeScript checks this when the deployment compiles; `checkDeployment` doesn't, since it
+  reads declarations as data.
+- A deployment binds each item type once. A second binding of one item type is a `duplicate` of
+  `item-type`.
 - `no-pool` faults an item type's handle that no pool can take, judged on `step`, `recipe`, `worker`
   and `type` alone.
 - A pool's `order` is pure: it reads only its `run` argument, and returns the same key for the same
@@ -433,6 +467,10 @@ type Fault =
   Every recipe's `worker` then names a sort of worker, and the types still tie the recipe's step and settings
   to the function. The option turned down is a function step that an item type binds without a
   recipe.
+- **The item type owns the item's schema, and a flow states what it needs as a TypeScript type.**
+  A flow needs a subset of an item type, so one flow serves several item types, and a field only a
+  pool or a limit reads, such as `urgent`, stays out of the flow. The option turned down is the
+  schema on the flow, which put scheduling fields such as `urgent` into every flow.
 - **A pool's order is a sort key the deployment writes, and urgency is a field of the owner's item
   type.** boxxy then holds no meaning of its own for "urgent" or "deferred": a person edits the
   item, and the pool's `takes` or `order` reads the field. Limits and pools match by kit objects,
