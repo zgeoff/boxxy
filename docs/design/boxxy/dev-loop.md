@@ -93,16 +93,16 @@ test('a review that asks for changes sends its findings to a second build', asyn
 });
 
 test('the changed flow still merges a real item', async () => {
-  const { item, history } = await loadHistory(bug, 'fixtures/item-412.json'); // from `boxxy history pull`
+  const { item, history } = await loadHistory(buildFlow, 'fixtures/item-412.json'); // from `boxxy history pull`
 
-  expect((await evaluate({ itemType: bug, item, history })).verdict).toStrictEqual({ kind: 'end', reason: 'merged' });
+  expect((await evaluate({ flow: buildFlow, item, history })).verdict).toStrictEqual({ kind: 'end', reason: 'merged' });
 });
 ```
 
 ```ts
 // @boxxy/testing. It imports libs only: the kit and the engine.
-// A handle name is a key of the item type's flow's `steps`, as in the item type's `recipes`.
-interface HistoryBuilder<K extends AnyItemType> {
+// A handle name is a key of the flow's `steps`, as in its `recipes`.
+interface HistoryBuilder<K extends AnyFlow> {
   // a settled attempt; the value must fit the schema of the named outcome of that step
   done<H extends HandleOf<K>, O extends OutcomeOf<K, H>>(handle: H, key: string, outcome: O, value: ValueOf<K, H, O>): HistoryBuilder<K>;
   failed(handle: HandleOf<K>, key: string, how?: 'failed' | 'lost' | 'timed-out'): HistoryBuilder<K>;
@@ -122,16 +122,16 @@ interface HistoryBuilder<K extends AnyItemType> {
   close(reason: string): HistoryBuilder<K>;
 }
 
-declare function buildHistory<K extends AnyItemType>(itemType: K): HistoryBuilder<K>;
-declare function loadHistory<K extends AnyItemType>(itemType: K, path: string): Promise<{ item: ItemBase; history: HistoryBuilder<K> }>;
+declare function buildHistory<K extends AnyFlow>(flow: K): HistoryBuilder<K>;
+declare function loadHistory<K extends AnyFlow>(flow: K, path: string): Promise<{ item: ItemBase; history: HistoryBuilder<K> }>;
 
-// The engine's `evaluate`, with an item type in place of the flow and its recipes, and a builder
-// in place of the history and the going keys. It returns what the engine's returns, unchanged.
-declare function evaluate<K extends AnyItemType>(input: { itemType: K; item: ItemBase; history: HistoryBuilder<K> }): Promise<Evaluation>;
+// The engine's `evaluate`, with a builder in place of the history and the going keys, and the item's
+// fields parsed by the flow's `input` alone. It returns what the engine's returns, unchanged.
+declare function evaluate<K extends AnyFlow>(input: { flow: K; item: ItemBase; history: HistoryBuilder<K> }): Promise<Evaluation>;
 ```
 
 [The engine](./engine.md) defines `Evaluation` and `evaluate`. The history builder gives each
-entry the recipe the item type binds to its handle, counts each key's attempts from 1, and numbers
+entry the recipe the flow binds to its handle, counts each key's attempts from 1, and numbers
 the entries in the order of the calls.
 
 ### The plan
@@ -329,8 +329,8 @@ interface Why {
 - **The loop is in the first version.** A draft, a plan and a try matter more than a second agent
   harness.
 - **An item records which version it runs on, set once at filing.** Most items follow the live
-  version. A try uses that one field, and so would running a share of new items on a second
-  version.
+  version, and a try uses that one field. A split of new items between two merged variants is a
+  route, as [the kit](./kit.md#an-item-type-and-a-source) defines.
 - **An item on a draft is a throwaway copy.** It never becomes real work.
 - **Trying a change costs one draft put and one try.** Running many trials at once is not a goal of
   the first version, and nothing in the design blocks it.
@@ -384,9 +384,8 @@ interface Why {
 
 ## Out of scope
 
-- Running a share of one item type's new items on a second merged version, and a verdict on the
-  result. An item's version field already holds a pinned version, so the first version
-  builds nothing for it. The record's facts are the data a consumer would judge one from.
+- A verdict on a split between two flows. The record's `item.filed` facts name each item's flow,
+  and a consumer judges the split from them.
 - The explorer, which feeds a flow every outcome of its runs. The first version exercises a flow
   through fixtures, the plan and tries. The explorer's contract is in [the engine](./engine.md).
 

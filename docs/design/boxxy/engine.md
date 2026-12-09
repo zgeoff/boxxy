@@ -47,9 +47,9 @@ const evaluation = await evaluate({
 // engine lib (`@boxxy/engine`). Pure: it reads no store, clock or environment, and awaits nothing
 // but the flow's own promises.
 interface EvaluateInput {
-  readonly flow: AnyFlow; // kit
-  readonly itemType: AnyItemType; // kit; its schema parses the item's fields here
-  readonly item: ItemBase; // kit; `fields` as stored
+  readonly flow: AnyFlow; // kit; the flow the item was routed to at filing
+  readonly itemType: AnyItemType; // kit; its schema parses the item's stored fields first
+  readonly item: ItemBase; // kit; `fields` as stored, which the flow's `input` then parses
   readonly history: readonly HistoryEntry[]; // oldest first
   // each key with an attempt that has not settled, and each key of a filed item that is open, with
   // the effect that holds the key, so the replay check sees a claim before its history entry
@@ -57,10 +57,9 @@ interface EvaluateInput {
     readonly key: string;
     readonly effect: { readonly kind: 'step'; readonly step: string } | { readonly kind: 'file'; readonly itemType: string };
   }[];
-  // The item's type: the flow's handle name (the key in its `steps`) to recipe. The engine takes
-  // each handle's step from its recipe, so a step a deployment extended is the one it parses with.
-  readonly recipes: Readonly<Record<string, AnyRecipe>>;
 }
+// The engine takes each handle's recipe from the flow's `recipes`, and the handle's step from that
+// recipe, so a step a deployment extended is the one it parses with.
 
 declare function evaluate(input: EvaluateInput): Promise<Evaluation>;
 
@@ -117,6 +116,24 @@ type FlowFault =
   // from the explorer alone: every run settled, and the flow neither ended, held nor asked for more
   | { readonly kind: 'stuck'; readonly path: readonly string[] };
 ```
+
+### Routing
+
+```ts
+// engine lib. Pure, like `evaluate`, and run in the same evaluator.
+const routed = route({ itemType: bug, item });
+// → { ok: true, value: { flow: 'build' } }
+//   or { ok: false, failure: { kind: 'fields-refused', issues: ['fields.repo: Required'] } }
+declare function route(input: { itemType: AnyItemType; item: ItemBase }): Result<{ flow: string }, FlowFault>;
+```
+
+- The server routes an item once, when it files it, whether a person, a source or a flow files it.
+  The filing stores the flow's name on the item and on its `item.filed` fact, and no later
+  evaluation routes it again. A changed route applies only to items filed after the change.
+- Routing calls the item type's `route`, or takes its constant `flow`, then parses the item's fields
+  with that flow's `input`. A refusal files nothing: the API answers `fields_refused`, a flow's
+  filing is a `filing-refused` fault, and a source logs the filing it dropped.
+- A route that throws or passes the evaluator's time limit files nothing, the same way.
 
 ### The history
 
@@ -264,7 +281,8 @@ interface ExploredPath {
   message.
 - An evaluation with a fault has the verdict `hold`, with the reason `flow fault`, and no intents.
 - A verdict of `hold` from the flow keeps the runs the flow started wanted.
-- An item whose item type the version lacks holds with the reason `item type removed`.
+- An item whose item type the version lacks holds with the reason `item type removed`, and one
+  whose routed flow the version lacks holds with the reason `flow removed`.
 
 **Attempts and cancels**
 
@@ -287,12 +305,13 @@ interface ExploredPath {
   item whose stored `filings` hold its key. A filing that binds to an item that has already ended
   gets the entry in the transaction that stores the evaluation.
 - Before the refresh loop files anything, it checks each `file` intent: the version has the item
-  type, and the type's schema accepts the fields. A filing that fails either is an
+  type, the type's schema accepts the fields, and the item routes to a flow that accepts them. A
+  filing that fails any of these is an
   `unknown-item-type` or a `filing-refused` fault on the filing item, which holds with `flow fault`
   and files nothing.
 - A filed item is stored stale and evaluated by the refresh loop. No evaluation runs inside another.
-- An item whose own fields its item type's schema refuses, such as after an edit, holds with a
-  `fields-refused` fault.
+- An item whose own fields its item type's schema, or its flow's `input`, refuses, such as after an
+  edit, holds with a `fields-refused` fault.
 
 **The stored evaluation**
 

@@ -3,8 +3,8 @@
 - **Decision records:** [0005](../../decisions/0005-the-core-stays-generic.md)
 
 A flow tells people what they need to know through reports, and hears back through messages. A
-report goes out: the flow declares it, sends it from its code under a key, and the item type binds
-it to a reporter, a plug-in that delivers it somewhere, such as an agent's session or a chat
+report goes out: the flow declares it, sends it from its code under a key, and binds it to a
+reporter, a plug-in that delivers it somewhere, such as an agent's session or a chat
 channel. A message comes in: the flow declares each message it receives, any caller the server lets in sends
 one to an item, and the flow awaits it. The two are independent. A report can name the message that
 would answer it, and a message can arrive with no report before it.
@@ -40,9 +40,11 @@ import { isSteering } from './steering';
 
 const pullRequest = z.object({ repo: z.string(), number: z.number().int() }); // as `merge` takes it
 
-export const landFlow = defineFlow<{ readonly fields: { readonly repo: string; readonly spec: string } }>()({
+export const landFlow = defineFlow({
   name: 'land',
+  input: z.object({ repo: z.string(), spec: z.string() }),
   steps: { build, diff, merge },
+  recipes: { build: buildV1, diff: diffV1, merge: mergeV1 },
   reports: {
     goAheadNeeded: z.object({
       url: z.string(),
@@ -56,6 +58,10 @@ export const landFlow = defineFlow<{ readonly fields: { readonly repo: string; r
   receives: {
     // names the pull request and the head the answer is about
     goAhead: z.object({ pullRequest, head: z.string(), choice: z.enum(['merge', 'stop']) }),
+  },
+  reporters: {
+    goAheadNeeded: { via: chatMessage, settings: { channel: 'go-ahead' } },
+    landed: { via: chatMessage, settings: { channel: 'landed' } },
   },
 
   async run(item, { build, diff, merge }, { reports, messages }) {
@@ -92,6 +98,7 @@ interface FlowDeclaration</* …existing parameters */ Reports, Receives> {
   // …existing fields
   readonly reports?: Reports; // Readonly<Record<string, z.ZodObject>>: what the flow sends out
   readonly receives?: Receives; // Readonly<Record<string, z.ZodObject>>: what it accepts
+  readonly reporters: { readonly [R in keyof Reports]: ReporterBinding }; // one per report
 }
 
 interface FlowTools</* …existing parameters */ Reports, Receives> {
@@ -110,8 +117,8 @@ interface FlowTools</* …existing parameters */ Reports, Receives> {
 ### A reporter
 
 A plug-in declares a reporter, and hosts its code in the plug-in's `/server` entry, the same split
-as a function's. [An item type](./kit.md#an-item-type-and-a-source) binds each of its flow's
-reports, and boxxy's own `item.held` and `item.ended` facts about its items, to a reporter.
+as a function's. [A flow](./flows.md) binds each of its reports, and boxxy's own `item.held` and
+`item.ended` facts about its items, to a reporter.
 
 ```ts
 // a plug-in's declaration entry
@@ -188,8 +195,9 @@ const filed = await client.item.file({
 //              next: 'boxxy item file --type idea --key … --fields …' }
 ```
 
-The server parses `fields` with the item type's schema, in the live version. The
-filing writes an `item.filed` fact whose `filedBy` names the caller.
+The server parses `fields` with the item type's schema, in the live version, and routes the item
+to a flow, as [the engine](./engine.md#routing) defines. The filing writes an `item.filed` fact
+whose `filedBy` names the caller and whose `flow` names the flow the route picked.
 
 ### Sending a message
 
@@ -218,12 +226,12 @@ const sent = await client.item.send({ item: 'item-388', message: 'goAhead', valu
 - A send under a key the history holds a report for sends nothing. A key belongs to one effect for
   the life of an item, as [the engine](./engine.md) defines.
 - A sent report writes a `report` history entry and a `report.sent` fact, in the transaction that
-  stores the evaluation. The fact holds the value, and the reporter the item type binds the report
+  stores the evaluation. The fact holds the value, and the reporter the flow binds the report
   to in the version the item runs on.
 - The server delivers to each reporter from the outbox, in `sequence` order and at least once, with
   one stored cursor per reporter, the same way it delivers facts to a sink. A reporter's cursor
   passes every fact it was offered, delivered or not, so facts bound to no reporter never hold it.
-- A reporter gets one of boxxy's own facts only when the item type binds that fact type to it.
+- A reporter gets one of boxxy's own facts only when the item's flow binds that fact type to it.
 - A reporter that answers `retry` gets the same delivery again. A `refused` answer stops that
   reporter's stream, and the runner's status shows the reporter, the sequence and the reason.
 - A report or a fact about a try item is recorded and never delivered to a reporter, so a try
@@ -243,18 +251,17 @@ const sent = await client.item.send({ item: 'item-388', message: 'goAhead', valu
 
 **The check**
 
-- The check faults a flow's report that the item type binds to no reporter, as `report-unbound`, and
+- The check faults a flow's report that the flow binds to no reporter, as `report-unbound`, and
   a binding to a reporter that no plug-in in the server install hosts, as `unknown-reporter`.
-- `boxxy check` lists every report and fact binding of every item type with its reporter, so the
+- `boxxy check` lists every report and fact binding of every flow with its reporter, so the
   owner sees in one list everything that can reach a person.
 
 ## Decisions
 
 - **A report goes out, a message comes in, and nothing pairs them.** A message can answer a report,
   arrive unasked, or arrive from a system the owner doesn't control.
-- **The item type binds reports to reporters,** near the flow, the way it binds steps to recipes.
-  The deployment has no central routing table, and a flow never names a reporter, so one flow can
-  report to a lead agent at home and to a chat channel at work.
+- **A flow binds its reports to reporters,** the way it binds steps to recipes. The deployment has no
+  central table of reporters, and everything that decides how one flow runs sits in that flow.
 - **boxxy has no approval, sign-off or ending of its own.** Whether work ends silently, with a
   report, or after a person's go-ahead is the deployment's code.
 - **An agent never asks a person mid-run.** A step that needs a person ends with an outcome that

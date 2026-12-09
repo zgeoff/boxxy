@@ -35,14 +35,18 @@ for the run again.
 
 The examples use two invented steps, `draft` and `check`, which [the kit](./kit.md#a-step) declares.
 
-A flow states the fields it reads as a TypeScript type, and an item type whose items have those
-fields can bind it. The [item type](./kit.md#an-item-type-and-a-source) owns the schema.
+A flow declares its own `input`, the schema of the fields it reads, and picks a recipe for each of
+its steps and a reporter for each of its [reports](./messages.md). An
+[item type](./kit.md#an-item-type-and-a-source) routes its items to a flow whose input its fields
+satisfy.
 
 ```ts
 // the deployment
-export const writeFlow = defineFlow<{ readonly fields: { readonly brief: string } }>()({
+export const writeFlow = defineFlow({
   name: 'write',
+  input: z.object({ brief: z.string() }),
   steps: { draft, check },
+  recipes: { draft: draftV1, check: checkV1 },
 
   async run(item, { draft, check }) {
     let findings: string[] = [];
@@ -92,33 +96,41 @@ what it finds.
 
 ```ts
 // @boxxy/kit
-// Need is what the flow reads, such as `{ fields: { brief: string } }`, or a union of
-// `boxxy.Item<typeof …>` that the flow narrows on `item.type`.
-declare function defineFlow<Need extends ItemNeed>(): <Steps extends Readonly<Record<string, AnyStep>>>(
-  flow: FlowDeclaration<Need, Steps>,
-) => Flow<Need, Steps>;
+declare function defineFlow<Input extends z.ZodObject, Steps extends Readonly<Record<string, AnyStep>>>(
+  flow: FlowDeclaration<Input, Steps>,
+): Flow<z.output<Input>>;
 
-interface FlowDeclaration<Need extends ItemNeed, Steps extends Readonly<Record<string, AnyStep>>> {
+interface FlowDeclaration<Input extends z.ZodObject, Steps extends Readonly<Record<string, AnyStep>>> {
   readonly name: string;
+  readonly input: Input; // the fields the flow reads; it parses the item's fields at routing
   readonly steps: Steps; // the key of each entry is the step's handle name
+  readonly recipes: { readonly [K in keyof Steps]: Recipe<Steps[K], AnyWorker> };
+  // boxxy's own facts about the flow's items, by fact type, to the reporters that follow them
+  readonly facts?: Readonly<Partial<Record<'item.held' | 'item.ended', readonly ReporterBinding[]>>>;
 
   // Pure: no I/O, no clock, no random number. A return of nothing means the item waits on the
   // runs and items the flow started.
   readonly run: (
-    item: ItemBase & Need,
+    item: FlowItem<z.output<Input>>,
     steps: { readonly [K in keyof Steps]: StepHandle<Steps[K]> },
     tools: FlowTools,
   ) => Promise<Verdict | void> | Verdict | void;
 }
 
-interface ItemBase {
+// `in`: a flow that needs fewer fields can stand where one that needs more is asked for, so a route
+// may return any flow whose input the item type's fields satisfy
+interface Flow<in Fields> { /* the declaration, as data */ }
+
+interface FlowItem<Fields> {
   readonly key: string;
   readonly type: string; // the item type's name
   readonly title: string;
   readonly body: string;
-  readonly fields: object; // parsed by the item type's schema
+  readonly fields: Fields; // parsed by the flow's input; fields it doesn't declare are dropped
 }
-type ItemNeed = { readonly type?: string; readonly fields: object };
+
+// an item as the store holds it, with the fields its item type's schema parsed at filing
+type ItemBase = FlowItem<object>;
 
 interface StepHandle<S extends AnyStep> {
   start(key: string, input: z.input<S['input']>, options?: StartOptions): Run<StepResult<S>>;
@@ -175,6 +187,7 @@ declare function first<Result>(
 - A flow that reads a field a step's outcome lacks, or passes an input the step refuses, fails the
   type check.
 - A flow has no way to reach a step outside its `steps`.
+- A flow's `run` gets the item's fields as its `input` parsed them, never the item type's own.
 - A key belongs to one effect for the life of an item: one step, one filing or one report. On every
   evaluation, an effect asked for under a key that the history, or the same evaluation, holds for
   another effect is a fault, and the item holds.

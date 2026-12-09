@@ -133,9 +133,10 @@ type ItemVersion = { readonly kind: 'live' } | { readonly kind: 'pinned'; readon
 ## Decisions
 
 - **Each item records the version it runs on, set at filing and never changed.** With this field,
-  the owner tries a draft on chosen items with one draft put and one try. A later version of boxxy
-  can assign a share of new items to a second merged version, and nothing here blocks it. The owner
-  gets no staged rollout: to roll back, the owner reverts the deployment commit.
+  the owner tries a draft on chosen items with one draft put and one try. A split of new items
+  between two variants is a route between two merged flows, inside one version, so a version is
+  never split between items. The owner gets no staged rollout: to roll back, the owner reverts the
+  deployment commit.
 - **The server builds each bundle itself.** A deployment needs no build step of its own.
 
 ## Designer's calls and assumptions

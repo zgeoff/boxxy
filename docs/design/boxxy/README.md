@@ -43,9 +43,10 @@ and give each concept one word.
 ### Work and its parts
 
 - **Item:** one piece of work, with a type, a title, a body and fields.
-- **Item type:** a sort of work, with the schema of its items' fields. Its binding picks a flow, the
-  recipe for each of the flow's handles, and the reporter for each of the flow's reports. An item
-  names its item type in its `type` field.
+- **Item type:** a sort of work: a name, the schema of its items' fields, and a route. An item names
+  its item type in its `type` field.
+- **Route:** an item type's pure function that picks the flow for a new item, once, at filing. A
+  constant `flow` is the common route, and a split between two flows for an experiment is another.
 - **Step:** a published contract for one unit of work: a name, an input and one output per outcome.
 - **Outcome:** one of a step's named results, such as `built` or `changes-requested`, with its
   typed value.
@@ -61,8 +62,9 @@ and give each concept one word.
 ### Flows
 
 - **Flow:** a deterministic async function from an item and its history to the intents it has and
-  its verdict. Its type states the fields it reads, a subset of each item type it serves. The engine runs it again from the top at each evaluation, and the author never sees
-  the replay.
+  its verdict. It declares its `input`, the fields it reads, which each item type routed to it must
+  satisfy, and the recipe for each step and the reporter for each report. The engine runs it again
+  from the top at each evaluation, and the author never sees the replay.
 - **Handle:** what a flow holds for one of its steps. A flow reaches a step only through its handle.
 - **Intent:** what one evaluation asks for under a key: start a run, cancel a run, file an item, or
   send a report.
@@ -268,9 +270,8 @@ the adapter is removed.
   reports. The record is complete, with drafts, the plan and the try. boxxy ships a built-in
   for each kind of part an owner fills with their own tools, so the core is proven before any
   owner's deployment runs on it. The example deployment's flows await `build.start(...)`, race runs
-  with `first`, and file and await child items. Sources, the explorer and running a share of new
-  items on a second version come after: the first version exercises a flow through fixtures, the
-  plan and tries. Drafts and tries wait on the open question in
+  with `first`, and file and await child items. Sources and the explorer come after: the first
+  version exercises a flow through fixtures, the plan and tries. Drafts and tries wait on the open question in
   [versions](./versions.md#open-questions) about the evaluator's network.
 - **Trying a change costs the owner next to no effort.** One draft put and one try run a changed
   flow, recipe or prompt on real work beside the live version. Running many trials at once is not a

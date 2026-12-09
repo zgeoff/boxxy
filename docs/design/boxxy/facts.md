@@ -138,7 +138,7 @@ interface ReportSent extends Envelope<'report.sent'> {
   readonly key: string;
   readonly report: string; // its name in the flow
   readonly value: unknown;
-  readonly reporter: string; // the reporter the item type binds it to
+  readonly reporter: string; // the reporter the flow binds it to
 }
 
 // A caller sent the item a message.

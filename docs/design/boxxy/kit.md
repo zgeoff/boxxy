@@ -184,14 +184,11 @@ interface FunctionContext<Settings extends z.ZodObject> {
 
 ### An item type and a source
 
-An item type names a sort of work and owns the schema of its items' fields. Filing, sources,
-limits and pools read the fields through that one schema. A binding picks the item type's flow, the
-recipe for each of the flow's steps by handle name, and the reporter for each of the flow's
-[reports](./messages.md). It can also send boxxy's own facts about its items, such as `item.held`,
-to a reporter. The item type and its binding are two calls, so a flow can name the item type in its
-own type. A source files items from
-outside any flow: on a schedule, or on an event that a plug-in delivers. Its `file` function returns
-the filings, such as one item of type `article` each Monday.
+An item type is a name, the schema of its items' fields, and a route. The route picks the flow that
+runs each new item. Filing, sources, limits and pools read the fields through the item type's
+schema, and the chosen flow parses them with its own `input`, so the flow sees only the fields it
+declares. A source files items from outside any flow: on a schedule, or on an event that a plug-in
+delivers. Its `file` function returns the filings, such as one item of type `article` each Monday.
 
 ```ts
 // the deployment
@@ -206,31 +203,37 @@ export const weekly = defineSource({
 export const article = defineItemType({
   name: 'article',
   schema: z.object({ brief: z.string(), urgent: z.boolean().default(false) }),
+  flow: writeFlow, // a constant route; a type error unless an article has what writeFlow's input needs
 });
 
-export const articleWork = bindItemType(article, {
-  flow: writeFlow, // a type error unless an article is what writeFlow needs
-  recipes: { draft: draftV1, check: checkV1 },
-  reporters: { published: { via: chatMessage, settings: { channel: 'writing' } } },
-  facts: { 'item.held': [{ via: chatMessage, settings: { channel: 'writing' } }] },
+// a split for an experiment is a route: half of new essays run a terser variant of the flow
+export const essay = defineItemType({
+  name: 'essay',
+  schema: z.object({ brief: z.string(), urgent: z.boolean().default(false) }),
+  route: (item) => (hashKey(item.key) % 2 === 0 ? writeFlow : writeFlowTerse),
 });
 
 // @boxxy/kit
+declare function defineItemType<Name extends string, Schema extends z.ZodObject>(
+  itemType: { name: Name; schema: Schema } & (
+    | { flow: Flow<z.output<Schema>> }
+    | { route: (item: RouteView<z.output<Schema>>) => Flow<z.output<Schema>> } // pure, like a flow
+  ),
+): ItemType<Name, Schema>;
+
 interface ItemType<Name extends string, Schema extends z.ZodObject> {
   readonly name: Name; // kept as a literal, so `boxxy.Item` carries it as `type`
   readonly schema: Schema; // the item's fields
 }
 
-// An item type's work: `boxxy.Item<T>` must be assignable to the flow's need.
-interface ItemTypeBinding<T extends AnyItemType, F extends AnyFlow> {
-  readonly itemType: T;
-  readonly flow: F;
-  readonly recipes: { readonly [K in keyof F['steps']]: Recipe<F['steps'][K], AnyWorker> };
-  // one binding per report the flow declares
-  readonly reporters: { readonly [R in keyof F['reports']]: ReporterBinding };
-  // boxxy's own facts about this type's items, by fact type, to the reporters that follow them
-  readonly facts?: Readonly<Partial<Record<'item.held' | 'item.ended', readonly ReporterBinding[]>>>;
+interface RouteView<Fields> {
+  readonly key: string;
+  readonly title: string;
+  readonly fields: Fields; // parsed by the item type's schema
 }
+
+// a deterministic hash, so a split gives the same flow for the same key in every evaluator
+declare function hashKey(key: string): number;
 
 interface ReporterBinding {
   readonly via: AnyReporter; // a reporter a plug-in declares
@@ -264,7 +267,7 @@ deployment imports them through a namespace:
 import type * as boxxy from '@boxxy/kit';
 
 type Article = boxxy.Item<typeof article>; // { key; type: 'article'; title; body; fields: { brief; urgent } }
-type DraftInput = boxxy.Input<typeof draft>; // a step's input
+type WriteInput = boxxy.Input<typeof writeFlow>; // a flow's input, or a step's: `boxxy.Input<typeof draft>`
 type DraftOutcome = boxxy.Outcome<typeof draft>; // a step's outcome union
 type DraftSettings = boxxy.Settings<typeof draftV1>; // a recipe's, a worker's or a function's settings
 type GoAhead = boxxy.Message<typeof landFlow, 'goAhead'>; // a message a flow receives
@@ -335,8 +338,8 @@ export default defineDeployment({
   plugins: [writing, sessions],
   steps: [draft],
   recipes: [draftV1, checkV1],
-  flows: [writeFlow],
-  itemTypes: [articleWork],
+  flows: [writeFlow, writeFlowTerse],
+  itemTypes: [article, essay],
   limits: [agentSessions],
   pools: [definePool({ name: 'all', takes: {}, order: (run) => [run.wantedAt] })],
 });
@@ -354,7 +357,7 @@ interface Plugin {
   readonly reporters?: readonly AnyReporter[];
   readonly recipes?: readonly AnyRecipe[];
   readonly flows?: readonly AnyFlow[];
-  readonly itemTypes?: readonly AnyItemTypeBinding[];
+  readonly itemTypes?: readonly AnyItemType[];
   readonly sources?: readonly AnySource[];
   readonly settings?: z.ZodType; // the schema of the settings a deployment gives this plug-in
 }
@@ -396,11 +399,14 @@ type Fault =
   | { readonly kind: 'unknown-function'; readonly recipe: string; readonly function: string }
   // the server's put only: the worker's plug-in refused the recipe, such as an agent out of scope
   | { readonly kind: 'recipe-refused'; readonly recipe: string; readonly reason: string }
-  | { readonly kind: 'unknown-reporter'; readonly itemType: string; readonly reporter: string }
-  | { readonly kind: 'report-unbound'; readonly itemType: string; readonly report: string }
+  | { readonly kind: 'unknown-reporter'; readonly flow: string; readonly reporter: string }
+  | { readonly kind: 'report-unbound'; readonly flow: string; readonly report: string }
+  // an item type's constant `flow` whose input needs a field the item type's schema lacks or types
+  // otherwise, judged on the two JSON Schemas
+  | { readonly kind: 'route-mismatch'; readonly itemType: string; readonly flow: string; readonly path: string }
   | { readonly kind: 'unknown-item-type'; readonly source: string; readonly name: string }
   | { readonly kind: 'invalid-settings'; readonly plugin: string; readonly issues: readonly string[] }
-  | { readonly kind: 'no-pool'; readonly itemType: string; readonly handle: string }
+  | { readonly kind: 'no-pool'; readonly flow: string; readonly handle: string }
   | { readonly kind: 'imports-server-package'; readonly module: string }; // a `/server` entry or an adapter
 ```
 
@@ -411,8 +417,8 @@ type Fault =
 - When the server was down past one or more of a schedule's fire times, the schedule fires once,
   for the most recent missed time. A source keys its filings by the fire time, so a repeated fire
   files nothing.
-- An item type that binds a recipe to the wrong step, or leaves a flow's report with no reporter,
-  fails the type check.
+- A flow that binds a recipe to the wrong step, or leaves a report with no reporter, fails the type
+  check.
 - `extendStep` may add an optional field to an input, add an optional field to an outcome, and add
   an outcome. It removes and narrows nothing.
 - Against the live version, a step may add an outcome, and add an optional outcome field. The check
@@ -422,13 +428,16 @@ type Fault =
   same rule against the live version, since a stored message is never parsed again.
 - The check faults an item type's schema that declares a field named `step`, `recipe`, `worker`,
   `type` or `version`, as `reserved-field`.
-- An item type binds a flow only when `boxxy.Item` of the item type is assignable to the flow's
-  need. TypeScript checks this when the deployment compiles; `checkDeployment` doesn't, since it
-  reads declarations as data.
-- A deployment binds each item type once. A second binding of one item type is a `duplicate` of
-  `item-type`.
-- `no-pool` faults an item type's handle that no pool can take, judged on `step`, `recipe`, `worker`
-  and `type` alone.
+- A route returns only a flow whose input the item type's fields satisfy. The kit's `Flow` is
+  contravariant in its input, so TypeScript refuses a route to a flow that needs a field the item
+  type lacks, as TS2322. For an item type with a constant `flow`, `checkDeployment` also compares the
+  flow's input with the item type's schema as JSON Schema, and faults a mismatch as
+  `route-mismatch`. It runs no route, so for a `route` the compiler's check and the parse at filing
+  are the checks.
+- A route is pure: it reads only its argument, and returns the same flow for the same item. It runs
+  in the evaluator, under the rules for a flow in [versions](./versions.md).
+- `no-pool` faults a flow's handle that no pool can take, judged on `step`, `recipe`, `worker` and
+  `type` alone, for each item type that routes to the flow.
 - A pool's `order` is pure: it reads only its `run` argument, and returns the same key for the same
   run. It runs in the evaluator, under the rules for a flow in
   [versions](./versions.md).
@@ -455,7 +464,7 @@ type Fault =
 
 - **Definitions are TypeScript.** A flow is a function, so the path from one step's output to the
   next step's input is ordinary code, checked by the compiler.
-- **The words are step, recipe, item type, flow, source, limit, pool, report, reporter and
+- **The words are step, recipe, item type, route, flow, source, limit, pool, report, reporter and
   message.** A step is the published contract and a recipe is one way to run it, so a new prompt,
   another agent harness and a try are each another recipe for the same step. An item's sort of work
   is its item type, named for what it is, so no concept is called a kind.
@@ -465,12 +474,15 @@ type Fault =
   need composes them and adds no concept.
 - **A recipe runs a function through the generic `fn` worker, given the function's declaration.**
   Every recipe's `worker` then names a sort of worker, and the types still tie the recipe's step and settings
-  to the function. The option turned down is a function step that an item type binds without a
+  to the function. The option turned down is a function step that a flow binds without a
   recipe.
-- **The item type owns the item's schema, and a flow states what it needs as a TypeScript type.**
-  A flow needs a subset of an item type, so one flow serves several item types, and a field only a
-  pool or a limit reads, such as `urgent`, stays out of the flow. The option turned down is the
-  schema on the flow, which put scheduling fields such as `urgent` into every flow.
+- **An item type is a name, a schema and a route; a flow has its own input schema, recipes and
+  reporters.** Which flow runs an item is its own decision, so a split between two flows for an
+  experiment is a route and needs no other mechanism. A flow's input is a subset of each item type
+  that routes to it, so a field only a pool or a limit reads, such as `urgent`, stays out of the
+  flow. Two options were turned down: an item type that binds one flow with its recipes and
+  reporters, which made the flow the item type's and needed a second call to avoid a circular
+  type; and item types declared on the flow, which ties every item type to one flow for good.
 - **A pool's order is a sort key the deployment writes, and urgency is a field of the owner's item
   type.** boxxy then holds no meaning of its own for "urgent" or "deferred": a person edits the
   item, and the pool's `takes` or `order` reads the field. Limits and pools match by kit objects,

@@ -191,7 +191,7 @@ cursors           consumer (a sink or a reporter), sequence
   ascending `sort_key`, as [the engine](./engine.md#what-is-stored-per-item) stores it. The claim
   runs no deployment code.
 - A wanted run belongs to the first pool whose `takes` matches its bag. [The check](./kit.md) faults
-  an item type's handle that no pool can take, judged on `type`, `step`, `recipe` and `worker`. A
+  a flow's handle that no pool can take, judged on `type`, `step`, `recipe` and `worker`. A
   run that still matches no pool, because a pool takes on another field, is never claimed, and the
   runner's status lists it.
 - A run is claimed only when every limit whose `counts` matches its bag has a free seat. The claim
