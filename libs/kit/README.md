@@ -62,8 +62,8 @@ A plug-in's server entry hosts the function's body with `hostFunction` from `@bo
 - `defineRecipe`, which binds a step to a worker with its settings, attempts and timeout.
 - `defineFunction` and `fn`, and `defineProcess` and `proc`, which run a function or a process as a
   recipe's worker.
-- `defineFlow`, `defineItemType`, `defineSource`, `defineLimit` and `definePool`, which route items
-  to flows and queue their runs.
+- `defineFlow`, `defineItemType`, `defineSource`, `defineLimit` and `definePool`, which declare
+  flows, route items to them, file items, and cap and queue runs.
 - `definePlugin` and `defineDeployment`, which gather declarations under a name.
 - `hostFunction`, from `@boxxy/kit/server`, which gives a function its body.
 - `Input`, `Outcome`, `Settings`, `Item`, `Message` and `Report`, which read back a type.
