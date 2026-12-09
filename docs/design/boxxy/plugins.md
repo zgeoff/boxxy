@@ -277,7 +277,7 @@ export const lintV1 = defineRecipe(check, { name: 'lint-v1', worker: proc(lintCh
 export const lintBody = hostProcess(lintCheck, {
   command: () => ['bun', 'run', 'lint'],
   env: () => ({ PATH: '/usr/bin:/bin' }),
-  outcome: async (input, context, folder, exit) => ({
+  outcome: async (folder, exit) => ({
     result: exit.code === 0 ? { outcome: 'passed', value: {} } : { outcome: 'changes-requested', value: { findings: [exit.stdout] } },
   }),
 });
@@ -301,24 +301,17 @@ declare function proc<S extends AnyStep, Settings extends z.ZodObject>(
 // @boxxy/worker-process/server
 declare function hostProcess<S extends AnyStep, Settings extends z.ZodObject>(
   handle: ProcessHandle<S, Settings>,
-  // `context` is a function's: the recipe's settings, the attempt id, and the try target
   run: {
-    command(input: z.output<S['input']>, context: FunctionContext<Settings>): readonly string[]; // argv
-    // the whole environment, nothing of the server's
-    env(input: z.output<S['input']>, context: FunctionContext<Settings>): Readonly<Record<string, string>>;
-    // `usage` is the attempt's, such as a model the command called; `unavailable` when left out
-    outcome(
-      input: z.output<S['input']>,
-      context: FunctionContext<Settings>,
-      folder: string,
-      exit: { code: number; stdout: string; stderr: string },
-    ): Promise<{ result: StepResult<S>; usage?: Usage }>;
+    command(input: z.output<S['input']>, settings: z.output<Settings>): readonly string[]; // argv
+    // the whole environment, nothing of the server's; `tryTarget` is null off a draft
+    env(tryTarget: unknown): Readonly<Record<string, string>>;
+    // `usage` is the attempt's, such as the models the command called; `unavailable` when left out
+    outcome(folder: string, exit: { code: number; stdout: string; stderr: string }): Promise<{ result: StepResult<S>; usage?: Usage }>;
   },
 ): ProcessBody; // the server's `proc` worker runs it
 ```
 
-[The kit](./kit.md#a-function) owns `FunctionContext`, and [the facts](./facts.md) own `Usage`.
-The command never continues. `stop` kills it, and aborts the context's `signal`. A recipe whose process no plug-in in the server
+[The facts](./facts.md) own `Usage`. The command never continues. `stop` kills it. A recipe whose process no plug-in in the server
 install hosts is the check's `unknown-process` fault.
 
 ### github
