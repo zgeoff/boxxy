@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { expect, expectTypeOf, test } from 'bun:test';
 import { z } from 'zod';
 import type { Fired, ScheduleTrigger } from '../types.ts';
 import { defineSource } from './define-source.ts';
@@ -16,23 +16,15 @@ test('it returns the source it is given', () => {
   expect(defineSource(declaration)).toBe(declaration);
 });
 
-test('it files from an event source by the payload of the event', () => {
+test('it types the firing of an event source by the payload schema of its event', () => {
   const source = defineSource({
     name: 'bug-reported',
     on: { kind: 'event', name: 'bug-reported', payload: z.object({ repo: z.string() }) },
-    file: (fired) => [
-      {
-        key: `bug/${fired.payload.repo}`,
-        type: 'bug',
-        title: 'Bug',
-        fields: { repo: fired.payload.repo },
-      },
-    ],
+    file: (fired) => [{ key: `bug/${fired.payload.repo}`, type: 'bug', title: 'Bug', fields: {} }],
   });
 
-  expect(
-    source.file({ firedAt: '2026-12-07T09:00:00Z', payload: { repo: 'acme/web' } }),
-  ).toStrictEqual([
-    { key: 'bug/acme/web', type: 'bug', title: 'Bug', fields: { repo: 'acme/web' } },
-  ]);
+  expectTypeOf<Parameters<typeof source.file>[0]>().toEqualTypeOf<{
+    readonly firedAt: string;
+    readonly payload: { repo: string };
+  }>();
 });

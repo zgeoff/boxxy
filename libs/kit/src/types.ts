@@ -206,7 +206,7 @@ export type ReportSchemas = Readonly<Record<string, z.ZodObject>>;
 
 export type MessageSchemas = Readonly<Record<string, z.ZodObject>>;
 
-export interface ReceivedMessage<Schema extends z.ZodObject> {
+interface ReceivedMessage<Schema extends z.ZodObject> {
   readonly value: z.output<Schema>;
 
   // the caller that the server install's middleware named for the call that sent the message
