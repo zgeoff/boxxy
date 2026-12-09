@@ -1,6 +1,6 @@
 {
-  "libs/content-hash": "0.4.1",
-  "adapters/git-subprocess": "0.4.1",
-  "adapters/auth-oauth": "0.4.1",
-  "libs/prompt-template": "0.4.1"
+  "libs/content-hash": "0.5.0",
+  "adapters/git-subprocess": "0.5.0",
+  "adapters/auth-oauth": "0.5.0",
+  "libs/prompt-template": "0.5.0"
 }
