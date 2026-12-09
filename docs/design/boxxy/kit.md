@@ -25,8 +25,8 @@ flowchart LR
 
 A step is a published contract: a name, an input, and one output schema per outcome. It leaves out
 who runs it. The examples in this doc use two invented steps, `draft` and `check`. A deployment
-declares the steps its agents run. A plug-in declares the step each of its function workers serves,
-such as the `merge` step of [`@boxxy/github`](./plugins.md#github).
+declares the steps its agents run. A plug-in declares the step each of its functions serves, such
+as the `merge` step of [`@boxxy/github`](./plugins.md#github).
 
 ```ts
 // a plug-in
@@ -112,25 +112,36 @@ interface Recipe<S extends AnyStep, W extends AnyWorker> {
 }
 ```
 
-### A function worker
+### A function
 
-A plug-in can write a worker as one async function from a step's input to one of its outcomes. The
-kit turns the declaration and the function into the port [dispatch](./dispatch.md) calls, and the
-server hosts it. A function worker can't continue a run, and it serves one step. When a flow needs a
-fact about the world, such as the paths a change touched, a function step fetches it, and the record
-keeps what the flow knew when it decided.
+A plug-in can write a step's work as one async function from the step's input to one of its
+outcomes. The kit's one generic worker, `fn`, runs every function, and the server hosts it. A recipe
+names the function by passing its declaration to `fn`, so every recipe's `worker` names a sort of
+worker. A
+function can't continue a run, and it serves one step. When a flow needs a fact about the world,
+such as the paths a change touched, a function step fetches it, and the record keeps what the flow
+knew when it decided.
 
 ```ts
-// a plug-in's declaration entry, which a deployment imports
-export const lengthCheck = defineFunctionWorker({
+// a plug-in's declaration entry, which a deployment imports: a typed handle with no body
+export const lengthCheck = defineFunction({
   name: 'length-check',
   step: check,
   settings: z.object({ maxWords: z.number() }),
   effects: 'read',
 });
 
+// the deployment
+export const checkV1 = defineRecipe(check, {
+  name: 'check-v1',
+  worker: fn(lengthCheck), // a type error unless lengthCheck serves `check`
+  settings: { maxWords: 200 }, // typed from lengthCheck's settings
+  attempts: 1,
+  timeoutMinutes: 5,
+});
+
 // the plug-in's `/server` entry, which only a server install imports
-export const lengthCheckPort = hostFunction(lengthCheck, async (input, { settings }) => {
+export const lengthCheckBody = hostFunction(lengthCheck, async (input, { settings }) => {
   const words = input.text.split(/\s+/).length;
   return words <= settings.maxWords
     ? { outcome: 'passed', value: {} }
@@ -138,22 +149,28 @@ export const lengthCheckPort = hostFunction(lengthCheck, async (input, { setting
 });
 ```
 
-[`@boxxy/github`](./plugins.md#github) is a function worker that writes.
+[`@boxxy/github`](./plugins.md#github) is a function that writes.
 
 ```ts
 // @boxxy/kit
-declare function defineFunctionWorker<S extends AnyStep, Settings extends z.ZodObject>(worker: {
-  name: string;
-  step: S; // the one step this worker serves
+declare function defineFunction<S extends AnyStep, Settings extends z.ZodObject>(fn: {
+  name: string; // unique among the server's functions
+  step: S; // the one step this function serves
   settings: Settings; // what a recipe sets
   effects?: 'read' | 'write'; // `write` when left out
-}): FunctionWorker<S, Settings>; // a Worker that cannot continue a run
+}): FunctionHandle<S, Settings>;
+
+// The generic worker. Its name is `fn` for every function, so a limit or a pool names function
+// work as one kind; the recipe's stored version names the function as a string beside it.
+declare function fn<S extends AnyStep, Settings extends z.ZodObject>(
+  handle: FunctionHandle<S, Settings>,
+): FunctionWorker<S, Settings>; // a Worker named 'fn' that cannot continue a run
 
 // @boxxy/kit/server
 declare function hostFunction<S extends AnyStep, Settings extends z.ZodObject>(
-  worker: FunctionWorker<S, Settings>,
+  handle: FunctionHandle<S, Settings>,
   run: (input: z.output<S['input']>, context: FunctionContext<Settings>) => Promise<StepResult<S>>,
-): WorkerPort; // the model lib owns WorkerPort; dispatch calls it
+): FunctionBody; // the server's `fn` worker runs it
 
 interface FunctionContext<Settings extends z.ZodObject> {
   readonly settings: z.output<Settings>; // the recipe's settings
@@ -242,8 +259,8 @@ interface Pool { readonly name: string; readonly takes: FieldFilter; readonly or
 ### A plug-in, a deployment and the check
 
 A plug-in publishes two entries. A deployment imports the declaration entry, which holds the
-plug-in's steps, workers, reporters, recipes, flows and item types. A server install imports the
-`/server` entry, which holds the code that runs each worker and each reporter. A change to a
+plug-in's steps, workers, functions, reporters, recipes, flows and item types. A server install
+imports the `/server` entry, which holds the code that runs each worker, function and reporter. A change to a
 worker's code reaches the server when its package is published and the server is deployed, never
 when a deployment commit merges.
 
@@ -260,7 +277,7 @@ export default defineDeployment({
   pools: [{ name: 'all', takes: {}, order: ['expedited', 'oldest'] }],
 });
 
-const checked = checkDeployment({ deployment, live, workers, reporters, signals });
+const checked = checkDeployment({ deployment, live, workers, functions, reporters, signals });
 // → { ok: true, value: CheckedDeployment }
 //   or { ok: false, failure: [{ kind: 'outcome-narrowed', step: 'check', outcome: 'changes-requested', path: 'findings' }] }
 
@@ -269,6 +286,7 @@ interface Plugin {
   readonly name: string;
   readonly steps?: readonly AnyStep[];
   readonly workers?: readonly AnyWorker[];
+  readonly functions?: readonly AnyFunctionHandle[];
   readonly reporters?: readonly AnyReporter[];
   readonly recipes?: readonly AnyRecipe[];
   readonly flows?: readonly AnyFlow[];
@@ -278,7 +296,7 @@ interface Plugin {
 }
 
 // The deployment's parts go beside its plug-ins' parts.
-interface Deployment extends Omit<Plugin, 'workers' | 'reporters' | 'settings'> {
+interface Deployment extends Omit<Plugin, 'workers' | 'functions' | 'reporters' | 'settings'> {
   readonly plugins: readonly Plugin[];
   readonly limits: readonly Limit[];
   readonly pools: readonly Pool[];
@@ -289,6 +307,7 @@ interface CheckInput {
   readonly deployment: Deployment;
   readonly live: StepContracts | null; // the live version's step contracts; null for a first load
   readonly workers: readonly string[]; // the names of the workers the server can host
+  readonly functions: readonly string[]; // the names of the functions the server's `fn` runs
   readonly reporters: readonly string[]; // the names of the reporters the server can host
   readonly signals: readonly string[]; // the names of the planning signals the server knows
 }
@@ -305,12 +324,13 @@ interface CheckedDeployment { /* the maps named above */ readonly contracts: Ste
 declare function checkDeployment(input: CheckInput): Result<CheckedDeployment, readonly Fault[]>;
 
 type Fault =
-  | { readonly kind: 'duplicate'; readonly of: 'step' | 'recipe' | 'flow' | 'item-type' | 'source' | 'limit' | 'pool' | 'worker' | 'reporter'; readonly name: string }
+  | { readonly kind: 'duplicate'; readonly of: 'step' | 'recipe' | 'flow' | 'item-type' | 'source' | 'limit' | 'pool' | 'worker' | 'function' | 'reporter'; readonly name: string }
   | { readonly kind: 'outcome-narrowed'; readonly step: string; readonly outcome: string; readonly path: string }
   | { readonly kind: 'outcome-field-required'; readonly step: string; readonly outcome: string; readonly path: string }
   | { readonly kind: 'extension-narrowed'; readonly step: string; readonly schema: 'input' | 'outcomes'; readonly path: string }
   | { readonly kind: 'reserved-field'; readonly flow: string; readonly field: string }
   | { readonly kind: 'unknown-worker'; readonly recipe: string; readonly worker: string }
+  | { readonly kind: 'unknown-function'; readonly recipe: string; readonly function: string }
   // the server's put only: the worker's plug-in refused the recipe, such as an agent out of scope
   | { readonly kind: 'recipe-refused'; readonly recipe: string; readonly reason: string }
   | { readonly kind: 'unknown-reporter'; readonly itemType: string; readonly reporter: string }
@@ -349,10 +369,12 @@ type Fault =
 - A plug-in's declaration entry imports only the kit, zod, and the declaration entry of a worker
   plug-in it builds on, such as `@boxxy/worker-process`. Its `/server` entry is the only place its
   workers' code lives.
-- `hostFunction` starts `run` when dispatch calls `start`, answers `read` with `going` until `run`
-  settles, aborts the signal on `stop`, and parses the returned value with the step's outcome
-  schema.
-- A function worker's `run` may run twice for one attempt after a server restart, so it is safe to
+- The server's `fn` worker starts the recipe's function when dispatch calls `start`, answers `read`
+  with `going` until it settles, aborts the signal on `stop`, and parses the returned value with
+  the step's outcome schema.
+- A recipe whose function no plug-in in the server install hosts is the check's `unknown-function`
+  fault.
+- A function's `run` may run twice for one attempt after a server restart, so it is safe to
   run again.
 - The server's load, `boxxy check` and the plan each run `checkDeployment`. A deployment that one
   refuses runs in none.
@@ -369,6 +391,10 @@ type Fault =
   step name, which is the step's next major version.
 - **Caps, timeouts and retries are fields of low-level pieces,** a recipe and a limit, so a later
   need composes them and adds no concept.
+- **A recipe runs a function through the generic `fn` worker, given the function's declaration.**
+  Every recipe's `worker` then names a sort of worker, and the types still tie the recipe's step and settings
+  to the function. The option turned down is a function step that an item type binds without a
+  recipe.
 
 ## Designer's calls and assumptions
 

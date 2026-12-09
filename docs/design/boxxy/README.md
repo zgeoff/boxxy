@@ -83,9 +83,9 @@ and give each concept one word.
 
 - **Recipe:** one way to run a step: a worker, its settings, its attempts and its timeout.
 - **Worker:** what runs an attempt. boxxy ships an agent worker, a process worker and the kit's
-  function worker. A person is never a worker.
-- **Function worker:** a worker that is one async function from a step's input to an outcome,
-  hosted in the server. It lives only in a package the server installs.
+  `fn` worker. A person is never a worker.
+- **Function:** one async function from a step's input to an outcome, which a plug-in declares
+  with `defineFunction` and hosts in the server. A recipe runs it with `worker: fn(handle)`.
 - **Claim:** the one transaction that picks a wanted run, takes its seats and writes its attempt.
 - **Field bag:** the text fields of a run, such as its item's fields, `step` and `type`, that limits
   and pools match on.
@@ -248,7 +248,7 @@ the adapter is removed.
   any owner's work with other parts.
 - **A worker is anything that turns a step's input into one of its outcomes.** An agent is one
   sort. A worker exists to touch the outside world; routing on a step's input is flow code. boxxy
-  ships an agent SDK worker, a command worker and function workers, and a recipe picks
+  ships an agent SDK worker, a command worker and the `fn` worker for functions, and a recipe picks
   which one runs a step.
 - **boxxy keeps its own engine.** A flow is re-evaluated from stored history, and boxxy adopts no
   durable execution engine, because the queue and the history are its own job. An agent's own loop

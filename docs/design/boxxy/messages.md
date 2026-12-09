@@ -111,7 +111,7 @@ interface FlowTools</* …existing parameters */ Reports, Receives> {
 ### A reporter
 
 A plug-in declares a reporter, and hosts its code in the plug-in's `/server` entry, the same split
-as a function worker's. [An item type](./kit.md#an-item-type-and-a-source) binds each of its flow's
+as a function's. [An item type](./kit.md#an-item-type-and-a-source) binds each of its flow's
 reports, and boxxy's own `item.held` and `item.ended` facts about its items, to a reporter.
 
 ```ts

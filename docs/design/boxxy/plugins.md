@@ -5,9 +5,9 @@
 
 A plug-in gives the server workers: what runs a step out in the world. boxxy's repo ships two worker
 plug-ins with next to no opinion, `worker-agent-sdk` for agent sessions and `worker-process` for
-commands, and `@boxxy/github`, a plug-in with one function worker that merges pull requests. A
+commands, and `@boxxy/github`, a plug-in with one function that merges pull requests. A
 plug-in author reads this doc to write one, with `@boxxy/github` as the worked example of a
-function worker. An owner's server install composes `@boxxy/server` with the plug-ins and adapters
+function. An owner's server install composes `@boxxy/server` with the plug-ins and adapters
 it picks. [What lives where](./README.md#what-lives-where) says which repo holds each part.
 
 ## Shape
@@ -18,7 +18,7 @@ flowchart LR
   server --> dispatch
   dispatch -->|"WorkerPort"| sdk[worker-agent-sdk]
   dispatch -->|"WorkerPort"| process[worker-process]
-  dispatch -->|"WorkerPort"| fn[function workers]
+  dispatch -->|"WorkerPort"| fn["fn: the functions"]
   sdk -->|"query()"| agent[Claude Code child process]
   process --> command[a command in a worktree]
   fn --> gh[GitHub]
@@ -66,8 +66,9 @@ interface ServerParts {
 
 // what a plug-in's `/server` entry returns; the kit's `Plugin` is what a deployment imports
 interface ServerPlugin {
-  readonly plugin: Plugin; // the declaration: its workers, reporters and the steps they serve
+  readonly plugin: Plugin; // the declaration: its workers, functions, reporters and their steps
   readonly hosts: Readonly<Record<string, WorkerPort>>; // one per worker name, as dispatch defines
+  readonly functions: Readonly<Record<string, FunctionBody>>; // one per function name; `fn` runs them
   // one per reporter name, as reports and messages defines
   readonly reporters?: Readonly<Record<string, ReporterPort>>;
   // one per event a source can wait on; the server starts each feed at start-up
@@ -96,9 +97,9 @@ interface RunningServer {
 
 ### Writing a plug-in
 
-Write a plug-in with [the kit](./kit.md#a-function-worker): its two entries, the function worker,
-and `hostFunction`. boxxy's own plug-ins follow the same rules, and `@boxxy/github` below is the
-worked example of a function worker.
+Write a plug-in with [the kit](./kit.md#a-function): its two entries, `defineFunction` and
+`hostFunction`. boxxy's own plug-ins follow the same rules, and `@boxxy/github` below is the worked
+example of a function.
 
 A plug-in that delivers events from an outside feed to a
 [source](./kit.md#an-item-type-and-a-source) keeps a saved position in that feed, saves it only
@@ -227,8 +228,8 @@ The command never continues. `stop` kills it.
 
 ### github
 
-`@boxxy/github` is boxxy's reference plug-in: one step, `merge`, served by one function worker
-over a small GitHub port. It carries no rule about when to merge. The deployment's flow decides
+`@boxxy/github` is boxxy's reference plug-in: one step, `merge`, served by one function over a
+small GitHub port. It carries no rule about when to merge. The deployment's flow decides
 which checks and heads must hold. A flow that waits for a person's go-ahead sends a report, awaits
 the message that answers it, and puts the head the person saw in `heads`, as
 [reports and messages](./messages.md) shows.
@@ -255,7 +256,7 @@ export const merge = defineStep({
   },
 });
 
-export const mergeJob = defineFunctionWorker({
+export const mergeJob = defineFunction({
   name: 'merge-job',
   step: merge,
   settings: z.object({ method: z.enum(['merge', 'squash', 'rebase']) }),
@@ -269,7 +270,8 @@ export function github(config: GithubConfig): ServerPlugin {
   const scratch = githubPort(config.scratchToken); // reaches the scratch repos alone
   return {
     plugin: githubPlugin,
-    hosts: {
+    hosts: {},
+    functions: {
       'merge-job': hostFunction(mergeJob, (input, context) =>
         mergeIfGreen(context.tryTarget === null ? live : scratch, input, context)),
     },
@@ -338,13 +340,13 @@ means:
 
 - No package in `libs/`, `modules/`, `adapters/` or `apps/` names a pull request, a review, a merge
   or a forge.
-- `startServer` refuses to start when two plug-ins declare one worker or reporter name, when a
-  plug-in's `hosts` or `reporters` misses one its declaration names, or when `auth` is empty.
+- `startServer` refuses to start when two plug-ins declare one worker, function or reporter name, when a
+  plug-in's `hosts`, `functions` or `reporters` misses one its declaration names, or when `auth` is empty.
 - The merge job reports `touched` as the pull request's entity id, `github:pull_request:` with
   GitHub's own id, which its call to GitHub returns.
 - A recipe that names a worker no plug-in in the server install hosts is the check's
   `unknown-worker` fault, so a deployment that needs a plug-in fails to load where it is missing.
-- The merge job is safe to run twice for one attempt, as [the kit](./kit.md#a-function-worker)
+- The merge job is safe to run twice for one attempt, as [the kit](./kit.md#a-function)
   requires: a merge of a pull request already merged at the head answers `merged`.
 - A value that fails the step's outcome schema fails the attempt, from any worker.
 - An agent process and a command get the environment their configuration names, and nothing from
@@ -376,7 +378,7 @@ means:
 - **A worker hosted in the server defines the step it serves,** so the merge step lives in
   `@boxxy/github`. A step an agent runs lives in the deployment.
   [0005](../../decisions/0005-the-core-stays-generic.md)
-- **boxxy ships the agent SDK worker, a command worker and function workers.** Agents are one sort
+- **boxxy ships the agent SDK worker, a command worker and the `fn` worker for functions.** Agents are one sort
   of worker; a deployment moves a step between workers by changing its recipe.
 - **The agent loop belongs to the worker.** Turns, tool calls and their retries happen inside an
   attempt, and the engine sees only the attempt's outcome.

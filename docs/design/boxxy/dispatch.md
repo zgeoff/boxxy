@@ -84,8 +84,8 @@ const started = await worker.start({
 ```
 
 ```ts
-// model lib. Adapters: one per worker a plug-in declares, such as an agent session host or a
-// function in the server; a scripted worker in the repo's tests.
+// model lib. Adapters: one per worker a plug-in declares, such as an agent session host, and the
+// server's `fn` worker, which runs every function; a scripted worker in the repo's tests.
 // Every call is safe to send twice. After a call that failed with no answer, dispatch reads the
 // attempt before it calls again.
 interface WorkerPort {
@@ -98,6 +98,7 @@ interface WorkerPort {
 interface StartRequest {
   readonly attemptId: string; // the idempotency key: a second start with it starts nothing
   readonly step: string;
+  readonly function: string | null; // the function the recipe names, for the `fn` worker alone
   readonly settings: unknown; // the recipe's settings, parsed by the worker's schema
   // each file the settings' `deploymentFile()` fields name, from the claimed version: path to text
   readonly files: Readonly<Record<string, string>>;
