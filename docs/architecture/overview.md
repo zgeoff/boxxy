@@ -25,6 +25,12 @@ with the kit. A deployment declares its own steps, recipes, flows, item types an
 limits and pools, and the plug-ins it gathers, and takes every worker from those plug-ins. Read
 [the kit](./kit.md) for what the types refuse, and how a recipe runs a function or a process.
 
+## Evaluation
+
+The engine replays an item's flow against the item's history, and gives the runs the item wants and
+its verdict. Read [the engine](./engine.md) for how a key binds to one effect, how a run's result
+and its attempts come from the history, and when an item holds.
+
 ## The repo
 
 - [Layout](./repo/layout.md) covers the packages, which package may import which, and where a file

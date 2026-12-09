@@ -6,9 +6,8 @@ its settings and its rules for a run that fails. Each `define*` function returns
 and reads no file, clock or environment, so a test loads a deployment's declarations the same way
 the server does. The types carry most of the checking: a recipe that a deployment could never run
 fails to compile. The check that runs over a whole deployment is still in
-[the kit design](../design/boxxy/kit.md). The helpers a flow calls, `hold`, `end` and `first`, are
-still in [the flows design](../design/boxxy/flows.md), and `defineReporter` and `hostReporter` are
-still in [the reports and messages design](../design/boxxy/messages.md). The kit holds the type of a
+[the kit design](../design/boxxy/kit.md). `defineReporter` and `hostReporter` are still in
+[the reports and messages design](../design/boxxy/messages.md). The kit holds the type of a
 reporter, which a flow binds to its reports.
 
 A flow is the order of an item's work, and an item type routes each new item to a flow. A source
@@ -71,6 +70,10 @@ The kit also types what a flow's `run` function gets. Each step handle's `start`
 input and gives a run that resolves with the step's outcome union. The tools file items by item type
 name, send the flow's reports and read the messages it receives. [Flows](../design/boxxy/flows.md)
 designs how the engine runs the `run` function.
+
+A flow returns `hold` or `end` as its verdict, and races runs with `first`. `first` picks the run
+whose result landed first in the history, from a mark the engine sets on each handle, so it works
+only on handles the engine made. [The engine](./engine.md#racing) owns the mark.
 
 ## Item types and routes
 

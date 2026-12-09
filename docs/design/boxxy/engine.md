@@ -26,10 +26,11 @@ flowchart LR
 ```ts
 const evaluation = await evaluate({
   flow,
+  itemType,
   item,
   history,
   going: [{ key: 'verify/1', effect: { kind: 'step', step: 'verify' } }],
-  recipes,
+  drain,
 });
 // → {
 //     intents: [
@@ -57,6 +58,8 @@ interface EvaluateInput {
     readonly key: string;
     readonly effect: { readonly kind: 'step'; readonly step: string } | { readonly kind: 'file'; readonly itemType: string };
   }[];
+  // runs every queued microtask and every microtask those queue; the evaluator passes it in
+  readonly drain: () => Promise<void> | void;
 }
 // The engine takes each handle's recipe from the flow's `recipes`, and the handle's step from that
 // recipe, so a step a deployment extended is the one it parses with.
@@ -116,6 +119,10 @@ type FlowFault =
   // from the explorer alone: every run settled, and the flow neither ended, held nor asked for more
   | { readonly kind: 'stuck'; readonly path: readonly string[] };
 ```
+
+`evaluate` is built for step handles, racing, cancelling and verdicts: read
+[the engine](../../architecture/engine.md) and the engine lib's code. Its `file` and `report`
+intents, `awaits`, and the `report-refused` fault are still unbuilt.
 
 ### Routing
 
@@ -217,7 +224,7 @@ The explorer is not in the first version. It runs in `boxxy check --explore` and
 when the server loads a version.
 
 ```ts
-const explored = await explore({ flow, item, recipes, budget: 10_000 });
+const explored = await explore({ flow, itemType, item, drain, budget: 10_000 });
 // → { paths: [{ runs: ['build/1=built', 'review/1=passed', 'merge/1=merged'],
 //               verdict: { kind: 'end', reason: 'merged' } }, … ],
 //     faults: [], unbuilt: [], stoppedAtBudget: false }

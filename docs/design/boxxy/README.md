@@ -14,12 +14,14 @@ the plug-ins and adapters that reach outside systems. With the record of every r
 to try a change against real work, the owner sees where the fleet's work is weak and changes it
 cheaply.
 
-Three of the rebuild's libs are built. The model lib holds the fact types, described in
+Four of the rebuild's libs are built, the engine in part. The model lib holds the fact types, described in
 [the facts](../../architecture/facts.md), and the history and fact sink types. The kit holds steps,
 workers, recipes, functions, processes, flows, item types, sources, limits, pools, and the plug-in
 and deployment declarations, described in [the kit](../../architecture/kit.md); its check is still
 unbuilt. The contract lib holds the API's oRPC contract, described in
-[the API contract](../../architecture/contract.md). The other packages on `main` are the ones the
+[the API contract](../../architecture/contract.md). The engine lib evaluates a flow's steps,
+races and cancels, described in [the engine](../../architecture/engine.md); its filings, reports,
+messages, routing and explorer are still unbuilt. The other packages on `main` are the ones the
 rebuild keeps.
 
 A builder reads the terms below and [what lives where](#what-lives-where), then the doc for the
