@@ -77,7 +77,7 @@ fails the same imports of a plug-in in lint.
   builds on. Only another plug-in or an example imports a plug-in, so no app, module, adapter, lib
   or deployed package depends on one.
 - **An example imports what a deployment in another repo imports:** libs, plug-ins and deployed
-  packages.
+  packages. A package never imports an example, and neither does another example.
 - **An app never depends on another app.**
 - **`scripts/` is not a package,** so the import rules leave it alone and a script may do I/O.
   `turbo boundaries` refuses a root dependency on a module, so in a script that needs a module,

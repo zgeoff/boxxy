@@ -73,6 +73,13 @@
             "from": ["examples"],
             "to": ["apps", "modules", "adapters"],
             "reason": "an example imports only libs, plug-ins and deployed packages"
+          },
+          {
+            "name": "example-dependents",
+            "from": ["apps", "domain", "adapters", "deployed", "plugins", "examples"],
+            "to": ["examples"],
+            "allowWithin": "examples/*",
+            "reason": "no package imports an example; an example is a deployment that only imports"
           }
         ],
         "modules": [
