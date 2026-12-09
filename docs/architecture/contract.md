@@ -7,9 +7,9 @@ contract holds no handler: it states each procedure's schemas, whether the call 
 the errors it may answer. Everything else follows from that one source: middleware decides on a call
 by the procedure's name and effect, and a caller branches on an error's code.
 
-[Developing a deployment](../design/boxxy/dev-loop.md#commands) designs the commands and what each
-one does, [plug-ins](../design/boxxy/plugins.md#middleware) designs the middleware that reads the
-contract, and [the facts](./facts.md) own the fact types whose fields some outputs reuse.
+Read [Developing a deployment](../design/boxxy/dev-loop.md#commands) for the commands and what each
+one does, [plug-ins](../design/boxxy/plugins.md#middleware) for the middleware that reads the
+contract, and [the facts](./facts.md) for the fact types whose fields some outputs reuse.
 
 ## Procedure names
 
@@ -44,9 +44,9 @@ oRPC still counts the error as declared. Declare each error in the table of decl
 error each procedure declares with no data, and fail when oRPC counts it as undeclared or its `next`
 is not a `boxxy` command.
 
-The CLI generator, `@zgeoff/orpc-cli`, reads no family: it exits with 1 for every declared error.
-The [error design](../design/boxxy/dev-loop.md#errors) has the family pick the exit code, so a CLI
-built from the contract must map each family to its exit code itself.
+The CLI generator, `@zgeoff/orpc-cli`, reads no family: it exits with 1 for every declared error. A
+CLI built from the contract must map each family to its exit code itself, as the
+[error design](../design/boxxy/dev-loop.md#errors) asks.
 
 ## Tool names and descriptions
 
