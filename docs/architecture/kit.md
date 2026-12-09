@@ -68,8 +68,9 @@ fact types from the model lib.
 
 The kit also types what a flow's `run` function gets. Each step handle's `start` takes the step's
 input and gives a run that resolves with the step's outcome union. The tools file items by item type
-name, send the flow's reports and read the messages it receives. [Flows](../design/boxxy/flows.md)
-designs how the engine runs the `run` function.
+name, send the flow's reports and read the messages it receives. [The engine](./engine.md) runs the
+`run` function, and [flows](../design/boxxy/flows.md) designs the tools the engine doesn't serve
+yet.
 
 A flow returns `hold` or `end` as its verdict, and races runs with `first`. `first` picks the run
 whose result landed first in the history, from a mark the engine sets on each handle, so it works

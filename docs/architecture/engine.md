@@ -84,7 +84,7 @@ doesn't call the flow either.
 
 An evaluation with any fault holds with the reason `flow fault` and gives no intents, so a fault
 costs its own item and no other. A `hold` or `end` the flow returns is the verdict, and a hold keeps
-the runs the flow started wanted. A flow that returns nothing, or is still pending, is `waiting`.
-When nothing it started can still settle, it holds instead: on the first used-up key in intent
-order, with the reason `attempts used up` when its attempts reached the budget and `returns used up`
-when only its returns did, or with `nothing to wait for` and no key.
+the runs the flow started wanted. A flow that returns nothing, or is still pending on a handle, is
+`waiting`. When nothing it started can still settle, it holds instead: on the first used-up key in
+intent order, with the reason `attempts used up` when its attempts reached the budget and
+`returns used up` when only its returns did, or with `nothing to wait for` and no key.
