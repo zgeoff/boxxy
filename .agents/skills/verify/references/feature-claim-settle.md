@@ -25,7 +25,7 @@ phase. Under the local rules, an item goes through triage, design, build and rev
 ## How a user reaches it
 
 - The owner only files the item. The runner's tick does the rest, on a timer in a deployed server.
-- The owner runs `boxxy item wake` to ask for the wake of a sleeping attempt.
+- The owner runs `boxxy item wake` to wake a sleeping attempt.
 - A worker session runs `boxxy hook session-start` from its agent's hook, and
   `boxxy attempt close-out` when its work is done.
 
@@ -53,8 +53,8 @@ bun verify boxxy run status
 
 ## Gotchas
 
-- `run-session` fails when its tick claims no attempt for the current item, because the runner is
-  paused or the item is held or done.
+- `run-session` fails when its tick claims no attempt for the current item, such as when the runner
+  is paused or the item is held or done.
 - A preset for the wrong phase fails at the close-out, and the attempt stays live. Run
   `bun verify up --restart` to start clean.
 - The close-out presets are fixed bodies. `needs-owner` and `blocked` hold the item, as

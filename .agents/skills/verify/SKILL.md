@@ -76,8 +76,8 @@ These hold for every feature, so keep them here and out of each map.
 
 - Each `bun verify up` starts boxxy on an empty store, with a fake clock, worker, GitHub and
   notifier. The local server knows one repo, `example/app`, and refuses an item for any other.
-- The fake clock starts in 1970, so each time boxxy shows is a time of that clock. Time moves, and a
-  tick runs, only when a command moves it, such as `bun verify action tick`: never wait for it.
+- Each time boxxy shows comes from the fake clock, which starts in 1970. Time moves, and a tick
+  runs, only when a command moves it, such as `bun verify action tick`, so never wait for it.
 - State from earlier checks stays for the whole run: items, notices, a registered session and the
   rules an action loaded. Find yours by the current item's ID, which `bun verify boxxy current`
   gives, or run `bun verify up --restart` for a clean store.

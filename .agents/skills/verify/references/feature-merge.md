@@ -12,7 +12,8 @@ at the reviewed head.
   `item show` lists the pull request as `merged`.
 - merge step: under rules with a merge phase, a merge attempt reads the checks and merges at the
   reviewed head. `item show` lists the merge attempts with their outcomes, such as `merged`.
-- facts: the merge reaches pepys, which [report-cost](feature-report-cost.md) reads.
+- facts: boxxy sends the merge to pepys, and the reports of [report-cost](feature-report-cost.md)
+  read it there.
 - blocked merge: a red check, a conflict or a merge that the forge refuses stops the merge step.
   Can't be driven: no command sets them on the fake forge.
 
