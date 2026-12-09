@@ -1,14 +1,29 @@
 import { expect, test } from 'bun:test';
-import { basename, dirname } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { Glob } from 'bun';
 import releaseConfig from './release-please-config.json' with { type: 'json' };
 
-test('it gives each package in apps, modules, adapters, libs and packages the release component @boxxy/<folder>', async () => {
+test('it gives each public package in apps, modules, adapters, libs and packages the release component @boxxy/<folder>', async () => {
   const manifests = await Array.fromAsync(
     new Glob('{apps,modules,adapters,libs,packages}/*/package.json').scan(import.meta.dir),
   );
 
-  const listed = manifests.map((manifest) => {
+  const manifestTexts = await Promise.all(
+    manifests.map((manifest) => Bun.file(join(import.meta.dir, manifest)).text()),
+  );
+
+  const published = manifests.filter((_, index) => {
+    const parsed: unknown = JSON.parse(manifestTexts[index] ?? '{}');
+
+    return !(
+      typeof parsed === 'object' &&
+      parsed !== null &&
+      'private' in parsed &&
+      parsed.private === true
+    );
+  });
+
+  const listed = published.map((manifest) => {
     const path = dirname(manifest);
 
     return [path, `@boxxy/${basename(path)}`] as const;
