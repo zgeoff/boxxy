@@ -7,9 +7,9 @@ package.
 
 ## The data
 
-A fact says one thing that happened to an item, a run, an attempt or a deployment version.
-[The facts](./facts.md) covers the fact types, their published schemas, and the rules that keep a
-consumer on an older version working. The [record design](../design/boxxy/record.md) covers the
+A fact says one thing that happened to an item, a run, an attempt or a deployment version. Read
+[the facts](./facts.md) for the fact types, their published schemas, and the rules that keep a
+consumer on an older version working. Read the [record design](../design/boxxy/record.md) for the
 stream of facts and its delivery to consumers.
 
 ## The repo

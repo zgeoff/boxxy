@@ -306,7 +306,7 @@ declare function hostProcess<S extends AnyStep, Settings extends z.ZodObject>(
 ): ProcessBody; // the server's `proc` worker runs it
 ```
 
-[The facts](../../architecture/facts.md#usage) own `Usage`. The command never continues. `stop` kills it. A recipe whose process no plug-in in the server
+`Usage` is in [the facts](../../architecture/facts.md#usage). The command never continues. `stop` kills it. A recipe whose process no plug-in in the server
 install hosts is the check's `unknown-process` fault.
 
 ### github

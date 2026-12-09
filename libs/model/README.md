@@ -15,8 +15,8 @@
 share.
 
 Each fact says one thing that happened to an item, a run, an attempt or a deployment version. Every
-field's schema carries a description of what it means, so a consumer that reads the record can check
-a fact and read its meaning from the same schema.
+field's schema describes what the field means, so a consumer that reads the record can check a fact
+and read its meaning from the same schema.
 
 ## Install
 

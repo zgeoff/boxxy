@@ -15,11 +15,11 @@ what a consumer can join.
 
 ## The schemas
 
-Each fact type's schema, in [`fact-schema.ts`](../../libs/model/src/fact-schema.ts), is the one
-place its fields and their meanings live. Write a field's meaning in its schema's description, and
-keep every field described, because the published schema is all that an agent reading the record
-has. The TypeScript type of each fact is the schema's output, so a field added to the schema reaches
-every caller's type with no second edit.
+Each fact type's schema, in [`fact-schema.ts`](../../libs/model/src/fact-schema.ts), holds its
+fields and their meanings. Write a field's meaning in its schema's description, and describe every
+field, because the published schema is all that an agent reading the record has. The TypeScript type
+of each fact is the schema's output, so a field added to the schema reaches every caller's type with
+no second edit.
 
 A consumer written against one version of the record keeps working on the next, by the rules for
 changing a fact type that the [record design](../design/boxxy/record.md#constraints) owns. To keep
@@ -28,8 +28,8 @@ to those rules, write each schema this way:
 - Keep each schema as wide as the contract. A check that the contract doesn't state, such as a
   number format, refuses facts that an older consumer accepted. A rule that the contract states
   stays in the schema, such as a null value for every end of an attempt but `done`.
-- Keep each object open. A schema that refuses a field it doesn't know breaks every consumer on an
-  older version the first time a field is added, so the parse drops an unknown field.
+- Keep each object open, so the parse drops a field it doesn't know. A schema that refuses an
+  unknown field breaks every consumer on an older version the first time a field is added.
 
 A field that holds a value of any shape, such as an outcome's value, must be present, with null for
 no value. A fact that leaves it out fails to parse, so a consumer can tell a missing field from an
@@ -40,9 +40,9 @@ empty one.
 An attempt carries two counts, and they differ on purpose. The number on the attempt, which people
 see, counts every claim under the run's key, a returned one included, and never repeats or restarts.
 The recipe's attempts count only the attempts that settled with no kept result since the last retry,
-as the engine defines. So when an attempt ends through no fault of the work, such as a host that
-went away, it keeps its number and spends none of the recipe's attempts, and the next claim under
-the key takes the next number.
+as the engine defines. When an attempt ends through no fault of the work, such as a host that went
+away, it keeps its number and spends none of the recipe's attempts, and the next claim under the key
+takes the next number.
 
 ## Usage
 
