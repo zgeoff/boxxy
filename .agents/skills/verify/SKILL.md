@@ -166,9 +166,8 @@ command but `publish`.
   `bun verify boxxy run --get items -- item list --held`. `--stdin '<text>'` feeds stdin.
   `bun verify boxxy run -- <command> --help` prints a command's help.
 - `bun verify action tick` runs one tick. `--minutes` moves the clock first.
-- `bun verify action file-item` files the item you drive, makes it current, and closes the item that
-  was current. An item filed through `boxxy run` stays open, and a tick can claim it: file it
-  `--held`, or close it.
+- `bun verify action file-item` files the item you drive, as the conventions above say. An item
+  filed through `boxxy run` stays open, and a tick can claim it: file it `--held`, or close it.
 - `bun verify action run-session` runs a whole attempt. To act as the session, run the
   `start-session` action, `attempt` and `hook` commands through `boxxy run`, then the `end-session`
   action with `--attempt <attempt>`.
