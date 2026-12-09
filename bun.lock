@@ -73,6 +73,16 @@
         "gunshi": "catalog:",
       },
     },
+    "libs/engine": {
+      "name": "@boxxy/engine",
+      "version": "0.0.0",
+      "dependencies": {
+        "@boxxy/kit": "workspace:*",
+        "@boxxy/model": "workspace:*",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
+      },
+    },
     "libs/kit": {
       "name": "@boxxy/kit",
       "version": "0.0.0",
@@ -169,6 +179,8 @@
     "@boxxy/content-hash": ["@boxxy/content-hash@workspace:libs/content-hash"],
 
     "@boxxy/contract": ["@boxxy/contract@workspace:libs/contract"],
+
+    "@boxxy/engine": ["@boxxy/engine@workspace:libs/engine"],
 
     "@boxxy/git-subprocess": ["@boxxy/git-subprocess@workspace:adapters/git-subprocess"],
 

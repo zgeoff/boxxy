@@ -109,7 +109,7 @@ interface FlowDeclaration<Input extends z.ZodObject, Steps extends Readonly<Reco
   readonly facts?: Readonly<Partial<Record<'item.held' | 'item.ended', readonly ReporterBinding[]>>>;
 
   // Pure: no I/O, no clock, no random number. A return of nothing means the item waits on the
-  // runs and items the flow started.
+  // runs and items the flow started, and holds when none of them can still settle.
   readonly run: (
     item: FlowItem<z.output<Input>>,
     steps: { readonly [K in keyof Steps]: StepHandle<Steps[K]> },
@@ -150,7 +150,7 @@ interface Run<Result> extends PromiseLike<Result> {
   get(): Result | undefined; // the result, or undefined when the history holds none
   // none: no kept result and no attempt going, with attempts left. going: an attempt is claimed,
   // or the filed item is open.
-  // used-up: its attempts are spent. A filed item is never `used-up`.
+  // used-up: its attempts or its returns are spent. A filed item is never `used-up`.
   state(): 'none' | 'going' | 'done' | 'used-up' | 'cancelled';
   // For a run, records a cancel. For a filed item, changes nothing: the item is its own work.
   cancel(): void;
@@ -181,9 +181,10 @@ declare function first<Result>(
 ): Promise<{ readonly index: number; readonly result: Result }>;
 ```
 
-The kit's declarations of a flow, its handles and its tools are built: read
-[the kit](../../architecture/kit.md#flows) and the kit's code, which also holds `StepResult` and
-`Filing`. `hold`, `end` and `first` are still unbuilt.
+The kit's declarations of a flow, its handles and its tools are built, with `hold`, `end` and
+`first`: read [the kit](../../architecture/kit.md#flows) and the kit's code, which also holds
+`StepResult` and `Filing`. [The engine](../../architecture/engine.md) runs the step handles,
+racing and cancelling, and serves no filing, report or message.
 
 ## Constraints
 

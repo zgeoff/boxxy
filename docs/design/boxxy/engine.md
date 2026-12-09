@@ -26,10 +26,12 @@ flowchart LR
 ```ts
 const evaluation = await evaluate({
   flow,
+  itemType,
   item,
   history,
   going: [{ key: 'verify/1', effect: { kind: 'step', step: 'verify' } }],
-  recipes,
+  returned: { 'build/2': 1 },
+  drain,
 });
 // → {
 //     intents: [
@@ -45,7 +47,7 @@ const evaluation = await evaluate({
 
 ```ts
 // engine lib (`@boxxy/engine`). Pure: it reads no store, clock or environment, and awaits nothing
-// but the flow's own promises.
+// but the flow's own promises and the drain.
 interface EvaluateInput {
   readonly flow: AnyFlow; // kit; the flow the item was routed to at filing
   readonly itemType: AnyItemType; // kit; its schema parses the item's stored fields first
@@ -57,6 +59,11 @@ interface EvaluateInput {
     readonly key: string;
     readonly effect: { readonly kind: 'step'; readonly step: string } | { readonly kind: 'file'; readonly itemType: string };
   }[];
+  // each key's count of `attempt.returned` facts since its latest `retry` entry, which the refresh
+  // loop fills the way it fills `going`; a key with no returns is left out
+  readonly returned: Readonly<Record<string, number>>;
+  // runs every queued microtask and every microtask those queue; the evaluator passes it in
+  readonly drain: () => Promise<void> | void;
 }
 // The engine takes each handle's recipe from the flow's `recipes`, and the handle's step from that
 // recipe, so a step a deployment extended is the one it parses with.
@@ -116,6 +123,10 @@ type FlowFault =
   // from the explorer alone: every run settled, and the flow neither ended, held nor asked for more
   | { readonly kind: 'stuck'; readonly path: readonly string[] };
 ```
+
+`evaluate` is built for step handles, racing, cancelling and verdicts: read
+[the engine](../../architecture/engine.md) and the engine lib's code. Its `file` and `report`
+intents, `awaits`, and the `report-refused` fault are still unbuilt.
 
 ### Routing
 
@@ -217,7 +228,7 @@ The explorer is not in the first version. It runs in `boxxy check --explore` and
 when the server loads a version.
 
 ```ts
-const explored = await explore({ flow, item, recipes, budget: 10_000 });
+const explored = await explore({ flow, itemType, item, drain, budget: 10_000 });
 // → { paths: [{ runs: ['build/1=built', 'review/1=passed', 'merge/1=merged'],
 //               verdict: { kind: 'end', reason: 'merged' } }, … ],
 //     faults: [], unbuilt: [], stoppedAtBudget: false }
@@ -225,7 +236,7 @@ const explored = await explore({ flow, item, recipes, budget: 10_000 });
 
 ```ts
 // engine lib
-interface ExploreInput extends Omit<EvaluateInput, 'history' | 'going'> {
+interface ExploreInput extends Omit<EvaluateInput, 'history' | 'going' | 'returned'> {
   readonly budget: number; // the most evaluations in one exploration
 }
 
