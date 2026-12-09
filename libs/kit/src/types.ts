@@ -202,6 +202,11 @@ export interface ItemEnd {
   readonly value: unknown;
 }
 
+// The `{}` is meant: a flow with no reports has a type with no keys, and every other way to write
+// one fails another type rule
+// oxlint-disable-next-line typescript/no-generated-empty-object-type
+export type NoKeys = Record<never, never>;
+
 export type ReportSchemas = Readonly<Record<string, z.ZodObject>>;
 
 export type MessageSchemas = Readonly<Record<string, z.ZodObject>>;

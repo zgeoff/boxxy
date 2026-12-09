@@ -2,7 +2,7 @@ import { expect, expectTypeOf, test } from 'bun:test';
 import { z } from 'zod';
 import { defineRecipe } from '../recipes/define-recipe.ts';
 import { defineStep } from '../steps/define-step.ts';
-import type { FactBindings, Input, Message, Report } from '../types.ts';
+import type { FactBindings, Input, Message, NoKeys, Report } from '../types.ts';
 import { defineWorker } from '../workers/define-worker.ts';
 import { defineFlow } from './define-flow.ts';
 
@@ -82,9 +82,7 @@ test('it refuses the type of a flow that binds a recipe to another step', () => 
     timeoutMinutes: null,
   });
 
-  type Declaration = Parameters<
-    typeof defineFlow<z.ZodObject, { draft: typeof draft }, Record<never, z.ZodObject>>
-  >[0];
+  type Declaration = Parameters<typeof defineFlow<z.ZodObject, { draft: typeof draft }, NoKeys>>[0];
 
   expectTypeOf({ draft: draftV1 }).toExtend<Declaration['recipes']>();
   expectTypeOf({ draft: checkV1 }).not.toExtend<Declaration['recipes']>();
@@ -94,9 +92,7 @@ test('it refuses the type of a flow that leaves a report with no reporter', () =
   const chat = { name: 'chat', settings: z.object({ channel: z.string() }) };
   const reports = { landed: z.object({ url: z.string() }) };
 
-  type Declaration = Parameters<
-    typeof defineFlow<z.ZodObject, Record<never, never>, typeof reports>
-  >[0];
+  type Declaration = Parameters<typeof defineFlow<z.ZodObject, NoKeys, typeof reports>>[0];
 
   expectTypeOf({ reporters: { landed: { via: chat, settings: {} } } }).toExtend<
     Pick<Declaration, 'reporters'>

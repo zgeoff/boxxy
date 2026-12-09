@@ -3,14 +3,14 @@ import { z } from 'zod';
 import { defineFlow } from '../flows/define-flow.ts';
 import { defineItemType } from '../item-types/define-item-type.ts';
 import { defineStep } from '../steps/define-step.ts';
-import type { Item, Match, RunView } from '../types.ts';
+import type { Item, Match, NoKeys, RunView } from '../types.ts';
 import { definePool } from './define-pool.ts';
 
 test('it returns the pool it is given', () => {
   const declaration = {
     name: 'all',
     takes: {},
-    order: (run: RunView<Record<never, never>>) => [run.filedAt],
+    order: (run: RunView<NoKeys>) => [run.filedAt],
   };
 
   expect(definePool(declaration)).toBe(declaration);
