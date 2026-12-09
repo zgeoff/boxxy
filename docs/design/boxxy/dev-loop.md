@@ -41,6 +41,16 @@ The table lists the commands of the loop; [reports and messages](./messages.md) 
 | `boxxy try`                 | on server | files a try item on a draft, and compares its runs with the past ones  |
 | `boxxy why <item>`          | on server | says why the item is where it is                                       |
 
+The contract has one procedure for each command of the loop, and one for each other call a person
+or an agent makes. [The API contract](../../architecture/contract.md) describes the built contract.
+Its procedures, by name, are these:
+
+- the loop: `build` and `check`, which are local-only, `history.pull`, `plan`, `draft.put`,
+  `try.file` and `why`;
+- the items: `item.file`, `item.send`, `item.get`, `item.list`, `item.edit` and `item.close`;
+- the runs: `run.retry` and `run.cancel`;
+- the versions: `versions.put`.
+
 `boxxy try --draft d_7c1e --from item-412 --at build/1` prints:
 
 ```jsonl
