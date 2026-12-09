@@ -7,7 +7,7 @@
   </p>
 
   <p>
-    <a href="../../docs/architecture/overview.md">Documentation</a>
+    <a href="../../docs/design/boxxy/README.md">Documentation</a>
   </p>
 </div>
 
@@ -40,8 +40,7 @@ const worker = brandSchemas.workerKindName.parse('atc.session');
 
 - The branded ids and names, with a zod schema for each in `brandSchemas`.
 - The store rows, the port interfaces, the plug-in interfaces and the loaded rules.
-- The fact catalog `WorkFacts`, with a zod schema for each fact type's payload in `workFactSchemas`
-  ([v1 facts](../../docs/architecture/interfaces/facts-and-pepys.md)).
+- The fact catalog `WorkFacts`, with a zod schema for each fact type's payload in `workFactSchemas`.
 - The four close-outs of the v1 phases, each with its schema, and `closeOutSchema` for any of them.
 - The output schemas of the two pepys reports, `costToLandSchema` and `stageTimeSchema`.
 - `definePhase`, which returns a phase kind with its close-out type hidden, so the rules loader can
@@ -56,5 +55,5 @@ const worker = brandSchemas.workerKindName.parse('atc.session');
 
 ## Documentation
 
-Read what each type is for in the [boxxy design docs](../../docs/design/boxxy/README.md), and its
-shape in the [interface sketches](../../docs/design/boxxy/sketches/README.md).
+The [boxxy design](../../docs/design/boxxy/README.md) rewrites this package: read it for the types
+that replace these.

@@ -7,7 +7,7 @@
   </p>
 
   <p>
-    <a href="../../docs/architecture/overview.md">Documentation</a>
+    <a href="../../docs/design/boxxy/README.md">Documentation</a>
   </p>
 </div>
 
@@ -17,10 +17,9 @@ worker runs it, and settles each attempt.
 boxxy calls a task an item. The package claims the next item for a free seat, binds the agent's
 session to its attempt, and settles the attempt when the agent closes it out. It also sends the
 owner's notices through the notifier port. It does no I/O: the caller passes in the store, the other
-ports and the time. For the flow, read the [work pipeline](../../docs/architecture/work/pipeline.md)
-and [attempts](../../docs/architecture/work/attempts.md) docs. The package's `./test-utils/*` entry
-holds `createMemoryClaimStore`, the memory fake of the `ClaimStore` port, and `claimStoreContract`,
-the cases that every `ClaimStore` must pass.
+ports and the time. The package's `./test-utils/*` entry holds `createMemoryClaimStore`, the memory
+fake of the `ClaimStore` port, and `claimStoreContract`, the cases that every `ClaimStore` must
+pass.
 
 ## Install
 

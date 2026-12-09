@@ -8,8 +8,7 @@ needs no step from a maintainer. Read this doc before you change the release wor
 package's manifest, or when you upgrade a deployment.
 
 For the maintainer's steps, read the [releasing runbook](../../runbooks/releasing.md). For the
-repo's tooling, read [Tech stack](./tech-stack.md), and for the shared terms, the
-[overview](../overview.md#terms).
+repo's tooling, read [Tech stack](./tech-stack.md).
 
 ## How a release publishes
 
@@ -72,8 +71,7 @@ ships its TypeScript source, its declarations in `dist/`, its README and the lic
 | the pepys deployment | `@boxxy/pepys` and its dependency `@boxxy/model`                             |
 | the agent image      | no package: the files on the [CLI's GitHub release](#the-cli-release-assets) |
 
-`@boxxy/pepys` is the code a pepys deployment loads to build boxxy's tables
-([facts and pepys](../interfaces/facts-and-pepys.md#boxxys-plug-in-in-pepys)). It takes `@pepys/kit`
+`@boxxy/pepys` is the code a pepys deployment loads to build boxxy's tables. It takes `@pepys/kit`
 and `zod` as required peer dependencies, so it uses the deployment's own copy of each, and its other
 `@pepys/*` peers are optional, because only its test helpers import them. Each `@pepys/*` peer range
 is a caret range on the pepys minor version boxxy builds against, so a deployment can take any patch
@@ -96,11 +94,11 @@ ingest packages that way. When the optional peer is another `@boxxy/*` package, 
 An agent image runs no package manager: its build downloads pinned files and checks their SHA-256.
 So each release attaches three files to the GitHub release of its `@boxxy/cli@<version>` tag:
 
-| Asset                      | What it holds                                                                                         |
-| -------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `boxxy-linux-x64`          | the CLI, compiled by Bun into one Linux binary that carries its own runtime                           |
-| `boxxy-hook-plugin.tar.gz` | the [hook plug-in](../interfaces/cli-and-hooks.md#the-hook-plug-in), under one folder, `hook-plugin/` |
-| `SHA256SUMS`               | one `sha256sum` line for each of the other two                                                        |
+| Asset                      | What it holds                                                               |
+| -------------------------- | --------------------------------------------------------------------------- |
+| `boxxy-linux-x64`          | the CLI, compiled by Bun into one Linux binary that carries its own runtime |
+| `boxxy-hook-plugin.tar.gz` | the CLI's hook plug-in, under one folder, `hook-plugin/`                    |
+| `SHA256SUMS`               | one `sha256sum` line for each of the other two                              |
 
 The deployment's image build installs the binary as `boxxy` on the `PATH`, because the hooks call
 `boxxy`. A deployment's maintainer checks a version's files like this, then pins each checksum in

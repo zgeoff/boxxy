@@ -7,7 +7,7 @@
   </p>
 
   <p>
-    <a href="../../docs/architecture/overview.md">Documentation</a>
+    <a href="../../docs/design/boxxy/README.md">Documentation</a>
   </p>
 </div>
 
@@ -56,5 +56,4 @@ const phases = [...phaseKinds, createReviewPhase(reviewGate)];
 
 ## Documentation
 
-Read [close-outs](../../docs/architecture/work/close-outs.md) for what each phase kind checks and
-settles. The shapes live in `@boxxy/model`.
+The shapes live in `@boxxy/model`.
