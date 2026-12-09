@@ -11,7 +11,9 @@ export const toolDescriptions = {
   'deployment.plan':
     "Evaluates the working tree's flows over every open item and a sample of ended items, and returns the items whose wanted runs, verdicts or run inputs would change, the runs the changed flows never read, and each evaluation that faulted. Use it before you merge a deployment change, to see which open items it would move. To run a change on one item, put a draft with boxxy_draft_put and file a try with boxxy_try_file. It writes nothing and starts no run.",
   'draft.put':
-    "Sends the working tree's files to the server, which builds and checks them into a draft, and returns the draft's id, its version hash and when it expires. Use it before you file a try with boxxy_try_file. It refuses files that fail the build or the check, so run boxxy_check first. A draft never changes, and expires 24 hours after the put.",
+    "Sends the working tree's files to the server, which builds and checks them into a draft, and returns the draft's id, its version hash and when it expires. Use it before you file a try with boxxy_try_file. It refuses files that fail the build or the check, so run boxxy_check first, and refuses a put while the server holds 20 drafts. A draft never changes, and expires 24 hours after the put.",
+  'draft.list':
+    "Lists your own drafts that have not expired, each with its id, its version hash and when it expires. Use it to find a draft's id, or when boxxy_draft_put refuses a put because the server holds too many drafts. To put a new draft, use boxxy_draft_put. It never lists another caller's drafts.",
   'try.file':
     "Files a try item on a draft, and returns the try's id and the try item's key. Pass type, title and fields to file a new item that runs from its first step, or pass from and at to copy a past item's history up to its first attempt under at, so the draft's flow runs that step again. Use it to try a deployment change on real work beside the live version. To see what a change would do without running it, use boxxy_deployment_plan. A try item never becomes real work.",
   'item.file':

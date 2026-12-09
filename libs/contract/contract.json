@@ -452,6 +452,89 @@
       }
     }
   },
+  "draft.list": {
+    "meta": {
+      "boxxy": {
+        "name": "draft.list",
+        "effect": "read",
+        "localOnly": false
+      },
+      "~mcp/tool": {
+        "name": "boxxy_draft_list",
+        "description": "Lists your own drafts that have not expired, each with its id, its version hash and when it expires. Use it to find a draft's id, or when boxxy_draft_put refuses a put because the server holds too many drafts. To put a new draft, use boxxy_draft_put. It never lists another caller's drafts."
+      }
+    },
+    "input": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {}
+      }
+    ],
+    "output": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "drafts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "draft": {
+                  "type": "string"
+                },
+                "version": {
+                  "type": "string",
+                  "description": "The hash of the version the files built."
+                },
+                "expiresAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                }
+              },
+              "required": ["draft", "version", "expiresAt"],
+              "additionalProperties": false
+            },
+            "description": "The caller's own drafts that have not expired."
+          }
+        },
+        "required": ["drafts"],
+        "additionalProperties": false
+      }
+    ],
+    "errors": {
+      "call_refused": {
+        "message": "The server refused the call.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy --help",
+              "type": "string"
+            },
+            "family": {
+              "default": "refused",
+              "type": "string",
+              "const": "refused"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        }
+      }
+    }
+  },
   "draft.put": {
     "meta": {
       "boxxy": {
@@ -461,7 +544,7 @@
       },
       "~mcp/tool": {
         "name": "boxxy_draft_put",
-        "description": "Sends the working tree's files to the server, which builds and checks them into a draft, and returns the draft's id, its version hash and when it expires. Use it before you file a try with boxxy_try_file. It refuses files that fail the build or the check, so run boxxy_check first. A draft never changes, and expires 24 hours after the put."
+        "description": "Sends the working tree's files to the server, which builds and checks them into a draft, and returns the draft's id, its version hash and when it expires. Use it before you file a try with boxxy_try_file. It refuses files that fail the build or the check, so run boxxy_check first, and refuses a put while the server holds 20 drafts. A draft never changes, and expires 24 hours after the put."
       }
     },
     "input": [
@@ -519,6 +602,34 @@
           "properties": {
             "next": {
               "default": "boxxy --help",
+              "type": "string"
+            },
+            "family": {
+              "default": "refused",
+              "type": "string",
+              "const": "refused"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        }
+      },
+      "draft_limit_reached": {
+        "message": "The server already holds 20 drafts, the most it loads.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy draft list",
               "type": "string"
             },
             "family": {

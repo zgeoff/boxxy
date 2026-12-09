@@ -15,6 +15,7 @@ test.each([
   ['history.pull', 'read', false],
   ['deployment.plan', 'read', false],
   ['draft.put', 'write', false],
+  ['draft.list', 'read', false],
   ['try.file', 'write', false],
   ['item.file', 'write', false],
   ['item.send', 'write', false],
@@ -52,6 +53,7 @@ test('it names every procedure in the table that middleware reads by name', () =
     'build',
     'check',
     'deployment.plan',
+    'draft.list',
     'draft.put',
     'history.pull',
     'item.close',
@@ -83,6 +85,7 @@ test('it generates one CLI command per procedure, and skips none', () => {
       build: { path: 'build' },
       check: { path: 'check' },
       'deployment plan': { path: 'deployment.plan' },
+      'draft list': { path: 'draft.list' },
       'draft put': { path: 'draft.put' },
       'history pull': { path: 'history.pull' },
       'item close': { path: 'item.close' },
@@ -107,6 +110,7 @@ test.each([
   'history.pull',
   'deployment.plan',
   'draft.put',
+  'draft.list',
   'try.file',
   'item.why',
   'item.file',
@@ -148,6 +152,22 @@ test.each(
     });
   },
 );
+
+test('it answers a draft put past the server limit with the command that lists the drafts', async () => {
+  const procedure = getProcedureContractOrThrow(contract, ['draft', 'put']);
+
+  const reconciled = await reconcileORPCError(
+    findErrorMap(procedure),
+    new ORPCError('draft_limit_reached', { message: 'm' }),
+  );
+
+  const data: unknown = reconciled.data;
+
+  expect({ defined: reconciled.defined, data }).toStrictEqual({
+    defined: true,
+    data: { next: 'boxxy draft list', family: 'refused' },
+  });
+});
 
 test.each([
   ['item.file', { type: 'idea', key: 'idea/login-loop', fields: {} }],
@@ -220,6 +240,10 @@ test.each([
     },
   ],
   ['draft.put', { draft: 'd_7c1e', version: 'b3a9', expiresAt: '2026-03-03T10:15:00Z' }],
+  [
+    'draft.list',
+    { drafts: [{ draft: 'd_7c1e', version: 'b3a9', expiresAt: '2026-03-03T10:15:00Z' }] },
+  ],
   ['try.file', { try: 't_91c2', item: 'try/t_91c2' }],
   [
     'item.why',

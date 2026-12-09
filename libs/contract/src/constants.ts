@@ -7,6 +7,7 @@ export const procedures = {
   'history.pull': { effect: 'read', localOnly: false },
   'deployment.plan': { effect: 'read', localOnly: false },
   'draft.put': { effect: 'write', localOnly: false },
+  'draft.list': { effect: 'read', localOnly: false },
   'try.file': { effect: 'write', localOnly: false },
   'item.file': { effect: 'write', localOnly: false },
   'item.send': { effect: 'write', localOnly: false },

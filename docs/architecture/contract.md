@@ -38,9 +38,10 @@ one-sentence message and `next`, a command the caller can run as written. Every 
 `call_refused`, because middleware can refuse any call. Each error's data schema gives `next` and
 the error's family a default, so a server that throws the error with no data still sends both, and
 oRPC still counts the error as declared. Declare each error in the table of declared errors,
-`declaredErrors`, with a default `next` that runs as written, such as `boxxy check`. The contract's
-tests throw every error each procedure declares with no data, and fail when oRPC counts it as
-undeclared or its `next` is not a `boxxy` command.
+`declaredErrors`, with a default `next` that runs as written, such as `boxxy check` for
+`draft_refused` or `boxxy draft list` for `draft_limit_reached`. The contract's tests throw every
+error each procedure declares with no data, and fail when oRPC counts it as undeclared or its `next`
+is not a `boxxy` command.
 
 The CLI generator, `@zgeoff/orpc-cli`, reads no family: it exits with 1 for every declared error. So
 a CLI built from the contract gives a `usage` error and a `refused` one the same exit code, and a

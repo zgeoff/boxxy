@@ -38,6 +38,11 @@ export const declaredErrors = {
     'The draft fails the build or the check.',
     'boxxy check',
   ),
+  draft_limit_reached: buildErrorMapItem(
+    'refused',
+    'The server already holds 20 drafts, the most it loads.',
+    'boxxy draft list',
+  ),
   draft_not_found: buildErrorMapItem(
     'refused',
     'No draft has that id, or the draft has expired.',

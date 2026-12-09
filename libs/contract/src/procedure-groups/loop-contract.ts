@@ -69,10 +69,14 @@ const draftPutInputSchema = z.object({
   baseCommit: z.string().min(1).describe('The commit the working tree is based on.'),
 });
 
-const draftPutOutputSchema = z.object({
+const draftSchema = z.object({
   draft: z.string(),
   version: versionSchema,
   expiresAt: z.iso.datetime({ offset: true }),
+});
+
+const draftListOutputSchema = z.object({
+  drafts: z.array(draftSchema).describe("The caller's own drafts that have not expired."),
 });
 
 const draftIDSchema = z.string().min(1).describe("The draft's id, as `draft put` gave it.");
@@ -148,9 +152,14 @@ export const loopContract = {
 
   draft: {
     put: buildProcedure('draft.put')
-      .errors({ draft_refused: declaredErrors.draft_refused })
+      .errors({
+        draft_refused: declaredErrors.draft_refused,
+        draft_limit_reached: declaredErrors.draft_limit_reached,
+      })
       .input(draftPutInputSchema)
-      .output(draftPutOutputSchema),
+      .output(draftSchema),
+
+    list: buildProcedure('draft.list').input(z.object({})).output(draftListOutputSchema),
   },
 
   try: {
