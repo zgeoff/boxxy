@@ -1344,6 +1344,30 @@ test('it faults with continues-unknown when the continued key names no run of th
   });
 });
 
+test('it faults with continues-unknown when a run continues its own key', async () => {
+  const ctx = setupTest();
+
+  const flow = defineFlow({
+    name: 'write',
+    input: z.object({ brief: z.string() }),
+    steps: { draft: ctx.draft },
+    recipes: { draft: ctx.draftV1 },
+    run(item, steps) {
+      void steps.draft.start('draft/1', { brief: item.fields.brief }, { continues: 'draft/1' });
+    },
+  });
+
+  const evaluation = await ctx.evaluateFlow({ flow, history: [] });
+
+  expect(evaluation).toStrictEqual({
+    intents: [],
+    verdict: { kind: 'hold', reason: 'flow fault', key: null },
+    reads: ['draft/1'],
+    awaits: [],
+    faults: [{ kind: 'continues-unknown', key: 'draft/1', continues: 'draft/1' }],
+  });
+});
+
 test('it records a run that continues a going run of the same step', async () => {
   const ctx = setupTest();
 
@@ -1419,6 +1443,34 @@ test('it faults with threw when the flow throws a value with no string form', as
     recipes: {},
     run: () => {
       throw Object.create(null);
+    },
+  });
+
+  const evaluation = await ctx.evaluateFlow({ flow, history: [] });
+
+  expect(evaluation).toStrictEqual({
+    intents: [],
+    verdict: { kind: 'hold', reason: 'flow fault', key: null },
+    reads: [],
+    awaits: [],
+    faults: [{ kind: 'threw', message: 'a thrown value with no string form' }],
+  });
+});
+
+test('it faults with threw when the flow throws an error whose message throws', async () => {
+  const ctx = setupTest();
+
+  const flow = defineFlow({
+    name: 'write',
+    input: z.object({ brief: z.string() }),
+    steps: {},
+    recipes: {},
+    run: () => {
+      throw Object.defineProperty(new Error('unread'), 'message', {
+        get: () => {
+          throw new Error('the message is unreadable');
+        },
+      });
     },
   });
 

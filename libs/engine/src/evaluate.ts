@@ -86,15 +86,11 @@ async function resolveFields(
   return { ok: true, value: read.data };
 }
 
-// A thrown value with no string form, such as an object with no prototype, still gives a message,
-// so the flow settles as `threw` instead of staying pending.
+// A thrown value with no string form, such as an object with no prototype or an error whose message
+// throws, still gives a message, so the flow settles as `threw` instead of staying pending.
 function describeThrown(error: unknown): string {
-  if (error instanceof Error) {
-    return error.message;
-  }
-
   try {
-    return String(error);
+    return error instanceof Error ? error.message : String(error);
   } catch {
     return 'a thrown value with no string form';
   }

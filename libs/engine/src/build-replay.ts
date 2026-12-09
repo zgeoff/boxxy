@@ -97,6 +97,11 @@ export function buildReplay(input: EvaluateInput): Replay {
       );
     }
 
+    const continues = options?.continues ?? null;
+
+    // read before this start binds its own key, so a run can't continue itself
+    const continuedEffect = continues === null ? undefined : findBoundEffect(continues);
+
     effects.set(key, asked);
 
     const attempts = record?.attempts ?? [];
@@ -113,8 +118,6 @@ export function buildReplay(input: EvaluateInput): Replay {
       returnedMax: recipe.returnedMax,
     });
 
-    const continues = options?.continues ?? null;
-
     // A kept result stands whatever input the flow computes now, so only a run that can still
     // start checks its input.
     if (runState === 'none' || runState === 'going' || runState === 'used-up') {
@@ -126,7 +129,7 @@ export function buildReplay(input: EvaluateInput): Replay {
             key,
             continues,
             recipe,
-            boundEffect: continues === null ? undefined : findBoundEffect(continues),
+            boundEffect: continuedEffect,
           }),
         );
       } else {
