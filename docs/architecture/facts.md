@@ -34,10 +34,6 @@ A field that holds a value of any shape, such as an outcome's value, must be pre
 no value. A fact that leaves it out fails to parse, so a consumer can tell a missing field from an
 empty one.
 
-A map of text, such as the bag of text an attempt records when it starts, refuses the key
-`__proto__`. zod drops that key from a parsed map with no error, so the parse fails rather than lose
-the entry.
-
 ## The attempt number
 
 An attempt carries two counts, and they differ on purpose. The number on the attempt, which people
