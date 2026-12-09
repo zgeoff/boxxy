@@ -157,7 +157,8 @@ interface Run<Result> extends PromiseLike<Result> {
 }
 
 // `type` is an item type's name: a flow in a plug-in cannot import the deployment's item types.
-// The reports and messages doc adds `reports` and `messages` to these tools.
+// The built kit's tools also send reports and read messages, which the reports and messages doc
+// designs.
 interface FlowTools {
   readonly items: {
     file(type: string, key: string, filing: Omit<Filing, 'key' | 'type'>): Run<ItemEnd>;
@@ -180,8 +181,9 @@ declare function first<Result>(
 ): Promise<{ readonly index: number; readonly result: Result }>;
 ```
 
-`StepResult` belongs to [the built kit](../../architecture/kit.md), and `Filing` to
-[the kit design](./kit.md).
+The kit's declarations of a flow, its handles and its tools are built: read
+[the kit](../../architecture/kit.md#flows) and the kit's code, which also holds `StepResult` and
+`Filing`. `hold`, `end` and `first` are still unbuilt.
 
 ## Constraints
 

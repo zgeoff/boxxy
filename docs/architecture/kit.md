@@ -5,8 +5,16 @@ work and its outcomes, a worker names what can run one, and a recipe binds a ste
 its settings and its rules for a run that fails. Each `define*` function returns plain typed data
 and reads no file, clock or environment, so a test loads a deployment's declarations the same way
 the server does. The types carry most of the checking: a recipe that a deployment could never run
-fails to compile. The rest of the kit, such as flows, item types and the check that runs over a
-whole deployment, is still in [the kit design](../design/boxxy/kit.md).
+fails to compile. The check that runs over a whole deployment is still in
+[the kit design](../design/boxxy/kit.md). The helpers a flow calls, `hold`, `end` and `first`, are
+still in [the flows design](../design/boxxy/flows.md), and `defineReporter` and `hostReporter` are
+still in [the reports and messages design](../design/boxxy/messages.md). The kit holds the type of a
+reporter, which a flow binds to its reports.
+
+A flow is the order of an item's work, and an item type routes each new item to a flow. A source
+files items on a schedule or on an event. A limit caps the runs that hold a seat at once, and a pool
+queues runs in an order the deployment writes. A deployment gathers its plug-ins and its own
+declarations into one object.
 
 A function is one async function from a step's input to one of its outcomes, which a plug-in
 declares and the server hosts. A process is a command that a plug-in runs for a step, declared the
@@ -51,17 +59,79 @@ A recipe whose worker serves one step must run a step of the same name. The type
 alone, because an extended step keeps its base's name and must still accept the plug-in's function
 for the base.
 
-## Plug-ins
+## Flows
+
+`defineFlow` returns the flow as it is given, typed as `Flow` of the fields its `input` schema
+parses. A flow's recipes take the flow's steps by handle name, so a recipe bound to another step
+fails to compile. A flow that declares reports must bind a reporter to each one. A flow can also
+bind reporters to the `item.held` and `item.ended` facts of its items, and the kit takes those two
+fact types from the model lib.
+
+The kit also types what a flow's `run` function gets. Each step handle's `start` takes the step's
+input and gives a run that resolves with the step's outcome union. The tools file items by item type
+name, send the flow's reports and read the messages it receives. [Flows](../design/boxxy/flows.md)
+designs how the engine runs the `run` function.
+
+## Item types and routes
+
+An item type is a name, the schema of its items' fields, and either a constant `flow` or a `route`
+that picks a flow from the item's key, title and fields, never both. `Flow` is contravariant in its
+fields: a flow that reads fewer fields stands where one that reads more is asked for. So a route to
+a flow whose input needs a field the item type lacks fails to compile with TS2322. A flow typed with
+a union of fields, such as `Flow<Bug | Refactor>`, takes the items of both item types, and a flow
+whose input reads no field takes the items of every item type.
+
+`hashKey` gives a 32-bit FNV-1a hash of a key's UTF-8 bytes. A route that splits items between two
+flows for an experiment hashes the key, so every evaluator picks the same flow for one item.
+
+## Sources
+
+A source files items from outside any flow. Its trigger is a schedule, made with `schedule`, or an
+event with a payload schema. Its `file` function takes the firing and returns the filings. A
+schedule source's firing is `{ at }`, and an event source's is `{ at, payload }`, with the payload
+parsed by the event's schema. `at` is the firing time as an ISO 8601 string, the form of every time
+in the record. The time is an argument, so the function stays pure, and a schedule source builds its
+keys and titles from it.
+
+## Limits and pools
+
+A limit and a pool match runs by kit objects: steps, recipes, workers and item types, each one
+object or a list. A match can also take only runs of the live version or of a draft, and only items
+with given values in their fields. The item types a match names type the item's fields: a pool's
+`order` reads `run.item` with those fields, and a field filter on a field that none of those item
+types declares fails to compile. A match that names no item type reads the fields as unknown values.
+Declare a match inline, or check it with `satisfies Match`: a match typed as `Match` has lost its
+item types and field names, so `defineLimit` and `definePool` refuse it. They also refuse a field
+filter beside an item type typed as `AnyItemType`, which has lost its field names the same way.
+
+A pool's `order` returns a sort key that sorts ascending, element by element, with `null` last. The
+run it reads holds the item's fields, the step and recipe names, and two times in milliseconds since
+the epoch: `filedAt`, when the item was filed, and `wantedAt`, when the run's key was first wanted
+since its latest retry.
+
+## Plug-ins and deployments
 
 `definePlugin` returns the declaration of a plug-in as it is given. A declaration holds the
-plug-in's name, what it brings, such as steps, workers, functions and processes, and the schema of
-the settings a deployment gives it. A plug-in's declaration entry holds this, so a deployment
-imports it without the code that runs the plug-in.
+plug-in's name, what it brings, such as steps, workers, functions, processes, reporters, recipes,
+flows, item types and sources, and the schema of the settings a deployment gives it. A plug-in's
+declaration entry holds this, so a deployment imports it without the code that runs the plug-in.
+
+`defineDeployment` returns a deployment as it is given. A deployment lists its plug-ins, its own
+steps, recipes, flows, item types and sources beside theirs, its limits and pools, and each
+plug-in's settings by plug-in name. The workers, functions, processes and reporters of a deployment
+come only from its plug-ins: `defineDeployment` refuses any key that a deployment lacks, such as
+`workers`.
 
 ## Types read back from a declaration
 
-`Input`, `Outcome` and `Settings` read a type off a kit object, as `z.infer` does off a schema, and
-each gives the value as its schema parses it. `Outcome` is the union of each outcome's name with its
-value, the same shape a flow gets back from a run. `Input` and `Outcome` take a step, or a recipe, a
-function or a process for the step it serves. `Settings` takes a recipe, a worker, a function or a
-process. `StepResult` is that union for a step alone.
+`Input`, `Outcome`, `Settings`, `Item`, `Message` and `Report` read a type off a kit object, as
+`z.infer` does off a schema, and each gives the value as its schema parses it. A deployment imports
+them through a namespace, as `import type * as boxxy from '@boxxy/kit'`.
+
+- `Input` takes a flow, a step, or a recipe, a function or a process for the step it serves.
+- `Outcome` is the union of each outcome's name with its value, the same shape a flow gets back from
+  a run. It takes the same step-serving objects as `Input`. `StepResult` is that union for a step
+  alone.
+- `Settings` takes a recipe, a worker, a function or a process.
+- `Item` takes an item type, and gives an item with the item type's name as its literal `type`.
+- `Message` and `Report` take a flow and the name of a message it receives or a report it sends.

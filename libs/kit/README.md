@@ -11,7 +11,7 @@
 </div>
 
 **kit** holds the declarations a boxxy deployment and a plug-in are written with: steps, workers,
-recipes, functions, processes and the plug-in itself.
+recipes, functions, processes, flows, item types, sources, limits, pools, plug-ins and deployments.
 
 Each `define*` function returns plain typed data, so the types refuse a recipe that a deployment
 could never run, such as one whose settings break its worker's settings schema.
@@ -62,8 +62,8 @@ A plug-in's server entry hosts the function's body with `hostFunction` from `@bo
 - `defineRecipe`, which binds a step to a worker with its settings, attempts and timeout.
 - `defineFunction` and `fn`, and `defineProcess` and `proc`, which run a function or a process as a
   recipe's worker.
-- `definePlugin`, the declaration of a plug-in: its name, what it brings, such as steps, workers,
-  functions and processes, and the schema of the settings a deployment gives it.
-- `hostFunction`, from `@boxxy/kit/server`, which a plug-in's server entry uses to give a function
-  its body.
-- `Input`, `Outcome`, `Settings` and `StepResult`, which read a type off a declaration.
+- `defineFlow`, `defineItemType`, `defineSource`, `defineLimit` and `definePool`, which declare
+  flows, route items to them, file items, and cap and queue runs.
+- `definePlugin` and `defineDeployment`, which gather declarations under a name.
+- `hostFunction`, from `@boxxy/kit/server`, which gives a function its body.
+- `Input`, `Outcome`, `Settings`, `Item`, `Message` and `Report`, which read back a type.
