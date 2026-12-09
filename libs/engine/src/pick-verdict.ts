@@ -4,7 +4,7 @@ import type { EvaluationVerdict, StartIntent } from './types.ts';
 
 const verdictSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('hold'), reason: z.string() }),
-  z.object({ kind: z.literal('end'), reason: z.string(), value: z.unknown() }),
+  z.object({ kind: z.literal('end'), reason: z.string(), value: z.unknown().optional() }),
 ]);
 
 // What the flow returned, else `waiting`. A waiting flow that nothing it started can still settle
@@ -31,7 +31,10 @@ function toEvaluationVerdict(verdict: z.output<typeof verdictSchema>): Evaluatio
   return match(verdict)
     .returnType<EvaluationVerdict>()
     .with({ kind: 'hold' }, (held) => ({ kind: 'hold', reason: held.reason, key: null }))
-    .with({ kind: 'end', value: undefined }, (ended) => ({ kind: 'end', reason: ended.reason }))
-    .with({ kind: 'end' }, (ended) => ({ kind: 'end', reason: ended.reason, value: ended.value }))
+    .with({ kind: 'end' }, (ended) =>
+      ended.value === undefined
+        ? { kind: 'end', reason: ended.reason }
+        : { kind: 'end', reason: ended.reason, value: ended.value },
+    )
     .exhaustive();
 }

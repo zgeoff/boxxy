@@ -46,7 +46,7 @@ const evaluation = await evaluate({
 
 ```ts
 // engine lib (`@boxxy/engine`). Pure: it reads no store, clock or environment, and awaits nothing
-// but the flow's own promises.
+// but the flow's own promises and the drain.
 interface EvaluateInput {
   readonly flow: AnyFlow; // kit; the flow the item was routed to at filing
   readonly itemType: AnyItemType; // kit; its schema parses the item's stored fields first

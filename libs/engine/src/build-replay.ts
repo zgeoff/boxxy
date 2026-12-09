@@ -1,5 +1,5 @@
 import type { AnyRecipe, Run, StartOptions } from '@boxxy/kit';
-import type { AttemptEntry, KeyRecord } from './collect-key-records.ts';
+import type { AttemptEntry } from './collect-key-records.ts';
 import { collectKeyRecords } from './collect-key-records.ts';
 import { formatIssues } from './format-issues.ts';
 import { pickVerdict } from './pick-verdict.ts';
@@ -109,7 +109,7 @@ export function buildReplay(input: EvaluateInput): Replay {
     const continues = options?.continues ?? null;
 
     if (parsed.success) {
-      faults.push(...collectContinuesFaults({ key, continues, recipe, records }));
+      faults.push(...collectContinuesFaults(key, continues, recipe));
     } else {
       faults.push({
         kind: 'input-refused',
@@ -277,30 +277,17 @@ function countSpent(attempts: readonly AttemptEntry[], recipe: AnyRecipe): numbe
   return attempts.filter((attempt) => !isKept(attempt, recipe)).length;
 }
 
-interface ContinuesCheck {
-  readonly key: string;
-  readonly continues: string | null;
-  readonly recipe: AnyRecipe;
-  readonly records: ReadonlyMap<string, KeyRecord>;
-}
-
-// A `continues` names an earlier run of the same step, on a worker that can continue a session.
-function collectContinuesFaults(check: ContinuesCheck): FlowFault[] {
-  if (check.continues === null) {
+// a `continues` on a worker that can't continue a session
+function collectContinuesFaults(
+  key: string,
+  continues: string | null,
+  recipe: AnyRecipe,
+): FlowFault[] {
+  if (continues === null || recipe.worker.can?.continue === true) {
     return [];
   }
 
-  if (check.recipe.worker.can?.continue !== true) {
-    return [{ kind: 'cannot-continue', key: check.key, recipe: check.recipe.name }];
-  }
-
-  const earlier = check.records.get(check.continues);
-
-  if (earlier?.attempted !== true || earlier.effect !== `step ${check.recipe.step.name}`) {
-    return [{ kind: 'continues-unknown', key: check.key, continues: check.continues }];
-  }
-
-  return [];
+  return [{ kind: 'cannot-continue', key, recipe: recipe.name }];
 }
 
 // A flow that calls a tool this engine doesn't serve faults with `threw`.

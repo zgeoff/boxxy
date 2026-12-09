@@ -59,8 +59,9 @@ no returned attempt, because the history holds no entry for one.
 A handle's `state()` is `done` with a kept result, else `cancelled` with a `cancel` entry, else
 `going` with its key in `going`, else `used-up`, else `none`. The engine records a start intent for
 a key in any state but `done` and `cancelled`, and only a `wanted` start gets a wanted run. A start
-that names `continues` must name a key where an attempt of the same step ran, on a worker that can
-continue a session. Otherwise it faults with `continues-unknown` or `cannot-continue`.
+that names `continues` on a worker that can't continue a session faults with `cannot-continue`.
+`evaluate` never raises `continues-unknown`, because no design states what makes a continued key
+unknown.
 
 `cancel()` records a cancel intent once, after every start intent, and only for a key with no kept
 result and no `cancel` entry.

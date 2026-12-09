@@ -12,12 +12,9 @@ export interface KeyRecord {
 
   // a cancel entry since the key's latest retry
   readonly cancelled: boolean;
-
-  // any attempt under the key, a retry's set-aside ones included
-  readonly attempted: boolean;
 }
 
-const EMPTY_RECORD: KeyRecord = { effect: null, attempts: [], cancelled: false, attempted: false };
+const EMPTY_RECORD: KeyRecord = { effect: null, attempts: [], cancelled: false };
 
 // what the history holds under each key, read oldest first
 export function collectKeyRecords(
@@ -36,7 +33,6 @@ export function collectKeyRecords(
             ...record,
             effect: record.effect ?? `step ${attempt.step}`,
             attempts: [...record.attempts, attempt],
-            attempted: true,
           },
         };
       })

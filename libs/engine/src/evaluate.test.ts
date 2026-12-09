@@ -552,6 +552,22 @@ test('it gives the end verdict a flow returns, with its value', async () => {
   expect(evaluation.verdict).toStrictEqual({ kind: 'end', reason: 'written', value: { words: 3 } });
 });
 
+test('it gives an end verdict with no value when the flow ends with none', async () => {
+  const ctx = setupTest();
+
+  const flow = defineFlow({
+    name: 'write',
+    input: z.object({ brief: z.string() }),
+    steps: {},
+    recipes: {},
+    run: () => end('written'),
+  });
+
+  const evaluation = await ctx.evaluateFlow({ flow, history: [] });
+
+  expect(evaluation.verdict).toStrictEqual({ kind: 'end', reason: 'written' });
+});
+
 test('it ends an item the history closes without running its flow', async () => {
   const ctx = setupTest();
   const calls: string[] = [];
@@ -839,27 +855,7 @@ test('it faults with cannot-continue when the recipe worker cannot continue a se
   ]);
 });
 
-test('it faults with continues-unknown when no attempt of the step ran under the continued key', async () => {
-  const ctx = setupTest();
-
-  const flow = defineFlow({
-    name: 'write',
-    input: z.object({ brief: z.string() }),
-    steps: { draft: ctx.draft },
-    recipes: { draft: ctx.draftV1 },
-    run(item, steps) {
-      void steps.draft.start('draft/2', { brief: item.fields.brief }, { continues: 'draft/1' });
-    },
-  });
-
-  const evaluation = await ctx.evaluateFlow({ flow, history: [] });
-
-  expect(evaluation.faults).toStrictEqual([
-    { kind: 'continues-unknown', key: 'draft/2', continues: 'draft/1' },
-  ]);
-});
-
-test('it records a continued run when an attempt of the step ran under the continued key', async () => {
+test('it records the key a run continues on a worker that can continue', async () => {
   const ctx = setupTest();
 
   const flow = defineFlow({
