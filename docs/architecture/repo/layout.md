@@ -26,6 +26,7 @@ boxxy/
 │   └── git-subprocess/    runs git in a subprocess
 ├── libs/                  shared types, schemas and pure helpers; no I/O
 │   ├── content-hash/      the content hash type and its hashes
+│   ├── kit/               the declarations a deployment and a plug-in are written with
 │   ├── model/             the fact types and their schemas, and the types packages share
 │   └── prompt-template/   the launch prompt's placeholders, load check and render
 ├── packages/              deployed packages, which another repo's deployment installs

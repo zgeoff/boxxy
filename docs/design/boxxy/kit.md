@@ -23,10 +23,9 @@ flowchart LR
 
 ### A step
 
-A step is a published contract: a name, an input, and one output schema per outcome. It leaves out
-who runs it. The examples in this doc use two invented steps, `draft` and `check`. A deployment
-declares the steps its agents run. A plug-in declares the step each of its functions serves, such
-as the `merge` step of [`@boxxy/github`](./plugins.md#github).
+Steps, `extendStep`, workers, recipes, functions and processes are built: read
+[the kit](../../architecture/kit.md) and the kit's code. The examples in this doc use two invented
+steps, `draft` and `check`, and the recipes and the function below.
 
 ```ts
 // a plug-in
@@ -38,26 +37,10 @@ export const check = defineStep({
     'changes-requested': z.object({ findings: z.array(z.string()) }),
   },
 });
-
-// @boxxy/kit
-interface Step<Name extends string, Input extends z.ZodObject, Outcomes extends OutcomeSchemas> {
-  readonly name: Name; // unique in a deployment
-  readonly input: Input;
-  readonly outcomes: Outcomes; // add-only once a version with it is live
-  // one value per outcome, for tests and for the explorer
-  readonly examples?: { readonly [O in keyof Outcomes]?: z.input<Outcomes[O]> };
-}
-
-type OutcomeSchemas = Readonly<Record<string, z.ZodObject>>;
-// what a flow gets back from a run of the step
-type StepResult<S extends AnyStep> = {
-  [O in keyof S['outcomes']]: { readonly outcome: O; readonly value: z.output<S['outcomes'][O]> };
-}[keyof S['outcomes']];
 ```
 
-A deployment adds a field to a plug-in's step with `extendStep(step, { input, outcomes })`, under
-the same name. The extended step takes the place of its base everywhere in the core, in a plug-in's
-own flows too: the engine parses a start with the `step` of the recipe bound to its handle.
+An extended step takes the place of its base everywhere in the core, in a plug-in's own flows too:
+the engine parses a start with the `step` of the recipe bound to its handle.
 
 ### A worker and a recipe
 
@@ -78,47 +61,21 @@ export const draftV1 = defineRecipe(draft, {
     effort: 'high',
     prompt: 'prompts/draft-v1.md',
     tools: ['Read', 'Edit', 'Write'],
+    skills: [],
   },
   attempts: 2,
   again: ['abandoned'],
   timeoutMinutes: 180,
 });
-
-// @boxxy/kit. A worker's settings schema marks each setting that names a file or a folder in the
-// deployment, such as a prompt, with `deploymentFile()`. The version stores what each
-// names, and the start hands it to the worker.
-declare function deploymentFile(): z.ZodString;
-
-interface Worker<Name extends string, Settings extends z.ZodObject> {
-  readonly name: Name;
-  readonly settings: Settings;
-  // continue: a run can pick up the session of an earlier run of the same step
-  readonly can?: { readonly continue?: boolean };
-  // `write` when left out; `read` marks a worker that changes nothing outside boxxy.
-  // Dispatch says what `write` means for an item on a draft.
-  readonly effects?: 'read' | 'write';
-}
-
-interface Recipe<S extends AnyStep, W extends AnyWorker> {
-  readonly name: string; // unique in a deployment; a changed recipe takes a new name
-  readonly step: S;
-  readonly worker: W;
-  readonly settings: z.input<W['settings']>;
-  // The most attempts under one key that end with no kept result: failed, timed out, or ended
-  // with an outcome in `again`. A person's retry of the key allows this many again.
-  readonly attempts: number;
-  // The most returns under one key: a full host, a usage limit or a lost attempt. Default 10.
-  // A person's retry of the key allows this many again.
-  readonly returnedMax?: number;
-  readonly again?: readonly (keyof S['outcomes'])[];
-  readonly timeoutMinutes: number | null; // null for no time limit
-}
 ```
+
+The version stores what each `deploymentFile()` setting names, and the start hands it to the
+worker. [Dispatch](./dispatch.md) says what a worker's `write` effects mean for an item on a draft.
 
 ### A function
 
 A plug-in can write a step's work as one async function from the step's input to one of its
-outcomes. The kit's one generic worker, `fn`, runs every function, and the server hosts it. A recipe
+outcomes. The kit's generic worker `fn` runs every function, and the server hosts it. A recipe
 names the function by passing its declaration to `fn`, so every recipe's `worker` names a sort of
 worker. A
 function can't continue a run, and it serves one step. When a flow needs a fact about the world,
@@ -154,57 +111,10 @@ export const lengthCheckBody = hostFunction(lengthCheck, async (input, { setting
 
 [`@boxxy/github`](./plugins.md#github) is a function that writes.
 
-```ts
-// @boxxy/kit
-declare function defineFunction<S extends AnyStep, Settings extends z.ZodObject>(fn: {
-  name: string; // unique among the server's functions
-  step: S; // the one step this function serves
-  settings: Settings; // what a recipe sets
-  effects?: 'read' | 'write'; // `write` when left out
-}): FunctionHandle<S, Settings>;
-
-// The generic worker. Its name is `fn` for every function, so a limit or a pool names function
-// work as one kind; the recipe's stored version names the function as a string beside it.
-declare function fn<S extends AnyStep, Settings extends z.ZodObject>(
-  handle: FunctionHandle<S, Settings>,
-): FunctionWorker<S, Settings>; // a Worker named 'fn' that cannot continue a run
-
-// @boxxy/kit/server
-declare function hostFunction<S extends AnyStep, Settings extends z.ZodObject>(
-  handle: FunctionHandle<S, Settings>,
-  run: (input: z.output<S['input']>, context: FunctionContext<Settings>) => Promise<StepResult<S>>,
-): FunctionBody; // the server's `fn` worker runs it
-
-interface FunctionContext<Settings extends z.ZodObject> {
-  readonly settings: z.output<Settings>; // the recipe's settings
-  readonly signal: AbortSignal; // aborted by `stop`, and when the recipe's timeout passes
-  readonly attemptId: string;
-  // the try this attempt runs for, null for an item that is not on a draft; a function that
-  // writes confines its writes to it, as its plug-in defines
-  readonly try: { readonly id: string } | null;
-}
-```
-
 A process has the same shape: `defineProcess` declares its handle, a recipe writes
 `worker: proc(handle)`, and a plug-in hosts the command through
 [`hostProcess`](./plugins.md#worker-process). Both handles live in the kit, so a deployment declares
 every step's worker from one package.
-
-```ts
-// @boxxy/kit
-declare function defineProcess<S extends AnyStep, Settings extends z.ZodObject>(process: {
-  name: string; // unique among the server's processes
-  step: S; // the one step this process serves
-  settings: Settings; // what a recipe sets
-  effects?: 'read' | 'write'; // `write` when left out
-}): ProcessHandle<S, Settings>;
-
-// The generic worker. Its name is `proc` for every process, so a limit or a pool names process work
-// as one kind; the recipe's stored version names the process as a string beside it.
-declare function proc<S extends AnyStep, Settings extends z.ZodObject>(
-  handle: ProcessHandle<S, Settings>,
-): ProcessWorker<S, Settings>; // a Worker named 'proc' that cannot continue a run
-```
 
 ### An item type and a source
 
@@ -537,7 +447,6 @@ type Fault =
 
 - The names of internal functions and files, the split of types across files, and fault wording.
 - The type helpers behind `AnyStep` and the others, so long as a concrete declaration fits its form.
-- Whether `extendStep` takes functions of the base schema or schemas to merge.
 
 ## Out of scope
 

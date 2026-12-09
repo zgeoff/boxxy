@@ -166,7 +166,7 @@ type Answer =
 
 ### Writing a plug-in
 
-Write a plug-in with [the kit](./kit.md#a-function): its two entries, `defineFunction` and
+Write a plug-in with [the kit](../../architecture/kit.md#functions-and-processes): its two entries, `defineFunction` and
 `hostFunction`. boxxy's own plug-ins follow the same rules, and `@boxxy/github` below is the worked
 example of a function.
 
