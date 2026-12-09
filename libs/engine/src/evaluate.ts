@@ -19,7 +19,7 @@ export async function evaluate(input: EvaluateInput): Promise<Evaluation> {
     };
   }
 
-  const fields = parseFields(input.itemType, input.flow, input.item.fields);
+  const fields = await resolveFields(input.itemType, input.flow, input.item.fields);
 
   if (!fields.ok) {
     return {
@@ -33,7 +33,9 @@ export async function evaluate(input: EvaluateInput): Promise<Evaluation> {
 
   const replay = buildReplay(input);
   const settled: { outcome: FlowOutcome } = { outcome: { kind: 'pending' } };
-  const item = { ...input.item, fields: fields.value };
+
+  // its own copy, so a flow that changes a field changes nothing the caller holds
+  const item = structuredClone({ ...input.item, fields: fields.value });
 
   void (async () => {
     try {
@@ -45,9 +47,7 @@ export async function evaluate(input: EvaluateInput): Promise<Evaluation> {
 
       settled.outcome = { kind: 'returned', returned };
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-
-      settled.outcome = { kind: 'threw', message };
+      settled.outcome = { kind: 'threw', message: describeThrown(error) };
     }
   })();
 
@@ -60,19 +60,38 @@ type ParsedFields =
   | { readonly ok: true; readonly value: unknown }
   | { readonly ok: false; readonly issues: readonly string[] };
 
-// the item type's schema parses the stored fields first, then the flow's input
-function parseFields(itemType: AnyItemType, flow: AnyFlow, stored: object): ParsedFields {
-  const typed = itemType.schema.safeParse(stored);
+// The item type's schema parses the stored fields first, then the flow's input. The async parse
+// lets a schema with an async refinement parse at all.
+async function resolveFields(
+  itemType: AnyItemType,
+  flow: AnyFlow,
+  stored: object,
+): Promise<ParsedFields> {
+  const typed = await itemType.schema.safeParseAsync(stored);
 
   if (!typed.success) {
     return { ok: false, issues: formatIssues('fields', typed.error.issues) };
   }
 
-  const read = flow.input.safeParse(typed.data);
+  const read = await flow.input.safeParseAsync(typed.data);
 
   if (!read.success) {
     return { ok: false, issues: formatIssues('fields', read.error.issues) };
   }
 
   return { ok: true, value: read.data };
+}
+
+// A thrown value with no string form, such as an object with no prototype, still gives a message,
+// so the flow settles as `threw` instead of staying pending.
+function describeThrown(error: unknown): string {
+  if (error instanceof Error) {
+    return error.message;
+  }
+
+  try {
+    return String(error);
+  } catch {
+    return 'a thrown value with no string form';
+  }
 }

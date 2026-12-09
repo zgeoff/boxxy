@@ -33,9 +33,8 @@ doesn't own, and the evaluation faults with `foreign-await`. A bare promise awai
 handle goes unseen, because telling an awaited promise from an ignored one needs a `then` override,
 which the repo's lint refuses.
 
-The flow's `run` takes handles and tools typed by its own steps, reports and messages, so no one
-type fits every flow. `evaluate` calls it through `Reflect.apply`, and narrows what it returns to a
-verdict with a schema.
+A callback the flow chains on a handle without awaiting it can throw after `evaluate` returns. The
+lib can't see that rejection, so the process that calls `evaluate` must catch it.
 
 ## Keys and effects
 
@@ -56,12 +55,12 @@ an outcome outside the recipe's `again` gives the kept result, and every other a
 the recipe's `attempts`. A key whose spent attempts reach the budget is used up. `evaluate` counts
 no returned attempt, because the history holds no entry for one.
 
-A handle's `state()` is `done` with a kept result, else `cancelled` with a `cancel` entry, else
-`going` with its key in `going`, else `used-up`, else `none`. The engine records a start intent for
-a key in any state but `done` and `cancelled`, and only a `wanted` start gets a wanted run. A start
-that names `continues` on a worker that can't continue a session faults with `cannot-continue`.
-`evaluate` never raises `continues-unknown`, because no design states what makes a continued key
-unknown.
+The engine records a start intent for a key in any state but `done` and `cancelled`, and only a
+`wanted` start gets a wanted run. Only a start it records checks its input, so a kept result stands
+whatever input the flow computes now. A start that names `continues` on a worker that can't continue
+a session faults with `cannot-continue`. One whose continued key no history entry, `going` claim or
+earlier start in the evaluation binds to the same step faults with `continues-unknown`. A going run
+counts, so a flow can continue a session before its first attempt settles.
 
 `cancel()` records a cancel intent once, after every start intent, and only for a key with no kept
 result and no `cancel` entry.
@@ -82,8 +81,8 @@ A `close` entry ends the item with its reason, and the engine doesn't call the f
 item type's schema or the flow's `input` refuses are a `fields-refused` fault, and the engine
 doesn't call the flow either.
 
-An evaluation with any fault holds with the reason `flow fault` and gives no intents, so one bad
-flow costs one item and never the server. A `hold` or `end` the flow returns is the verdict, and a
-hold keeps the runs the flow started wanted. A flow that returns nothing, or is still pending, is
-`waiting`. When nothing it started can still settle, it holds instead: on the first used-up key in
-intent order with the reason `attempts used up`, or with `nothing to wait for` and no key.
+An evaluation with any fault holds with the reason `flow fault` and gives no intents, so a fault
+costs its own item and no other. A `hold` or `end` the flow returns is the verdict, and a hold keeps
+the runs the flow started wanted. A flow that returns nothing, or is still pending, is `waiting`.
+When nothing it started can still settle, it holds instead: on the first used-up key in intent order
+with the reason `attempts used up`, or with `nothing to wait for` and no key.

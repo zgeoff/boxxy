@@ -30,10 +30,6 @@ interface Replay {
 
 type RunState = ReturnType<Run<unknown>['state']>;
 
-// The engine sets this registered key on each handle that holds a result, to the history sequence
-// of the entry that gave it. The kit's `first` reads it to pick the result that landed first.
-const LANDED_AT = Symbol.for('boxxy.run.landed-at');
-
 // The handles and tools one evaluation hands the flow, and what the flow asked for through them.
 export function buildReplay(input: EvaluateInput): Replay {
   const records = collectKeyRecords(input.history);
@@ -63,6 +59,10 @@ export function buildReplay(input: EvaluateInput): Replay {
 
     return Object.assign(new Promise<unknown>(() => {}), { key, get: findNoResult, state, cancel });
   };
+
+  // the effect a key already names in the history, in `going`, or earlier in this evaluation
+  const findBoundEffect = (key: string): string | undefined =>
+    records.get(key)?.effect ?? goingEffects.get(key) ?? effects.get(key);
 
   const startRun = (
     recipe: AnyRecipe,
@@ -105,29 +105,37 @@ export function buildReplay(input: EvaluateInput): Replay {
       attempts: recipe.attempts,
     });
 
-    const parsed = recipe.step.input.safeParse(rawInput);
     const continues = options?.continues ?? null;
 
-    if (parsed.success) {
-      faults.push(...collectContinuesFaults(key, continues, recipe));
-    } else {
-      faults.push({
-        kind: 'input-refused',
-        key,
-        step: recipe.step.name,
-        issues: formatIssues('input', parsed.error.issues),
-      });
-    }
-
+    // A kept result stands whatever input the flow computes now, so only a run that can still
+    // start checks its input.
     if (runState === 'none' || runState === 'going' || runState === 'used-up') {
-      const wanted = runState === 'none' ? 'wanted' : runState;
+      const parsed = recipe.step.input.safeParse(rawInput);
+
+      if (parsed.success) {
+        faults.push(
+          ...collectContinuesFaults({
+            key,
+            continues,
+            recipe,
+            boundEffect: continues === null ? undefined : findBoundEffect(continues),
+          }),
+        );
+      } else {
+        faults.push({
+          kind: 'input-refused',
+          key,
+          step: recipe.step.name,
+          issues: formatIssues('input', parsed.error.issues),
+        });
+      }
 
       starts.push({
         kind: 'start',
         key,
         step: recipe.step.name,
         recipe: recipe.name,
-        state: wanted,
+        state: runState === 'none' ? 'wanted' : runState,
         input: parsed.data,
         continues,
         fields: options?.fields ?? {},
@@ -148,12 +156,11 @@ export function buildReplay(input: EvaluateInput): Replay {
     const run =
       kept === null
         ? buildPendingRun(key, state, cancel)
-        : Object.assign(Promise.resolve<unknown>(kept.result), {
+        : buildKeptRun(structuredClone(kept.result), {
             key,
-            get: () => kept.result,
             state,
             cancel,
-            [LANDED_AT]: kept.sequence,
+            landedAt: kept.sequence,
           });
 
     handles.set(key, run);
@@ -161,19 +168,29 @@ export function buildReplay(input: EvaluateInput): Replay {
     return run;
   };
 
-  const steps: Record<string, StepHandle> = {};
+  // One handle per declared step, under its own name: `fromEntries` defines each name as an own
+  // property, where assignment would treat `__proto__` as the prototype.
+  const steps: Readonly<Record<string, StepHandle>> = Object.fromEntries(
+    Object.keys(input.flow.steps).flatMap((handleName) => {
+      const recipe = Object.hasOwn(input.flow.recipes, handleName)
+        ? input.flow.recipes[handleName]
+        : undefined;
 
-  for (const [handleName, recipe] of Object.entries(input.flow.recipes)) {
-    steps[handleName] = {
-      start: (key, rawInput, options) => startRun(recipe, key, rawInput, options),
-    };
-  }
+      if (recipe === undefined) {
+        return [];
+      }
 
-  const reports: Record<string, { readonly send: () => never }> = {};
+      const handle: StepHandle = {
+        start: (key, rawInput, options) => startRun(recipe, key, rawInput, options),
+      };
 
-  for (const report of Object.keys(input.flow.reports ?? {})) {
-    reports[report] = { send: throwUnserved };
-  }
+      return [[handleName, handle]];
+    }),
+  );
+
+  const reports = Object.fromEntries(
+    Object.keys(input.flow.reports ?? {}).map((report) => [report, { send: throwUnserved }]),
+  );
 
   const collectEvaluation = (outcome: FlowOutcome): Evaluation => {
     const allFaults = [...faults, ...collectOutcomeFaults(outcome, counts.pendingHandles)];
@@ -277,17 +294,53 @@ function countSpent(attempts: readonly AttemptEntry[], recipe: AnyRecipe): numbe
   return attempts.filter((attempt) => !isKept(attempt, recipe)).length;
 }
 
-// a `continues` on a worker that can't continue a session
-function collectContinuesFaults(
-  key: string,
-  continues: string | null,
-  recipe: AnyRecipe,
-): FlowFault[] {
-  if (continues === null || recipe.worker.can?.continue === true) {
+interface ContinuesCheck {
+  readonly key: string;
+  readonly continues: string | null;
+  readonly recipe: AnyRecipe;
+
+  // the effect the continued key names, if any
+  readonly boundEffect: string | null | undefined;
+}
+
+// A `continues` names an earlier run of the same step, on a worker that can continue a session.
+function collectContinuesFaults(check: ContinuesCheck): FlowFault[] {
+  if (check.continues === null) {
     return [];
   }
 
-  return [{ kind: 'cannot-continue', key, recipe: recipe.name }];
+  if (check.recipe.worker.can?.continue !== true) {
+    return [{ kind: 'cannot-continue', key: check.key, recipe: check.recipe.name }];
+  }
+
+  if (check.boundEffect !== `step ${check.recipe.step.name}`) {
+    return [{ kind: 'continues-unknown', key: check.key, continues: check.continues }];
+  }
+
+  return [];
+}
+
+// The engine sets this registered key on each handle that holds a result, to the history sequence
+// of the entry that gave it. The kit's `first` reads it to pick the result that landed first.
+const LANDED_AT = Symbol.for('boxxy.run.landed-at');
+
+interface KeptRunParts {
+  readonly key: string;
+  readonly state: () => RunState;
+  readonly cancel: () => void;
+  readonly landedAt: number;
+}
+
+// A handle that resolves with its own copy of the kept result, so a flow that changes the value
+// changes nothing in the history the next replay reads.
+function buildKeptRun(result: Kept['result'], parts: KeptRunParts): Run<unknown> {
+  return Object.assign(Promise.resolve<unknown>(result), {
+    key: parts.key,
+    get: () => result,
+    state: parts.state,
+    cancel: parts.cancel,
+    [LANDED_AT]: parts.landedAt,
+  });
 }
 
 // A flow that calls a tool this engine doesn't serve faults with `threw`.

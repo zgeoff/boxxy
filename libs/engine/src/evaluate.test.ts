@@ -11,6 +11,7 @@ interface EvaluateCase {
   readonly history: readonly HistoryEntry[];
   readonly going?: readonly { readonly key: string; readonly effect: GoingEffect }[];
   readonly fields?: object;
+  readonly itemSchema?: z.ZodObject;
 }
 
 function setupTest() {
@@ -54,7 +55,7 @@ function setupTest() {
   const evaluateFlow = (evaluated: EvaluateCase) => {
     const itemType: AnyItemType = {
       name: 'note',
-      schema: noteSchema,
+      schema: evaluated.itemSchema ?? noteSchema,
       flow: evaluated.flow,
     };
 
@@ -257,9 +258,13 @@ test('it faults with key-reused when a step starts under a key a going filing ho
     going: [{ key: 'part-1', effect: { kind: 'file', itemType: 'idea' } }],
   });
 
-  expect(evaluation.faults).toStrictEqual([
-    { kind: 'key-reused', key: 'part-1', held: 'filing', asked: 'step draft' },
-  ]);
+  expect(evaluation).toStrictEqual({
+    intents: [],
+    verdict: { kind: 'hold', reason: 'flow fault', key: null },
+    reads: ['part-1'],
+    awaits: [],
+    faults: [{ kind: 'key-reused', key: 'part-1', held: 'filing', asked: 'step draft' }],
+  });
 });
 
 test('it faults with key-reused when one evaluation starts two steps under one key', async () => {
@@ -278,9 +283,13 @@ test('it faults with key-reused when one evaluation starts two steps under one k
 
   const evaluation = await ctx.evaluateFlow({ flow, history: [] });
 
-  expect(evaluation.faults).toStrictEqual([
-    { kind: 'key-reused', key: 'work/1', held: 'step draft', asked: 'step check' },
-  ]);
+  expect(evaluation).toStrictEqual({
+    intents: [],
+    verdict: { kind: 'hold', reason: 'flow fault', key: null },
+    reads: ['work/1'],
+    awaits: [],
+    faults: [{ kind: 'key-reused', key: 'work/1', held: 'step draft', asked: 'step check' }],
+  });
 });
 
 test('it returns the first handle for a second start of a key in one evaluation', async () => {
@@ -302,20 +311,26 @@ test('it returns the first handle for a second start of a key in one evaluation'
 
   const evaluation = await ctx.evaluateFlow({ flow, history: [] });
 
-  expect({ same: handles[0] === handles[1], intents: evaluation.intents }).toStrictEqual({
+  expect({ same: handles[0] === handles[1], evaluation }).toStrictEqual({
     same: true,
-    intents: [
-      {
-        kind: 'start',
-        key: 'draft/1',
-        step: 'draft',
-        recipe: 'draft-v1',
-        state: 'wanted',
-        input: { brief: 'Say hello' },
-        continues: null,
-        fields: {},
-      },
-    ],
+    evaluation: {
+      intents: [
+        {
+          kind: 'start',
+          key: 'draft/1',
+          step: 'draft',
+          recipe: 'draft-v1',
+          state: 'wanted',
+          input: { brief: 'Say hello' },
+          continues: null,
+          fields: {},
+        },
+      ],
+      verdict: { kind: 'waiting' },
+      reads: ['draft/1'],
+      awaits: [],
+      faults: [],
+    },
   });
 });
 
@@ -369,10 +384,16 @@ test('it settles a race on the run whose result landed first in the history', as
     ],
   });
 
-  expect(evaluation.verdict).toStrictEqual({
-    kind: 'end',
-    reason: 'won 1',
-    value: { outcome: 'drafted', value: { text: 'Hi.' } },
+  expect(evaluation).toStrictEqual({
+    intents: [],
+    verdict: {
+      kind: 'end',
+      reason: 'won 1',
+      value: { outcome: 'drafted', value: { text: 'Hi.' } },
+    },
+    reads: ['draft/a', 'draft/b'],
+    awaits: [],
+    faults: [],
   });
 });
 
@@ -418,19 +439,25 @@ test('it asks to cancel the losing run of a race', async () => {
     going: [{ key: 'draft/b', effect: { kind: 'step', step: 'draft' } }],
   });
 
-  expect(evaluation.intents).toStrictEqual([
-    {
-      kind: 'start',
-      key: 'draft/b',
-      step: 'draft',
-      recipe: 'draft-v1',
-      state: 'going',
-      input: { brief: 'Say hello' },
-      continues: null,
-      fields: {},
-    },
-    { kind: 'cancel', key: 'draft/b' },
-  ]);
+  expect(evaluation).toStrictEqual({
+    intents: [
+      {
+        kind: 'start',
+        key: 'draft/b',
+        step: 'draft',
+        recipe: 'draft-v1',
+        state: 'going',
+        input: { brief: 'Say hello' },
+        continues: null,
+        fields: {},
+      },
+      { kind: 'cancel', key: 'draft/b' },
+    ],
+    verdict: { kind: 'end', reason: 'drafted' },
+    reads: ['draft/a', 'draft/b'],
+    awaits: [],
+    faults: [],
+  });
 });
 
 test('it asks for no cancel of a run that holds a result', async () => {
@@ -471,7 +498,13 @@ test('it asks for no cancel of a run that holds a result', async () => {
     ],
   });
 
-  expect(evaluation.intents).toStrictEqual([]);
+  expect(evaluation).toStrictEqual({
+    intents: [],
+    verdict: { kind: 'end', reason: 'drafted' },
+    reads: ['draft/1'],
+    awaits: [],
+    faults: [],
+  });
 });
 
 test('it starts nothing under a key the history cancelled', async () => {
@@ -527,12 +560,23 @@ test('it gives the hold verdict a flow returns, and keeps the runs it started wa
 
   const evaluation = await ctx.evaluateFlow({ flow, history: [] });
 
-  expect({
-    verdict: evaluation.verdict,
-    states: evaluation.intents.map((intent) => intent.kind),
-  }).toStrictEqual({
+  expect(evaluation).toStrictEqual({
+    intents: [
+      {
+        kind: 'start',
+        key: 'draft/1',
+        step: 'draft',
+        recipe: 'draft-v1',
+        state: 'wanted',
+        input: { brief: 'Say hello' },
+        continues: null,
+        fields: {},
+      },
+    ],
     verdict: { kind: 'hold', reason: 'waiting for a person', key: null },
-    states: ['start'],
+    reads: ['draft/1'],
+    awaits: [],
+    faults: [],
   });
 });
 
@@ -549,7 +593,13 @@ test('it gives the end verdict a flow returns, with its value', async () => {
 
   const evaluation = await ctx.evaluateFlow({ flow, history: [] });
 
-  expect(evaluation.verdict).toStrictEqual({ kind: 'end', reason: 'written', value: { words: 3 } });
+  expect(evaluation).toStrictEqual({
+    intents: [],
+    verdict: { kind: 'end', reason: 'written', value: { words: 3 } },
+    reads: [],
+    awaits: [],
+    faults: [],
+  });
 });
 
 test('it gives an end verdict with no value when the flow ends with none', async () => {
@@ -565,7 +615,13 @@ test('it gives an end verdict with no value when the flow ends with none', async
 
   const evaluation = await ctx.evaluateFlow({ flow, history: [] });
 
-  expect(evaluation.verdict).toStrictEqual({ kind: 'end', reason: 'written' });
+  expect(evaluation).toStrictEqual({
+    intents: [],
+    verdict: { kind: 'end', reason: 'written' },
+    reads: [],
+    awaits: [],
+    faults: [],
+  });
 });
 
 test('it ends an item the history closes without running its flow', async () => {
@@ -710,8 +766,7 @@ test('it wants a used-up key again after a retry', async () => {
     ],
   });
 
-  expect({ verdict: evaluation.verdict, intents: evaluation.intents }).toStrictEqual({
-    verdict: { kind: 'waiting' },
+  expect(evaluation).toStrictEqual({
     intents: [
       {
         kind: 'start',
@@ -724,6 +779,10 @@ test('it wants a used-up key again after a retry', async () => {
         fields: {},
       },
     ],
+    verdict: { kind: 'waiting' },
+    reads: ['draft/1'],
+    awaits: [],
+    faults: [],
   });
 });
 
@@ -740,10 +799,12 @@ test('it holds with nothing to wait for when a flow returns nothing and started 
 
   const evaluation = await ctx.evaluateFlow({ flow, history: [] });
 
-  expect(evaluation.verdict).toStrictEqual({
-    kind: 'hold',
-    reason: 'nothing to wait for',
-    key: null,
+  expect(evaluation).toStrictEqual({
+    intents: [],
+    verdict: { kind: 'hold', reason: 'nothing to wait for', key: null },
+    reads: [],
+    awaits: [],
+    faults: [],
   });
 });
 
@@ -786,7 +847,13 @@ test('it faults with foreign-await when the flow waits on a promise the engine d
 
   const evaluation = await ctx.evaluateFlow({ flow, history: [] });
 
-  expect(evaluation.faults).toStrictEqual([{ kind: 'foreign-await' }]);
+  expect(evaluation).toStrictEqual({
+    intents: [],
+    verdict: { kind: 'hold', reason: 'flow fault', key: null },
+    reads: [],
+    awaits: [],
+    faults: [{ kind: 'foreign-await' }],
+  });
 });
 
 test('it faults with input-refused when the step refuses the input', async () => {
@@ -804,14 +871,20 @@ test('it faults with input-refused when the step refuses the input', async () =>
 
   const evaluation = await ctx.evaluateFlow({ flow, history: [] });
 
-  expect(evaluation.faults).toStrictEqual([
-    {
-      kind: 'input-refused',
-      key: 'draft/1',
-      step: 'draft',
-      issues: ['input.brief: Too small: expected string to have >=1 characters'],
-    },
-  ]);
+  expect(evaluation).toStrictEqual({
+    intents: [],
+    verdict: { kind: 'hold', reason: 'flow fault', key: null },
+    reads: ['draft/1'],
+    awaits: [],
+    faults: [
+      {
+        kind: 'input-refused',
+        key: 'draft/1',
+        step: 'draft',
+        issues: ['input.brief: Too small: expected string to have >=1 characters'],
+      },
+    ],
+  });
 });
 
 test('it faults with fields-refused when the item type refuses the item fields', async () => {
@@ -827,12 +900,18 @@ test('it faults with fields-refused when the item type refuses the item fields',
 
   const evaluation = await ctx.evaluateFlow({ flow, history: [], fields: {} });
 
-  expect(evaluation.faults).toStrictEqual([
-    {
-      kind: 'fields-refused',
-      issues: ['fields.brief: Invalid input: expected string, received undefined'],
-    },
-  ]);
+  expect(evaluation).toStrictEqual({
+    intents: [],
+    verdict: { kind: 'hold', reason: 'flow fault', key: null },
+    reads: [],
+    awaits: [],
+    faults: [
+      {
+        kind: 'fields-refused',
+        issues: ['fields.brief: Invalid input: expected string, received undefined'],
+      },
+    ],
+  });
 });
 
 test('it faults with cannot-continue when the recipe worker cannot continue a session', async () => {
@@ -850,9 +929,13 @@ test('it faults with cannot-continue when the recipe worker cannot continue a se
 
   const evaluation = await ctx.evaluateFlow({ flow, history: [] });
 
-  expect(evaluation.faults).toStrictEqual([
-    { kind: 'cannot-continue', key: 'check/2', recipe: 'check-v1' },
-  ]);
+  expect(evaluation).toStrictEqual({
+    intents: [],
+    verdict: { kind: 'hold', reason: 'flow fault', key: null },
+    reads: ['check/2'],
+    awaits: [],
+    faults: [{ kind: 'cannot-continue', key: 'check/2', recipe: 'check-v1' }],
+  });
 });
 
 test('it records the key a run continues on a worker that can continue', async () => {
@@ -887,18 +970,24 @@ test('it records the key a run continues on a worker that can continue', async (
     ],
   });
 
-  expect(evaluation.intents).toStrictEqual([
-    {
-      kind: 'start',
-      key: 'draft/2',
-      step: 'draft',
-      recipe: 'draft-v1',
-      state: 'wanted',
-      input: { brief: 'Say hello' },
-      continues: 'draft/1',
-      fields: {},
-    },
-  ]);
+  expect(evaluation).toStrictEqual({
+    intents: [
+      {
+        kind: 'start',
+        key: 'draft/2',
+        step: 'draft',
+        recipe: 'draft-v1',
+        state: 'wanted',
+        input: { brief: 'Say hello' },
+        continues: 'draft/1',
+        fields: {},
+      },
+    ],
+    verdict: { kind: 'waiting' },
+    reads: ['draft/2'],
+    awaits: [],
+    faults: [],
+  });
 });
 
 test('it faults with threw when the flow files an item', async () => {
@@ -916,7 +1005,284 @@ test('it faults with threw when the flow files an item', async () => {
 
   const evaluation = await ctx.evaluateFlow({ flow, history: [] });
 
-  expect(evaluation.faults).toStrictEqual([
-    { kind: 'threw', message: 'the engine does not serve filings, reports or messages' },
-  ]);
+  expect(evaluation).toStrictEqual({
+    intents: [],
+    verdict: { kind: 'hold', reason: 'flow fault', key: null },
+    reads: [],
+    awaits: [],
+    faults: [{ kind: 'threw', message: 'the engine does not serve filings, reports or messages' }],
+  });
+});
+
+test('it gives the same evaluation again after the flow changes a result it read', async () => {
+  const ctx = setupTest();
+
+  const flow = defineFlow({
+    name: 'write',
+    input: z.object({ brief: z.string() }),
+    steps: { draft: ctx.draft },
+    recipes: { draft: ctx.draftV1 },
+    async run(item, steps) {
+      const drafted = await steps.draft.start('draft/1', { brief: item.fields.brief });
+
+      const text = drafted.outcome === 'drafted' ? drafted.value.text : 'none';
+
+      Reflect.set(drafted.value, 'text', 'Changed.');
+
+      return end(text);
+    },
+  });
+
+  const history: HistoryEntry[] = [
+    {
+      kind: 'attempt',
+      sequence: 1,
+      key: 'draft/1',
+      step: 'draft',
+      recipe: 'draft-v1',
+      version: 'version-a',
+      attemptId: 'attempt-a',
+      attempt: 1,
+      input: { brief: 'Say hello' },
+      settled: { kind: 'done', outcome: 'drafted' },
+      value: { text: 'Hello.' },
+    },
+  ];
+
+  await ctx.evaluateFlow({ flow, history });
+
+  const evaluation = await ctx.evaluateFlow({ flow, history });
+
+  expect(evaluation).toStrictEqual({
+    intents: [],
+    verdict: { kind: 'end', reason: 'Hello.' },
+    reads: ['draft/1'],
+    awaits: [],
+    faults: [],
+  });
+});
+
+test('it hands the flow a copy of the item fields', async () => {
+  const ctx = setupTest();
+  const fields = { brief: 'Say hello', tags: ['short'] };
+
+  const flow = defineFlow({
+    name: 'write',
+    input: z.object({ tags: z.unknown() }),
+    steps: {},
+    recipes: {},
+    run(item) {
+      Reflect.apply(Array.prototype.push, item.fields.tags, ['long']);
+
+      return end('written');
+    },
+  });
+
+  await ctx.evaluateFlow({
+    flow,
+    history: [],
+    fields,
+    itemSchema: z.object({ brief: z.string(), tags: z.unknown() }),
+  });
+
+  expect(fields).toStrictEqual({ brief: 'Say hello', tags: ['short'] });
+});
+
+test('it keeps a kept result when the flow now computes an input the step refuses', async () => {
+  const ctx = setupTest();
+
+  const flow = defineFlow({
+    name: 'write',
+    input: z.object({ brief: z.string() }),
+    steps: { draft: ctx.draft },
+    recipes: { draft: ctx.draftV1 },
+    async run(_item, steps) {
+      await steps.draft.start('draft/1', { brief: '' });
+
+      return end('written');
+    },
+  });
+
+  const evaluation = await ctx.evaluateFlow({
+    flow,
+    history: [
+      {
+        kind: 'attempt',
+        sequence: 1,
+        key: 'draft/1',
+        step: 'draft',
+        recipe: 'draft-v1',
+        version: 'version-a',
+        attemptId: 'attempt-a',
+        attempt: 1,
+        input: { brief: 'Say hello' },
+        settled: { kind: 'done', outcome: 'drafted' },
+        value: { text: 'Hello.' },
+      },
+    ],
+  });
+
+  expect(evaluation).toStrictEqual({
+    intents: [],
+    verdict: { kind: 'end', reason: 'written' },
+    reads: ['draft/1'],
+    awaits: [],
+    faults: [],
+  });
+});
+
+test('it gives no handle for a recipe whose step the flow does not declare', async () => {
+  const ctx = setupTest();
+  const handleNames: string[] = [];
+  const recipes = { draft: ctx.draftV1 };
+
+  const flow = defineFlow({
+    name: 'write',
+    input: z.object({ brief: z.string() }),
+    steps: {},
+    recipes,
+    run(_item, steps) {
+      handleNames.push(...Object.keys(steps));
+
+      return end('written');
+    },
+  });
+
+  await ctx.evaluateFlow({ flow, history: [] });
+
+  expect(handleNames).toStrictEqual([]);
+});
+
+test('it gives a handle for a step declared under the name __proto__', async () => {
+  const ctx = setupTest();
+  const handleNames: string[] = [];
+
+  const flow = defineFlow({
+    name: 'write',
+    input: z.object({ brief: z.string() }),
+    steps: { ['__proto__']: ctx.draft },
+    recipes: { ['__proto__']: ctx.draftV1 },
+    run(_item, steps) {
+      handleNames.push(...Object.keys(steps));
+
+      return end('written');
+    },
+  });
+
+  await ctx.evaluateFlow({ flow, history: [] });
+
+  expect(handleNames).toStrictEqual(['__proto__']);
+});
+
+test('it faults with continues-unknown when the continued key names no run of the step', async () => {
+  const ctx = setupTest();
+
+  const flow = defineFlow({
+    name: 'write',
+    input: z.object({ brief: z.string() }),
+    steps: { draft: ctx.draft },
+    recipes: { draft: ctx.draftV1 },
+    run(item, steps) {
+      void steps.draft.start('draft/2', { brief: item.fields.brief }, { continues: 'draft/1' });
+    },
+  });
+
+  const evaluation = await ctx.evaluateFlow({ flow, history: [] });
+
+  expect(evaluation).toStrictEqual({
+    intents: [],
+    verdict: { kind: 'hold', reason: 'flow fault', key: null },
+    reads: ['draft/2'],
+    awaits: [],
+    faults: [{ kind: 'continues-unknown', key: 'draft/2', continues: 'draft/1' }],
+  });
+});
+
+test('it records a run that continues a going run of the same step', async () => {
+  const ctx = setupTest();
+
+  const flow = defineFlow({
+    name: 'write',
+    input: z.object({ brief: z.string() }),
+    steps: { draft: ctx.draft },
+    recipes: { draft: ctx.draftV1 },
+    run(item, steps) {
+      void steps.draft.start('draft/2', { brief: item.fields.brief }, { continues: 'draft/1' });
+    },
+  });
+
+  const evaluation = await ctx.evaluateFlow({
+    flow,
+    history: [],
+    going: [{ key: 'draft/1', effect: { kind: 'step', step: 'draft' } }],
+  });
+
+  expect(evaluation).toStrictEqual({
+    intents: [
+      {
+        kind: 'start',
+        key: 'draft/2',
+        step: 'draft',
+        recipe: 'draft-v1',
+        state: 'wanted',
+        input: { brief: 'Say hello' },
+        continues: 'draft/1',
+        fields: {},
+      },
+    ],
+    verdict: { kind: 'waiting' },
+    reads: ['draft/2'],
+    awaits: [],
+    faults: [],
+  });
+});
+
+test('it parses item fields whose schema has an async refinement', async () => {
+  const ctx = setupTest();
+
+  const flow = defineFlow({
+    name: 'write',
+    input: z.object({ brief: z.string() }),
+    steps: {},
+    recipes: {},
+    run: (item) => end(item.fields.brief),
+  });
+
+  const evaluation = await ctx.evaluateFlow({
+    flow,
+    history: [],
+    itemSchema: z.object({ brief: z.string() }).refine(() => Promise.resolve(true)),
+  });
+
+  expect(evaluation).toStrictEqual({
+    intents: [],
+    verdict: { kind: 'end', reason: 'Say hello' },
+    reads: [],
+    awaits: [],
+    faults: [],
+  });
+});
+
+test('it faults with threw when the flow throws a value with no string form', async () => {
+  const ctx = setupTest();
+
+  const flow = defineFlow({
+    name: 'write',
+    input: z.object({ brief: z.string() }),
+    steps: {},
+    recipes: {},
+    run: () => {
+      throw Object.create(null);
+    },
+  });
+
+  const evaluation = await ctx.evaluateFlow({ flow, history: [] });
+
+  expect(evaluation).toStrictEqual({
+    intents: [],
+    verdict: { kind: 'hold', reason: 'flow fault', key: null },
+    reads: [],
+    awaits: [],
+    faults: [{ kind: 'threw', message: 'a thrown value with no string form' }],
+  });
 });
