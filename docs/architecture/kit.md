@@ -51,10 +51,17 @@ A recipe whose worker serves one step must run a step of the same name. The type
 alone, because an extended step keeps its base's name and must still accept the plug-in's function
 for the base.
 
+## Plug-ins
+
+`definePlugin` returns the declaration of a plug-in as it is given. A declaration holds the
+plug-in's name, what it brings, such as steps, workers, functions and processes, and the schema of
+the settings a deployment gives it. A plug-in's declaration entry holds this, so a deployment
+imports it without the code that runs the plug-in.
+
 ## Types read back from a declaration
 
 `Input`, `Outcome` and `Settings` read a type off a kit object, as `z.infer` does off a schema, and
 each gives the value as its schema parses it. `Outcome` is the union of each outcome's name with its
 value, the same shape a flow gets back from a run. `Input` and `Outcome` take a step, or a recipe, a
 function or a process for the step it serves. `Settings` takes a recipe, a worker, a function or a
-process.
+process. `StepResult` is that union for a step alone.

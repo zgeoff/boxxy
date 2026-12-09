@@ -62,5 +62,8 @@ A plug-in's server entry hosts the function's body with `hostFunction` from `@bo
 - `defineRecipe`, which binds a step to a worker with its settings, attempts and timeout.
 - `defineFunction` and `fn`, and `defineProcess` and `proc`, which run a function or a process as a
   recipe's worker.
-- `definePlugin`, the declaration of a plug-in.
-- `Input`, `Outcome` and `Settings`, which read a type off a declaration.
+- `definePlugin`, the declaration of a plug-in: its name, what it brings, such as steps, workers,
+  functions and processes, and the schema of the settings a deployment gives it.
+- `hostFunction`, from `@boxxy/kit/server`, which a plug-in's server entry uses to give a function
+  its body.
+- `Input`, `Outcome`, `Settings` and `StepResult`, which read a type off a declaration.

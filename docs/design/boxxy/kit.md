@@ -61,6 +61,7 @@ export const draftV1 = defineRecipe(draft, {
     effort: 'high',
     prompt: 'prompts/draft-v1.md',
     tools: ['Read', 'Edit', 'Write'],
+    skills: [],
   },
   attempts: 2,
   again: ['abandoned'],
@@ -74,7 +75,7 @@ worker. [Dispatch](./dispatch.md) says what a worker's `write` effects mean for 
 ### A function
 
 A plug-in can write a step's work as one async function from the step's input to one of its
-outcomes. The kit's one generic worker, `fn`, runs every function, and the server hosts it. A recipe
+outcomes. The kit's generic worker `fn` runs every function, and the server hosts it. A recipe
 names the function by passing its declaration to `fn`, so every recipe's `worker` names a sort of
 worker. A
 function can't continue a run, and it serves one step. When a flow needs a fact about the world,
@@ -446,7 +447,6 @@ type Fault =
 
 - The names of internal functions and files, the split of types across files, and fault wording.
 - The type helpers behind `AnyStep` and the others, so long as a concrete declaration fits its form.
-- Whether `extendStep` takes functions of the base schema or schemas to merge.
 
 ## Out of scope
 
