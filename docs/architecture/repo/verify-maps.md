@@ -11,5 +11,6 @@ body.
 
 The `verify` skill in `.agents/skills/verify/` holds the steps of a check, the shape of a map, and
 an empty feature index. The repo has no `bun verify` command, no verify registry and no local app to
-drive, and CI runs no verify check. `bun verify` is built on
-[wringer](https://github.com/zgeoff/wringer), which refuses a registry with no target.
+drive, and CI runs no verify check. A `bun verify` command needs a
+[wringer](https://github.com/zgeoff/wringer) registry with at least one target, and boxxy has no app
+to target until the example deployment.

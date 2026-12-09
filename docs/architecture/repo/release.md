@@ -31,7 +31,7 @@ flowchart LR
    package. The pack refuses a tarball that would break on install, as [The packages](#the-packages)
    says.
 3. Once every one of those jobs passes, the release job tags every package as
-   `@boxxy/<package>@<version>` on the merge commit, and release-please creates a GitHub release for
+   `@boxxy/<folder>@<version>` on the merge commit, and release-please creates a GitHub release for
    each tag.
 4. The publish job calls zgeoff/tools' `npm-publish.yml`, which runs `npm publish` on each tarball
    that npm lacks, with the job's OIDC token, in the `release` environment. It publishes a version

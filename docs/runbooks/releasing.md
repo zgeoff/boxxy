@@ -1,8 +1,12 @@
 # Releasing
 
-A maintainer does four parts of a release by hand: the one-time setup, the first publish of a
-package that is new to npm, the merge of a release pull request that the release job left open, and
-the recovery of a release that failed to publish. CI does the rest.
+A maintainer does these parts of a release by hand, and CI does the rest:
+
+- the one-time setup;
+- the first publish of a package that is new to npm;
+- the merge of a release pull request that the release job left open;
+- the recovery of a release that a workflow change blocked;
+- the recovery of a release that failed to publish.
 
 CI releases every `@boxxy/*` package to npm at one shared version, as
 [How boxxy ships](../architecture/repo/release.md) describes:

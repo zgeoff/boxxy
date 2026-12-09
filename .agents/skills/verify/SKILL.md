@@ -12,8 +12,10 @@ metadata:
 # Verify boxxy
 
 boxxy has no `bun verify` command and no feature until the example deployment brings them back.
-Until then, run no command that this skill or its references name, and say in your reply that you
-verified nothing, and why. The rest of this skill describes `bun verify` for when it is back.
+Until then, run no command that this skill or its references name, `bun verify lint` included. In
+place of the **Reply** line at the end, say in your reply that you verified nothing, and why. The
+rest of this skill describes `bun verify` for when it is back. This note sits outside the repo
+blocks, so the template upgrade that comes back with `bun verify` removes it.
 
 Use `bun verify` to start the app, drive what your change touches the way a user would, and record a
 verdict of what you checked. Publish the report to the PR, and hand back its link and each feature

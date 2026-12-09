@@ -181,5 +181,5 @@ Everything pushed here is public, including commit messages and PR descriptions.
   Remove each match. Search your PR description for the same strings before you open the PR. When a
   match is already in a commit on your branch, rewrite that commit before you push.
 
-**Reply:** the pull request link, its CI state, and each feature you could not verify; or, when
+**Reply:** the pull request link, its CI state, and that you verified no feature, and why; or, when
 unmerged work blocked you, that pull request or issue.

@@ -99,8 +99,8 @@ needs it as a peer.
 
 The rule has these other entries:
 
-- **`network`** lets only an adapter or a deployed package call `fetch`; an app passes `fetch` in as
-  an argument.
+- **`network`** lets only an adapter or a deployed package call `fetch`. An app reads `fetch` only
+  in `src/main.ts` or a `src/start-*.ts` file, and passes it in as an argument.
 - **`domain-io`** fails an import of `node:fs`, `node:child_process`, `node:net`, `node:http` or
   `node:https` in a module or lib, and oxlint's `no-restricted-globals` fails any use of `Date`,
   `process` or `Bun` there. Time and settings come in as arguments, so a test or a replay sets them.
