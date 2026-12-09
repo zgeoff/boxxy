@@ -4,7 +4,7 @@ import { loadJobRules } from '@boxxy/dispatch/test-utils/load-job-rules';
 import { seedSignoffWait } from '@boxxy/dispatch/test-utils/seed-signoff-wait';
 import { attemptSummarySchema, brandSchemas } from '@boxxy/model';
 import { buildMockGateReading } from '@boxxy/model/test-utils/build-mock-gate-reading';
-import { renderReportComment } from '@wringer/core';
+import { renderReportComment } from '@boxxy/verifier-wringer/test-utils/render-report-comment';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { runCLI } from '../cli/run-cli.ts';

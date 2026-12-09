@@ -20,15 +20,15 @@ test.each([
   },
   {
     refusal: { reason: 'verify-pending', feature: 'file-item', head: 'abc' },
-    line: 'the verify gate has not finished at abc: do not wait for CI; record the verdict that `bun verify done` gave on your machine as a live-check, and close out',
+    line: `boxxy read no finished verify gate at abc: do not wait for CI; record as a live-check the verdict you gave on your machine by the repo's verify skill, and close out`,
   },
   {
     refusal: { reason: 'verify-failed', feature: 'file-item', head: 'abc', note: 'no report' },
-    line: 'the verify gate did not pass at abc (no report): record the verdict that `bun verify done` gave on your machine as a live-check',
+    line: `the verify gate did not pass at abc (no report): record as a live-check the verdict you gave on your machine by the repo's verify skill`,
   },
   {
     refusal: { reason: 'verdict-missing', feature: 'file-item', head: 'abc' },
-    line: 'the verify report at abc lists no verified feature "file-item": run its journey and `bun verify done`, then record that verdict as a live-check',
+    line: `the verify report at abc lists no verified feature "file-item": check that feature and record its verdict as the repo's verify skill says, then record that verdict as a live-check`,
   },
 ])('it describes the refusal $refusal.reason', (row) => {
   expect(describeCheckedRefusal(row.refusal)).toBe(row.line);

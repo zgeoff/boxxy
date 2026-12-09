@@ -1,53 +1,66 @@
 # claim-settle
 
-Run this journey to check that boxxy claims a filed item, starts a worker session for its triage,
-and settles the attempt with the outcome that the session closes out with. It also proves that the
-session can read another item of its repo. A triage session reads other items to look for a
-duplicate, with `boxxy attempt list-items` and `boxxy attempt show-item`.
+On each tick, the runner claims the next ready item and starts a worker session for the phase where
+the item stands. The session's start hook binds it to the attempt, the session sends a close-out,
+and the next ticks settle the attempt with the close-out's outcome and move the item to its next
+phase. Under the local rules, an item goes through triage, design, build and review, in that order.
 
-The journey then takes the item to a build that records evidence the server reads from GitHub. The
-build records a check that has no run yet as pending. It then records the check `pr / checks` and
-the verdict `file-item`, and closes out `built` citing all three, through
-`--close-out built-checked`. `action open-pull-request` opens the pull request. `action seed-checks`
-gives its head a passed check and a passed verify gate, with a report that lists `file-item`.
-`--pull-request opened` on the build's `action run-session` links the pull request to the build's
-close-out.
+## Sub-features
 
-The owner reaches the feature with `boxxy item file` alone: boxxy does the rest on its runner ticks.
-`action file-closed-item` files a closed item, which exists only for the session to find. The
-`accepted` close-out sets the outcome, whatever the session finds.
+- claim: a tick gives a ready item one attempt in its phase, which `boxxy status` lists as live and
+  `boxxy item show` lists under `attempts`.
+- bind: `boxxy hook session-start` binds the agent session to the attempt, so
+  `boxxy attempt current` answers that attempt.
+- close-out: the first valid close-out is final. The attempt settles `succeeded` with the
+  close-out's outcome, such as `accepted` for triage or `designed` for design.
+- next phase: after the settle, the item's position names the next phase, and the next tick claims
+  it there.
+- pull request: a build links the pull request that `gh pr create` printed, through the
+  post-tool-use hook, and `item show` lists it under `pullRequests`. After a passed review the item
+  shows `waiting` with the reason `pull request open`.
+- wake: an attended design session that the owner leaves alone falls asleep, and its attempt shows
+  `sleeping`. `boxxy item wake <item>` asks the runner to wake it, and the next tick runs it again.
+  `item wake` says so when the item has no sleeping attempt.
 
-## Journey
+## How a user reaches it
 
-```bash
-bun verify use --feature claim-settle
-bun verify action file-closed-item --title "Read the theme from the desktop"
+- The owner only files the item. The runner's tick does the rest, on a timer in a deployed server.
+- The owner runs `boxxy item wake` to wake a sleeping attempt.
+- A worker session runs `boxxy hook session-start` from its agent's hook, and
+  `boxxy attempt close-out` when its work is done.
+
+## How to drive it
+
+```wringer
 bun verify action file-item --title "Read the system theme"
 bun verify action run-session --close-out accepted --minutes 4
-bun verify boxxy session-item --text "theme from the desktop" --title "Read the theme from the desktop"
-bun verify boxxy item --title "Read the system theme" --phase triage --outcome accepted
+bun verify boxxy run item show @current
 bun verify action run-session --close-out designed --minutes 10
 bun verify action open-pull-request
-bun verify action seed-checks
-bun verify action run-session --close-out built-checked --minutes 12 --pull-request opened
-bun verify boxxy item --title "Read the system theme" --phase build --outcome built
-bun verify boxxy evidence --kind check --ref "pr / checks" --head 5e0f1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b
-bun verify boxxy evidence --kind verdict --ref file-item --head 5e0f1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b
+bun verify action run-session --close-out built --minutes 12 --pull-request opened
+bun verify action run-session --close-out passed --minutes 8
+bun verify boxxy run status
 ```
 
-## End state
+- `action run-session` runs one whole attempt of the current item: a tick claims it, the hook binds
+  the session, the session closes out with the preset, and two ticks settle it. Its answer is the
+  settled attempt. Run one per phase, in the pipeline's order.
+- `--pull-request opened` makes a `built` or `blocked` session link the pull request that
+  `action open-pull-request` opened.
+- To see a claim with no session, run `bun verify action tick`, then read `boxxy status`.
+- To put an attempt to sleep, settle triage, then run
+  `bun verify boxxy run -- item edit @current --design-mode attended` and
+  `bun verify action start-session`. Run `bun verify action tick --minutes 241`, and `item show`
+  lists the design attempt as `sleeping`. Run `bun verify boxxy run item wake @current` and one more
+  tick, and the attempt runs again.
+- To send a close-out of your own, drive the session as
+  [session-commands](feature-session-commands.md) says.
 
-- The triage attempt of "Read the system theme" `succeeded` with the outcome `accepted`.
-  `bun verify boxxy item` checks it.
-- As the session, `boxxy attempt list-items` finds the closed item "Read the theme from the desktop"
-  by its text, and `boxxy attempt show-item` shows its title. `bun verify boxxy session-item` checks
-  both.
-- A tick claimed the item, the session's start hook bound the session to the attempt, the server
-  took the close-out, and two ticks settled the attempt. When one of these fails,
-  `bun verify action run-session` exits 1 with `check-failed`. Read the evidence to find the step.
-- The build `succeeded` with the outcome `built`. In `bun verify action run-session`, the server
-  recorded the check `nightly / lint` as pending because no check run has that name yet, recorded
-  `pr / checks` and `file-item` at the pull request's head, and took a close-out that cites all
-  three. When one of these fails, the action exits 1 with `check-failed`.
-- Each `bun verify boxxy evidence` exits 0: the evidence row carries the head
-  `5e0f1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b` that the server read.
+## Gotchas
+
+- `run-session` fails when its tick claims no attempt for the current item, such as when the runner
+  is paused or the item is held or done.
+- A preset for the wrong phase fails at the close-out, and the attempt stays live. Run
+  `bun verify up --restart` to start clean.
+- The close-out presets are fixed bodies. `needs-owner` and `blocked` hold the item, as
+  [hold-recovery](feature-hold-recovery.md) says.

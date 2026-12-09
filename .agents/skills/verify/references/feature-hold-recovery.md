@@ -1,33 +1,48 @@
 # hold-recovery
 
-Run this journey to check that the owner's retry lifts a hold, and that the next attempt works the
-phase the owner chose. The owner runs `boxxy item retry <item> --phase <phase>`, and
-`action retry-item --phase` runs it on the current item.
+When a session closes out that it needs the owner, or that it is blocked, boxxy puts the item on
+hold: the item's position reads `hold` with the reason and the phase to go back to, and no tick
+claims it. The owner lifts the hold with `boxxy item retry`, and picks the phase of the next attempt
+with `--phase`.
 
-A build that closes out `blocked` makes the hold, and links the pull request that a `passed` review
-after the retry needs. `action open-pull-request` opens the pull request first, and
-`--pull-request opened` on the build's `action run-session` links it.
+## Sub-features
 
-## Journey
+- hold: after a `needs-owner` triage or a `blocked` build settles, the item shows the state
+  `waiting` with that reason, and its position shows `kind: hold`.
+- retry: `item retry` lifts the hold. The item shows `ready` again, in the phase the hold named.
+- attempt counts: a retry resets the item's attempt counts. Can't be driven: no command shows them.
+- retry to a phase: `item retry --phase <phase>` sets the position to that phase, in a new round. It
+  refuses a phase the pipeline lacks.
+- next attempt: the next tick claims the item in the chosen phase.
 
-```bash
-bun verify use --feature hold-recovery
+## How a user reaches it
+
+- The owner sees the hold in `boxxy item show`, and runs `boxxy item retry`.
+- An MCP client calls `item_retry`.
+
+## How to drive it
+
+```wringer
 bun verify action file-item --title "Pick the theme in the settings"
-bun verify action run-session --close-out accepted --minutes 4
+bun verify action run-session --close-out needs-owner --minutes 4
+bun verify boxxy run item show @current
+bun verify boxxy run -- item retry @current --phase design
 bun verify action run-session --close-out designed --minutes 10
-bun verify action open-pull-request
-bun verify action run-session --close-out blocked --minutes 12 --pull-request opened
-bun verify boxxy hold --reason blocked --state held
-bun verify action retry-item --phase review
-bun verify action run-session --close-out passed --minutes 8
-bun verify boxxy item --title "Pick the theme in the settings" --phase review --outcome passed
-bun verify boxxy hold --reason blocked --state lifted
+bun verify boxxy run item show @current
 ```
 
-## End state
+- After the `needs-owner` session, `item show` gives the hold in `item.position`. After the retry
+  and the next session, `attempts` lists a design attempt.
+- To lift the hold through MCP, run
+  `bun verify mcp call item_retry --args '{"item":"<item ID>","phase":"design"}'` in place of
+  `item retry`. Take the ID from `bun verify boxxy current`.
+- For a hold from a build, take the item through `accepted` and `designed` sessions, open a pull
+  request, and run a build with `--close-out blocked --pull-request opened`. A retry to `review`
+  then needs that pull request for its `passed` review.
 
-- The first `bun verify boxxy hold` exits 0: the triage, design and build attempts ran in that
-  order, and the build closed out `blocked`, so boxxy holds the item with the reason `blocked`.
-- `bun verify boxxy item` exits 0: after the retry, the review attempt `succeeded` with the outcome
-  `passed`.
-- The last `bun verify boxxy hold` exits 0: the `blocked` hold is `lifted`.
+## Gotchas
+
+- An item on hold shows the state `waiting`, as an item with an open pull request does. Tell them
+  apart by `item.position.kind`.
+- The owner lifts the sign-off hold by signing off, as [owner-signoff](feature-owner-signoff.md)
+  says.

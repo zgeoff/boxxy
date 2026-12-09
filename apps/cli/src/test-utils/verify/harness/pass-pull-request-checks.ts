@@ -1,5 +1,5 @@
 import { brandSchemas } from '@boxxy/model';
-import { renderReportComment } from '@wringer/core';
+import { renderReportComment } from '@boxxy/verifier-wringer/test-utils/render-report-comment';
 import { buildPullRequestRef } from './build-pull-request-ref.ts';
 import { ControlConflictError } from './control-conflict-error.ts';
 import type { VerifyHarness } from './types.ts';

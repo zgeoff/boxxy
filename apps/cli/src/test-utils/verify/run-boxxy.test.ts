@@ -98,3 +98,13 @@ test('#runBoxxy fails with check-failed and the CLI stderr on a non-zero exit', 
     message: 'boxxy cost x exited 1: error: NOT_FOUND',
   });
 });
+
+test('#runBoxxy adds what the CLI printed to the failure of a non-zero exit', () => {
+  const ctx = setupTest({ exitCode: 1, stdout: '{"kind":"rejected"}\n', stderr: '' });
+  const failure = runBoxxy(ctx.ctx, { argv: ['rules', 'dry-run', 'x'], schema: z.unknown() });
+
+  expect(failure).rejects.toMatchObject({
+    code: 'check-failed',
+    message: 'boxxy rules dry-run x exited 1: {"kind":"rejected"}',
+  });
+});

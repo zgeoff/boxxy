@@ -1,35 +1,43 @@
 # plan-ordering
 
-Run this journey to check that a deferred item gets no attempt, and gets one after the owner
-undefers it. It runs the expedite too. While one item is deferred, the runner can claim only the
-other, so the journey never proves that an expedite moves an item ahead of an older one.
+The owner sets which item the runner claims next. `boxxy defer` holds an item back until a time or
+until `boxxy undefer`, and `boxxy expedite` puts items at the front of their pools until
+`boxxy unexpedite`. Each command answers the number of the lever it recorded.
 
-The owner moves an item to the front with `boxxy expedite`, and holds an item back with
-`boxxy defer` until `boxxy undefer`. `action plan-lever` runs the command you pass in `--lever` on
-the open item whose title you pass in `--title`. `action file-item-beside` files the second item and
-keeps the first open beside it.
+## Sub-features
 
-## Journey
+- defer: a deferred item gets no attempt on a tick, though it still shows the state `ready`.
+- undefer: after `undefer`, the next tick claims the item.
+- expedite: `expedite` takes one item or several, and puts them at the front in the order given.
+  `--expires` ends the expedite at a time. Can't be driven: the reorder itself, because each pool in
+  the local rules sorts by age alone, so an expedite changes no claim.
+- unexpedite: `unexpedite` ends the expedite of one item.
+- refusals: `defer` and `expedite` refuse a missing `--reason`, and an item that does not exist.
 
-```bash
-bun verify use --feature plan-ordering
+## How a user reaches it
+
+- The owner runs `boxxy defer`, `boxxy undefer`, `boxxy expedite` and `boxxy unexpedite` with an
+  item's ID or short reference.
+- An MCP client calls `plan_defer`, `plan_undefer`, `plan_expedite` and `plan_unexpedite`.
+
+## How to drive it
+
+```wringer
 bun verify action file-item --title "Sort the settings by use"
 bun verify action file-item-beside --title "Sort the settings by name"
-bun verify action plan-lever --lever expedite --title "Sort the settings by name"
-bun verify action plan-lever --lever defer --title "Sort the settings by use"
-bun verify action run-session --close-out accepted --minutes 4
-bun verify boxxy item --title "Sort the settings by name" --phase triage --outcome accepted
-bun verify boxxy attempts --title "Sort the settings by use" --count 0
-bun verify action plan-lever --lever undefer --title "Sort the settings by use"
+bun verify boxxy run -- item list --state ready
 bun verify action tick
-bun verify boxxy attempts --title "Sort the settings by use" --count 1 --phase triage
+bun verify boxxy run status
 ```
 
-## End state
+- `action file-item-beside` files a second item and keeps the first open, so two items wait.
+- Before the tick, defer one of the two with
+  `bun verify boxxy run -- defer <item> --reason "<reason>"`. After the tick, `status` lists a live
+  attempt for the other item only. Then run `bun verify boxxy run undefer <item>` and one more tick,
+  and the deferred item gets its attempt.
+- Expedite with `bun verify boxxy run -- expedite <item> --reason "<reason>"`.
 
-- `bun verify boxxy item` exits 0: the tick in `action run-session` claimed "Sort the settings by
-  name", and its triage attempt `succeeded` with the outcome `accepted`.
-- The first `bun verify boxxy attempts` exits 0: the deferred "Sort the settings by use" has no
-  attempt.
-- The last `bun verify boxxy attempts` exits 0: after the undefer, one tick gave "Sort the settings
-  by use" one triage attempt.
+## Gotchas
+
+- Check that `expedite` answers a lever, and name the reorder in `--not-reached`.
+- `item show` shows no sign of a deferral. To see one, look for the missing attempt after a tick.

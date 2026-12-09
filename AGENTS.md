@@ -116,23 +116,14 @@ the checks keep the domain logic free of I/O, and
 
 ## Verify before you hand off
 
-`bun verify` starts boxxy locally and drives each feature, such as filing an item, through its
-journey: the commands a user would run. When a feature's journey passes, `bun verify done` records
-a verdict for it. CI fails a pull request that changes a feature with no verdict in its
-description. Read [Verify journeys](docs/architecture/repo/verify-journeys.md) for what each
-journey proves.
+`bun verify` starts boxxy locally, and you drive each feature your change touches, such as filing an item, with the commands a user would run. The `verify` skill holds a map of each feature: what it does, how a user reaches it and how to drive it. `bun verify done` records your verdict, which says what you checked and what you could not reach. The reviewer reads the verdicts in the pull request's description, and no CI check reads them. Read [Verify maps](docs/architecture/repo/verify-maps.md) for what the local boxxy is made of and what a verdict proves.
 
 After your last code change:
 
-1. Load the `verify` skill, and follow its "Check a change" steps for each feature that
-   `bun verify report` marks `changed: true`. Each step gives the output to expect.
-2. Push the branch and open the pull request, then publish with the command in the `verify` skill.
-   The command writes the report into the open pull request's description, and fails when none is
-   open.
+1. Load the `verify` skill, and follow its "Check a change" steps for each feature your change touches. Find the features in the skill's index.
+2. Push the branch and open the pull request, then publish with the command in the `verify` skill. The command writes the report into the open pull request's description, and fails when none is open.
 
-An edit to a feature's files after `done` makes its verdict stale: run its journey and `done` again,
-then `publish`. When a journey fails, fix the code. Change the journey only when you mean to change
-what the feature does.
+After a later edit to the app's code, drive the feature and run `done` again, then `publish`. When a feature fails, fix the code. When a map disagrees with the app, or your change means to change what the map describes, fix the map in the same pull request.
 
 ## Packages
 

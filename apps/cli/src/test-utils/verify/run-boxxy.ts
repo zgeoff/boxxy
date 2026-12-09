@@ -21,8 +21,11 @@ export async function runBoxxy<Output>(ctx: VerifyContext, run: BoxxyRun<Output>
   const result = executed.result;
 
   if (result.exitCode !== 0) {
+    // a refusal that the CLI prints as JSON goes to stdout
+    const printed = [result.stderr.trim(), result.stdout.trim()].filter((text) => text !== '');
+
     throw new WringerError('check-failed', {
-      message: `boxxy ${argv.join(' ')} exited ${result.exitCode}: ${result.stderr.trim()}`,
+      message: `boxxy ${argv.join(' ')} exited ${result.exitCode}: ${printed.join('\n')}`,
     });
   }
 

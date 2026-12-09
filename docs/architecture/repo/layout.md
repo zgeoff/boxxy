@@ -84,7 +84,7 @@ another adapter, and only an app depends on an adapter or a deployed package.
   real server, and they live beside the CLI code they drive, as the test layout requires. The CLI
   lists the server only as a dev dependency, may import only the server's test-helper exports, and
   may import them only from a test or a test helper. The CLI's published package leaves out those
-  helpers, including the verify CLI behind `bun verify` ([verify journeys](./verify-journeys.md)).
+  helpers, including the verify CLI behind `bun verify` ([verify maps](./verify-maps.md)).
 - **`scripts/` is not a package,** so the import rules leave it alone and a script may do I/O.
   `turbo boundaries` refuses a root dependency on a module, so in a script that needs a module,
   import its source by relative path.

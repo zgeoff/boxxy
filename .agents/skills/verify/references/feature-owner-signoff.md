@@ -1,47 +1,64 @@
 # owner-signoff
 
-Run this journey to check that the owner signs off a pull request that edits a matched path before
-boxxy merges it. The harness loads one sign-off rule for this journey, `skills`, which matches
-`skills/testing/SKILL.md`. The owner reads the waiting items with `boxxy signoff list`, and answers
-one with `boxxy item signoff <item> --head <head> --verdict`.
+In a rules file, the owner can ask to sign off each pull request that edits a matched path, such as
+a skill. The merge step then holds the item until the owner answers. The owner reads the waiting
+items with `boxxy signoff list`, and answers one with
+`boxxy item signoff <item> --head <head> --verdict`. The owner answers `approve` to let the merge
+through at that head, or `send-back` to return the item to build with the owner's findings.
 
-`action hold-at-signoff` files an item, builds it, passes its review at the head
-`e83c5163316f89bfbde7d9ab23ca2e25604af290`, and runs a merge attempt. The merge attempt holds the
-item for the owner, because its pull request edits the matched path. The item becomes the current
-item. `action push-commit` pushes the commit `a1b2c3d4e5f60718293a4b5c6d7e8f9012345678` to that pull
-request, the way a build that fixes the owner's findings would.
+## Sub-features
 
-## Journey
+- hold: an item whose pull request edits a matched path shows a hold with the reason
+  `owner sign-off`, and its merge attempt ends `needs-signoff`.
+- list: `signoff list` shows each waiting item with its title, pull request, the head to answer, and
+  the rules and paths that matched.
+- approve: after `--verdict approve` at the waiting head, the next ticks run a merge attempt that
+  ends `merged`, the item shows `done`, and the item leaves `signoff list`.
+- send back: `--verdict send-back` needs `--findings` or `--findings-file`. The merge attempt ends
+  `changes-requested`, the item goes back to build, and the build's launch prompt holds the
+  findings.
+- one head per answer: a sign-off covers only the head it names. After a new commit and a passed
+  review, the item waits again at the new head. An answer at another head is refused.
 
-```bash
-bun verify use --feature owner-signoff
+## How a user reaches it
+
+- The owner runs `boxxy signoff list` and `boxxy item signoff`.
+- An MCP client calls `signoff_list` and `item_signoff`.
+
+## How to drive it
+
+```wringer
 bun verify action hold-at-signoff
-bun verify boxxy signoff --count 1 --head e83c5163316f89bfbde7d9ab23ca2e25604af290 --rule skills --path skills/testing/SKILL.md
-bun verify action signoff-item --verdict send-back --head e83c5163316f89bfbde7d9ab23ca2e25604af290 --findings "The new rule contradicts the old one."
-bun verify action tick --minutes 1
-bun verify boxxy merges --outcomes needs-signoff,changes-requested
-bun verify action run-session --close-out built --minutes 6
-bun verify boxxy prompt --phase build --text "The new rule contradicts the old one."
-bun verify action push-commit
-bun verify action run-session --close-out passed --minutes 4 --head a1b2c3d4e5f60718293a4b5c6d7e8f9012345678
-bun verify action tick --minutes 1
-bun verify boxxy signoff --count 1 --head a1b2c3d4e5f60718293a4b5c6d7e8f9012345678 --rule skills --path skills/testing/SKILL.md
-bun verify action signoff-item --verdict approve --head a1b2c3d4e5f60718293a4b5c6d7e8f9012345678
-bun verify action tick --minutes 1
-bun verify action tick --minutes 1
-bun verify boxxy merges --outcomes needs-signoff,changes-requested,needs-signoff,merged
-bun verify boxxy signoff --count 0
+bun verify boxxy run signoff list
+bun verify boxxy run item show @current
 ```
 
-## End state
+- `action hold-at-signoff` files an item, builds it, passes its review and runs the merge attempt
+  that holds it. Its answer and `signoff list` give the head that waits.
+- Answer with the head from `signoff list`:
+  `bun verify boxxy run -- item signoff @current --head <head> --verdict approve`, or
+  `--verdict send-back --findings "<findings>"`.
+- After an approval, run `bun verify action tick --minutes 1` twice, and read `item show`.
 
-- The first `bun verify boxxy signoff` exits 0: the item waits for a sign-off at the head, with the
-  rule `skills` and the path that matched.
-- The first `bun verify boxxy merges` exits 0: the send-back finished the merge attempt
-  `changes-requested`, and no merge ran.
-- `bun verify boxxy prompt` exits 0: the build that the send-back started carries the owner's text
-  in its launch prompt.
-- The second `bun verify boxxy signoff` exits 0: the next head waits for its own sign-off, because
-  the owner's send-back covered only the head before it. The second `bun verify boxxy merges` exits
-  0: the approval at that head let the merge through, and the item merged.
-- The last `bun verify boxxy signoff` exits 0: no item waits.
+After a send-back, these commands take the item through the rework build to a new head:
+
+```wringer
+bun verify action tick --minutes 1
+bun verify action run-session --close-out built --minutes 6
+bun verify action push-commit
+```
+
+- Read the rework build's prompt with `bun verify boxxy run attempt get <attempt>`, under
+  `spawnRequest.prompt`, with the attempt ID that `run-session` answered.
+- `action push-commit` adds a commit to the pull request and answers its head. Pass the review at
+  that head with `bun verify action run-session --close-out passed --minutes 4 --head <head>`, and
+  run one more `action tick --minutes 1`: the item waits again, at the new head.
+
+## Gotchas
+
+- `hold-at-signoff` closes the open items and loads rules with a sign-off rule and a merge phase.
+  The next `action file-item` puts the usual rules back.
+- Move the clock with `action tick --minutes 1` after each answer. The merge step drops a send-back
+  that is no later than the merge attempt it answers.
+- The matched path and the heads come from the harness. Read them from `signoff list`, and write
+  none of them into this file.

@@ -1,13 +1,9 @@
 import { faker } from '@faker-js/faker';
-import type { FeatureStatus, Report } from '@wringer/core';
+import type { MockWringerReport, MockWringerReportInput } from './types.ts';
 
-interface MockWringerReportInput {
-  readonly features: readonly { readonly name: string; readonly status: FeatureStatus }[];
-}
-
-// A wringer report against `origin/main` at a random fingerprint. A `verified` or `stale` feature
-// carries a verdict, and only an `unchanged` feature is unchanged.
-export function buildMockWringerReport(input: MockWringerReportInput): Report {
+// The report of a wringer with a gate, against `origin/main` at a random fingerprint. A `verified`
+// or `stale` feature carries a verdict, and only an `unchanged` feature is unchanged.
+export function buildMockWringerReport(input: MockWringerReportInput): MockWringerReport {
   const fingerprint = faker.string.hexadecimal({ length: 40, casing: 'lower', prefix: '' });
 
   return {
@@ -33,10 +29,8 @@ export function buildMockWringerReport(input: MockWringerReportInput): Report {
               at: faker.date.recent().toISOString(),
               target: { name: 'local', evidence: 'local' as const },
               pin: { kind: 'local' as const },
-              evidence: [],
             }
           : null,
     })),
-    unmapped: [],
   };
 }

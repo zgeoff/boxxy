@@ -21,25 +21,25 @@ export interface VerifyHarness extends AsyncDisposable {
   readonly skillsURL: string;
   readonly runDirectory: string;
 
-  // the rules of a new run, which each journey's first item runs under
+  // the rules of a new run, which each current item runs under, unless an action sets others
   readonly baseRules: LoadedRules;
 
   // the item the last `file-item` or `land-item` filed; null before
   current: ItemId | null;
 
-  // the items that `file-peer-item` filed beside the current one; the next current item closes them
+  // the items that `file-item-beside` filed beside the current one; the next current item closes them
   peers: ItemId[];
 
   // each hold notice that the notifier took, in order
   readonly notices: SentNotice[];
 
-  // the clock when the current item was set, which the minutes of a journey count from
+  // the clock when the current item was set, which the minutes of its telemetry count from
   currentSince: number;
 
   // the number of the pull request that the last `open-pull-request` opened; null before
   openedPullRequest: number | null;
 
-  // the next pull request number; each opened pull request takes one, so journeys share none
+  // the next pull request number; each opened pull request takes one, so two items share none
   nextPullRequest: number;
 }
 
@@ -62,7 +62,7 @@ const attemptSchema = z.object({
   outcome: z.string().nullable(),
 });
 
-// Only the fields a journey checks.
+// Only the fields a test checks.
 const derivedSchema = z.object({ state: z.string(), reason: z.string().optional() });
 const positionSchema = z.object({ kind: z.string(), reason: z.string().optional() });
 
@@ -79,13 +79,6 @@ export const itemShowSchema = z.object({
   attempts: z.array(attemptSchema),
 });
 
-const evidenceRowSchema = z.object({
-  kind: z.string(),
-  ref: z.string(),
-  head: z.string().nullable(),
-});
-
-export const evidenceShowSchema = z.object({ evidence: z.array(evidenceRowSchema) });
 const listedItemSchema = z.object({ id: z.string() });
 const titledItemSchema = z.object({ id: z.string(), title: z.string() });
 

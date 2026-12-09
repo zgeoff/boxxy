@@ -1,32 +1,41 @@
 # runner-pause
 
-Run this journey to check that boxxy starts no attempt while the owner has paused the runner, and
-starts one after the owner resumes it. The owner runs `boxxy runner pause` and
-`boxxy runner resume`, and reads the runner's state with `boxxy status`. `action runner-pause` and
-`action runner-resume` run the two owner commands.
+The owner stops the runner from starting new work with `boxxy runner pause`, and starts it again
+with `boxxy runner resume`. `boxxy status` shows whether the runner is paused, with who paused it,
+when and why, beside the limits, the live attempts, the unsent notices and the outbox.
 
-When a command fails between `action runner-pause` and `action runner-resume`, the runner stays
-paused, and no later journey on the run gets an attempt. Run `bun verify action runner-resume`
-before you run any other journey.
+## Sub-features
 
-## Journey
+- pause: `runner pause` pauses the runner. While paused, a tick starts no attempt for a ready item.
+- reason: `runner pause --reason` stores one sentence, which `status` shows under `pause` with the
+  actor and the time.
+- resume: `runner resume` ends the pause, `status` shows no pause, and the next tick claims the
+  waiting item.
+- status: `status` lists each live attempt with its item's title, and the limits of the rules.
 
-```bash
-bun verify use --feature runner-pause
-bun verify action runner-pause
+## How a user reaches it
+
+- The owner runs `boxxy runner pause`, `boxxy runner resume` and `boxxy status`.
+- An MCP client calls `runner_pause`, `runner_resume` and `runner_status`.
+
+## How to drive it
+
+```wringer
+bun verify boxxy run -- runner pause --reason "Deploying."
 bun verify action file-item --title "Remember the window size"
 bun verify action tick
-bun verify boxxy attempts --title "Remember the window size" --count 0
-bun verify boxxy status --state paused
-bun verify action runner-resume
+bun verify boxxy run status
+bun verify boxxy run runner resume
 bun verify action tick
-bun verify boxxy attempts --title "Remember the window size" --count 1 --phase triage
-bun verify boxxy status --state running
+bun verify boxxy run item show @current
 ```
 
-## End state
+- While the runner is paused, a tick gives the new item no attempt, and `status` shows the pause.
+  After the resume, the next tick gives the item one attempt, which `item show` lists.
 
-- While the runner is paused, the first `bun verify boxxy attempts` exits 0: the tick started no
-  attempt. `bun verify boxxy status --state paused` exits 0.
-- After the resume, the last `bun verify boxxy attempts` exits 0: the tick started the item's first
-  attempt, in triage. `bun verify boxxy status --state running` exits 0.
+## Gotchas
+
+- A check that stops between the pause and the resume leaves the runner paused, and every later
+  `action run-session` then fails. Run `bun verify boxxy run runner resume` before you drive
+  anything else.
+- A pause stops new claims only. An attempt that was live before the pause still settles.

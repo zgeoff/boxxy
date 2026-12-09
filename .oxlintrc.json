@@ -46,14 +46,9 @@
           "worker-atc": ["adapters/worker-atc/**"],
           "caller-proof-imp": ["adapters/caller-proof-imp/**"],
           "review-noslop": ["adapters/review-noslop/**"],
-          "verifier-wringer": ["adapters/verifier-wringer/**"],
           "forge-github": ["adapters/forge-github/**"],
           "pepys-package": ["packages/pepys/**"],
-          "verify-cli": ["apps/cli/src/test-utils/verify/**"],
-          "merge-journeys": [
-            "apps/cli/src/commands/attempt-commands.test.ts",
-            "apps/cli/src/commands/item-commands.test.ts"
-          ]
+          "verify-cli": ["apps/cli/src/test-utils/verify/**"]
         },
         "edges": [
           {
@@ -126,6 +121,7 @@
             "name": "wringer",
             "modules": [
               "@wringer/browser",
+              "@wringer/core",
               "@wringer/db",
               "@wringer/gunshi",
               "@wringer/http",
@@ -140,12 +136,6 @@
             "modules": ["@octokit/auth-app", "@octokit/request"],
             "allow": ["forge-github"],
             "reason": "only adapters/forge-github mints the boxxy App's installation token; take createGithubAppAuth"
-          },
-          {
-            "name": "wringer-core",
-            "modules": ["@wringer/core"],
-            "allow": ["verify-cli", "merge-journeys", "verifier-wringer"],
-            "reason": "the verify CLI is built on it, the merge journey tests render a report with it, and only adapters/verifier-wringer reads its report for the server; take the Verifier port"
           },
           {
             "name": "yaml",
