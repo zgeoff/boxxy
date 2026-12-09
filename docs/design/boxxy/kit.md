@@ -326,8 +326,8 @@ type SortKey = readonly (string | number | boolean | null)[]; // null sorts last
 ### A plug-in, a deployment and the check
 
 A plug-in publishes two entries. A deployment imports the declaration entry, which holds the
-plug-in's steps, workers, functions, reporters, recipes, flows and item types. A server install
-imports the `/server` entry, which holds the code that runs each worker, function and reporter. A change to a
+plug-in's steps, workers, functions, processes, reporters, recipes, flows and item types. A server install
+imports the `/server` entry, which holds the code that runs each worker, function, process and reporter. A change to a
 worker's code reaches the server when its package is published and the server is deployed, never
 when a deployment commit merges.
 
@@ -344,7 +344,7 @@ export default defineDeployment({
   pools: [definePool({ name: 'all', takes: {}, order: (run) => [run.wantedAt] })],
 });
 
-const checked = checkDeployment({ deployment, live, workers, functions, reporters });
+const checked = checkDeployment({ deployment, live, workers, functions, processes, reporters });
 // → { ok: true, value: CheckedDeployment }
 //   or { ok: false, failure: [{ kind: 'outcome-narrowed', step: 'check', outcome: 'changes-requested', path: 'findings' }] }
 
@@ -354,6 +354,7 @@ interface Plugin {
   readonly steps?: readonly AnyStep[];
   readonly workers?: readonly AnyWorker[];
   readonly functions?: readonly AnyFunctionHandle[];
+  readonly processes?: readonly AnyProcessHandle[];
   readonly reporters?: readonly AnyReporter[];
   readonly recipes?: readonly AnyRecipe[];
   readonly flows?: readonly AnyFlow[];
@@ -363,7 +364,7 @@ interface Plugin {
 }
 
 // The deployment's parts go beside its plug-ins' parts.
-interface Deployment extends Omit<Plugin, 'workers' | 'functions' | 'reporters' | 'settings'> {
+interface Deployment extends Omit<Plugin, 'workers' | 'functions' | 'processes' | 'reporters' | 'settings'> {
   readonly plugins: readonly Plugin[];
   readonly limits: readonly Limit[];
   readonly pools: readonly Pool[];
@@ -375,6 +376,7 @@ interface CheckInput {
   readonly live: StepContracts | null; // the live version's step contracts; null for a first load
   readonly workers: readonly string[]; // the names of the workers the server can host
   readonly functions: readonly string[]; // the names of the functions the server's `fn` runs
+  readonly processes: readonly string[]; // the names of the processes the server's `proc` runs
   readonly reporters: readonly string[]; // the names of the reporters the server can host
 }
 
@@ -390,13 +392,14 @@ interface CheckedDeployment { /* the maps named above */ readonly contracts: Ste
 declare function checkDeployment(input: CheckInput): Result<CheckedDeployment, readonly Fault[]>;
 
 type Fault =
-  | { readonly kind: 'duplicate'; readonly of: 'step' | 'recipe' | 'flow' | 'item-type' | 'source' | 'limit' | 'pool' | 'worker' | 'function' | 'reporter'; readonly name: string }
+  | { readonly kind: 'duplicate'; readonly of: 'step' | 'recipe' | 'flow' | 'item-type' | 'source' | 'limit' | 'pool' | 'worker' | 'function' | 'process' | 'reporter'; readonly name: string }
   | { readonly kind: 'outcome-narrowed'; readonly step: string; readonly outcome: string; readonly path: string }
   | { readonly kind: 'outcome-field-required'; readonly step: string; readonly outcome: string; readonly path: string }
   | { readonly kind: 'extension-narrowed'; readonly step: string; readonly schema: 'input' | 'outcomes'; readonly path: string }
   | { readonly kind: 'reserved-field'; readonly itemType: string; readonly field: string }
   | { readonly kind: 'unknown-worker'; readonly recipe: string; readonly worker: string }
   | { readonly kind: 'unknown-function'; readonly recipe: string; readonly function: string }
+  | { readonly kind: 'unknown-process'; readonly recipe: string; readonly process: string }
   // the server's put only: the worker's plug-in refused the recipe, such as an agent out of scope
   | { readonly kind: 'recipe-refused'; readonly recipe: string; readonly reason: string }
   | { readonly kind: 'unknown-reporter'; readonly flow: string; readonly reporter: string }
@@ -476,6 +479,9 @@ type Fault =
   Every recipe's `worker` then names a sort of worker, and the types still tie the recipe's step and settings
   to the function. The option turned down is a function step that a flow binds without a
   recipe.
+- **A recipe runs a process through the generic `proc` worker, given the process's declaration,**
+  the same way it runs a function through `fn`. The option turned down is a process worker bound to
+  one step, which named the step twice: on the worker and on the recipe.
 - **An item type is a name, a schema and a route; a flow has its own input schema, recipes and
   reporters.** Which flow runs an item is its own decision, so a split between two flows for an
   experiment is a route and needs no other mechanism. A flow's input is a subset of each item type

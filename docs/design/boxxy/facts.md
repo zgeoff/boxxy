@@ -214,7 +214,7 @@ interface RanWith {
   readonly recipe: string;
   readonly recipeHash: string; // over the recipe's worker, settings and rules
   readonly worker: string;
-  readonly function: string | null; // the function a recipe on the `fn` worker names
+  readonly function: string | null; // the function or process a recipe on `fn` or `proc` names
 
   // each deployment file the recipe's settings name, such as a prompt, by path and the content hash
   // the version stored for it; and each pinned source, such as the skills source, at its pin

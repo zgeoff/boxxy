@@ -66,9 +66,10 @@ interface ServerParts {
 
 // what a plug-in's `/server` entry returns; the kit's `Plugin` is what a deployment imports
 interface ServerPlugin {
-  readonly plugin: Plugin; // the declaration: its workers, functions, reporters and their steps
+  readonly plugin: Plugin; // the declaration: its workers, functions, processes, reporters and their steps
   readonly hosts: Readonly<Record<string, WorkerPort>>; // one per worker name, as dispatch defines
   readonly functions: Readonly<Record<string, FunctionBody>>; // one per function name; `fn` runs them
+  readonly processes?: Readonly<Record<string, ProcessBody>>; // one per process name; `proc` runs them
   // one per reporter name, as reports and messages defines
   readonly reporters?: Readonly<Record<string, ReporterPort>>;
   // one per event a source can wait on; the server starts each feed at start-up
@@ -200,31 +201,55 @@ totals. `RanWith.inputs` names the prompt's content hash and the skills source a
 ### worker-process
 
 `worker-process` runs one command in a fresh worktree, then turns what the command left into the
-step's outcome. A test suite, a linter and a review tool with a CLI are examples. A plug-in for the
-tool supplies both functions in its `/server` entry, so the command and its parsing stay with the
-tool's owner.
+step's outcome. A test suite, a linter and a review tool with a CLI are examples. A process takes the
+shape of a [function](./kit.md#a-step): a plug-in for the tool declares a typed handle, a recipe runs
+it through the one generic `proc` worker, and the plug-in's `/server` entry gives the command and its
+parsing, so both stay with the tool's owner.
+
+```ts
+// a plug-in's declaration entry: a typed handle with no body
+export const lintCheck = defineProcess({ name: 'lint', step: check, settings: z.object({}), effects: 'read' });
+
+// the deployment
+export const lintV1 = defineRecipe(check, { name: 'lint-v1', worker: proc(lintCheck), settings: {}, attempts: 1 });
+
+// the plug-in's `/server` entry
+export const lintBody = hostProcess(lintCheck, {
+  command: () => ['bun', 'run', 'lint'],
+  env: () => ({ PATH: '/usr/bin:/bin' }),
+  outcome: async (folder, exit) => (exit.code === 0 ? { outcome: 'passed', value: {} } : { outcome: 'changes-requested', value: { findings: [exit.stdout] } }),
+});
+```
 
 ```ts
 // @boxxy/worker-process
-declare function defineProcessWorker<S extends AnyStep, Settings extends z.ZodObject>(worker: {
-  name: string;
-  step: S;
-  settings: Settings;
-  effects?: 'read' | 'write';
-}): ProcessWorker<S, Settings>;
+declare function defineProcess<S extends AnyStep, Settings extends z.ZodObject>(process: {
+  name: string; // unique among the server's processes
+  step: S; // the one step this process serves
+  settings: Settings; // what a recipe sets
+  effects?: 'read' | 'write'; // `write` when left out
+}): ProcessHandle<S, Settings>;
+
+// The generic worker. Its name is `proc` for every process, so a limit or a pool names process work
+// as one kind; the recipe's stored version names the process as a string beside it.
+declare function proc<S extends AnyStep, Settings extends z.ZodObject>(
+  handle: ProcessHandle<S, Settings>,
+): ProcessWorker<S, Settings>; // a Worker named 'proc' that cannot continue a run
 
 // @boxxy/worker-process/server
 declare function hostProcess<S extends AnyStep, Settings extends z.ZodObject>(
-  worker: ProcessWorker<S, Settings>,
+  handle: ProcessHandle<S, Settings>,
   run: {
     command(input: z.output<S['input']>, settings: z.output<Settings>): readonly string[]; // argv
-    env: Readonly<Record<string, string>>; // the whole environment; nothing of the server's
-    outcome(folder: string, exit: { code: number; stderr: string }): Promise<StepResult<S>>;
+    // the whole environment, nothing of the server's; `tryTarget` is null off a draft
+    env(tryTarget: unknown): Readonly<Record<string, string>>;
+    outcome(folder: string, exit: { code: number; stdout: string; stderr: string }): Promise<StepResult<S>>;
   },
-): WorkerPort;
+): ProcessBody; // the server's `proc` worker runs it
 ```
 
-The command never continues. `stop` kills it.
+The command never continues. `stop` kills it. A recipe whose process no plug-in in the server
+install hosts is the check's `unknown-process` fault.
 
 ### github
 
@@ -378,7 +403,8 @@ means:
 - **A worker hosted in the server defines the step it serves,** so the merge step lives in
   `@boxxy/github`. A step an agent runs lives in the deployment.
   [0005](../../decisions/0005-the-core-stays-generic.md)
-- **boxxy ships the agent SDK worker, a command worker and the `fn` worker for functions.** Agents are one sort
+- **boxxy ships the agent SDK worker, the `proc` worker for processes and the `fn` worker for
+  functions.** Agents are one sort
   of worker; a deployment moves a step between workers by changing its recipe.
 - **The agent loop belongs to the worker.** Turns, tool calls and their retries happen inside an
   attempt, and the engine sees only the attempt's outcome.
