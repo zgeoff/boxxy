@@ -1,14 +1,16 @@
 # 0018: A public door for the owner's MCP endpoint
 
 Date: 2026-11-13
-Updated: 2026-12-08
+Updated: 2026-12-09
 
 ## Decision
 
 The server serves the owner's MCP tools on a third listener, the public door, behind OAuth. The
 OAuth server is a copy of the one in atc's `@atc/mcp`, in the package `@boxxy/auth-oauth`, which
 boxxy's repo ships. A later shared package replaces the copy. The door is on only when the server
-install passes it. The private owner listener takes the server install's other auth.
+install passes it. The package's middleware names the caller of each call through the door, and
+every call on either listener runs through the server install's middleware, as
+[0021](./0021-server-middleware-names-and-checks-callers.md) decides.
 
 - The door serves `/mcp`, the OAuth routes and the sign-in pages, and never `/rpc` or `/healthz`. It
   sits on a port of its own, which the configuration sets, and is off when the configuration has no
@@ -42,3 +44,5 @@ unchanged.
 
 - 2026-12-08: the door became an adapter that a server install passes, and the private listener
   takes the server install's auth.
+- 2026-12-09: the door's token check became middleware, and the server install's middleware
+  replaced its auth.

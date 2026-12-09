@@ -1,7 +1,8 @@
 # Plug-ins and the server install
 
 - **Decision records:** [0005](../../decisions/0005-the-core-stays-generic.md),
-  [0019](../../decisions/0019-credential-scope-in-server-config.md)
+  [0019](../../decisions/0019-credential-scope-in-server-config.md),
+  [0021](../../decisions/0021-server-middleware-names-and-checks-callers.md)
 
 A plug-in gives the server workers: what runs a step out in the world. boxxy's repo ships two worker
 plug-ins with next to no opinion, `worker-agent-sdk` for agent sessions and `worker-process` for
@@ -35,6 +36,7 @@ picks. The default entry in boxxy's repo passes only boxxy's own parts.
 // the owner's server install
 import { startServer } from '@boxxy/server';
 import { sqliteStore, bunBundler, tokenAuth, jsonlSink } from '@boxxy/server/adapters';
+import { onlyOwnerSends } from './middleware'; // the owner's own, an invented example
 import { workerAgentSdk } from '@boxxy/worker-agent-sdk/server';
 import { github } from '@boxxy/github/server';
 import { reporterJsonl } from '@boxxy/reporter-jsonl/server';
@@ -43,7 +45,7 @@ const server = await startServer({
   config, // the server's configuration, parsed at start-up
   store: sqliteStore({ path: '/var/lib/boxxy/boxxy.db' }),
   bundler: bunBundler(),
-  auth: [tokenAuth({ tokens: config.ownerTokens })],
+  middleware: [tokenAuth({ tokens: config.callerTokens }), onlyOwnerSends], // run in this order
   plugins: [workerAgentSdk(config.agentSdk), github(config.github), reporterJsonl(config.reporterJsonl)],
   sinks: [jsonlSink(config.jsonlSink)], // with none, the facts stay in the outbox
 });
@@ -59,7 +61,7 @@ interface ServerParts {
   readonly config: ServerConfig;
   readonly store: Store; // dispatch owns the tables
   readonly bundler: Bundler; // the model lib's port
-  readonly auth: readonly OwnerAuth[]; // at least one; checked in order on each owner call
+  readonly middleware: readonly Middleware[]; // at least one; each call runs through them in order
   readonly plugins: readonly ServerPlugin[];
   readonly sinks: readonly FactSink[]; // the record's port
 }
@@ -85,16 +87,69 @@ interface Feed {
   start(deliver: (payload: unknown) => Promise<void>): { stop(): Promise<void> };
 }
 
-interface OwnerAuth {
-  readonly name: string;
-  check(request: Request): Promise<{ kind: 'owner'; who: string } | { kind: 'not-mine' }>;
-}
-
 interface RunningServer {
   readonly url: string;
   stop(): Promise<void>; // stops claiming, waits for the transactions in flight, then exits
 }
 ```
+
+### Middleware
+
+Every call to the server, from the CLI, the MCP endpoint or the public door, runs through the server
+install's middleware, in the order the install lists it. A middleware names the caller, refuses a
+call, or acts on the answer. boxxy has no idea of a person or a permission of its own: the
+middleware decides who a caller is and what it may do.
+
+```ts
+// the owner's server install: a middleware that lets only the owner send a go-ahead
+export const onlyOwnerSends: Middleware = async (call, next) => {
+  if (call.name === 'item.send' && call.caller !== 'owner') {
+    return { kind: 'refused', reason: 'only the owner sends messages' };
+  }
+  return next();
+};
+// → a lead agent's `item.send` answers the declared error `call_refused` with that reason, and the
+//   record gains a `call.refused` fact
+```
+
+```ts
+// @boxxy/server
+type Middleware = (call: Call, next: () => Promise<Answer>) => Promise<Answer>;
+
+interface Call {
+  readonly name: string; // the contract's procedure, such as `item.send`
+  readonly effect: 'read' | 'write'; // from the contract: `write` for every call that changes state
+  readonly target: CallTarget; // what the call names, so a rule can match on it
+  readonly input: unknown; // the call's input, already parsed by the contract
+  readonly request: Request; // the HTTP request, headers included, for authentication
+  // Unset until an authentication middleware sets it. It becomes `by` on every fact the call
+  // writes, such as `message.received`, and `filedBy.who` on `item.filed`.
+  caller?: string;
+  // Makes an ordinary call to this server as `caller`, which runs through the whole chain itself.
+  readonly boxxy: Client; // the client the contract generates, the CLI's own
+}
+
+interface CallTarget {
+  readonly item?: string; // the item's key
+  readonly itemType?: string;
+  readonly run?: string; // the run's key
+}
+
+type Answer =
+  | { readonly kind: 'ok'; readonly value: unknown }
+  | { readonly kind: 'error'; readonly code: string; readonly message: string } // a declared error
+  | { readonly kind: 'refused'; readonly reason: string };
+```
+
+- `auth-token` and `auth-oauth` are middleware: each sets `caller` from a token it recognises, and
+  passes on a call whose token it doesn't. `auth-token` maps each token in the server install's
+  configuration to a caller name, one per caller, each agent included. `auth-oauth` refuses a
+  `write` call made with a token that holds only `read`.
+- A plug-in ships middleware from its `/server` entry, and the server install places it in the
+  list. A deployment ships none, so the middleware is the same for live and for every draft.
+- An authentication middleware leaves a call whose `caller` is already set as it is, so a call made
+  through `call.boxxy` keeps the caller of the call that made it.
+- Middleware reads and writes boxxy only through `call.boxxy`, never the store.
 
 ### Writing a plug-in
 
@@ -367,7 +422,15 @@ means:
 - No package in `libs/`, `modules/`, `adapters/` or `apps/` names a pull request, a review, a merge
   or a forge.
 - `startServer` refuses to start when two plug-ins declare one worker, function or reporter name, when a
-  plug-in's `hosts`, `functions` or `reporters` misses one its declaration names, or when `auth` is empty.
+  plug-in's `hosts`, `functions` or `reporters` misses one its declaration names, or when
+  `middleware` is empty.
+- The server refuses a call that leaves the chain with no `caller`, as `call_refused` with the
+  reason `no caller`.
+- A refused call writes one `call.refused` fact and nothing else. The server writes it, after the
+  chain answers `refused`.
+- A middleware that calls `next` more than once gets the first answer again, and the call runs once.
+- A call made through `call.boxxy` more than 4 calls deep answers `call_refused` with the reason
+  `too deep`, so a middleware that calls the procedure it guards can't loop.
 - The merge job reports `touched` as the pull request's entity id, `github:pull_request:` with
   GitHub's own id, which its call to GitHub returns.
 - A recipe that names a worker no plug-in in the server install hosts is the check's
@@ -412,6 +475,9 @@ means:
   [0020](../../decisions/0020-boxxy-keeps-its-own-flow-engine.md)
 - **A try pushes to a scratch repo that the server install's configuration names.**
   [0019](../../decisions/0019-credential-scope-in-server-config.md)
+- **Middleware in the server install names each caller and decides what it may do.** boxxy keeps no
+  person, role or permission of its own.
+  [0021](../../decisions/0021-server-middleware-names-and-checks-callers.md)
 
 ## Designer's calls and assumptions
 
@@ -432,6 +498,11 @@ means:
   building `read`, the builder runs one live session with one resume and checks the subtraction.
 
 ## Accepted risks
+
+- **Middleware is not versioned and can't be tried.** It lives in the server install, so a change to
+  who may do what reaches every item at the server's restart, with no draft first. It reaches the
+  owner, who sees each refusal as a `call.refused` fact and reverts the server install to put it
+  right.
 
 - **An aborted query's tokens count on the next attempt of its session.** An aborted query yields no
   result, so its usage first shows in the next result's totals. It reaches the owner as one attempt

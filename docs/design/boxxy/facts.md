@@ -42,7 +42,8 @@ type Fact =
   | DecisionRecorded
   | VersionLoaded
   | DraftPut
-  | DraftExpired;
+  | DraftExpired
+  | CallRefused;
 
 interface ItemFiled extends Envelope<'item.filed'> {
   readonly itemType: string;
@@ -184,6 +185,14 @@ interface DraftPut extends Envelope<'draft.put'> {
 }
 
 interface DraftExpired extends Envelope<'draft.expired'> {}
+
+// The server install's middleware refused a call. Nothing else the call asked for happened.
+interface CallRefused extends Envelope<'call.refused'> {
+  readonly name: string; // the contract's procedure, such as `item.send`
+  readonly caller: string | null; // null when no middleware named one
+  readonly target: { readonly item?: string; readonly itemType?: string; readonly run?: string };
+  readonly reason: string;
+}
 ```
 
 ### What a fact names

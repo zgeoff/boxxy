@@ -136,8 +136,8 @@ owner's way of working lives in two repos of their own.
 | Home                        | Holds                                                                  |
 | --------------------------- | ---------------------------------------------------------------------- |
 | boxxy's repo, public        | the core, the kit, the testing package, the CLI and `@boxxy/server`    |
-|                             | the adapters with no opinion: the store, git, the bundler, two auths,  |
-|                             | the JSONL sink                                                         |
+|                             | the adapters with no opinion: the store, git, the bundler, the JSONL   |
+|                             | sink, and the token and OAuth middleware                               |
 |                             | `worker-agent-sdk`, `worker-process`, `@boxxy/github`                  |
 |                             | the JSONL reporter                                                     |
 |                             | an unpublished example deployment                                      |
@@ -146,6 +146,7 @@ owner's way of working lives in two repos of their own.
 |                             | the owner's plug-ins and adapters, published under the owner's scope   |
 | the owner's server install  | the entry that composes `@boxxy/server` with the parts the owner picks |
 |                             | the configuration: credentials, agent scopes, try targets, sinks       |
+|                             | the middleware: who each caller is, and what each may do               |
 
 The owner's deployment repo holds their coding engine: triage, design, build, review, verify and
 merge, with the review and verify tools run by agents inside their sessions, and the flows that
@@ -196,8 +197,8 @@ modules/   dispatch                the claim, the attempt machine, stored evalua
 adapters/  store-sqlite · git-subprocess
            sink-jsonl              the built-in fact sink, a JSON-lines file
            bundler-bun             builds a deployment's sources into one bundle
-           auth-oauth              the OAuth door for the MCP endpoint
-           auth-token              a plain token that needs nothing outside the server
+           auth-oauth              the OAuth door for the MCP endpoint, and its middleware
+           auth-token              middleware that names a caller from a plain token
 plugins/   worker-agent-sdk        runs each agent session through the Claude Agent SDK
            worker-process          runs a command in a worktree, for a plug-in that parses its output
            github                  the merge step, the merge job and its GitHub port

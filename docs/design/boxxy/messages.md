@@ -38,7 +38,7 @@ flows share.
 import { isSamePullRequest } from './pull-requests';
 import { isSteering } from './steering';
 
-const OWNER = 'owner'; // the `who` that the server install's token auth gives the owner's token
+const OWNER = 'owner'; // the caller that the server install's middleware names for the owner's token
 
 const pullRequest = z.object({ repo: z.string(), number: z.number().int() }); // as `merge` takes it
 
@@ -114,8 +114,8 @@ interface FlowTools</* …existing parameters */ Reports, Receives> {
   };
   readonly messages: {
     // The nth call in one evaluation resolves with the nth message of that name in the history,
-    // and stays pending while the history holds fewer. `by` is the sender: the `who` that the
-    // server's `OwnerAuth` gave for the call that sent it.
+    // and stays pending while the history holds fewer. `by` is the sender: the caller that the
+    // server install's middleware named for the call that sent it.
     next<M extends keyof Receives>(name: M): Promise<{ readonly value: z.output<Receives[M]>; readonly by: string }>;
   };
 }
@@ -254,11 +254,13 @@ const sent = await client.item.send({ item: 'item-388', message: 'goAhead', valu
 - A message writes a `message` history entry and a `message.received` fact in one transaction, and
   adds 1 to the item's change count.
 - A message stays in the history for the life of the item. No evaluation consumes it.
-- The entry and the fact name who sent the message, as the server's auth names the caller, and
-  `messages.next` hands that name to the flow as `by`. A flow that must hear from one person, such
+- The entry and the fact name who sent the message, as the server install's
+  [middleware](./plugins.md#middleware) names the caller, and `messages.next` hands that name to the
+  flow as `by`. A flow that must hear from one person, such
   as a go-ahead, skips every message whose `by` is another caller.
 - The server install gives each caller its own token, each agent included, so `by` tells an agent
-  from the owner. An agent that holds the owner's token sends as the owner.
+  from the owner. An agent that holds the owner's token sends as the owner. A server install that
+  must stop a caller sending at all refuses the call in a middleware.
 
 **The check**
 
