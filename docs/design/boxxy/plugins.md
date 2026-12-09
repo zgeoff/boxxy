@@ -256,7 +256,7 @@ The options of each `query()`:
 - `resume: <session id>` for `continues`.
 
 `read` maps the result's `modelUsage`, never `usage`, which leaves out subagents, to
-[the record's usage](./facts.md#what-a-fact-names). A resumed session's totals cover every earlier
+[the record's usage](../../architecture/facts.md#usage). A resumed session's totals cover every earlier
 query, an aborted one included, so `read` reports this result's totals less those the continued
 attempt recorded. The result's `total_cost_usd`, less the continued attempt's, is the usage's cost,
 with the basis `list-price`, since Claude Code prices tokens from its own table. A `success` result
@@ -306,7 +306,7 @@ declare function hostProcess<S extends AnyStep, Settings extends z.ZodObject>(
 ): ProcessBody; // the server's `proc` worker runs it
 ```
 
-[The facts](./facts.md) own `Usage`. The command never continues. `stop` kills it. A recipe whose process no plug-in in the server
+`Usage` is in [the facts](../../architecture/facts.md#usage). The command never continues. `stop` kills it. A recipe whose process no plug-in in the server
 install hosts is the check's `unknown-process` fault.
 
 ### github

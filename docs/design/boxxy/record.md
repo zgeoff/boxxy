@@ -9,7 +9,7 @@ reader is an agent that the owner sets loose on it, to find what each piece of w
 waited, why it ran, and which part of the factory to change. So the record keeps every raw fact,
 documents what each one means, and lets every fact join on an id. boxxy builds no view over it.
 This doc owns the stream: the envelope, the order and delivery to sinks.
-[The facts](./facts.md) owns each fact type.
+Each fact type is in [the facts](../../architecture/facts.md).
 
 ## Shape
 

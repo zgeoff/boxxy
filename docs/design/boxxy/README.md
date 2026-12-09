@@ -14,7 +14,7 @@ the plug-ins and adapters that reach outside systems. With the record of every r
 to try a change against real work, the owner sees where the fleet's work is weak and changes it
 cheaply.
 
-None of this design is built. The code on `main` is the system it replaces.
+Only the model lib is built: the fact types, described in [the facts](../../architecture/facts.md), and the history and fact sink types. The other packages on `main` are the ones the rebuild keeps.
 
 A builder reads the terms below and [what lives where](#what-lives-where), then the doc for the
 part they build, and builds to that doc's Contracts and Constraints.

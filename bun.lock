@@ -58,6 +58,13 @@
         "zod": "catalog:",
       },
     },
+    "libs/model": {
+      "name": "@boxxy/model",
+      "version": "0.5.0",
+      "dependencies": {
+        "zod": "catalog:",
+      },
+    },
     "libs/prompt-template": {
       "name": "@boxxy/prompt-template",
       "version": "0.5.0",
@@ -134,6 +141,8 @@
     "@boxxy/content-hash": ["@boxxy/content-hash@workspace:libs/content-hash"],
 
     "@boxxy/git-subprocess": ["@boxxy/git-subprocess@workspace:adapters/git-subprocess"],
+
+    "@boxxy/model": ["@boxxy/model@workspace:libs/model"],
 
     "@boxxy/prompt-template": ["@boxxy/prompt-template@workspace:libs/prompt-template"],
 

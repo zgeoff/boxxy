@@ -152,8 +152,8 @@ type Reading =
 type Touched = readonly string[];
 ```
 
-[The facts](./facts.md) owns `Usage` and `ModelUsage`. [The kit](./kit.md#a-worker-and-a-recipe)
-owns a worker's declaration, with its `effects`.
+`Usage` and `ModelUsage` are in [the facts](../../architecture/facts.md#usage). A worker's
+declaration, with its `effects`, is in [the kit](./kit.md#a-worker-and-a-recipe).
 
 ### An attempt's states
 
@@ -204,8 +204,9 @@ cursors           consumer (a sink or a reporter), sequence
 - The claim skips every wanted run of an item whose stored evaluation is stale.
 - A claim adds 1 to the item's change count, as [the engine](./engine.md#what-is-stored-per-item)
   defines it, so the item's other wanted runs wait for its next evaluation.
-- Every claim takes the key's next display number, a returned one included. [The
-  facts](./facts.md#what-a-fact-names) defines the number and the budget of attempts.
+- Every claim takes the key's next display number, a returned one included. See [the
+  facts](../../architecture/facts.md#the-attempt-number) for the number, and [the
+  engine](./engine.md#constraints) for the budget of attempts.
 - The claim evaluates no flow and reads no history.
 - A seat is held from the claim until the attempt settles.
 - A change of a limit applies to the next claim. An attempt keeps a seat it holds until it gives the
