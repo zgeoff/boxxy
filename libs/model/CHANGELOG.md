@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.7.0](https://github.com/zgeoff/boxxy/compare/@boxxy/model@0.6.0...@boxxy/model@0.7.0) (2026-12-09)
+
+### Miscellaneous Chores
+
+- **@boxxy/model:** Synchronize boxxy versions
+
 ## [0.6.0](https://github.com/zgeoff/boxxy/compare/@boxxy/model@0.5.0...@boxxy/model@0.6.0) (2026-12-09)
 
 ### ⚠ BREAKING CHANGES
