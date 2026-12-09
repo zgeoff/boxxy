@@ -125,8 +125,11 @@ interface Call {
   // Unset until an authentication middleware sets it. It becomes `by` on every fact the call
   // writes, such as `message.received`, and `filedBy.who` on `item.filed`.
   caller?: string;
-  // Makes an ordinary call to this server as `caller`, which runs through the whole chain itself.
+  // Makes ordinary calls to this server, which run through the whole chain themselves. `boxxy`
+  // calls as this call's `caller`; `as(name)` calls as any caller the middleware names, such as
+  // its own, and that name becomes `by` on what those calls write.
   readonly boxxy: Client; // the client the contract generates, the CLI's own
+  as(caller: string): Client;
 }
 
 interface CallTarget {
@@ -148,7 +151,8 @@ type Answer =
 - A plug-in ships middleware from its `/server` entry, and the server install places it in the
   list. A deployment ships none, so the middleware is the same for live and for every draft.
 - An authentication middleware leaves a call whose `caller` is already set as it is, so a call made
-  through `call.boxxy` keeps the caller of the call that made it.
+  through `call.boxxy` or `call.as(name)` keeps the caller its middleware chose. The server
+  install's author is trusted: middleware may act as any caller.
 - Middleware reads and writes boxxy only through `call.boxxy`, never the store.
 
 ### Writing a plug-in
