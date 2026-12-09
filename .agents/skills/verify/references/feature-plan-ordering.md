@@ -40,4 +40,4 @@ bun verify boxxy run status
 ## Gotchas
 
 - Check that `expedite` answers a lever, and name the reorder in `--not-reached`.
-- `item show` shows no sign of a deferral. The missing attempt after a tick is what a user sees.
+- `item show` shows no sign of a deferral. To see one, look for the missing attempt after a tick.

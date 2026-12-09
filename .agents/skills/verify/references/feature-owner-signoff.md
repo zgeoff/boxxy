@@ -1,10 +1,10 @@
 # owner-signoff
 
-A rules file can ask for the owner's sign-off on a pull request that edits a matched path, such as a
-skill. The merge step then holds the item instead of merging. The owner reads the waiting items with
-`boxxy signoff list`, and answers one with `boxxy item signoff <item> --head <head> --verdict`:
-`approve` lets the merge through at that head, and `send-back` returns the item to build with the
-owner's findings.
+In a rules file, the owner can ask to sign off each pull request that edits a matched path, such as
+a skill. The merge step then holds the item instead of merging. The owner reads the waiting items
+with `boxxy signoff list`, and answers one with `boxxy item signoff <item> --head <head> --verdict`.
+The owner answers `approve` to let the merge through at that head, or `send-back` to return the item
+to build with the owner's findings.
 
 ## Sub-features
 

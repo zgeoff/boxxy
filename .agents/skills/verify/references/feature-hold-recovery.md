@@ -2,8 +2,8 @@
 
 When a session closes out that it needs the owner, or that it is blocked, boxxy puts the item on
 hold: the item's position reads `hold` with the reason and the phase to go back to, and no tick
-claims it. The owner lifts the hold with `boxxy item retry`, and `--phase` chooses the phase the
-next attempt works.
+claims it. The owner lifts the hold with `boxxy item retry`, and picks the phase of the next attempt
+with `--phase`.
 
 ## Sub-features
 
@@ -41,5 +41,5 @@ bun verify boxxy run item show @current
 
 - An item on hold shows the state `waiting`, as an item with an open pull request does. Tell them
   apart by `item.position.kind`.
-- The sign-off hold is lifted by the owner's sign-off, as [owner-signoff](feature-owner-signoff.md)
+- The owner lifts the sign-off hold by signing off, as [owner-signoff](feature-owner-signoff.md)
   says.

@@ -1,8 +1,8 @@
 # rules-dry-run
 
-Before the owner changes the rules, `boxxy rules dry-run <file>` shows where each open item would
-stand under a rules file. The server loads the file as it would load the live rules, and writes
-nothing.
+Before changing the rules, the owner runs `boxxy rules dry-run <file>` to see where each open item
+would stand under a rules file. The server loads the file as it would load the live rules, and
+writes nothing.
 
 ## Sub-features
 

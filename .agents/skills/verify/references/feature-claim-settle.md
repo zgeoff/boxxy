@@ -3,7 +3,7 @@
 On each tick, the runner claims the next ready item and starts a worker session for the phase where
 the item stands. The session's start hook binds it to the attempt, the session sends a close-out,
 and the next ticks settle the attempt with the close-out's outcome and move the item to its next
-phase. The local rules run triage, design, build and review, in that order.
+phase. Under the local rules, an item goes through triage, design, build and review, in that order.
 
 ## Sub-features
 

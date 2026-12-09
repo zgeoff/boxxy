@@ -2,8 +2,8 @@
 
 An MCP client with no person at the keyboard calls the owner's tools at boxxy's public door, an MCP
 endpoint with an OAuth server in front. The client signs in as a service client: it trades a client
-ID and a secret for an access token with a scope. A `read` token calls only the read tools, such as
-`item_get`, and a `write` token calls every tool, such as `item_file`.
+ID and a secret for an access token with a scope. With a `read` token, the client may call only the
+read tools, such as `item_get`. With a `write` token, it may call every tool, such as `item_file`.
 
 ## Sub-features
 
