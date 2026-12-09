@@ -7,8 +7,8 @@ closes it with `boxxy item close`.
 
 ## Sub-features
 
-- file: `item file` answers the new item's ID and its short reference. A new item shows the state
-  `ready` and the position `triage`, round 1.
+- file: `item file` answers the new item's ID and its short reference. A new item is `ready`, at the
+  position `triage`.
 - show: `item show` takes the ID or the short reference, and shows the item with its notes,
   attempts, relations, evidence, pull requests and revisions.
 - list: `item list` lists items newest first, and `--state`, `--text`, `--label`, `--repo` and
@@ -18,8 +18,8 @@ closes it with `boxxy item close`.
 - note: `item note` appends a note, which `item show` lists under `notes` with who wrote it.
 - close: `item close` ends the item, which then shows the state `archived`. A live attempt of the
   item stays `closing` until a later tick ends it.
-- refusals: the CLI exits 2 for a missing or unknown flag, and exits 1 with the server's code, such
-  as `NOT_FOUND`, for an item that does not exist.
+- refusals: the CLI refuses a missing or unknown flag, and an item that does not exist, and says
+  which.
 
 ## How a user reaches it
 
@@ -42,12 +42,12 @@ bun verify boxxy run -- item close @current --reason "Not needed."
   makes the item current. To drive another flag of `item file`, such as `--label` or `--body`, run
   the command itself, with `--held` so no tick claims the item:
   `bun verify boxxy run -- item file --repo example/app --title "<title>" --outcome "<outcome>" --held "<reason>"`.
-- Read the item by its short reference too. `item show` gives it in `item.ref`:
-  `bun verify boxxy run item show <ref>`.
+- `action file-item` answers only the ID. Read the item by its short reference too: `item show`
+  gives it in `item.ref`, and `bun verify boxxy run item show <ref>` reads it.
+- Drive a refusal with a bad flag, `bun verify boxxy run -- item show @current --bogus`, and with a
+  reference that no item has, `bun verify boxxy run item show i-999`.
 
 ## Gotchas
 
-- The local server knows one repo, `example/app`. `item file` exits 1 for any other repo.
-- The clock is a fake that starts in 1970, so each time the item shows is a time of that clock.
 - After `item close` on an item with a live attempt, `boxxy status` lists that attempt as `closing`
   until you run `bun verify action tick`.

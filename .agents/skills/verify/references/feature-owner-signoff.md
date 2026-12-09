@@ -18,7 +18,7 @@ owner's findings.
   `changes-requested`, the item goes back to build, and the build's launch prompt holds the
   findings.
 - one head per answer: a sign-off covers only the head it names. After a new commit and a passed
-  review, the item waits again at the new head. An answer at another head exits 1 with `STALE_HEAD`.
+  review, the item waits again at the new head. An answer at another head is refused.
 
 ## How a user reaches it
 

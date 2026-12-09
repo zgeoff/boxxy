@@ -6,11 +6,11 @@ nothing.
 
 ## Sub-features
 
-- loaded: for a file that loads, the answer has `kind: loaded`, the version of the rules, how many
-  items would move, and each open item with its position now and its position under the file.
-- rejected: for a file that does not load, the CLI exits 1 and prints `kind: rejected` with each
-  rejection: the file, the path inside it and the reason.
-- unreadable: for a file the CLI cannot read, it exits 1 and names the file.
+- loaded: for a file that loads, the answer gives the version of the rules, how many items would
+  move, and each open item with its position now and its position under the file.
+- rejected: the CLI refuses a file that does not load, and lists each rejection: the file, the path
+  inside it and the reason.
+- unreadable: the CLI refuses a file it cannot read, and names the file.
 - live rules: `boxxy status` shows the version and commit of the rules in use under `rules`, and the
   last rejected load.
 
@@ -28,10 +28,9 @@ bun verify boxxy run rules dry-run package.json
 bun verify boxxy run status
 ```
 
-- The first dry run loads the example rules, which the local server already runs, so the item shows
-  `moved: false`. The second gives a file that is no rules file. The CLI exits 1, so `boxxy run`
-  fails with `check-failed`, and its message holds the rejections, each with its file, path and
-  reason.
+- The first dry run loads the example rules, which the local server already runs, so the item does
+  not move. The second gives a file that is no rules file, and the failure of `boxxy run` holds the
+  rejections.
 - To see an item move, dry-run a copy of the example rules with a phase removed from the pipeline
   the item stands in.
 

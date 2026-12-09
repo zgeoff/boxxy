@@ -9,10 +9,10 @@ until `boxxy undefer`, and `boxxy expedite` puts items at the front of their poo
 - defer: a deferred item gets no attempt on a tick, though it still shows the state `ready`.
 - undefer: after `undefer`, the next tick claims the item.
 - expedite: `expedite` takes one item or several, and puts them at the front in the order given.
-  `--expires` ends the expedite at a time.
+  `--expires` ends the expedite at a time. Can't be driven: the reorder itself, because the local
+  rules let seven workers run at once, so one tick claims every ready item.
 - unexpedite: `unexpedite` ends the expedite of one item.
-- refusals: `defer` and `expedite` exit 2 with no `--reason`, and exit 1 with `NOT_FOUND` for an
-  item that does not exist.
+- refusals: `defer` and `expedite` refuse a missing `--reason`, and an item that does not exist.
 
 ## How a user reaches it
 
@@ -39,7 +39,5 @@ bun verify boxxy run status
 
 ## Gotchas
 
-- The local rules let seven workers run at once, so one tick claims every ready item, and the order
-  of two claims does not show which item an expedite moved. Check that `expedite` answers a lever,
-  and say in `--not-reached` that you saw no reorder.
+- Check that `expedite` answers a lever, and name the reorder in `--not-reached`.
 - `item show` shows no sign of a deferral. The missing attempt after a tick is what a user sees.

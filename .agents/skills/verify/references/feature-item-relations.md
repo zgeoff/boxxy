@@ -6,13 +6,13 @@ starts no attempt for it.
 
 ## Sub-features
 
-- add: `relation add` answers `added`, and `item show` lists the relation on both items with its
-  type and who added it.
+- add: `relation add` adds the relation, and `item show` lists it on both items with its type and
+  who added it.
 - blocked-by: `item file --blocked-by <item>` files the item with a `blocks` relation from the item
   named, in one step.
 - blocked state: the target of a `blocks` relation shows `blocked` while the source is open.
-- remove: `relation remove` answers `removed: true`, and the item shows `ready` again.
-- refusals: an unknown relation type exits 1, and prints `refused` with the reason `unknown-type`.
+- remove: `relation remove` ends the relation, and the blocked item shows `ready` again.
+- refusals: `relation add` refuses an unknown relation type, and says why.
 
 ## How a user reaches it
 
@@ -39,10 +39,7 @@ bun verify boxxy run status
 
 ## Gotchas
 
-- The blocked item stays open after your check, and `action file-item` closes only the current item.
-  Close the blocked item with `boxxy run -- item close`, or a later tick claims it once its blocker
-  closes.
-- `relation remove` on a relation that does not exist still exits 0. Read `removed` in its answer.
-- `relation add` for a pair and type that a `relation remove` ended exits 1 with
-  `INTERNAL_SERVER_ERROR`. To drive the add again, use another pair of items, or run
-  `bun verify up --restart`.
+- `relation remove` succeeds on a relation that does not exist. Read `removed` in its answer to see
+  whether it ended one.
+- `relation add` fails with a server error for a pair and type that a `relation remove` ended. To
+  drive the add again, use another pair of items, or run `bun verify up --restart`.

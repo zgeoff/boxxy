@@ -6,12 +6,11 @@ when and why, beside the limits, the live attempts, the unsent notices and the o
 
 ## Sub-features
 
-- pause: `runner pause` answers `paused: true`. While paused, a tick starts no attempt for a ready
-  item.
+- pause: `runner pause` pauses the runner. While paused, a tick starts no attempt for a ready item.
 - reason: `runner pause --reason` stores one sentence, which `status` shows under `pause` with the
   actor and the time.
-- resume: `runner resume` answers `paused: false`, `status` shows `pause: null`, and the next tick
-  claims the waiting item.
+- resume: `runner resume` ends the pause, `status` shows no pause, and the next tick claims the
+  waiting item.
 - status: `status` lists each live attempt with its item's title, and the limits of the rules.
 
 ## How a user reaches it
@@ -31,13 +30,12 @@ bun verify action tick
 bun verify boxxy run item show @current
 ```
 
-- While the runner is paused, a tick gives the new item no attempt, and `status` shows
-  `paused: true`. After the resume, the next tick gives the item one attempt, which `item show`
-  lists.
+- While the runner is paused, a tick gives the new item no attempt, and `status` shows the pause.
+  After the resume, the next tick gives the item one attempt, which `item show` lists.
 
 ## Gotchas
 
 - A check that stops between the pause and the resume leaves the runner paused, and every later
-  `action run-session` then fails with `check-failed`. Run `bun verify boxxy run runner resume`
-  before you drive anything else.
+  `action run-session` then fails. Run `bun verify boxxy run runner resume` before you drive
+  anything else.
 - A pause stops new claims only. An attempt that was live before the pause still settles.

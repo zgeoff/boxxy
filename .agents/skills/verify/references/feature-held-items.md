@@ -9,11 +9,11 @@ owner starts it with `boxxy item release`.
 - held filing: `item file --held` files the item in the state `held`, with the reason it was given.
 - unstarted: a tick starts no attempt for a held item, and `expedite` does not start one either.
 - list: `item list --held` lists the held items only.
-- hidden from sessions: `attempt list-items` leaves held items out, and `attempt show-item` answers
-  `NOT_FOUND` for one.
-- release: `item release` answers `released`, the item shows `ready`, and the next tick starts its
-  triage. `item release` exits 1 for an item that is not held.
-- retry: `item retry` exits 1 for a held item, so a release always starts at triage.
+- hidden from sessions: `attempt list-items` leaves held items out, and `attempt show-item` refuses
+  one.
+- release: `item release` makes the item `ready`, and the next tick starts its triage. It refuses an
+  item that is not held.
+- retry: `item retry` refuses a held item, so a release always starts at triage.
 
 ## How a user reaches it
 
@@ -37,7 +37,6 @@ bun verify boxxy run status
 
 ## Gotchas
 
-- A released item is open and not current, so `action file-item` never closes it. Close it with
-  `boxxy run -- item close` when you finish, or its attempt takes the claims of later checks.
+- A released item is not current, so `action file-item` never closes it.
 - A held item differs from an item on hold. A hold comes from a close-out or a rule, as
   [hold-recovery](feature-hold-recovery.md) says, and `item retry` lifts it.

@@ -11,15 +11,15 @@ and `attempt transcript` do take one.
 - current: `attempt current` shows the session's attempt, its item, its input and the JSON schema of
   the close-out its phase takes.
 - notes: `attempt note` stores a note and prints its number. `boxxy attempt get` shows the notes.
-  After the attempt settles, `attempt note` exits 1 with `this attempt is over`.
+  After the attempt settles, `attempt note` refuses, and says the attempt is over.
 - repo items: `attempt list-items` lists the items of the session's repo, held items left out, and
   `attempt show-item` shows one.
 - evidence: `attempt evidence --kind test` records what the session observed, and prints an ID to
   cite in the close-out. For `--kind check` and `--kind verdict` the server reads the result from
   the pull request's head on GitHub: it records a passed one with that head, records a check with no
   run yet as `pending`, and refuses one that failed or that the report lacks.
-- close-out: `attempt close-out` reads JSON from stdin, and exits 1 with each problem for a body the
-  phase's schema rejects.
+- close-out: `attempt close-out` reads JSON from stdin, and refuses a body the phase's schema
+  rejects, with each problem.
 - transcript: `attempt transcript` prints the saved transcript of an attempt.
 - hooks: `hook session-start` binds the session, and `hook post-tool-use` links a pull request.
 
@@ -59,6 +59,6 @@ bun verify boxxy run attempt close-out --stdin '{"result":{"kind":"accepted"},"s
 
 - After `action run-session` or `action end-session`, the commands still run as that session, whose
   attempt is over: the reads work, and each write is refused.
-- `attempt evidence --kind check` exits 1 for an item with no pull request, and says to record a
-  test or a live-check.
+- `attempt evidence --kind check` refuses an item with no pull request, and says to record a test or
+  a live-check.
 - A `--stdin` value is one shell word. Put the JSON in single quotes.

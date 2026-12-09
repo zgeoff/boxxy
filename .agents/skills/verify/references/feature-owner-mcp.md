@@ -9,10 +9,13 @@ ID and a secret for an access token with a scope. A `read` token calls only the 
 
 - sign-in: a service client signs in with the `client_credentials` grant, and the door lists the
   owner's tools to it.
-- read tools: `mcp tools` marks the tools that a read token may call with `inReadTools: true`.
+- read tools: `mcp tools` marks the tools that a read token may call. A write tool refuses a read
+  token. Can't be driven on `local`: the local client holds both scopes.
 - tool calls: a tool answers what the matching CLI command answers, in `structuredContent`. A failed
-  call answers `isError: true` with the server's code, such as `NOT_FOUND`.
+  call is marked as an error, with the server's reason.
 - one handler: an item that a tool files shows in the CLI, and the reverse.
+- client admin: the owner manages clients and grants with `boxxy auth`. Can't be driven on `local`:
+  the harness serves the door beside the server, and the server's own listener has none.
 
 ## How a user reaches it
 
@@ -39,9 +42,6 @@ bun verify boxxy run -- item list --held
 
 ## Gotchas
 
-- A failed tool call still exits 0 with `ok: true`. Read `data.isError` on each `mcp call`.
-- The local client holds both scopes, so the refusal of a write tool to a read token is out of reach
-  on `local`. On `prod`, the CLI refuses a write before the door sees it.
-- The `boxxy auth` commands answer `AUTH_NOT_CONFIGURED` on `local`: the harness serves the door
-  beside the server, and the server's own listener has none. Say so in `--not-reached` when your
-  change touches them.
+- A failed tool call still succeeds as a `bun verify` command. Read `data.isError` on each
+  `mcp call`.
+- On `prod`, the CLI refuses a write before the door sees it.

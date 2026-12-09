@@ -13,6 +13,8 @@ at the reviewed head.
 - merge step: under rules with a merge phase, a merge attempt reads the checks and merges at the
   reviewed head. `item show` lists the merge attempts with their outcomes, such as `merged`.
 - facts: the merge reaches pepys, which [report-cost](feature-report-cost.md) reads.
+- blocked merge: a red check, a conflict or a merge that the forge refuses stops the merge step.
+  Can't be driven: no command sets them on the fake forge.
 
 ## How a user reaches it
 
@@ -39,5 +41,3 @@ bun verify boxxy run -- item list --state done
 
 - The local rules end at review, so no merge attempt runs for `land-item`: the harness merges the
   pull request. Only the rules of `action hold-at-signoff` run the merge step.
-- A red check, a conflict and a merge that the forge refuses are out of reach here: no command sets
-  them on the fake forge. Say so in `--not-reached` when your change touches them.

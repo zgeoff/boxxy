@@ -19,8 +19,8 @@ phase. The local rules run triage, design, build and review, in that order.
   post-tool-use hook, and `item show` lists it under `pullRequests`. After a passed review the item
   shows `waiting` with the reason `pull request open`.
 - wake: an attempt sleeps when the runner reads its session as suspended. `boxxy item wake <item>`
-  asks the runner to wake the item's sleeping attempt, and answers `not-sleeping` when the item has
-  none.
+  asks the runner to wake the item's sleeping attempt, and says so when the item has none. Can't be
+  driven: the harness's fake worker never reports a session as suspended, so no attempt sleeps.
 
 ## How a user reaches it
 
@@ -53,11 +53,9 @@ bun verify boxxy run status
 
 ## Gotchas
 
-- `run-session` fails with `check-failed` when its tick claims no attempt for the current item,
-  because the runner is paused or the item is held or done.
+- `run-session` fails when its tick claims no attempt for the current item, because the runner is
+  paused or the item is held or done.
 - A preset for the wrong phase fails at the close-out, and the attempt stays live. Run
   `bun verify up --restart` to start clean.
-- `item wake` answers `not-sleeping` on `local`: the harness's fake worker never reports a session
-  as suspended, so no attempt sleeps. Say so in `--not-reached` when your change touches the wake.
 - The close-out presets are fixed bodies. `needs-owner` and `blocked` hold the item, as
   [hold-recovery](feature-hold-recovery.md) says.

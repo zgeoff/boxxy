@@ -7,12 +7,13 @@ for each hold to that session, with the item and the reason.
 ## Sub-features
 
 - register: `notices register` answers the session with the time it was set, and `notices show`
-  prints it. Before any is registered, `notices show` prints `session: null`.
+  prints it. Before any is registered, `notices show` shows no session.
 - send: when an item goes on hold, boxxy sends one notice to the registered session.
-- unsent: while no session is registered, boxxy sends nothing, and `boxxy status` counts the notice
-  under `notices.unsent`.
-- refusals: `notices register` exits 2 with no gateway ID, and exits with an error for a name that
-  is no gateway ID.
+- unsent: while no session is registered, boxxy sends nothing, and `boxxy status` shows the notice
+  as unsent.
+- refusals: `notices register` refuses a missing gateway ID, and a name that is no gateway ID.
+- failed send: boxxy tries a failed or lost send again on a later tick. Can't be driven: the fake
+  notifier never fails.
 
 ## How a user reaches it
 
@@ -34,12 +35,10 @@ bun verify boxxy run status
 
 - `bun verify boxxy notices` reads the fake notifier that stands in for atc: each notice it took in
   this run, with the item, the reason and the session it went to.
-- Read the notices before and after the hold. The list grows by one notice for the current item.
+- Read the notices before and after the hold, and find the notice for the current item, whose ID
+  `bun verify boxxy current` gives.
 
 ## Gotchas
 
-- The notices of earlier checks stay in the list for the whole run, so find yours by the current
-  item's ID, which `bun verify boxxy current` gives.
 - The registered session stays for the run. To check the unsent path, run `bun verify up --restart`
   first, and register no session.
-- The fake notifier never fails, so a failed send and its retry are out of reach here.

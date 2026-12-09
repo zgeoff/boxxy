@@ -12,7 +12,7 @@ next attempt works.
 - retry: `item retry` lifts the hold and resets the attempt counts. The item shows `ready` again, in
   the phase the hold named.
 - retry to a phase: `item retry --phase <phase>` sets the position to that phase, in a new round. It
-  exits 1 for a phase the pipeline lacks.
+  refuses a phase the pipeline lacks.
 - next attempt: the next tick claims the item in the chosen phase.
 
 ## How a user reaches it

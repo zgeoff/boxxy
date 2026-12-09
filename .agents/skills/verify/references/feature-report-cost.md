@@ -7,12 +7,14 @@ two reports come back from pepys through the server.
 ## Sub-features
 
 - cost: `cost` shows one line for each phase, product and model, with its requests, tokens and cost
-  in USD, and the totals. A rework round's cost shows apart, under `reworkCostUSD`.
+  in USD, and the totals. A rework round's cost shows apart.
 - times: `times` shows the minutes of each step from triage to deploy, with the time each ended. A
-  step that has not happened shows `null`.
-- behind: both reports show under `behind` how many facts pepys has yet to take.
+  step that has not happened shows no time.
+- behind: both reports show how many facts pepys has yet to take. Can't be driven: a pepys that does
+  not answer, because pepys runs inside the harness.
 - outbox: `boxxy status` shows the outbox that carries the facts, and `boxxy outbox retry` clears
-  the park mark of each parked row and answers how many.
+  the park mark of each parked row and answers how many. Can't be driven: a parked row, because the
+  harness drains the outbox itself.
 
 ## How a user reaches it
 
@@ -36,7 +38,5 @@ bun verify boxxy run outbox retry
 
 ## Gotchas
 
-- pepys runs inside the harness, so a pepys that does not answer is out of reach here.
-- The harness drains the outbox itself, and `boxxy status` shows its sink as `none`. A parked row
-  never appears, so `outbox retry` answers `unparked: 0`.
+- `boxxy status` shows the outbox's sink as `none`, because the harness drains it.
 - The costs and minutes come from `land-item`. Write none of them into this file.
