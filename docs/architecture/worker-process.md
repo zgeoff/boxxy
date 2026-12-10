@@ -1,11 +1,12 @@
 # The process worker
 
 The process worker runs a step as one command, such as a linter or a test suite, in a fresh git
-worktree, and hands what the command left to the tool's own parsing, which returns the step's
-outcome. The plug-in for the tool owns both the command and the parsing, so boxxy knows nothing of
-any tool. Every process runs through one generic worker, `proc`, so the server install lists each
-tool's body in the worker's configuration. The running commands live only in the server's memory, so
-a restart loses each one, and the attempt reads `gone`.
+worktree of the run's repo, or in an empty folder when the run names no repo, and hands what the
+command left to the tool's own parsing, which returns the step's outcome. The plug-in for the tool
+owns both the command and the parsing, so boxxy knows nothing of any tool. Every process runs
+through one generic worker, `proc`, so the server install lists each tool's body in the worker's
+configuration. The running commands live only in the server's memory, so a restart loses each one,
+and the attempt reads `gone`.
 
 ```mermaid
 flowchart LR

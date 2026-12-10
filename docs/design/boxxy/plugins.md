@@ -255,7 +255,7 @@ For these plug-ins that means:
   [0019](../../decisions/0019-credential-scope-in-server-config.md)
 - When the SDK's structured output retries run out (`error_max_structured_output_retries`), the
   attempt fails and spends an attempt.
-- A server restart ends every agent query and command; each attempt reads `gone` and is returned. The host ends every command because it ends the server's whole process tree: a systemd stop kills the service's cgroup, and the hosted server runs in a container, whose stop kills every process in it.
+- A server restart ends every agent query and command; each attempt reads `gone` and is returned. The host ends every command because it ends the server's whole process tree: a systemd stop kills the service's cgroup, and the hosted server runs in a container, whose stop kills every process in it. A server killed outside both, such as in a dev terminal, is the accepted risk below.
 - `endTry` closes only pull requests labelled `try` from branches under `try/<try id>/`, and a
   second call for the same try does nothing.
 
