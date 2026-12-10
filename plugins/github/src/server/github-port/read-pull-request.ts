@@ -7,11 +7,13 @@ import type { GithubClient } from './create-github-client.ts';
 import { GithubError } from './github-error.ts';
 import { githubSchemas } from './github-schemas.ts';
 
-// Reads the pull request, and for an open one the checks at its head and the checks its base
-// branch requires. A merged pull request is one with a merge time; GitHub reports it as `closed`.
+// Reads the pull request, and for an open one at every head in `heads` the checks at its head and
+// the checks its base branch requires. A merged pull request is one with a merge time; GitHub
+// reports it as `closed`.
 export async function readPullRequest(
   client: GithubClient,
   ref: PullRequestRef,
+  heads: readonly string[],
 ): Promise<PullRequestReading | Unreadable> {
   const pullRequest = await client.readJson(
     `/repos/${ref.repo}/pulls/${ref.number}`,
@@ -35,6 +37,10 @@ export async function readPullRequest(
 
   if (pullRequest.state === 'closed') {
     return { ...read, state: 'closed' };
+  }
+
+  if (!heads.every((head) => head === read.head)) {
+    return { ...read, state: 'moved' };
   }
 
   const [checkRuns, statuses, baseRequired] = await Promise.all([

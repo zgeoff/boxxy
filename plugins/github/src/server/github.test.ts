@@ -1,5 +1,6 @@
 import { expect, onTestFinished, spyOn, test } from 'bun:test';
 import { generateKeyPairSync } from 'node:crypto';
+import { HttpResponse, http } from 'msw';
 import invariant from 'tiny-invariant';
 import { createFakeGithub } from '../test-utils/create-fake-github.ts';
 import type { FakeGithubState } from '../test-utils/create-fake-github.ts';
@@ -32,6 +33,19 @@ function setupTest() {
   return {
     keyLine,
     plugin,
+    toOpenPullRequest: (head: string) => ({
+      repo: 'acme/widgets',
+      number: 412,
+      id: 7001,
+      title: 'Add the widget polish',
+      state: 'open' as const,
+      head,
+      branch: 'polish',
+      base: 'main',
+      labels: [],
+      mergeable: true,
+      mergeCommit: null,
+    }),
     startGithub: (state: Omit<FakeGithubState, 'publicKey'>) => {
       const fake = createFakeGithub({ ...state, publicKey: keys.publicKey });
 
@@ -275,5 +289,67 @@ test('it keeps the App key out of the error and stderr of a merge whose token mi
   expect({ message: failure.reason.message, holdsKey: seen.includes(ctx.keyLine) }).toStrictEqual({
     message: 'GitHub answered 500 to POST /app/installations/55/access_tokens',
     holdsKey: false,
+  });
+});
+
+test("it answers refused with GitHub's message when GitHub forbids the App the merge", async () => {
+  const ctx = setupTest();
+
+  ctx.startGithub({
+    installations: { 'acme/widgets': 55 },
+    pullRequests: [ctx.toOpenPullRequest('9f2c1ab')],
+    checkRuns: [],
+    statuses: [],
+    branches: [{ repo: 'acme/widgets', name: 'main', ruleChecks: [], classicChecks: null }],
+    mintStatus: 201,
+    mergeRefusal: { status: 403, message: 'Resource not accessible by integration' },
+    deletedBranches: [],
+  });
+
+  const result = await ctx.runMergeJob({
+    pullRequest: { repo: 'acme/widgets', number: 412 },
+    heads: ['9f2c1ab'],
+    checks: [],
+  });
+
+  expect(result).toStrictEqual({
+    outcome: 'refused',
+    value: { reason: 'Resource not accessible by integration' },
+    touched: ['github:pull_request:7001'],
+  });
+});
+
+test('it answers stale at a moved head without reading the checks there', async () => {
+  const ctx = setupTest();
+
+  const fake = ctx.startGithub({
+    installations: { 'acme/widgets': 55 },
+    pullRequests: [ctx.toOpenPullRequest('1e0d3f4')],
+    checkRuns: [],
+    statuses: [],
+    branches: [{ repo: 'acme/widgets', name: 'main', ruleChecks: [], classicChecks: null }],
+    mintStatus: 201,
+    mergeRefusal: null,
+    deletedBranches: [],
+  });
+
+  mockNetwork.use(
+    http.get('https://api.github.com/repos/:owner/:name/commits/:head/check-runs', () =>
+      HttpResponse.json({ message: 'Server Error' }, { status: 500 }),
+    ),
+  );
+
+  const result = await ctx.runMergeJob({
+    pullRequest: { repo: 'acme/widgets', number: 412 },
+    heads: ['9f2c1ab'],
+    checks: [],
+  });
+
+  expect({
+    result,
+    checkReads: fake.requests.filter((line) => line.includes('/commits/')),
+  }).toStrictEqual({
+    result: { outcome: 'stale', value: { head: '1e0d3f4' }, touched: ['github:pull_request:7001'] },
+    checkReads: [],
   });
 });

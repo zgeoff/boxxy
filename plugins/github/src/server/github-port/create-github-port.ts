@@ -44,12 +44,12 @@ export function createGithubPort(options: GithubPortOptions): GithubPort {
   };
 
   return {
-    readPullRequest: async (ref) => {
+    readPullRequest: async (ref, heads) => {
       const client = await openRepo(ref.repo);
 
       return client === null
         ? { kind: 'unreadable', reason: `the GitHub App is not installed on the repo ${ref.repo}` }
-        : readPullRequest(client, ref);
+        : readPullRequest(client, ref, heads);
     },
     merge: async (request) => {
       const client = await openInstalledRepo(request.ref.repo);

@@ -26,7 +26,9 @@ function setupTest() {
 test('it reads unreadable for a pull request it holds no reading of', () => {
   const ctx = setupTest();
 
-  expect(ctx.port.readPullRequest({ repo: 'acme/widgets', number: 9 })).resolves.toStrictEqual({
+  expect(
+    ctx.port.readPullRequest({ repo: 'acme/widgets', number: 9 }, ['9f2c1ab']),
+  ).resolves.toStrictEqual({
     kind: 'unreadable',
     reason: 'GitHub holds no pull request acme/widgets#9',
   });
@@ -59,5 +61,18 @@ test('it lists only the work of the try asked for, and records each close', asyn
     listed: [{ ref: { repo: 'acme/widgets', number: 413 }, branch: 'try/try_3/polish' }],
     closed: [{ ref: { repo: 'acme/widgets', number: 413 }, branch: 'try/try_3/polish' }],
     calls: ['listTryWork', 'closeTryWork'],
+  });
+});
+
+test('it reads moved, with no checks, for an open pull request at a head other than every head', () => {
+  const ctx = setupTest();
+  const reading = ctx.port.readPullRequest({ repo: 'acme/widgets', number: 412 }, ['1e0d3f4']);
+
+  expect(reading).resolves.toStrictEqual({
+    kind: 'read',
+    githubID: 7001,
+    title: 'Add the widget polish',
+    head: '9f2c1ab',
+    state: 'moved',
   });
 });

@@ -43,7 +43,7 @@ export function pickMergeMove(
     return toAnswer({ outcome: 'closed', value: {} });
   }
 
-  if (!isAtEveryHead) {
+  if (reading.state === 'moved' || !isAtEveryHead) {
     return toAnswer({ outcome: 'stale', value: { head: reading.head } });
   }
 

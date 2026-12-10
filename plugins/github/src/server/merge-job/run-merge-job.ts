@@ -40,7 +40,7 @@ export async function runMergeJob(
     };
   }
 
-  const reading = await dependencies.port.readPullRequest(ref);
+  const reading = await dependencies.port.readPullRequest(ref, input.heads);
 
   const move = pickMergeMove(input, reading);
 
@@ -79,24 +79,24 @@ export async function runMergeJob(
     .exhaustive();
 }
 
-// GitHub reads a head's mergeable state as unknown until it has worked it out, and the merge works
-// it out. So a refused merge reads the pull request again, and a conflict found then answers
-// `repair`.
+// A refusal can come from a conflict that GitHub works out only at the merge, or from another
+// merge or push that landed after the read. So the second read answers, and `refused` stands only
+// when it still allows a merge.
 async function readRefusal(
   port: GithubPort,
   input: Input<typeof merge>,
   refused: MergeResult,
 ): Promise<MergeResult> {
-  const reading = await port.readPullRequest(input.pullRequest);
+  const reading = await port.readPullRequest(input.pullRequest, input.heads);
 
   const after = pickMergeMove(input, reading);
 
-  return after.kind === 'answer' && after.result.outcome === 'repair' ? after.result : refused;
+  return after.kind === 'answer' && after.result.outcome !== 'blocked' ? after.result : refused;
 }
 
 // A push landed between the read and the merge, so the answer comes from a second read.
 async function readMovedHead(port: GithubPort, input: Input<typeof merge>): Promise<MergeResult> {
-  const reading = await port.readPullRequest(input.pullRequest);
+  const reading = await port.readPullRequest(input.pullRequest, input.heads);
 
   const after = pickMergeMove(input, reading);
 

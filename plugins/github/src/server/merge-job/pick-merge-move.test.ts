@@ -233,3 +233,25 @@ test('it answers blocked with the reason for a pull request GitHub can not read'
     },
   });
 });
+
+test('it answers stale with the current head for a pull request read at a moved head', () => {
+  const move = pickMergeMove(
+    { pullRequest: { repo: 'acme/widgets', number: 412 }, heads: ['9f2c1ab'], checks: [] },
+    {
+      kind: 'read',
+      githubID: 7001,
+      title: 'Add the widget polish',
+      head: '1e0d3f4',
+      state: 'moved',
+    },
+  );
+
+  expect(move).toStrictEqual({
+    kind: 'answer',
+    result: {
+      outcome: 'stale',
+      value: { head: '1e0d3f4' },
+      touched: ['github:pull_request:7001'],
+    },
+  });
+});

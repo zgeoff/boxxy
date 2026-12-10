@@ -389,8 +389,8 @@ test('it sends no merge when the attempt stops while its read is pending', async
     ...github,
     port: {
       ...github.port,
-      readPullRequest: async (ref) => {
-        const reading = await github.port.readPullRequest(ref);
+      readPullRequest: async (ref, heads) => {
+        const reading = await github.port.readPullRequest(ref, heads);
 
         ctx.stop();
 
@@ -408,4 +408,47 @@ test('it sends no merge when the attempt stops while its read is pending', async
   await expect(run).rejects.toThrow();
 
   expect(github.calls).toStrictEqual(['readPullRequest']);
+});
+
+test('it answers merged when another merge lands between its read and its merge', async () => {
+  const ctx = setupTest();
+
+  const github = ctx.createGithub({
+    pullRequests: {
+      'acme/widgets#412': {
+        kind: 'read',
+        githubID: 7001,
+        title: 'Add the widget polish',
+        head: '9f2c1ab',
+        state: 'open',
+        mergeable: 'clean',
+        checks: {},
+        baseRequired: [],
+      },
+    },
+    readingsAfterMerge: {
+      'acme/widgets#412': {
+        kind: 'read',
+        githubID: 7001,
+        title: 'Add the widget polish',
+        head: '9f2c1ab',
+        state: 'merged',
+        mergeCommit: 'c0ffee1',
+      },
+    },
+    refusal: 'Pull Request is not mergeable',
+    tryWork: [],
+  });
+
+  const result = await ctx.runMergeJob(
+    github,
+    { pullRequest: { repo: 'acme/widgets', number: 412 }, heads: ['9f2c1ab'], checks: [] },
+    { settings: { method: 'merge' }, try: null },
+  );
+
+  expect(result).toStrictEqual({
+    outcome: 'merged',
+    value: { commit: 'c0ffee1' },
+    touched: ['github:pull_request:7001'],
+  });
 });

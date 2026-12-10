@@ -32,8 +32,9 @@ export interface FakeGithubPortState {
   readonly readingsAfterMerge?: Readonly<Record<string, PullRequestReading>>;
 }
 
-// The GitHub port in memory, over the readings given. A merge at the head GitHub reads answers
-// `merged`, and any other head `head-moved`.
+// The GitHub port in memory, over the readings given. An open reading at a head other than every
+// head asked for reads `moved`. A merge at the head GitHub reads answers `merged`, and any other
+// head `head-moved`.
 export function createFakeGithubPort(state: FakeGithubPortState): FakeGithubPort {
   const calls: string[] = [];
   const merges: MergeRequest[] = [];
@@ -47,17 +48,29 @@ export function createFakeGithubPort(state: FakeGithubPortState): FakeGithubPort
   };
 
   const port: GithubPort = {
-    readPullRequest: (ref) => {
+    readPullRequest: (ref, heads) => {
       calls.push('readPullRequest');
 
       const reading = findReading(ref);
 
-      return Promise.resolve(
-        reading ?? {
+      if (reading === undefined) {
+        return Promise.resolve({
           kind: 'unreadable',
           reason: `GitHub holds no pull request ${ref.repo}#${ref.number}`,
-        },
-      );
+        });
+      }
+
+      if (reading.state === 'open' && !heads.every((head) => head === reading.head)) {
+        return Promise.resolve({
+          kind: reading.kind,
+          githubID: reading.githubID,
+          title: reading.title,
+          head: reading.head,
+          state: 'moved',
+        });
+      }
+
+      return Promise.resolve(reading);
     },
     merge: (request) => {
       const head = findReading(request.ref)?.head;

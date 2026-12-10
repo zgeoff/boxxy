@@ -3,8 +3,11 @@ import type { GithubClient } from './create-github-client.ts';
 import { GithubError } from './github-error.ts';
 import { githubSchemas } from './github-schemas.ts';
 
+const refusedStatuses = new Set([403, 405]);
+
 // One merge call at the head, never retried here: the merge job sends a lost call again at the
-// same head. GitHub answers 409 when the head moved and 405 when the pull request can't merge.
+// same head. GitHub answers 409 when the head moved, 405 when the pull request can't merge, and 403
+// when the App may not merge it.
 export async function writeMerge(
   client: GithubClient,
   request: MergeRequest,
@@ -21,7 +24,7 @@ export async function writeMerge(
     return { kind: 'head-moved' };
   }
 
-  if (answer.status === 405) {
+  if (refusedStatuses.has(answer.status)) {
     const refusal = githubSchemas.refusal.safeParse(answer.body);
 
     return { kind: 'not-mergeable', reason: refusal.success ? refusal.data.message : '' };

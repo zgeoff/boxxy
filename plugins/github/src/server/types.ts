@@ -29,6 +29,9 @@ export type PullRequestReading = {
       // the checks the base branch requires
       readonly baseRequired: readonly string[];
     }
+
+  // open at a head that is not every head the read asked for, so the port read no checks
+  | { readonly state: 'moved' }
   | { readonly state: 'merged'; readonly mergeCommit: string }
   | { readonly state: 'closed' }
 );
@@ -64,7 +67,11 @@ export interface TryWork {
 }
 
 export interface GithubPort {
-  readonly readPullRequest: (ref: PullRequestRef) => Promise<PullRequestReading | Unreadable>;
+  // reads the checks only when the head is every head in `heads`
+  readonly readPullRequest: (
+    ref: PullRequestRef,
+    heads: readonly string[],
+  ) => Promise<PullRequestReading | Unreadable>;
   readonly merge: (request: MergeRequest) => Promise<MergeAnswer>;
   readonly listTryWork: (tryID: string) => Promise<readonly TryWork[]>;
 
