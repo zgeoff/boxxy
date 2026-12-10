@@ -31,7 +31,7 @@
     },
     "adapters/auth-oauth": {
       "name": "@boxxy/auth-oauth",
-      "version": "0.9.1",
+      "version": "0.9.2",
       "dependencies": {
         "@zgeoff/kysely-bun-sqlite": "catalog:",
         "@zgeoff/mcp-auth": "catalog:",
@@ -49,11 +49,11 @@
     },
     "adapters/auth-token": {
       "name": "@boxxy/auth-token",
-      "version": "0.9.1",
+      "version": "0.9.2",
     },
     "adapters/bundler-bun": {
       "name": "@boxxy/bundler-bun",
-      "version": "0.9.1",
+      "version": "0.9.2",
       "dependencies": {
         "@boxxy/model": "workspace:*",
       },
@@ -65,7 +65,7 @@
     },
     "adapters/evaluator-subprocess": {
       "name": "@boxxy/evaluator-subprocess",
-      "version": "0.9.1",
+      "version": "0.9.2",
       "dependencies": {
         "@boxxy/engine": "workspace:*",
         "@boxxy/versions": "workspace:*",
@@ -79,11 +79,11 @@
     },
     "adapters/git-subprocess": {
       "name": "@boxxy/git-subprocess",
-      "version": "0.9.1",
+      "version": "0.9.2",
     },
     "adapters/store-sqlite": {
       "name": "@boxxy/store-sqlite",
-      "version": "0.9.1",
+      "version": "0.9.2",
       "dependencies": {
         "@boxxy/dispatch": "workspace:*",
         "@boxxy/kit": "workspace:*",
@@ -109,7 +109,7 @@
     },
     "apps/cli": {
       "name": "@boxxy/cli",
-      "version": "0.9.1",
+      "version": "0.9.2",
       "bin": {
         "boxxy": "./src/main.ts",
       },
@@ -135,7 +135,7 @@
     },
     "apps/server": {
       "name": "@boxxy/server",
-      "version": "0.9.1",
+      "version": "0.9.2",
       "dependencies": {
         "@boxxy/auth-token": "workspace:*",
         "@boxxy/bundler-bun": "workspace:*",
@@ -161,14 +161,14 @@
     },
     "libs/content-hash": {
       "name": "@boxxy/content-hash",
-      "version": "0.9.1",
+      "version": "0.9.2",
       "dependencies": {
         "zod": "catalog:",
       },
     },
     "libs/contract": {
       "name": "@boxxy/contract",
-      "version": "0.9.1",
+      "version": "0.9.2",
       "dependencies": {
         "@boxxy/model": "workspace:*",
         "@orpc/contract": "catalog:",
@@ -183,7 +183,7 @@
     },
     "libs/engine": {
       "name": "@boxxy/engine",
-      "version": "0.9.1",
+      "version": "0.9.2",
       "dependencies": {
         "@boxxy/content-hash": "workspace:*",
         "@boxxy/kit": "workspace:*",
@@ -194,7 +194,7 @@
     },
     "libs/kit": {
       "name": "@boxxy/kit",
-      "version": "0.9.1",
+      "version": "0.9.2",
       "dependencies": {
         "@boxxy/model": "workspace:*",
         "zod": "catalog:",
@@ -205,14 +205,14 @@
     },
     "libs/model": {
       "name": "@boxxy/model",
-      "version": "0.9.1",
+      "version": "0.9.2",
       "dependencies": {
         "zod": "catalog:",
       },
     },
     "libs/prompt-template": {
       "name": "@boxxy/prompt-template",
-      "version": "0.9.1",
+      "version": "0.9.2",
       "dependencies": {
         "liquidjs": "catalog:",
         "tiny-invariant": "catalog:",
@@ -220,7 +220,7 @@
     },
     "modules/dispatch": {
       "name": "@boxxy/dispatch",
-      "version": "0.9.1",
+      "version": "0.9.2",
       "dependencies": {
         "@boxxy/engine": "workspace:*",
         "@boxxy/kit": "workspace:*",
@@ -232,7 +232,7 @@
     },
     "modules/versions": {
       "name": "@boxxy/versions",
-      "version": "0.9.1",
+      "version": "0.9.2",
       "dependencies": {
         "@boxxy/content-hash": "workspace:*",
         "@boxxy/engine": "workspace:*",
@@ -246,7 +246,7 @@
     },
     "packages/testing": {
       "name": "@boxxy/testing",
-      "version": "0.9.1",
+      "version": "0.9.2",
       "dependencies": {
         "@boxxy/engine": "workspace:*",
         "@boxxy/kit": "workspace:*",
@@ -260,7 +260,7 @@
     },
     "plugins/github": {
       "name": "@boxxy/github",
-      "version": "0.9.1",
+      "version": "0.9.2",
       "dependencies": {
         "@boxxy/kit": "workspace:*",
         "@boxxy/model": "workspace:*",
@@ -286,7 +286,7 @@
     },
     "plugins/reporter-jsonl": {
       "name": "@boxxy/reporter-jsonl",
-      "version": "0.9.1",
+      "version": "0.9.2",
       "dependencies": {
         "@boxxy/kit": "workspace:*",
         "@boxxy/model": "workspace:*",
@@ -299,7 +299,7 @@
     },
     "plugins/sink-jsonl": {
       "name": "@boxxy/sink-jsonl",
-      "version": "0.9.1",
+      "version": "0.9.2",
       "dependencies": {
         "@boxxy/kit": "workspace:*",
         "@boxxy/model": "workspace:*",
@@ -311,7 +311,7 @@
     },
     "plugins/worker-agent-sdk": {
       "name": "@boxxy/worker-agent-sdk",
-      "version": "0.9.0",
+      "version": "0.9.2",
       "dependencies": {
         "@anthropic-ai/claude-agent-sdk": "catalog:",
         "@boxxy/kit": "workspace:*",
