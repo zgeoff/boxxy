@@ -55,14 +55,15 @@ run's repo.
 
 ## The workspace
 
-The worker keeps one bare clone per repo under `root/mirrors`, fetched with the server's own git
-credentials, and adds each attempt's worktree under `root/worktrees/<attempt id>`. The clone fetches
-the remote's branches into `refs/remotes/origin`, so an agent pushes a branch from its worktree as
-from any clone, and a fetch never deletes a branch an agent made and has not pushed. The worktree
-starts at the head of the remote's default branch, which the worker asks the remote for after each
-fetch, or at the `startCommit` that a rerun's `rerun` bag carries. A run whose fields hold no `repo`
-gets an empty folder. Two attempts on one repo take turns on its mirror, because two fetches into
-one mirror fight over its ref locks.
+The worker keeps one bare repository per repo under `root/mirrors`, fetched with the server's own
+git credentials, and adds each attempt's worktree under `root/worktrees/<attempt id>`. The
+repository fetches the remote's branches into `refs/remotes/origin` and keeps no local branch of its
+own. An agent pushes a branch from its worktree as from any clone, reads each remote branch as of
+the last fetch, and never loses to a fetch a branch it made and has not pushed. The worktree starts
+at the head of the remote's default branch, which the worker asks the remote for after each fetch,
+or at the `startCommit` that a rerun's `rerun` bag carries. A run whose fields hold no `repo` gets
+an empty folder. Two attempts on one repo take turns on its mirror, because two fetches into one
+mirror fight over its ref locks.
 
 Each attempt also gets a local Claude plug-in folder under `root/plugins/<attempt id>`, whose
 `skills` folder holds each skill the recipe names. The worker copies the skills from `skills/<name>`

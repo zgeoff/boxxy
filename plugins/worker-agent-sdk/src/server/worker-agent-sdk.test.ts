@@ -5,7 +5,13 @@ import type { HostedAttempt, Reading, WorkerPort } from '@boxxy/model';
 import { waitFor } from '@zgeoff/testing';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { createTempDir } from '@zgeoff/testing/fs';
-import { createGitRepo, readGitEnv, readGitHead, runGit } from '@zgeoff/testing/git';
+import {
+  createGitCommit,
+  createGitRepo,
+  readGitEnv,
+  readGitHead,
+  runGit,
+} from '@zgeoff/testing/git';
 import invariant from 'tiny-invariant';
 import { buildMockSessionError } from '../test-utils/build-mock-session-error.ts';
 import { buildMockSessionResult } from '../test-utils/build-mock-session-result.ts';
@@ -504,6 +510,37 @@ test("it starts each run at the head of the remote's current default branch", as
   expect({ first, second }).toMatchObject({
     first: { recorded: { startCommit: mainCommit } },
     second: { recorded: { startCommit: trunkCommit } },
+  });
+});
+
+test("it shows a later attempt the remote's branches as they are now, and no stale local branch", async () => {
+  const ctx = setupTest();
+
+  const widgets = await createGitRepo(ctx.gitEnv, [
+    { message: 'start', files: { 'README.md': 'widgets' } },
+  ]);
+
+  ctx.remotes.set('acme/widgets', widgets.path);
+
+  const worker = ctx.buildWorker([
+    { messages: [buildMockSessionResult()] },
+    { messages: [buildMockSessionResult()] },
+  ]);
+
+  await worker.port.start(buildMockStartRequest({ attemptId: 'at_1' }));
+
+  const later = await createGitCommit(widgets.path, ctx.gitEnv, { 'README.md': 'widgets, later' });
+
+  await worker.port.start(buildMockStartRequest({ attemptId: 'at_2' }));
+
+  const worktree = getWorktreePath(ctx.root, 'at_2');
+
+  const remoteMain = await runGit(worktree, ctx.gitEnv, ['rev-parse', 'origin/main']);
+  const localBranches = await runGit(worktree, ctx.gitEnv, ['for-each-ref', 'refs/heads']);
+
+  expect({ remoteMain: remoteMain.trim(), localBranches }).toStrictEqual({
+    remoteMain: later,
+    localBranches: '',
   });
 });
 
