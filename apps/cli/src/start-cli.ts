@@ -16,6 +16,9 @@ export interface StartCLIOptions {
 
   // the server's origin, such as `https://boxxy.example`; null when it is not set
   readonly serverURL: string | null;
+
+  // the caller's token, sent to the server as a bearer token; null when it is not set
+  readonly serverToken: string | null;
   readonly fetch: typeof fetch;
   readonly io: CLIIO;
 }
@@ -24,7 +27,7 @@ export interface StartCLIOptions {
 const rpcPath = '/rpc';
 
 // Wires the bundler, the working tree and the server's client, and runs one command line.
-export async function startCLI(options: StartCLIOptions): Promise<ExitCode> {
+export function startCLI(options: StartCLIOptions): Promise<ExitCode> {
   const link = new RPCLink({
     url: rpcPath,
     origin: () => {
@@ -36,18 +39,48 @@ export async function startCLI(options: StartCLIOptions): Promise<ExitCode> {
 
       return options.serverURL;
     },
+    headers: () =>
+      options.serverToken === null ? {} : { authorization: `Bearer ${options.serverToken}` },
     fetch: (url, init) => options.fetch(url, init),
   });
 
   const client: BoxxyClient = createORPCClient(link);
-  const bundler = createBunBundler({ plugins: await readPluginEntries(options.root) });
 
   return runBoxxyCLI({
     argv: options.argv,
     version: options.version,
     client,
     io: options.io,
-    bundler,
-    readWorkingTree: () => readWorkingTree(options.root),
+    createBundler: async () => createBunBundler({ plugins: await readPluginEntries(options.root) }),
+    readWorkingTree: () => readWorkingTree(options.root, readGitPaths),
   });
+}
+
+// git's messages are translated, so the check for a folder outside any repo reads them in English.
+async function readGitPaths(root: string): Promise<readonly string[] | null> {
+  const listing = Bun.spawn(
+    ['git', 'ls-files', '-z', '--cached', '--others', '--exclude-standard'],
+    {
+      cwd: root,
+      env: { ...process.env, LC_ALL: 'C' },
+      stdout: 'pipe',
+      stderr: 'pipe',
+    },
+  );
+
+  const [stdout, stderr, exitCode] = await Promise.all([
+    listing.stdout.text(),
+    listing.stderr.text(),
+    listing.exited,
+  ]);
+
+  if (exitCode === 0) {
+    return stdout.split('\0').filter((relative) => relative !== '');
+  }
+
+  if (stderr.includes('not a git repository')) {
+    return null;
+  }
+
+  throw new Error(`git could not list the working tree's files: ${stderr.trim()}`);
 }

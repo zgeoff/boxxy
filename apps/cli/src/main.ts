@@ -9,6 +9,7 @@ process.exitCode = await startCLI({
   version: isRecord(manifest) ? String(manifest['version']) : '0.0.0',
   root: process.cwd(),
   serverURL: process.env['BOXXY_URL'] ?? null,
+  serverToken: process.env['BOXXY_TOKEN'] ?? null,
   fetch,
   io: {
     writeStdout: (text) => {

@@ -2,6 +2,7 @@ import { contract } from '@boxxy/contract';
 import { getMcpToolMeta } from '@orpc/mcp';
 import type { CLIConfig, ExtraCommand } from '@zgeoff/orpc-cli';
 import type { LocalCommands } from '../types.ts';
+import { formatPlan } from './format-plan.ts';
 
 type Extra = ExtraCommand<typeof contract>;
 
@@ -38,7 +39,7 @@ export function buildCLIConfig(local: LocalCommands) {
         sample: Number(context.values['sample']),
       });
 
-      return { kind: 'ok', output, human: formatChangedRuns(output.changed) };
+      return { kind: 'ok', output, human: formatPlan(output) };
     },
   };
 
@@ -83,26 +84,4 @@ export function buildCLIConfig(local: LocalCommands) {
 // The procedure's tool description, which the generated commands show as their help line too.
 function getDescription(procedure: Parameters<typeof getMcpToolMeta>[0]): string {
   return getMcpToolMeta(procedure)?.description ?? '';
-}
-
-type ChangedRuns = readonly {
-  readonly item: string;
-  readonly wanted: { readonly before: readonly string[]; readonly after: readonly string[] };
-}[];
-
-function formatChangedRuns(changed: ChangedRuns): string {
-  if (changed.length === 0) {
-    return 'The working tree changes no wanted runs.';
-  }
-
-  return changed
-    .map(
-      (change) =>
-        `${change.item}: ${formatKeys(change.wanted.before)} -> ${formatKeys(change.wanted.after)}`,
-    )
-    .join('\n');
-}
-
-function formatKeys(keys: readonly string[]): string {
-  return keys.length === 0 ? '(none)' : keys.join(', ');
 }

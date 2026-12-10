@@ -9,7 +9,11 @@ import { startStandInServer } from './test-utils/start-stand-in-server.ts';
 function setupTest() {
   const root = createTempDir('boxxy-cli').path;
 
-  const run = async (argv: readonly string[], serverURL: string | null) => {
+  const run = async (
+    argv: readonly string[],
+    serverURL: string | null,
+    serverToken: string | null = null,
+  ) => {
     let stdout = '';
     let stderr = '';
 
@@ -18,6 +22,7 @@ function setupTest() {
       version: '0.0.0',
       root,
       serverURL,
+      serverToken,
       fetch,
       io: {
         writeStdout: (text) => {
@@ -89,6 +94,36 @@ test('it passes the check of a deployment whose plug-in declares the function it
       version: expect.stringMatching(/^[0-9a-f]{64}$/u),
       faults: [],
       bindings: [],
+    },
+    stderr: '',
+  });
+});
+
+test('it lists the reporter bindings of a deployment whose check finds a fault', async () => {
+  const ctx = setupTest();
+
+  await Bun.write(
+    path.join(ctx.root, 'deployment.ts'),
+    [
+      "import { z } from 'zod';",
+      "import { defineDeployment, defineFlow, definePlugin, definePool, end } from '@boxxy/kit';",
+      "const chat = { name: 'chat', settings: z.object({}) };",
+      "const land = defineFlow({ name: 'land', input: z.object({}), steps: {}, recipes: {}, reports: { landed: z.object({}) }, reporters: { landed: { via: chat, settings: {} } }, run: () => end('landed') });",
+      "const notes = definePlugin({ name: 'notes', reporters: [chat] });",
+      "const all = definePool({ name: 'all', takes: {}, order: () => [] });",
+      "const rest = definePool({ name: 'all', takes: {}, order: () => [] });",
+      'export default defineDeployment({ plugins: [notes], flows: [land], limits: [], pools: [all, rest] });',
+    ].join('\n'),
+  );
+
+  const result = await ctx.run(['check'], null);
+
+  expect({ ...result, stdout: JSON.parse(result.stdout) }).toStrictEqual({
+    exitCode: 1,
+    stdout: {
+      version: expect.stringMatching(/^[0-9a-f]{64}$/u),
+      faults: [{ kind: 'duplicate', of: 'pool', name: 'all' }],
+      bindings: [{ flow: 'land', report: 'landed', reporter: 'chat' }],
     },
     stderr: '',
   });
@@ -180,9 +215,148 @@ test('it prints the runs whose wanted keys the working tree would change, from t
 
   expect(result).toStrictEqual({
     exitCode: 0,
-    stdout: 'item-388: review/2 -> review/2, verify/2\n',
+    stdout: [
+      'The plan of version b3a9 evaluated 2 open and 5 ended items.',
+      'Wanted runs, before -> after:',
+      '  item-388: review/2 -> review/2, verify/2',
+      '',
+    ].join('\n'),
     stderr: '',
   });
+});
+
+test('it prints every list of the server plan that holds anything, faults included, for a person', async () => {
+  const ctx = setupTest();
+
+  const server = startStandInServer({
+    deployment: {
+      plan: implement(contract).deployment.plan.handler(() => ({
+        version: 'b3a9',
+        evaluated: { open: 3, ended: 0 },
+        changed: [],
+        verdicts: [
+          {
+            item: 'item-120',
+            before: { kind: 'waiting' },
+            after: { kind: 'end', reason: 'declined' },
+          },
+        ],
+        unread: [{ item: 'item-391', key: 'lint/1' }],
+        inputs: [{ item: 'item-402', key: 'build/2', paths: ['testPlan'] }],
+        faults: [{ item: 'item-9', fault: { kind: 'threw', message: 'no such field' } }],
+      })),
+    },
+  });
+
+  await Bun.write(path.join(ctx.root, 'deployment.ts'), 'export default {};');
+
+  const result = await ctx.run(['plan', '--human'], server.url);
+
+  expect(result).toStrictEqual({
+    exitCode: 0,
+    stdout: [
+      'The plan of version b3a9 evaluated 3 open and 0 ended items.',
+      'The working tree changes no wanted runs.',
+      'Verdicts, before -> after:',
+      '  item-120: {"kind":"waiting"} -> {"kind":"end","reason":"declined"}',
+      'Runs going, or results kept, under a key the flow never reads:',
+      '  item-391: lint/1',
+      'Runs not yet claimed whose input differs:',
+      '  item-402 build/2: testPlan',
+      'Evaluations that threw or passed the time limit:',
+      '  item-9: {"kind":"threw","message":"no such field"}',
+      '',
+    ].join('\n'),
+    stderr: '',
+  });
+});
+
+test('it leaves the files git ignores out of the files it sends the server plan', async () => {
+  const ctx = setupTest();
+  const received: unknown[] = [];
+
+  const server = startStandInServer({
+    deployment: {
+      plan: implement(contract).deployment.plan.handler((options) => {
+        received.push(options.input.files);
+
+        return {
+          version: 'b3a9',
+          evaluated: { open: 0, ended: 0 },
+          changed: [],
+          verdicts: [],
+          unread: [],
+          inputs: [],
+          faults: [],
+        };
+      }),
+    },
+  });
+
+  Bun.spawnSync(['git', 'init', '--quiet'], { cwd: ctx.root });
+
+  await Bun.write(path.join(ctx.root, '.gitignore'), 'secrets.env\nbuild/\n');
+  await Bun.write(path.join(ctx.root, 'deployment.ts'), 'export default {};');
+  await Bun.write(path.join(ctx.root, 'secrets.env'), 'API_KEY=invented-value');
+  await Bun.write(path.join(ctx.root, 'build/out.js'), 'module.exports = {};');
+
+  const result = await ctx.run(['plan'], server.url);
+
+  expect({ exitCode: result.exitCode, received }).toStrictEqual({
+    exitCode: 0,
+    received: [{ 'deployment.ts': 'export default {};' }],
+  });
+});
+
+test('it sends the server the caller token as a bearer token', async () => {
+  const ctx = setupTest();
+  const authorizations: (string | null)[] = [];
+
+  const server = startStandInServer(
+    {
+      draft: { list: implement(contract).draft.list.handler(() => ({ drafts: [] })) },
+    },
+    (request) => {
+      authorizations.push(request.headers.get('authorization'));
+    },
+  );
+
+  const result = await ctx.run(['draft', 'list'], server.url, 'invented-token');
+
+  expect({ ...result, authorizations }).toStrictEqual({
+    exitCode: 0,
+    stdout: '{"drafts":[]}\n',
+    stderr: '',
+    authorizations: ['Bearer invented-token'],
+  });
+});
+
+test('it prints help in a working tree whose package.json is not JSON', async () => {
+  const ctx = setupTest();
+
+  await Bun.write(path.join(ctx.root, 'package.json'), '{');
+
+  const result = await ctx.run(['--help'], null);
+
+  expect(result).toStrictEqual({
+    exitCode: 0,
+    stdout: expect.stringContaining('boxxy'),
+    stderr: '',
+  });
+});
+
+test('it calls the server in a working tree whose package.json is not JSON', async () => {
+  const ctx = setupTest();
+
+  const server = startStandInServer({
+    draft: { list: implement(contract).draft.list.handler(() => ({ drafts: [] })) },
+  });
+
+  await Bun.write(path.join(ctx.root, 'package.json'), '{');
+
+  const result = await ctx.run(['draft', 'list'], server.url);
+
+  expect(result).toStrictEqual({ exitCode: 0, stdout: '{"drafts":[]}\n', stderr: '' });
 });
 
 test('it sends the server plan the working tree files and prints the plan as JSON', async () => {
@@ -263,7 +437,8 @@ test('it prints a declared error from the server with its next command, and exit
 
 test.each([
   [
-    'draft put --base-commit 4be1c0de',
+    'draft put',
+    ['draft', 'put', '--base-commit', '4be1c0de'],
     (record: (input: unknown) => void) => ({
       draft: {
         put: implement(contract).draft.put.handler((options) => {
@@ -278,6 +453,7 @@ test.each([
   ],
   [
     'draft list',
+    ['draft', 'list'],
     (record: (input: unknown) => void) => ({
       draft: {
         list: implement(contract).draft.list.handler((options) => {
@@ -291,7 +467,8 @@ test.each([
     { drafts: [] },
   ],
   [
-    'history pull item-412',
+    'history pull',
+    ['history', 'pull', 'item-412'],
     (record: (input: unknown) => void) => ({
       history: {
         pull: implement(contract).history.pull.handler((options) => {
@@ -311,7 +488,8 @@ test.each([
     },
   ],
   [
-    'try --draft d_7c1e --from item-412 --at build/1',
+    'try',
+    ['try', '--draft', 'd_7c1e', '--from', 'item-412', '--at', 'build/1'],
     (record: (input: unknown) => void) => ({
       try: {
         file: implement(contract).try.file.handler((options) => {
@@ -325,7 +503,177 @@ test.each([
     { try: 't_91c2', item: 'try/t_91c2' },
   ],
   [
-    'why item-388',
+    'item file',
+    [
+      'item',
+      'file',
+      '--type',
+      'bug',
+      '--key',
+      'upload-retry',
+      '--title',
+      'Retry the upload',
+      '--fields',
+      '{"repo":"widgets"}',
+    ],
+    (record: (input: unknown) => void) => ({
+      item: {
+        file: implement(contract).item.file.handler((options) => {
+          record(options.input);
+
+          return { item: 'item-412', filed: true };
+        }),
+      },
+    }),
+    { type: 'bug', key: 'upload-retry', title: 'Retry the upload', fields: { repo: 'widgets' } },
+    { item: 'item-412', filed: true },
+  ],
+  [
+    'item send',
+    ['item', 'send', '--item', 'item-412', '--message', 'goAhead', '--value', '{"choice":"merge"}'],
+    (record: (input: unknown) => void) => ({
+      item: {
+        send: implement(contract).item.send.handler((options) => {
+          record(options.input);
+
+          return { item: 'item-412', message: 'goAhead', sequence: 91_830 };
+        }),
+      },
+    }),
+    { item: 'item-412', message: 'goAhead', value: { choice: 'merge' } },
+    { item: 'item-412', message: 'goAhead', sequence: 91_830 },
+  ],
+  [
+    'item get',
+    ['item', 'get', 'item-412'],
+    (record: (input: unknown) => void) => ({
+      item: {
+        get: implement(contract).item.get.handler((options) => {
+          record(options.input);
+
+          return {
+            item: 'item-412',
+            type: 'bug',
+            title: 'Retry the upload',
+            body: null,
+            fields: {},
+            live: true,
+          };
+        }),
+      },
+    }),
+    { item: 'item-412' },
+    {
+      item: 'item-412',
+      type: 'bug',
+      title: 'Retry the upload',
+      body: null,
+      fields: {},
+      live: true,
+    },
+  ],
+  [
+    'item list',
+    ['item', 'list', '--type', 'bug', '--live'],
+    (record: (input: unknown) => void) => ({
+      item: {
+        list: implement(contract).item.list.handler((options) => {
+          record(options.input);
+
+          return {
+            items: [{ item: 'item-412', type: 'bug', title: 'Retry the upload', live: true }],
+          };
+        }),
+      },
+    }),
+    { type: 'bug', live: true },
+    { items: [{ item: 'item-412', type: 'bug', title: 'Retry the upload', live: true }] },
+  ],
+  [
+    'item edit',
+    ['item', 'edit', '--item', 'item-412', '--title', 'Retry the upload twice'],
+    (record: (input: unknown) => void) => ({
+      item: {
+        edit: implement(contract).item.edit.handler((options) => {
+          record(options.input);
+
+          return { item: 'item-412', changed: ['title'] };
+        }),
+      },
+    }),
+    { item: 'item-412', title: 'Retry the upload twice' },
+    { item: 'item-412', changed: ['title'] },
+  ],
+  [
+    'item close',
+    ['item', 'close', '--item', 'item-412', '--reason', 'The upload no longer fails.'],
+    (record: (input: unknown) => void) => ({
+      item: {
+        close: implement(contract).item.close.handler((options) => {
+          record(options.input);
+
+          return { item: 'item-412' };
+        }),
+      },
+    }),
+    { item: 'item-412', reason: 'The upload no longer fails.' },
+    { item: 'item-412' },
+  ],
+  [
+    'run retry',
+    ['run', 'retry', '--item', 'item-412', '--key', 'build/1'],
+    (record: (input: unknown) => void) => ({
+      run: {
+        retry: implement(contract).run.retry.handler((options) => {
+          record(options.input);
+
+          return { item: 'item-412', key: 'build/1' };
+        }),
+      },
+    }),
+    { item: 'item-412', key: 'build/1' },
+    { item: 'item-412', key: 'build/1' },
+  ],
+  [
+    'run cancel',
+    ['run', 'cancel', '--item', 'item-412', '--key', 'build/2'],
+    (record: (input: unknown) => void) => ({
+      run: {
+        cancel: implement(contract).run.cancel.handler((options) => {
+          record(options.input);
+
+          return { item: 'item-412', key: 'build/2' };
+        }),
+      },
+    }),
+    { item: 'item-412', key: 'build/2' },
+    { item: 'item-412', key: 'build/2' },
+  ],
+  [
+    'versions put',
+    [
+      'versions',
+      'put',
+      '--commit',
+      '4be1c0de',
+      '--files',
+      '{"deployment.ts":"export default {};"}',
+    ],
+    (record: (input: unknown) => void) => ({
+      versions: {
+        put: implement(contract).versions.put.handler((options) => {
+          record(options.input);
+
+          return { hash: 'b3a9', manifest: {} };
+        }),
+      },
+    }),
+    { commit: '4be1c0de', files: { 'deployment.ts': 'export default {};' } },
+    { hash: 'b3a9', manifest: {} },
+  ],
+  [
+    'why',
+    ['why', 'item-388'],
     (record: (input: unknown) => void) => ({
       item: {
         why: implement(contract).item.why.handler((options) => {
@@ -354,30 +702,28 @@ test.each([
       wanted: [],
     },
   ],
-])(
-  'it sends `boxxy %s` to its procedure on the server, and prints the answer',
-  async (command, buildRouter, input, output) => {
-    const ctx = setupTest();
-    const received: unknown[] = [];
+])('it sends `boxxy %s` to its procedure on the server, and prints the answer', async (...row) => {
+  const [, argv, buildRouter, input, output] = row;
+  const ctx = setupTest();
+  const received: unknown[] = [];
 
-    const standIn = startStandInServer(
-      buildRouter((value) => {
-        received.push(value);
-      }),
-    );
+  const standIn = startStandInServer(
+    buildRouter((value) => {
+      received.push(value);
+    }),
+  );
 
-    await Bun.write(path.join(ctx.root, 'deployment.ts'), 'export default {};');
+  await Bun.write(path.join(ctx.root, 'deployment.ts'), 'export default {};');
 
-    const result = await ctx.run(command.split(' '), standIn.url);
+  const result = await ctx.run(argv, standIn.url);
 
-    expect({ ...result, stdout: JSON.parse(result.stdout), received }).toStrictEqual({
-      exitCode: 0,
-      stdout: output,
-      stderr: '',
-      received: [input],
-    });
-  },
-);
+  expect({ ...result, stdout: JSON.parse(result.stdout), received }).toStrictEqual({
+    exitCode: 0,
+    stdout: output,
+    stderr: '',
+    received: [input],
+  });
+});
 
 test('it exits with the usage code when the server refuses the plan with build_failed', async () => {
   const ctx = setupTest();

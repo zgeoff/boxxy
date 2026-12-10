@@ -13,7 +13,9 @@ export interface CLIDependencies {
   readonly version: string;
   readonly client: BoxxyClient;
   readonly io: CLIIO;
-  readonly bundler: Bundler;
+
+  // reads the deployment's manifest, so only `build` and `check` call it
+  readonly createBundler: () => Promise<Bundler>;
   readonly readWorkingTree: () => Promise<SourceFiles>;
 }
 
@@ -33,12 +35,14 @@ export async function runBoxxyCLI(dependencies: CLIDependencies): Promise<ExitCo
   const local: LocalCommands = {
     runBuild: async () => {
       const files = await dependencies.readWorkingTree();
+      const bundler = await dependencies.createBundler();
 
-      return runLocalBuild(files, dependencies.bundler);
+      return runLocalBuild(files, bundler);
     },
     runCheck: async () => {
       const files = await dependencies.readWorkingTree();
-      const report = await runLocalCheck(files, dependencies.bundler);
+      const bundler = await dependencies.createBundler();
+      const report = await runLocalCheck(files, bundler);
 
       hasFaults = report.faults.length > 0;
 

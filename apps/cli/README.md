@@ -34,10 +34,13 @@ $ boxxy check
 {"version":"3f9c…","faults":[],"bindings":[]}
 ```
 
-Set `BOXXY_URL` to the server's origin before you run a command that calls the server:
+Set `BOXXY_URL` to the server's origin, and `BOXXY_TOKEN` to your caller token, before you run a
+command that calls the server:
 
 ```bash
-BOXXY_URL=https://boxxy.example boxxy plan --human
+export BOXXY_URL=https://boxxy.example
+export BOXXY_TOKEN='<caller_token>'
+boxxy plan --human
 ```
 
 ## Features

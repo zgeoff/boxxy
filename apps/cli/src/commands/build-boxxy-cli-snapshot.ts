@@ -1,7 +1,8 @@
 import { buildCLISnapshot } from '@zgeoff/orpc-cli';
 import { buildCLIConfig } from './build-cli-config.ts';
 
-// The CLI as `cli.json` holds it: each command's words, usage, flags and output schema.
+// The CLI as `cli.json` holds it: each command's words and usage, and a generated command's flags
+// and output schema.
 export function buildBoxxyCLISnapshot(): string {
   return buildCLISnapshot(
     buildCLIConfig({ runBuild: rejectRun, runCheck: rejectRun, readFiles: rejectRun }),

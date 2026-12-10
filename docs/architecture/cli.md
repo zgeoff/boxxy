@@ -21,17 +21,35 @@ schema. The CLI's config hides four generated commands and writes each by hand, 
 reads the working tree: `build`, `check`, `plan` and `draft put`. It also names three commands more
 shortly than their procedures: `boxxy plan`, `boxxy why` and `boxxy try`.
 
-`apps/cli/cli.json` holds the generated tree, with each command's usage line, flags and output
-schema, so a pull request that changes a command shows the change in its diff. After you change the
-contract or the CLI's config, run `bun run render:cli` to write the file again. Its test fails when
-the committed file differs from the tree.
+`apps/cli/cli.json` holds the command tree, so a pull request that changes a command shows the
+change in its diff. It holds each generated command's usage line, flags and output schema. For the
+four hand-written commands, `@zgeoff/orpc-cli` records only the usage line, so a change to their
+output shows in [the contract's snapshot](./contract.md#the-snapshot). After you change the contract
+or the CLI's config, run `bun run render:cli` to write the file again. Its test fails when the
+committed file differs from the tree.
+
+`--human` prints the whole result for a person to read. For `boxxy plan`, it prints the wanted runs
+the working tree changes, before and after, then each other list of the plan that holds anything:
+changed verdicts, runs under a key the flow never reads, inputs that differ, and evaluations that
+threw.
+
+Two commands print less than [developing a deployment](../design/boxxy/dev-loop.md#commands)
+designs, because the contract gives them no more:
+
+- `boxxy history pull <item>` prints the item and its history as one line of JSON, the shape
+  `loadHistory` reads. Redirect it into the fixture file, such as
+  `boxxy history pull item-412 > fixtures/item-412.json`.
+- `boxxy try` prints the filed try. `try.file` returns no stream, so the CLI prints no settled run
+  and no comparison with the past run.
 
 ## The working tree
 
-The CLI reads every file under the working tree, except files and folders whose names start with a
-dot and every `node_modules` folder. `plan` and `draft put` send those files to the server as text.
-The build's hash covers only the bundle, so a file that the deployment never imports leaves
-`boxxy build`'s hash as it is.
+The CLI reads the files that `git ls-files --cached --others --exclude-standard` lists under the
+working tree, so a file that git ignores, such as a local secret, never reaches the server. It
+leaves out files and folders whose names start with a dot, and every `node_modules` folder. Outside
+a git repo, nothing is ignored, and the CLI reads every other file under the working tree. `plan`
+and `draft put` send those files to the server as text. The build's hash covers only the bundle, so
+a file that the deployment never imports leaves `boxxy build`'s hash as it is.
 
 The server bundles the plug-ins its install names. The CLI has no install, so it treats each package
 in the deployment's `dependencies` that resolves from the working tree as a plug-in the deployment
@@ -40,10 +58,11 @@ server's put refuses it.
 
 ## The local check
 
-`boxxy check` builds the working tree, loads the bundle in the CLI's own process, and runs the kit's
-check on it. The bundle is the deployment's own code on the owner's machine, so the CLI needs no
-evaluator process. The check returns every fault at once, and the command exits with 1 when it finds
-any.
+`boxxy check` builds the working tree, loads the bundle once in the CLI's own process, and runs the
+kit's check on it. The bundle is the deployment's own code on the owner's machine, so the CLI needs
+no evaluator process. The check returns every fault at once, and the command exits with 1 when it
+finds any. It lists every report and fact binding of the flows as the deployment declares them, so a
+fault elsewhere leaves the bindings in the output.
 
 The local check skips the two comparisons that need a server:
 
@@ -79,7 +98,12 @@ declared `build_failed`, whose `next` is `boxxy check`, the command that lists e
 
 The CLI calls the server at the origin in `BOXXY_URL`, under the path `/rpc`. A command that calls
 the server refuses with a `usage` failure when `BOXXY_URL` is unset, and `build` and `check` never
-read it.
+read it. When `BOXXY_TOKEN` is set, the CLI sends it as a bearer token in the `Authorization`
+header, so the server's authentication middleware can name the caller. When it is unset, the CLI
+sends no `Authorization` header.
+
+The CLI reads the deployment's `package.json` only in `build` and `check`, so a manifest that isn't
+valid JSON leaves help and the server commands working.
 
 The CLI's tests call a stand-in server that implements the procedures each test needs from the
 contract. Only an app imports `@orpc/server`, the library that serves the contract.
