@@ -103,6 +103,6 @@ again on the next call. So the sender remembers each sink that answered `refused
 `refused-sink`, and sends it nothing more until the server starts again. After a restart, the sender
 sends the refused batch again.
 
-The server logs each refusal to stderr. It also logs a sink's `retry` reason, once while the sink
-answers `retry` with the same reason, so a sink stuck on one batch shows in the log without a line
-for every pass.
+The server logs each refusal to stderr. It also logs the reason a sink answers `retry`, and logs it
+again only after the reason changes or the sink takes a batch, so a sink stuck on one batch shows in
+the log without a line for every pass.

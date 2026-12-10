@@ -7,10 +7,9 @@ Each answers only after its lines are flushed to disk, and answers `retry` when 
 the outbox sends the same batch or the same fact again.
 
 The sink is `@boxxy/sink-jsonl`, and its one sink is named `jsonl-file`. The reporter is
-`@boxxy/reporter-jsonl`, and declares the reporter `jsonl-file`, which takes no settings. A
-deployment binds its reports to that reporter through the plug-in's declaration entry. The server
-install passes each plug-in's server entry the path of its file, and a deployment names neither
-path.
+`@boxxy/reporter-jsonl`, and declares the reporter `jsonl-file`, which takes no settings. Bind a
+deployment's reports to that reporter through the plug-in's declaration entry. The server install
+passes each plug-in's server entry the path of its file, so name neither path in a deployment.
 
 Read [the server](./server.md) for how the server takes a plug-in's sinks and reporters. The server
 sends the outbox to its sinks only, so in a running server no delivery reaches the reporter. Read
@@ -22,14 +21,13 @@ reporter.
 
 The sink writes each fact as the record holds it, in the batch's order, which is sequence order. The
 reporter writes each delivery whole: a report with its sequence, item, item type, key, report name
-and value, or one of boxxy's own facts under `fact`. A consumer reads either file one line at a
-time.
+and value, or one of boxxy's own facts under `fact`. Read either file one line at a time.
 
 ## Repeats
 
 Each batch, and each delivery, is one append to the file, flushed before the answer. A write that
 fails before the append leaves the file as it was, so the batch or delivery sent again after a
-`retry` writes each line once. Two cases write a line twice:
+`retry` writes each line once. A line lands in the file twice when:
 
 - The server stops after the append and before the outbox moves the reader's cursor, so the outbox
   sends the same lines again after the restart.
@@ -39,10 +37,11 @@ fails before the append leaves the file as it was, so the batch or delivery sent
   as it always is for the reporter, the file loses that fact's line.
 
 The reporter also writes one line for each binding of a fact, and the outbox delivers a fact again
-under every binding after a `retry`. So a consumer drops a repeat by `sequence`.
+under every binding after a `retry`. Each binding's line differs, and a repeat is the same text as
+the line it repeats, so drop a line that matches an earlier line exactly.
 
-The plug-ins create no folder. When the folder of a configured path is missing, each send answers
-`retry` until the owner creates it, and the facts wait in the outbox.
+The plug-ins create no folder, so create the folder of each configured path yourself. Until you do,
+each send answers `retry`, and the facts wait in the outbox.
 
 ## The server entry
 
