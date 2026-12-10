@@ -14,7 +14,9 @@ function setupTest() {
   const controller = new AbortController();
 
   return {
-    stop: () => controller.abort(),
+    stop: () => {
+      controller.abort();
+    },
     createGithub: (state: FakeGithubPortState) => createFakeGithubPort(state),
     runMergeJob: (
       github: FakeGithubPort,
@@ -405,7 +407,7 @@ test('it sends no merge when the attempt stops while its read is pending', async
     { settings: { method: 'squash' }, try: null },
   );
 
-  await expect(run).rejects.toThrow();
+  await expect(run).toReject();
 
   expect(github.calls).toStrictEqual(['readPullRequest']);
 });
