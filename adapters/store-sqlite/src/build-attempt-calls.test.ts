@@ -994,3 +994,24 @@ test('it follows attempt.claimed with one attempt.settled for a cancelled attemp
     expect.objectContaining({ type: 'attempt.settled', how: { kind: 'cancelled' } }),
   ]);
 });
+
+test('it writes one attempt.started when a second tick starts an attempt the first already started', async () => {
+  const ctx = await setupTest();
+  const attemptId = await ctx.seed.claimedAttempt('bx-1', 1000);
+  const starting = await ctx.readAttempt(attemptId);
+
+  const worker = createScriptedWorker({
+    starts: [
+      { kind: 'started', session: 'ses_9', recorded: { startCommit: '9f2c' } },
+      { kind: 'started', session: 'ses_9', recorded: { startCommit: '9f2c' } },
+    ],
+    readings: [],
+  });
+
+  await ctx.tickAttempt(worker, starting, 2000);
+  await ctx.tickAttempt(worker, starting, 3000);
+
+  const facts = await ctx.readFacts();
+
+  expect(facts.map((fact) => fact.type)).toStrictEqual(['attempt.claimed', 'attempt.started']);
+});

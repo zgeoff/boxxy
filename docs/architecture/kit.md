@@ -18,9 +18,10 @@ A function is one async function from a step's input to one of its outcomes, whi
 declares and the server hosts. A process is a command that a plug-in runs for a step, declared the
 same way.
 
-The kit has two entries. A deployment and a plug-in's declaration entry import `@boxxy/kit`. Only a
+The kit has two entries. A deployment and a plug-in's declaration entry import `@boxxy/kit`. A
 plug-in's server entry imports `@boxxy/kit/server`, which holds `hostFunction` and `hostReporter`,
-so the code that runs a function or delivers a report never reaches a deployment's bundle.
+and no deployment imports it, so the code that runs a function or delivers a report never reaches a
+deployment's bundle. Dispatch imports the types of a delivery from it.
 
 ## Steps and their extensions
 

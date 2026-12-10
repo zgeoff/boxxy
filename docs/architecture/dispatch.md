@@ -177,12 +177,13 @@ retry.
 ## The outbox
 
 Every fact dispatch writes goes into the outbox inside the transaction of the change it records, and
-each fact type has one function that writes it. Each attempt fact is written after the attempt is
-read again in that transaction, so an attempt gets one `attempt.returned` or one `attempt.settled`
-after its `attempt.claimed`, and never both. The store gives each fact its `sequence` as it writes
-it. The sequence rises by one per fact with no gap, because a write that rolls back takes its number
-back with it, and the store never hands a number out twice, even once the outbox is empty. The store
-also turns the fact's time into text, since dispatch keeps times in milliseconds.
+each fact type has one function that writes it. A tick writes `attempt.started`, `attempt.returned`
+or `attempt.settled` only after it reads the attempt again in that transaction and finds the move
+still open. So an attempt gets one `attempt.started`, and one `attempt.returned` or one
+`attempt.settled` after its `attempt.claimed`, never both. The store gives each fact its `sequence`
+as it writes it. The sequence rises by one per fact with no gap, because a write that rolls back
+takes its number back with it, and the store never hands a number out twice, even once the outbox is
+empty. The store also turns the fact's time into text, since dispatch keeps times in milliseconds.
 
 The sender keeps one cursor per sink and one per reporter, under the reader's name, and calls each
 of them outside any store transaction, so a slow sink never holds the write lock. Run one sender at

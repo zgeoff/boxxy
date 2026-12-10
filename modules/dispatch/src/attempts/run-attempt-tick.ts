@@ -79,7 +79,12 @@ function runMove(input: AttemptTickInput, move: AttemptMove): Promise<AttemptSta
   return match(move)
     .returnType<Promise<AttemptState>>()
     .with({ kind: 'start' }, (started) =>
-      writeOpenState(input, 'running', async (transaction) => {
+      writeOpenState(input, 'running', async (transaction, current) => {
+        // a tick over a stale copy got the worker's first answer again, which the store holds
+        if (current === 'running') {
+          return;
+        }
+
         await transaction.writeAttemptState({
           attemptId: input.attempt.attemptId,
           state: 'running',
