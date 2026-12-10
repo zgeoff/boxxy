@@ -29,6 +29,9 @@ const statements = [
 
   sql`ALTER TABLE attempts ADD COLUMN history_at_return integer`,
 
+  // An attempt that returned before this migration counted its return from its claim.
+  sql`UPDATE attempts SET history_at_return = history_at_claim WHERE state = 'returned'`,
+
   sql`ALTER TABLE history ADD COLUMN name text`,
   sql`ALTER TABLE history ADD COLUMN sender text`,
   sql`ALTER TABLE history ADD COLUMN reason text`,
