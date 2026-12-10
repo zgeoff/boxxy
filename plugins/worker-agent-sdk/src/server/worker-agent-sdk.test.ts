@@ -192,6 +192,29 @@ test('it reads a result that says the account hit its usage limit as usage-limit
   });
 });
 
+test('it keeps a usage-limit reading when the query throws after its result', async () => {
+  const ctx = setupTest();
+
+  const worker = ctx.buildWorker([
+    {
+      messages: [
+        buildMockSessionResult({ is_error: true, result: "You've hit your limit · resets 5pm" }),
+      ],
+      throwsAfter: 'Claude Code process exited with code 1',
+    },
+  ]);
+
+  const request = buildMockStartRequest({ context: { item: 'bx-1', title: 'Fix', fields: {} } });
+
+  const started = await worker.port.start(request);
+
+  invariant(started.kind === 'started', 'the start was refused');
+
+  const reading = await ctx.readEnd(worker.port, { attemptId: 'at_1', session: started.session });
+
+  expect(reading).toMatchObject({ kind: 'usage-limit' });
+});
+
 test("it resumes a continued session in that session's worktree and reports only the new totals", async () => {
   const ctx = setupTest();
 

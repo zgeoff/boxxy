@@ -67,15 +67,16 @@ export function createAgentSessionHost(
   const runs = new Map<string, AttemptRun>();
   const states = new Map<string, RunState>();
 
-  // a query that ends after its attempt was forgotten leaves no state behind
+  // A query that ends after its attempt was forgotten leaves no state behind, and a result stays
+  // the attempt's end even when the query throws after it, as on the process's exit.
   const writeState = (attemptID: string, state: RunState): void => {
-    if (runs.has(attemptID)) {
+    if (runs.has(attemptID) && states.get(attemptID)?.kind !== 'ended') {
       states.set(attemptID, state);
     }
   };
 
-  // Resumes the session the run continues when this host still has its record and worktree, since
-  // Claude Code finds a session by the folder it ran in. Otherwise starts a fresh one.
+  // Resumes the session the run continues in that session's worktree, so the agent finds the files
+  // it left, when this host still has the record and the worktree. Otherwise starts a fresh one.
   const createSession = async (
     request: StartRequest,
     repo: string | null,

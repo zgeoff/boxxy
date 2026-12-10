@@ -115,9 +115,6 @@
     "turbo": "catalog:",
     "typescript": "catalog:"
   },
-  "overrides": {
-    "standardwebhooks": "1.3.0"
-  },
   "engines": {
     "node": ">=24"
   },

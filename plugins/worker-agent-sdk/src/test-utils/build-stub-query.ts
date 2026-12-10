@@ -9,6 +9,9 @@ export interface QueryScript {
   // After the messages, the run waits until its abort controller fires, then throws, as the SDK
   // does for an aborted query.
   readonly holdsUntilAbort?: boolean;
+
+  // after the messages, the run throws with this message, as the SDK does when its process exits
+  readonly throwsAfter?: string;
 }
 
 // A stand-in for the SDK's `query()`: each call runs the next script and records its prompt and
@@ -44,5 +47,9 @@ async function* runScript(
     }
 
     throw new Error('Claude Code process aborted by user');
+  }
+
+  if (script.throwsAfter !== undefined) {
+    throw new Error(script.throwsAfter);
   }
 }
