@@ -57,7 +57,12 @@ async function setupTest() {
   const claimKey = async (item: string, key: string) => {
     await wantKey(item, key);
 
-    const claimed = await claimNext({ store, policy, now: 1000 });
+    const claimed = await claimNext({
+      store,
+      policy,
+      readWorkerPlugin: () => ({ plugin: 'agents', settings: {} }),
+      now: 1000,
+    });
 
     invariant(claimed.kind === 'claimed', 'the claim took no run');
 

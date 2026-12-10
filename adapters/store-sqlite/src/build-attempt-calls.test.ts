@@ -77,7 +77,12 @@ async function setupTest() {
     });
 
   const claim = async (now: number) => {
-    const claimed = await claimNext({ store, policy, now });
+    const claimed = await claimNext({
+      store,
+      policy,
+      readWorkerPlugin: () => ({ plugin: 'agents', settings: {} }),
+      now,
+    });
 
     invariant(claimed.kind === 'claimed', 'the claim took no run');
 
@@ -370,7 +375,12 @@ test('it returns a start refused for capacity, and claims nothing from its pool 
   await ctx.tick(worker, attemptId, 2000);
   await ctx.seed.wantedAgain('bx-1');
 
-  const claimed = await claimNext({ store: ctx.store, policy: ctx.policy, now: 61_999 });
+  const claimed = await claimNext({
+    store: ctx.store,
+    policy: ctx.policy,
+    readWorkerPlugin: () => ({ plugin: 'agents', settings: {} }),
+    now: 61_999,
+  });
 
   expect(claimed).toStrictEqual({
     kind: 'none',
@@ -391,7 +401,12 @@ test('it claims from a backed-off pool once its minute has passed', async () => 
   await ctx.tick(worker, attemptId, 2000);
   await ctx.seed.wantedAgain('bx-1');
 
-  const claimed = await claimNext({ store: ctx.store, policy: ctx.policy, now: 62_000 });
+  const claimed = await claimNext({
+    store: ctx.store,
+    policy: ctx.policy,
+    readWorkerPlugin: () => ({ plugin: 'agents', settings: {} }),
+    now: 62_000,
+  });
 
   expect(claimed).toStrictEqual({
     kind: 'claimed',

@@ -70,8 +70,9 @@ Each attempt also gets a local Claude plug-in folder under `root/plugins/<attemp
 `skills` folder holds each skill the recipe names. The worker copies the skills from `skills/<name>`
 of the skills source at the deployment's pin, which it keeps checked out under `root/skills`, one
 folder per pin. The pin is a full commit hash, so a checkout never goes stale. The worker reads the
-pin from the start request's `pluginSettings`, and names nothing in `RanWith`. Read
-[versions](./versions.md#the-put) for where those settings come from.
+pin from the start request's `pluginSettings`. Dispatch records the pin in `RanWith.inputs` at
+[the claim](./dispatch.md#the-claim). Read [versions](./versions.md#the-put) for where those
+settings come from.
 
 A repo, a skills source and a skill name each become a path under `root`, so the worker checks each
 one before it touches the disk. It refuses a start whose repo or skills source is not an

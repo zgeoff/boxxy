@@ -1,3 +1,5 @@
+import { formatCanonicalJson } from '@boxxy/content-hash';
+import { z } from 'zod';
 import type { FactDraft, StoredWantedRun } from '../types.ts';
 
 export interface AttemptClaimedInput {
@@ -7,10 +9,24 @@ export interface AttemptClaimedInput {
 
   // the names of the limits the attempt took a seat in
   readonly seats: readonly string[];
+
+  // the plug-in that declares the run's worker
+  readonly plugin: string;
+
+  // that plug-in's settings in the run's version; null when the deployment sets none
+  readonly pluginSettings: unknown;
 }
 
 export function buildAttemptClaimed(input: AttemptClaimedInput): FactDraft {
   const run = input.run;
+
+  const inputs =
+    input.pluginSettings === null
+      ? run.ranWith.inputs
+      : {
+          ...run.ranWith.inputs,
+          [input.plugin]: formatCanonicalJson(z.json().parse(input.pluginSettings)),
+        };
 
   return {
     type: 'attempt.claimed',
@@ -25,7 +41,7 @@ export function buildAttemptClaimed(input: AttemptClaimedInput): FactDraft {
       attemptId: input.attemptId,
       attempt: run.attempt,
     },
-    with: { ...run.ranWith, recipe: run.recipe, input: run.input ?? null },
+    with: { ...run.ranWith, inputs, recipe: run.recipe, input: run.input ?? null },
     seats: input.seats,
     pool: input.pool,
   };

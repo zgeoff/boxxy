@@ -19,9 +19,9 @@ import type {
   StoreTransaction,
   StoredAttempt,
 } from '../types.ts';
+import { pickPluginSettings } from '../utils/pick-plugin-settings.ts';
 import { isAttemptMove } from './is-attempt-move.ts';
 import { pickBackoff } from './pick-backoff.ts';
-import { pickPluginSettings } from './pick-plugin-settings.ts';
 import { pickReadingMove } from './pick-reading-move.ts';
 import { pickStartMove } from './pick-start-move.ts';
 import type { AttemptMove } from './types.ts';

@@ -37,9 +37,7 @@ goes up by 1 for each cause that can change its evaluation: its filing, an edit,
 a filed item's end, a claim, settle or return under one of its keys, and, for an item on `live`, a
 new live version. A `cancel`, `retry` or `report` entry counts only when the stored evaluation read
 its key, when the item has no stored evaluation yet, or when the item is stale. An item is stale
-while its change count has moved past the count its stored evaluation was computed at. A refresh may
-be evaluating a stale item over that key, so the entry counts, and that refresh writes nothing and
-reads the item again.
+while its change count has moved past the count its stored evaluation was computed at.
 
 A worker, such as an agent session host, runs an attempt for boxxy. Dispatch reaches it through the
 worker port, which the model lib declares with its start request, its readings and the promises each
@@ -101,6 +99,11 @@ its next evaluation. The claim writes `attempt.claimed` in the same transaction,
 rolls back leaves no fact. A limit's `max` comes from the policy at each claim, so a lower limit
 applies to the next claim and never takes a seat back.
 
+Pass the claim each run's worker plug-in and its version's plug-in settings. The claim writes that
+plug-in's settings into the fact's `with.inputs` under the plug-in's name, as canonical JSON, so the
+fact records a pin such as the SDK worker's skills source. It writes nothing there when the
+deployment sets none.
+
 The store adapter's benchmark fails when a claim over a store of open items passes the budget in
 [the dispatch design](../design/boxxy/dispatch.md#constraints). CI doesn't run it, so run
 `bun run bench` after a change to the claim or to the tables it reads.
@@ -115,21 +118,20 @@ Each wanted run takes the display number after the newest attempt under its key,
 again after a claim never reuses a number.
 
 Each wanted run also keeps the item's type, whether the item is a try, and the hash, worker,
-function and inputs of the run's recipe, because `attempt.claimed` holds them beside the run. Pass
-the hash, worker, function and inputs of each recipe in the item's version, by recipe name, because
-the claim reads no version. The claim takes the flow from the stored evaluation.
+function and inputs of the run's recipe, which the caller passes by recipe name, because
+`attempt.claimed` holds them beside the run. The claim takes the flow from the stored evaluation.
 
 ## Attempts
 
 The attempt tick moves one open attempt on by one call to its worker: it starts a `starting`
 attempt, and reads any other. Run one tick at a time for each attempt, and pass in what the store
 can't give: the start request built from the version the attempt was claimed under, the recipe's
-timeout, and the parse of a `done` value with that version's outcome schema. Also pass the name of
-the plug-in that declares the worker, and that version's manifest settings for every plug-in. The
-tick sets the start request's `pluginSettings` to that plug-in's settings, or to null when the
-deployment sets none. Each worker call happens outside any store transaction, and each write after
-it runs in its own transaction that reads the attempt again. So a slow worker never holds the
-store's write lock, and a tick never writes over an attempt that settled while it waited.
+timeout, and the parse of a `done` value with that version's outcome schema. Also pass the worker's
+plug-in and that version's plug-in settings, as for [the claim](#the-claim), and the tick sets the
+start request's `pluginSettings` from them, or to null. Each worker call happens outside any store
+transaction, and each write after it runs in its own transaction that reads the attempt again. So a
+slow worker never holds the store's write lock, and a tick never writes over an attempt that settled
+while it waited.
 
 An attempt is open while it is `starting`, `reconciling`, `running` or `closing`, and settles or
 returns only from an open state, so a settled attempt never writes a second history entry. Read each

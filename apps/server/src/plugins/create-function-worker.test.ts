@@ -75,7 +75,13 @@ async function setupTest() {
     ran,
     worker,
     runTick,
-    claim: () => claimNext({ store, policy, now: 1000 }),
+    claim: () =>
+      claimNext({
+        store,
+        policy,
+        readWorkerPlugin: () => ({ plugin: 'measures', settings: {} }),
+        now: 1000,
+      }),
     readHistory: (item: string) =>
       store.withTransaction((transaction) => transaction.readHistory(item)),
   };

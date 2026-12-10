@@ -472,6 +472,7 @@ test('#runRefresh keeps a try step whose key starts with the try id going after 
   await claimNext({
     store: ctx.store,
     policy: { limits: [], pools: [definePool({ name: 'all', takes: {}, order: () => [] })] },
+    readWorkerPlugin: () => ({ plugin: 'writing', settings: {} }),
     now: 3000,
   });
 
@@ -893,6 +894,7 @@ test('#claimNext skips the wanted runs of an item an edit made stale', async () 
   const claimed = await claimNext({
     store: ctx.store,
     policy: { limits: [], pools: [definePool({ name: 'all', takes: {}, order: () => [] })] },
+    readWorkerPlugin: () => ({ plugin: 'writing', settings: {} }),
     now: 4000,
   });
 

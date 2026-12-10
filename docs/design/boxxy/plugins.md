@@ -179,9 +179,7 @@ repeated event file nothing.
 
 ### worker-agent-sdk
 
-The SDK worker is built. Read [the SDK worker](../../architecture/worker-agent-sdk.md) for its settings, the server install's configuration, an agent's scope, the workspace, the options of each query, sessions and usage. Read [dispatch](../../architecture/dispatch.md#attempts) for how the attempt tick passes the deployment's settings for the plug-in as `StartRequest.pluginSettings`. This piece of wiring around it is not built yet:
-
-- The claim names the skills source at its pin in `RanWith.inputs`, beside the prompt's content hash, and reads the pin from the version.
+The SDK worker is built. Read [the SDK worker](../../architecture/worker-agent-sdk.md) for its settings, the server install's configuration, an agent's scope, the workspace, the options of each query, sessions and usage. Read [dispatch](../../architecture/dispatch.md#attempts) for how the attempt tick passes the deployment's settings for the plug-in as `StartRequest.pluginSettings`, and [the claim](../../architecture/dispatch.md#the-claim) for how dispatch records them in `RanWith.inputs` under the plug-in's name.
 
 ### worker-process
 

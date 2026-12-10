@@ -17,6 +17,7 @@ async function setupTest() {
       claimNext({
         store,
         policy: { limits: [], pools: [definePool({ name: 'all', takes: {}, order: () => [] })] },
+        readWorkerPlugin: () => ({ plugin: 'agents', settings: {} }),
         now: 2000,
       }),
     readWantedRuns: () => store.withTransaction((transaction) => transaction.readWantedRuns()),
