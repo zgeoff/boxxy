@@ -361,9 +361,9 @@ function toPullRequestBody(pullRequest: FakePullRequest) {
     head: {
       sha: pullRequest.head,
       ref: pullRequest.branch,
-      repo: { full_name: pullRequest.fork ?? pullRequest.repo },
+      repo: { id: pullRequest.fork === undefined ? 901 : 902 },
     },
-    base: { ref: pullRequest.base },
+    base: { ref: pullRequest.base, repo: { id: 901 } },
     labels: pullRequest.labels.map((name) => ({ name })),
   };
 }

@@ -21,7 +21,7 @@ export async function readTryWork(
   return pullRequests
     .filter(
       (pullRequest) =>
-        pullRequest.head.repo?.full_name === repo &&
+        pullRequest.head.repo?.id === pullRequest.base.repo.id &&
         pullRequest.head.ref.startsWith(prefix) &&
         pullRequest.labels.some((label) => label.name === 'try'),
     )

@@ -25,13 +25,14 @@ const checkRun = z.object({
 });
 
 const commitStatus = z.object({ context: z.string(), state: z.string() });
-
-// GitHub gives a null head repo when the fork that held the branch is deleted
-const headRepo = z.object({ full_name: z.string() }).nullable();
+const listedRepo = z.object({ id: positiveID });
 
 const listedPullRequest = z.object({
   number: positiveID,
-  head: headRef.extend({ repo: headRepo }),
+
+  // GitHub gives a null head repo when the fork that held the branch is deleted
+  head: headRef.extend({ repo: listedRepo.nullable() }),
+  base: z.object({ repo: listedRepo }),
   labels: z.array(label),
 });
 
