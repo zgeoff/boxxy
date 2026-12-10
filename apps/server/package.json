@@ -35,6 +35,7 @@
     "typecheck": "tsrs --fast --noEmit"
   },
   "dependencies": {
+    "@boxxy/auth-token": "workspace:*",
     "@boxxy/bundler-bun": "workspace:*",
     "@boxxy/contract": "workspace:*",
     "@boxxy/dispatch": "workspace:*",
@@ -50,6 +51,7 @@
     "ts-pattern": "catalog:"
   },
   "devDependencies": {
+    "@boxxy/auth-oauth": "workspace:*",
     "@orpc/client": "catalog:",
     "@zgeoff/testing": "catalog:",
     "zod": "catalog:"

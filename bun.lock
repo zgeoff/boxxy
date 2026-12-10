@@ -47,6 +47,10 @@
         "@zgeoff/testing": "catalog:",
       },
     },
+    "adapters/auth-token": {
+      "name": "@boxxy/auth-token",
+      "version": "0.8.0",
+    },
     "adapters/bundler-bun": {
       "name": "@boxxy/bundler-bun",
       "version": "0.8.0",
@@ -133,6 +137,7 @@
       "name": "@boxxy/server",
       "version": "0.8.0",
       "dependencies": {
+        "@boxxy/auth-token": "workspace:*",
         "@boxxy/bundler-bun": "workspace:*",
         "@boxxy/contract": "workspace:*",
         "@boxxy/dispatch": "workspace:*",
@@ -148,6 +153,7 @@
         "ts-pattern": "catalog:",
       },
       "devDependencies": {
+        "@boxxy/auth-oauth": "workspace:*",
         "@orpc/client": "catalog:",
         "@zgeoff/testing": "catalog:",
         "zod": "catalog:",
@@ -322,6 +328,8 @@
     "@better-fetch/fetch": ["@better-fetch/fetch@1.3.3", "", {}, "sha512-U6SlDt/GUWtK2JAxS/NhdoYTEim+EL1G5byz2TUj83KjLZBUpYzb5SmX0aXaCnbGkAjFKnV/o/0+cyXMbEcqqg=="],
 
     "@boxxy/auth-oauth": ["@boxxy/auth-oauth@workspace:adapters/auth-oauth"],
+
+    "@boxxy/auth-token": ["@boxxy/auth-token@workspace:adapters/auth-token"],
 
     "@boxxy/bundler-bun": ["@boxxy/bundler-bun@workspace:adapters/bundler-bun"],
 
