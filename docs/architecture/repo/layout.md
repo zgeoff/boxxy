@@ -21,7 +21,7 @@ are the ones on `main`. Find the packages the rebuild adds in the
 boxxy/
 ├── apps/                  build the adapters and pass them to the modules
 ├── modules/               the domain; no I/O, no adapter imports
-│   ├── dispatch/          claims wanted runs under limits and pools, and stores evaluations
+│   ├── dispatch/          claims wanted runs, runs their attempts, and stores evaluations
 │   └── versions/          builds a deployment into a version, and loads it in an evaluator
 ├── adapters/              one package per port on an outside system, named <port>-<system>
 │   ├── auth-oauth/        the public listener's OAuth server and its auth database
