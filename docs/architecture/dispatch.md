@@ -49,7 +49,8 @@ counts a change, which makes the item stale, so the claim skips its runs until t
 evaluation computes their keys from the edited fields. A key keeps the time it was first wanted,
 across edits and claims: the store reads it from the key's wanted run, or else from the key's newest
 attempt, which kept it at the claim. So neither an edit nor an attempt that fails sends a run to the
-back of an oldest-first pool.
+back of an oldest-first pool. The store keeps no time for a key that an evaluation stops wanting
+before its first claim, so when a later evaluation wants the key again, it takes the new time.
 
 Sort keys compare element by element, with `null` last and a shorter key first. Two values of
 different types sort `false`, `true`, numbers, then text. Two runs with equal keys go in the order
@@ -65,9 +66,9 @@ count of runs it blocked.
 
 The claim runs in one store transaction. It reads the wanted runs and the seats held, writes the
 attempt as `starting` with a seat in each limit that counts it, removes the wanted run and adds 1 to
-the item's change count. That change makes the item stale, so the item's other wanted runs wait for
-its next evaluation. A limit's `max` comes from the policy at each claim, so a lower limit applies
-to the next claim and never takes a seat back.
+the item's change count. It writes no fact yet. That change makes the item stale, so the item's
+other wanted runs wait for its next evaluation. A limit's `max` comes from the policy at each claim,
+so a lower limit applies to the next claim and never takes a seat back.
 
 The store adapter's benchmark fails when a claim over a store of open items passes the budget that
 [the dispatch design](../design/boxxy/dispatch.md#constraints) sets. CI doesn't run it, so run
