@@ -1,0 +1,214 @@
+import { contentHash } from '@boxxy/content-hash';
+import type {
+  Evaluation,
+  Evaluator,
+  EvaluatorHost,
+  EvaluatorProcess,
+  EvaluatorReply,
+  FlowFault,
+  Installed,
+  PutFault,
+  Result,
+  Version,
+  Versions,
+} from '@boxxy/engine';
+import { buildVersion } from '@boxxy/engine';
+import type { Bundler } from '@boxxy/model';
+import invariant from 'tiny-invariant';
+import { match } from 'ts-pattern';
+import { collectVersionFiles } from './collect-version-files.ts';
+
+export interface VersionsDependencies {
+  readonly bundler: Bundler;
+  readonly host: EvaluatorHost;
+  readonly installed: Installed;
+}
+
+interface StoredVersion {
+  readonly version: Version;
+  readonly evaluator: EvaluatorProcess;
+}
+
+// Keeps each version in memory with its evaluator. A commit that passes becomes the live version.
+export function createVersions(dependencies: VersionsDependencies): Versions & Evaluator {
+  const stored = new Map<string, StoredVersion>();
+
+  let live: Version | null = null;
+
+  const getStored = (hash: string): StoredVersion => {
+    const entry = stored.get(hash);
+
+    invariant(entry !== undefined, `no stored version ${hash}`);
+
+    return entry;
+  };
+
+  // A commit is checked against the live version, so each put waits for the one before it to make
+  // its version live or fail.
+  let putQueue: Promise<void> = Promise.resolve();
+
+  const putInTurn: Versions['put'] = async (source) => {
+    const previous = putQueue;
+    const turn = Promise.withResolvers<void>();
+
+    putQueue = turn.promise;
+
+    await previous;
+
+    try {
+      return await putVersion(source);
+    } finally {
+      turn.resolve();
+    }
+  };
+
+  const putVersion: Versions['put'] = async (source) => {
+    // No host yet denies an evaluator the network and the filesystem, so a draft, which is code
+    // nobody reviewed, never loads.
+    if (source.commit === null) {
+      return { ok: false, failure: [{ kind: 'drafts-unavailable' }] };
+    }
+
+    const built = await buildVersion(source.files, dependencies.bundler);
+
+    if (!built.ok) {
+      return { ok: false, failure: [{ kind: 'build-failed', messages: built.failure }] };
+    }
+
+    const evaluator = dependencies.host.start({
+      bundle: built.value.bundle,
+      installed: dependencies.installed,
+    });
+
+    const reply = await evaluator.request({
+      kind: 'check',
+      live: live?.manifest.contracts ?? null,
+    });
+
+    const checked = pickChecked(reply);
+
+    if (!checked.ok) {
+      evaluator.stop();
+
+      return checked;
+    }
+
+    const files = collectVersionFiles(checked.value.deploymentFiles, source.files);
+
+    if (!files.ok) {
+      evaluator.stop();
+
+      return files;
+    }
+
+    const hash = contentHash({
+      bundle: built.value.hash,
+      files: [...files.value].toSorted(([left], [right]) => (left < right ? -1 : 1)),
+    });
+
+    if (stored.has(hash)) {
+      evaluator.stop();
+    } else {
+      stored.set(hash, {
+        version: { hash, manifest: checked.value.manifest, files: files.value },
+        evaluator,
+      });
+    }
+
+    live = getStored(hash).version;
+
+    return { ok: true, value: live };
+  };
+
+  return {
+    put: putInTurn,
+
+    find: (hash) => stored.get(hash)?.version ?? null,
+
+    evaluate: async (request) => {
+      const reply = await getStored(request.version).evaluator.request({
+        kind: 'evaluate',
+        request,
+      });
+
+      return toEvaluation(reply);
+    },
+
+    parse: async (request) => {
+      const reply = await getStored(request.version).evaluator.request({ kind: 'parse', request });
+
+      return toParsed(reply);
+    },
+  };
+}
+
+type Checked = Extract<EvaluatorReply, { kind: 'checked' }>;
+
+function pickChecked(reply: EvaluatorReply): Result<Checked, readonly PutFault[]> {
+  return match(reply)
+    .returnType<Result<Checked, readonly PutFault[]>>()
+    .with({ kind: 'checked' }, (checked) => ({ ok: true, value: checked }))
+    .with({ kind: 'refused' }, (refused) => ({ ok: false, failure: refused.faults }))
+    .with({ kind: 'load-failed' }, (failed) => ({
+      ok: false,
+      failure: [{ kind: 'build-failed', messages: [failed.message] }],
+    }))
+    .with({ kind: 'timed-out' }, (timedOut) => ({
+      ok: false,
+      failure: [
+        {
+          kind: 'build-failed',
+          messages: [`the deployment passed the ${timedOut.limitMs} ms limit on a load`],
+        },
+      ],
+    }))
+    .with({ kind: 'evaluated' }, { kind: 'parsed' }, (other) => failOnReply('a check', other.kind))
+    .exhaustive();
+}
+
+// The evaluator answers each request with its own kinds, so any other kind is a bug.
+function failOnReply(request: string, kind: string): never {
+  throw new Error(`${request} answered ${kind}`);
+}
+
+// A killed evaluation and a version that no longer loads each hold the item, as a fault does.
+function toEvaluation(reply: EvaluatorReply): Evaluation {
+  return match(reply)
+    .returnType<Evaluation>()
+    .with({ kind: 'evaluated' }, (evaluated) => evaluated.evaluation)
+    .with({ kind: 'timed-out' }, (timedOut) =>
+      buildHeld({ kind: 'timed-out', limitMs: timedOut.limitMs }),
+    )
+    .with({ kind: 'load-failed' }, (failed) =>
+      buildHeld({ kind: 'threw', message: failed.message }),
+    )
+    .with({ kind: 'checked' }, { kind: 'refused' }, { kind: 'parsed' }, (other) =>
+      failOnReply('an evaluation', other.kind),
+    )
+    .exhaustive();
+}
+
+function buildHeld(fault: FlowFault): Evaluation {
+  return {
+    intents: [],
+    verdict: { kind: 'hold', reason: 'flow fault', key: null },
+    reads: [],
+    awaits: [],
+    faults: [fault],
+  };
+}
+
+function toParsed(reply: EvaluatorReply): Result<unknown, readonly string[]> {
+  return match(reply)
+    .returnType<Result<unknown, readonly string[]>>()
+    .with({ kind: 'parsed' }, (parsed) => parsed.result)
+    .with({ kind: 'timed-out' }, (timedOut) => ({
+      ok: false,
+      failure: [`the parse passed the ${timedOut.limitMs} ms limit`],
+    }))
+    .with({ kind: 'load-failed' }, (failed) => ({ ok: false, failure: [failed.message] }))
+    .with({ kind: 'checked' }, { kind: 'refused' }, { kind: 'evaluated' }, (other) =>
+      failOnReply('a parse', other.kind),
+    )
+    .exhaustive();
+}

@@ -34,7 +34,8 @@ pending handle goes unseen, because telling an awaited promise from an ignored o
 override, which the repo's lint refuses.
 
 A callback the flow chains on a handle without awaiting it can throw during the drain. Nothing in
-the lib handles that rejection, so catch it in the process that calls `evaluate`.
+the lib handles that rejection, so catch it in the process that calls `evaluate`, as
+[the evaluator](./versions.md#the-evaluator) does.
 
 ## Keys and effects
 

@@ -47,6 +47,32 @@
         "@zgeoff/testing": "catalog:",
       },
     },
+    "adapters/bundler-bun": {
+      "name": "@boxxy/bundler-bun",
+      "version": "0.0.0",
+      "dependencies": {
+        "@boxxy/model": "workspace:*",
+      },
+      "devDependencies": {
+        "@boxxy/versions": "workspace:*",
+        "@zgeoff/testing": "catalog:",
+        "tiny-invariant": "catalog:",
+      },
+    },
+    "adapters/evaluator-subprocess": {
+      "name": "@boxxy/evaluator-subprocess",
+      "version": "0.0.0",
+      "dependencies": {
+        "@boxxy/engine": "workspace:*",
+        "@boxxy/versions": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@zgeoff/rig": "catalog:",
+        "tiny-invariant": "catalog:",
+      },
+    },
     "adapters/git-subprocess": {
       "name": "@boxxy/git-subprocess",
       "version": "0.7.2",
@@ -94,6 +120,7 @@
       "name": "@boxxy/engine",
       "version": "0.7.2",
       "dependencies": {
+        "@boxxy/content-hash": "workspace:*",
         "@boxxy/kit": "workspace:*",
         "@boxxy/model": "workspace:*",
         "ts-pattern": "catalog:",
@@ -132,6 +159,20 @@
       "dependencies": {
         "@boxxy/engine": "workspace:*",
         "@boxxy/kit": "workspace:*",
+        "tiny-invariant": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
+      },
+    },
+    "modules/versions": {
+      "name": "@boxxy/versions",
+      "version": "0.0.0",
+      "dependencies": {
+        "@boxxy/content-hash": "workspace:*",
+        "@boxxy/engine": "workspace:*",
+        "@boxxy/kit": "workspace:*",
+        "@boxxy/model": "workspace:*",
+        "@zgeoff/std": "catalog:",
         "tiny-invariant": "catalog:",
         "ts-pattern": "catalog:",
         "zod": "catalog:",
@@ -221,6 +262,8 @@
 
     "@boxxy/auth-oauth": ["@boxxy/auth-oauth@workspace:adapters/auth-oauth"],
 
+    "@boxxy/bundler-bun": ["@boxxy/bundler-bun@workspace:adapters/bundler-bun"],
+
     "@boxxy/content-hash": ["@boxxy/content-hash@workspace:libs/content-hash"],
 
     "@boxxy/contract": ["@boxxy/contract@workspace:libs/contract"],
@@ -228,6 +271,8 @@
     "@boxxy/dispatch": ["@boxxy/dispatch@workspace:modules/dispatch"],
 
     "@boxxy/engine": ["@boxxy/engine@workspace:libs/engine"],
+
+    "@boxxy/evaluator-subprocess": ["@boxxy/evaluator-subprocess@workspace:adapters/evaluator-subprocess"],
 
     "@boxxy/git-subprocess": ["@boxxy/git-subprocess@workspace:adapters/git-subprocess"],
 
@@ -240,6 +285,8 @@
     "@boxxy/store-sqlite": ["@boxxy/store-sqlite@workspace:adapters/store-sqlite"],
 
     "@boxxy/testing": ["@boxxy/testing@workspace:packages/testing"],
+
+    "@boxxy/versions": ["@boxxy/versions@workspace:modules/versions"],
 
     "@cacheable/memory": ["@cacheable/memory@2.2.0", "", { "dependencies": { "@cacheable/utils": "^2.5.0", "@keyv/bigmap": "^1.3.1", "hookified": "^1.15.1", "keyv": "^5.6.0" } }, "sha512-CTLKqLItRCEixEAewD3/j9DB3/o96gpTPD4eJ1v+DGOlxZRZncRQkGYqqnAGCscYd6RNeXfGeiuCphsPtqyIfQ=="],
 

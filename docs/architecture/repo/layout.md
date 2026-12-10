@@ -21,9 +21,12 @@ are the ones on `main`. Find the packages the rebuild adds in the
 boxxy/
 ├── apps/                  build the adapters and pass them to the modules
 ├── modules/               the domain; no I/O, no adapter imports
-│   └── dispatch/          claims wanted runs under limits and pools, and stores evaluations
+│   ├── dispatch/          claims wanted runs under limits and pools, and stores evaluations
+│   └── versions/          builds a deployment into a version, and loads it in an evaluator
 ├── adapters/              one package per port on an outside system, named <port>-<system>
 │   ├── auth-oauth/        the public listener's OAuth server and its auth database
+│   ├── bundler-bun/       bundles a deployment's source files with Bun
+│   ├── evaluator-subprocess/  runs each version's evaluator in a child process
 │   ├── git-subprocess/    runs git in a subprocess
 │   └── store-sqlite/      the store, in one SQLite file
 ├── libs/                  shared types, schemas and pure helpers; no I/O

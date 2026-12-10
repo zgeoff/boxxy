@@ -21,7 +21,10 @@ and deployment declarations, and the check of a deployment, described in
 [the kit](../../architecture/kit.md). The contract lib holds the API's oRPC contract, described in
 [the API contract](../../architecture/contract.md). The engine lib evaluates a flow and routes an
 item, described in [the engine](../../architecture/engine.md); its explorer is still unbuilt. The
-other packages on `main` are the ones the rebuild keeps.
+engine lib also builds a deployment's files into a bundle. The versions module, the bundler on Bun
+and the evaluator's child process turn the bundle into a version and evaluate it, described in
+[versions and the evaluator](../../architecture/versions.md). The other packages on `main` are the
+ones the rebuild keeps.
 
 A builder reads the terms below and [what lives where](#what-lives-where), then the doc for the
 part they build, and builds to that doc's Contracts and Constraints.
@@ -199,9 +202,10 @@ libs/      kit                     the define* functions (built in part) and the
            contract                built: the API, with the CLI generated from it
            content-hash · prompt-template
 modules/   dispatch                the claim, the attempt machine, stored evaluations, the outbox
-           rules                   becomes the deployment loader
+           versions                built: the deployment loader, which keeps versions and their evaluators
 adapters/  store-sqlite · git-subprocess
-           bundler-bun             builds a deployment's sources into one bundle
+           bundler-bun             built: builds a deployment's sources into one bundle
+           evaluator-subprocess    built: runs each version's evaluator in a child process
            auth-oauth              the OAuth door for the MCP endpoint, and its middleware
            auth-token              middleware that names a caller from a plain token
 plugins/   worker-agent-sdk        runs each agent session through the Claude Agent SDK

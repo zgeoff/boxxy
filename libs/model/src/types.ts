@@ -65,3 +65,13 @@ export type SinkAnswer =
     }
   | { readonly kind: 'refused-batch'; readonly status: number; readonly reason: string }
   | { readonly kind: 'refused-sink'; readonly status: number; readonly reason: string };
+
+// Turns a deployment's source files, path to bytes, into one module. A bundler refuses each import
+// outside the allowed list, and gives each refusal and each build error as one message.
+export interface Bundler {
+  readonly bundle: (files: ReadonlyMap<string, Uint8Array>) => Promise<Bundled>;
+}
+
+export type Bundled =
+  | { readonly ok: true; readonly value: Uint8Array }
+  | { readonly ok: false; readonly failure: readonly string[] };

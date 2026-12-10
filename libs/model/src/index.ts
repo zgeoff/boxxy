@@ -44,5 +44,5 @@ export {
 export { type RanWith, ranWithSchema } from './ran-with-schema.ts';
 export { type AttemptRef, attemptRefSchema, type RunRef, runRefSchema } from './run-ref-schema.ts';
 export { type Settled, settledSchema } from './settled-schema.ts';
-export type { FactSink, HistoryEntry, SinkAnswer } from './types.ts';
+export type { Bundled, Bundler, FactSink, HistoryEntry, SinkAnswer } from './types.ts';
 export { type ModelUsage, modelUsageSchema, type Usage, usageSchema } from './usage-schema.ts';

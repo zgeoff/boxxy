@@ -10,6 +10,10 @@
     ".": { "entry": ["*.test.ts", "scripts/**/*.test.ts", "rig.config.ts"] },
     "{apps,modules,adapters,libs,packages,plugins,examples}/*": {
       "entry": ["src/**/*.test.ts", "e2e/**/*.test.ts", "bench/*.bench.ts"]
+    },
+    // the host starts the evaluator's entry by its path, so no import reaches it
+    "adapters/evaluator-subprocess": {
+      "entry": ["src/**/*.test.ts", "bench/*.bench.ts", "src/run-evaluator.ts"]
     }
   }
 }

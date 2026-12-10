@@ -1,0 +1,42 @@
+{
+  "name": "@boxxy/bundler-bun",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Bundles a boxxy deployment's source files into one module with Bun",
+  "homepage": "https://github.com/zgeoff/boxxy/tree/main/adapters/bundler-bun#readme",
+  "bugs": "https://github.com/zgeoff/boxxy/issues",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zgeoff/boxxy.git",
+    "directory": "adapters/bundler-bun"
+  },
+  "files": [
+    "src",
+    "!src/**/*.test.ts",
+    "dist"
+  ],
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "scripts": {
+    "build": "rm -rf dist && tsrs -p tsconfig.build.json",
+    "typecheck": "tsrs --fast --noEmit"
+  },
+  "dependencies": {
+    "@boxxy/model": "workspace:*"
+  },
+  "devDependencies": {
+    "@boxxy/versions": "workspace:*",
+    "@zgeoff/testing": "catalog:",
+    "tiny-invariant": "catalog:"
+  },
+  "engines": {
+    "bun": ">=1.3",
+    "node": ">=24"
+  }
+}
