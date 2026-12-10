@@ -179,97 +179,10 @@ repeated event file nothing.
 
 ### worker-agent-sdk
 
-Read [the SDK worker](../../architecture/worker-agent-sdk.md) for an agent's scope, the workspace, sessions and usage, which are built. The claim does not yet name the skills source at its pin in `RanWith.inputs`, and dispatch does not yet fill `StartRequest.pluginSettings` from the claimed version.
+Read [the SDK worker](../../architecture/worker-agent-sdk.md) for the worker, its settings, the server install's configuration, an agent's scope, the workspace, the options of each query, sessions and usage, which are built. Two pieces of wiring around it are not built yet:
 
-`worker-agent-sdk` runs each agent attempt through the Claude Agent SDK, which spawns the Claude
-Code binary as a child process in a fresh git worktree.
-
-```ts
-// @boxxy/worker-agent-sdk
-export const agentSession = defineWorker({
-  name: 'agent-session',
-  settings: z.object({
-    agent: z.string(), // an entry in the server install's configuration, which gives the environment
-    model: z.string(),
-    effort: z.enum(['low', 'medium', 'high', 'max']),
-    prompt: deploymentFile(), // its template reads the run's input
-    tools: z.array(z.string()), // the run's whole tool inventory, within the agent entry's
-    skills: z.array(z.string()), // skill names from the pinned skills source
-  }),
-  can: { continue: true },
-  effects: 'write',
-});
-
-// the deployment's settings for the plug-in, by plug-in name
-{ 'worker-agent-sdk': { skills: { source: 'acme/skills', ref: '<commit>' } } }
-```
-
-Dispatch passes the deployment's settings for the plug-in as `StartRequest.pluginSettings`, from the version the attempt was claimed under, so a pin change affects new claims only.
-
-```ts
-// the server install's configuration for worker-agent-sdk
-{
-  root: '/var/lib/boxxy/work', // mirrors and worktrees live here
-  agents: {
-    // the whole environment of each agent's process
-    boxxy: {
-      env: { GITHUB_TOKEN: { secret: 'github-boxxy' }, ANTHROPIC_API_KEY: { secret: 'anthropic' } },
-      tools: ['Read', 'Edit', 'Write', 'Bash', 'Grep', 'Glob'], // the most a recipe may give it
-      permissionMode: 'dontAsk', // the default; atc's names
-    },
-    // an agent whose entry holds a credential lists the steps, and optionally the repos, it may run
-    'live-check': {
-      env: { PROD_TOKEN: { secret: 'prod-widgets' } },
-      tools: ['Read', 'Bash'],
-      steps: ['verify'],
-      repos: ['acme/widgets'],
-    },
-  },
-  requireListed: ['review'], // each recipe for these steps must name an agent listed for the step
-}
-```
-
-| Port call | What `worker-agent-sdk` does                                                              |
-| --------- | ----------------------------------------------------------------------------------------- |
-| `start`   | adds a worktree at the start commit and calls `query()` with the options below            |
-| `read`    | `going` while the query runs; on its result, `done` or `failed`                           |
-| `stop`    | aborts the query through its abort controller; the worktree stays                         |
-| `forget`  | removes the attempt's worktree                                                            |
-
-The options of each `query()`:
-
-- `cwd` is the worktree, and `model`, `effort` and the tools come from the recipe's settings.
-- `tools`, always passed, is the recipe's `tools`, so the agent has no other tool; the SDK's default
-  inventory is wide. `tools` means the agent's whole inventory, as atc's `tools` does, on both
-  agent workers. `allowedTools` is the same list, so each listed tool runs without a prompt.
-- `permissionMode` is the agent entry's, `dontAsk` by default, so a call that would still prompt is
-  refused. Calls that need no approval, such as file reads and read-only shell commands, still run,
-  so the agent's reach on disk is what its host allows: the host must keep each agent's process to
-  its worktree and the mirrors.
-- `plugins` holds one local plug-in folder that the worker builds beside the worktree. Its `skills`
-  folder holds each skill the recipe names, copied from the skills source at the deployment's pin,
-  which the worker keeps checked out under `root`, since a skill folder is not a Claude plug-in. The
-  prompt comes from the start's `files`.
-- `settingSources: []` and `strictMcpConfig: true`, so the agent loads no settings file, `.mcp.json` or `CLAUDE.md` from the repo, the user or the host. A repo's hooks and MCP servers would otherwise run commands outside the recipe's tools, with the agent's environment. A prompt that needs the repo's agent instructions tells the agent to read them.
-- `env` is the agent entry's environment and nothing else. The SDK's `env` replaces the child's
-  environment, so nothing of the server's reaches the agent.
-- `outputFormat: { type: 'json_schema', schema: outcomes }`, with the request's
-  [`outcomes`](./dispatch.md#constraints) unchanged. `read` takes `structured_output.result`,
-  and the SDK re-prompts on a value that misses the schema.
-- The tools never include the built-in `AskUserQuestion`, so the agent never waits on a person
-  mid-run. A step that needs a person declares an outcome for it.
-- `resume: <session id>` for `continues`.
-
-`read` maps the result's `modelUsage`, never `usage`, which leaves out subagents, to
-[the record's usage](../../architecture/facts.md#usage). A resumed session's totals cover every earlier
-query, an aborted one included, so `read` reports this result's totals less those the continued
-attempt recorded. The result's `total_cost_usd`, less the continued attempt's, is the usage's cost,
-with the basis `list-price`, since Claude Code prices tokens from its own table. A `success` result
-with `is_error: true` fails the attempt as an agent error, unless its message says the account hit
-its usage limit: then `read` answers the `usage-limit` reading, and the attempt is returned.
-`read` reports no `touched`: an agent's outcome names a pull request by repo and number, never by
-GitHub's id. The `recorded` bag holds `repo`, `startCommit`, `sessionId` and the `modelUsage`
-totals. `RanWith.inputs` names the prompt's content hash. The claim also names there the skills source at its pin, which it reads from the version. The repo comes from the run's field bag; a run with no `repo` runs in an empty folder.
+- Dispatch passes the deployment's settings for the plug-in as `StartRequest.pluginSettings`, from the version the attempt was claimed under, so a pin change affects new claims only.
+- The claim names the skills source at its pin in `RanWith.inputs`, beside the prompt's content hash, and reads the pin from the version.
 
 ### worker-process
 

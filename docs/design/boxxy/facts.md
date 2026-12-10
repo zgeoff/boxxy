@@ -83,7 +83,7 @@ A consumer that joins the facts of one attempt on `attemptId` can answer these q
 - **Assumes the worker host can report the commit a workspace started at.** The host pins a commit
   when it clones a workspace. The builder checks that the host returns it. When it does not, the
   worker resolves the commit before it starts the attempt. Each worker plug-in names its bag's keys,
-  as [`worker-agent-sdk`](./plugins.md#worker-agent-sdk) does.
+  as [`worker-agent-sdk`](../../architecture/worker-agent-sdk.md#sessions-and-continues) does.
 
 ## Builder decides
 

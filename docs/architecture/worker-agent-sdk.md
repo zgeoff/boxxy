@@ -20,11 +20,19 @@ flowchart LR
 
 The plug-in is `@boxxy/worker-agent-sdk`. Its declaration entry exports the `agent-session` worker
 that a deployment's recipes name, and its `/server` entry exports `workerAgentSdk`, which the server
-install passes its configuration. Read
-[the plug-ins design](../design/boxxy/plugins.md#worker-agent-sdk) for the settings, the server
-install's configuration and the options of each query. Read [dispatch](./dispatch.md#attempts) for
-how an attempt calls its worker, and [the facts](./facts.md#usage) for what an attempt's usage
-means.
+install passes its configuration. Read `src/agent-session.ts` in the package for a recipe's
+settings, and `WorkerAgentSdkConfig` in `src/server/types.ts` for the server install's
+configuration. A deployment sets the skills source for the plug-in, by plug-in name, as
+`{ 'worker-agent-sdk': { skills: { source: 'acme/skills', ref: '<commit>' } } }`. Read
+[dispatch](./dispatch.md#attempts) for how an attempt calls its worker, and
+[the facts](./facts.md#usage) for what an attempt's usage means.
+
+| Port call | What the worker does                                                           |
+| --------- | ------------------------------------------------------------------------------ |
+| `start`   | adds a worktree at the start commit and calls `query()` with the options below |
+| `read`    | `going` while the query runs; on its result, `done`, `failed` or `usage-limit` |
+| `stop`    | aborts the query through its abort controller; the worktree stays              |
+| `forget`  | removes the attempt's worktree, its plug-in folder and its session's record    |
 
 ## Agents and their scope
 
@@ -76,6 +84,34 @@ the template that keeps its pushes on the try's branches, and the try's id in `B
 start sent again after a restart removes what the first start left before it adds the worktree
 again.
 
+## The query
+
+Each `query()` gets these options:
+
+- `cwd` is the worktree, and `model` and `effort` come from the recipe's settings.
+- `tools` is the recipe's `tools`, always passed, so the agent has no other tool: the SDK's default
+  inventory is wide. `allowedTools` is the same list, so each listed tool runs without a prompt.
+- `permissionMode` is the agent entry's, `dontAsk` by default, so a call that would still prompt is
+  refused. Calls that need no approval, such as file reads and read-only shell commands, still run,
+  so the host must keep each agent's process to its worktree and the mirrors.
+- `plugins` holds the attempt's skills plug-in folder.
+- `settingSources: []` and `strictMcpConfig: true`, so the agent loads no settings file, `.mcp.json`
+  or `CLAUDE.md` from the repo, the user or the host. A repo's hooks and MCP servers would otherwise
+  run commands outside the recipe's tools, with the agent's environment. A prompt that needs the
+  repo's agent instructions tells the agent to read them.
+- `env` is the agent entry's environment and nothing else. The SDK's `env` replaces the child's
+  environment, so nothing of the server's reaches the agent.
+- `outputFormat` is a JSON Schema format with the request's `outcomes` unchanged. `read` takes
+  `structured_output.result`, and the SDK re-prompts on a value that misses the schema.
+- `resume` names the session for an attempt that continues one, and `sessionId` names a fresh one.
+
+The tools never include the built-in `AskUserQuestion`, so the agent never waits on a person
+mid-run. A step that needs a person declares an outcome for it.
+
+`read` reports no `touched`, because an agent's outcome names a pull request by repo and number,
+never by GitHub's id. A start's `recorded` bag holds `repo`, `startCommit`, `sessionId` and the
+session's `modelUsage` totals.
+
 ## Sessions and continues
 
 A fresh attempt starts a new session with an id the worker picks, and writes a session record under
@@ -90,14 +126,16 @@ fresh session and sets `fresh: 'true'` in `recorded`.
 A resumed session's result counts every query of the session, so the worker reports the result's
 totals less the totals in the session record, which it rewrites at each result. The record keeps no
 totals from an aborted query, so an aborted query's tokens count on the next attempt that continues
-its session. The usage counts come from the result's `modelUsage`, which includes subagents, and the
-cost is the result's `total_cost_usd` with the basis `list-price`. A query still running reads
+its session. The usage counts come from the result's `modelUsage`, which includes subagents, never
+from its `usage`, which leaves them out. The cost is the result's `total_cost_usd` with the basis
+`list-price`, since Claude Code prices tokens from its own table. A query still running reads
 `going` with its usage `unavailable`.
 
 A crashed query can end with a result whose totals are zeroed. When a result reports less than the
 session record for any model or for the cost, the attempt's usage reads `unavailable`, and the
 worker keeps the record as it was, so the next attempt of the session subtracts the right totals.
 
-A result whose message says the account hit its usage limit reads `usage-limit`, so dispatch returns
-the attempt instead of failing it. The worker matches the message against the SDK's own list of
+A `success` result with `is_error: true` fails the attempt as an agent error, unless its message
+says the account hit its usage limit. That result reads `usage-limit`, so dispatch returns the
+attempt instead of failing it. The worker matches the message against the SDK's own list of
 usage-limit prefixes, so an SDK upgrade brings each new wording with it.
