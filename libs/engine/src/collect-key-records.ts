@@ -3,7 +3,7 @@ import { match } from 'ts-pattern';
 
 export type AttemptEntry = Extract<HistoryEntry, { readonly kind: 'attempt' }>;
 
-export type FiledItemEndedEntry = Extract<HistoryEntry, { readonly kind: 'filed-item-ended' }>;
+type FiledItemEndedEntry = Extract<HistoryEntry, { readonly kind: 'filed-item-ended' }>;
 
 export interface KeyRecord {
   // `step <name>`, `filing` or `report <name>`: the effect of the key's first entry
