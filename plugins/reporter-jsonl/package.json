@@ -1,0 +1,49 @@
+{
+  "name": "@boxxy/reporter-jsonl",
+  "version": "0.8.0",
+  "description": "boxxy's built-in reporter, which appends each delivery as one line of a JSON-lines file",
+  "homepage": "https://github.com/zgeoff/boxxy/tree/main/plugins/reporter-jsonl#readme",
+  "bugs": "https://github.com/zgeoff/boxxy/issues",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zgeoff/boxxy.git",
+    "directory": "plugins/reporter-jsonl"
+  },
+  "files": [
+    "src",
+    "!src/**/*.test.ts",
+    "dist"
+  ],
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./src/index.ts"
+    },
+    "./server": {
+      "types": "./dist/server/index.d.ts",
+      "default": "./src/server/index.ts"
+    }
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "rm -rf dist && tsrs -p tsconfig.build.json",
+    "typecheck": "tsrs --fast --noEmit"
+  },
+  "dependencies": {
+    "@boxxy/kit": "workspace:*",
+    "@boxxy/model": "workspace:*",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@zgeoff/testing": "catalog:",
+    "tiny-invariant": "catalog:"
+  },
+  "engines": {
+    "bun": ">=1.3",
+    "node": ">=24"
+  }
+}

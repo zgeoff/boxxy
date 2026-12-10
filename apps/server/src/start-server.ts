@@ -3,6 +3,7 @@ import type { FactSink } from '@boxxy/model';
 import { createVersions } from '@boxxy/versions';
 import { RPCHandler } from '@orpc/server/fetch';
 import { systemClock } from '@zgeoff/std';
+import { match } from 'ts-pattern';
 import { buildServedRouter } from './calls/build-served-router.ts';
 import { rpcPrefix, sendIntervalMs, sinkBatchSize } from './constants.ts';
 import { createTrackedHost } from './evaluators/create-tracked-host.ts';
@@ -76,16 +77,33 @@ function startSinkSending(parts: ServerParts, sinks: readonly FactSink[]): () =>
   let stopping = false;
   let inFlight: Promise<void> = Promise.resolve();
 
+  // the reason each sink last answered `retry` with, so a sink stuck on one batch logs its reason once
+  const retryReasons = new Map<string, string>();
+
   const runPass = async (): Promise<void> => {
     try {
       const sent = await sender.runPass();
 
       for (const [name, answer] of sent) {
-        if (answer.kind === 'stopped') {
-          process.stderr.write(
-            `the sink ${name} refused the batch from ${answer.sequence} (${answer.status}): ${answer.reason}; it gets nothing more until the server starts again\n`,
-          );
-        }
+        match(answer)
+          .with({ kind: 'stopped' }, (stopped) => {
+            process.stderr.write(
+              `the sink ${name} refused the batch from ${stopped.sequence} (${stopped.status}): ${stopped.reason}; it gets nothing more until the server starts again\n`,
+            );
+          })
+          .with({ kind: 'retry' }, (retry) => {
+            if (retryReasons.get(name) !== retry.reason) {
+              process.stderr.write(
+                `the sink ${name} couldn't take its next batch: ${retry.reason}; the server sends it again each pass\n`,
+              );
+            }
+
+            retryReasons.set(name, retry.reason);
+          })
+          .with({ kind: 'stored' }, { kind: 'idle' }, () => {
+            retryReasons.delete(name);
+          })
+          .exhaustive();
       }
     } catch (error) {
       process.stderr.write(`a pass of the sink sender failed: ${String(error)}\n`);

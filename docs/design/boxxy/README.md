@@ -213,8 +213,8 @@ adapters/  store-sqlite · git-subprocess
 plugins/   worker-agent-sdk        runs each agent session through the Claude Agent SDK
            worker-process          runs a command in a worktree, for a plug-in that parses its output
            github                  the merge step, the merge job and its GitHub port
-           reporter-jsonl          the built-in reporter, a JSON-lines file
-           sink-jsonl              the built-in fact sink, a JSON-lines file
+           reporter-jsonl          built: the built-in reporter, a JSON-lines file
+           sink-jsonl              built: the built-in fact sink, a JSON-lines file
 packages/  testing                 history fixtures, and the engine's evaluate
 examples/  deployment              an unpublished deployment of invented steps
 ```
@@ -232,9 +232,9 @@ the adapter is removed.
 - `@boxxy/testing` imports libs only. The repo's own in-memory store and scripted worker are test
   helpers, and are not published.
 - `@boxxy/kit`, `@boxxy/testing`, `@boxxy/server`, `@boxxy/worker-agent-sdk`,
-  `@boxxy/worker-process`, `@boxxy/github`, `@boxxy/reporter-jsonl` and `@boxxy/sink-jsonl` are published, with the libs and
-  modules each one imports. A plug-in is named for the system it connects to, and a worker for the
-  work it runs.
+  `@boxxy/worker-process`, `@boxxy/github`, `@boxxy/reporter-jsonl` and `@boxxy/sink-jsonl` are
+  published, with the libs and modules each one imports. A plug-in is named for the system it
+  connects to, and a worker for the work it runs.
 - The example deployment imports what a deployment in another repo imports, and nothing more. The
   tests and the verify journeys drive it. It binds every report to `@boxxy/reporter-jsonl`'s
   `jsonl-file` reporter, and runs on the default entry, whose `@boxxy/sink-jsonl` plug-in is the

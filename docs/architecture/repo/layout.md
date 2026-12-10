@@ -44,13 +44,15 @@ boxxy/
 ├── packages/              deployed packages, which another repo's deployment installs
 │   └── testing/           drives a deployment's flows through the engine with history fixtures
 ├── plugins/               plug-ins, each for one outside system or one kind of work
+│   ├── reporter-jsonl/    the built-in reporter, which appends each delivery to a JSON-lines file
+│   └── sink-jsonl/        the built-in fact sink, which appends each fact to a JSON-lines file
 ├── examples/              deployments that the repo's tests drive
 ├── docs/
 └── scripts/               repo tooling; may do I/O
 ```
 
-`plugins/` and `examples/` hold no package yet, and git keeps no empty folder, so create the folder
-with its first package. Name each package for its folder, under `@boxxy/`: `libs/content-hash` is
+`examples/` holds no package yet, and git keeps no empty folder, so create the folder with its first
+package. Name each package for its folder, under `@boxxy/`: `libs/content-hash` is
 `@boxxy/content-hash`. Add a package in the same pull request as the first code that needs it. Put a
 type that two or more packages share in a lib, so two modules that share a type both import the lib
 and neither imports the other.
