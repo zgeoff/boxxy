@@ -260,7 +260,7 @@
     },
     "plugins/github": {
       "name": "@boxxy/github",
-      "version": "0.8.0",
+      "version": "0.9.0",
       "dependencies": {
         "@boxxy/kit": "workspace:*",
         "@boxxy/model": "workspace:*",
