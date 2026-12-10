@@ -1,0 +1,110 @@
+import type { Effect, ProcedureName } from '@boxxy/contract';
+import type { DispatchStore } from '@boxxy/dispatch';
+import type { JudgedRecipe, Plugin } from '@boxxy/kit';
+import type { FunctionBody, ReporterPort } from '@boxxy/kit/server';
+import type { Bundler, FactSink, WorkerPort } from '@boxxy/model';
+import type { RouterClient } from '@orpc/server';
+import type { ServedRouter } from './calls/build-served-router.ts';
+
+// the server's configuration, which the server install parses at start-up
+export interface ServerConfig {
+  readonly hostname: string;
+
+  // 0 takes a free port
+  readonly port: number;
+}
+
+export interface ServerParts {
+  readonly config: ServerConfig;
+
+  // dispatch owns the tables
+  readonly store: DispatchStore;
+  readonly bundler: Bundler;
+
+  // at least one; each call runs through them in this order
+  readonly middleware: readonly Middleware[];
+  readonly plugins: readonly ServerPlugin[];
+}
+
+// What a plug-in's `/server` entry returns. The kit's `Plugin` is what a deployment imports.
+export interface ServerPlugin {
+  // the declaration: its workers, functions, reporters and their steps
+  readonly plugin: Plugin;
+
+  // one per worker name the declaration holds
+  readonly hosts: Readonly<Record<string, WorkerPort>>;
+
+  // one per function name the declaration holds; the `fn` worker runs them
+  readonly functions: Readonly<Record<string, FunctionBody>>;
+
+  // one per reporter name the declaration holds
+  readonly reporters?: Readonly<Record<string, ReporterPort>>;
+
+  // the record's sinks; the sender keeps one cursor per sink name
+  readonly sinks?: readonly FactSink[];
+
+  // Called for each recipe that names one of this plug-in's workers or functions when a version is
+  // put. A reason fails the put with the kit's `recipe-refused` fault.
+  readonly refuseRecipe?: (recipe: JudgedRecipe) => string | null;
+}
+
+export interface RunningServer {
+  readonly url: string;
+
+  // stops serving and sending, waits for the work in flight, and stops every evaluator
+  readonly stop: () => Promise<void>;
+}
+
+export type Middleware = (call: Call, next: () => Promise<Answer>) => Promise<Answer>;
+
+export interface Call {
+  readonly name: ProcedureName;
+  readonly effect: Effect;
+  readonly target: CallTarget;
+
+  // already parsed by the contract
+  readonly input: unknown;
+
+  // the HTTP request, headers included, for authentication
+  readonly request: Request;
+
+  // Unset until an authentication middleware sets it. It becomes `by` on every fact the call
+  // writes.
+  caller?: string;
+
+  // Makes calls to this server that run through the whole chain themselves, as this call's caller.
+  readonly boxxy: Client;
+
+  // the same, as the caller named
+  readonly as: (caller: string) => Client;
+}
+
+export interface CallTarget {
+  // the item's key
+  readonly item?: string;
+  readonly itemType?: string;
+
+  // the run's key
+  readonly run?: string;
+}
+
+export type Answer =
+  | { readonly kind: 'ok'; readonly value: unknown }
+
+  // a declared error
+  | { readonly kind: 'error'; readonly code: string; readonly message: string }
+  | { readonly kind: 'refused'; readonly reason: string };
+
+// the procedures the server serves, as a typed client
+export type Client = RouterClient<ServedRouter>;
+
+// what the server knows of a call before the middleware runs
+export interface CallContext {
+  readonly request: Request;
+
+  // set for a call made through `call.boxxy` or `call.as`
+  readonly caller: string | null;
+
+  // 0 for a call from outside the server, and 1 more for each call made through a client
+  readonly depth: number;
+}

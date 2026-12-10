@@ -61,7 +61,7 @@
     },
     "adapters/evaluator-subprocess": {
       "name": "@boxxy/evaluator-subprocess",
-      "version": "0.0.0",
+      "version": "0.8.0",
       "dependencies": {
         "@boxxy/engine": "workspace:*",
         "@boxxy/versions": "workspace:*",
@@ -79,7 +79,7 @@
     },
     "adapters/store-sqlite": {
       "name": "@boxxy/store-sqlite",
-      "version": "0.0.0",
+      "version": "0.8.0",
       "dependencies": {
         "@boxxy/dispatch": "workspace:*",
         "@boxxy/kit": "workspace:*",
@@ -96,6 +96,12 @@
         "@zgeoff/rig": "catalog:",
         "@zgeoff/testing": "catalog:",
       },
+      "peerDependencies": {
+        "@zgeoff/testing": "catalog:",
+      },
+      "optionalPeers": [
+        "@zgeoff/testing",
+      ],
     },
     "apps/cli": {
       "name": "@boxxy/cli",
@@ -120,6 +126,30 @@
       },
       "devDependencies": {
         "@orpc/server": "catalog:",
+        "@zgeoff/testing": "catalog:",
+      },
+    },
+    "apps/server": {
+      "name": "@boxxy/server",
+      "version": "0.8.0",
+      "dependencies": {
+        "@boxxy/bundler-bun": "workspace:*",
+        "@boxxy/contract": "workspace:*",
+        "@boxxy/dispatch": "workspace:*",
+        "@boxxy/engine": "workspace:*",
+        "@boxxy/evaluator-subprocess": "workspace:*",
+        "@boxxy/kit": "workspace:*",
+        "@boxxy/model": "workspace:*",
+        "@boxxy/store-sqlite": "workspace:*",
+        "@boxxy/versions": "workspace:*",
+        "@orpc/server": "catalog:",
+        "@zgeoff/std": "catalog:",
+        "tiny-invariant": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@orpc/client": "catalog:",
         "@zgeoff/testing": "catalog:",
       },
     },
@@ -184,7 +214,7 @@
     },
     "modules/dispatch": {
       "name": "@boxxy/dispatch",
-      "version": "0.0.0",
+      "version": "0.8.0",
       "dependencies": {
         "@boxxy/engine": "workspace:*",
         "@boxxy/kit": "workspace:*",
@@ -314,6 +344,8 @@
     "@boxxy/model": ["@boxxy/model@workspace:libs/model"],
 
     "@boxxy/prompt-template": ["@boxxy/prompt-template@workspace:libs/prompt-template"],
+
+    "@boxxy/server": ["@boxxy/server@workspace:apps/server"],
 
     "@boxxy/store-sqlite": ["@boxxy/store-sqlite@workspace:adapters/store-sqlite"],
 

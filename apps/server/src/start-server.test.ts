@@ -1,0 +1,284 @@
+import { expect, onTestFinished, test } from 'bun:test';
+import { createScriptedSink } from '@boxxy/dispatch/test-utils/create-scripted-sink';
+import { createScriptedWorker } from '@boxxy/dispatch/test-utils/create-scripted-worker';
+import { definePlugin, defineWorker } from '@boxxy/kit';
+import { createSQLiteStore } from '@boxxy/store-sqlite';
+import { createTestStoreDatabase } from '@boxxy/store-sqlite/test-utils/create-test-store-database';
+import { buildNoteDeployment } from '@boxxy/versions/test-utils/build-note-deployment';
+import { buildSourceBundler } from '@boxxy/versions/test-utils/build-source-bundler';
+import { createORPCClient } from '@orpc/client';
+import { RPCLink } from '@orpc/client/fetch';
+import { waitFor } from '@zgeoff/testing';
+import { z } from 'zod';
+import { startServer } from './start-server.ts';
+import type { Client, Middleware, ServerParts } from './types.ts';
+
+async function setupTest() {
+  const sqlite = await createTestStoreDatabase();
+
+  const store = createSQLiteStore(sqlite);
+  const sink = createScriptedSink('jsonl-file', []);
+  const writer = defineWorker({ name: 'writer', settings: z.object({ prompt: z.string() }) });
+
+  const buildParts = (middleware: readonly Middleware[]): ServerParts => ({
+    config: { hostname: '127.0.0.1', port: 0 },
+    store,
+    bundler: buildSourceBundler(),
+    middleware,
+    plugins: [
+      {
+        plugin: definePlugin({ name: 'writing', workers: [writer] }),
+        hosts: { writer: createScriptedWorker({ starts: [], readings: [] }) },
+        functions: {},
+        sinks: [sink],
+      },
+    ],
+  });
+
+  // The test's first middleware names the caller its client sends in this header, and names none for
+  // a client that sends no header.
+  const callerHeader = 'x-test-caller';
+
+  const nameFromHeader: Middleware = (call, next) => {
+    const caller = call.request.headers.get(callerHeader);
+
+    if (call.caller === undefined && caller !== null) {
+      call.caller = caller;
+    }
+
+    return next();
+  };
+
+  const start = async (middleware: readonly Middleware[]) => {
+    const server = await startServer(buildParts([nameFromHeader, ...middleware]));
+
+    onTestFinished(() => server.stop());
+
+    return {
+      client: (caller: string | null): Client =>
+        createORPCClient(
+          new RPCLink({
+            url: '/rpc',
+            origin: server.url,
+            headers: caller === null ? {} : { [callerHeader]: caller },
+          }),
+        ),
+    };
+  };
+
+  return {
+    sink,
+    buildParts,
+    start,
+    readFacts: () =>
+      store.withTransaction((transaction) =>
+        transaction.readFacts({ after: 0, through: null, limit: 100 }),
+      ),
+  };
+}
+
+test('it refuses a call that no middleware names a caller for, and records the refusal', async () => {
+  const ctx = await setupTest();
+  const server = await ctx.start([]);
+
+  const put = server.client(null).versions.put({
+    commit: '4be1c0de',
+    files: { 'deployment.js': buildNoteDeployment(), 'prompts/draft.md': 'Draft the note.' },
+  });
+
+  await expect(put).rejects.toMatchObject({ code: 'call_refused', message: 'no caller' });
+
+  const facts = await ctx.readFacts();
+
+  expect(facts).toStrictEqual([
+    {
+      sequence: 1,
+      type: 'call.refused',
+      item: null,
+      at: expect.any(String),
+      version: '',
+      try: false,
+      name: 'versions.put',
+      caller: null,
+      target: {},
+      reason: 'no caller',
+    },
+  ]);
+});
+
+test('it writes one call.refused fact and puts no version for a call refused before next', async () => {
+  const ctx = await setupTest();
+
+  const server = await ctx.start([
+    (call, next) =>
+      call.name === 'versions.put' && call.caller !== 'owner'
+        ? Promise.resolve({ kind: 'refused', reason: 'only the owner puts a version' })
+        : next(),
+  ]);
+
+  const refused = server.client('lead-agent').versions.put({
+    commit: '4be1c0de',
+    files: {
+      'deployment.js': buildNoteDeployment({
+        outcomes: '{ drafted: z.object({ text: z.string() }), skipped: z.object({}) }',
+      }),
+      'prompts/draft.md': 'Draft the note.',
+    },
+  });
+
+  await expect(refused).rejects.toMatchObject({
+    code: 'call_refused',
+    message: 'only the owner puts a version',
+  });
+
+  // Had the refused put gone live, this put would drop its `skipped` outcome and fail.
+  const owned = await server.client('owner').versions.put({
+    commit: '5ca1ab1e',
+    files: { 'deployment.js': buildNoteDeployment(), 'prompts/draft.md': 'Draft the note.' },
+  });
+
+  const facts = await ctx.readFacts();
+
+  expect({ owned, facts }).toStrictEqual({
+    owned: { hash: expect.stringMatching(/^[0-9a-f]{64}$/u), manifest: expect.any(Object) },
+    facts: [
+      expect.objectContaining({
+        type: 'call.refused',
+        caller: 'lead-agent',
+        reason: 'only the owner puts a version',
+      }),
+    ],
+  });
+});
+
+test('it returns the faults of a put as a declared error, and keeps no version', async () => {
+  const ctx = await setupTest();
+  const server = await ctx.start([]);
+
+  const refused = server.client('owner').versions.put({
+    commit: '4be1c0de',
+    files: {
+      'deployment.js': buildNoteDeployment({
+        outcomes: '{ drafted: z.object({ text: z.string() }), skipped: z.object({}) }',
+        pluginSettings: 'z.object({ voice: z.string() })',
+      }),
+      'prompts/draft.md': 'Draft the note.',
+    },
+  });
+
+  await expect(refused).rejects.toMatchObject({
+    code: 'version_refused',
+    message: expect.stringMatching(/^The commit has 1 fault: \[\{"kind":"invalid-settings",/u),
+  });
+
+  // Had the refused commit gone live, this put would drop its `skipped` outcome and fail.
+  const next = server.client('owner').versions.put({
+    commit: '5ca1ab1e',
+    files: { 'deployment.js': buildNoteDeployment(), 'prompts/draft.md': 'Draft the note.' },
+  });
+
+  await expect(next).resolves.toMatchObject({ hash: expect.any(String) });
+});
+
+test('it refuses every draft with a declared error', async () => {
+  const ctx = await setupTest();
+  const server = await ctx.start([]);
+
+  const put = server.client('owner').draft.put({
+    files: { 'deployment.js': buildNoteDeployment(), 'prompts/draft.md': 'Draft the note.' },
+    baseCommit: '4be1c0de',
+  });
+
+  await expect(put).rejects.toMatchObject({
+    code: 'draft_refused',
+    message:
+      'The server refuses every draft until its host denies an evaluator the network and the filesystem.',
+  });
+});
+
+test('it refuses a call made through call.boxxy more than 4 calls deep', async () => {
+  const ctx = await setupTest();
+
+  const server = await ctx.start([
+    async (call, next) => {
+      if (call.name === 'draft.put') {
+        await call.boxxy.draft.put({ files: {}, baseCommit: '4be1c0de' });
+      }
+
+      return next();
+    },
+  ]);
+
+  const put = server.client('owner').draft.put({ files: {}, baseCommit: '4be1c0de' });
+
+  await expect(put).rejects.toMatchObject({ code: 'call_refused', message: 'too deep' });
+
+  const facts = await ctx.readFacts();
+
+  expect(facts).toStrictEqual([
+    expect.objectContaining({
+      type: 'call.refused',
+      name: 'draft.put',
+      caller: 'owner',
+      reason: 'too deep',
+    }),
+  ]);
+});
+
+test('it records the caller a middleware names through call.as on what that call writes', async () => {
+  const ctx = await setupTest();
+
+  const server = await ctx.start([
+    async (call, next) => {
+      if (call.name === 'versions.put') {
+        const asAuditor = call.as('auditor');
+
+        await asAuditor.draft.put({ files: {}, baseCommit: '4be1c0de' }).catch(() => null);
+      }
+
+      return next();
+    },
+    (call, next) =>
+      call.name === 'draft.put' && call.caller === 'auditor'
+        ? Promise.resolve({ kind: 'refused', reason: 'an auditor puts no draft' })
+        : next(),
+  ]);
+
+  await server.client('owner').versions.put({
+    commit: '4be1c0de',
+    files: { 'deployment.js': buildNoteDeployment(), 'prompts/draft.md': 'Draft the note.' },
+  });
+
+  const facts = await ctx.readFacts();
+
+  expect(facts).toStrictEqual([
+    expect.objectContaining({
+      type: 'call.refused',
+      name: 'draft.put',
+      caller: 'auditor',
+      reason: 'an auditor puts no draft',
+    }),
+  ]);
+});
+
+test('it sends each fact the server writes to the sinks the plug-ins bring', async () => {
+  const ctx = await setupTest();
+  const server = await ctx.start([]);
+
+  await server
+    .client(null)
+    .draft.put({ files: {}, baseCommit: '4be1c0de' })
+    .catch(() => null);
+
+  await waitFor(() => {
+    expect(ctx.sink.batches).toStrictEqual([[1]]);
+  });
+});
+
+test('it refuses to start with no middleware', async () => {
+  const ctx = await setupTest();
+
+  await expect(startServer(ctx.buildParts([]))).rejects.toThrow(
+    "the server can't start: middleware is empty: list at least one middleware",
+  );
+});

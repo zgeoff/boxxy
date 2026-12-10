@@ -10,5 +10,9 @@
   "packages/testing": "0.8.0",
   "adapters/bundler-bun": "0.8.0",
   "modules/versions": "0.8.0",
-  "apps/cli": "0.8.0"
+  "apps/cli": "0.8.0",
+  "modules/dispatch": "0.8.0",
+  "adapters/store-sqlite": "0.8.0",
+  "adapters/evaluator-subprocess": "0.8.0",
+  "apps/server": "0.8.0"
 }
