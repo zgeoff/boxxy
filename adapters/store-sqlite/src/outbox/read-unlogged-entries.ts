@@ -5,8 +5,8 @@ import { match } from 'ts-pattern';
 import type { StoreTables } from '../types.ts';
 
 // Each history row written after the row `afterRow` that no fact after the fact `afterFact`
-// describes, named for an error. A `filed-item-ended` entry needs no fact of its own transaction: it
-// needs the filed item to have ended, which wrote its `item.ended`.
+// describes, named for an error. Each fact describes one row at most. A `filed-item-ended` entry
+// needs the filed item to have ended, which wrote its `item.ended`, and no fact of its own.
 export async function readUnloggedEntries(
   db: Kysely<StoreTables>,
   afterRow: number,
@@ -19,15 +19,25 @@ export async function readUnloggedEntries(
     .execute();
 
   const unlogged: string[] = [];
+  const matched: number[] = [];
 
   for (const row of rows) {
     const fact = pickEntryFact(row);
 
-    const found =
-      fact === null ? await readEndedItem(db, row) : await readFact(db, fact, afterFact);
+    if (fact === null) {
+      if ((await readEndedItem(db, row)) === undefined) {
+        unlogged.push(`the ${row.kind} entry ${row.sequence} of ${row.item}`);
+      }
 
-    if (found === undefined) {
+      continue;
+    }
+
+    const sequence = await readUnmatchedFact(db, fact, afterFact, matched);
+
+    if (sequence === null) {
       unlogged.push(`the ${row.kind} entry ${row.sequence} of ${row.item}`);
+    } else {
+      matched.push(sequence);
     }
   }
 
@@ -115,16 +125,30 @@ function readEndedItem(db: Kysely<StoreTables>, row: EntryRow) {
     .executeTakeFirst();
 }
 
-function readFact(db: Kysely<StoreTables>, fact: EntryFact, afterFact: number) {
+// the sequence of the first fact after `afterFact` that describes the row and is not in `matched`;
+// null for none
+async function readUnmatchedFact(
+  db: Kysely<StoreTables>,
+  fact: EntryFact,
+  afterFact: number,
+  matched: readonly number[],
+): Promise<number | null> {
   let query = db
     .selectFrom('outbox')
     .select('sequence')
     .where('sequence', '>', afterFact)
+    .orderBy('sequence')
     .where((eb) => eb.fn('json_extract', ['fact', sql.lit('$.type')]), '=', fact.type);
 
   for (const [path, value] of fact.fields) {
     query = query.where((eb) => eb.fn('json_extract', ['fact', sql.lit(path)]), '=', value);
   }
 
-  return query.executeTakeFirst();
+  if (matched.length > 0) {
+    query = query.where('sequence', 'not in', matched);
+  }
+
+  const found = await query.executeTakeFirst();
+
+  return found?.sequence ?? null;
 }

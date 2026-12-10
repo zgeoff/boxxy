@@ -403,6 +403,40 @@ test('it rolls back a transaction that writes a history entry with no fact', asy
   expect(ctx.query('SELECT * FROM history')).toStrictEqual([]);
 });
 
+test('it rolls back a transaction that writes two history entries with one fact between them', async () => {
+  const ctx = await setupTest();
+
+  const written = ctx.store.withTransaction(async (transaction) => {
+    await transaction.writeFact({
+      fact: {
+        type: 'message.received',
+        item: 'bx-1',
+        version: 'v-1',
+        try: false,
+        name: 'nudge',
+        by: 'tester',
+        value: { note: 'Shorter.' },
+      },
+      at: 1000,
+    });
+
+    for (const note of ['Shorter.', 'Longer.']) {
+      await transaction.writeHistoryEntry({
+        kind: 'message',
+        item: 'bx-1',
+        name: 'nudge',
+        value: { note },
+        by: 'tester',
+      });
+    }
+  });
+
+  await written.catch(() => {});
+
+  expect(written).rejects.toThrow('the transaction wrote history with no fact');
+  expect(ctx.query('SELECT * FROM history')).toStrictEqual([]);
+});
+
 test('#claimNext takes the run with the lowest sort key that fits under the limit', async () => {
   const ctx = await setupTest();
 
