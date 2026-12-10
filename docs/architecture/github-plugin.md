@@ -23,16 +23,18 @@ built yet, such as the end of a try.
 
 ## The merge rule
 
-The job reads the pull request once and answers on that reading. It never waits for a check, so a
-required check that is pending, has no run at the head, or ended neither green nor red answers
-`stalled` with the names. A flow that wants to wait starts the merge again later. A wait inside the
-job would run past the recipe's timeout, and dispatch settles a timed-out attempt with no outcome.
+The job answers on one reading of the pull request. It never waits for a check, so a required check
+that is pending, has no run at the head, or ended neither green nor red answers `stalled` with the
+names. To run the merge again, list `stalled` in the recipe's `again`, and each run spends one of
+the recipe's `attempts`. A wait inside the job would run past the recipe's timeout, and dispatch
+settles a timed-out attempt with no outcome.
 
 The required checks are the input's `checks` together with the checks the base branch requires, from
 its rulesets and its classic protection. A red check answers `repair` with its name, and so does a
 conflict. GitHub reports the mergeable state as unknown until it has worked out whether the head
-merges, and the job merges anyway, because GitHub refuses a head that conflicts. That refusal
-answers `refused` with GitHub's message.
+merges, which it does again after each push to the base branch, and the job merges anyway, because
+GitHub refuses a head that conflicts. After a refusal, the job reads the pull request again, and
+answers `repair` when GitHub now reads a conflict, or `refused` with GitHub's message.
 
 GitHub merges only while the pull request's head is the commit the merge names. So a push between
 the read and the merge makes GitHub refuse it, and the job reads again and answers `stale` with the

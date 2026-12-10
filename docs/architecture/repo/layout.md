@@ -102,9 +102,10 @@ fails the same imports of a plug-in in lint.
 
 ## Import pins
 
-Each outside system has one adapter or deployed package that talks to it, apart from the exceptions
-below. The `zgeoff/import-zones` rule in `.oxlintrc.json` pins that system's client library to that
-package. A library the domain needs for one job is pinned to the one package whose job needs it:
+Each outside system has one adapter, deployed package or plug-in that talks to it, apart from the
+exceptions below. The `zgeoff/import-zones` rule in `.oxlintrc.json` pins that system's client
+library to that package. A library the domain needs for one job is pinned to the one package whose
+job needs it:
 
 - `@zgeoff/mcp-auth`, the OAuth server, to the auth adapter;
 - `bun:sqlite`, `kysely` and `@zgeoff/kysely-bun-sqlite` to the auth adapter, which opens its own
@@ -121,7 +122,8 @@ needs it as a peer.
 The rule has these other entries:
 
 - **`network`** lets only an adapter or a deployed package call `fetch`. An app reads `fetch` only
-  in `src/main.ts` or a `src/start-*.ts` file, and passes it in as an argument.
+  in `src/main.ts` or a `src/start-*.ts` file, and passes it in as an argument. A plug-in that calls
+  an outside system takes `fetch` from the server install's configuration.
 - **`domain-io`** fails an import of `node:fs`, `node:child_process`, `node:net`, `node:http` or
   `node:https` in a module or lib, and oxlint's `no-restricted-globals` fails any use of `Date`,
   `process` or `Bun` there. Time and settings come in as arguments, so a test or a replay sets them.
