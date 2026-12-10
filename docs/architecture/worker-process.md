@@ -1,12 +1,11 @@
 # The process worker
 
 The process worker runs a step as one command, such as a linter or a test suite, in a fresh git
-worktree of the run's repo, or in an empty folder when the run names no repo, and hands what the
-command left to the tool's own parsing, which returns the step's outcome. The plug-in for the tool
-owns both the command and the parsing, so boxxy knows nothing of any tool. Every process runs
-through one generic worker, `proc`, so the server install lists each tool's body in the worker's
-configuration. The running commands live only in the server's memory, so a restart loses each one,
-and the attempt reads `gone`.
+worktree of the run's repo, or in an empty folder when the run names no repo. The tool's plug-in
+gives the command, and turns its exit code, its output and any report it wrote into the step's
+outcome, so boxxy knows nothing of any tool. One generic worker, `proc`, runs every process, so list
+each tool's body in the server install's configuration of that worker. The worker keeps the running
+commands only in the server's memory, so after a restart their attempts read `gone`.
 
 ```mermaid
 flowchart LR
@@ -18,10 +17,10 @@ flowchart LR
   command -->|stop| killed[killed: failed]
 ```
 
-A body is a process's code: its `command`, its `env` and its `outcome`. A tool plug-in makes one
-with `hostProcess`, from `@boxxy/worker-process/server`, for a handle it declares with the kit's
-`defineProcess`. The body's type lives in the kit, because the server names it and never imports a
-plug-in.
+A process body gives the `command`, the `env` and the `outcome`. In a tool plug-in, declare the
+handle with the kit's `defineProcess`, then give its body with `hostProcess` from
+`@boxxy/worker-process/server`. The body's type lives in the kit, because the server names it and
+never imports a plug-in.
 
 Read [the kit](./kit.md#functions-and-processes) for `defineProcess` and `proc`,
 [dispatch](./dispatch.md#attempts) for how an attempt calls its worker,
@@ -37,13 +36,12 @@ shares code with, and [the facts](./facts.md#usage) for what an attempt's usage 
 
 ## The server install
 
-The install calls `workerProcess({ root, processes })` with every body from every tool plug-in's
-`/server` entry. The plug-in it returns hosts the `proc` worker, and holds each body under its
-process name in `processes`. The server names those processes to each version's check, so a recipe
-whose process the list leaves out fails the put with `unknown-process`. A tool plug-in's own
-`/server` entry gives no `processes`. When the install forgets a body, the put of the first version
-that runs it fails with `unknown-process`, and the owner adds the body to the list. When two bodies
-in the list share a process name, `workerProcess` throws, so the server doesn't start.
+In the server install, call `workerProcess({ root, processes })` with every process body from the
+tool plug-ins' `/server` entries. The plug-in it returns hosts `proc`, and holds each body under its
+process name in `processes`. Leave `processes` unset on the tool plug-ins themselves. The server
+checks each version's recipes against those process names, so when a put fails with
+`unknown-process`, add the missing body to the list. List each process name once: `workerProcess`
+throws on a duplicate, and the server doesn't start.
 
 Give `root` a folder that no other plug-in uses. Each plug-in queues its own fetches into a repo's
 mirror, so two plug-ins on one `root` can fetch into one mirror at once.
@@ -52,21 +50,20 @@ mirror, so two plug-ins on one `root` can fetch into one mirror at once.
 
 The worker parses the recipe's settings with the process's settings schema, then calls `command` for
 the argv. It passes the run's input as the engine stored it, already the output of the step's input
-schema, so a schema's transform runs once. A start that throws, such as on settings the schema
-refuses, a failed clone or a command that can't be found, refuses the attempt with the thrown
-message.
+schema, so a schema's transform runs once. When start throws, the worker refuses the attempt with
+the error's message. Start throws on settings the schema refuses, on a failed clone, and on a
+command the worker can't find.
 
-The command's environment is what `env` returns for the attempt's try, and nothing of the server's,
-so a credential reaches only the command whose body names it. Bun looks up the command's first
-argument on that environment's `PATH`, and on the server's `PATH` when the environment sets none. So
-give each command an absolute path or a `PATH`.
+The worker sets the command's environment to exactly what `env` returns for the attempt's try, so a
+command gets a credential only when its body gives it. Bun looks up the command on the server's
+`PATH` when `env` sets none, so give each command an absolute path or set `PATH` in `env`.
 
-The command's stdin is closed. The worker hands `outcome` the exit code, the whole stdout and stderr
+The worker closes the command's stdin. It passes `outcome` the exit code, all of stdout and stderr
 as text, and the folder, so `outcome` can read a report the command wrote there. A command never
-continues another run's attempt. A command that a signal ends, other than through `stop`, fails the
-attempt with the signal's name, because it has no exit code to parse. An `outcome` that throws fails
-the attempt with its message. The worker reads the result that `outcome` returns as the attempt's
-outcome and value, and the step's outcome schema doesn't check it there.
+continues another run's attempt. When a signal other than `stop` ends the command, the worker fails
+the attempt with the signal's name, because there is no exit code to parse. When `outcome` throws,
+the worker fails the attempt with the error's message. The worker takes the outcome and value that
+`outcome` returns without checking them against the step's outcome schema.
 
 The command runs in its own process group. `stop` sends the group `SIGKILL`, so every process the
 command started ends with it, and the attempt reads `failed` at once. The worker never calls
@@ -89,6 +86,6 @@ start left, then adds the worktree again.
 
 ## Usage
 
-The `usage` that `outcome` returns becomes the attempt's usage, such as the models that a review
-tool called. When `outcome` returns none, the usage reads `unavailable`. A command that is still
-going, a stopped one and a failed one each read `unavailable` too.
+Return the attempt's usage from `outcome`, such as the models that a review tool called. The usage
+reads `unavailable` when `outcome` returns none, and while the command runs, after `stop`, and when
+the attempt fails.

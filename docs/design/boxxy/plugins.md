@@ -36,8 +36,8 @@ place of the sketch's `sqliteStore` and `bunBundler`, it exports `openSQLiteStor
 built yet.
 
 `@boxxy/server` is a library. A server install calls its start function once, with every part it
-picks. The default entry in boxxy's repo passes only boxxy's own parts. The install lists each
-process body from each tool plug-in's `/server` entry in worker-process's `processes`.
+picks. The default entry in boxxy's repo passes only boxxy's own parts. In the server install,
+pass each process body from each tool plug-in's `/server` entry to `workerProcess` in `processes`.
 
 ```ts
 // the owner's server install
@@ -172,7 +172,7 @@ type Answer =
 ### Writing a plug-in
 
 Write a plug-in with [the kit](../../architecture/kit.md#functions-and-processes): its two entries, `defineFunction` and
-`hostFunction`, or `defineProcess` and worker-process's `hostProcess` for a command. boxxy's own plug-ins follow the same rules, and
+`hostFunction`, or `defineProcess` and the process worker's `hostProcess` for a command. boxxy's own plug-ins follow the same rules, and
 [`@boxxy/github`](../../architecture/github-plugin.md) is the worked example of a function.
 
 A plug-in that delivers events from an outside feed to a
@@ -321,8 +321,8 @@ For these plug-ins that means:
   right with a force-push back.
 - **Try pull requests run the repo's CI and show in its list of pull requests while the try runs.**
   They are drafts labelled `try`, and `endTry` closes them.
-- **A server install that leaves a process body out of worker-process's `processes` fails at the put.** The put of a version that runs the process fails with `unknown-process`, which names the process, and the owner adds the body to the install's list. Start-up checks nothing here, because a tool plug-in declares the process and worker-process holds its body.
-- **A command can outlive a server killed outside a service manager or a container,** such as by Ctrl-C in a dev terminal. The server adds no supervisor, signal handler or shutdown hook for it. A person sees the leftover command on the host and kills it.
+- **A server install that leaves a process body out of worker-process's `processes` fails at the put.** When a put fails with `unknown-process`, which names the process, add the body to `workerProcess`'s `processes` in the server install. Start-up checks nothing here, because the tool plug-in declares the process and the process worker plug-in holds its body.
+- **A command can outlive a server killed outside a service manager or a container,** such as by Ctrl-C in a dev terminal. The server has no supervisor, signal handler or shutdown hook for the command. When you find a leftover command on the host, kill it there.
 - **A resume fails when the session's transcript is gone and its worktree is not.** The SDK worker resumes a continued session when it keeps the session's record and worktree, and never checks for the transcript. The failure reaches the owner as a failed attempt with the SDK's error.
 
 ## Builder decides
