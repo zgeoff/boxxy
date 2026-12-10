@@ -1,0 +1,82 @@
+# The SDK worker
+
+The SDK worker runs each agent attempt as a Claude Code session through the Claude Agent SDK, in a
+git worktree of its own, and turns the session's result into the step's outcome. The agent ends its
+turn with structured output that the step's outcome schema checks, so the SDK, not boxxy, re-prompts
+an agent whose answer misses the schema. Everything the worker keeps between calls lives in one
+folder, the `root` that the server install names. The running queries live only in the server's
+memory, so a restart loses each one, and the attempt reads `gone`.
+
+```mermaid
+flowchart LR
+  start[start] --> scope{agent in scope?}
+  scope -->|no| refused[refused]
+  scope -->|yes| tree[worktree at the start commit]
+  tree --> skills[skills plug-in folder]
+  skills --> query["query()"]
+  query -->|result| record[session record]
+  record --> read[read: done, failed or usage-limit]
+```
+
+The plug-in is `@boxxy/worker-agent-sdk`. Its declaration entry exports the `agent-session` worker
+that a deployment's recipes name, and its `/server` entry exports `workerAgentSdk`, which the server
+install passes its configuration. Read
+[the plug-ins design](../design/boxxy/plugins.md#worker-agent-sdk) for the settings, the server
+install's configuration and the options of each query. Read [dispatch](./dispatch.md#attempts) for
+how an attempt calls its worker, and [the facts](./facts.md#usage) for what an attempt's usage
+means.
+
+## Agents and their scope
+
+A recipe names an agent, and the server install's configuration gives each agent its whole
+environment, its most tools, and optionally the steps and repos it may run. The server install
+resolves each secret before it passes the configuration, so the worker takes each environment value
+as plain text and never reads a secret store. The agent's process gets that environment and nothing
+of the server's, so a credential reaches only the agent whose entry names it. Keep every value of an
+agent's environment out of each answer the worker gives: a start's `recorded` bag and a reading's
+reason become facts.
+
+The worker judges an agent's scope twice. At a version's put, it refuses a recipe whose tools go
+past its agent's, a recipe that names `AskUserQuestion`, a recipe for a step its agent's `steps`
+leave out, and a recipe for a step in `requireListed` on an agent that lists no steps. At each
+start, it checks the run's step and repo against the agent's `steps` and `repos` again, and refuses
+with the reason `agent out of scope`, because the configuration can change after the claim and only
+a start sees the run's repo.
+
+## The workspace
+
+The worker keeps one bare mirror per repo under `root/mirrors`, fetched with the server's own git
+credentials, and adds each attempt's worktree under `root/worktrees/<attempt id>`. The worktree
+starts at the head of the remote's default branch after a fetch, or at the `startCommit` that a
+rerun's `rerun` bag carries. A run whose fields hold no `repo` gets an empty folder. Two attempts on
+one repo take turns on its mirror, because two fetches into one mirror fight over its ref locks.
+
+Each attempt also gets a local Claude plug-in folder under `root/plugins/<attempt id>`, whose
+`skills` folder holds each skill the recipe names. The worker copies the skills from `skills/<name>`
+of the skills source at the deployment's pin, which it keeps checked out under `root/skills`, one
+folder per pin. The pin comes from the deployment's settings for the plug-in, which reach the start
+from the version the attempt was claimed under.
+
+`forget` removes the attempt's worktree and plug-in folder, and a start sent again after a restart
+removes what the first start left before it adds the worktree again.
+
+## Sessions and continues
+
+A fresh attempt starts a new session with an id the worker picks, and writes a session record under
+`root/sessions` with the session's repo, start commit and spend. An attempt whose run continues
+another resumes that attempt's session in that attempt's worktree, because Claude Code finds a
+session by the folder it ran in. When the worker has no record or no worktree for the continued
+session, it starts a fresh session and sets `fresh: 'true'` in `recorded`.
+
+## Usage
+
+A resumed session's result counts every query of the session, so the worker reports the result's
+totals less the totals in the session record, which it rewrites at each result. The record keeps no
+totals from an aborted query, so an aborted query's tokens count on the next attempt that continues
+its session. The usage counts come from the result's `modelUsage`, which includes subagents, and the
+cost is the result's `total_cost_usd` with the basis `list-price`. A query still running reads
+`going` with its usage `unavailable`.
+
+A result whose message says the account hit its usage limit reads `usage-limit`, so dispatch returns
+the attempt instead of failing it. The worker matches the message against the SDK's own list of
+usage-limit prefixes, so an SDK upgrade brings each new wording with it.

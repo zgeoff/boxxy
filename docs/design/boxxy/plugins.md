@@ -179,6 +179,8 @@ repeated event file nothing.
 
 ### worker-agent-sdk
 
+Read [the SDK worker](../../architecture/worker-agent-sdk.md) for an agent's scope, the workspace, sessions and usage, which are built. `RanWith.inputs` does not yet name the skills source at its pin.
+
 `worker-agent-sdk` runs each agent attempt through the Claude Agent SDK, which spawns the Claude
 Code binary as a child process in a fresh git worktree.
 
@@ -201,6 +203,8 @@ export const agentSession = defineWorker({
 // the deployment's settings for the plug-in, by plug-in name
 { 'worker-agent-sdk': { skills: { source: 'acme/skills', ref: '<commit>' } } }
 ```
+
+Dispatch passes the deployment's settings for the plug-in as `StartRequest.pluginSettings`, from the version the attempt was claimed under, so a pin change affects new claims only.
 
 ```ts
 // the server install's configuration for worker-agent-sdk
@@ -442,6 +446,8 @@ For these plug-ins that means:
   right with a force-push back.
 - **Try pull requests run the repo's CI and show in its list of pull requests while the try runs.**
   They are drafts labelled `try`, and `endTry` closes them.
+- **A resume fails when the session's transcript is gone and its worktree is not.** The SDK worker resumes a continued session when it keeps the session's record and worktree, and checks no transcript. It reaches the owner as a failed attempt with the SDK's error.
+- **A rotated secret takes effect after a server restart.** The server install resolves each secret when it parses its configuration, so until the restart the stale secret fails visibly.
 
 ## Builder decides
 

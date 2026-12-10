@@ -30,6 +30,10 @@ The GitHub plug-in merges a pull request for a flow, only at the heads the flow 
 every required check is green there. Read [the GitHub plug-in](./github-plugin.md) for the merge
 rule and where the job refuses to write.
 
+boxxy's agent worker is a plug-in that runs each agent attempt as a Claude Code session in a git
+worktree of its own. Read [the SDK worker](./worker-agent-sdk.md) for an agent's scope, the
+workspace it keeps, and how it counts a resumed session's usage.
+
 The `boxxy` command is generated from that contract. It builds and checks a deployment's working
 tree without a server, and calls the server for every other command. Read [the CLI](./cli.md) for
 what the local check skips, which files the CLI reads, and the exit code of each error family.
