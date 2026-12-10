@@ -59,6 +59,6 @@ export function defineFlow<
   Messages extends MessageSchemas = NoKeys,
 >(
   flow: FlowDeclaration<Input, Steps, Reports, Messages>,
-): Flow<FieldsRead<z.output<Input>>, NoInfer<Reports>, NoInfer<Messages>> {
+): Flow<FieldsRead<z.output<Input>>, NoInfer<Reports>, NoInfer<Messages>, NoInfer<Steps>> {
   return flow;
 }

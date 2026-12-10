@@ -30,6 +30,35 @@ test('it types a flow by its input', () => {
   expectTypeOf<Input<typeof writeFlow>>().toEqualTypeOf<{ brief: string; words: number }>();
 });
 
+test('it types a flow by its steps', () => {
+  const draft = defineStep({
+    name: 'draft',
+    input: z.object({ brief: z.string() }),
+    outcomes: { drafted: z.object({ text: z.string() }) },
+  });
+
+  const writer = defineWorker({ name: 'writer', settings: z.object({}) });
+
+  const draftV1 = defineRecipe(draft, {
+    name: 'draft-v1',
+    worker: writer,
+    settings: {},
+    attempts: 1,
+    timeoutMinutes: null,
+  });
+
+  const draftFlow = defineFlow({
+    name: 'draft',
+    input: z.object({ brief: z.string() }),
+    steps: { draft },
+    recipes: { draft: draftV1 },
+    run: () => ({ kind: 'end', reason: 'drafted' }),
+  });
+
+  expectTypeOf<keyof typeof draftFlow.steps>().toEqualTypeOf<'draft'>();
+  expectTypeOf(draftFlow.steps.draft).toEqualTypeOf(draft);
+});
+
 test('it types a message a flow receives and a report it sends by their schemas', () => {
   const chat = { name: 'chat', settings: z.object({ channel: z.string() }) };
 

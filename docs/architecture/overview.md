@@ -32,6 +32,9 @@ The engine replays an item's flow against the item's history, and gives the runs
 its verdict. Read [the engine](./engine.md) for how a key binds to one effect, how a run's result
 and its attempts come from the history, and when an item holds.
 
+A deployment's own tests drive its flows through the engine with history fixtures. Read
+[flow tests](./flow-tests.md) for what a fixture checks and how a pulled history loads.
+
 ## The repo
 
 - [Layout](./repo/layout.md) covers the packages, which package may import which, and where a file

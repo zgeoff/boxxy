@@ -85,65 +85,8 @@ on each live commit and on the files of each draft. No caller sends the server a
 
 ### Tests
 
-The testing package runs the real declarations through the engine's own `evaluate`, with no server
-and no stand-in for the kit.
-
-```ts
-// the deployment repo
-import { buildHistory, evaluate, loadHistory } from '@boxxy/testing';
-
-test('a review that asks for changes sends its findings to a second build', async () => {
-  const history = buildHistory(bug)
-    .done('build', 'build/1', 'built', built) // a value that fits the step's `built` schema
-    .done('review', 'review/1', 'changes-requested', { head, findings })
-    .done('verify', 'verify/1', 'verified', { head });
-
-  const evaluation = await evaluate({ itemType: bug, item: bugItem, history });
-
-  expect(evaluation.intents).toMatchObject([{ kind: 'start', step: 'build', key: 'build/2', input: { findings } }]);
-});
-
-test('the changed flow still merges a real item', async () => {
-  const { item, history } = await loadHistory(buildFlow, 'fixtures/item-412.json'); // from `boxxy history pull`
-
-  expect((await evaluate({ flow: buildFlow, item, history })).verdict).toStrictEqual({ kind: 'end', reason: 'merged' });
-});
-```
-
-```ts
-// @boxxy/testing. It imports libs only: the kit and the engine.
-// A handle name is a key of the flow's `steps`, as in its `recipes`.
-interface HistoryBuilder<K extends AnyFlow> {
-  // a settled attempt; the value must fit the schema of the named outcome of that step
-  done<H extends HandleOf<K>, O extends OutcomeOf<K, H>>(handle: H, key: string, outcome: O, value: ValueOf<K, H, O>): HistoryBuilder<K>;
-  failed(handle: HandleOf<K>, key: string, how?: 'failed' | 'timed-out'): HistoryBuilder<K>;
-  cancelled(handle: HandleOf<K>, key: string): HistoryBuilder<K>;
-
-  // an attempt going now under the key, so the flow's handle reports `going`
-  going(handle: HandleOf<K>, key: string): HistoryBuilder<K>;
-
-  // an item this one filed has ended
-  filedItemEnded(key: string, reason: string): HistoryBuilder<K>;
-
-  // a message the item received; the value must fit the flow's `receives` schema for the name
-  message<M extends MessageOf<K>>(name: M, value: MessageValueOf<K, M>): HistoryBuilder<K>;
-
-  // what a person did: reopened a key, or closed the item
-  retry(key: string): HistoryBuilder<K>;
-  close(reason: string): HistoryBuilder<K>;
-}
-
-declare function buildHistory<K extends AnyFlow>(flow: K): HistoryBuilder<K>;
-declare function loadHistory<K extends AnyFlow>(flow: K, path: string): Promise<{ item: ItemBase; history: HistoryBuilder<K> }>;
-
-// The engine's `evaluate`, with a builder in place of the history and the going keys, and the item's
-// fields parsed by the flow's `input` alone. It returns what the engine's returns, unchanged.
-declare function evaluate<K extends AnyFlow>(input: { flow: K; item: ItemBase; history: HistoryBuilder<K> }): Promise<Evaluation>;
-```
-
-[The engine](./engine.md) defines `Evaluation` and `evaluate`. The history builder gives each
-entry the recipe the flow binds to its handle, counts each key's attempts from 1, and numbers
-the entries in the order of the calls.
+A deployment's own tests drive its flows through the engine with history fixtures. Read
+[flow tests](../../architecture/flow-tests.md) for how.
 
 ### The plan
 
@@ -281,7 +224,6 @@ interface Why {
 
 **Tests**
 
-- `@boxxy/testing` imports the kit and the engine, and no module, adapter or app.
 - `history pull` writes the item and its history entries with their values, and `loadHistory`
   reads that file back to the same entries.
 
