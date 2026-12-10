@@ -1,11 +1,11 @@
 # Dispatch
 
-Dispatch decides which wanted run starts next. The claim reads only what the store already holds:
-each wanted run arrives with its pool and its sort key, computed when the item's evaluation was
-stored. So the claim runs no flow and no deployment code, and its cost grows with the count of
-wanted runs, not of open items. The dispatch module `@boxxy/dispatch` holds the claim, the store
-port and the write of a stored evaluation. The SQLite adapter `@boxxy/store-sqlite` implements the
-port.
+Dispatch decides which wanted run starts next. The claim reads the wanted runs and seats from the
+store, and the live version's limits and pools from the policy. Each wanted run arrives with its
+pool and its sort key, computed when the item's evaluation was stored. So the claim runs no flow and
+no deployment code, and its cost grows with the count of wanted runs, not of open items. The
+dispatch module `@boxxy/dispatch` holds the claim, the store port and the write of a stored
+evaluation. The SQLite adapter `@boxxy/store-sqlite` implements the port.
 
 ```mermaid
 flowchart LR
@@ -23,9 +23,9 @@ goes up by 1 for each cause that can change its evaluation, such as its filing, 
 as [the engine design](../design/boxxy/engine.md#constraints) lists. An item is stale while its
 change count has moved past the count its stored evaluation was computed at.
 
-[The kit](./kit.md#limits-and-pools) owns what a deployment writes for a limit and a pool. The
-worker port, an attempt's states, cancels and the facts dispatch writes are still in
-[the dispatch design](../design/boxxy/dispatch.md).
+Read [the kit](./kit.md#limits-and-pools) for what a deployment writes for a limit and a pool. The
+worker port, an attempt's states, cancels and the facts dispatch writes aren't built yet, so read
+them in [the dispatch design](../design/boxxy/dispatch.md).
 
 ## The field bag
 
@@ -38,19 +38,21 @@ as one step. A match on an item field compares the bag's text with the match val
 
 ## Pools and sort keys
 
-A run sits in the first pool, in the live version's order, whose `takes` matches its bag. A run that
-no pool takes gets no pool and is never claimed. Its pool and sort key are computed with the rest of
+A run sits in the first pool, in the policy's order, whose `takes` matches its bag. A run that no
+pool takes gets no pool and is never claimed. Its pool and sort key are computed with the rest of
 the item's wanted runs, from the pool's `order`, which is deployment code. Call that computation
 where the evaluation runs, never inside a store transaction, so the store's write lock is never held
 while deployment code runs.
 
 A sort key is computed again only when the item's evaluation is stored again. An edit of the item
 counts a change, which makes the item stale, so the claim skips its runs until the next stored
-evaluation computes their keys from the edited fields. A key keeps the time it was first wanted,
-across edits and claims: the store reads it from the key's wanted run, or else from the key's newest
-attempt, which kept it at the claim. So neither an edit nor an attempt that fails sends a run to the
-back of an oldest-first pool. The store keeps no time for a key that an evaluation stops wanting
-before its first claim, so when a later evaluation wants the key again, it takes the new time.
+evaluation computes their keys from the edited fields.
+
+A run's wanted time comes from the store: from the key's wanted run, or else from the key's newest
+attempt, which kept the time at the claim. So a key that stays wanted across an edit or a claim
+keeps the time it was first wanted, and a failed attempt never sends its run to the back of an
+oldest-first pool. A key that an evaluation stops wanting before its first claim has neither row, so
+when a later evaluation wants the key again, it takes the new time.
 
 Sort keys compare element by element, with `null` last and a shorter key first. Two values of
 different types sort `false`, `true`, numbers, then text. Two runs with equal keys go in the order
@@ -66,12 +68,12 @@ count of runs it blocked.
 
 The claim runs in one store transaction. It reads the wanted runs and the seats held, writes the
 attempt as `starting` with a seat in each limit that counts it, removes the wanted run and adds 1 to
-the item's change count. It writes no fact yet. That change makes the item stale, so the item's
-other wanted runs wait for its next evaluation. A limit's `max` comes from the policy at each claim,
-so a lower limit applies to the next claim and never takes a seat back.
+the item's change count. That change makes the item stale, so the item's other wanted runs wait for
+its next evaluation. The claim writes no fact yet. A limit's `max` comes from the policy at each
+claim, so a lower limit applies to the next claim and never takes a seat back.
 
-The store adapter's benchmark fails when a claim over a store of open items passes the budget that
-[the dispatch design](../design/boxxy/dispatch.md#constraints) sets. CI doesn't run it, so run
+The store adapter's benchmark fails when a claim over a store of open items passes the budget in
+[the dispatch design](../design/boxxy/dispatch.md#constraints). CI doesn't run it, so run
 `bun run bench` after a change to the claim or to the tables it reads.
 
 ## Stored evaluations
