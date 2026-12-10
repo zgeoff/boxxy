@@ -1,6 +1,6 @@
 {
   "name": "@boxxy/cli",
-  "version": "0.9.3",
+  "version": "0.9.4",
   "description": "boxxy's command line, generated from its API contract: build and check a deployment locally, and call the server for the rest",
   "homepage": "https://github.com/zgeoff/boxxy/tree/main/apps/cli#readme",
   "bugs": "https://github.com/zgeoff/boxxy/issues",

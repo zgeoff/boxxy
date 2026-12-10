@@ -1,0 +1,17 @@
+# Changelog
+
+## [0.9.4](https://github.com/zgeoff/boxxy/compare/@boxxy/worker-process@0.9.3...@boxxy/worker-process@0.9.4) (2026-12-10)
+
+
+### Features
+
+* **plugins:** run a hosted command as a step's process ([#490](https://github.com/zgeoff/boxxy/issues/490)) ([b975959](https://github.com/zgeoff/boxxy/commit/b975959e12a58a85632be75dba61d023222a51e6))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @boxxy/kit bumped to 0.9.4
+    * @boxxy/model bumped to 0.9.4
+    * @boxxy/worker-agent-sdk bumped to 0.9.4
