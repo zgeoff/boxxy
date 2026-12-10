@@ -125,57 +125,9 @@ interface FlowTools</* …existing parameters */ Reports, Receives> {
 
 A reporter is built: read [the kit](../../architecture/kit.md#reporters).
 
-### Filing an item
+### Filing an item and sending a message
 
-`item.file` is the contract procedure, served as `boxxy item file` and the MCP tool `item_file`,
-that a caller outside any flow uses to start work, such as a lead agent that heard about a bug. It
-takes the same filing a [source](./kit.md#an-item-type-and-a-source) returns, so the CLI, the MCP
-tools, a source and a flow's `items.file` all file one shape.
-
-```bash
-boxxy item file --type idea --key idea/2026-12-08-login-loop --title 'Login loops on refresh' \
-  --fields '{"repo":"acme/web","designMode":"agent",
-    "body":"Users on the beta see the login page again after a refresh."}'
-```
-
-```ts
-const filed = await client.item.file({
-  type: 'idea',
-  key: 'idea/2026-12-08-login-loop', // the caller's stable key: a repeat files nothing
-  title: 'Login loops on refresh',
-  fields: {
-    repo: 'acme/web',
-    body: 'Users on the beta see the login page again after a refresh.',
-    designMode: 'agent', // the fields the example deployment's triage step takes
-  },
-});
-// → { item: 'item-412', filed: true }
-//   or { item: 'item-412', filed: false } when the key is already filed
-//   or error { code: 'fields_refused', message: "The item type 'idea' refuses the fields: …",
-//              next: 'boxxy item file --type idea --key … --fields …' }
-```
-
-The server parses `fields` with the item type's schema, in the live version, and routes the item
-to a flow, as [the engine](./engine.md#routing) defines. The filing writes an `item.filed` fact
-whose `filedBy` names the caller and whose `flow` names the flow the route picked.
-
-### Sending a message
-
-`item.send` is a procedure in the contract, so the CLI and the MCP tools send a message the same
-way.
-
-```bash
-boxxy item send item-388 goAhead \
-  --value '{"pullRequest":{"repo":"acme/widgets","number":412},"head":"9f2c1ab","choice":"merge"}'
-```
-
-```ts
-const value = { pullRequest: { repo: 'acme/widgets', number: 412 }, head: '9f2c1ab', choice: 'merge' };
-const sent = await client.item.send({ item: 'item-388', message: 'goAhead', value });
-// → { item: 'item-388', message: 'goAhead', sequence: 4411 }
-//   or error { code: 'message_unknown', message: "The flow 'land' receives no message 'goAhead'.",
-//              next: 'boxxy item get item-388' }
-```
+`item.file` and `item.send` are built: read [the server](../../architecture/server.md#items-and-runs).
 
 ## Constraints
 

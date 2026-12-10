@@ -155,37 +155,7 @@ clear them when the try ends.
 
 ### Why
 
-```ts
-const why = await client.item.why({ item: 'item-388' });
-// → {
-//     version: 'b3a9…', flow: 'build', trigger: 91822,
-//     reads: ['design', 'build/1', 'review/1', 'verify/1'],
-//     verdict: { kind: 'waiting' }, awaits: [],
-//     wanted: [{ key: 'verify/1', state: 'wanted', pool: 'rest', ahead: 4, limits: [{ name: 'agent-sessions', max: 7, held: 7 }] }]
-//   }
-```
-
-```ts
-// @boxxy/contract. Each field is read from stored data, which Constraints lists.
-interface Why {
-  readonly version: string;
-  readonly flow: string;
-  readonly trigger: number; // the record's sequence of the fact that caused the stored evaluation
-  readonly reads: readonly string[]; // the keys that evaluation read
-  readonly verdict: EvaluationVerdict;
-  readonly awaits: readonly string[]; // the messages the flow waits on
-
-  readonly wanted: readonly {
-    readonly key: string;
-    readonly state: 'wanted' | 'going' | 'used-up';
-
-    // for a run that waits: its pool, the runs ahead of it, and each full limit it counts in
-    readonly pool: string | null;
-    readonly ahead: number | null;
-    readonly limits: readonly { name: string; max: number; held: number }[];
-  }[];
-}
-```
+`item.why` is built: read [the server](../../architecture/server.md#items-and-runs).
 
 ## Constraints
 

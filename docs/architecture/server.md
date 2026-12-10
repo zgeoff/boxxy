@@ -4,17 +4,22 @@ The server is a library, `@boxxy/server`, that an owner's server install starts 
 it picks: the store, the bundler, the middleware and the plug-ins. boxxy has no idea of a person or
 a permission of its own, so the install's middleware names the caller of each call and decides what
 that caller may do. The server refuses any call that leaves the middleware with no caller, and
-records each refusal in the record. The server serves `versions.put` and `draft.put`, and runs no
-claim or attempt loop.
+records each refusal in the record. The server serves every procedure of the contract but the
+local-only `build` and `check`, and runs dispatch's loop and the outbox's sender in its own process.
 
 ```mermaid
 flowchart LR
   request[HTTP request] --> chain[the install's middleware, in order]
   chain -->|"a caller named"| procedure[the procedure]
   chain -->|"refused"| fact["call.refused fact"]
-  procedure --> versions[the versions put]
+  procedure --> versions[versions and their evaluators]
+  procedure --> store[(the store)]
   procedure -->|"declared error or output"| chain
-  outbox[(the outbox)] --> sender[the sink sender] --> sinks[each plug-in's sinks]
+  loop[dispatch's loop] <--> store
+  loop <--> workers[each plug-in's workers, and fn]
+  store -->|"the outbox"| sender[the outbox's sender]
+  sender --> sinks[each plug-in's sinks]
+  sender --> reporters[each plug-in's reporters]
 ```
 
 A server install is the owner's entry that calls `startServer`. A plug-in's `/server` entry gives
@@ -105,14 +110,77 @@ errors carry no list, so the error's message holds every fault as JSON, for an a
 `draft.put` answers every draft with `draft_refused`. Read [the put](./versions.md#the-put) for why
 the put refuses every draft.
 
-## Sinks
+The server loads no code that nobody reviewed, so the calls that need a draft or a working tree
+refuse too:
 
-The sink sender sends the outbox to every sink of every plug-in, one pass at a time, each pass one
-interval after the last ends. The outbox keeps no memory of a refusal, and sends a refused batch
-again on the next call. So the sender remembers each sink that answered `refused-batch` or
-`refused-sink`, and sends it nothing more until the server starts again. After a restart, the sender
-sends the refused batch again.
+- `deployment.plan` answers `build_failed`, whose `next` is `boxxy item list`;
+- `try.file` answers `draft_not_found`;
+- `draft.list` answers an empty list.
 
-The server logs each refusal to stderr. It also logs the reason a sink answers `retry`, and logs it
-again only after the reason changes or the sink takes a batch, so a sink stuck on one batch shows in
-the log without a line for every pass.
+## Items and runs
+
+The item and run calls go through [dispatch's item calls](./items.md#filing-editing-and-ending) and
+its [cancels and retries](./dispatch.md#cancels-and-retries). The caller the middleware named is
+`filedBy.who` on `item.filed`, `by` on `message.received` and `by` on `run.retried`.
+
+- `item.file` takes the same filing that a source returns, and routes the item in the live version.
+  The item's key is the caller's key, so `item.file` answers `filed: false` under a key the store
+  already holds. A route that refuses the fields answers `fields_refused`.
+- `item.send` answers `message_unknown` when the contracts of the item's version hold no such
+  message for the item's flow, and `message_refused` when that version's schema refuses the value.
+  Either refusal writes nothing.
+- `item.edit` parses new fields with the item type's schema in the item's version before it writes,
+  and answers `fields_refused` for fields the schema refuses.
+- `item.why` reads the item's stored evaluation, and each of its runs: a wanted run with its pool,
+  the fresh runs that pool's claim takes first and each full limit that counts it; a key with an
+  attempt going; and the used-up key the stored verdict holds on. It evaluates nothing. An item with
+  no stored evaluation yet answers an empty `version`, its cause as `trigger`, and `waiting`.
+- `history.pull` answers the item as a flow reads it, with an empty body for an item filed with
+  none, and its history entries in order.
+
+A call that needs a version the server doesn't keep fails with `SERVICE_UNAVAILABLE`, an error the
+contract doesn't declare. Versions live only in the server's memory, so after a restart `item.file`,
+and `item.send` or `item.edit` with fields, fail until a put loads the version again. A put of the
+same files gives the same hash, so a pinned item finds its version again too.
+
+`run.retry` answers `key_not_used_up` unless the item's stored verdict holds on the key. The verdict
+names only the first used-up key in the flow's order, so the owner retries a second used-up key
+after the first.
+
+## Dispatch's loop
+
+Dispatch's loop runs one pass at a time, each pass a short interval after the last ends. A pass runs
+[the refresh](./items.md#the-refresh-loop) with the live version, claims runs until
+[the claim](./dispatch.md#the-claim) takes none, then gives each open attempt one
+[tick](./dispatch.md#attempts). The claim reads the live version's limits and pools. A failed
+refresh, claim or tick is logged to stderr, and the pass goes on, so one item holds up no other.
+
+The pass builds each start request from the version the attempt was claimed under, with
+`buildStartRequest` from dispatch. Its `outcomes` wraps the step's outcome schemas from the
+version's contracts in a draft-07 object whose one required property is `result`. Those schemas come
+from zod's default JSON Schema target, so a keyword that draft-07 lacks reaches the worker
+unchanged.
+
+The worker of a recipe on `fn` is the server's `fn` worker, and its plug-in is the plug-in that
+hosts the recipe's function. Every other worker's plug-in is the plug-in that hosts it. The claim
+writes that plug-in's settings into `attempt.claimed`, and the tick passes them to the start.
+
+After the server starts, a pass refreshes and claims nothing until a put makes a version live. A
+pass leaves an attempt whose version the server no longer keeps where it is, until a put loads that
+version again.
+
+## The outbox's sender
+
+The outbox's sender runs one pass at a time, each pass one interval after the last ends. A pass
+sends a batch to every sink of every plug-in, then offers every reporter of every plug-in the facts
+after its cursor. The outbox keeps no memory of a refusal, and sends a refused batch or fact again
+on the next call. So the sender remembers each sink that answered `refused-batch` or `refused-sink`,
+and each reporter that answered `refused`, and sends it nothing more until the server starts again.
+After a restart, the sender sends the refused batch or fact again.
+
+The sender reads a fact's bindings from the version the fact names. When the server no longer keeps
+that version, the reporter's cursor stays before the fact, and the next pass offers it again.
+
+The server logs each refusal to stderr. It also logs the reason a sink or a reporter can't take its
+facts, and logs it again only after the reason changes or the reader takes them, so a reader stuck
+on one fact shows in the log without a line for every pass.

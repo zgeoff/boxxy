@@ -66,16 +66,21 @@ live version's contracts. Once the check passes, the put asks the server install
 hosts each recipe's worker, function or process to judge the recipe from the version's manifest, and
 turns each reason the plug-in gives into a `recipe-refused` fault. A plug-in's code runs in the
 server's process, never in the evaluator, so it judges the recipe's settings as the manifest holds
-them. The evaluator also names each path that a recipe's `deploymentFile()` settings hold, and the
-put reads each one from the source files: a file as itself, a folder as each file under it. A path
-the source lacks is a `missing-deployment-file` fault. A put with any fault stops its evaluator and
-keeps nothing, so the live version stays.
+them.
+
+The evaluator also names each path that a recipe's `deploymentFile()` settings hold, and the put
+reads each one from the source files: a file as itself, a folder as each file under it. A path the
+source lacks is a `missing-deployment-file` fault. The version keeps each path with the recipe that
+names it, so an attempt's start gets its own recipe's files. A put with any fault stops its
+evaluator and keeps nothing, so the live version stays.
 
 The manifest keeps each plug-in's settings from the deployment, as the plug-in's settings schema
 parsed them, by plug-in name. The start request's `pluginSettings` field holds the worker's own
 plug-in's settings from the claimed version, so a change to them reaches new claims only. The
 [attempt tick](./dispatch.md#attempts) fills that field. Read
-[the SDK worker](./worker-agent-sdk.md#the-workspace) for the settings it reads.
+[the SDK worker](./worker-agent-sdk.md#the-workspace) for the settings it reads. The manifest also
+keeps each report and fact binding of each flow with its reporter and the binding's settings, which
+a delivery to that reporter carries.
 
 The versions live only in the server's memory, so a restart loses every version and its evaluator.
 
