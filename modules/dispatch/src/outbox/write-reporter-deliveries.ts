@@ -1,4 +1,4 @@
-import type { ReporterPort } from '@boxxy/kit/server';
+import type { DeliveryAnswer, ReporterPort } from '@boxxy/kit/server';
 import type { DispatchStore, OutboxReader } from '../types.ts';
 import { buildDelivery } from './build-delivery.ts';
 import { pickBindableFact } from './pick-bindable-fact.ts';
@@ -8,9 +8,9 @@ export interface ReporterDeliveriesInput {
   readonly store: DispatchStore;
   readonly reporter: ReporterPort;
 
-  // The flow's binding of the fact to this reporter, in the version the item runs on; null when the
-  // flow binds the fact to no reporter, or to another one.
-  readonly readBinding: (fact: BindableFact) => Promise<DeliveryBinding | null>;
+  // The flow's bindings of the fact to this reporter, in the version the item runs on; empty when
+  // the flow binds the fact to no reporter, or to another one.
+  readonly readBindings: (fact: BindableFact) => Promise<readonly DeliveryBinding[]>;
 
   // the most facts one call reads
   readonly batchSize: number;
@@ -24,8 +24,9 @@ export type ReporterSent =
   | { readonly kind: 'retry'; readonly sequence: number; readonly reason: string }
   | { readonly kind: 'stopped'; readonly sequence: number; readonly reason: string };
 
-// Offers the reporter each fact after its cursor, one delivery at a time, outside any transaction.
-// The cursor passes each fact offered, and stops before one the reporter answered `retry` to.
+// Offers the reporter each fact after its cursor, one delivery per binding, outside any
+// transaction. The cursor passes each fact offered, and stops before one the reporter answered
+// `retry` to, so the next call delivers that fact again under every binding.
 export async function writeReporterDeliveries(
   input: ReporterDeliveriesInput,
 ): Promise<ReporterSent> {
@@ -48,23 +49,16 @@ export async function writeReporterDeliveries(
 
   for (const fact of facts) {
     const bindable = pickBindableFact(fact, input.reporter.reporter.name);
-    const binding = bindable === null ? null : await input.readBinding(bindable);
+    const answer = bindable === null ? null : await writeFactDeliveries(input, bindable);
 
-    if (bindable !== null && binding !== null) {
-      const answer = await input.reporter.deliver(
-        buildDelivery(bindable, binding),
-        binding.settings,
-      );
+    if (answer !== null) {
+      sent = {
+        kind: answer.kind === 'retry' ? 'retry' : 'stopped',
+        sequence: fact.sequence,
+        reason: answer.reason,
+      };
 
-      if (answer.kind !== 'delivered') {
-        sent = {
-          kind: answer.kind === 'retry' ? 'retry' : 'stopped',
-          sequence: fact.sequence,
-          reason: answer.reason,
-        };
-
-        break;
-      }
+      break;
     }
 
     passed = fact.sequence;
@@ -77,4 +71,23 @@ export async function writeReporterDeliveries(
   }
 
   return sent ?? (passed === cursor ? { kind: 'idle' } : { kind: 'passed', through: passed });
+}
+
+type UndeliveredAnswer = Exclude<DeliveryAnswer, { readonly kind: 'delivered' }>;
+
+// Delivers the fact under each binding in order, and returns the first answer that is not
+// `delivered`, or null when every binding took it.
+async function writeFactDeliveries(
+  input: ReporterDeliveriesInput,
+  fact: BindableFact,
+): Promise<UndeliveredAnswer | null> {
+  for (const binding of await input.readBindings(fact)) {
+    const answer = await input.reporter.deliver(buildDelivery(fact, binding), binding.settings);
+
+    if (answer.kind !== 'delivered') {
+      return answer;
+    }
+  }
+
+  return null;
 }

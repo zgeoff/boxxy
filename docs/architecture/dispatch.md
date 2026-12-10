@@ -198,11 +198,13 @@ cursor where it was, and the sender answers `stopped` with the batch's first seq
 reason. Send that sink nothing more until the server starts again.
 
 A reporter gets one delivery at a time: a `report.sent` fact that names it, or an `item.held` or
-`item.ended` fact that the item's flow binds to it. Pass the binding, with its settings and the
-item's type, from the version the item runs on. A fact about a try reaches no reporter. The
-reporter's cursor passes each fact it was offered, delivered or bound to no one, so unbound facts
-never hold it. A delivery the reporter answers `retry` to stays after the cursor, so the next call
-delivers it again. A `refused` answer stops the reporter the way a refused batch stops a sink.
+`item.ended` fact that the item's flow binds to it. Pass every binding of the fact to that reporter,
+each with its settings and the item's type, from the version the item runs on. The reporter gets the
+fact once for each binding. A fact about a try reaches no reporter. The reporter's cursor passes
+each fact it was offered, delivered or bound to no one, so unbound facts never hold it. A fact with
+a delivery the reporter answers `retry` to stays after the cursor, so the next call delivers it
+again under every binding, the ones the reporter already took included. A `refused` answer stops the
+reporter the way a refused batch stops a sink.
 
 ## The history
 

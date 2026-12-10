@@ -28,9 +28,25 @@ async function setupTest() {
       store.withTransaction((transaction) => transaction.readCursor({ kind: 'sink', name })),
 
     // the flow binds every fact it can to the channel `landed`
-    readBinding: () => Promise.resolve({ itemType: 'bug', settings: { channel: 'landed' } }),
+    readBindings: () => Promise.resolve([{ itemType: 'bug', settings: { channel: 'landed' } }]),
 
     seed: {
+      // the item `bx-1` ended as merged
+      itemEnded: () =>
+        store.withTransaction((transaction) =>
+          transaction.writeFact({
+            fact: {
+              type: 'item.ended',
+              item: 'bx-1',
+              version: 'v-hash-1',
+              try: false,
+              reason: 'merged',
+              value: null,
+            },
+            at: 1000,
+          }),
+        ),
+
       // a person's retry of each key on the item `bx-1`, each in its own transaction
       retries: async (keys: readonly string[], at: number) => {
         for (const key of keys) {
@@ -273,7 +289,7 @@ test('#writeReporterDeliveries delivers each report sent to the reporter, with i
   const sent = await writeReporterDeliveries({
     store: ctx.store,
     reporter,
-    readBinding: ctx.readBinding,
+    readBindings: ctx.readBindings,
     batchSize: 10,
   });
 
@@ -309,7 +325,7 @@ test('#writeReporterDeliveries passes a report of a try, and one sent to another
   const sent = await writeReporterDeliveries({
     store: ctx.store,
     reporter,
-    readBinding: ctx.readBinding,
+    readBindings: ctx.readBindings,
     batchSize: 10,
   });
 
@@ -332,7 +348,7 @@ test('#writeReporterDeliveries delivers a delivery the reporter answered retry t
     { kind: 'retry', reason: 'rate limited' },
   ]);
 
-  const input = { store: ctx.store, reporter, readBinding: ctx.readBinding, batchSize: 10 };
+  const input = { store: ctx.store, reporter, readBindings: ctx.readBindings, batchSize: 10 };
   const sent = [await writeReporterDeliveries(input), await writeReporterDeliveries(input)];
 
   expect({ sent, deliveries: reporter.deliveries }).toStrictEqual({
@@ -358,9 +374,36 @@ test('#writeReporterDeliveries stops a reporter that refused a delivery at its s
   const sent = await writeReporterDeliveries({
     store: ctx.store,
     reporter,
-    readBinding: ctx.readBinding,
+    readBindings: ctx.readBindings,
     batchSize: 10,
   });
 
   expect(sent).toStrictEqual({ kind: 'stopped', sequence: 1, reason: 'channel archived' });
+});
+
+test('#writeReporterDeliveries delivers a fact once for each binding the flow gives the reporter', async () => {
+  const ctx = await setupTest();
+
+  await ctx.seed.itemEnded();
+
+  const reporter = createScriptedReporter([]);
+
+  const sent = await writeReporterDeliveries({
+    store: ctx.store,
+    reporter,
+    readBindings: () =>
+      Promise.resolve([
+        { itemType: 'bug', settings: { channel: 'builds' } },
+        { itemType: 'bug', settings: { channel: 'operations' } },
+      ]),
+    batchSize: 10,
+  });
+
+  expect({
+    sent,
+    settings: reporter.deliveries.map((delivered) => delivered.settings),
+  }).toStrictEqual({
+    sent: { kind: 'passed', through: 1 },
+    settings: [{ channel: 'builds' }, { channel: 'operations' }],
+  });
 });
