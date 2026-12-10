@@ -161,9 +161,10 @@ version's contracts in a draft-07 object whose one required property is `result`
 from zod's default JSON Schema target, so a keyword that draft-07 lacks reaches the worker
 unchanged.
 
-The worker of a recipe on `fn` is the server's `fn` worker, and its plug-in is the plug-in that
-hosts the recipe's function. Every other worker's plug-in is the plug-in that hosts it. The claim
-writes that plug-in's settings into `attempt.claimed`, and the tick passes them to the start.
+The worker of a recipe that runs a function on `fn` is the server's `fn` worker, and its plug-in is
+the plug-in that hosts the recipe's function. Every other worker's plug-in is the plug-in that hosts
+it, including an ordinary worker a plug-in names `fn`. The claim writes that plug-in's settings into
+`attempt.claimed`, and the tick passes them to the start.
 
 After the server starts, a pass refreshes and claims nothing until a put makes a version live. A
 pass leaves an attempt whose version the server no longer keeps where it is, until a put loads that

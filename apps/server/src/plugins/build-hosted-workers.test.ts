@@ -65,3 +65,22 @@ test.each([
 
   expect(ctx.workers.findWorker(worker, runs)).toBeNull();
 });
+
+test('it finds an ordinary worker a plug-in names fn when the recipe runs no function', () => {
+  const ctx = setupTest();
+  const shell = createScriptedWorker({ starts: [], readings: [] });
+  const worker = defineWorker({ name: 'fn', settings: z.object({}) });
+
+  const workers = buildHostedWorkers(
+    [
+      {
+        plugin: definePlugin({ name: 'shells', workers: [worker] }),
+        hosts: { fn: shell },
+        functions: {},
+      },
+    ],
+    ctx.functionWorker,
+  );
+
+  expect(workers.findWorker('fn', null)).toStrictEqual({ port: shell, plugin: 'shells' });
+});

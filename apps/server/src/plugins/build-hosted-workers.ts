@@ -9,25 +9,27 @@ export interface HostedWorker {
 }
 
 export interface HostedWorkers {
-  // `runs`: the function a recipe on `fn` names; null for any other worker. Null for a worker no
-  // plug-in hosts.
+  // `runs`: the function or process the recipe runs; null for any other worker. Null for a worker
+  // no plug-in hosts.
   readonly findWorker: (worker: string, runs: string | null) => HostedWorker | null;
 }
 
 // Every worker the plug-ins host, and the `fn` worker, which runs each function in the server's
-// process.
+// process. Only a recipe that runs a function goes through the `fn` worker: a plug-in may name an
+// ordinary worker `fn` too.
 export function buildHostedWorkers(
   plugins: readonly ServerPlugin[],
   functionWorker: WorkerPort,
 ): HostedWorkers {
   return {
     findWorker: (worker, runs) => {
-      const plugin =
-        worker === 'fn'
-          ? plugins.find((candidate) => runs !== null && Object.hasOwn(candidate.functions, runs))
-          : plugins.find((candidate) => Object.hasOwn(candidate.hosts, worker));
+      const isFunction = worker === 'fn' && runs !== null;
 
-      const port = worker === 'fn' ? functionWorker : plugin?.hosts[worker];
+      const plugin = isFunction
+        ? plugins.find((candidate) => Object.hasOwn(candidate.functions, runs))
+        : plugins.find((candidate) => Object.hasOwn(candidate.hosts, worker));
+
+      const port = isFunction ? functionWorker : plugin?.hosts[worker];
 
       return plugin === undefined || port === undefined
         ? null
