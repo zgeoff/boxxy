@@ -1,7 +1,6 @@
 {
   "name": "@boxxy/engine",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.7.1",
   "description": "Evaluates a boxxy flow over an item's history into the runs the item wants and its verdict",
   "homepage": "https://github.com/zgeoff/boxxy/tree/main/libs/engine#readme",
   "bugs": "https://github.com/zgeoff/boxxy/issues",
@@ -22,6 +21,9 @@
       "types": "./dist/index.d.ts",
       "default": "./src/index.ts"
     }
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "scripts": {
     "build": "rm -rf dist && tsrs -p tsconfig.build.json",

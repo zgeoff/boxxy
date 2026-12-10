@@ -20,6 +20,7 @@
         "@boxxy/auth-oauth",
         "@boxxy/content-hash",
         "@boxxy/contract",
+        "@boxxy/engine",
         "@boxxy/git-subprocess",
         "@boxxy/kit",
         "@boxxy/model",
@@ -54,6 +55,10 @@
     },
     "libs/kit": {
       "component": "@boxxy/kit",
+      "initial-version": "0.1.0"
+    },
+    "libs/engine": {
+      "component": "@boxxy/engine",
       "initial-version": "0.1.0"
     }
   }
