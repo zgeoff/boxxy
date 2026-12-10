@@ -59,6 +59,16 @@
         "tiny-invariant": "catalog:",
       },
     },
+    "adapters/evaluator-subprocess": {
+      "name": "@boxxy/evaluator-subprocess",
+      "version": "0.0.0",
+      "dependencies": {
+        "@boxxy/engine": "workspace:*",
+        "@boxxy/versions": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "zod": "catalog:",
+      },
+    },
     "adapters/git-subprocess": {
       "name": "@boxxy/git-subprocess",
       "version": "0.7.2",
@@ -257,6 +267,8 @@
     "@boxxy/dispatch": ["@boxxy/dispatch@workspace:modules/dispatch"],
 
     "@boxxy/engine": ["@boxxy/engine@workspace:libs/engine"],
+
+    "@boxxy/evaluator-subprocess": ["@boxxy/evaluator-subprocess@workspace:adapters/evaluator-subprocess"],
 
     "@boxxy/git-subprocess": ["@boxxy/git-subprocess@workspace:adapters/git-subprocess"],
 
