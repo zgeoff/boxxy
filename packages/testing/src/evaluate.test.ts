@@ -212,6 +212,17 @@ test('it marks a run with an attempt going as going', async () => {
   ]);
 });
 
+test('it marks a run whose going attempt then failed as used up', async () => {
+  const ctx = setupTest();
+  const history = buildHistory(ctx.poemFlow).going('write', 'write/1').failed('write', 'write/1');
+
+  const evaluation = await evaluate({ flow: ctx.poemFlow, item: ctx.poemItem, history });
+
+  expect(evaluation.intents).toStrictEqual([
+    expect.objectContaining({ key: 'write/1', state: 'used-up' }),
+  ]);
+});
+
 test.each(['failed', 'timed-out'] as const)(
   'it holds the item on a key whose attempt %s with no attempts left',
   async (how) => {
@@ -311,6 +322,138 @@ test('#done throws on an outcome the step lacks', () => {
   ).toThrowWithMessage(Error, /no outcome "abandoned"/u);
 });
 
+test('#done throws on an outcome named like an object property', () => {
+  const ctx = setupTest();
+
+  expect(() =>
+    buildHistory(ctx.poemFlow).done('write', 'write/1', 'toString', {}),
+  ).toThrowWithMessage(Error, /no outcome "toString"/u);
+});
+
+test('#failed throws on a handle named like an object property', () => {
+  const ctx = setupTest();
+
+  expect(() => buildHistory(ctx.poemFlow).failed('constructor', 'write/1')).toThrowWithMessage(
+    Error,
+    /no step handle "constructor"/u,
+  );
+});
+
+test('#done keeps a value whose outcome schema refines it asynchronously', async () => {
+  const sign = defineStep({
+    name: 'sign',
+    input: z.object({}),
+    outcomes: {
+      signed: z.object({ name: z.string().refine((name) => Promise.resolve(name.length > 0)) }),
+    },
+  });
+
+  const clerk = defineWorker({ name: 'clerk', settings: z.object({}) });
+
+  const letterFlow = defineFlow({
+    name: 'letter',
+    input: z.object({}),
+    steps: { sign },
+    recipes: {
+      sign: defineRecipe(sign, {
+        name: 'sign-v1',
+        worker: clerk,
+        settings: {},
+        attempts: 1,
+        timeoutMinutes: null,
+      }),
+    },
+    async run(_item, steps) {
+      const signed = await steps.sign.start('sign/1', {});
+
+      return end('signed', signed.value);
+    },
+  });
+
+  const history = buildHistory(letterFlow).done('sign', 'sign/1', 'signed', { name: 'Ada' });
+
+  const evaluation = await evaluate({
+    flow: letterFlow,
+    item: { key: 'letter-1', type: 'letter', title: 'A letter', body: '', fields: {} },
+    history,
+  });
+
+  expect(evaluation.verdict).toStrictEqual({
+    kind: 'end',
+    reason: 'signed',
+    value: { name: 'Ada' },
+  });
+});
+
+test('#evaluate rejects a value that an asynchronous outcome schema refuses', () => {
+  const sign = defineStep({
+    name: 'sign',
+    input: z.object({}),
+    outcomes: {
+      signed: z.object({ name: z.string().refine((name) => Promise.resolve(name.length > 0)) }),
+    },
+  });
+
+  const clerk = defineWorker({ name: 'clerk', settings: z.object({}) });
+
+  const letterFlow = defineFlow({
+    name: 'letter',
+    input: z.object({}),
+    steps: { sign },
+    recipes: {
+      sign: defineRecipe(sign, {
+        name: 'sign-v1',
+        worker: clerk,
+        settings: {},
+        attempts: 1,
+        timeoutMinutes: null,
+      }),
+    },
+    async run(_item, steps) {
+      await steps.sign.start('sign/1', {});
+    },
+  });
+
+  const history = buildHistory(letterFlow).done('sign', 'sign/1', 'signed', { name: '' });
+
+  expect(
+    evaluate({
+      flow: letterFlow,
+      item: { key: 'letter-1', type: 'letter', title: 'A letter', body: '', fields: {} },
+      history,
+    }),
+  ).rejects.toThrow();
+});
+
+test('#message keeps a value whose schema refines it asynchronously', async () => {
+  const letterFlow = defineFlow({
+    name: 'letter',
+    input: z.object({}),
+    steps: {},
+    recipes: {},
+    receives: { send: z.object({ to: z.string().refine((to) => Promise.resolve(to.length > 0)) }) },
+    async run(_item, _steps, tools) {
+      const send = await tools.messages.next('send');
+
+      return end('sent', send.value);
+    },
+  });
+
+  const history = buildHistory(letterFlow).message('send', { to: 'the editor' });
+
+  const evaluation = await evaluate({
+    flow: letterFlow,
+    item: { key: 'letter-1', type: 'letter', title: 'A letter', body: '', fields: {} },
+    history,
+  });
+
+  expect(evaluation.verdict).toStrictEqual({
+    kind: 'end',
+    reason: 'sent',
+    value: { to: 'the editor' },
+  });
+});
+
 test('#message takes only a name the flow receives, with a value of its schema', () => {
   const ctx = setupTest();
 
@@ -325,6 +468,16 @@ test('#message throws on a value that does not fit the message schema', () => {
   const flow: AnyFlow = ctx.poemFlow;
 
   expect(() => buildHistory(flow).message('publish', { venue: 3 })).toThrow();
+});
+
+test('#message throws on a name like an object property', () => {
+  const ctx = setupTest();
+  const flow: AnyFlow = ctx.poemFlow;
+
+  expect(() => buildHistory(flow).message('constructor', {})).toThrowWithMessage(
+    Error,
+    /receives no message "constructor"/u,
+  );
 });
 
 test('#message throws on a message the flow does not receive', () => {

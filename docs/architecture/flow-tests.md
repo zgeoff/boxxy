@@ -39,17 +39,19 @@ It publishes with them at one version, as [How boxxy ships](./repo/release.md) s
 
 Each call on a builder returns a new builder and leaves the old one as it was, so one fixture can
 branch into several tests. An entry takes the step and the recipe that the flow binds to the handle,
-an attempt number counted per key from 1, and the next sequence after the last entry.
+the next attempt number after the highest one under its key, and the next sequence after the last
+entry.
 
 `done` parses the value with the schema of the step's named outcome, and `message` parses it with
 the flow's `receives` schema, so a fixture never holds a value the flow could not get. The kit's
 flow type keeps its steps as a record of any step, so the compiler can't check a handle, an outcome
 or a value. A handle the flow lacks, or an outcome its step lacks, throws when the call runs. The
-compiler does check a message's name and value, because the flow's type keeps its `receives`.
+compiler does check a message's name and value, because the flow's type keeps its `receives`. A
+schema with an async refinement can't parse when the call runs, so `evaluate` parses that value, and
+rejects when the schema refuses it.
 
-`going` marks the key's current attempt, and the builder keeps the key going whatever a later call
-adds under it. Add `going` only for the attempt that is still running when the fixture ends. A
-message's sender is `fixture`, and a filed item's end carries no value.
+`going` marks the key's current attempt, and the key stays going until `done` or `failed` settles an
+attempt under it. A message's sender is `fixture`, and a filed item's end carries no value.
 
 ## The evaluation
 
@@ -65,5 +67,6 @@ empty, so a flow that awaits a deep chain of its own helpers still records every
 
 `loadHistory` reads a JSON file in the shape that the `history.pull` procedure of
 [the contract](./contract.md) returns: the item, and its entries in sequence order. It resolves the
-path against the working directory, and refuses a file whose entry lacks a field of its kind. A test
-can add entries to the loaded builder, and they follow the file's own.
+path against the working directory, and refuses a file whose entry lacks a field of its kind. An
+entry may leave out its value, as JSON leaves out an undefined one. A test can add entries to the
+loaded builder, and they follow the file's own.

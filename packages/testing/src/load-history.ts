@@ -8,6 +8,13 @@ import type { LoadedHistory } from './types.ts';
 
 const sequenceSchema = z.number().int().positive();
 
+// JSON leaves out a key whose value is undefined, such as the value of an item that ended with none.
+// zod types an optional schema's key as optional, and the transform types it as required again.
+const valueSchema = z
+  .unknown()
+  .optional()
+  .transform((value) => value);
+
 const historyEntrySchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('attempt'),
@@ -18,9 +25,9 @@ const historyEntrySchema = z.discriminatedUnion('kind', [
     version: z.string(),
     attemptId: z.string(),
     attempt: z.number().int().positive(),
-    input: z.unknown(),
+    input: valueSchema,
     settled: settledSchema,
-    value: z.unknown(),
+    value: valueSchema,
   }),
   z.object({
     kind: z.literal('cancel'),
@@ -33,7 +40,7 @@ const historyEntrySchema = z.discriminatedUnion('kind', [
     sequence: sequenceSchema,
     key: z.string(),
     reason: z.string(),
-    value: z.unknown(),
+    value: valueSchema,
   }),
   z.object({ kind: z.literal('retry'), sequence: sequenceSchema, key: z.string() }),
   z.object({
@@ -46,7 +53,7 @@ const historyEntrySchema = z.discriminatedUnion('kind', [
     kind: z.literal('message'),
     sequence: sequenceSchema,
     name: z.string(),
-    value: z.unknown(),
+    value: valueSchema,
     by: z.string(),
   }),
   z.object({ kind: z.literal('close'), sequence: sequenceSchema, reason: z.string() }),
@@ -78,6 +85,10 @@ export async function loadHistory<K extends AnyFlow>(
 
   return {
     item: fixture.item,
-    history: buildHistoryBuilder(flow, { entries: fixture.entries, going: [] }),
+    history: buildHistoryBuilder(flow, {
+      entries: fixture.entries,
+      going: [],
+      deferredValues: new Map(),
+    }),
   };
 }

@@ -63,6 +63,9 @@ export interface HistoryBuilder<K extends AnyFlow> {
 export interface HistoryState {
   readonly entries: readonly HistoryEntry[];
   readonly going: readonly { readonly key: string; readonly effect: GoingEffect }[];
+
+  // by entry sequence, each value whose schema refines it asynchronously, parsed when evaluated
+  readonly deferredValues: ReadonlyMap<number, () => Promise<unknown>>;
 }
 
 export interface LoadedHistory<K extends AnyFlow> {

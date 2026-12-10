@@ -4,6 +4,7 @@ import { defineFlow, defineRecipe, defineStep, defineWorker, end } from '@boxxy/
 import { createTempDir } from '@zgeoff/testing/fs';
 import { z } from 'zod';
 import { evaluate } from './evaluate.ts';
+import { historyStates } from './history-states.ts';
 import { loadHistory } from './load-history.ts';
 
 function setupTest() {
@@ -148,6 +149,49 @@ test('it adds the entries a test builds after the entries of the file', async ()
     kind: 'end',
     reason: 'published',
     value: { url: 'https://letters.example/7' },
+  });
+});
+
+test('it reads an entry whose value JSON left out', async () => {
+  const ctx = setupTest();
+
+  const path = await ctx.writeFixture({
+    item: { key: 'item-7', type: 'letter', title: 'A letter', body: '', fields: { text: 'Dear.' } },
+    entries: [{ kind: 'filed-item-ended', sequence: 1, key: 'reply/1', reason: 'sent' }],
+  });
+
+  await expect(loadHistory(ctx.letterFlow, path)).toResolve();
+});
+
+test('it numbers an attempt added to a pulled history after the highest attempt of its key', async () => {
+  const ctx = setupTest();
+
+  const path = await ctx.writeFixture({
+    item: { key: 'item-7', type: 'letter', title: 'A letter', body: '', fields: { text: 'Dear.' } },
+    entries: [
+      {
+        kind: 'attempt',
+        sequence: 1,
+        key: 'proofread/1',
+        step: 'proofread',
+        recipe: 'proofread-v1',
+        version: 'version-a',
+        attemptId: 'attempt-a',
+        attempt: 2,
+        input: { text: 'Dear.' },
+        settled: { kind: 'failed', cause: 'the editor left' },
+        value: null,
+      },
+    ],
+  });
+
+  const loaded = await loadHistory(ctx.letterFlow, path);
+
+  const history = loaded.history.failed('proofread', 'proofread/1');
+
+  expect(historyStates.get(history)?.entries.at(-1)).toMatchObject({
+    attempt: 3,
+    attemptId: 'proofread/1#3',
   });
 });
 
