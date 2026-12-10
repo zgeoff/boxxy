@@ -1,0 +1,85 @@
+# The CLI
+
+`boxxy` is the command a person or an agent runs in a deployment's repo. Each command is one
+procedure of boxxy's API contract, so the CLI, the MCP tools and the server share every input,
+output and error. The CLI adds only what the server can't do: it reads the deployment's working
+tree. `boxxy build` and `boxxy check` run on that tree without a server. Every other command calls
+the server through the contract's client.
+
+The working tree is the folder the command runs in, which holds the deployment's source files.
+
+[The API contract](./contract.md) owns the procedures, their effects and their declared errors.
+[Versions and the evaluator](./versions.md) owns the build, the bundle and the hashes, and
+[the kit](./kit.md#the-check) owns the check and its faults. The commands that call the server are
+designed in [developing a deployment](../design/boxxy/dev-loop.md#commands), and no server serves
+them yet.
+
+## The command tree
+
+`@zgeoff/orpc-cli` generates one command per procedure from the contract, with flags from the input
+schema. The CLI's config hides four generated commands and writes each by hand, because each one
+reads the working tree: `build`, `check`, `plan` and `draft put`. It also names three commands more
+shortly than their procedures: `boxxy plan`, `boxxy why` and `boxxy try`.
+
+`apps/cli/cli.json` holds the generated tree, with each command's usage line, flags and output
+schema, so a pull request that changes a command shows the change in its diff. After you change the
+contract or the CLI's config, run `bun run render:cli` to write the file again. Its test fails when
+the committed file differs from the tree.
+
+## The working tree
+
+The CLI reads every file under the working tree, except files and folders whose names start with a
+dot and every `node_modules` folder. `plan` and `draft put` send those files to the server as text.
+The build's hash covers only the bundle, so a file that the deployment never imports leaves
+`boxxy build`'s hash as it is.
+
+The server bundles the plug-ins its install names. The CLI has no install, so it treats each package
+in the deployment's `dependencies` that resolves from the working tree as a plug-in the deployment
+may import. A deployment that imports a dependency that is no plug-in builds locally, and the
+server's put refuses it.
+
+## The local check
+
+`boxxy check` builds the working tree, loads the bundle in the CLI's own process, and runs the kit's
+check on it. The bundle is the deployment's own code on the owner's machine, so the CLI needs no
+evaluator process. The check returns every fault at once, and the command exits with 1 when it finds
+any.
+
+The local check skips the two comparisons that need a server:
+
+- It passes no live version, so it finds no narrowing of a step's outcomes or a flow's `receives`.
+- It treats each worker, function, process and reporter that the deployment's own plug-ins declare
+  as installed. A recipe that runs a function no plug-in declares is still `unknown-function`.
+
+The server's put applies both comparisons, and it also refuses a recipe's deployment file that the
+source lacks, which the local check doesn't look for.
+
+The check's `version` is the build's hash, the same hash `boxxy build` prints. A version's hash also
+covers the deployment files, so the server's version hash differs from it.
+
+## Errors
+
+A declared error goes to stderr as `{ "error": { "code", "message", "next", "family" } }`, with
+`file` and `line` when the error points at a line of the deployment. The family picks the exit code:
+
+| Family        | Exit code |
+| ------------- | --------- |
+| `refused`     | 1         |
+| `usage`       | 2         |
+| `unavailable` | 3         |
+| `bug`         | 4         |
+
+`@zgeoff/orpc-cli` exits with 1 for every declared error, and nests `next` and the family in the
+error's data, so the CLI rewrites each declared error's line and its exit code. A failure that no
+procedure declares, such as a refused flag or a server that doesn't answer, keeps the generator's
+own line, `{ "error": { "kind", "message" } }`, and its exit code. A build that fails is the
+declared `build_failed`, whose `next` is `boxxy check`, the command that lists every fault.
+
+## The server
+
+The CLI calls the server at the origin in `BOXXY_URL`, under the path `/rpc`. A command that calls
+the server refuses with a `usage` failure when `BOXXY_URL` is unset, and `build` and `check` never
+read it.
+
+The CLI's tests call a stand-in server that implements the procedures each test needs from the
+contract. Only an app imports `@orpc/server`, the library that serves the contract.

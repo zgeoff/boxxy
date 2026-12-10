@@ -21,8 +21,8 @@ Add a procedure under a new name instead, and give it its own row in the procedu
 
 Three commands are shorter than their procedure's path: `boxxy plan` runs `deployment.plan`,
 `boxxy why` runs `item.why`, and `boxxy try` runs `try.file`. The generator names them
-`boxxy deployment plan`, `boxxy item why` and `boxxy try file`, so a CLI built from the contract
-must name those three commands itself.
+`boxxy deployment plan`, `boxxy item why` and `boxxy try file`, so
+[the CLI](./cli.md#the-command-tree) names those three commands itself.
 
 ## Effects
 
@@ -44,9 +44,8 @@ oRPC still counts the error as declared. Declare each error in the table of decl
 error each procedure declares with no data, and fail when oRPC counts it as undeclared or its `next`
 is not a `boxxy` command.
 
-The CLI generator, `@zgeoff/orpc-cli`, reads no family: it exits with 1 for every declared error. A
-CLI built from the contract must map each family to its exit code itself, as the
-[error design](../design/boxxy/dev-loop.md#errors) asks.
+The CLI generator, `@zgeoff/orpc-cli`, reads no family: it exits with 1 for every declared error.
+[The CLI](./cli.md#errors) maps each family to its exit code itself.
 
 ## Tool names and descriptions
 
@@ -70,8 +69,8 @@ from the contract.
 
 `build` and `check` carry a local-only mark: the CLI runs them on the working tree, and the server
 serves no handler for them. The CLI generator, `@zgeoff/orpc-cli`, has no local-only mark of its own
-and gives every procedure a command that calls the server. So a CLI built from the contract must
-hide the generated `build` and `check` commands, and add its own that call the build function.
+and gives every procedure a command that calls the server. So [the CLI](./cli.md#the-command-tree)
+hides the generated `build` and `check` commands, and adds its own that call the build function.
 
 ## Changing a procedure
 

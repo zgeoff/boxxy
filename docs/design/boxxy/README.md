@@ -23,7 +23,9 @@ and deployment declarations, and the check of a deployment, described in
 item, described in [the engine](../../architecture/engine.md); its explorer is still unbuilt. The
 engine lib also builds a deployment's files into a bundle. The versions module, the bundler on Bun
 and the evaluator's child process turn the bundle into a version and evaluate it, described in
-[versions and the evaluator](../../architecture/versions.md). The other packages on `main` are the
+[versions and the evaluator](../../architecture/versions.md). The CLI builds and checks a
+deployment's working tree, and calls the server for the rest, described in
+[the CLI](../../architecture/cli.md). The other packages on `main` are the
 ones the rebuild keeps.
 
 A builder reads the terms below and [what lives where](#what-lives-where), then the doc for the
@@ -195,7 +197,7 @@ The packages below sit in the folders [the layout](../../architecture/repo/layou
 
 ```text
 apps/      server                  published as a library; its default entry wires boxxy's parts
-           cli                     generated from the contract
+           cli                     built: generated from the contract
 libs/      kit                     the define* functions (built in part) and the check
            engine                  evaluates a flow over a history; the explorer
            model                   rewritten: item, run, attempt, history, seat, fact
