@@ -29,6 +29,11 @@ flowchart LR
 
 ### The server install
 
+Read [the server](../../architecture/server.md) for the start-up refusals, the `fn` worker and the
+sink sender, which are built. `@boxxy/server/adapters` exports `openSQLiteStore(path)` and
+`createBunBundler` in place of the two adapters below. `tokenAuth`, processes, feeds, `endTry` and
+the reporters' delivery are not built yet.
+
 `@boxxy/server` is a library. A server install calls its start function once, with every part it
 picks. The default entry in boxxy's repo passes only boxxy's own parts.
 
@@ -103,6 +108,10 @@ interface RunningServer {
 ```
 
 ### Middleware
+
+Read [the server](../../architecture/server.md#the-middleware-chain) for the chain, `call.boxxy`,
+`call.as` and `call.refused`, which are built. The authentication middleware and the MCP endpoint
+are not built yet.
 
 Every call to the server, from the CLI, the MCP endpoint or the public door, runs through the server
 install's middleware, in the order the install lists it. A middleware names the caller, refuses a

@@ -111,6 +111,8 @@ type ItemVersion = { readonly kind: 'live' } | { readonly kind: 'pinned'; readon
 
 - The server builds every bundle itself, from source files: a commit's for the live version, and the
   files a caller puts for a draft. The hash is always the server's.
+- The deployment's CI puts each commit merged to its main branch through `versions.put`. The server
+  fetches no commit itself. A put that fails returns its faults to that caller and stores nothing.
 - Read [the bundle](../../architecture/versions.md#the-bundle) for what a deployment may import and what the bundle
   holds.
 - An item's version is set when the item is filed, and no call changes it. An item on `live` is

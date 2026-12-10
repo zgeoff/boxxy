@@ -61,10 +61,14 @@ The puts run one at a time, so each commit is checked against the version that t
 made live.
 
 For a commit, the put builds the bundle, starts an evaluator on it, and asks for a check against the
-live version's contracts. The evaluator also names each path that a recipe's `deploymentFile()`
-settings hold, and the put reads each one from the source files: a file as itself, a folder as each
-file under it. A path the source lacks is a `missing-deployment-file` fault. A put with any fault
-stops its evaluator and keeps nothing, so the live version stays.
+live version's contracts. Once the check passes, the put asks the server install's plug-in that
+hosts each recipe's worker, function or process to judge the recipe from the version's manifest, and
+each reason is a `recipe-refused` fault. A plug-in's code runs in the server's process, never in the
+evaluator, so it judges the recipe's settings as the manifest holds them. The evaluator also names
+each path that a recipe's `deploymentFile()` settings hold, and the put reads each one from the
+source files: a file as itself, a folder as each file under it. A path the source lacks is a
+`missing-deployment-file` fault. A put with any fault stops its evaluator and keeps nothing, so the
+live version stays.
 
 The versions live only in the server's memory, so a restart loses every version and its evaluator.
 

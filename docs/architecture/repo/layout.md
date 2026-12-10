@@ -22,7 +22,8 @@ are the ones on `main`. Find the packages the rebuild adds in the
 ```text
 boxxy/
 ├── apps/                  build the adapters and pass them to the modules
-│   └── cli/               the `boxxy` command, generated from the contract
+│   ├── cli/               the `boxxy` command, generated from the contract
+│   └── server/            the server as a library, which an owner's server install starts
 ├── modules/               the domain; no I/O, no adapter imports
 │   ├── dispatch/          claims wanted runs, runs their attempts, and stores evaluations
 │   └── versions/          builds a deployment into a version, and loads it in an evaluator
