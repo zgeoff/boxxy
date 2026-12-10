@@ -7,6 +7,7 @@ import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { createSQLiteStore } from '../src/create-sqlite-store.ts';
 import { openStoreDatabase } from '../src/open-store-database.ts';
+import { pickP99 } from '../src/test-utils/pick-p99.ts';
 import { seedOpenItems } from '../src/test-utils/seed-open-items.ts';
 import { seedWantedRunAgain } from '../src/test-utils/seed-wanted-run-again.ts';
 
@@ -44,10 +45,9 @@ export default defineBench({
 
         const p99Ms = pickP99(claimTimesMs);
 
-        invariant(
-          p99Ms <= budgetMs,
-          `the claim's p99 is ${p99Ms.toFixed(2)}ms, over ${budgetMs}ms`,
-        );
+        if (p99Ms > budgetMs) {
+          throw new Error(`the claim's p99 is ${p99Ms.toFixed(2)}ms, over ${budgetMs}ms`);
+        }
 
         return Promise.resolve();
       },
@@ -68,10 +68,3 @@ export default defineBench({
     });
   },
 });
-
-// the nearest-rank p99, which is the slowest claim when fewer than 100 ran
-function pickP99(timesMs: readonly number[]): number {
-  const sorted = timesMs.toSorted((left, right) => left - right);
-
-  return sorted[Math.ceil(sorted.length * 0.99) - 1] ?? 0;
-}
