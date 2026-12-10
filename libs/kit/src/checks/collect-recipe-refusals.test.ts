@@ -98,3 +98,17 @@ test('it asks the plug-in that hosts a recipe process', () => {
     { kind: 'recipe-refused', recipe: 'lint-v1', reason: 'lint runs on no try' },
   ]);
 });
+
+test('it asks the plug-in that hosts an ordinary worker named fn, which runs no function', () => {
+  const quickWorker = defineWorker({ name: 'fn', settings: z.object({}) });
+  const quick = definePlugin({ name: 'quick', workers: [quickWorker] });
+
+  const refusals = collectRecipeRefusals(
+    [{ name: 'tidy-v1', step: 'tidy', worker: 'fn', runs: null, settings: {} }],
+    [{ plugin: quick, refuseRecipe: () => 'tidy runs on no try' }],
+  );
+
+  expect(refusals).toStrictEqual([
+    { kind: 'recipe-refused', recipe: 'tidy-v1', reason: 'tidy runs on no try' },
+  ]);
+});

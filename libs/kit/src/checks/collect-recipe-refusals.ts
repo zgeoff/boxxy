@@ -43,15 +43,14 @@ export function collectRecipeRefusals(
   });
 }
 
-// `fn` and `proc` are the kit's generic workers, which run a function or a process by its name.
+// Only a recipe that runs a function or a process goes through the kit's `fn` or `proc` worker. A
+// plug-in may name an ordinary worker `fn` too.
 function isHostedBy(recipe: HostedRecipe, plugin: Plugin): boolean {
-  if (recipe.worker === 'fn') {
-    return (plugin.functions ?? []).some((handle) => handle.name === recipe.runs);
+  if (recipe.runs === null) {
+    return (plugin.workers ?? []).some((hosted) => hosted.name === recipe.worker);
   }
 
-  if (recipe.worker === 'proc') {
-    return (plugin.processes ?? []).some((handle) => handle.name === recipe.runs);
-  }
+  const handles = recipe.worker === 'fn' ? plugin.functions : plugin.processes;
 
-  return (plugin.workers ?? []).some((hosted) => hosted.name === recipe.worker);
+  return (handles ?? []).some((handle) => handle.name === recipe.runs);
 }
