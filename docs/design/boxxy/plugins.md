@@ -380,31 +380,7 @@ interface GithubPort {
 
 ### sink-jsonl and reporter-jsonl
 
-`@boxxy/sink-jsonl` is boxxy's built-in fact sink, and `@boxxy/reporter-jsonl` its built-in
-reporter. Both are plug-ins. Each appends one JSON line to a file, so boxxy runs a deployment end to end with nothing
-outside it, and an agent reads the record from a file.
-
-```ts
-// @boxxy/sink-jsonl/server
-export function sinkJsonl(config: { path: string }): ServerPlugin; // one sink, named `jsonl-file`
-
-// @boxxy/reporter-jsonl/server
-export function reporterJsonl(config: { path: string }): ServerPlugin; // the `jsonl-file` reporter
-
-// the server install's configuration
-{
-  sinkJsonl: { path: '/var/lib/boxxy/facts.jsonl' },
-  reporterJsonl: { path: '/var/lib/boxxy/reports.jsonl' },
-}
-// facts.jsonl   → {"sequence":41,"type":"attempt.settled",…}
-// reports.jsonl → {"kind":"report","sequence":42,"item":"it_7k2","report":"goAhead","value":{…}}
-```
-
-- The sink appends each fact as one line, in the batch's order, and answers `stored` only after the
-  append is flushed. A sink restart can append a batch twice; a consumer drops a repeat by
-  `sequence`.
-- The `jsonl-file` reporter takes no settings, and appends each delivery as one line.
-- The server install's configuration names both paths. A deployment names neither.
+Read [the JSONL sink and reporter](../../architecture/jsonl-plugins.md), which are built.
 
 ### The try boundary
 

@@ -22,6 +22,10 @@ The server serves the contract behind the server install's middleware, which nam
 [the server](./server.md) for what refuses a call, what the server records for a refusal, and what
 the server starts with its plug-ins.
 
+boxxy's own sink and reporter are plug-ins that append each fact and each report to a JSON-lines
+file. Read [the JSONL sink and reporter](./jsonl-plugins.md) for what each line holds and when a
+line repeats.
+
 The `boxxy` command is generated from that contract. It builds and checks a deployment's working
 tree without a server, and calls the server for every other command. Read [the CLI](./cli.md) for
 what the local check skips, which files the CLI reads, and the exit code of each error family.

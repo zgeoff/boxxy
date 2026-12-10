@@ -213,8 +213,8 @@ adapters/  store-sqlite · git-subprocess
 plugins/   worker-agent-sdk        runs each agent session through the Claude Agent SDK
            worker-process          runs a command in a worktree, for a plug-in that parses its output
            github                  the merge step, the merge job and its GitHub port
-           reporter-jsonl          the built-in reporter, a JSON-lines file
-           sink-jsonl              the built-in fact sink, a JSON-lines file
+           reporter-jsonl          built: the built-in reporter, a JSON-lines file
+           sink-jsonl              built: the built-in fact sink, a JSON-lines file
 packages/  testing                 history fixtures, and the engine's evaluate
 examples/  deployment              an unpublished deployment of invented steps
 ```
