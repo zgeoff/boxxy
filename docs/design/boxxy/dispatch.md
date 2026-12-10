@@ -45,15 +45,12 @@ An attempt's states are built: read [dispatch](../../architecture/dispatch.md#at
 
 ### The store
 
-The server's store holds these tables, beside the built ones that
+The server's store holds this table, beside the built ones that
 [dispatch](../../architecture/dispatch.md#the-store) describes. The first version starts from an
 empty store.
 
 ```text
-items             key, type, title, body, fields, version (ItemVersion), filed_by, state
 versions          hash, role (live, draft), bundle, manifest, put_by, expires_at
-outbox            sequence, fact, sent; as the record defines it
-cursors           consumer (a sink or a reporter), sequence
 ```
 
 ## Constraints

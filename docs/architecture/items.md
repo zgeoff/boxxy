@@ -1,0 +1,71 @@
+# Items and the refresh loop
+
+An item is one piece of work that a deployment's flow drives, such as a bug to fix. Dispatch files
+each item once, routes it to its flow at the filing, and keeps its evaluation fresh: the refresh
+loop evaluates each stale item in its version's evaluator, writes what the flow asked for, and
+places each wanted run in a pool. The dispatch module `@boxxy/dispatch` holds the item calls and the
+loop, and the SQLite adapter `@boxxy/store-sqlite` stores the items. Read [dispatch](./dispatch.md)
+for the change count, the stored evaluation and the claim, and [the engine](./engine.md) for what an
+evaluation holds.
+
+## Filing, editing and ending
+
+`fileItem` routes a new item in its version's evaluator, outside any transaction. Then, in one
+transaction, it writes the item with the flow it routed to and writes `item.filed`, which names that
+flow. No later evaluation routes the item again, so a changed route applies only to items filed
+after the change. A key the store already holds files nothing and answers `exists`, and a refused
+route files nothing and answers `refused` with the fault. A new item is stored stale, so the refresh
+loop evaluates it. Its version, `live` or pinned to a hash, is set at the filing and never changes.
+
+`editItem` writes `item.edited` with each part that changed, title, body or fields, and counts a
+change. An edit that changes nothing writes nothing. `writeMessage` writes `message.received` and
+the `message` entry. A close writes the `close` entry and ends the item in the same transaction, so
+its fact is the item's `item.ended`. Each of the three answers `not-found` or `ended` for an item
+the store doesn't hold or that has ended.
+
+An item ends through a close or through an evaluation whose verdict is `end`. The transaction that
+ends it writes `item.ended`, removes its wanted runs, and writes a `cancel` entry for each key with
+an open attempt that no `cancel` entry stopped yet. It also writes a `filed-item-ended` entry into
+each open item whose stored filings hold the ended item's key, so the item that filed it sees the
+end at its next evaluation.
+
+## The refresh loop
+
+`runRefresh` evaluates each stale open item until it is fresh, and answers how many items were
+stale. For each item, it reads the item, its change count, its history, its going keys, its return
+counts, its wanted times and its stored filings in one transaction. Then it evaluates the item in
+the evaluator of the item's version: the live version for an item on `live`, else the version the
+item is pinned to. A pinned item whose version the server no longer keeps stays stale, and the loop
+skips it.
+
+Outside any transaction, the loop then checks each filing that the store doesn't hold yet. The
+item's version must have the filing's item type, which is an `unknown-item-type` fault otherwise,
+and the filing must route in that version, which is a `filing-refused` fault otherwise. Then it
+places the item's wanted runs with one `order` request to the live version's evaluator, which
+answers each run's pool and sort key. A failed check or a failed order holds the item with the
+reason `flow fault` and that one fault, and the evaluation writes no intent.
+
+The loop writes in one transaction, and only while the item's change count still holds the value it
+read. When the count moved, it writes nothing and reads the item again. The transaction writes:
+
+- a `cancel` entry and `run.cancelled` for each cancel intent;
+- a `report` entry and `report.sent` for each report intent, naming the reporter the flow binds the
+  report to;
+- each new filing, as an item that runs on the filing item's version and its try, with `item.filed`;
+- a `filed-item-ended` entry for a filing under a key whose item has already ended;
+- the item's end, when the verdict is `end`;
+- the stored evaluation and its wanted runs, through the evaluation write.
+
+Each entry the transaction writes counts a change, so the item stays stale and the loop evaluates it
+again over its own entries. A key with a `cancel` or `report` entry writes none again, so the loop
+stops once an evaluation writes no entry. A flow that files a new item on every evaluation never
+lets the loop stop.
+
+The engine writes filing keys as the flow wrote them. The loop stores each filing of a try item
+under `<try id>/<key>`, and strips that scope from every history key and going key it passes to the
+engine, so the replay sees the keys the flow wrote. The stored evaluation's filings hold the scoped
+keys.
+
+Each item keeps the cause of its latest change: the first fact of the last transaction that counted
+a change for it. A transaction that writes no fact keeps the cause before it. The stored evaluation
+records that cause as its `trigger`, and an item a flow files records it in its `filedBy`.

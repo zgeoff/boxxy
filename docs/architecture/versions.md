@@ -3,16 +3,16 @@
 boxxy turns a deployment's source files into a version: one bundle of the deployment's code, checked
 by the kit, with the files its recipes read. The code in a bundle never runs in the server's
 process. Each version gets an evaluator, a child process that loads the bundle and answers the
-server's requests to check the deployment, evaluate an item's flow, or parse a value with one of its
-schemas. Each request loads the bundle into a fresh context, so the same request gets the same
-answer however many came before it.
+server's requests to check the deployment, evaluate an item's flow, route an item, place runs in
+pools, or parse a value with one of its schemas. Each request loads the bundle into a fresh context,
+so the same request gets the same answer however many came before it.
 
 ```mermaid
 flowchart LR
   files[source files] -->|"bundler"| build[buildVersion]
   build -->|"bundle, hash"| check[check in a new evaluator]
   check -->|"manifest, deployment files"| version[(version)]
-  refresh[evaluate and parse requests] --> evaluator[the version's evaluator]
+  refresh[evaluate, route, order and parse requests] --> evaluator[the version's evaluator]
   version --- evaluator
 ```
 
@@ -21,8 +21,8 @@ live, so the live version can lag the deployment repo's main branch. The next co
 compares against the live version's contracts.
 
 Read [the kit](./kit.md#the-check) for the check and its faults, and [the engine](./engine.md) for
-`evaluate`. Read [the versions design](../design/boxxy/versions.md) for drafts, the version an item
-records, and keeping bundles across a restart, which are not built yet.
+`evaluate` and `route`. Read [the versions design](../design/boxxy/versions.md) for drafts and
+keeping bundles across a restart, which are not built yet.
 
 ## The bundle
 
@@ -100,14 +100,22 @@ An error that bundle code throws comes from the context's own `Error`, so `insta
 false for it. Test an error with `Error.isError`, as the engine and the kit's check do, or its
 message reads as `Error: <message>`.
 
+A `route` request runs the engine's `route` in the item's own version, and answers `threw` when the
+version has no item type of that name. An `order` request goes to the live version, whose pools
+place every run. It puts each run in the first pool whose `takes` matches the run's field bag, and
+calls that pool's `order` with the run's item fields, step, recipe, wanted time and filing time. A
+run that no pool takes gets no pool and no sort key. An `order` that throws or answers no sort key
+fails the whole request as `threw`.
+
 A callback that a flow chains on a handle without awaiting it can throw during the drain. The
 evaluator logs that rejection to its stderr and keeps answering.
 
 ## Time limits
 
 The server kills an evaluator that passes the load limit while it starts or answers a check, or the
-shorter request limit while it answers an evaluation or a parse. Read
+shorter request limit while it answers an evaluation, a parse, a route or an order. Read
 [the versions design](../design/boxxy/versions.md#constraints) for both limits. A killed evaluation
-holds its item with the `timed-out` fault, and a killed parse fails with a message. The next request
-starts a new evaluator, so a flow that loops forever costs its own item and no other. An evaluator
-that exits on its own fails the request it was answering, and the next request starts a new one too.
+holds its item with the `timed-out` fault, a killed route or order answers `timed-out`, and a killed
+parse fails with a message. The next request starts a new evaluator, so a flow that loops forever
+costs its own item and no other. An evaluator that exits on its own fails the request it was
+answering, and the next request starts a new one too.

@@ -88,23 +88,15 @@ interface Version {
   readonly files: ReadonlyMap<string, string>;
 }
 
-interface Evaluator {
-  // looks up the item's type in the version, and calls `evaluate` in that version's process
-  evaluate(request: EvaluateRequest): Promise<Evaluation>; // Evaluation: the engine
-  // parses a start's settings, an outcome's value, a filing's fields or a message's value with the
-  // version's schema
-  parse(request: ParseRequest): Promise<Result<unknown, readonly string[]>>;
-}
-
 // Starts the evaluator for one version, which then answers a check, an evaluation or a parse.
 interface EvaluatorHost {
   start(load: { readonly bundle: Uint8Array; readonly installed: Installed }): EvaluatorProcess;
 }
-
-// model lib: what an item records, set when it is filed. `pinned.version` is the version hash of
-// a draft.
-type ItemVersion = { readonly kind: 'live' } | { readonly kind: 'pinned'; readonly version: string };
 ```
+
+The `Evaluator` port and the model lib's `ItemVersion` are built: read
+[the evaluator](../../architecture/versions.md#the-evaluator) for its requests, and
+[items](../../architecture/items.md#filing-editing-and-ending) for the version an item records.
 
 ## Constraints
 
@@ -119,8 +111,6 @@ type ItemVersion = { readonly kind: 'live' } | { readonly kind: 'pinned'; readon
 - An item's version is set when the item is filed, and no call changes it. An item on `live` is
   evaluated under whichever version is live, so a merged change or a revert moves it. Before a
   change merges, [the plan](./dev-loop.md) shows each open item on `live` that it would change.
-- Limits and pools come from the live version for every item, and a pool's `order` runs in the live
-  version's evaluator.
 - An attempt records the hash of the version it was claimed under, and its result is parsed with
   that version's schema. The server keeps a version's bundle stored while an open item is pinned to
   it or an attempt claimed under it is unsettled, and loads it again after a restart.

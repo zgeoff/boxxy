@@ -28,15 +28,11 @@ its input, its evaluation and its faults.
 
 ### Routing
 
-The engine lib's `route` is built: read [the engine](../../architecture/engine.md#routing). It runs
-in the same evaluator as `evaluate`.
+The engine lib's `route` is built: read [the engine](../../architecture/engine.md#routing), and
+[items](../../architecture/items.md#filing-editing-and-ending) for how a filing routes an item once and files
+nothing on a refusal.
 
-- The server routes an item once, when it files it, whether a person, a source or a flow files it.
-  The filing stores the flow's name on the item and on its `item.filed` fact, and no later
-  evaluation routes it again. A changed route applies only to items filed after the change.
-- A refusal from `route` files nothing: the API answers `fields_refused`, a flow's filing is a
-  `filing-refused` fault, and a source logs the filing it dropped.
-- A route that throws or passes the evaluator's time limit files nothing, the same way.
+- The API answers a refused route with `fields_refused`, and a source logs the filing it dropped.
 
 ### The history
 
@@ -177,48 +173,13 @@ interface ExploredPath {
   wanted run. A person's `retry` entry under the key reopens it.
 - `cancel()` on the handle of a filed item changes nothing.
 
-**Filings**
+**Filings and the stored evaluation**
 
-- A `file` intent files its item once per key. Under a key the store already holds, it files
-  nothing, and the handle follows the item that holds the key.
-- When an item ends, the transaction that ends it writes a `filed-item-ended` entry into each open
-  item whose stored `filings` hold its key. A filing that binds to an item that has already ended
-  gets the entry in the transaction that stores the evaluation.
-- Before the refresh loop files anything, it checks each `file` intent: the version has the item
-  type, the type's schema accepts the fields, and the item routes to a flow that accepts them. A
-  filing that fails any of these is an `unknown-item-type` or a `filing-refused` fault on the
-  filing item, which holds with `flow fault` and files nothing.
-- The engine writes filing keys unscoped. The refresh loop scopes each filing key of a try item to
-  the try id when it stores the filing, and strips that scope from every key it passes back to
-  `evaluate`, so a replay sees the keys the flow wrote.
-- A filed item is stored stale and evaluated by the refresh loop. No evaluation runs inside another.
-- An item whose own fields its item type's schema, or its flow's `input`, refuses, such as after an
-  edit, holds with a `fields-refused` fault.
+Read [items](../../architecture/items.md#filing-editing-and-ending) and
+[the refresh loop](../../architecture/items.md#the-refresh-loop) for the built part.
 
-**The stored evaluation**
-
-- Each of these causes adds 1 to the item's `changes`, in the transaction that wrote the cause: the
-  filing of the item; a history entry whose key is in the stored reads, the refresh loop's own
-  `cancel` and `report` entries included; a `message` entry; a `close` entry; an edit of the
-  item; a claim or a settle under one of its keys, since each changes `going`; a filed item's end;
-  and, for an item on `live`, a change of the live version.
-- The refresh loop reads a stale item's `changes` with its other inputs, and evaluates it in the
-  evaluator, outside any store transaction. It then writes the evaluation, the wanted runs, the
-  filings, the cancel entries and the report entries in one transaction, and sets
-  `evaluated_changes` to the value it read. An entry that transaction writes adds 1 to `changes`, so
-  the item stays stale and the loop evaluates it again over its own entries. The loop repeats while
-  an evaluation writes any entry; a key with a `cancel` or `report` entry writes none again, so each
-  repeat writes only effects that the last entries newly unlocked.
-- When `changes` moved while the evaluator ran, the loop writes nothing and evaluates the item
-  again.
-- The claim skips every wanted run of a stale item, and never calls the evaluator.
-- The refresh loop computes each wanted run's `pool` and `sort_key` in the evaluator of the live
-  version, beside the item's evaluation, and writes them with the wanted row. An edit of the item
-  and a change of the live version each make the item stale, so its keys are computed again.
-- A wanted row is written per `(item, key)`. It takes the newest evaluation's input, recipe,
-  `continues` and fields, and is removed when its key leaves the `wanted` starts.
-- An item whose verdict is `end` has no wanted runs, and each of its keys with an attempt going gets
-  a `cancel` entry.
+- For an item on `live`, a change of the live version adds 1 to the item's `changes`, so the refresh
+  loop evaluates it again under the new version, and computes its keys' pools and sort keys again.
 
 **The explorer**
 
