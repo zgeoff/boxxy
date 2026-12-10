@@ -1,6 +1,8 @@
 import { expect, test } from 'bun:test';
+import { definePlugin, defineWorker } from '@boxxy/kit';
 import type { HistoryEntry } from '@boxxy/model';
 import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import { createVersions } from './create-versions.ts';
 import { buildNoteDeployment } from './test-utils/build-note-deployment.ts';
 import { buildSourceBundler } from './test-utils/build-source-bundler.ts';
@@ -14,6 +16,7 @@ function setupTest() {
     bundler: buildSourceBundler(),
     host,
     installed: { workers: ['writer'], functions: [], processes: [], reporters: [] },
+    judges: [],
   });
 
   return { host, versions };
@@ -132,6 +135,7 @@ test('it returns the kit faults of a deployment that fails the check, and stops 
     bundler: buildSourceBundler(),
     host: ctx.host,
     installed: { workers: [], functions: [], processes: [], reporters: [] },
+    judges: [],
   });
 
   const put = await versions.put({
@@ -144,6 +148,39 @@ test('it returns the kit faults of a deployment that fails the check, and stops 
 
   expect({ put, stopped: ctx.host.stoppedCount() }).toStrictEqual({
     put: { ok: false, failure: [{ kind: 'unknown-worker', recipe: 'draft-v1', worker: 'writer' }] },
+    stopped: 1,
+  });
+});
+
+test('it returns the refusal of the plug-in that hosts a recipe worker, and keeps nothing', async () => {
+  const ctx = setupTest();
+  const writer = defineWorker({ name: 'writer', settings: z.object({ prompt: z.string() }) });
+
+  const versions = createVersions({
+    bundler: buildSourceBundler(),
+    host: ctx.host,
+    installed: { workers: ['writer'], functions: [], processes: [], reporters: [] },
+    judges: [
+      {
+        plugin: definePlugin({ name: 'writing', workers: [writer] }),
+        refuseRecipe: (recipe) => `${recipe.worker} writes no ${recipe.step}`,
+      },
+    ],
+  });
+
+  const put = await versions.put({
+    commit: '4be1c0de',
+    files: buildSourceFiles({
+      'deployment.js': buildNoteDeployment(),
+      'prompts/draft.md': 'Draft the note.',
+    }),
+  });
+
+  expect({ put, stopped: ctx.host.stoppedCount() }).toStrictEqual({
+    put: {
+      ok: false,
+      failure: [{ kind: 'recipe-refused', recipe: 'draft-v1', reason: 'writer writes no draft' }],
+    },
     stopped: 1,
   });
 });

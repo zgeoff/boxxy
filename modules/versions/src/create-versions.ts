@@ -13,6 +13,8 @@ import type {
   Versions,
 } from '@boxxy/engine';
 import { buildVersion } from '@boxxy/engine';
+import { collectRecipeRefusals } from '@boxxy/kit';
+import type { RecipeJudge } from '@boxxy/kit';
 import type { Bundler } from '@boxxy/model';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
@@ -22,6 +24,10 @@ export interface VersionsDependencies {
   readonly bundler: Bundler;
   readonly host: EvaluatorHost;
   readonly installed: Installed;
+
+  // the server install's plug-ins, which judge each recipe their workers, functions and processes
+  // run once the check passes
+  readonly judges: readonly RecipeJudge[];
 }
 
 interface StoredVersion {
@@ -91,6 +97,14 @@ export function createVersions(dependencies: VersionsDependencies): Versions & E
       evaluator.stop();
 
       return checked;
+    }
+
+    const refusals = collectRecipeRefusals(checked.value.manifest.recipes, dependencies.judges);
+
+    if (refusals.length > 0) {
+      evaluator.stop();
+
+      return { ok: false, failure: refusals };
     }
 
     const files = collectVersionFiles(checked.value.deploymentFiles, source.files);
