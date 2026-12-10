@@ -18,6 +18,8 @@
       "groupName": "boxxy",
       "components": [
         "@boxxy/auth-oauth",
+        "@boxxy/bundler-bun",
+        "@boxxy/cli",
         "@boxxy/content-hash",
         "@boxxy/contract",
         "@boxxy/engine",
@@ -25,7 +27,8 @@
         "@boxxy/kit",
         "@boxxy/model",
         "@boxxy/prompt-template",
-        "@boxxy/testing"
+        "@boxxy/testing",
+        "@boxxy/versions"
       ]
     }
   ],
@@ -64,6 +67,18 @@
     },
     "packages/testing": {
       "component": "@boxxy/testing",
+      "initial-version": "0.1.0"
+    },
+    "adapters/bundler-bun": {
+      "component": "@boxxy/bundler-bun",
+      "initial-version": "0.1.0"
+    },
+    "modules/versions": {
+      "component": "@boxxy/versions",
+      "initial-version": "0.1.0"
+    },
+    "apps/cli": {
+      "component": "@boxxy/cli",
       "initial-version": "0.1.0"
     }
   }

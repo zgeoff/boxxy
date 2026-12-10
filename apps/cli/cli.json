@@ -1,0 +1,824 @@
+{
+  "commands": {
+    "build": {
+      "usage": "boxxy build"
+    },
+    "check": {
+      "usage": "boxxy check"
+    },
+    "draft list": {
+      "flags": [],
+      "output": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "drafts": {
+            "description": "The caller's own drafts that have not expired.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "draft": {
+                  "type": "string"
+                },
+                "expiresAt": {
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                  "type": "string"
+                },
+                "version": {
+                  "description": "The hash of the version the files built.",
+                  "type": "string"
+                }
+              },
+              "required": ["draft", "version", "expiresAt"],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": ["drafts"],
+        "type": "object"
+      },
+      "path": "draft.list",
+      "usage": "boxxy draft list"
+    },
+    "draft put": {
+      "usage": "boxxy draft put --base-commit <string>"
+    },
+    "history pull": {
+      "flags": [
+        {
+          "description": "The item's key, such as item-412.",
+          "field": "item",
+          "flag": "item",
+          "fromFile": false,
+          "positional": true,
+          "repeated": false,
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "output": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "entries": {
+            "description": "The item's history entries with their values, in sequence order.",
+            "items": {
+              "additionalProperties": {},
+              "properties": {
+                "kind": {
+                  "type": "string"
+                },
+                "sequence": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                }
+              },
+              "required": ["kind", "sequence"],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "item": {
+            "additionalProperties": false,
+            "properties": {
+              "body": {
+                "type": "string"
+              },
+              "fields": {
+                "additionalProperties": {},
+                "description": "The item's fields, as its item type's schema parsed them.",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              "key": {
+                "description": "The item's key, such as item-412.",
+                "minLength": 1,
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "type": {
+                "description": "The item's item type.",
+                "type": "string"
+              }
+            },
+            "required": ["key", "type", "title", "body", "fields"],
+            "type": "object"
+          }
+        },
+        "required": ["item", "entries"],
+        "type": "object"
+      },
+      "path": "history.pull",
+      "usage": "boxxy history pull <item>"
+    },
+    "item close": {
+      "flags": [
+        {
+          "description": "The item's key, such as item-412.",
+          "field": "item",
+          "flag": "item",
+          "fromFile": false,
+          "positional": false,
+          "repeated": false,
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "Why the item closes, in one sentence.",
+          "field": "reason",
+          "flag": "reason",
+          "fromFile": false,
+          "positional": false,
+          "repeated": false,
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "output": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "item": {
+            "description": "The item's key, such as item-412.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": ["item"],
+        "type": "object"
+      },
+      "path": "item.close",
+      "usage": "boxxy item close --item <string> --reason <string>"
+    },
+    "item edit": {
+      "flags": [
+        {
+          "description": "The item's key, such as item-412.",
+          "field": "item",
+          "flag": "item",
+          "fromFile": false,
+          "positional": false,
+          "repeated": false,
+          "required": true,
+          "type": "string"
+        },
+        {
+          "field": "title",
+          "flag": "title",
+          "fromFile": false,
+          "positional": false,
+          "repeated": false,
+          "required": false,
+          "type": "string"
+        },
+        {
+          "field": "body",
+          "flag": "body",
+          "fromFile": false,
+          "positional": false,
+          "repeated": false,
+          "required": false,
+          "type": "string"
+        },
+        {
+          "description": "The whole new fields, which replace the old.",
+          "field": "fields",
+          "flag": "fields",
+          "fromFile": false,
+          "positional": false,
+          "repeated": false,
+          "required": false,
+          "type": "json"
+        }
+      ],
+      "output": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "changed": {
+            "description": "The parts of the item the edit changed.",
+            "items": {
+              "enum": ["title", "body", "fields"],
+              "type": "string"
+            },
+            "readOnly": true,
+            "type": "array"
+          },
+          "item": {
+            "description": "The item's key, such as item-412.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": ["item", "changed"],
+        "type": "object"
+      },
+      "path": "item.edit",
+      "usage": "boxxy item edit --item <string> [--title <string>] [--body <string>] [--fields <json>]"
+    },
+    "item file": {
+      "flags": [
+        {
+          "description": "The item type to file.",
+          "field": "type",
+          "flag": "type",
+          "fromFile": false,
+          "positional": false,
+          "repeated": false,
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "The caller's stable key: a repeat files nothing.",
+          "field": "key",
+          "flag": "key",
+          "fromFile": false,
+          "positional": false,
+          "repeated": false,
+          "required": true,
+          "type": "string"
+        },
+        {
+          "field": "title",
+          "flag": "title",
+          "fromFile": false,
+          "positional": false,
+          "repeated": false,
+          "required": true,
+          "type": "string"
+        },
+        {
+          "field": "body",
+          "flag": "body",
+          "fromFile": false,
+          "positional": false,
+          "repeated": false,
+          "required": false,
+          "type": "string"
+        },
+        {
+          "description": "The fields the item type's schema parses.",
+          "field": "fields",
+          "flag": "fields",
+          "fromFile": false,
+          "positional": false,
+          "repeated": false,
+          "required": true,
+          "type": "json"
+        }
+      ],
+      "output": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "filed": {
+            "description": "False when the key was already filed.",
+            "type": "boolean"
+          },
+          "item": {
+            "description": "The item's key, such as item-412.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": ["item", "filed"],
+        "type": "object"
+      },
+      "path": "item.file",
+      "usage": "boxxy item file --type <string> --key <string> --title <string> [--body <string>] --fields <json>"
+    },
+    "item get": {
+      "flags": [
+        {
+          "description": "The item's key, such as item-412.",
+          "field": "item",
+          "flag": "item",
+          "fromFile": false,
+          "positional": true,
+          "repeated": false,
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "output": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "type": ["string", "null"]
+          },
+          "fields": {
+            "additionalProperties": {},
+            "description": "The item's fields, as its item type's schema parsed them.",
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "item": {
+            "description": "The item's key, such as item-412.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "live": {
+            "description": "True until the item ends.",
+            "type": "boolean"
+          },
+          "title": {
+            "type": "string"
+          },
+          "type": {
+            "description": "The item's item type.",
+            "type": "string"
+          }
+        },
+        "required": ["item", "type", "title", "body", "fields", "live"],
+        "type": "object"
+      },
+      "path": "item.get",
+      "usage": "boxxy item get <item>"
+    },
+    "item list": {
+      "flags": [
+        {
+          "description": "Only items of this item type.",
+          "field": "type",
+          "flag": "type",
+          "fromFile": false,
+          "positional": false,
+          "repeated": false,
+          "required": false,
+          "type": "string"
+        },
+        {
+          "description": "Only live items when true, only ended when false.",
+          "field": "live",
+          "flag": "live",
+          "fromFile": false,
+          "positional": false,
+          "repeated": false,
+          "required": false,
+          "type": "boolean"
+        }
+      ],
+      "output": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "item": {
+                  "description": "The item's key, such as item-412.",
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "live": {
+                  "description": "True until the item ends.",
+                  "type": "boolean"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "type": {
+                  "description": "The item's item type.",
+                  "type": "string"
+                }
+              },
+              "required": ["item", "type", "title", "live"],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": ["items"],
+        "type": "object"
+      },
+      "path": "item.list",
+      "usage": "boxxy item list [--type <string>] [--live | --no-live]"
+    },
+    "item send": {
+      "flags": [
+        {
+          "description": "The item's key, such as item-412.",
+          "field": "item",
+          "flag": "item",
+          "fromFile": false,
+          "positional": false,
+          "repeated": false,
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "The message's name in the flow's `receives`.",
+          "field": "message",
+          "flag": "message",
+          "fromFile": false,
+          "positional": false,
+          "repeated": false,
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "The value the flow's schema for the message parses.",
+          "field": "value",
+          "flag": "value",
+          "fromFile": false,
+          "positional": false,
+          "repeated": false,
+          "required": true,
+          "type": "json"
+        }
+      ],
+      "output": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "item": {
+            "description": "The item's key, such as item-412.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "sequence": {
+            "description": "The record sequence of the `message.received` fact.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": ["item", "message", "sequence"],
+        "type": "object"
+      },
+      "path": "item.send",
+      "usage": "boxxy item send --item <string> --message <string> --value <json>"
+    },
+    "plan": {
+      "usage": "boxxy plan [--sample <number>]"
+    },
+    "run cancel": {
+      "flags": [
+        {
+          "description": "The item's key, such as item-412.",
+          "field": "item",
+          "flag": "item",
+          "fromFile": false,
+          "positional": false,
+          "repeated": false,
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "The key the flow gave the run, such as build/1.",
+          "field": "key",
+          "flag": "key",
+          "fromFile": false,
+          "positional": false,
+          "repeated": false,
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "output": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "item": {
+            "description": "The item's key, such as item-412.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "key": {
+            "description": "The key the flow gave the run, such as build/1.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": ["item", "key"],
+        "type": "object"
+      },
+      "path": "run.cancel",
+      "usage": "boxxy run cancel --item <string> --key <string>"
+    },
+    "run retry": {
+      "flags": [
+        {
+          "description": "The item's key, such as item-412.",
+          "field": "item",
+          "flag": "item",
+          "fromFile": false,
+          "positional": false,
+          "repeated": false,
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "The key the flow gave the run, such as build/1.",
+          "field": "key",
+          "flag": "key",
+          "fromFile": false,
+          "positional": false,
+          "repeated": false,
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "output": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "item": {
+            "description": "The item's key, such as item-412.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "key": {
+            "description": "The key the flow gave the run, such as build/1.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": ["item", "key"],
+        "type": "object"
+      },
+      "path": "run.retry",
+      "usage": "boxxy run retry --item <string> --key <string>"
+    },
+    "try": {
+      "flags": [
+        {
+          "description": "The draft's id, as `draft put` gave it.",
+          "field": "draft",
+          "flag": "draft",
+          "fromFile": false,
+          "positional": false,
+          "repeated": false,
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "The item type to file on the draft.",
+          "field": "type",
+          "flag": "type",
+          "fromFile": false,
+          "positional": false,
+          "repeated": false,
+          "required": false,
+          "type": "string"
+        },
+        {
+          "field": "title",
+          "flag": "title",
+          "fromFile": false,
+          "positional": false,
+          "repeated": false,
+          "required": false,
+          "type": "string"
+        },
+        {
+          "field": "body",
+          "flag": "body",
+          "fromFile": false,
+          "positional": false,
+          "repeated": false,
+          "required": false,
+          "type": "string"
+        },
+        {
+          "field": "fields",
+          "flag": "fields",
+          "fromFile": false,
+          "positional": false,
+          "repeated": false,
+          "required": false,
+          "type": "json"
+        },
+        {
+          "description": "The past item to copy.",
+          "field": "from",
+          "flag": "from",
+          "fromFile": false,
+          "positional": false,
+          "repeated": false,
+          "required": false,
+          "type": "string"
+        },
+        {
+          "description": "The key whose first attempt the copy starts before.",
+          "field": "at",
+          "flag": "at",
+          "fromFile": false,
+          "positional": false,
+          "repeated": false,
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "output": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "item": {
+            "description": "The try item's key, which holds the try's id.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "try": {
+            "description": "Unique per try, so one draft can try one item twice.",
+            "type": "string"
+          }
+        },
+        "required": ["try", "item"],
+        "type": "object"
+      },
+      "path": "try.file",
+      "usage": "boxxy try --draft <string> [--type <string>] [--title <string>] [--body <string>] [--fields <json>] [--from <string>] [--at <string>]"
+    },
+    "versions put": {
+      "flags": [
+        {
+          "description": "The deployment commit the files come from.",
+          "field": "commit",
+          "flag": "commit",
+          "fromFile": false,
+          "positional": false,
+          "repeated": false,
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "The deployment's files: path to text.",
+          "field": "files",
+          "flag": "files",
+          "fromFile": false,
+          "positional": false,
+          "repeated": false,
+          "required": true,
+          "type": "json"
+        }
+      ],
+      "output": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "hash": {
+            "description": "The hash of the version the files built.",
+            "type": "string"
+          },
+          "manifest": {
+            "additionalProperties": {},
+            "properties": {},
+            "type": "object"
+          }
+        },
+        "required": ["hash", "manifest"],
+        "type": "object"
+      },
+      "path": "versions.put",
+      "usage": "boxxy versions put --commit <string> --files <json>"
+    },
+    "why": {
+      "flags": [
+        {
+          "description": "The item's key, such as item-412.",
+          "field": "item",
+          "flag": "item",
+          "fromFile": false,
+          "positional": true,
+          "repeated": false,
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "output": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "awaits": {
+            "description": "The messages the flow waits on.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "flow": {
+            "type": "string"
+          },
+          "reads": {
+            "description": "The keys that evaluation read.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "trigger": {
+            "description": "The record sequence of the fact that caused the stored evaluation.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "verdict": {
+            "additionalProperties": {},
+            "properties": {
+              "kind": {
+                "type": "string"
+              }
+            },
+            "required": ["kind"],
+            "type": "object"
+          },
+          "version": {
+            "type": "string"
+          },
+          "wanted": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "ahead": {
+                  "anyOf": [
+                    {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "key": {
+                  "type": "string"
+                },
+                "limits": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "held": {
+                        "maximum": 9007199254740991,
+                        "minimum": -9007199254740991,
+                        "type": "integer"
+                      },
+                      "max": {
+                        "maximum": 9007199254740991,
+                        "minimum": -9007199254740991,
+                        "type": "integer"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["name", "max", "held"],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "pool": {
+                  "type": ["string", "null"]
+                },
+                "state": {
+                  "enum": ["wanted", "going", "used-up"],
+                  "type": "string"
+                }
+              },
+              "required": ["key", "state", "pool", "ahead", "limits"],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": ["version", "flow", "trigger", "reads", "verdict", "awaits", "wanted"],
+        "type": "object"
+      },
+      "path": "item.why",
+      "usage": "boxxy why <item>"
+    }
+  },
+  "skipped": [
+    {
+      "path": "build",
+      "reason": "hidden"
+    },
+    {
+      "path": "check",
+      "reason": "hidden"
+    },
+    {
+      "path": "deployment.plan",
+      "reason": "hidden"
+    },
+    {
+      "path": "draft.put",
+      "reason": "hidden"
+    }
+  ]
+}

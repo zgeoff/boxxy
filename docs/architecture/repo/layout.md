@@ -4,11 +4,13 @@ boxxy is one Bun workspace, split so the domain never does I/O. Modules hold the
 that needs an outside system declares a port, an interface for that system, and an adapter
 implements the port for one system. Apps build the adapters and hand them to the modules. Libs hold
 the shared types, schemas and pure helpers, and do no I/O either. A deployed package, under
-`packages/`, is one that another repo's deployment installs. A plug-in, under `plugins/`, connects
-boxxy to one outside system or runs one kind of work, and an example, under `examples/`, is a
-deployment that the repo's own tests drive. Lint, `turbo boundaries` and `check:test-layout` enforce
-most of the rules below, and a reviewer checks each rule with no check beside it. Read this doc
-before you add a package, a dependency or a file whose home isn't obvious.
+`packages/`, is one that another repo's deployment imports. A deployment also installs the
+`@boxxy/cli` app, from `apps/cli`, to run the `boxxy` command, and imports nothing from it. A
+plug-in, under `plugins/`, connects boxxy to one outside system or runs one kind of work, and an
+example, under `examples/`, is a deployment that the repo's own tests drive. Lint,
+`turbo boundaries` and `check:test-layout` enforce most of the rules below, and a reviewer checks
+each rule with no check beside it. Read this doc before you add a package, a dependency or a file
+whose home isn't obvious.
 
 [Decision 0016](../../decisions/0016-layout.md) records why the repo is split this way.
 [Tech stack](./tech-stack.md) covers the libraries and the repo's setup files. The packages below
@@ -20,6 +22,7 @@ are the ones on `main`. Find the packages the rebuild adds in the
 ```text
 boxxy/
 ├── apps/                  build the adapters and pass them to the modules
+│   └── cli/               the `boxxy` command, generated from the contract
 ├── modules/               the domain; no I/O, no adapter imports
 │   ├── dispatch/          claims wanted runs, runs their attempts, and stores evaluations
 │   └── versions/          builds a deployment into a version, and loads it in an evaluator
@@ -44,11 +47,11 @@ boxxy/
 └── scripts/               repo tooling; may do I/O
 ```
 
-`apps/`, `plugins/` and `examples/` hold no package yet, and git keeps no empty folder, so create
-the folder with its first package. Name each package for its folder, under `@boxxy/`:
-`libs/content-hash` is `@boxxy/content-hash`. Add a package in the same pull request as the first
-code that needs it. Put a type that two or more packages share in a lib, so two modules that share a
-type both import the lib and neither imports the other.
+`plugins/` and `examples/` hold no package yet, and git keeps no empty folder, so create the folder
+with its first package. Name each package for its folder, under `@boxxy/`: `libs/content-hash` is
+`@boxxy/content-hash`. Add a package in the same pull request as the first code that needs it. Put a
+type that two or more packages share in a lib, so two modules that share a type both import the lib
+and neither imports the other.
 
 ## Dependency rules
 
@@ -103,7 +106,9 @@ package. A library the domain needs for one job is pinned to the one package who
   auth database, and to the store adapter, which opens the store;
 - Liquid to the prompt-template lib, which parses and renders a launch prompt;
 - `@orpc/contract` to the contract lib, which defines the API. Every other package in the repo
-  imports the contract from `@boxxy/contract`.
+  imports the contract from `@boxxy/contract`;
+- `@orpc/server` to the apps, because only an app serves the API: the server, and the CLI's stand-in
+  server in its tests.
 
 The auth adapter lists `elysia` as a dependency because the Elysia adapter of `@zgeoff/mcp-auth`
 needs it as a peer.

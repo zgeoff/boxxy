@@ -49,7 +49,7 @@
     },
     "adapters/bundler-bun": {
       "name": "@boxxy/bundler-bun",
-      "version": "0.0.0",
+      "version": "0.7.4",
       "dependencies": {
         "@boxxy/model": "workspace:*",
       },
@@ -94,6 +94,32 @@
       "devDependencies": {
         "@boxxy/engine": "workspace:*",
         "@zgeoff/rig": "catalog:",
+        "@zgeoff/testing": "catalog:",
+      },
+    },
+    "apps/cli": {
+      "name": "@boxxy/cli",
+      "version": "0.7.4",
+      "bin": {
+        "boxxy": "./src/main.ts",
+      },
+      "dependencies": {
+        "@boxxy/bundler-bun": "workspace:*",
+        "@boxxy/contract": "workspace:*",
+        "@boxxy/engine": "workspace:*",
+        "@boxxy/model": "workspace:*",
+        "@boxxy/versions": "workspace:*",
+        "@orpc/client": "catalog:",
+        "@orpc/contract": "catalog:",
+        "@orpc/mcp": "catalog:",
+        "@zgeoff/orpc-cli": "catalog:",
+        "@zgeoff/std": "catalog:",
+        "gunshi": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@orpc/server": "catalog:",
         "@zgeoff/testing": "catalog:",
       },
     },
@@ -170,7 +196,7 @@
     },
     "modules/versions": {
       "name": "@boxxy/versions",
-      "version": "0.0.0",
+      "version": "0.7.4",
       "dependencies": {
         "@boxxy/content-hash": "workspace:*",
         "@boxxy/engine": "workspace:*",
@@ -202,6 +228,7 @@
     "@orpc/client": "2.0.0-beta.52",
     "@orpc/contract": "2.0.0-beta.52",
     "@orpc/mcp": "2.0.0-beta.52",
+    "@orpc/server": "2.0.0-beta.52",
     "@stylistic/eslint-plugin": "5.10.0",
     "@tsconfig/strictest": "2.0.9",
     "@types/bun": "1.4.5",
@@ -267,6 +294,8 @@
     "@boxxy/auth-oauth": ["@boxxy/auth-oauth@workspace:adapters/auth-oauth"],
 
     "@boxxy/bundler-bun": ["@boxxy/bundler-bun@workspace:adapters/bundler-bun"],
+
+    "@boxxy/cli": ["@boxxy/cli@workspace:apps/cli"],
 
     "@boxxy/content-hash": ["@boxxy/content-hash@workspace:libs/content-hash"],
 

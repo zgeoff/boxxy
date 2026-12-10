@@ -33,9 +33,9 @@ The table lists the commands of the loop; [reports and messages](./messages.md) 
 
 | Command                     | Runs      | Does                                                                   |
 | --------------------------- | --------- | ---------------------------------------------------------------------- |
-| `boxxy build`               | locally   | builds the working tree, and prints the version hash                   |
+| `boxxy build`               | locally   | builds the working tree, and prints the build's hash                   |
 | `boxxy check`               | locally   | the same build, then every fault `checkDeployment` finds               |
-| `boxxy history pull <item>` | on server | writes an item's history as a fixture file                             |
+| `boxxy history pull <item>` | on server | prints an item's history as a fixture, to redirect into a file         |
 | `boxxy plan`                | on server | returns what the working tree's flows would change for existing items  |
 | `boxxy draft put`           | on server | sends the working tree's files, which the server builds into a draft   |
 | `boxxy draft list`          | on server | lists the caller's own drafts that have not expired                    |
@@ -62,23 +62,12 @@ Its procedures, by name, are these:
 
 ### Errors
 
-A refusal is a declared error, never an output. It goes to stderr as `{ "error": { … } }`:
-
-```ts
-// @boxxy/contract
-interface DeclaredError {
-  readonly code: string; // stable; a caller may branch on it
-  readonly message: string; // one sentence
-  readonly next: string; // a command the caller can run as it is written
-  readonly family: 'refused' | 'usage' | 'unavailable' | 'bug'; // picks the exit code
-  readonly file?: string; // set when the error points at a line of the deployment
-  readonly line?: number;
-}
-```
+A refusal is a declared error, never an output. Read [the CLI](../../architecture/cli.md#errors)
+for the error's shape on stderr and the exit code of each family.
 
 ### The build
 
-One build function turns a deployment's files into a bundle and its version hash.
+One build function turns a deployment's files into a bundle and the bundle's hash.
 [Versions](./versions.md) defines the function, the hash and the port to the bundler. `boxxy build`
 and `boxxy check` run it on the working tree, CI runs it on a pull request, and the server runs it
 on each live commit and on the files of each draft. No caller sends the server a bundle or a hash.
@@ -206,8 +195,8 @@ interface Why {
   local-only mark, and the server serves no procedure for it. `plan` and `draft put` read the
   working tree in the CLI, and send its files to a procedure on the server.
 - The MCP tools come from the same contract, with the same inputs, outputs and errors.
-- Every command prints one line of JSON on stdout, or JSON lines for a command that streams. An
-  error goes to stderr in the declared shape.
+- Every command prints one line of JSON on stdout, or JSON lines for a command that streams. A
+  declared error goes to stderr in the declared shape.
 - The CLI never prompts. A command that needs a choice fails, with the choices in `next`.
 - Every declared error has a `code`, a `message` and a `next`. A test walks the contract and
   fails on a declared error with no default `next`.
@@ -219,13 +208,14 @@ interface Why {
 - The CLI, CI and the server run the same build function, and the same files give the same hash.
 - The server builds every version it loads from files. It takes no bundle and no hash from a
   caller.
-- `boxxy check` returns every fault of the build and of `checkDeployment` at once, checked against
-  the live version's contracts: its steps' and its flows' `receives` schemas.
+- `boxxy check` returns every fault of the build and of `checkDeployment` at once. It skips the
+  comparison with the live version's contracts and with the server install's installed names, and
+  the server applies both at the put.
 
 **Tests**
 
-- `history pull` writes the item and its history entries with their values, and `loadHistory`
-  reads that file back to the same entries.
+- `history pull` prints the item and its history entries with their values, and `loadHistory`
+  reads that output, saved to a file, back to the same entries.
 
 **Plan**
 
@@ -308,10 +298,9 @@ interface Why {
   job ends the run `blocked`.
 - **`why` reads facts stored when the decision was made.** An explanation derived later, from a
   reason string, can name the wrong cause.
-- **Assumes `@zgeoff/orpc-cli` can run a procedure locally in place of a call to the server.** Its
-  readme shows hand-written extra commands. Before building, the builder checks whether a
-  local-only procedure can be generated. When it cannot, the builder writes those commands as
-  extras that call the same functions, and says so in the pull request.
+- **`@zgeoff/orpc-cli` can't run a procedure locally in place of a call to the server.** So
+  [the CLI](../../architecture/cli.md#the-command-tree) hides the generated `build` and `check`
+  commands, and writes its own that call the same functions.
 - **Assumes a kept session's uncommitted work is not needed to rerun a step.** A run that
   continues an earlier session starts, in a try, from the head that run's outcome names. Before
   building the copy form, the builder checks that the example deployment's agent steps push their
@@ -324,6 +313,10 @@ interface Why {
   the queue and in the record, and stops one with a cancel.
 - **A try of a step that reads live data sees today's data.** The past run saw the data of its own
   day. It reaches whoever reads the comparison, which shows both inputs.
+- **`boxxy check` passes a deployment that the server's put refuses.** The local check has no live
+  version and no server install, so it misses a narrowed outcome or `receives` schema, and a worker,
+  function, process or reporter that the deployment's plug-ins declare and the server install
+  lacks. It reaches the author at the draft put or the commit's put, which refuses with the fault.
 
 ## Builder decides
 

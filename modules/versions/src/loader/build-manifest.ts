@@ -1,6 +1,7 @@
 import type { DeploymentManifest, ManifestMatch } from '@boxxy/engine';
 import type { CheckedDeployment, Match } from '@boxxy/kit';
 import { z } from 'zod';
+import { collectBindings } from './collect-bindings.ts';
 
 export function buildManifest(checked: CheckedDeployment): DeploymentManifest {
   const flows = [...checked.flows.values()];
@@ -22,24 +23,7 @@ export function buildManifest(checked: CheckedDeployment): DeploymentManifest {
       again: (recipe.again ?? []).map(String),
       timeoutMinutes: recipe.timeoutMinutes,
     })),
-    reporters: [
-      ...flows.flatMap((flow) =>
-        Object.entries(flow.reporters ?? {}).map(([report, binding]) => ({
-          flow: flow.name,
-          report,
-          reporter: binding.via.name,
-        })),
-      ),
-      ...flows.flatMap((flow) =>
-        Object.entries(flow.facts ?? {}).flatMap(([factType, bindings]) =>
-          (bindings ?? []).map((binding) => ({
-            flow: flow.name,
-            report: factType,
-            reporter: binding.via.name,
-          })),
-        ),
-      ),
-    ],
+    reporters: collectBindings(flows),
     limits: checked.limits.map((limit) => ({
       name: limit.name,
       max: limit.max,

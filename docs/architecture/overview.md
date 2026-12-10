@@ -18,6 +18,10 @@ Every command a person or an agent runs is one procedure in boxxy's API contract
 [the API contract](./contract.md) for how procedures are named, what each one's effect means, and
 the errors a call can answer.
 
+The `boxxy` command is generated from that contract. It builds and checks a deployment's working
+tree without a server, and calls the server for every other command. Read [the CLI](./cli.md) for
+what the local check skips, which files the CLI reads, and the exit code of each error family.
+
 ## Declarations
 
 A plug-in declares its steps, workers, recipes, functions, processes, flows, item types and sources

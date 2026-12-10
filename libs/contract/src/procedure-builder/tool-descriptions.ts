@@ -3,9 +3,9 @@ import type { ProcedureName } from '../constants.ts';
 // The description of each procedure's MCP tool, which the CLI's help shows too.
 export const toolDescriptions = {
   build:
-    'Builds the deployment in the working tree, and returns the version hash the files build to. Use it to see whether the working tree builds before you check it, plan it or put a draft. To see every fault as well, use boxxy_check. It runs on your machine and sends nothing to the server.',
+    'Builds the deployment in the working tree, and returns the hash of the bundle the files build to. Use it to see whether the working tree builds before you check it, plan it or put a draft. To see every fault as well, use boxxy_check. It runs on your machine and sends nothing to the server.',
   check:
-    "Builds the working tree and checks the deployment, and returns the version hash, every fault of the build and the check, and every report and fact binding of every flow with its reporter. Use it before you plan or put a draft, so you can fix every fault at once. To build only, use boxxy_build. It runs on your machine, and returns a null version when the files don't build.",
+    "Builds the working tree and checks the deployment, and returns the hash of the bundle, every fault of the build and the check, and every report and fact binding of every flow with its reporter. Use it before you plan or put a draft, so you can fix every fault at once. To build only, use boxxy_build. It runs on your machine, and returns a null version when the files don't build.",
   'history.pull':
     "Returns an item and its history entries with their values, in sequence order, to save as a test fixture. Use it to test a changed flow against a real item's history. To see why an item is where it is now, use boxxy_item_why.",
   'deployment.plan':

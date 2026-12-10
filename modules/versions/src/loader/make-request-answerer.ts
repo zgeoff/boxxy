@@ -8,13 +8,13 @@ import type {
   Result,
 } from '@boxxy/engine';
 import { evaluate } from '@boxxy/engine';
-import type { CheckedDeployment, Contracts, Deployment } from '@boxxy/kit';
+import type { CheckedDeployment, Contracts } from '@boxxy/kit';
 import { checkDeployment } from '@boxxy/kit';
-import { isRecord } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import type { z } from 'zod';
 import { buildManifest } from './build-manifest.ts';
 import { collectDeploymentFiles } from './collect-deployment-files.ts';
+import { isDeployment } from './is-deployment.ts';
 import type { DeploymentLoad } from './make-deployment-loader.ts';
 import { makeDeploymentLoader } from './make-deployment-loader.ts';
 
@@ -95,17 +95,6 @@ async function readChecked(
   } catch (error) {
     return { ok: false, failure: { kind: 'load-failed', message: describeError(error) } };
   }
-}
-
-// Only the lists the check walks first: the check throws on any other part it can't read, and the
-// answer reports that throw as a failed load.
-function isDeployment(value: unknown): value is Deployment {
-  return (
-    isRecord(value) &&
-    Array.isArray(value['plugins']) &&
-    Array.isArray(value['limits']) &&
-    Array.isArray(value['pools'])
-  );
 }
 
 function describeError(error: unknown): string {
