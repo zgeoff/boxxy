@@ -159,8 +159,8 @@ type Answer =
   | { readonly kind: 'refused'; readonly reason: string };
 ```
 
-- A plug-in ships middleware from its `/server` entry, and the server install places it in the
-  list. A deployment ships none, so the middleware is the same for live and for every draft.
+- Ship a plug-in's middleware from its `/server` entry, and place it in the server install's list.
+  A deployment ships none, so the middleware is the same for live and for every draft.
 - The server install's author is trusted: middleware may act as any caller.
 - Middleware reads and writes boxxy only through `call.boxxy`, never the store.
 

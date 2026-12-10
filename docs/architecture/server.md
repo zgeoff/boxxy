@@ -67,17 +67,15 @@ the bearer token in the call's `Authorization` header, which the CLI sends from 
   caller's name and its token, and names the caller whose token the call sends. Give each caller its
   own token, each agent included, so `by` on a fact tells an agent from the owner. `tokenAuth`
   throws when two callers share a token.
-- The public door of `@boxxy/auth-oauth` gives `door.middleware`, which names the caller of a call
-  whose token the door issued, as the name the owner gave the client. It refuses a call whose effect
-  the token holds no scope for, so a token that holds only `read` gets a `write` call refused with
-  the reason `the token holds no write scope`. The `call.refused` fact names the client as the
-  caller.
+- `door.middleware`, from the public door of `@boxxy/auth-oauth`, names the caller of a call whose
+  token the door issued, as the name the owner gave the client. It refuses a call whose effect the
+  token holds no scope for, so a token that holds only `read` gets a `write` call refused with the
+  reason `the token holds no write scope`. The `call.refused` fact names the client as the caller.
 
-Each passes on a call whose token it doesn't know, so a later middleware can name the caller, and
-the end of the chain refuses a call that none names. Each leaves a call whose caller is already set
-as it is, so a call made through `call.boxxy` or `call.as(name)` keeps its caller, and the door's
-scopes never gate it. Neither package depends on `@boxxy/server`: each declares only the part of the
-call it reads.
+Each passes on a call whose token it doesn't know, so a later middleware can name the caller. Each
+leaves a call whose caller is already set as it is, so a call made through `call.boxxy` or
+`call.as(name)` keeps its caller, and the door's scopes never gate it. Neither package depends on
+`@boxxy/server`: each declares only the part of the call it reads.
 
 ## Refusals in the record
 
