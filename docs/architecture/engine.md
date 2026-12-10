@@ -71,8 +71,8 @@ result and no `cancel` entry.
 
 `items.file` records a `file` intent with the item type, title, body and fields the flow gave, under
 the key the flow gave. The engine sees no try, so it writes unscoped filing keys. The engine checks
-neither the item type nor the fields. The refresh loop checks both, and scopes a try item's filing
-keys to the try, as the [engine design](../design/boxxy/engine.md#constraints) says.
+neither the item type nor the fields. The [refresh loop](./items.md#the-refresh-loop) checks both,
+and scopes a try item's filing keys to the try.
 
 The engine records the `file` intent on every evaluation until the history holds a
 `filed-item-ended` entry under the key, so each stored evaluation lists every filing still open.
@@ -100,8 +100,8 @@ keeps the evaluation from a `foreign-await` fault, as a pending handle does.
 or calls its `route` with the key, title and parsed fields, then parses the fields with that flow's
 `input`. It returns the flow's name, `fields-refused` when either schema refuses the fields, or
 `threw` when the route throws or returns no flow. `route` is synchronous, so a schema with an async
-refinement throws, and the result is `threw`. The [engine design](../design/boxxy/engine.md#routing)
-says what the server does with the result.
+refinement throws, and the result is `threw`. Read [items](./items.md#filing-editing-and-ending) for
+what a filing does with the result.
 
 ## Racing
 

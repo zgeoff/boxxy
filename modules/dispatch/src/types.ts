@@ -1,9 +1,11 @@
-import type { EvaluationVerdict, FlowFault } from '@boxxy/engine';
+import type { EvaluationVerdict, FlowFault, GoingEffect } from '@boxxy/engine';
 import type { AnyLimit, AnyPool, SortKey } from '@boxxy/kit';
 import type {
   Fact,
   HistoryEntry,
   HostedAttempt,
+  ItemFiled,
+  ItemVersion,
   RanWith,
   Settled,
   Touched,
@@ -120,6 +122,10 @@ export interface StoreTransaction {
   // the item's change count, or null for an item the store has never counted
   readonly readChanges: (item: string) => Promise<number | null>;
 
+  // the change count the item's stored evaluation was computed at; 0 before its first, and null for
+  // an item the store has never counted
+  readonly readEvaluatedChanges: (item: string) => Promise<number | null>;
+
   // Adds 1 to the item's change count, which starts at 1 for an item the store has never counted.
   readonly addChange: (item: string) => Promise<void>;
 
@@ -151,7 +157,9 @@ export interface StoreTransaction {
   // change count.
   readonly writeReturn: (write: ReturnWrite) => Promise<void>;
 
-  // Appends the entry to the item's history, and adds 1 to the item's change count.
+  // Appends the entry to the item's history, and adds 1 to the item's change count. A `cancel`,
+  // `retry` or `report` entry adds 1 only when the item's stored evaluation read its key, or when the
+  // item has none.
   readonly writeHistoryEntry: (write: HistoryWrite) => Promise<void>;
 
   // oldest first
@@ -164,14 +172,50 @@ export interface StoreTransaction {
     key: string,
   ) => Promise<readonly HistoryEntry[] | null>;
 
-  // Each key's count of returned attempts claimed since its latest `retry` entry. A key with none is
+  // Each key's count of attempts returned since its latest `retry` entry. A key with none is
   // left out.
   readonly readReturnCounts: (item: string) => Promise<Readonly<Record<string, number>>>;
 
   readonly removeWantedRun: (item: string, key: string) => Promise<void>;
 
-  // Appends the fact to the outbox with the next sequence, which rises by one per fact with no gap.
-  readonly writeFact: (write: FactWrite) => Promise<void>;
+  // Appends the fact to the outbox with the next sequence, which rises by one per fact with no gap,
+  // and returns that sequence. Each item whose change count the transaction moved takes as its
+  // cause the transaction's first fact about that item, or else the transaction's first fact.
+  readonly writeFact: (write: FactWrite) => Promise<number>;
+
+  // Writes the item, open, and counts its first change, so the refresh loop evaluates it.
+  readonly writeItem: (item: ItemWrite) => Promise<void>;
+
+  // null for a key the store holds no item under
+  readonly readItem: (key: string) => Promise<StoredItem | null>;
+
+  // oldest filing first
+  readonly readItems: (read: ItemsRead) => Promise<readonly StoredItem[]>;
+
+  // Writes the parts the edit gives, and adds 1 to the item's change count.
+  readonly writeItemEdit: (edit: ItemEdit) => Promise<void>;
+
+  // Marks the item ended and removes its wanted runs. Writes a `filed-item-ended` entry into each
+  // open item whose stored evaluation filed under the item's key.
+  readonly writeItemEnd: (end: ItemEnd) => Promise<void>;
+
+  // Adds 1 to the change count of each open item on `live` whose stored evaluation ran on another
+  // version than the one with this hash.
+  readonly writeLiveChange: (version: string) => Promise<void>;
+
+  // the keys of the open items whose change count moved past their stored evaluation, oldest filing
+  // first
+  readonly readStaleItems: () => Promise<readonly string[]>;
+
+  // the record sequence of the item's cause, from the last transaction that moved its change count
+  // and wrote a fact; null when no such transaction wrote one
+  readonly readCause: (item: string) => Promise<number | null>;
+
+  // each key the item has filed under, as the store holds them
+  readonly readFilings: (item: string) => Promise<readonly string[]>;
+
+  // each key of the item with an attempt open, and each of its stored filing keys whose item is open
+  readonly readGoing: (item: string) => Promise<readonly GoingKey[]>;
 
   // the facts after `after` and up to `through`, oldest first, at most `limit` of them
   readonly readFacts: (read: FactsRead) => Promise<readonly Fact[]>;
@@ -299,7 +343,86 @@ export interface ReturnWrite {
 
 export type HistoryWrite =
   | { readonly kind: 'cancel'; readonly item: string; readonly key: string; readonly step: string }
-  | { readonly kind: 'retry'; readonly item: string; readonly key: string };
+  | { readonly kind: 'retry'; readonly item: string; readonly key: string }
+  | {
+      readonly kind: 'filed-item-ended';
+      readonly item: string;
+
+      // the filed item's key, as the store holds it
+      readonly key: string;
+      readonly reason: string;
+      readonly value: unknown;
+    }
+  | {
+      readonly kind: 'report';
+      readonly item: string;
+      readonly key: string;
+      readonly report: string;
+    }
+  | {
+      readonly kind: 'message';
+      readonly item: string;
+      readonly name: string;
+      readonly value: unknown;
+      readonly by: string;
+    }
+  | { readonly kind: 'close'; readonly item: string; readonly reason: string };
+
+export type FiledBy = ItemFiled['filedBy'];
+
+export interface StoredItem {
+  readonly key: string;
+  readonly type: string;
+  readonly title: string;
+  readonly body: string | null;
+
+  // as filed or last edited
+  readonly fields: Readonly<Record<string, unknown>>;
+  readonly version: ItemVersion;
+
+  // the flow the item type's route picked at filing
+  readonly flow: string;
+  readonly filedBy: FiledBy;
+
+  // the try the item runs for, which scopes its filing keys; null for every other item
+  readonly try: string | null;
+
+  // ms since the epoch
+  readonly filedAt: number;
+
+  // null while the item is open
+  readonly ended: { readonly reason: string; readonly value: unknown } | null;
+}
+
+export type ItemWrite = Omit<StoredItem, 'ended'>;
+
+// each part the edit leaves out stays as it was
+export interface ItemEdit {
+  readonly key: string;
+  readonly title?: string;
+  readonly body?: string;
+  readonly fields?: Readonly<Record<string, unknown>>;
+}
+
+export interface ItemEnd {
+  readonly key: string;
+  readonly reason: string;
+  readonly value: unknown;
+}
+
+// each filter left out matches every item
+export interface ItemsRead {
+  readonly type?: string;
+
+  // true for open items alone, false for ended items alone
+  readonly live?: boolean;
+}
+
+// a key with an attempt open, or a filing key whose item is open, with the effect that holds it
+export interface GoingKey {
+  readonly key: string;
+  readonly effect: GoingEffect;
+}
 
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 

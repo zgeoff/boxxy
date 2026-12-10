@@ -1,9 +1,8 @@
 import type { Match } from '@boxxy/kit';
-import type { FieldBag } from '../types.ts';
 
 // A match names kit objects, and the bag holds their names. Each key the match sets must hold, and
 // a key that lists several values holds when the bag's field is any of them.
-export function isMatched(match: Match, bag: FieldBag): boolean {
+export function isMatched(match: Match, bag: Readonly<Record<string, string>>): boolean {
   return (
     isNamed(match.step, bag['step']) &&
     isNamed(match.recipe, bag['recipe']) &&

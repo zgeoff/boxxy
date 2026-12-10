@@ -1,0 +1,268 @@
+import type { GoingKey, StoreTransaction, StoredItem } from '@boxxy/dispatch';
+import { itemFiledSchema } from '@boxxy/model';
+import type { ItemVersion } from '@boxxy/model';
+import { isRecord } from '@zgeoff/std';
+import type { Kysely, Selectable } from 'kysely';
+import invariant from 'tiny-invariant';
+import { z } from 'zod';
+import { parseJSON } from '../parse-json.ts';
+import type { StoreTables } from '../types.ts';
+import { writeChange } from '../write-change.ts';
+import { writeHistoryRow } from '../write-history-row.ts';
+
+type ItemCalls = Pick<
+  StoreTransaction,
+  | 'writeItem'
+  | 'readItem'
+  | 'readItems'
+  | 'writeItemEdit'
+  | 'writeItemEnd'
+  | 'writeLiveChange'
+  | 'readStaleItems'
+  | 'readCause'
+  | 'readFilings'
+  | 'readGoing'
+>;
+
+const openStates = ['starting', 'reconciling', 'running', 'closing'] as const;
+
+// The store's calls on items, inside one transaction.
+export function buildItemCalls(db: Kysely<StoreTables>): ItemCalls {
+  return {
+    writeItem: async (item) => {
+      await db
+        .insertInto('items')
+        .values({
+          key: item.key,
+          type: item.type,
+          title: item.title,
+          body: item.body,
+          fields: JSON.stringify(item.fields),
+          version: JSON.stringify(item.version),
+          flow: item.flow,
+          filed_by: JSON.stringify(item.filedBy),
+          try: item.try,
+          filed_at: item.filedAt,
+          state: 'open',
+        })
+        .execute();
+
+      await writeChange(db, item.key);
+    },
+
+    readItem: async (key) => {
+      const row = await db
+        .selectFrom('items')
+        .selectAll()
+        .where('key', '=', key)
+        .executeTakeFirst();
+
+      return row === undefined ? null : toStoredItem(row);
+    },
+
+    readItems: async (read) => {
+      let query = db.selectFrom('items').selectAll().orderBy('filed_at').orderBy('key');
+
+      if (read.type !== undefined) {
+        query = query.where('type', '=', read.type);
+      }
+
+      if (read.live !== undefined) {
+        const state = read.live ? 'open' : 'ended';
+
+        query = query.where('state', '=', state);
+      }
+
+      const rows = await query.execute();
+
+      return rows.map((row) => toStoredItem(row));
+    },
+
+    writeItemEdit: async (edit) => {
+      await db
+        .updateTable('items')
+        .set({
+          ...(edit.title !== undefined && { title: edit.title }),
+          ...(edit.body !== undefined && { body: edit.body }),
+          ...(edit.fields !== undefined && { fields: JSON.stringify(edit.fields) }),
+        })
+        .where('key', '=', edit.key)
+        .execute();
+
+      await writeChange(db, edit.key);
+    },
+
+    writeItemEnd: async (end) => {
+      await db
+        .updateTable('items')
+        .set({
+          state: 'ended',
+          end_reason: end.reason,
+          end_value: JSON.stringify(end.value ?? null),
+        })
+        .where('key', '=', end.key)
+        .execute();
+
+      await db.deleteFrom('wanted_runs').where('item', '=', end.key).execute();
+
+      const open = await db
+        .selectFrom('item_evaluations')
+        .innerJoin('items', 'items.key', 'item_evaluations.item')
+        .select(['item_evaluations.item', 'item_evaluations.filings'])
+        .where('items.state', '=', 'open')
+        .where('item_evaluations.filings', 'is not', null)
+        .orderBy('item_evaluations.item')
+        .execute();
+
+      const parents = open.filter(
+        (row) => row.filings !== null && parseFilings(row.filings).includes(end.key),
+      );
+
+      for (const parent of parents) {
+        await writeHistoryRow(db, {
+          item: parent.item,
+          kind: 'filed-item-ended',
+          key: end.key,
+          reason: end.reason,
+          value: JSON.stringify(end.value ?? null),
+        });
+      }
+    },
+
+    writeLiveChange: async (version) => {
+      const items = await db
+        .selectFrom('items')
+        .innerJoin('item_evaluations', 'item_evaluations.item', 'items.key')
+        .select('items.key')
+        .where('items.state', '=', 'open')
+        .where('items.version', '=', JSON.stringify({ kind: 'live' }))
+        .where('item_evaluations.version', '!=', version)
+        .execute();
+
+      for (const item of items) {
+        await writeChange(db, item.key);
+      }
+    },
+
+    readStaleItems: async () => {
+      const rows = await db
+        .selectFrom('items')
+        .innerJoin('item_evaluations', 'item_evaluations.item', 'items.key')
+        .select('items.key')
+        .where('items.state', '=', 'open')
+        .whereRef('item_evaluations.changes', '!=', 'item_evaluations.evaluated_changes')
+        .orderBy('items.filed_at')
+        .orderBy('items.key')
+        .execute();
+
+      return rows.map((row) => row.key);
+    },
+
+    readCause: async (item) => {
+      const row = await db
+        .selectFrom('item_evaluations')
+        .select('cause')
+        .where('item', '=', item)
+        .executeTakeFirst();
+
+      return row?.cause ?? null;
+    },
+
+    readFilings: (item) => readFilings(db, item),
+
+    readGoing: async (item) => {
+      const attempts = await db
+        .selectFrom('attempts')
+        .select(['key', 'step'])
+        .where('item', '=', item)
+        .where('state', 'in', openStates)
+        .orderBy('claimed_at')
+        .execute();
+
+      const filings = await readFilings(db, item);
+
+      const filed =
+        filings.length === 0
+          ? []
+          : await db
+              .selectFrom('items')
+              .select(['key', 'type'])
+              .where('key', 'in', filings)
+              .where('state', '=', 'open')
+              .orderBy('key')
+              .execute();
+
+      const going: GoingKey[] = [
+        ...attempts.map((attempt) => ({
+          key: attempt.key,
+          effect: { kind: 'step', step: attempt.step } as const,
+        })),
+        ...filed.map((row) => ({
+          key: row.key,
+          effect: { kind: 'file', itemType: row.type } as const,
+        })),
+      ];
+
+      return going;
+    },
+  };
+}
+
+const itemVersionSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('live') }),
+  z.object({ kind: z.literal('pinned'), version: z.string() }),
+]);
+
+const filedBySchema = itemFiledSchema.unwrap().shape.filedBy;
+
+function toStoredItem(row: Selectable<StoreTables['items']>): StoredItem {
+  const fields = parseJSON(row.fields);
+
+  invariant(isRecord(fields), `the fields of the item ${row.key} are no JSON object`);
+
+  const version: ItemVersion = itemVersionSchema.parse(parseJSON(row.version));
+
+  return {
+    key: row.key,
+    type: row.type,
+    title: row.title,
+    body: row.body,
+    fields,
+    version,
+    flow: row.flow,
+    filedBy: filedBySchema.parse(parseJSON(row.filed_by)),
+    try: row.try,
+    filedAt: row.filed_at,
+    ended: toItemEnd(row),
+  };
+}
+
+function toItemEnd(row: Selectable<StoreTables['items']>): StoredItem['ended'] {
+  if (row.state === 'open') {
+    return null;
+  }
+
+  invariant(
+    row.end_reason !== null && row.end_value !== null,
+    `the ended item ${row.key} has no end`,
+  );
+
+  return { reason: row.end_reason, value: parseJSON(row.end_value) };
+}
+
+const filingsSchema = z.array(z.string());
+
+function parseFilings(text: string): string[] {
+  return filingsSchema.parse(parseJSON(text));
+}
+
+// an item with no stored evaluation filed nothing
+async function readFilings(db: Kysely<StoreTables>, item: string): Promise<string[]> {
+  const row = await db
+    .selectFrom('item_evaluations')
+    .select('filings')
+    .where('item', '=', item)
+    .executeTakeFirst();
+
+  return row?.filings === null || row?.filings === undefined ? [] : parseFilings(row.filings);
+}

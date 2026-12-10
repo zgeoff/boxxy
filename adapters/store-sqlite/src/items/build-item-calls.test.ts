@@ -1,0 +1,1054 @@
+import { expect, test } from 'bun:test';
+import {
+  claimNext,
+  closeItem,
+  editItem,
+  fileItem,
+  runRefresh,
+  writeCancel,
+  writeMessage,
+  writeRetry,
+} from '@boxxy/dispatch';
+import type { DispatchStore, StoreTransaction } from '@boxxy/dispatch';
+import type { Evaluator, Version } from '@boxxy/engine';
+import { definePool } from '@boxxy/kit';
+import type { ItemVersion } from '@boxxy/model';
+import { createVersions } from '@boxxy/versions';
+import type { NoteDeploymentOptions } from '@boxxy/versions/test-utils/build-note-deployment';
+import { buildNoteDeployment } from '@boxxy/versions/test-utils/build-note-deployment';
+import { buildSourceBundler } from '@boxxy/versions/test-utils/build-source-bundler';
+import { buildSourceFiles } from '@boxxy/versions/test-utils/build-source-files';
+import { createInProcessHost } from '@boxxy/versions/test-utils/create-in-process-host';
+import invariant from 'tiny-invariant';
+import { createSQLiteStore } from '../create-sqlite-store.ts';
+import { createTestStoreDatabase } from '../test-utils/create-test-store-database.ts';
+
+async function setupTest() {
+  const sqlite = await createTestStoreDatabase();
+
+  const store = createSQLiteStore(sqlite);
+
+  const versions = createVersions({
+    bundler: buildSourceBundler(),
+    host: createInProcessHost(),
+    installed: { workers: ['writer'], functions: [], processes: [], reporters: ['notify'] },
+    judges: [],
+  });
+
+  const read = <T>(work: (transaction: StoreTransaction) => Promise<T>) =>
+    store.withTransaction(work);
+
+  const buildRefresh = (live: Version, now: number) => ({
+    store,
+    evaluator: versions,
+    live,
+    findVersion: versions.find,
+    ranWith: () => ({
+      'draft-v1': { recipeHash: 'rh-draft-1', worker: 'writer', function: null, inputs: {} },
+    }),
+    now,
+  });
+
+  const putLive = async (options: NoteDeploymentOptions) => {
+    const put = await versions.put({
+      commit: '4be1c0de',
+      files: buildSourceFiles({
+        'deployment.js': buildNoteDeployment({
+          run: "async (item, steps) => { await steps.draft.start('draft/1', { brief: item.fields.brief }); }",
+          ...options,
+        }),
+        'prompts/draft.md': 'Draft the note.',
+      }),
+    });
+
+    invariant(put.ok, 'the put was refused');
+
+    return put.value;
+  };
+
+  return {
+    store,
+    versions,
+    query: (statement: string) => sqlite.query(statement).all(),
+
+    // a live version whose flow starts `draft/1` and waits, unless `options` gives another `run`
+    putLive: (options: NoteDeploymentOptions = {}) => putLive(options),
+
+    // a live version whose `parent` note files one child note and ends with the child's end; the
+    // child ends at once
+    putFilingLive: () =>
+      putLive({
+        run: `async (item, steps, tools) => {
+          if (item.fields.brief !== 'parent') {
+            return kit.end('child done');
+          }
+
+          const child = await tools.items.file('note', 'child/1', { title: 'Child', fields: { brief: 'child' } });
+
+          return kit.end('parent done', child);
+        }`,
+      }),
+
+    file: (live: Version, item: FiledNote) =>
+      fileItem({
+        store,
+        evaluator: versions,
+        item: { key: item.key, type: 'note', title: 'A note', body: null, fields: item.fields },
+        version: item.version ?? { kind: 'live' },
+        live: live.hash,
+        filedBy: { by: 'person', who: 'tester' },
+        try: item.try ?? null,
+        now: item.now,
+      }),
+
+    refresh: (live: Version, now: number) => runRefresh(buildRefresh(live, now)),
+
+    // the refresh loop until no item is stale, as the server's loop runs it
+    refreshAll: async (live: Version, now: number) => {
+      for (let stale = 1; stale > 0;) {
+        stale = await runRefresh(buildRefresh(live, now));
+      }
+    },
+
+    // the refresh loop, with a store that counts each stored evaluation, and an evaluator that runs
+    // `during` before it answers the item's first evaluation
+    refreshWhile: async (live: Version, now: number, during: () => Promise<unknown>) => {
+      const written: string[] = [];
+      let isFirst = true;
+
+      const countingStore: DispatchStore = {
+        withTransaction: (work) =>
+          store.withTransaction((transaction) =>
+            work({
+              ...transaction,
+              writeEvaluation: async (write) => {
+                written.push(write.item);
+
+                await transaction.writeEvaluation(write);
+              },
+            }),
+          ),
+      };
+
+      const evaluator: Pick<Evaluator, 'evaluate' | 'route' | 'order'> = {
+        ...versions,
+        evaluate: async (request) => {
+          if (isFirst) {
+            isFirst = false;
+
+            await during();
+          }
+
+          return versions.evaluate(request);
+        },
+      };
+
+      await runRefresh({ ...buildRefresh(live, now), store: countingStore, evaluator });
+
+      return written;
+    },
+
+    // the refresh loop, with an evaluator that runs `during` before it answers the first route
+    refreshWhileRouting: async (live: Version, now: number, during: () => Promise<unknown>) => {
+      let isFirst = true;
+
+      const evaluator: Pick<Evaluator, 'evaluate' | 'route' | 'order'> = {
+        ...versions,
+        route: async (request) => {
+          if (isFirst) {
+            isFirst = false;
+
+            await during();
+          }
+
+          return versions.route(request);
+        },
+      };
+
+      await runRefresh({ ...buildRefresh(live, now), evaluator });
+    },
+
+    // the store, but each transaction rolls back once its work has run
+    rollingBackStore: {
+      withTransaction: (work) =>
+        store.withTransaction(async (transaction) => {
+          await work(transaction);
+
+          throw new Error('the transaction rolled back');
+        }),
+    } satisfies DispatchStore,
+
+    readItem: (key: string) => read((transaction) => transaction.readItem(key)),
+    readItems: () => read((transaction) => transaction.readItems({})),
+    readHistory: (item: string) => read((transaction) => transaction.readHistory(item)),
+    readStaleItems: () => read((transaction) => transaction.readStaleItems()),
+    readWantedRuns: () => read((transaction) => transaction.readWantedRuns()),
+    readFacts: () =>
+      read((transaction) => transaction.readFacts({ after: 0, through: null, limit: 100 })),
+  };
+}
+
+interface FiledNote {
+  readonly key: string;
+  readonly fields: Readonly<Record<string, unknown>>;
+  readonly version?: ItemVersion;
+  readonly try?: string;
+  readonly now: number;
+}
+
+test('#fileItem stores the item with the flow its route picked, and writes item.filed', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.putLive();
+  const filed = await ctx.file(live, { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 });
+
+  expect(filed).toStrictEqual({ kind: 'filed', flow: 'write' });
+
+  const item = await ctx.readItem('note-1');
+
+  expect(item).toStrictEqual({
+    key: 'note-1',
+    type: 'note',
+    title: 'A note',
+    body: null,
+    fields: { brief: 'Say hello' },
+    version: { kind: 'live' },
+    flow: 'write',
+    filedBy: { by: 'person', who: 'tester' },
+    try: null,
+    filedAt: 1000,
+    ended: null,
+  });
+
+  const facts = await ctx.readFacts();
+
+  expect(facts).toStrictEqual([
+    {
+      sequence: 1,
+      type: 'item.filed',
+      item: 'note-1',
+      at: '1970-01-01T00:00:01.000Z',
+      version: live.hash,
+      try: false,
+      itemType: 'note',
+      flow: 'write',
+      filedBy: { by: 'person', who: 'tester' },
+      runsOn: 'live',
+      copyOf: null,
+    },
+  ]);
+});
+
+test('#fileItem files nothing under a key the store already holds', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.putLive();
+
+  await ctx.file(live, { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 });
+
+  const filed = await ctx.file(live, { key: 'note-1', fields: { brief: 'Say bye' }, now: 2000 });
+
+  expect(filed).toStrictEqual({ kind: 'exists' });
+});
+
+test('#fileItem files nothing when the item type refuses the fields', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.putLive();
+  const filed = await ctx.file(live, { key: 'note-1', fields: { brief: 3 }, now: 1000 });
+
+  expect(filed).toStrictEqual({
+    kind: 'refused',
+    fault: {
+      kind: 'fields-refused',
+      issues: ['fields.brief: Invalid input: expected string, received number'],
+    },
+  });
+
+  const item = await ctx.readItem('note-1');
+
+  expect(item).toBeNull();
+});
+
+test('#runRefresh gives a filed item wanted runs with a pool and sort key from the live version', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.putLive();
+
+  await ctx.file(live, { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 });
+  await ctx.refresh(live, 2000);
+
+  const wanted = await ctx.readWantedRuns();
+
+  expect(wanted).toStrictEqual([
+    {
+      item: 'note-1',
+      key: 'draft/1',
+      step: 'draft',
+      recipe: 'draft-v1',
+      input: { brief: 'Say hello' },
+      continues: null,
+      fields: {
+        brief: 'Say hello',
+        type: 'note',
+        step: 'draft',
+        recipe: 'draft-v1',
+        worker: 'writer',
+        version: 'live',
+      },
+      itemType: 'note',
+      try: false,
+      ranWith: { recipeHash: 'rh-draft-1', worker: 'writer', function: null, inputs: {} },
+      wantedAt: 2000,
+      pool: 'all',
+      sortKey: [2000],
+      attempt: 1,
+      version: live.hash,
+      flow: 'write',
+      stale: false,
+    },
+  ]);
+});
+
+test('#runRefresh evaluates an item on live again under a new live version', async () => {
+  const ctx = await setupTest();
+  const first = await ctx.putLive();
+
+  await ctx.file(first, { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 });
+  await ctx.refresh(first, 2000);
+
+  const second = await ctx.putLive({
+    run: "async (item, steps) => { await steps.draft.start('draft/2', { brief: item.fields.brief }); }",
+  });
+
+  await ctx.refresh(second, 3000);
+
+  const wanted = await ctx.readWantedRuns();
+
+  expect(wanted).toStrictEqual([
+    expect.objectContaining({ key: 'draft/2', version: second.hash, stale: false }),
+  ]);
+});
+
+test('#runRefresh stores the fact that caused the evaluation as its trigger', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.putLive();
+
+  await ctx.file(live, { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 });
+  await ctx.refresh(live, 2000);
+
+  expect(ctx.query('SELECT "trigger" FROM item_evaluations WHERE item = \'note-1\'')).toStrictEqual(
+    [{ trigger: 1 }],
+  );
+});
+
+test('#runRefresh gives each sibling filed in one evaluation its own item.filed as its cause', async () => {
+  const ctx = await setupTest();
+
+  const live = await ctx.putLive({
+    run: `async (item, steps, tools) => {
+      if (item.fields.brief !== 'parent') {
+        return;
+      }
+
+      tools.items.file('note', 'a', { title: 'A', fields: { brief: 'a' } });
+      tools.items.file('note', 'b', { title: 'B', fields: { brief: 'b' } });
+    }`,
+  });
+
+  await ctx.file(live, { key: 'note-1', fields: { brief: 'parent' }, now: 1000 });
+  await ctx.refreshAll(live, 2000);
+
+  const facts = await ctx.readFacts();
+
+  expect(facts.map((fact) => [fact.sequence, fact.type, fact.item])).toStrictEqual([
+    [1, 'item.filed', 'note-1'],
+    [2, 'item.filed', 'a'],
+    [3, 'item.filed', 'b'],
+  ]);
+
+  expect(
+    ctx.query(
+      "SELECT item, \"trigger\" FROM item_evaluations WHERE item IN ('a', 'b') ORDER BY item",
+    ),
+  ).toStrictEqual([
+    { item: 'a', trigger: 2 },
+    { item: 'b', trigger: 3 },
+  ]);
+});
+
+test.each([
+  ['a live item', null, 'child/1'],
+  ['a try item', 'try-7', 'try-7/child/1'],
+] as const)(
+  '#runRefresh files the child of %s under %s and ends the parent with it',
+  async (_name, tryID, childKey) => {
+    const ctx = await setupTest();
+    const live = await ctx.putFilingLive();
+
+    await ctx.file(live, {
+      key: 'note-1',
+      fields: { brief: 'parent' },
+      version: tryID === null ? { kind: 'live' } : { kind: 'pinned', version: live.hash },
+      ...(tryID !== null && { try: tryID }),
+      now: 1000,
+    });
+
+    await ctx.refreshAll(live, 2000);
+
+    const items = await ctx.readItems();
+
+    expect(items).toStrictEqual([
+      expect.objectContaining({
+        key: 'note-1',
+        try: tryID,
+        ended: { reason: 'parent done', value: { reason: 'child done', value: null } },
+      }),
+      expect.objectContaining({
+        key: childKey,
+        try: tryID,
+        filedBy: { by: 'flow', parent: 'note-1', trigger: 1 },
+        ended: { reason: 'child done', value: null },
+      }),
+    ]);
+  },
+);
+
+test('#runRefresh evaluates a try parent again over its open scoped filing with no fault', async () => {
+  const ctx = await setupTest();
+
+  const live = await ctx.putLive({
+    run: `async (item, steps, tools) => {
+      if (item.fields.brief !== 'parent') {
+        await steps.draft.start('draft/1', { brief: item.fields.brief });
+
+        return;
+      }
+
+      await tools.items.file('note', 'child/1', { title: 'Child', fields: { brief: 'child' } });
+    }`,
+  });
+
+  await ctx.file(live, {
+    key: 'note-1',
+    fields: { brief: 'parent' },
+    version: { kind: 'pinned', version: live.hash },
+    try: 'try-7',
+    now: 1000,
+  });
+
+  await ctx.refreshAll(live, 2000);
+
+  await writeMessage({
+    store: ctx.store,
+    item: 'note-1',
+    name: 'nudge',
+    value: { note: 'Shorter.' },
+    by: 'tester',
+    live: live.hash,
+    now: 3000,
+  });
+
+  await ctx.refreshAll(live, 4000);
+
+  expect(
+    ctx.query("SELECT verdict, faults, filings FROM item_evaluations WHERE item = 'note-1'"),
+  ).toStrictEqual([{ verdict: '{"kind":"waiting"}', faults: '[]', filings: '["try-7/child/1"]' }]);
+});
+
+test('#runRefresh keeps a try step whose key starts with the try id going after its claim', async () => {
+  const ctx = await setupTest();
+
+  const live = await ctx.putLive({
+    run: "async (item, steps) => { await steps.draft.start('trial/work', { brief: item.fields.brief }); }",
+  });
+
+  await ctx.file(live, {
+    key: 'note-1',
+    fields: { brief: 'Say hello' },
+    version: { kind: 'pinned', version: live.hash },
+    try: 'trial',
+    now: 1000,
+  });
+
+  await ctx.refreshAll(live, 2000);
+
+  await claimNext({
+    store: ctx.store,
+    policy: { limits: [], pools: [definePool({ name: 'all', takes: {}, order: () => [] })] },
+    readWorkerPlugin: () => ({ plugin: 'writing', settings: {} }),
+    now: 3000,
+  });
+
+  await ctx.refreshAll(live, 4000);
+
+  const wanted = await ctx.readWantedRuns();
+
+  expect(wanted).toStrictEqual([]);
+});
+
+test('#runRefresh writes a filed-item-ended entry into the parent in the transaction that ends the child', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.putFilingLive();
+
+  await ctx.file(live, { key: 'note-1', fields: { brief: 'parent' }, now: 1000 });
+  await ctx.refreshAll(live, 2000);
+
+  const history = await ctx.readHistory('note-1');
+
+  expect(history).toStrictEqual([
+    {
+      kind: 'filed-item-ended',
+      sequence: 1,
+      key: 'child/1',
+      reason: 'child done',
+      value: null,
+    },
+  ]);
+
+  const facts = await ctx.readFacts();
+
+  expect(facts.map((fact) => [fact.type, fact.item])).toStrictEqual([
+    ['item.filed', 'note-1'],
+    ['item.filed', 'child/1'],
+    ['item.ended', 'child/1'],
+    ['item.ended', 'note-1'],
+  ]);
+});
+
+test('#runRefresh holds a parent whose filing the item type refuses, and files nothing', async () => {
+  const ctx = await setupTest();
+
+  const live = await ctx.putLive({
+    run: "async (item, steps, tools) => { await tools.items.file('note', 'child/1', { title: 'Child', fields: { brief: 3 } }); }",
+  });
+
+  await ctx.file(live, { key: 'note-1', fields: { brief: 'parent' }, now: 1000 });
+  await ctx.refreshAll(live, 2000);
+
+  expect(
+    ctx.query("SELECT verdict, faults FROM item_evaluations WHERE item = 'note-1'"),
+  ).toStrictEqual([
+    {
+      verdict: '{"kind":"hold","reason":"flow fault","key":null}',
+      faults:
+        '[{"kind":"filing-refused","key":"child/1","issues":["fields.brief: Invalid input: expected string, received number"]}]',
+    },
+  ]);
+
+  const child = await ctx.readItem('child/1');
+
+  expect(child).toBeNull();
+});
+
+test('#runRefresh holds a try parent whose filing key a live item holds, and binds to nothing', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.putFilingLive();
+
+  await ctx.file(live, { key: 'trial/child/1', fields: { brief: 'live child' }, now: 1000 });
+
+  await ctx.file(live, {
+    key: 'note-1',
+    fields: { brief: 'parent' },
+    version: { kind: 'pinned', version: live.hash },
+    try: 'trial',
+    now: 1000,
+  });
+
+  await ctx.refreshAll(live, 2000);
+
+  expect(
+    ctx.query("SELECT verdict, faults, filings FROM item_evaluations WHERE item = 'note-1'"),
+  ).toStrictEqual([
+    {
+      verdict: '{"kind":"hold","reason":"flow fault","key":null}',
+      faults:
+        '[{"kind":"filing-refused","key":"child/1","issues":["the item trial/child/1 runs outside the try of the item that files it"]}]',
+      filings: '[]',
+    },
+  ]);
+});
+
+test('#runRefresh binds a filing to the ended item that holds its key, whatever the filing fields', async () => {
+  const ctx = await setupTest();
+
+  const live = await ctx.putLive({
+    run: `async (item, steps, tools) => {
+      if (item.fields.brief !== 'parent') {
+        return;
+      }
+
+      const child = await tools.items.file('note', 'child/1', { title: 'Child', fields: { brief: 3 } });
+
+      return kit.end('parent done', child);
+    }`,
+  });
+
+  await ctx.file(live, { key: 'child/1', fields: { brief: 'child' }, now: 1000 });
+
+  await closeItem({
+    store: ctx.store,
+    key: 'child/1',
+    reason: 'Not needed.',
+    live: live.hash,
+    now: 1500,
+  });
+
+  await ctx.file(live, { key: 'note-1', fields: { brief: 'parent' }, now: 2000 });
+  await ctx.refreshAll(live, 3000);
+
+  const parent = await ctx.readItem('note-1');
+
+  expect(parent?.ended).toStrictEqual({
+    reason: 'parent done',
+    value: { reason: 'Not needed.', value: null },
+  });
+});
+
+test('#runRefresh binds a filing to an item filed and ended under its key while the filing routed', async () => {
+  const ctx = await setupTest();
+
+  const live = await ctx.putLive({
+    run: `async (item, steps, tools) => {
+      if (item.fields.brief !== 'parent') {
+        return;
+      }
+
+      const child = await tools.items.file('note', 'child/1', { title: 'Child', fields: { brief: 3 } });
+
+      return kit.end('parent done', child);
+    }`,
+  });
+
+  await ctx.file(live, { key: 'note-1', fields: { brief: 'parent' }, now: 1000 });
+
+  await ctx.refreshWhileRouting(live, 3000, async () => {
+    await ctx.file(live, { key: 'child/1', fields: { brief: 'child' }, now: 2000 });
+
+    await closeItem({
+      store: ctx.store,
+      key: 'child/1',
+      reason: 'Not needed.',
+      live: live.hash,
+      now: 2500,
+    });
+  });
+
+  const parent = await ctx.readItem('note-1');
+
+  expect(parent?.ended).toStrictEqual({
+    reason: 'parent done',
+    value: { reason: 'Not needed.', value: null },
+  });
+});
+
+test('#runRefresh keeps a filing bound to its key through an evaluation that faults', async () => {
+  const ctx = await setupTest();
+
+  const live = await ctx.putLive({
+    run: `async (item, steps, tools) => {
+      if (item.fields.brief === 'child') {
+        return;
+      }
+
+      if (item.fields.brief === 'parent') {
+        await tools.items.file('note', 'same', { title: 'Child', fields: { brief: 'child' } });
+
+        return;
+      }
+
+      await steps.draft.start('same', { brief: item.fields.brief });
+    }`,
+  });
+
+  await ctx.file(live, { key: 'note-1', fields: { brief: 'parent' }, now: 1000 });
+  await ctx.refreshAll(live, 2000);
+
+  await editItem({
+    store: ctx.store,
+    key: 'note-1',
+    fields: { brief: 3 },
+    live: live.hash,
+    now: 3000,
+  });
+
+  await ctx.refreshAll(live, 4000);
+
+  await editItem({
+    store: ctx.store,
+    key: 'note-1',
+    fields: { brief: 'step' },
+    live: live.hash,
+    now: 5000,
+  });
+
+  await ctx.refreshAll(live, 6000);
+
+  expect(
+    ctx.query("SELECT faults, filings FROM item_evaluations WHERE item = 'note-1'"),
+  ).toStrictEqual([
+    {
+      faults: '[{"kind":"key-reused","key":"same","held":"filing","asked":"step draft"}]',
+      filings: '["same"]',
+    },
+  ]);
+});
+
+test('#runRefresh writes each report entry with report.sent, and evaluates the item again until it writes none', async () => {
+  const ctx = await setupTest();
+
+  const live = await ctx.putLive({
+    reports: true,
+    run: "async (item, steps, tools) => { tools.reports.status.send('status/1', { text: 'started' }); await steps.draft.start('draft/1', { brief: item.fields.brief }); }",
+  });
+
+  await ctx.file(live, { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 });
+  await ctx.refresh(live, 2000);
+
+  const history = await ctx.readHistory('note-1');
+
+  expect(history).toStrictEqual([
+    { kind: 'report', sequence: 1, key: 'status/1', report: 'status' },
+  ]);
+
+  const stale = await ctx.readStaleItems();
+
+  expect(stale).toStrictEqual([]);
+
+  const facts = await ctx.readFacts();
+
+  expect(facts.filter((fact) => fact.type === 'report.sent')).toStrictEqual([
+    {
+      sequence: 2,
+      type: 'report.sent',
+      item: 'note-1',
+      at: '1970-01-01T00:00:02.000Z',
+      version: live.hash,
+      try: false,
+      key: 'status/1',
+      report: 'status',
+      value: { text: 'started' },
+      reporter: 'notify',
+    },
+  ]);
+});
+
+test('#runRefresh writes nothing and evaluates again when the change count moved during the evaluation', async () => {
+  const ctx = await setupTest();
+
+  const live = await ctx.putLive({
+    run: "async (item, steps, tools) => { const nudge = await tools.messages.next('nudge'); await steps.draft.start('draft/1', { brief: nudge.value.note }); }",
+  });
+
+  await ctx.file(live, { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 });
+
+  const written = await ctx.refreshWhile(live, 2000, () =>
+    writeMessage({
+      store: ctx.store,
+      item: 'note-1',
+      name: 'nudge',
+      value: { note: 'Shorter.' },
+      by: 'tester',
+      live: live.hash,
+      now: 1500,
+    }),
+  );
+
+  expect(written).toStrictEqual(['note-1']);
+
+  const wanted = await ctx.readWantedRuns();
+
+  expect(wanted).toStrictEqual([
+    expect.objectContaining({ key: 'draft/1', input: { brief: 'Shorter.' }, stale: false }),
+  ]);
+});
+
+test('#runRefresh writes one item.ended when a second refresh ends the item during its evaluation', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.putLive({ run: "async () => kit.end('done')" });
+
+  await ctx.file(live, { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 });
+  await ctx.refreshWhile(live, 2000, () => ctx.refresh(live, 1500));
+
+  const facts = await ctx.readFacts();
+
+  expect(facts.map((fact) => fact.type)).toStrictEqual(['item.filed', 'item.ended']);
+});
+
+test('#runRefresh wants no run under a key a person cancelled during the evaluation', async () => {
+  const ctx = await setupTest();
+
+  const live = await ctx.putLive({
+    run: "async (item, steps, tools) => { const nudge = await tools.messages.next('nudge'); await steps.draft.start('draft/1', { brief: nudge.value.note }); }",
+  });
+
+  await ctx.file(live, { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 });
+  await ctx.refreshAll(live, 2000);
+
+  await writeMessage({
+    store: ctx.store,
+    item: 'note-1',
+    name: 'nudge',
+    value: { note: 'Shorter.' },
+    by: 'tester',
+    live: live.hash,
+    now: 3000,
+  });
+
+  await ctx.refreshWhile(live, 4000, () =>
+    writeCancel({
+      store: ctx.store,
+      item: 'note-1',
+      itemType: 'note',
+      flow: 'write',
+      key: 'draft/1',
+      step: 'draft',
+      version: live.hash,
+      try: false,
+      now: 3500,
+    }),
+  );
+
+  const wanted = await ctx.readWantedRuns();
+
+  expect(wanted).toStrictEqual([]);
+});
+
+test('#runRefresh writes nothing over a newer refresh that evaluated the item at the same change count', async () => {
+  const ctx = await setupTest();
+  const first = await ctx.putLive();
+
+  const second = await ctx.putLive({
+    run: "async (item, steps) => { await steps.draft.start('draft/2', { brief: item.fields.brief }); }",
+  });
+
+  await ctx.file(second, { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 });
+  await ctx.refreshWhile(first, 2000, () => ctx.refresh(second, 1500));
+
+  const wanted = await ctx.readWantedRuns();
+
+  expect(wanted).toStrictEqual([
+    expect.objectContaining({ key: 'draft/2', version: second.hash, stale: false }),
+  ]);
+});
+
+test('#writeRetry leaves an item fresh when its stored evaluation never read the key', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.putLive();
+
+  await ctx.file(live, { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 });
+  await ctx.refresh(live, 2000);
+
+  await writeRetry({
+    store: ctx.store,
+    item: 'note-1',
+    key: 'unread',
+    by: 'tester',
+    version: live.hash,
+    try: false,
+    now: 3000,
+  });
+
+  const stale = await ctx.readStaleItems();
+
+  expect(stale).toStrictEqual([]);
+});
+
+test('#runRefresh evaluates an item again over a report entry under a key its last evaluation never read', async () => {
+  const ctx = await setupTest();
+
+  const live = await ctx.putLive({
+    reports: true,
+    run: "async (item, steps, tools) => { const nudge = await tools.messages.next('nudge'); tools.reports.status.send('status/1', { text: nudge.value.note }); }",
+  });
+
+  await ctx.file(live, { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 });
+  await ctx.refreshAll(live, 2000);
+
+  await writeMessage({
+    store: ctx.store,
+    item: 'note-1',
+    name: 'nudge',
+    value: { note: 'Shorter.' },
+    by: 'tester',
+    live: live.hash,
+    now: 3000,
+  });
+
+  const written = await ctx.refreshWhile(live, 4000, () => Promise.resolve());
+
+  expect(written).toStrictEqual(['note-1', 'note-1']);
+});
+
+test('#claimNext skips the wanted runs of an item an edit made stale', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.putLive();
+
+  await ctx.file(live, { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 });
+  await ctx.refresh(live, 2000);
+
+  await editItem({
+    store: ctx.store,
+    key: 'note-1',
+    fields: { brief: 'Say bye' },
+    live: live.hash,
+    now: 3000,
+  });
+
+  const claimed = await claimNext({
+    store: ctx.store,
+    policy: { limits: [], pools: [definePool({ name: 'all', takes: {}, order: () => [] })] },
+    readWorkerPlugin: () => ({ plugin: 'writing', settings: {} }),
+    now: 4000,
+  });
+
+  expect(claimed).toStrictEqual({ kind: 'none', waiting: 1, blocked: [] });
+});
+
+test('#editItem writes the parts it changes with item.edited', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.putLive();
+
+  await ctx.file(live, { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 });
+
+  const edited = await editItem({
+    store: ctx.store,
+    key: 'note-1',
+    title: 'A note',
+    fields: { brief: 'Say bye' },
+    live: live.hash,
+    now: 3000,
+  });
+
+  expect(edited).toStrictEqual({ kind: 'edited', changed: ['fields'] });
+
+  const facts = await ctx.readFacts();
+
+  expect(facts.at(-1)).toStrictEqual({
+    sequence: 2,
+    type: 'item.edited',
+    item: 'note-1',
+    at: '1970-01-01T00:00:03.000Z',
+    version: live.hash,
+    try: false,
+    changed: ['fields'],
+  });
+});
+
+test('#writeMessage writes the message entry with message.received, and answers its sequence', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.putLive();
+
+  await ctx.file(live, { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 });
+
+  const sent = await writeMessage({
+    store: ctx.store,
+    item: 'note-1',
+    name: 'nudge',
+    value: { note: 'Shorter.' },
+    by: 'tester',
+    live: live.hash,
+    now: 2000,
+  });
+
+  expect(sent).toStrictEqual({ kind: 'received', sequence: 2 });
+
+  const history = await ctx.readHistory('note-1');
+
+  expect(history).toStrictEqual([
+    { kind: 'message', sequence: 1, name: 'nudge', value: { note: 'Shorter.' }, by: 'tester' },
+  ]);
+
+  const facts = await ctx.readFacts();
+
+  expect(facts.at(-1)).toStrictEqual({
+    sequence: 2,
+    type: 'message.received',
+    item: 'note-1',
+    at: '1970-01-01T00:00:02.000Z',
+    version: live.hash,
+    try: false,
+    name: 'nudge',
+    by: 'tester',
+    value: { note: 'Shorter.' },
+  });
+});
+
+test('#closeItem writes the close entry, ends the item and writes item.ended', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.putLive();
+
+  await ctx.file(live, { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 });
+  await ctx.refresh(live, 2000);
+
+  const closed = await closeItem({
+    store: ctx.store,
+    key: 'note-1',
+    reason: 'Not needed.',
+    live: live.hash,
+    now: 3000,
+  });
+
+  expect(closed).toStrictEqual({ kind: 'closed' });
+
+  const history = await ctx.readHistory('note-1');
+
+  expect(history).toStrictEqual([{ kind: 'close', sequence: 1, reason: 'Not needed.' }]);
+
+  const wanted = await ctx.readWantedRuns();
+
+  expect(wanted).toStrictEqual([]);
+
+  const facts = await ctx.readFacts();
+
+  expect(facts.at(-1)).toStrictEqual({
+    sequence: 2,
+    type: 'item.ended',
+    item: 'note-1',
+    at: '1970-01-01T00:00:03.000Z',
+    version: live.hash,
+    try: false,
+    reason: 'Not needed.',
+    value: null,
+  });
+});
+
+test.each([
+  ['a message', 'message'],
+  ['a close', 'close'],
+] as const)(
+  'it writes neither the entry nor the fact of %s whose transaction rolls back',
+  async (_name, kind) => {
+    const ctx = await setupTest();
+    const live = await ctx.putLive();
+
+    await ctx.file(live, { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 });
+
+    const write =
+      kind === 'message'
+        ? writeMessage({
+            store: ctx.rollingBackStore,
+            item: 'note-1',
+            name: 'nudge',
+            value: { note: 'Shorter.' },
+            by: 'tester',
+            live: live.hash,
+            now: 2000,
+          })
+        : closeItem({
+            store: ctx.rollingBackStore,
+            key: 'note-1',
+            reason: 'Not needed.',
+            live: live.hash,
+            now: 2000,
+          });
+
+    await write.catch(() => {});
+
+    expect(write).rejects.toThrow('the transaction rolled back');
+
+    const history = await ctx.readHistory('note-1');
+    const facts = await ctx.readFacts();
+
+    expect({ history, facts: facts.map((fact) => fact.type) }).toStrictEqual({
+      history: [],
+      facts: ['item.filed'],
+    });
+  },
+);

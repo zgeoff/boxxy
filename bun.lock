@@ -97,6 +97,7 @@
       },
       "devDependencies": {
         "@boxxy/engine": "workspace:*",
+        "@boxxy/versions": "workspace:*",
         "@zgeoff/rig": "catalog:",
         "@zgeoff/testing": "catalog:",
       },
@@ -222,6 +223,7 @@
       "name": "@boxxy/dispatch",
       "version": "0.9.2",
       "dependencies": {
+        "@boxxy/content-hash": "workspace:*",
         "@boxxy/engine": "workspace:*",
         "@boxxy/kit": "workspace:*",
         "@boxxy/model": "workspace:*",

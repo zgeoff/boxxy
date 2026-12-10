@@ -1,10 +1,12 @@
 import { expect, test } from 'bun:test';
 import { claimNext, collectWantedRuns, writeEvaluation } from '@boxxy/dispatch';
-import type { DispatchStore } from '@boxxy/dispatch';
+import type { DispatchStore, WantedRun } from '@boxxy/dispatch';
 import { buildMockStoredEvaluation } from '@boxxy/dispatch/test-utils/build-mock-stored-evaluation';
 import { buildMockStoredWantedRun } from '@boxxy/dispatch/test-utils/build-mock-stored-wanted-run';
 import { buildMockWantedRun } from '@boxxy/dispatch/test-utils/build-mock-wanted-run';
-import { defineLimit, definePool, defineRecipe, defineStep, defineWorker } from '@boxxy/kit';
+import { collectPlaces } from '@boxxy/engine';
+import { defineLimit, definePool, defineStep, defineWorker } from '@boxxy/kit';
+import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { createSQLiteStore } from './create-sqlite-store.ts';
 import { createTestStoreDatabase } from './test-utils/create-test-store-database.ts';
@@ -14,7 +16,6 @@ async function setupTest() {
 
   const store = createSQLiteStore(sqlite);
   const agent = defineWorker({ name: 'agent', settings: z.object({}) });
-  const script = defineWorker({ name: 'script', settings: z.object({}) });
 
   const build = defineStep({
     name: 'build',
@@ -27,30 +28,6 @@ async function setupTest() {
     input: z.object({}),
     outcomes: { passed: z.object({}) },
   });
-
-  const recipes = [
-    defineRecipe(build, {
-      name: 'build-agent',
-      worker: agent,
-      settings: {},
-      attempts: 2,
-      timeoutMinutes: null,
-    }),
-    defineRecipe(build, {
-      name: 'build-script',
-      worker: script,
-      settings: {},
-      attempts: 2,
-      timeoutMinutes: null,
-    }),
-    defineRecipe(review, {
-      name: 'review-agent',
-      worker: agent,
-      settings: {},
-      attempts: 2,
-      timeoutMinutes: null,
-    }),
-  ];
 
   const policy = {
     limits: [defineLimit({ name: 'agent-sessions', max: 1, counts: { worker: agent } })],
@@ -66,9 +43,9 @@ async function setupTest() {
 
   // what the refresh loop writes for an item that wants one run: its pool and sort key come from
   // the item's fields as `urgent` gives them
-  const collectRun = (input: RunInput) =>
-    collectWantedRuns({
-      item: { key: input.item, type: 'bug', fields: { urgent: input.urgent }, filedAt: 100 },
+  const collectRun = (input: RunInput): WantedRun[] => {
+    const runs = collectWantedRuns({
+      item: { type: 'bug', fields: { urgent: input.urgent } },
       runsOn: 'live',
       intents: [
         {
@@ -82,16 +59,44 @@ async function setupTest() {
           fields: {},
         },
       ],
-      recipes,
+      recipes: [
+        { name: 'build-agent', worker: 'agent' },
+        { name: 'build-script', worker: 'script' },
+        { name: 'review-agent', worker: 'agent' },
+      ],
       ranWith: {
         'build-agent': { recipeHash: 'rh-1', worker: 'agent', function: null, inputs: {} },
         'build-script': { recipeHash: 'rh-2', worker: 'script', function: null, inputs: {} },
         'review-agent': { recipeHash: 'rh-3', worker: 'agent', function: null, inputs: {} },
       },
-      pools: policy.pools,
       wantedTimes: input.wantedTimes,
       now: input.now,
     });
+
+    const places = collectPlaces(
+      policy.pools,
+      runs.map((run) => ({
+        fields: run.fields,
+        view: {
+          item: { urgent: input.urgent },
+          step: run.step,
+          recipe: run.recipe,
+          wantedAt: run.wantedAt,
+          filedAt: 100,
+        },
+      })),
+    );
+
+    invariant(places.ok, 'a pool order threw');
+
+    return runs.map((run, index) => {
+      const place = places.value[index];
+
+      invariant(place, `no place for ${run.key}`);
+
+      return Object.assign(run, place);
+    });
+  };
 
   return {
     store,
@@ -219,6 +224,8 @@ test('it stores the evaluation at the change count it was computed at', async ()
       awaits: '["approval"]',
       filings: '["child/1"]',
       faults: '[{"kind":"foreign-await"}]',
+      cause: null,
+      cause_pending: 0,
     },
   ]);
 });
@@ -301,6 +308,7 @@ test('it writes a claim as a starting attempt with its seats, and removes the wa
         wanted_at: run.wantedAt,
         claimed_at: 3000,
         history_at_claim: 0,
+        history_at_return: null,
         started_at: null,
         last_activity_at: null,
       },
@@ -326,7 +334,12 @@ test('it counts the seats each limit holds', async () => {
     now: 1000,
   });
 
-  await claimNext({ store: ctx.store, policy: ctx.policy, now: 2000 });
+  await claimNext({
+    store: ctx.store,
+    policy: ctx.policy,
+    readWorkerPlugin: () => ({ plugin: 'agents', settings: {} }),
+    now: 2000,
+  });
 
   const seatCounts = await ctx.store.withTransaction((transaction) => transaction.readSeatCounts());
 
@@ -345,7 +358,12 @@ test('it gives a key wanted again the display number after its newest attempt', 
     now: 1000,
   });
 
-  await claimNext({ store: ctx.store, policy: ctx.policy, now: 2000 });
+  await claimNext({
+    store: ctx.store,
+    policy: ctx.policy,
+    readWorkerPlugin: () => ({ plugin: 'agents', settings: {} }),
+    now: 2000,
+  });
 
   await ctx.store.withTransaction((transaction) =>
     transaction.writeEvaluation({
@@ -376,6 +394,59 @@ test('it writes nothing from a transaction whose work rejects', async () => {
   expect(ctx.query('SELECT * FROM item_evaluations')).toStrictEqual([]);
 });
 
+test('it rolls back a transaction that writes a history entry with no fact', async () => {
+  const ctx = await setupTest();
+
+  const written = ctx.store.withTransaction((transaction) =>
+    transaction.writeHistoryEntry({
+      kind: 'message',
+      item: 'bx-1',
+      name: 'nudge',
+      value: { note: 'Shorter.' },
+      by: 'tester',
+    }),
+  );
+
+  await written.catch(() => {});
+
+  expect(written).rejects.toThrow('the transaction wrote history with no fact');
+  expect(ctx.query('SELECT * FROM history')).toStrictEqual([]);
+});
+
+test('it rolls back a transaction that writes two history entries with one fact between them', async () => {
+  const ctx = await setupTest();
+
+  const written = ctx.store.withTransaction(async (transaction) => {
+    await transaction.writeFact({
+      fact: {
+        type: 'message.received',
+        item: 'bx-1',
+        version: 'v-1',
+        try: false,
+        name: 'nudge',
+        by: 'tester',
+        value: { note: 'Shorter.' },
+      },
+      at: 1000,
+    });
+
+    for (const note of ['Shorter.', 'Longer.']) {
+      await transaction.writeHistoryEntry({
+        kind: 'message',
+        item: 'bx-1',
+        name: 'nudge',
+        value: { note },
+        by: 'tester',
+      });
+    }
+  });
+
+  await written.catch(() => {});
+
+  expect(written).rejects.toThrow('the transaction wrote history with no fact');
+  expect(ctx.query('SELECT * FROM history')).toStrictEqual([]);
+});
+
 test('#claimNext takes the run with the lowest sort key that fits under the limit', async () => {
   const ctx = await setupTest();
 
@@ -388,7 +459,12 @@ test('#claimNext takes the run with the lowest sort key that fits under the limi
     now: 1000,
   });
 
-  await claimNext({ store: ctx.store, policy: ctx.policy, now: 1500 });
+  await claimNext({
+    store: ctx.store,
+    policy: ctx.policy,
+    readWorkerPlugin: () => ({ plugin: 'agents', settings: {} }),
+    now: 1500,
+  });
 
   await ctx.seed.wantedRun({
     item: 'bx-2',
@@ -417,7 +493,12 @@ test('#claimNext takes the run with the lowest sort key that fits under the limi
     now: 3000,
   });
 
-  const claimed = await claimNext({ store: ctx.store, policy: ctx.policy, now: 5000 });
+  const claimed = await claimNext({
+    store: ctx.store,
+    policy: ctx.policy,
+    readWorkerPlugin: () => ({ plugin: 'agents', settings: {} }),
+    now: 5000,
+  });
 
   expect(claimed).toStrictEqual({
     kind: 'claimed',
@@ -440,7 +521,12 @@ test('#claimNext writes attempt.claimed in its transaction', async () => {
     now: 1000,
   });
 
-  await claimNext({ store: ctx.store, policy: ctx.policy, now: Date.UTC(2026, 11, 8, 9, 30) });
+  await claimNext({
+    store: ctx.store,
+    policy: ctx.policy,
+    readWorkerPlugin: () => ({ plugin: 'agents', settings: {} }),
+    now: Date.UTC(2026, 11, 8, 9, 30),
+  });
 
   const facts = await ctx.readFacts();
 
@@ -474,6 +560,52 @@ test('#claimNext writes attempt.claimed in its transaction', async () => {
   ]);
 });
 
+test.each([
+  {
+    name: 'the worker plug-in settings as canonical JSON',
+    settings: {
+      'worker-agent-sdk': { skills: { source: 'acme/skills', ref: '4be1c0de' } },
+      writing: { tone: 'plain' },
+    },
+    inputs: { 'worker-agent-sdk': '{"skills":{"ref":"4be1c0de","source":"acme/skills"}}' },
+  },
+  { name: 'nothing for a worker plug-in with no settings', settings: {}, inputs: {} },
+])('#claimNext writes into the inputs of attempt.claimed $name', async (row) => {
+  const ctx = await setupTest();
+
+  await ctx.seed.wantedRun({
+    item: 'bx-1',
+    key: 'build/1',
+    step: 'build',
+    recipe: 'build-agent',
+    urgent: true,
+    now: 1000,
+  });
+
+  await claimNext({
+    store: ctx.store,
+    policy: ctx.policy,
+    readWorkerPlugin: () => ({ plugin: 'worker-agent-sdk', settings: row.settings }),
+    now: 2000,
+  });
+
+  const facts = await ctx.readFacts();
+
+  expect(facts).toStrictEqual([
+    expect.objectContaining({
+      type: 'attempt.claimed',
+      with: {
+        recipe: 'build-agent',
+        recipeHash: 'rh-1',
+        worker: 'agent',
+        function: null,
+        inputs: row.inputs,
+        input: { spec: 'Fix the parser' },
+      },
+    }),
+  ]);
+});
+
 test('#claimNext writes no fact and no attempt when its transaction rolls back', async () => {
   const ctx = await setupTest();
 
@@ -486,7 +618,12 @@ test('#claimNext writes no fact and no attempt when its transaction rolls back',
     now: 1000,
   });
 
-  const claimed = claimNext({ store: ctx.rollingBackStore, policy: ctx.policy, now: 2000 });
+  const claimed = claimNext({
+    store: ctx.rollingBackStore,
+    policy: ctx.policy,
+    readWorkerPlugin: () => ({ plugin: 'agents', settings: {} }),
+    now: 2000,
+  });
 
   await claimed.catch(() => {});
 
@@ -510,7 +647,12 @@ test('#claimNext claims nothing while the limit blocks every waiting run', async
     now: 1000,
   });
 
-  await claimNext({ store: ctx.store, policy: ctx.policy, now: 1500 });
+  await claimNext({
+    store: ctx.store,
+    policy: ctx.policy,
+    readWorkerPlugin: () => ({ plugin: 'agents', settings: {} }),
+    now: 1500,
+  });
 
   await ctx.seed.wantedRun({
     item: 'bx-2',
@@ -521,7 +663,12 @@ test('#claimNext claims nothing while the limit blocks every waiting run', async
     now: 2000,
   });
 
-  const claimed = await claimNext({ store: ctx.store, policy: ctx.policy, now: 5000 });
+  const claimed = await claimNext({
+    store: ctx.store,
+    policy: ctx.policy,
+    readWorkerPlugin: () => ({ plugin: 'agents', settings: {} }),
+    now: 5000,
+  });
 
   expect(claimed).toStrictEqual({
     kind: 'none',
@@ -573,7 +720,12 @@ test('#claimNext takes a waiting run first once an edit of its item lowers its s
     }),
   });
 
-  const claimed = await claimNext({ store: ctx.store, policy: ctx.policy, now: 4000 });
+  const claimed = await claimNext({
+    store: ctx.store,
+    policy: ctx.policy,
+    readWorkerPlugin: () => ({ plugin: 'agents', settings: {} }),
+    now: 4000,
+  });
 
   expect(claimed).toStrictEqual({
     kind: 'claimed',
@@ -596,7 +748,12 @@ test('#collectWantedRuns keeps the first wanted time of a key wanted again after
     now: 10,
   });
 
-  await claimNext({ store: ctx.store, policy: ctx.policy, now: 20 });
+  await claimNext({
+    store: ctx.store,
+    policy: ctx.policy,
+    readWorkerPlugin: () => ({ plugin: 'agents', settings: {} }),
+    now: 20,
+  });
 
   const wantedTimes = await ctx.store.withTransaction((transaction) =>
     transaction.readWantedTimes('bx-1'),
@@ -628,7 +785,12 @@ test('#writeEvaluation stores no wanted run for an item whose verdict is end', a
     wanted: [buildMockWantedRun()],
   });
 
-  const claimed = await claimNext({ store: ctx.store, policy: ctx.policy, now: 2000 });
+  const claimed = await claimNext({
+    store: ctx.store,
+    policy: ctx.policy,
+    readWorkerPlugin: () => ({ plugin: 'agents', settings: {} }),
+    now: 2000,
+  });
 
   expect(claimed).toStrictEqual({ kind: 'none', waiting: 0, blocked: [] });
 });

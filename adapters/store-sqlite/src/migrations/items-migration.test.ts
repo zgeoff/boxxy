@@ -1,0 +1,48 @@
+import { expect, onTestFinished, test } from 'bun:test';
+import { Database } from 'bun:sqlite';
+import { buildSQLiteDialect } from '@zgeoff/kysely-bun-sqlite';
+import { Kysely } from 'kysely';
+import { createSQLiteStore } from '../create-sqlite-store.ts';
+import { dispatchTablesMigration } from './dispatch-tables-migration.ts';
+import { itemsMigration } from './items-migration.ts';
+import { outboxMigration } from './outbox-migration.ts';
+
+async function setupTest() {
+  const sqlite = new Database(':memory:');
+  const db = new Kysely<unknown>({ dialect: buildSQLiteDialect(sqlite) });
+
+  onTestFinished(async () => {
+    await db.destroy();
+
+    sqlite.close();
+  });
+
+  await dispatchTablesMigration.up(db);
+  await outboxMigration.up(db);
+
+  return {
+    sqlite,
+    migrate: () => itemsMigration.up(db),
+    readReturnCounts: (item: string) =>
+      createSQLiteStore(sqlite).withTransaction((transaction) =>
+        transaction.readReturnCounts(item),
+      ),
+  };
+}
+
+test('it counts the returns of an attempt that returned before the migration', async () => {
+  const ctx = await setupTest();
+
+  ctx.sqlite.run(
+    `INSERT INTO attempts (attempt_id, item, item_type, flow, "try", key, step, attempt, recipe,
+      version, pool, state, input, wanted_at, claimed_at, history_at_claim)
+    VALUES ('at-1', 'note-1', 'note', 'write', 0, 'draft/1', 'draft', 1, 'draft-v1', 'v-1', 'all',
+      'returned', '{}', 1000, 2000, 0)`,
+  );
+
+  await ctx.migrate();
+
+  const counts = await ctx.readReturnCounts('note-1');
+
+  expect(counts).toStrictEqual({ 'draft/1': 1 });
+});

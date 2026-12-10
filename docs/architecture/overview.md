@@ -63,7 +63,9 @@ bundle may import, and what keeps an evaluation the same from one request to the
 
 Dispatch stores each item's evaluation with the runs it wants, and claims the next run under the
 deployment's limits and pools. Read [dispatch](./dispatch.md) for how a run gets its pool and sort
-key, how the claim walks the pools, and the store that holds both.
+key, how the claim walks the pools, and the store that holds both. Read
+[items and the refresh loop](./items.md) for how an item is filed, routed and ended, and how the
+refresh loop keeps each item's evaluation fresh.
 
 ## The repo
 

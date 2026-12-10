@@ -4,10 +4,13 @@ import type {
   EvaluatorLoad,
   EvaluatorReply,
   EvaluatorRequest,
+  FlowFault,
   ParseRequest,
   Result,
+  RouteRequest,
+  Routed,
 } from '@boxxy/engine';
-import { evaluate } from '@boxxy/engine';
+import { collectPlaces, evaluate, route } from '@boxxy/engine';
 import type { CheckedDeployment, Contracts } from '@boxxy/kit';
 import { checkDeployment } from '@boxxy/kit';
 import { match } from 'ts-pattern';
@@ -64,6 +67,15 @@ export function makeRequestAnswerer(
 
         return { kind: 'parsed', result };
       })
+      .with({ kind: 'route' }, (routed) =>
+        Promise.resolve({ kind: 'routed', result: pickRoute(checked.value, routed.request) }),
+      )
+      .with({ kind: 'order' }, (ordered) =>
+        Promise.resolve({
+          kind: 'ordered',
+          result: collectPlaces(checked.value.pools, ordered.request.runs),
+        }),
+      )
       .exhaustive();
   };
 }
@@ -192,4 +204,17 @@ function pickSchema(checked: CheckedDeployment, request: ParseRequest): z.ZodTyp
         `the version has no message ${message.message} for flow ${message.flow}`,
     )
     .exhaustive();
+}
+
+function pickRoute(checked: CheckedDeployment, request: RouteRequest): Result<Routed, FlowFault> {
+  const itemType = checked.itemTypes.get(request.item.type);
+
+  if (itemType === undefined) {
+    return {
+      ok: false,
+      failure: { kind: 'threw', message: `the version has no item type ${request.item.type}` },
+    };
+  }
+
+  return route({ itemType, item: request.item });
 }

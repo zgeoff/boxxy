@@ -51,6 +51,7 @@ export type {
   FactSink,
   HistoryEntry,
   HostedAttempt,
+  ItemVersion,
   Reading,
   RunContext,
   SinkAnswer,

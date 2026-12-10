@@ -29,6 +29,8 @@ async function setupTest() {
       attempt,
       timeoutMinutes: null,
       now: 2000,
+      plugin: 'agents',
+      pluginSettings: {},
       readStartRequest: () => Promise.resolve(buildMockStartRequest({ attemptId })),
       parseOutcome: (_attempt, _outcome, value) => Promise.resolve({ ok: true, value }),
     });
@@ -55,7 +57,12 @@ async function setupTest() {
   const claimKey = async (item: string, key: string) => {
     await wantKey(item, key);
 
-    const claimed = await claimNext({ store, policy, now: 1000 });
+    const claimed = await claimNext({
+      store,
+      policy,
+      readWorkerPlugin: () => ({ plugin: 'agents', settings: {} }),
+      now: 1000,
+    });
 
     invariant(claimed.kind === 'claimed', 'the claim took no run');
 
@@ -78,6 +85,10 @@ async function setupTest() {
       store.withTransaction((transaction) => transaction.readHistoryAtClaim(item, key)),
     readReturnCounts: (item: string) =>
       store.withTransaction((transaction) => transaction.readReturnCounts(item)),
+
+    // the worker lost the attempt, so its tick returns it
+    runLostTick: (attemptId: string) =>
+      runTick(createScriptedWorker({ starts: [], readings: [{ kind: 'gone' }] }), attemptId),
     readFacts: () =>
       store.withTransaction((transaction) =>
         transaction.readFacts({ after: 0, through: null, limit: 100 }),
@@ -95,6 +106,9 @@ async function setupTest() {
           attemptId,
         );
       },
+
+      // an attempt the worker runs; answers its attempt ID
+      runningAttempt: claimKey,
 
       // an attempt that settled with an outcome
       settledAttempt: async (item: string, key: string) => {
@@ -146,7 +160,7 @@ test('it resets the return count of a key at its retry', async () => {
   expect(counts).toStrictEqual({});
 });
 
-test('it counts the returns claimed after the latest retry', async () => {
+test('it counts the returns of attempts claimed after the latest retry', async () => {
   const ctx = await setupTest();
 
   await ctx.seed.returnedAttempt('bx-1', 'build/1');
@@ -162,6 +176,27 @@ test('it counts the returns claimed after the latest retry', async () => {
   });
 
   await ctx.seed.returnedAttempt('bx-1', 'build/1');
+
+  const counts = await ctx.readReturnCounts('bx-1');
+
+  expect(counts).toStrictEqual({ 'build/1': 1 });
+});
+
+test('it counts a return after the latest retry of an attempt claimed before it', async () => {
+  const ctx = await setupTest();
+  const attemptId = await ctx.seed.runningAttempt('bx-1', 'build/1');
+
+  await writeRetry({
+    store: ctx.store,
+    item: 'bx-1',
+    key: 'build/1',
+    by: 'owner',
+    version: 'v-hash-1',
+    try: false,
+    now: 5000,
+  });
+
+  await ctx.runLostTick(attemptId);
 
   const counts = await ctx.readReturnCounts('bx-1');
 
@@ -228,7 +263,17 @@ test('it cuts the history at the first claim under a key', async () => {
 
   await ctx.seed.settledAttempt('bx-1', 'build/1');
 
-  await writeCancel({ store: ctx.store, item: 'bx-1', key: 'review/1', step: 'review' });
+  await writeCancel({
+    store: ctx.store,
+    item: 'bx-1',
+    itemType: 'bug',
+    flow: 'fix',
+    key: 'review/1',
+    step: 'review',
+    version: 'v-1',
+    try: false,
+    now: 1500,
+  });
 
   const history = await ctx.readHistoryAtClaim('bx-1', 'build/1');
 
@@ -256,7 +301,17 @@ test('it answers null for the history at the claim of a key with no claim', asyn
 test('it reads the history oldest first', async () => {
   const ctx = await setupTest();
 
-  await writeCancel({ store: ctx.store, item: 'bx-1', key: 'build/1', step: 'build' });
+  await writeCancel({
+    store: ctx.store,
+    item: 'bx-1',
+    itemType: 'bug',
+    flow: 'fix',
+    key: 'build/1',
+    step: 'build',
+    version: 'v-1',
+    try: false,
+    now: 1500,
+  });
 
   await writeRetry({
     store: ctx.store,

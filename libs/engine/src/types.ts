@@ -1,4 +1,4 @@
-import type { AnyFlow, AnyItemType, Filing, ItemBase } from '@boxxy/kit';
+import type { AnyFlow, AnyItemType, Filing, ItemBase, SortKey } from '@boxxy/kit';
 import type { HistoryEntry } from '@boxxy/model';
 
 // The effect that holds a key: a step's run or a filed item.
@@ -96,6 +96,28 @@ export interface RouteInput {
 
 export interface Routed {
   readonly flow: string;
+}
+
+export interface OrderedRun {
+  // the field bag that a pool's `takes` matches
+  readonly fields: Readonly<Record<string, string>>;
+
+  // what the pool's `order` gets
+  readonly view: {
+    readonly item: Readonly<Record<string, unknown>>;
+    readonly step: string;
+    readonly recipe: string;
+
+    // ms since the epoch
+    readonly wantedAt: number;
+    readonly filedAt: number;
+  };
+}
+
+// `pool` is null for a run that no pool takes, and then so is `sortKey`
+export interface RunPlace {
+  readonly pool: string | null;
+  readonly sortKey: SortKey | null;
 }
 
 export type EvaluationVerdict =

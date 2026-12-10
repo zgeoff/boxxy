@@ -62,6 +62,8 @@ async function setupTest() {
       attempt,
       timeoutMinutes: null,
       now: 2000,
+      plugin: 'agents',
+      pluginSettings: {},
       readStartRequest: () =>
         Promise.resolve(buildMockStartRequest({ attemptId, function: 'measure', settings })),
       parseOutcome: (_attempt, _outcome, value) => Promise.resolve({ ok: true, value }),
@@ -73,7 +75,13 @@ async function setupTest() {
     ran,
     worker,
     runTick,
-    claim: () => claimNext({ store, policy, now: 1000 }),
+    claim: () =>
+      claimNext({
+        store,
+        policy,
+        readWorkerPlugin: () => ({ plugin: 'measures', settings: {} }),
+        now: 1000,
+      }),
     readHistory: (item: string) =>
       store.withTransaction((transaction) => transaction.readHistory(item)),
   };

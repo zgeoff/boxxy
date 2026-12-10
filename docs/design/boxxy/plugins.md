@@ -32,8 +32,8 @@ flowchart LR
 Read [the server](../../architecture/server.md) for the start-up refusals and the sink sender,
 which are built. `@boxxy/server/adapters` exports `tokenAuth` as the sketch below imports it. In
 place of the sketch's `sqliteStore` and `bunBundler`, it exports `openSQLiteStore(path)` and
-`createBunBundler`. Processes, feeds, `endTry` and the loop that sends the outbox to the reporters
-are not built yet.
+`createBunBundler`. Processes, feeds, `endTry` and a server loop that runs dispatch's reporter
+sender are not built yet.
 
 `@boxxy/server` is a library. A server install calls its start function once, with every part it
 picks. The default entry in boxxy's repo passes only boxxy's own parts.
@@ -179,10 +179,7 @@ repeated event file nothing.
 
 ### worker-agent-sdk
 
-The SDK worker is built. Read [the SDK worker](../../architecture/worker-agent-sdk.md) for its settings, the server install's configuration, an agent's scope, the workspace, the options of each query, sessions and usage. These two pieces of wiring around it are not built yet:
-
-- Dispatch passes the deployment's settings for the plug-in as `StartRequest.pluginSettings`, from the version the attempt was claimed under, so a pin change affects new claims only.
-- The claim names the skills source at its pin in `RanWith.inputs`, beside the prompt's content hash, and reads the pin from the version.
+The SDK worker is built. Read [the SDK worker](../../architecture/worker-agent-sdk.md) for its settings, the server install's configuration, an agent's scope, the workspace, the options of each query, sessions and usage. Read [dispatch](../../architecture/dispatch.md#attempts) for how the attempt tick passes the deployment's settings for the plug-in as `StartRequest.pluginSettings`, and [the claim](../../architecture/dispatch.md#the-claim) for how dispatch records them in `RanWith.inputs` under the plug-in's name.
 
 ### worker-process
 

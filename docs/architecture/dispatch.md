@@ -7,14 +7,18 @@ order. The claim reads the wanted runs and seats from the store, and the live ve
 pools from the policy. Each wanted run arrives with its pool and its sort key, computed when the
 item's evaluation was stored. So the claim runs no flow and no deployment code, and its cost grows
 with the count of wanted runs, not of open items. The dispatch module `@boxxy/dispatch` holds the
-claim, the attempt's moves, cancels and retries, the store port, the write of a stored evaluation
-and the sender. The SQLite adapter `@boxxy/store-sqlite` implements the port.
+items' filings, edits, closes and messages, the refresh loop, the claim, the attempt's moves,
+cancels and retries, the store port, the write of a stored evaluation and the sender.
+
+Read [items and the refresh loop](./items.md) for how an item is filed, ends and gets its
+evaluation. The SQLite adapter `@boxxy/store-sqlite` implements the port.
 
 ```mermaid
 flowchart LR
-  evaluation[an item's evaluation] -->|"wanted starts"| collect[the wanted runs, with pool and sort key]
-  collect --> write[the evaluation write]
-  write -->|"evaluation, wanted runs"| store[(store)]
+  person -->|"file, edit, close, message"| store[(store)]
+  store -->|"stale items"| refresh[the refresh loop]
+  refresh <-->|"evaluate, route, order"| evaluator[the version's evaluator]
+  refresh -->|"evaluation, wanted runs, entries"| store
   store -->|"wanted runs, seats"| claim[the claim]
   policy[limits, pools] --> claim
   claim -->|"attempt, seats, change"| store
@@ -29,9 +33,11 @@ flowchart LR
 
 A wanted run is one start the item's flow asked for that no attempt has taken yet. A seat is one
 place in a limit: a claimed attempt holds one in each limit that counts it. An item's change count
-goes up by 1 for each cause that can change its evaluation, such as its filing, an edit or a claim,
-as [the engine design](../design/boxxy/engine.md#constraints) lists. An item is stale while its
-change count has moved past the count its stored evaluation was computed at.
+goes up by 1 for each cause that can change its evaluation: its filing, an edit, a message, a close,
+a filed item's end, a claim, settle or return under one of its keys, and, for an item on `live`, a
+new live version. A `cancel`, `retry` or `report` entry counts only when the stored evaluation read
+its key, when the item has no stored evaluation yet, or when the item is stale. An item is stale
+while its change count has moved past the count its stored evaluation was computed at.
 
 A worker, such as an agent session host, runs an attempt for boxxy. Dispatch reaches it through the
 worker port, which the model lib declares with its start request, its readings and the promises each
@@ -42,7 +48,8 @@ Read [the kit](./kit.md#limits-and-pools) for what a deployment writes for a lim
 [the engine](./engine.md#results-and-attempts) for how the history and the return counts spend a
 recipe's budgets. Dispatch doesn't ask a worker to forget an item's attempts yet, so read that in
 [the dispatch design](../design/boxxy/dispatch.md#constraints). Dispatch writes the facts
-`attempt.claimed`, `attempt.started`, `attempt.returned`, `attempt.settled` and `run.retried`.
+`item.filed`, `item.edited`, `item.ended`, `message.received`, `report.sent`, `attempt.claimed`,
+`attempt.started`, `attempt.returned`, `attempt.settled`, `run.cancelled` and `run.retried`.
 
 ## The field bag
 
@@ -57,9 +64,9 @@ as one step. A match on an item field compares the bag's text with the match val
 
 A run sits in the first pool, in the policy's order, whose `takes` matches its bag. A run that no
 pool takes gets no pool and is never claimed. Its pool and sort key are computed with the rest of
-the item's wanted runs, from the pool's `order`, which is deployment code. Call that computation
-where the evaluation runs, never inside a store transaction, so the store's write lock is never held
-while deployment code runs.
+the item's wanted runs, from the pool's `order`, which is deployment code. The refresh loop computes
+them in the live version's evaluator, even for an item pinned to a draft, and never inside a store
+transaction, so the store's write lock is never held while deployment code runs.
 
 A sort key is computed again only when the item's evaluation is stored again. An edit of the item
 counts a change, which makes the item stale, so the claim skips its runs until the next stored
@@ -92,6 +99,11 @@ its next evaluation. The claim writes `attempt.claimed` in the same transaction,
 rolls back leaves no fact. A limit's `max` comes from the policy at each claim, so a lower limit
 applies to the next claim and never takes a seat back.
 
+Pass the claim each run's worker plug-in and its version's plug-in settings. The claim writes that
+plug-in's settings into the fact's `with.inputs`, its `RanWith.inputs`, under the plug-in's name, as
+canonical JSON, so the fact records a pin such as the SDK worker's skills source. It writes nothing
+there when the deployment sets none.
+
 The store adapter's benchmark fails when a claim over a store of open items passes the budget in
 [the dispatch design](../design/boxxy/dispatch.md#constraints). CI doesn't run it, so run
 `bun run bench` after a change to the claim or to the tables it reads.
@@ -106,19 +118,20 @@ Each wanted run takes the display number after the newest attempt under its key,
 again after a claim never reuses a number.
 
 Each wanted run also keeps the item's type, whether the item is a try, and the hash, worker,
-function and inputs of the run's recipe, because `attempt.claimed` holds them beside the run. Pass
-the hash, worker, function and inputs of each recipe in the item's version, by recipe name, because
-the claim reads no version. The claim takes the flow from the stored evaluation.
+function and inputs of the run's recipe, which the caller passes by recipe name, because
+`attempt.claimed` holds them beside the run. The claim takes the flow from the stored evaluation.
 
 ## Attempts
 
 The attempt tick moves one open attempt on by one call to its worker: it starts a `starting`
 attempt, and reads any other. Run one tick at a time for each attempt, and pass in what the store
 can't give: the start request built from the version the attempt was claimed under, the recipe's
-timeout, and the parse of a `done` value with that version's outcome schema. Each worker call
-happens outside any store transaction, and each write after it runs in its own transaction that
-reads the attempt again. So a slow worker never holds the store's write lock, and a tick never
-writes over an attempt that settled while it waited.
+timeout, and the parse of a `done` value with that version's outcome schema. Also pass the worker's
+plug-in and that version's plug-in settings, as for [the claim](#the-claim), and the tick sets the
+start request's `pluginSettings` from them, or to null. Each worker call happens outside any store
+transaction, and each write after it runs in its own transaction that reads the attempt again. So a
+slow worker never holds the store's write lock, and a tick never writes over an attempt that settled
+while it waited.
 
 An attempt is open while it is `starting`, `reconciling`, `running` or `closing`, and settles or
 returns only from an open state, so a settled attempt never writes a second history entry. Read each
@@ -150,7 +163,7 @@ from a running attempt each return the attempt. A return frees the seats, adds 1
 change count and writes `attempt.returned`, and writes no history entry. So the next evaluation
 wants the run again, unless the key's return count reached the recipe's `returnedMax`, and spends
 none of the recipe's `attempts` on it. Pass the evaluation the store's return counts, which count
-each key's returned attempts claimed since its latest `retry` entry.
+each key's attempts returned since its latest `retry` entry, whenever the attempt was claimed.
 
 A return for `capacity`, `host-unavailable` or `usage-limit` backs the attempt's pool off: the claim
 takes nothing from it for a time that doubles with each return in a row, up to the cap in
@@ -162,9 +175,10 @@ the host is full.
 
 ## Cancels and retries
 
-A cancel writes the `cancel` entry and removes the key's wanted run in one transaction. At its next
-tick, an attempt going under the key is stopped through the worker and settled as `cancelled`. When
-a cancel and a result race, the first to commit stands: once the `cancel` entry commits, the attempt
+A cancel writes the `cancel` entry, removes the key's wanted run and writes `run.cancelled`, in one
+transaction. The fact names who cancelled: a person, the flow, or the item's end. At its next tick,
+an attempt going under the key is stopped through the worker and settled as `cancelled`. When a
+cancel and a result race, the first to commit stands: once the `cancel` entry commits, the attempt
 settles as `cancelled` whatever the worker reports next. A `starting` attempt whose key was
 cancelled is stopped through the worker too, because its start may have reached the worker before
 the store recorded the answer.
@@ -183,7 +197,10 @@ each fact type has one function that writes it. A tick writes `attempt.started`,
 or `attempt.settled` only after it reads the attempt again in that transaction and finds the move
 still open. So an attempt gets at most one `attempt.started`, and one `attempt.returned` or one
 `attempt.settled` after its `attempt.claimed`, never both. An attempt gets no `attempt.started` when
-the worker refused its start, or when its start answer stayed unknown past the timeout.
+the worker refused its start, or when its start answer stayed unknown past the timeout. The SQLite
+adapter rolls back a transaction that writes a history entry whose fact isn't in its outbox, and
+lets each fact back one entry at most. A `filed-item-ended` entry needs no fact of its own, only a
+filed item that has ended.
 
 The store gives each fact its `sequence` as it writes it. The sequence rises by one per fact with no
 gap, because a write that rolls back takes its number back with it, and the store never hands a
@@ -232,12 +249,12 @@ read and the write it decides happen under one lock.
 
 The SQLite adapter opens each transaction with `BEGIN IMMEDIATE`, which takes the write lock before
 the first read. A deferred transaction would read, then fail on a lock another writer took in
-between. The adapter's migrations create the stored evaluations, the wanted runs, the attempts, the
-seats, the history, the pools' back-offs, the outbox and its readers' cursors. A field bag, a sort
-key, an input, a usage, a fact and each part of a stored evaluation sit in their columns as JSON
-text. Every time in a column is in milliseconds since the epoch. An `attempt` history entry takes
-its recipe, version, number and input from the attempt it names, so the store keeps each of them
-once.
+between. The adapter's migrations create the items, the stored evaluations, the wanted runs, the
+attempts, the seats, the history, the pools' back-offs, the outbox and its readers' cursors. A field
+bag, a sort key, an input, a usage, a fact and each part of a stored evaluation sit in their columns
+as JSON text. Every time in a column is in milliseconds since the epoch. An `attempt` history entry
+takes its recipe, version, number and input from the attempt it names, so the store keeps each of
+them once.
 
 After you change a migration, run `bun run generate` in the adapter to write its table types from
 the migrations. A test fails while the committed types differ from the migrations.

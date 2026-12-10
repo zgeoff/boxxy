@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { buildMockStartRequest } from './build-mock-start-request.ts';
 import { createScriptedWorker } from './create-scripted-worker.ts';
 
-test('it answers each call with the script, in order, and records the calls', async () => {
+test('it answers each call with the script, in order, and records the calls and start requests', async () => {
   const worker = createScriptedWorker({
     starts: [{ kind: 'started', session: 'ses_1', recorded: {} }],
     readings: [{ kind: 'gone' }],
@@ -15,7 +15,7 @@ test('it answers each call with the script, in order, and records the calls', as
     await worker.forget({ attemptId: 'at_1', session: 'ses_1' }),
   ];
 
-  expect({ answers, calls: worker.calls }).toStrictEqual({
+  expect({ answers, calls: worker.calls, requests: worker.requests }).toStrictEqual({
     answers: [
       { kind: 'started', session: 'ses_1', recorded: {} },
       { kind: 'gone' },
@@ -23,6 +23,7 @@ test('it answers each call with the script, in order, and records the calls', as
       'forgotten',
     ],
     calls: ['start at_1', 'read at_1', 'stop at_1', 'forget at_1'],
+    requests: [buildMockStartRequest({ attemptId: 'at_1' })],
   });
 });
 

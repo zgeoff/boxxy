@@ -1,4 +1,6 @@
 export { evaluate } from './evaluate.ts';
+export { collectPlaces } from './places/collect-places.ts';
+export { isMatched } from './places/is-matched.ts';
 export { route } from './route.ts';
 export { buildVersion } from './versions/build-version.ts';
 
@@ -9,9 +11,11 @@ export type {
   FlowFault,
   GoingEffect,
   Intent,
+  OrderedRun,
   Result,
   RouteInput,
   Routed,
+  RunPlace,
 } from './types.ts';
 
 export type {
@@ -27,8 +31,10 @@ export type {
   EvaluatorRequest,
   Installed,
   ManifestMatch,
+  OrderRequest,
   ParseRequest,
   PutFault,
+  RouteRequest,
   Version,
   VersionSource,
   Versions,

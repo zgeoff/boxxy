@@ -56,7 +56,12 @@ export default defineBench({
   run: async (context) => {
     const startedAtMs = performance.now();
 
-    const claimed = await claimNext({ store: context.store, policy, now: 1 });
+    const claimed = await claimNext({
+      store: context.store,
+      policy,
+      readWorkerPlugin: () => ({ plugin: 'agents', settings: {} }),
+      now: 1,
+    });
 
     context.claimTimesMs.push(performance.now() - startedAtMs);
 

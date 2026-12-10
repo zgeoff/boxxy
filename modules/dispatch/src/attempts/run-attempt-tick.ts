@@ -1,4 +1,4 @@
-import type { Result } from '@boxxy/engine';
+import type { DeploymentManifest, Result } from '@boxxy/engine';
 import type {
   AttemptRef,
   HostedAttempt,
@@ -19,6 +19,7 @@ import type {
   StoreTransaction,
   StoredAttempt,
 } from '../types.ts';
+import { pickPluginSettings } from '../utils/pick-plugin-settings.ts';
 import { isAttemptMove } from './is-attempt-move.ts';
 import { pickBackoff } from './pick-backoff.ts';
 import { pickReadingMove } from './pick-reading-move.ts';
@@ -38,8 +39,17 @@ export interface AttemptTickInput {
   // ms since the epoch
   readonly now: number;
 
-  // The start request for the attempt, built from the version it was claimed under.
-  readonly readStartRequest: (attempt: StoredAttempt) => Promise<StartRequest>;
+  // the name of the plug-in that declares the worker
+  readonly plugin: string;
+
+  // each plug-in's settings in the manifest of the version the attempt was claimed under
+  readonly pluginSettings: DeploymentManifest['pluginSettings'];
+
+  // The start request for the attempt, built from the version it was claimed under. The tick adds
+  // the worker's plug-in settings.
+  readonly readStartRequest: (
+    attempt: StoredAttempt,
+  ) => Promise<Omit<StartRequest, 'pluginSettings'>>;
 
   // Parses a `done` value with the outcome's schema in the version the attempt was claimed under.
   // A failure is the schema's issues, or an outcome the step lacks.
@@ -211,7 +221,11 @@ function toAttemptRef(attempt: StoredAttempt): AttemptRef {
 // answers with the first start's answer.
 async function runStart(input: AttemptTickInput): Promise<AttemptState> {
   const request = await input.readStartRequest(input.attempt);
-  const outcome = await input.worker.start(request);
+
+  const outcome = await input.worker.start({
+    ...request,
+    pluginSettings: pickPluginSettings(input.pluginSettings, input.plugin),
+  });
 
   return runMove(input, pickStartMove(outcome));
 }

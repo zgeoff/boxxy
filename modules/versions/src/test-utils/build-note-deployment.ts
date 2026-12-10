@@ -14,6 +14,10 @@ export interface NoteDeploymentOptions {
   // the `writing` plug-in's settings schema, as JavaScript source with `z` in scope; the deployment
   // then sets the plug-in's settings to `{}`
   readonly pluginSettings?: string;
+
+  // true: the `writing` plug-in declares a `notify` reporter, and the `write` flow sends a `status`
+  // report of `{ text }` through it
+  readonly reports?: boolean;
 }
 
 // The source of one CommonJS deployment for the fake bundler: a `writing` plug-in with a `draft`
@@ -30,7 +34,8 @@ const draft = kit.defineStep({
   outcomes: ${options.outcomes ?? '{ drafted: z.object({ text: z.string() }) }'},
 });
 const writer = kit.defineWorker({ name: 'writer', settings: z.object({ prompt: kit.deploymentFile() }) });
-const writing = kit.definePlugin({ name: 'writing', steps: [draft], workers: [writer]${options.pluginSettings === undefined ? '' : `, settings: ${options.pluginSettings}`} });
+const notify = kit.defineReporter({ name: 'notify', settings: z.object({}) });
+const writing = kit.definePlugin({ name: 'writing', steps: [draft], workers: [writer]${options.reports === true ? ', reporters: [notify]' : ''}${options.pluginSettings === undefined ? '' : `, settings: ${options.pluginSettings}`} });
 const draftV1 = kit.defineRecipe(draft, {
   name: 'draft-v1',
   worker: writer,
@@ -43,7 +48,7 @@ const write = kit.defineFlow({
   input: z.object({ brief: z.string() }),
   steps: { draft },
   recipes: { draft: draftV1 },
-  receives: { nudge: z.object({ note: z.string() }) },
+  receives: { nudge: z.object({ note: z.string() }) },${options.reports === true ? '\n  reports: { status: z.object({ text: z.string() }) },\n  reporters: { status: { via: notify, settings: {} } },' : ''}
   run: ${options.run ?? "async (item, steps) => { await steps.draft.start('draft/1', { brief: item.fields.brief }); return kit.end('drafted'); }"},
 });
 const note = kit.defineItemType({ name: 'note', schema: z.object({ brief: z.string() }), flow: write });

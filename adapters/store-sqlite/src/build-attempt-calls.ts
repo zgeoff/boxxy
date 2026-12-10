@@ -96,11 +96,21 @@ export function buildAttemptCalls(db: Kysely<StoreTables>): AttemptCalls {
       });
     },
 
+    // The attempt keeps the item's newest history sequence at the return, so a retry entry with a
+    // higher sequence sets the return aside.
     writeReturn: async (write) => {
+      const newest = await db
+        .selectFrom('history')
+        .innerJoin('attempts', 'attempts.item', 'history.item')
+        .select((eb) => eb.fn.max('history.sequence').as('sequence'))
+        .where('attempts.attempt_id', '=', write.attemptId)
+        .executeTakeFirst();
+
       const row = await db
         .updateTable('attempts')
         .set({
           state: 'returned',
+          history_at_return: newest?.sequence ?? 0,
           return_reason: write.reason,
           usage: write.usage === null ? null : JSON.stringify(write.usage),
         })

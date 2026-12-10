@@ -1,7 +1,16 @@
+import type { DeploymentManifest } from '@boxxy/engine';
 import { match } from 'ts-pattern';
-import type { Claimed, DispatchStore, Policy } from '../types.ts';
+import type { Claimed, DispatchStore, Policy, StoredWantedRun } from '../types.ts';
+import { pickPluginSettings } from '../utils/pick-plugin-settings.ts';
 import { buildAttemptClaimed } from './build-attempt-claimed.ts';
 import { pickClaim } from './pick-claim.ts';
+
+export interface WorkerPlugin {
+  readonly plugin: string;
+
+  // each plug-in's settings in the version's manifest, by plug-in name
+  readonly settings: DeploymentManifest['pluginSettings'];
+}
 
 export interface ClaimNextInput {
   readonly store: DispatchStore;
@@ -9,11 +18,14 @@ export interface ClaimNextInput {
 
   // ms since the epoch
   readonly now: number;
+
+  // the plug-in that declares the run's worker, with the plug-in settings of the run's version
+  readonly readWorkerPlugin: (run: StoredWantedRun) => WorkerPlugin;
 }
 
 // One store transaction: it reads the wanted runs and the seats held, and for the run it picks,
 // writes the attempt and its seats, removes the wanted run, counts a change on the item and writes
-// `attempt.claimed`.
+// `attempt.claimed`, whose inputs hold the worker plug-in's settings as canonical JSON.
 export function claimNext(input: ClaimNextInput): Promise<Claimed> {
   return input.store.withTransaction(async (transaction) => {
     const pick = pickClaim({
@@ -28,6 +40,8 @@ export function claimNext(input: ClaimNextInput): Promise<Claimed> {
       .returnType<Promise<Claimed>>()
       .with({ kind: 'none' }, (none) => Promise.resolve(none))
       .with({ kind: 'claim' }, async (claim) => {
+        const worker = input.readWorkerPlugin(claim.run);
+
         const attemptId = await transaction.writeClaim({
           run: claim.run,
           seats: claim.seats,
@@ -40,6 +54,8 @@ export function claimNext(input: ClaimNextInput): Promise<Claimed> {
             attemptId,
             pool: claim.pool,
             seats: claim.seats,
+            plugin: worker.plugin,
+            pluginSettings: pickPluginSettings(worker.settings, worker.plugin),
           }),
           at: input.now,
         });
