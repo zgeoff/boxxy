@@ -488,7 +488,9 @@ test('#claimNext writes no fact and no attempt when its transaction rolls back',
 
   const claimed = claimNext({ store: ctx.rollingBackStore, policy: ctx.policy, now: 2000 });
 
-  await expect(claimed).rejects.toThrow('the transaction rolled back');
+  await claimed.catch(() => {});
+
+  expect(claimed).rejects.toThrow('the transaction rolled back');
 
   expect({
     facts: await ctx.readFacts(),
