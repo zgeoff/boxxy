@@ -35,13 +35,15 @@ The required checks are the input's `checks` together with the checks the base b
 its rulesets and its classic protection. The job reads a `neutral` or `skipped` run as green, as
 GitHub does. When more than one source reports a check's name, such as two Apps, or a check run and
 a commit status, the worst state counts, so a green result never hides a red or pending one. A red
-check answers `repair` with its name, and so does a conflict. GitHub reports the mergeable state as
-unknown until it has worked out whether the head merges, which it does again after each push to the
-base branch, and the job merges anyway, because GitHub refuses a head that conflicts. GitHub can
-also refuse a merge that another merge beat, or an App with no write permission. After a refusal,
-the job reads the pull request again and answers from that reading, such as `repair` for a conflict
-or `merged` for a merge that landed first. When the second reading still allows a merge, the job
-answers `refused` with GitHub's message.
+check answers `repair` with its name.
+
+A conflict also answers `repair`. GitHub reports the mergeable state as unknown until it has worked
+out whether the head merges, which it does again after each push to the base branch, and the job
+merges anyway, because GitHub refuses a head that conflicts. GitHub can also refuse a merge that
+another merge beat, or an App with no write permission. After a refusal, the job reads the pull
+request again and answers from that reading, such as `repair` for a conflict or `merged` for a merge
+that landed first. When the second reading still allows a merge, the job answers `refused` with
+GitHub's message.
 
 GitHub merges only while the pull request's head is the commit the merge names. So a push between
 the read and the merge makes GitHub refuse it, and the job reads again and answers `stale` with the
