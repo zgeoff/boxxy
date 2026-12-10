@@ -18,6 +18,7 @@ const classicRequiredChecks = z.object({
 
 const checkRun = z.object({
   id: positiveID,
+  app: z.object({ id: positiveID }).nullish(),
   name: z.string(),
   status: z.string(),
   conclusion: z.string().nullable(),

@@ -4,7 +4,7 @@ export interface PullRequestRef {
   readonly number: number;
 }
 
-// `other` is a check that ended with no pass and no failure, such as one cancelled or skipped.
+// `other` is a check that ended with no pass and no failure, such as one cancelled.
 export type CheckState = 'success' | 'failure' | 'pending' | 'other';
 
 // GitHub works out whether the head merges into the base after each push, and reads `unknown`

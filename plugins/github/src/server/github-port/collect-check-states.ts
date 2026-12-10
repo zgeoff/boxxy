@@ -2,6 +2,9 @@ import type { CheckState } from '../types.ts';
 
 export interface CheckRunRow {
   readonly id: number;
+
+  // the GitHub App that ran the check, null when GitHub names none
+  readonly appID: number | null;
   readonly name: string;
   readonly status: string;
   readonly conclusion: string | null;
@@ -12,31 +15,40 @@ export interface CommitStatusRow {
   readonly state: string;
 }
 
-// The state of the newest run of each check name, by GitHub's run id, and of each commit status. A
-// check run wins over a commit status of the same name. A run that ended with no pass and no
-// failure, such as `cancelled` or `skipped`, reads `other`.
+// the higher rank wins when two sources report one name
+const stateRanks: Record<CheckState, number> = { success: 0, other: 1, pending: 2, failure: 3 };
+
+// Within one App a rerun gets a higher id, so the highest id counts. Across Apps and commit
+// statuses the worst state counts, so no green source hides a red one. GitHub lets a `neutral` or
+// `skipped` run satisfy a required check.
 export function collectCheckStates(
   checkRuns: readonly CheckRunRow[],
   statuses: readonly CommitStatusRow[],
 ): Record<string, CheckState> {
-  const states: Record<string, CheckState> = {};
-
-  for (const status of statuses) {
-    states[status.context] = pickStatusState(status.state);
-  }
-
   const newest = new Map<string, CheckRunRow>();
 
   for (const run of checkRuns) {
-    const seen = newest.get(run.name);
+    const key = `${String(run.appID)} ${run.name}`;
+    const seen = newest.get(key);
 
     if (seen === undefined || run.id > seen.id) {
-      newest.set(run.name, run);
+      newest.set(key, run);
     }
   }
 
-  for (const run of newest.values()) {
-    states[run.name] = pickRunState(run);
+  const readings = [
+    ...statuses.map((status) => ({ name: status.context, state: pickStatusState(status.state) })),
+    ...[...newest.values()].map((run) => ({ name: run.name, state: pickRunState(run) })),
+  ];
+
+  const states: Record<string, CheckState> = {};
+
+  for (const reading of readings) {
+    const seen = states[reading.name];
+
+    if (seen === undefined || stateRanks[reading.state] > stateRanks[seen]) {
+      states[reading.name] = reading.state;
+    }
   }
 
   return states;
@@ -56,6 +68,7 @@ function pickStatusState(state: string): CheckState {
   return state === 'pending' ? 'pending' : 'other';
 }
 
+const passedConclusions = new Set(['success', 'neutral', 'skipped']);
 const failedConclusions = new Set(['failure', 'timed_out', 'startup_failure']);
 
 function pickRunState(run: CheckRunRow): CheckState {
@@ -63,9 +76,13 @@ function pickRunState(run: CheckRunRow): CheckState {
     return 'pending';
   }
 
-  if (run.conclusion === 'success') {
+  if (run.conclusion === null) {
+    return 'other';
+  }
+
+  if (passedConclusions.has(run.conclusion)) {
     return 'success';
   }
 
-  return run.conclusion !== null && failedConclusions.has(run.conclusion) ? 'failure' : 'other';
+  return failedConclusions.has(run.conclusion) ? 'failure' : 'other';
 }

@@ -9,12 +9,15 @@ test.each([
   ['completed', 'timed_out', 'failure'],
   ['completed', 'startup_failure', 'failure'],
   ['completed', 'cancelled', 'other'],
-  ['completed', 'skipped', 'other'],
-  ['completed', 'neutral', 'other'],
+  ['completed', 'skipped', 'success'],
+  ['completed', 'neutral', 'success'],
 ] as const)(
   'it reads a check run with status %s and conclusion %s as %s',
   (status, conclusion, expected) => {
-    const states = collectCheckStates([{ id: 1, name: 'pr / checks', status, conclusion }], []);
+    const states = collectCheckStates(
+      [{ id: 1, appID: 15_368, name: 'pr / checks', status, conclusion }],
+      [],
+    );
 
     expect(states).toStrictEqual({ 'pr / checks': expected });
   },
@@ -34,8 +37,8 @@ test.each([
 test('it reads the run with the highest id of a name, in any order', () => {
   const states = collectCheckStates(
     [
-      { id: 9, name: 'verify / gate', status: 'completed', conclusion: 'failure' },
-      { id: 3, name: 'verify / gate', status: 'completed', conclusion: 'success' },
+      { id: 9, appID: 15_368, name: 'verify / gate', status: 'completed', conclusion: 'failure' },
+      { id: 3, appID: 15_368, name: 'verify / gate', status: 'completed', conclusion: 'success' },
     ],
     [],
   );
@@ -43,11 +46,31 @@ test('it reads the run with the highest id of a name, in any order', () => {
   expect(states).toStrictEqual({ 'verify / gate': 'failure' });
 });
 
-test('it reads a check run over a commit status of the same name', () => {
+test.each([
+  ['success', 'failure', 'failure'],
+  ['failure', 'success', 'failure'],
+  ['success', 'pending', 'pending'],
+  ['success', 'success', 'success'],
+] as const)(
+  'it reads a check run in %s beside a commit status in %s of the same name as %s',
+  (conclusion, state, expected) => {
+    const states = collectCheckStates(
+      [{ id: 1, appID: 15_368, name: 'pr / checks', status: 'completed', conclusion }],
+      [{ context: 'pr / checks', state }],
+    );
+
+    expect(states).toStrictEqual({ 'pr / checks': expected });
+  },
+);
+
+test('it reads a red run of one App over a newer green run of another App with the same name', () => {
   const states = collectCheckStates(
-    [{ id: 1, name: 'pr / checks', status: 'completed', conclusion: 'success' }],
-    [{ context: 'pr / checks', state: 'failure' }],
+    [
+      { id: 4, appID: 15_368, name: 'ci', status: 'completed', conclusion: 'failure' },
+      { id: 8, appID: 90_210, name: 'ci', status: 'completed', conclusion: 'success' },
+    ],
+    [],
   );
 
-  expect(states).toStrictEqual({ 'pr / checks': 'success' });
+  expect(states).toStrictEqual({ ci: 'failure' });
 });

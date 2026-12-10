@@ -70,7 +70,15 @@ async function readCheckRuns(
       throw new GithubError(`GitHub did not find GET ${path}`, 404);
     }
 
-    runs.push(...answer.check_runs);
+    runs.push(
+      ...answer.check_runs.map((run) => ({
+        id: run.id,
+        appID: run.app?.id ?? null,
+        name: run.name,
+        status: run.status,
+        conclusion: run.conclusion,
+      })),
+    );
 
     if (answer.check_runs.length < githubLimits.pageSize || runs.length >= answer.total_count) {
       break;
