@@ -45,6 +45,9 @@ const plugin = workerAgentSdk({
 });
 ```
 
+Set the repo that holds the skills, and the commit to copy them from, in the deployment's settings
+for the plug-in: `{ 'worker-agent-sdk': { skills: { source: 'acme/skills', ref: '<commit>' } } }`.
+
 ## Features
 
 - Each agent's process gets the environment its entry names, and nothing of the server's.
