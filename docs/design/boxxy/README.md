@@ -232,10 +232,9 @@ the adapter is removed.
 - `@boxxy/testing` imports libs only. The repo's own in-memory store and scripted worker are test
   helpers, and are not published.
 - `@boxxy/kit`, `@boxxy/testing`, `@boxxy/server`, `@boxxy/worker-agent-sdk`,
-  `@boxxy/worker-process`, `@boxxy/github`, `@boxxy/reporter-jsonl` and `@boxxy/sink-jsonl` are to
-  be published, with the libs and modules each one imports. No plug-in publishes yet, the two jsonl
-  plug-ins included: read [the packages](../../architecture/repo/release.md#the-packages). A plug-in
-  is named for the system it connects to, and a worker for the work it runs.
+  `@boxxy/worker-process`, `@boxxy/github`, `@boxxy/reporter-jsonl` and `@boxxy/sink-jsonl` are
+  published, with the libs and modules each one imports. A plug-in is named for the system it
+  connects to, and a worker for the work it runs.
 - The example deployment imports what a deployment in another repo imports, and nothing more. The
   tests and the verify journeys drive it. It binds every report to `@boxxy/reporter-jsonl`'s
   `jsonl-file` reporter, and runs on the default entry, whose `@boxxy/sink-jsonl` plug-in is the
