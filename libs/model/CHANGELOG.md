@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.2](https://github.com/zgeoff/boxxy/compare/@boxxy/model@0.9.1...@boxxy/model@0.9.2) (2026-12-10)
+
+
+### Features
+
+* **plugins:** run agent steps on the claude agent sdk ([#486](https://github.com/zgeoff/boxxy/issues/486)) ([7aabe92](https://github.com/zgeoff/boxxy/commit/7aabe9270feab5360d22bc41492988b3231e3729))
+
 ## [0.9.1](https://github.com/zgeoff/boxxy/compare/@boxxy/model@0.9.0...@boxxy/model@0.9.1) (2026-12-10)
 
 ### Miscellaneous Chores

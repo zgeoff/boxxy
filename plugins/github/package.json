@@ -1,6 +1,6 @@
 {
   "name": "@boxxy/github",
-  "version": "0.9.1",
+  "version": "0.9.2",
   "description": "boxxy's GitHub plug-in, which merges a pull request at the heads a flow approved once its required checks are green",
   "homepage": "https://github.com/zgeoff/boxxy/tree/main/plugins/github#readme",
   "bugs": "https://github.com/zgeoff/boxxy/issues",
