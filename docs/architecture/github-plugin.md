@@ -2,9 +2,9 @@
 
 `@boxxy/github` merges a pull request for a flow. It declares one step, `merge`, and one function,
 `merge-job`, that the server hosts. The job carries no rule about when a merge is wanted: the flow
-decides which heads and checks must hold, and puts them in the step's input. The job then applies
-one rule to what GitHub reports, so it merges only when the pull request's current head equals every
-head in `heads` and every required check is green at that head. An agent never decides a merge.
+decides which heads and checks must hold, and puts them in the step's input. The job then merges
+only when GitHub reports that the pull request's current head equals every head in `heads` and that
+every required check is green at that head. An agent never decides a merge.
 
 ```mermaid
 flowchart LR
@@ -18,16 +18,16 @@ flowchart LR
 
 Read [the kit](./kit.md#functions-and-processes) for how a plug-in declares and hosts a function,
 and [the server](./server.md) for how the server takes a plug-in's server entry. The step's outcomes
-and their values are declared in [`merge.ts`](../../plugins/github/src/merge.ts). Read
+and their values are in [`merge.ts`](../../plugins/github/src/merge.ts). Read
 [the plug-ins design](../design/boxxy/plugins.md#github) for the end of a try, which is not built
 yet.
 
 ## The merge rule
 
 The job answers on one reading of the pull request. When the head is not every head in `heads`, the
-reading skips the checks and the job answers `stale`, so a failed check read never hides a stale
-head. The job never waits for a check, so a required check that is pending, has no run at the head,
-or ended neither green nor red answers `stalled` with the names. To run the merge again, list
+job reads no checks and answers `stale`, so a failed check read never hides a stale head. The job
+never waits for a check. When a required check is pending, has no run at the head, or ended neither
+green nor red, the job answers `stalled` with the check names. To run the merge again, list
 `stalled` in the recipe's `again`, and each run spends one of the recipe's `attempts`. A wait inside
 the job would run past the recipe's timeout, and dispatch settles a timed-out attempt with no
 outcome.
@@ -36,37 +36,37 @@ The required checks are the input's `checks` together with the checks the base b
 its rulesets and its classic protection. The job reads a `neutral` or `skipped` run as green, as
 GitHub does. When more than one source reports a check's name, such as two Apps, or a check run and
 a commit status, the worst state counts, so a green result never hides a red or pending one. A red
-check answers `repair` with its name.
+For a red check, the job answers `repair` with the check's name.
 
-A conflict also answers `repair`. GitHub reports the mergeable state as unknown until it has worked
-out whether the head merges, which it does again after each push to the base branch, and the job
-merges anyway, because GitHub refuses a head that conflicts. GitHub can also refuse a merge that
-another merge beat, or an App with no write permission. After a refusal, the job reads the pull
-request again and answers from that reading, such as `repair` for a conflict or `merged` for a merge
-that landed first. When the second reading still allows a merge, the job answers `refused` with
-GitHub's message.
+The job also answers `repair` for a conflict. GitHub reports the mergeable state as unknown until it
+works out whether the head merges, and it works that out again after each push to the base branch.
+The job merges while the state is unknown, because GitHub refuses a head that conflicts. GitHub can
+also refuse a merge that another merge beat, or an App with no write permission. After a refusal,
+the job reads the pull request again and answers from that reading, such as `repair` for a conflict
+or `merged` for a merge that landed first. When the second reading still allows a merge, the job
+answers `refused` with GitHub's message.
 
 GitHub merges only while the pull request's head is the commit the merge names. So a push between
 the read and the merge makes GitHub refuse it, and the job reads again and answers `stale` with the
-new head. A pull request already merged at every head in `heads` answers `merged`, so a merge that
-runs again, such as a new attempt after a restart left the first one `gone`, merges nothing twice.
-When `stop` or the recipe's timeout aborts an attempt before its merge call, the job sends no merge
-and the attempt fails. The job never aborts a merge call already sent, because then nobody could
-tell whether GitHub merged.
+new head. For a pull request already merged at every head in `heads`, the job answers `merged`, so a
+merge that runs again, such as a new attempt after a restart left the first one `gone`, merges
+nothing twice. When `stop` or the recipe's timeout aborts an attempt before its merge call, the job
+sends no merge and the attempt fails. The job never aborts a merge call already sent, because then
+nobody could tell whether GitHub merged.
 
 ## Where the job refuses to write
 
-A try answers `blocked` with the reason `try` before any call to GitHub, so a try never lands code.
-A pull request in a repo outside the configuration's `repos` answers `blocked` the same way. A repo
-the App is not installed on, or a pull request GitHub doesn't hold, also answers `blocked`, with the
-reason.
+On a try, the job answers `blocked` with the reason `try` before any call to GitHub, so a try never
+lands code. For a pull request in a repo outside the configuration's `repos`, the job answers
+`blocked` the same way. For a repo the App is not installed on, or a pull request GitHub doesn't
+hold, the job also answers `blocked`, with the reason.
 
 ## Touched
 
-Every answer after a read reports the pull request in `touched` as `github:pull_request:` with
-GitHub's own id, so the record joins the attempt to the pull request. The `fn` worker copies
-`touched` into the attempt's reading. Keep the id GitHub's own, never the pull request's number,
-because a number repeats across repos.
+After a read, the job reports the pull request in `touched` in every answer, as
+`github:pull_request:` with GitHub's own id, so the record joins the attempt to the pull request.
+The `fn` worker copies `touched` into the attempt's reading. Keep the id GitHub's own, never the
+pull request's number, because a number repeats across repos.
 
 ## The GitHub port
 
@@ -81,8 +81,8 @@ the App's installation on the call's repo, and mints that installation's token. 
 between calls, so a key the owner rotates takes effect at the server's restart and a revoked
 installation fails the next call. The server install resolves the private key while it parses its
 configuration, and passes the plug-in the plain value and the `fetch` the adapter calls. Keep the
-key and the JWT out of every error message: each error names the method, the path and the status
-only.
+key and the JWT out of every error message: each error message holds only the method, the path and
+the status.
 
 ## The server entry
 
