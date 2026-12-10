@@ -8,6 +8,7 @@ import { match } from 'ts-pattern';
 import { agentSession } from '../agent-session.ts';
 import { pluginSettingsSchema } from '../plugin-settings-schema.ts';
 import { buildQueryOptions } from './build-query-options.ts';
+import { buildRedactedText } from './build-redacted-text.ts';
 import { createSkillsPlugin } from './create-skills-plugin.ts';
 import { createWorktree } from './create-worktree.ts';
 import { getSessionRecordPath } from './get-session-record-path.ts';
@@ -41,6 +42,9 @@ interface AttemptRun {
 
   // what the session had spent when the attempt started
   readonly before: SessionTotals;
+
+  // the values of the agent's environment, which no reading's reason may hold
+  readonly envValues: readonly string[];
 }
 
 interface AttemptSession {
@@ -206,7 +210,12 @@ export function createAgentSessionHost(
       abortController,
     });
 
-    runs.set(request.attemptId, { abortController, before: session.record.totals });
+    runs.set(request.attemptId, {
+      abortController,
+      before: session.record.totals,
+      envValues: Object.values(agent.env),
+    });
+
     states.set(request.attemptId, { kind: 'going', lastActivityAtMs: dependencies.clock.now() });
     void runQueryToEnd(request.attemptId, session, renderAgentPrompt(template, request), options);
 
@@ -277,7 +286,12 @@ export function createAgentSessionHost(
         }))
         .exhaustive();
 
-      return Promise.resolve(reading);
+      const redacted: Reading =
+        reading.kind === 'failed'
+          ? { ...reading, reason: buildRedactedText(reading.reason, run.envValues) }
+          : reading;
+
+      return Promise.resolve(redacted);
     },
 
     stop: (attempt) => {

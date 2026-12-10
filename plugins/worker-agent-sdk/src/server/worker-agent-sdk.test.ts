@@ -746,7 +746,18 @@ test("it keeps an agent's secret out of every start answer, reading and stderr l
 
   const worker = ctx.buildWorker([
     { messages: [buildMockSessionResult()] },
-    { messages: [buildMockSessionError()] },
+    {
+      messages: [buildMockSessionError({ errors: ['auth failed for sk-invented-builder-key'] })],
+    },
+    {
+      messages: [
+        buildMockSessionResult({ is_error: true, result: 'bad key sk-invented-builder-key' }),
+      ],
+    },
+    {
+      messages: [],
+      throwsAfter: 'the process exited with ANTHROPIC_API_KEY=sk-invented-builder-key',
+    },
   ]);
 
   const noRepo = { item: 'bx-1', title: 'Fix', fields: {} };
@@ -754,9 +765,13 @@ test("it keeps an agent's secret out of every start answer, reading and stderr l
   const answers = [
     await worker.port.start(buildMockStartRequest({ attemptId: 'at_1', context: noRepo })),
     await worker.port.start(buildMockStartRequest({ attemptId: 'at_2', context: noRepo })),
-    await worker.port.start(buildMockStartRequest({ attemptId: 'at_3' })),
+    await worker.port.start(buildMockStartRequest({ attemptId: 'at_3', context: noRepo })),
+    await worker.port.start(buildMockStartRequest({ attemptId: 'at_4', context: noRepo })),
+    await worker.port.start(buildMockStartRequest({ attemptId: 'at_5' })),
     await ctx.readEnd(worker.port, { attemptId: 'at_1', session: null }),
     await ctx.readEnd(worker.port, { attemptId: 'at_2', session: null }),
+    await ctx.readEnd(worker.port, { attemptId: 'at_3', session: null }),
+    await ctx.readEnd(worker.port, { attemptId: 'at_4', session: null }),
   ];
 
   const written = JSON.stringify([answers, stderr.mock.calls, consoleError.mock.calls]);

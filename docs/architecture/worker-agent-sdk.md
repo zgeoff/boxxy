@@ -34,7 +34,8 @@ resolves each secret before it passes the configuration, so the worker takes eac
 as plain text and never reads a secret store. The agent's process gets that environment and nothing
 of the server's, so a credential reaches only the agent whose entry names it. Keep every value of an
 agent's environment out of each answer the worker gives: a start's `recorded` bag and a reading's
-reason become facts.
+reason become facts. A failed reading's reason can quote the SDK's own error, so the worker replaces
+each value of the agent's environment in it with `[redacted]`.
 
 The worker judges an agent's scope twice. At a version's put, it refuses a recipe whose tools go
 past its agent's, a recipe that names `AskUserQuestion`, a recipe for a step its agent's `steps`
