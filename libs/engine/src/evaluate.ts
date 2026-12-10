@@ -6,7 +6,7 @@ import { formatIssues } from './format-issues.ts';
 import type { EvaluateInput, Evaluation } from './types.ts';
 
 // Replays the flow from the top against the item's history. Pure: it reads no store, clock or
-// environment, and awaits nothing but the flow's own promises and the drain.
+// environment, and awaits nothing but the flow's own promises, the drain and the report parses.
 export async function evaluate(input: EvaluateInput): Promise<Evaluation> {
   const close = input.history.find((entry) => entry.kind === 'close');
 

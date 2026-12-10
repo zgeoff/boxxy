@@ -4,7 +4,7 @@ import { describeThrown } from './describe-thrown.ts';
 import { formatIssues } from './format-issues.ts';
 import type { FlowFault, Result, RouteInput, Routed } from './types.ts';
 
-// Synchronous, as the engine design declares it, so a schema with an async refinement throws.
+// Synchronous, so a schema with an async refinement throws.
 export function route(input: RouteInput): Result<Routed, FlowFault> {
   try {
     return pickRoute(input);

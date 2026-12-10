@@ -1499,6 +1499,38 @@ test('it sends a report value as the flow sent it when the flow changes the valu
   });
 });
 
+test('it faults with threw when a report schema throws while it parses the value', async () => {
+  const ctx = setupTest();
+
+  const flow = defineFlow({
+    name: 'land',
+    input: z.object({ brief: z.string() }),
+    steps: {},
+    recipes: {},
+    reports: {
+      landed: z.object({
+        commit: z.string().refine(() => Promise.reject(new Error('the check broke'))),
+      }),
+    },
+    reporters: { landed: { via: { name: 'chat', settings: z.object({}) }, settings: {} } },
+    run(_item, _steps, tools) {
+      tools.reports.landed.send('landed', { commit: '9f2c1ab' });
+
+      return end('merged');
+    },
+  });
+
+  const evaluation = await ctx.evaluateFlow({ flow, history: [] });
+
+  expect(evaluation).toStrictEqual({
+    intents: [],
+    verdict: { kind: 'hold', reason: 'flow fault', key: null },
+    reads: ['landed'],
+    awaits: [],
+    faults: [{ kind: 'threw', message: 'the check broke' }],
+  });
+});
+
 test('it keeps each message the flow awaits in awaits when the evaluation faults', async () => {
   const ctx = setupTest();
 

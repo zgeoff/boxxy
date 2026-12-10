@@ -94,7 +94,6 @@ export interface RouteInput {
   readonly item: ItemBase;
 }
 
-// the name of the flow the item routes to
 export interface Routed {
   readonly flow: string;
 }

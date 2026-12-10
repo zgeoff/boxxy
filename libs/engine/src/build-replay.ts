@@ -29,8 +29,6 @@ interface Replay {
   readonly steps: Readonly<Record<string, StepHandle>>;
   readonly tools: object;
   readonly collectEvaluation: (outcome: FlowOutcome) => Evaluation;
-
-  // the report parses still running, which settle before the evaluation is collected
   readonly reportParses: readonly Promise<void>[];
 }
 

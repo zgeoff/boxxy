@@ -15,7 +15,6 @@ export interface KeyRecord {
   // a cancel entry since the key's latest retry
   readonly cancelled: boolean;
 
-  // the end of the item filed under the key
   readonly ended: FiledItemEndedEntry | null;
 }
 
