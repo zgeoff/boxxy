@@ -433,17 +433,20 @@ test("it starts fresh when the run's repo differs from the repo of the session i
     }),
   );
 
-  expect({ second, cwd: worker.calls[1]?.options.cwd }).toStrictEqual({
-    second: {
-      kind: 'started',
-      session: expect.not.stringMatching(first.session ?? ''),
-      recorded: {
-        repo: 'acme/widgets',
-        startCommit,
-        sessionId: expect.any(String),
-        modelUsage: '{}',
-        fresh: 'true',
-      },
+  invariant(second.kind === 'started', 'the second start was refused');
+
+  expect({
+    newSession: second.session !== first.session,
+    recorded: second.recorded,
+    cwd: worker.calls[1]?.options.cwd,
+  }).toStrictEqual({
+    newSession: true,
+    recorded: {
+      repo: 'acme/widgets',
+      startCommit,
+      sessionId: expect.any(String),
+      modelUsage: '{}',
+      fresh: 'true',
     },
     cwd: getWorktreePath(ctx.root, 'at_2'),
   });
