@@ -42,8 +42,8 @@ const server = await startServer({
 
 ## Features
 
-- `startServer` serves the API contract under `/rpc`, behind the install's middleware, and refuses
-  every call that no middleware names a caller for.
+- `startServer` serves `versions.put` and `draft.put` under `/rpc`, behind the install's middleware,
+  and refuses every call that no middleware names a caller for.
 - Each refused call writes one `call.refused` fact to the record.
 - `versions.put` checks a deployment commit and makes it live, or answers its faults.
 - The sink sender sends the record to every sink the plug-ins bring.

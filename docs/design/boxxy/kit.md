@@ -185,7 +185,7 @@ which holds the code that runs each worker, function, process and reporter. A ch
 code reaches the server when its package is published and the server is deployed, never when a
 deployment commit merges.
 
-The server's put adds two faults to those of `checkDeployment`, with the kit's helpers. Read
+With the kit's helpers, the server's put adds two faults that only a server install can judge. Read
 [the put](../../architecture/versions.md#the-put) for `recipe-refused`, which is built. The put
 passes each module of the bundle that is a plug-in's `/server` entry or an adapter package to
 `buildServerImportFaults`, which faults it as `imports-server-package`.

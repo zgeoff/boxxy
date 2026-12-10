@@ -55,7 +55,7 @@ returns that version, and stops the evaluator it started for the put.
 
 A put refuses every draft with `drafts-unavailable` before it builds anything. A draft is code
 nobody reviewed, and the child-process host still gives its evaluator the network and the
-filesystem, which the versions design denies it.
+filesystem, which [the versions design](../design/boxxy/versions.md#constraints) denies it.
 
 The puts run one at a time, so each commit is checked against the version that the put before it
 made live.

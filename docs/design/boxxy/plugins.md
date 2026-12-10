@@ -32,7 +32,7 @@ flowchart LR
 Read [the server](../../architecture/server.md) for the start-up refusals and the sink sender,
 which are built. `@boxxy/server/adapters` exports `openSQLiteStore(path)` and
 `createBunBundler` in place of the two adapters below. `tokenAuth`, processes, feeds, `endTry` and
-the reporters' delivery are not built yet.
+the loop that sends the outbox to the reporters are not built yet.
 
 `@boxxy/server` is a library. A server install calls its start function once, with every part it
 picks. The default entry in boxxy's repo passes only boxxy's own parts.
@@ -90,8 +90,8 @@ interface ServerPlugin {
   // Called once when a try ends, by its item ending, a cancel or its draft's expiry. It removes
   // what the plug-in's workers wrote for the try, and a second call for one try does nothing.
   endTry?(tryID: string): Promise<void>;
-  // Called for each recipe that names one of this plug-in's workers when a version is put; a reason
-  // fails the put with the kit's `recipe-refused` fault.
+  // Called when a version is put, for each recipe whose worker, function or process this plug-in
+  // hosts; a reason fails the put with the kit's `recipe-refused` fault.
   refuseRecipe?(recipe: { step: string; worker: string; settings: unknown }): string | null;
 }
 
