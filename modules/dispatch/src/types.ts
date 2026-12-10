@@ -205,7 +205,7 @@ export interface StoreTransaction {
   // count, or null when that transaction wrote no fact
   readonly readCause: (item: string) => Promise<number | null>;
 
-  // the keys the item filed under in its stored evaluation, as the store holds them
+  // each key the item has filed under, as the store holds them
   readonly readFilings: (item: string) => Promise<readonly string[]>;
 
   // each key of the item with an attempt open, and each of its stored filing keys whose item is open

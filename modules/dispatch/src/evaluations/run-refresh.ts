@@ -92,7 +92,7 @@ interface RefreshState {
   readonly returned: Readonly<Record<string, number>>;
   readonly wantedTimes: readonly WantedTime[];
 
-  // the keys of the item's stored evaluation's filings, as the store holds them
+  // each key the item has filed under, as the store holds them
   readonly filings: readonly string[];
 }
 
@@ -400,9 +400,7 @@ async function writeRefresh(
       verdict,
       reads: refresh.evaluation.reads,
       awaits: refresh.evaluation.awaits,
-      filings: refresh.evaluation.intents.flatMap((intent) =>
-        intent.kind === 'file' ? [toScopedKey(item.try, intent.key)] : [],
-      ),
+      filings: collectFilings(refresh),
       faults: refresh.evaluation.faults,
     },
     wanted: refresh.wanted,
@@ -531,4 +529,16 @@ async function writeFiled(
       value: held.ended.value,
     });
   }
+}
+
+// A filing stays bound to its key for the life of the item, so an evaluation that faults or files
+// nothing keeps the filings stored before it.
+function collectFilings(refresh: Refresh): string[] {
+  const item = refresh.state.item;
+
+  const filed = refresh.evaluation.intents.flatMap((intent) =>
+    intent.kind === 'file' ? [toScopedKey(item.try, intent.key)] : [],
+  );
+
+  return [...new Set([...refresh.state.filings, ...filed])];
 }

@@ -523,6 +523,58 @@ test('#runRefresh binds a filing to the ended item that holds its key, whatever 
   });
 });
 
+test('#runRefresh keeps a filing bound to its key through an evaluation that faults', async () => {
+  const ctx = await setupTest();
+
+  const live = await ctx.putLive({
+    run: `async (item, steps, tools) => {
+      if (item.fields.brief === 'child') {
+        return;
+      }
+
+      if (item.fields.brief === 'parent') {
+        await tools.items.file('note', 'same', { title: 'Child', fields: { brief: 'child' } });
+
+        return;
+      }
+
+      await steps.draft.start('same', { brief: item.fields.brief });
+    }`,
+  });
+
+  await ctx.file(live, { key: 'note-1', fields: { brief: 'parent' }, now: 1000 });
+  await ctx.refreshAll(live, 2000);
+
+  await editItem({
+    store: ctx.store,
+    key: 'note-1',
+    fields: { brief: 3 },
+    live: live.hash,
+    now: 3000,
+  });
+
+  await ctx.refreshAll(live, 4000);
+
+  await editItem({
+    store: ctx.store,
+    key: 'note-1',
+    fields: { brief: 'step' },
+    live: live.hash,
+    now: 5000,
+  });
+
+  await ctx.refreshAll(live, 6000);
+
+  expect(
+    ctx.query("SELECT faults, filings FROM item_evaluations WHERE item = 'note-1'"),
+  ).toStrictEqual([
+    {
+      faults: '[{"kind":"key-reused","key":"same","held":"filing","asked":"step draft"}]',
+      filings: '["same"]',
+    },
+  ]);
+});
+
 test('#runRefresh writes each report entry with report.sent, and evaluates the item again until it writes none', async () => {
   const ctx = await setupTest();
 

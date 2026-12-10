@@ -68,7 +68,8 @@ The engine writes filing keys as the flow wrote them. The loop stores each filin
 under `<try id>/<key>`, and strips that scope from each filing key in the history and the going keys
 it passes to the engine, so the replay sees the keys the flow wrote. Step, report and retry keys are
 stored as the flow wrote them, even when they start with the try id. The stored evaluation's filings
-hold the scoped keys.
+hold the scoped keys, and keep each key the item ever filed under, so an evaluation that faults or
+files nothing leaves each filing bound.
 
 Each item keeps the cause of its latest change: the first fact of the last transaction that counted
 a change for it. A transaction that writes no fact keeps the cause before it. The stored evaluation
