@@ -3,10 +3,12 @@ import type {
   ClaimWrite,
   DispatchStore,
   EvaluationWrite,
+  FieldBag,
   StoreTransaction,
   StoredWantedRun,
 } from '@boxxy/dispatch';
 import { buildSQLiteDialect } from '@zgeoff/kysely-bun-sqlite';
+import { isRecord } from '@zgeoff/std';
 import { Kysely, sql } from 'kysely';
 import type { Selectable } from 'kysely';
 import invariant from 'tiny-invariant';
@@ -106,7 +108,6 @@ type WantedRunRow = Selectable<StoreTables['wanted_runs']> & {
   readonly version: string | null;
 };
 
-const fieldBagSchema = z.record(z.string(), z.string()).readonly();
 const sortKeySchema = z.array(z.union([z.string(), z.number(), z.boolean(), z.null()])).readonly();
 
 function toStoredWantedRun(row: WantedRunRow): StoredWantedRun {
@@ -122,7 +123,7 @@ function toStoredWantedRun(row: WantedRunRow): StoredWantedRun {
     recipe: row.recipe,
     input: parseJSON(row.input),
     continues: row.continues,
-    fields: fieldBagSchema.parse(parseJSON(row.fields)),
+    fields: parseFieldBag(row.fields),
     wantedAt: row.wanted_at,
     pool: row.pool,
     sortKey: row.sort_key === null ? null : sortKeySchema.parse(parseJSON(row.sort_key)),
@@ -136,6 +137,18 @@ function parseJSON(text: string): unknown {
   const value: unknown = JSON.parse(text);
 
   return value;
+}
+
+// zod's record parse assigns each key, so a field named `__proto__` would set the prototype and
+// vanish. Parsing the entries keeps every field as an own property.
+const fieldEntriesSchema = z.array(z.tuple([z.string(), z.string()]));
+
+function parseFieldBag(text: string): FieldBag {
+  const bag = parseJSON(text);
+
+  invariant(isRecord(bag), 'a stored field bag is no JSON object');
+
+  return Object.fromEntries(fieldEntriesSchema.parse(Object.entries(bag)));
 }
 
 async function writeClaim(db: Kysely<StoreTables>, claim: ClaimWrite): Promise<string> {

@@ -153,6 +153,27 @@ test('it reads back the wanted runs an evaluation wrote', async () => {
   ]);
 });
 
+test('it reads back a field named like an object property', async () => {
+  const ctx = await setupTest();
+
+  await ctx.store.withTransaction(async (transaction) => {
+    await transaction.addChange('bx-1');
+
+    await transaction.writeEvaluation({
+      item: 'bx-1',
+      changes: 1,
+      evaluation: buildMockStoredEvaluation(),
+      wanted: [buildMockWantedRun({ fields: Object.fromEntries([['__proto__', 'fast']]) })],
+    });
+  });
+
+  const runs = await ctx.store.withTransaction((transaction) =>
+    transaction.readItemWantedRuns('bx-1'),
+  );
+
+  expect(runs.map((run) => Object.entries(run.fields))).toStrictEqual([[['__proto__', 'fast']]]);
+});
+
 test('it stores the evaluation at the change count it was computed at', async () => {
   const ctx = await setupTest();
 

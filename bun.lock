@@ -58,6 +58,7 @@
         "@boxxy/dispatch": "workspace:*",
         "@boxxy/kit": "workspace:*",
         "@zgeoff/kysely-bun-sqlite": "catalog:",
+        "@zgeoff/std": "catalog:",
         "kysely": "catalog:",
         "tiny-invariant": "catalog:",
         "zod": "catalog:",
