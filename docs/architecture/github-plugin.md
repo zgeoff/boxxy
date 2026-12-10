@@ -42,7 +42,9 @@ conflict, or `refused` with GitHub's message.
 GitHub merges only while the pull request's head is the commit the merge names. So a push between
 the read and the merge makes GitHub refuse it, and the job reads again and answers `stale` with the
 new head. A pull request already merged at every head in `heads` answers `merged`, so a second run
-of one attempt, after a restart, merges nothing twice.
+of one attempt, after a restart, merges nothing twice. When `stop` or the recipe's timeout aborts an
+attempt before its merge call, the job sends no merge and the attempt fails. The job never aborts a
+merge call already sent, because then nobody could tell whether GitHub merged.
 
 ## Where the job refuses to write
 

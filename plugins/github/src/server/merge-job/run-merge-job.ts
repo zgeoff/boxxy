@@ -15,6 +15,7 @@ export interface MergeJobDependencies {
 
 export interface MergeJobContext {
   readonly settings: Settings<typeof mergeJob>;
+  readonly signal: AbortSignal;
   readonly try: { readonly id: string } | null;
 }
 
@@ -46,6 +47,10 @@ export async function runMergeJob(
   if (move.kind === 'answer') {
     return move.result;
   }
+
+  // a stopped or timed-out attempt sends no merge; the merge call itself is never aborted, because
+  // an aborted call leaves it unknown whether GitHub merged
+  context.signal.throwIfAborted();
 
   const answer = await dependencies.port.merge({
     ref,

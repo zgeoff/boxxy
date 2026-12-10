@@ -9,12 +9,22 @@ import type {
 import { runMergeJob } from './run-merge-job.ts';
 import type { MergeJobContext } from './run-merge-job.ts';
 
-// the merge job may write to acme/widgets alone
+// the merge job may write to acme/widgets alone; `stop` aborts the attempt's signal
 function setupTest() {
+  const controller = new AbortController();
+
   return {
+    stop: () => controller.abort(),
     createGithub: (state: FakeGithubPortState) => createFakeGithubPort(state),
-    runMergeJob: (github: FakeGithubPort, input: Input<typeof merge>, context: MergeJobContext) =>
-      runMergeJob({ port: github.port, repos: ['acme/widgets'] }, input, context),
+    runMergeJob: (
+      github: FakeGithubPort,
+      input: Input<typeof merge>,
+      context: Omit<MergeJobContext, 'signal'>,
+    ) =>
+      runMergeJob({ port: github.port, repos: ['acme/widgets'] }, input, {
+        ...context,
+        signal: controller.signal,
+      }),
   };
 }
 
@@ -353,4 +363,49 @@ test('it answers merged with no second merge for a pull request already merged a
     },
     calls: ['readPullRequest'],
   });
+});
+
+test('it sends no merge when the attempt stops while its read is pending', async () => {
+  const ctx = setupTest();
+
+  const github = ctx.createGithub({
+    pullRequests: {
+      'acme/widgets#412': {
+        kind: 'read',
+        githubID: 7001,
+        title: 'Add the widget polish',
+        head: '9f2c1ab',
+        state: 'open',
+        mergeable: 'clean',
+        checks: { build: 'success' },
+        baseRequired: [],
+      },
+    },
+    refusal: null,
+    tryWork: [],
+  });
+
+  const stopping: FakeGithubPort = {
+    ...github,
+    port: {
+      ...github.port,
+      readPullRequest: async (ref) => {
+        const reading = await github.port.readPullRequest(ref);
+
+        ctx.stop();
+
+        return reading;
+      },
+    },
+  };
+
+  const run = ctx.runMergeJob(
+    stopping,
+    { pullRequest: { repo: 'acme/widgets', number: 412 }, heads: ['9f2c1ab'], checks: ['build'] },
+    { settings: { method: 'squash' }, try: null },
+  );
+
+  await expect(run).rejects.toThrow();
+
+  expect(github.calls).toStrictEqual(['readPullRequest']);
 });
