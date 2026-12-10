@@ -37,7 +37,8 @@
         "@boxxy/store-sqlite",
         "@boxxy/testing",
         "@boxxy/versions",
-        "@boxxy/worker-agent-sdk"
+        "@boxxy/worker-agent-sdk",
+        "@boxxy/worker-process"
       ]
     }
   ],
@@ -124,6 +125,10 @@
     },
     "plugins/worker-agent-sdk": {
       "component": "@boxxy/worker-agent-sdk",
+      "initial-version": "0.1.0"
+    },
+    "plugins/worker-process": {
+      "component": "@boxxy/worker-process",
       "initial-version": "0.1.0"
     }
   }

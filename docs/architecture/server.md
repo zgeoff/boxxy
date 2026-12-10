@@ -24,10 +24,14 @@ the server's process, and copies the outcome, the value and the `touched` ids th
 into the attempt's reading. It keeps each reading in memory, so a restart loses every running
 function, and its attempt reads `gone`.
 
+List each process body by name in the process worker plug-in's `processes`, whichever plug-in
+declares the process, because that plug-in's `proc` worker runs every body. Read
+[the process worker](./worker-process.md#the-server-install).
+
 Read [the contract](./contract.md) for the procedures and their declared errors,
 [versions](./versions.md) for the put, [dispatch](./dispatch.md#the-outbox) for the outbox, and
-[the plug-ins design](../design/boxxy/plugins.md) for the parts not built yet, such as processes,
-feeds and the end of a try.
+[the plug-ins design](../design/boxxy/plugins.md) for the parts not built yet, such as feeds and the
+end of a try.
 
 ## Start-up
 
@@ -37,8 +41,11 @@ worker, function or reporter it gives no code for. The error names every fault a
 fixes the install in one pass.
 
 A version's check takes the names the plug-ins host as the installed ones, so a recipe on a worker
-that no plug-in hosts fails the put with `unknown-worker`. When the server stops, it stops every
-evaluator child process it started.
+that no plug-in hosts fails the put with `unknown-worker`. The server fails the put with
+`unknown-process` when a recipe runs a process that no plug-in hosting `proc` holds in its
+`processes`. Start-up never compares a plug-in's declared processes with the bodies, because the
+tool plug-in declares the process and the process worker plug-in holds its body. When the server
+stops, it stops every evaluator child process it started.
 
 ## The middleware chain
 

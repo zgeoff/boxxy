@@ -34,6 +34,11 @@ boxxy's agent worker is a plug-in that runs each agent attempt as a Claude Code 
 worktree of its own. Read [the SDK worker](./worker-agent-sdk.md) for an agent's scope, the
 workspace it keeps, and how it counts a resumed session's usage.
 
+boxxy's process worker is a plug-in that runs a step as one command in a folder of its own, a git
+worktree of the run's repo when it names one. It passes the folder, the exit code and the output to
+the `outcome` callback that the tool's plug-in gives. Read [the process worker](./worker-process.md)
+for the command's environment, `stop` and usage.
+
 The `boxxy` command is generated from that contract. It builds and checks a deployment's working
 tree without a server, and calls the server for every other command. Read [the CLI](./cli.md) for
 what the local check skips, which files the CLI reads, and the exit code of each error family.
