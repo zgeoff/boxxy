@@ -644,6 +644,18 @@ test('#runRefresh writes nothing and evaluates again when the change count moved
   ]);
 });
 
+test('#runRefresh writes one item.ended when a second refresh ends the item during its evaluation', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.putLive({ run: "async () => kit.end('done')" });
+
+  await ctx.file(live, { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 });
+  await ctx.refreshWhile(live, 2000, () => ctx.refresh(live, 1500));
+
+  const facts = await ctx.readFacts();
+
+  expect(facts.map((fact) => fact.type)).toStrictEqual(['item.filed', 'item.ended']);
+});
+
 test('#claimNext skips the wanted runs of an item an edit made stale', async () => {
   const ctx = await setupTest();
   const live = await ctx.putLive();

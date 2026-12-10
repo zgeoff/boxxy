@@ -48,8 +48,10 @@ request to the live version's evaluator, which answers each run's pool and sort 
 or a failed order holds the item with the reason `flow fault` and that one fault, and the evaluation
 writes no intent.
 
-The loop writes in one transaction, and only while the item's change count still holds the value it
-read. When the count moved, it writes nothing and reads the item again. The transaction writes:
+The loop writes in one transaction, and only while the item is still open and its change count still
+holds the value it read. When the count moved, it writes nothing and reads the item again. When the
+item ended meanwhile, such as through a close or another refresh, it writes nothing, so the item
+gets one `item.ended`. The transaction writes:
 
 - a `cancel` entry and `run.cancelled` for each cancel intent;
 - a `report` entry and `report.sent` for each report intent, naming the reporter the flow binds the
