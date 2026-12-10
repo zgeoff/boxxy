@@ -2,102 +2,188 @@
 
 ## [0.9.0](https://github.com/zgeoff/boxxy/compare/@boxxy/server@0.8.0...@boxxy/server@0.9.0) (2026-12-10)
 
-
 ### ⚠ BREAKING CHANGES
 
-* boxxy v1 is gone; the CLI, the server and their packages no longer build or release from this repo.
-* bump oxlint-config and reach git through an adapter ([#434](https://github.com/zgeoff/boxxy/issues/434))
-* **spawn:** scope credentialed agents with spawn.agents ([#178](https://github.com/zgeoff/boxxy/issues/178))
+- boxxy v1 is gone; the CLI, the server and their packages no longer build or release from this
+  repo.
+- bump oxlint-config and reach git through an adapter
+  ([#434](https://github.com/zgeoff/boxxy/issues/434))
+- **spawn:** scope credentialed agents with spawn.agents
+  ([#178](https://github.com/zgeoff/boxxy/issues/178))
 
 ### Features
 
-* **api:** let a session list and read the items of its repo ([c1ff07c](https://github.com/zgeoff/boxxy/commit/c1ff07c940a9b3554e454c973c246cf671b093ec))
-* **api:** return attempt summaries and add attempt get for the full row ([#315](https://github.com/zgeoff/boxxy/issues/315)) ([dc30b65](https://github.com/zgeoff/boxxy/commit/dc30b65de0920b37706bcd756a06c71fd1af08df))
-* **auth:** move the mcp oauth server to @zgeoff/mcp-auth ([#103](https://github.com/zgeoff/boxxy/issues/103)) ([889da8e](https://github.com/zgeoff/boxxy/commit/889da8ec9bfceeb239e225c255d244054d2a9bda))
-* **auth:** name the caller through token and oauth middleware ([#480](https://github.com/zgeoff/boxxy/issues/480)) ([047fe7d](https://github.com/zgeoff/boxxy/commit/047fe7d0d6e9f08e12b830d33b64ac3dd7154c67))
-* **dispatch:** delete the attempt of a spawn refused for capacity ([#317](https://github.com/zgeoff/boxxy/issues/317)) ([0363488](https://github.com/zgeoff/boxxy/commit/036348894af5a545706aa711044a642a74936526))
-* **dispatch:** file, list and release held items ([8b43b30](https://github.com/zgeoff/boxxy/commit/8b43b305c89d1f3dcced47779634441830f3f3fd))
-* **dispatch:** gate a design step on the item's design mode ([#389](https://github.com/zgeoff/boxxy/issues/389)) ([e42afab](https://github.com/zgeoff/boxxy/commit/e42afab9d78531ce8c0d56bc5a4ba265bb70cca9))
-* **dispatch:** give a retry what the failed attempt left ([#377](https://github.com/zgeoff/boxxy/issues/377)) ([f465cbe](https://github.com/zgeoff/boxxy/commit/f465cbe1ccce966727abdef51f34c525df28afa6))
-* **dispatch:** let design and build close-outs record a wait on an item ([f07d757](https://github.com/zgeoff/boxxy/commit/f07d7579ae4b8574895ffede061942a84f2422fd))
-* **dispatch:** notify the owner when an item waits too long ([#211](https://github.com/zgeoff/boxxy/issues/211)) ([0a0311a](https://github.com/zgeoff/boxxy/commit/0a0311acb35e51f3302285611b5468effa500851))
-* **dispatch:** record why a session ended, and iso runner times ([#332](https://github.com/zgeoff/boxxy/issues/332)) ([fb2eac1](https://github.com/zgeoff/boxxy/commit/fb2eac18f514b8bf837bef15d06806a24739eacc))
-* **dispatch:** run job attempts in the tick ([dbb6b5c](https://github.com/zgeoff/boxxy/commit/dbb6b5c63844557723fa82ffbf3762c1415dc1e9))
-* **dispatch:** save each attempt's transcript before cleanup forgets it ([#373](https://github.com/zgeoff/boxxy/issues/373)) ([92bf3ce](https://github.com/zgeoff/boxxy/commit/92bf3ced3a7081641093be9d909e550b3e88b552))
-* file a build's open item in the repo it names ([#433](https://github.com/zgeoff/boxxy/issues/433)) ([c8e2be2](https://github.com/zgeoff/boxxy/commit/c8e2be2e625b39ddd0e77bb8bfc6a0d45d8b7902))
-* **forge:** call github as the boxxy app with an installation token ([4164945](https://github.com/zgeoff/boxxy/commit/4164945e21f27d3908f3d8d1495b194b8b2e3a73))
-* **item:** add the item body and build the launch prompt from it ([#94](https://github.com/zgeoff/boxxy/issues/94)) ([ad95f62](https://github.com/zgeoff/boxxy/commit/ad95f621adc62bec07a941c79cfbc8942fcbc2f1))
-* let a build cite a check that has not finished ([#379](https://github.com/zgeoff/boxxy/issues/379)) ([4b5f9fc](https://github.com/zgeoff/boxxy/commit/4b5f9fc2372e5726a0eb70ed66320bdc4dc5ab48))
-* **live:** add the live phase kind, notify edges and repo recipes ([#186](https://github.com/zgeoff/boxxy/issues/186)) ([4d20a6e](https://github.com/zgeoff/boxxy/commit/4d20a6ee897cc4f083549253044da78eeb102208))
-* **model:** add the review, verify and merge ports and loader checks ([dd3a810](https://github.com/zgeoff/boxxy/commit/dd3a810e811a49abb235cc38dbf78857491c82a1))
-* **notices:** retry notices with backoff and keep each key on its row ([#89](https://github.com/zgeoff/boxxy/issues/89)) ([b172a2b](https://github.com/zgeoff/boxxy/commit/b172a2bc47610f1a3ddf246a9123db6898358f07))
-* number each item with a short reference ([#279](https://github.com/zgeoff/boxxy/issues/279)) ([a02557f](https://github.com/zgeoff/boxxy/commit/a02557f9b2e9655843ebe874e725ee414a8ea2f9))
-* **plugins:** write facts and reports to jsonl files ([#481](https://github.com/zgeoff/boxxy/issues/481)) ([44d547f](https://github.com/zgeoff/boxxy/commit/44d547f5a907e8c2bae6907e0eac4fbe45a8e5bb))
-* record check and verdict evidence from github ([#288](https://github.com/zgeoff/boxxy/issues/288)) ([cc6eec2](https://github.com/zgeoff/boxxy/commit/cc6eec2de0b20f58439fa7b3b978561dc9c4949b))
-* **review:** add the review phase on the noslop review gate ([303381e](https://github.com/zgeoff/boxxy/commit/303381ec2850ee40231148e0ee7931a49a30e9c3))
-* **rules:** add step gates, skips and criterion tags ([#183](https://github.com/zgeoff/boxxy/issues/183)) ([bc4033f](https://github.com/zgeoff/boxxy/commit/bc4033f20dec573d0d3dad7a22eafa5887dc5087))
-* **rules:** keep the read-only clone token to review sessions ([9bd4803](https://github.com/zgeoff/boxxy/commit/9bd4803e3e27cf641b8b2403dae4618e0458a592))
-* **runner:** record each pause and resume, and notice a long pause ([#173](https://github.com/zgeoff/boxxy/issues/173)) ([dc2d9c6](https://github.com/zgeoff/boxxy/commit/dc2d9c6eab4d67d8a9cc218e6d3d4e8645e94fb2))
-* **server:** give item_get and item_list a short default view ([#330](https://github.com/zgeoff/boxxy/issues/330)) ([b52bc09](https://github.com/zgeoff/boxxy/commit/b52bc090ba5e75c2890d031a9db946df81250305))
-* **server:** host plug-ins and serve the contract behind middleware ([#479](https://github.com/zgeoff/boxxy/issues/479)) ([96093a5](https://github.com/zgeoff/boxxy/commit/96093a541189fef79915a77b4b38e1c158c8078a))
-* **server:** let the notice session register itself ([97140bc](https://github.com/zgeoff/boxxy/commit/97140bc254b2c34adf5ebda91799991aa4cffcd1))
-* **server:** let the owner set and clear the security mark ([baa4439](https://github.com/zgeoff/boxxy/commit/baa4439a5d98eea4b177bf7e3d9b33db153627e8))
-* **server:** read the notice session and its token from the environment ([645e9bd](https://github.com/zgeoff/boxxy/commit/645e9bd5f6c5c7324f109e16c21b4f29afd85824))
-* **server:** serve the owner mcp tools on a public oauth door ([#91](https://github.com/zgeoff/boxxy/issues/91)) ([ebacd1c](https://github.com/zgeoff/boxxy/commit/ebacd1c1f7d86567326a405ce273992faed3f046))
-* **ships:** add the ship watch and the shipped wait ([#185](https://github.com/zgeoff/boxxy/issues/185)) ([75e3a90](https://github.com/zgeoff/boxxy/commit/75e3a905760d5b3932805090f3137a8bc052637f))
-* **spawn:** scope credentialed agents with spawn.agents ([#178](https://github.com/zgeoff/boxxy/issues/178)) ([b0954ca](https://github.com/zgeoff/boxxy/commit/b0954cafc8e728abcfd07976d60dc367a3ca4fb2))
-* **train:** merge a reviewed, green, verified pull request at its head ([3f09760](https://github.com/zgeoff/boxxy/commit/3f09760bad1cb9d409dd2930a5dacdb7679f11d8))
-* **verify:** add owner mcp journey and a prod target ([#123](https://github.com/zgeoff/boxxy/issues/123)) ([2b6eb85](https://github.com/zgeoff/boxxy/commit/2b6eb8523aacc9ee8bd0175ca4454695a9146cde))
-* wire owner sign-off into the merge job ([#226](https://github.com/zgeoff/boxxy/issues/226)) ([22516cd](https://github.com/zgeoff/boxxy/commit/22516cd4f3b38f66ad26f01dc447087f6ce800e2))
-
+- **api:** let a session list and read the items of its repo
+  ([c1ff07c](https://github.com/zgeoff/boxxy/commit/c1ff07c940a9b3554e454c973c246cf671b093ec))
+- **api:** return attempt summaries and add attempt get for the full row
+  ([#315](https://github.com/zgeoff/boxxy/issues/315))
+  ([dc30b65](https://github.com/zgeoff/boxxy/commit/dc30b65de0920b37706bcd756a06c71fd1af08df))
+- **auth:** move the mcp oauth server to @zgeoff/mcp-auth
+  ([#103](https://github.com/zgeoff/boxxy/issues/103))
+  ([889da8e](https://github.com/zgeoff/boxxy/commit/889da8ec9bfceeb239e225c255d244054d2a9bda))
+- **auth:** name the caller through token and oauth middleware
+  ([#480](https://github.com/zgeoff/boxxy/issues/480))
+  ([047fe7d](https://github.com/zgeoff/boxxy/commit/047fe7d0d6e9f08e12b830d33b64ac3dd7154c67))
+- **dispatch:** delete the attempt of a spawn refused for capacity
+  ([#317](https://github.com/zgeoff/boxxy/issues/317))
+  ([0363488](https://github.com/zgeoff/boxxy/commit/036348894af5a545706aa711044a642a74936526))
+- **dispatch:** file, list and release held items
+  ([8b43b30](https://github.com/zgeoff/boxxy/commit/8b43b305c89d1f3dcced47779634441830f3f3fd))
+- **dispatch:** gate a design step on the item's design mode
+  ([#389](https://github.com/zgeoff/boxxy/issues/389))
+  ([e42afab](https://github.com/zgeoff/boxxy/commit/e42afab9d78531ce8c0d56bc5a4ba265bb70cca9))
+- **dispatch:** give a retry what the failed attempt left
+  ([#377](https://github.com/zgeoff/boxxy/issues/377))
+  ([f465cbe](https://github.com/zgeoff/boxxy/commit/f465cbe1ccce966727abdef51f34c525df28afa6))
+- **dispatch:** let design and build close-outs record a wait on an item
+  ([f07d757](https://github.com/zgeoff/boxxy/commit/f07d7579ae4b8574895ffede061942a84f2422fd))
+- **dispatch:** notify the owner when an item waits too long
+  ([#211](https://github.com/zgeoff/boxxy/issues/211))
+  ([0a0311a](https://github.com/zgeoff/boxxy/commit/0a0311acb35e51f3302285611b5468effa500851))
+- **dispatch:** record why a session ended, and iso runner times
+  ([#332](https://github.com/zgeoff/boxxy/issues/332))
+  ([fb2eac1](https://github.com/zgeoff/boxxy/commit/fb2eac18f514b8bf837bef15d06806a24739eacc))
+- **dispatch:** run job attempts in the tick
+  ([dbb6b5c](https://github.com/zgeoff/boxxy/commit/dbb6b5c63844557723fa82ffbf3762c1415dc1e9))
+- **dispatch:** save each attempt's transcript before cleanup forgets it
+  ([#373](https://github.com/zgeoff/boxxy/issues/373))
+  ([92bf3ce](https://github.com/zgeoff/boxxy/commit/92bf3ced3a7081641093be9d909e550b3e88b552))
+- file a build's open item in the repo it names ([#433](https://github.com/zgeoff/boxxy/issues/433))
+  ([c8e2be2](https://github.com/zgeoff/boxxy/commit/c8e2be2e625b39ddd0e77bb8bfc6a0d45d8b7902))
+- **forge:** call github as the boxxy app with an installation token
+  ([4164945](https://github.com/zgeoff/boxxy/commit/4164945e21f27d3908f3d8d1495b194b8b2e3a73))
+- **item:** add the item body and build the launch prompt from it
+  ([#94](https://github.com/zgeoff/boxxy/issues/94))
+  ([ad95f62](https://github.com/zgeoff/boxxy/commit/ad95f621adc62bec07a941c79cfbc8942fcbc2f1))
+- let a build cite a check that has not finished
+  ([#379](https://github.com/zgeoff/boxxy/issues/379))
+  ([4b5f9fc](https://github.com/zgeoff/boxxy/commit/4b5f9fc2372e5726a0eb70ed66320bdc4dc5ab48))
+- **live:** add the live phase kind, notify edges and repo recipes
+  ([#186](https://github.com/zgeoff/boxxy/issues/186))
+  ([4d20a6e](https://github.com/zgeoff/boxxy/commit/4d20a6ee897cc4f083549253044da78eeb102208))
+- **model:** add the review, verify and merge ports and loader checks
+  ([dd3a810](https://github.com/zgeoff/boxxy/commit/dd3a810e811a49abb235cc38dbf78857491c82a1))
+- **notices:** retry notices with backoff and keep each key on its row
+  ([#89](https://github.com/zgeoff/boxxy/issues/89))
+  ([b172a2b](https://github.com/zgeoff/boxxy/commit/b172a2bc47610f1a3ddf246a9123db6898358f07))
+- number each item with a short reference ([#279](https://github.com/zgeoff/boxxy/issues/279))
+  ([a02557f](https://github.com/zgeoff/boxxy/commit/a02557f9b2e9655843ebe874e725ee414a8ea2f9))
+- **plugins:** write facts and reports to jsonl files
+  ([#481](https://github.com/zgeoff/boxxy/issues/481))
+  ([44d547f](https://github.com/zgeoff/boxxy/commit/44d547f5a907e8c2bae6907e0eac4fbe45a8e5bb))
+- record check and verdict evidence from github ([#288](https://github.com/zgeoff/boxxy/issues/288))
+  ([cc6eec2](https://github.com/zgeoff/boxxy/commit/cc6eec2de0b20f58439fa7b3b978561dc9c4949b))
+- **review:** add the review phase on the noslop review gate
+  ([303381e](https://github.com/zgeoff/boxxy/commit/303381ec2850ee40231148e0ee7931a49a30e9c3))
+- **rules:** add step gates, skips and criterion tags
+  ([#183](https://github.com/zgeoff/boxxy/issues/183))
+  ([bc4033f](https://github.com/zgeoff/boxxy/commit/bc4033f20dec573d0d3dad7a22eafa5887dc5087))
+- **rules:** keep the read-only clone token to review sessions
+  ([9bd4803](https://github.com/zgeoff/boxxy/commit/9bd4803e3e27cf641b8b2403dae4618e0458a592))
+- **runner:** record each pause and resume, and notice a long pause
+  ([#173](https://github.com/zgeoff/boxxy/issues/173))
+  ([dc2d9c6](https://github.com/zgeoff/boxxy/commit/dc2d9c6eab4d67d8a9cc218e6d3d4e8645e94fb2))
+- **server:** give item_get and item_list a short default view
+  ([#330](https://github.com/zgeoff/boxxy/issues/330))
+  ([b52bc09](https://github.com/zgeoff/boxxy/commit/b52bc090ba5e75c2890d031a9db946df81250305))
+- **server:** host plug-ins and serve the contract behind middleware
+  ([#479](https://github.com/zgeoff/boxxy/issues/479))
+  ([96093a5](https://github.com/zgeoff/boxxy/commit/96093a541189fef79915a77b4b38e1c158c8078a))
+- **server:** let the notice session register itself
+  ([97140bc](https://github.com/zgeoff/boxxy/commit/97140bc254b2c34adf5ebda91799991aa4cffcd1))
+- **server:** let the owner set and clear the security mark
+  ([baa4439](https://github.com/zgeoff/boxxy/commit/baa4439a5d98eea4b177bf7e3d9b33db153627e8))
+- **server:** read the notice session and its token from the environment
+  ([645e9bd](https://github.com/zgeoff/boxxy/commit/645e9bd5f6c5c7324f109e16c21b4f29afd85824))
+- **server:** serve the owner mcp tools on a public oauth door
+  ([#91](https://github.com/zgeoff/boxxy/issues/91))
+  ([ebacd1c](https://github.com/zgeoff/boxxy/commit/ebacd1c1f7d86567326a405ce273992faed3f046))
+- **ships:** add the ship watch and the shipped wait
+  ([#185](https://github.com/zgeoff/boxxy/issues/185))
+  ([75e3a90](https://github.com/zgeoff/boxxy/commit/75e3a905760d5b3932805090f3137a8bc052637f))
+- **spawn:** scope credentialed agents with spawn.agents
+  ([#178](https://github.com/zgeoff/boxxy/issues/178))
+  ([b0954ca](https://github.com/zgeoff/boxxy/commit/b0954cafc8e728abcfd07976d60dc367a3ca4fb2))
+- **train:** merge a reviewed, green, verified pull request at its head
+  ([3f09760](https://github.com/zgeoff/boxxy/commit/3f09760bad1cb9d409dd2930a5dacdb7679f11d8))
+- **verify:** add owner mcp journey and a prod target
+  ([#123](https://github.com/zgeoff/boxxy/issues/123))
+  ([2b6eb85](https://github.com/zgeoff/boxxy/commit/2b6eb8523aacc9ee8bd0175ca4454695a9146cde))
+- wire owner sign-off into the merge job ([#226](https://github.com/zgeoff/boxxy/issues/226))
+  ([22516cd](https://github.com/zgeoff/boxxy/commit/22516cd4f3b38f66ad26f01dc447087f6ce800e2))
 
 ### Bug Fixes
 
-* **api:** hide kept sessions and hidden relations from session reads ([0c141ce](https://github.com/zgeoff/boxxy/commit/0c141ce62d9920318996444f0c08f8749799bd77))
-* **auth:** remove a client by its id on @zgeoff/mcp-auth 0.2.1 ([#106](https://github.com/zgeoff/boxxy/issues/106)) ([a4c216a](https://github.com/zgeoff/boxxy/commit/a4c216a7b4ddbabd1ac1fbbd4fd410b86f2eb3ab))
-* **contract:** drop the held bind answer that no server sends ([9dff204](https://github.com/zgeoff/boxxy/commit/9dff204ea202f6338ddd2f1b521693fa7ce2de76))
-* **dispatch:** compare-and-set a job's action mark on the row it read ([84b4bd2](https://github.com/zgeoff/boxxy/commit/84b4bd2aa5803acf015e88b00b9a8e0819b37091))
-* **dispatch:** keep cleanup going when a stray lookup throws ([011fac2](https://github.com/zgeoff/boxxy/commit/011fac2bf6f9acac255871973bb978739b7a0f56))
-* **dispatch:** record why atc refused a no-capacity attempt ([#176](https://github.com/zgeoff/boxxy/issues/176)) ([f8f6607](https://github.com/zgeoff/boxxy/commit/f8f6607e19e05cb7a62b52875a57ef11d246849f))
-* **dispatch:** refuse a retry of a held item so release starts at triage ([6e00400](https://github.com/zgeoff/boxxy/commit/6e0040069efcebbb958f4dbb248b423302bdc506))
-* **dispatch:** resume dropped sessions and back off an unreachable host ([#329](https://github.com/zgeoff/boxxy/issues/329)) ([35b727f](https://github.com/zgeoff/boxxy/commit/35b727ff7492bf62419fe2411d1c53d1756d2913))
-* **dispatch:** time out a job attempt whose read throws past its limit ([06d8303](https://github.com/zgeoff/boxxy/commit/06d830391eb9596d3883779d3d4c4e202a09e364))
-* **mcp:** declare what each tool does ([#314](https://github.com/zgeoff/boxxy/issues/314)) ([22c30b1](https://github.com/zgeoff/boxxy/commit/22c30b1040f576fb7bc0781d3553e43ba8eab635))
-* **server:** accept a repeated evidence write ([#171](https://github.com/zgeoff/boxxy/issues/171)) ([5603162](https://github.com/zgeoff/boxxy/commit/5603162df2376e579eee284c9372e119054901f8))
-* **server:** depend on zod so the declaration build names its types ([#482](https://github.com/zgeoff/boxxy/issues/482)) ([99562e5](https://github.com/zgeoff/boxxy/commit/99562e5fcbb1121fe2a71514d595d19f16108561))
-* **server:** ignore git replace objects when reading the rules ([e02a010](https://github.com/zgeoff/boxxy/commit/e02a010b039f4c4d7824e6676671ba20c7db13c7))
-* **server:** load rules only from a commit the rules ref holds ([abbede7](https://github.com/zgeoff/boxxy/commit/abbede794514234930dd431ea331e0b2ac740907))
-* **server:** load the rules check's rules from the checkout alone ([3147e9e](https://github.com/zgeoff/boxxy/commit/3147e9e466d044b473103a541b78ee7ff6c94450))
-* **server:** log a call that fails with an internal error ([bf1f61b](https://github.com/zgeoff/boxxy/commit/bf1f61b1f5628bb8f64c266a87c73939a05f938f))
-* **server:** read the rules from the checked commit, never the tree ([f87a6e1](https://github.com/zgeoff/boxxy/commit/f87a6e167aece6abe0bfd05d9b9227006d18cdc1))
-* **server:** refuse a boxxy app key that is not rsa ([6a94338](https://github.com/zgeoff/boxxy/commit/6a9433889d7ea239b7bf342fdba47136090d3a76))
-* **server:** refuse malformed boxxy app keys at start ([a80197b](https://github.com/zgeoff/boxxy/commit/a80197bb5e88aa56074bfee2201700e1862a9fa9))
-* **train:** hold a merge that has no pull request or head to read ([635679a](https://github.com/zgeoff/boxxy/commit/635679adcf42020d8022f4c1b843c15e96b7d21d))
-
+- **api:** hide kept sessions and hidden relations from session reads
+  ([0c141ce](https://github.com/zgeoff/boxxy/commit/0c141ce62d9920318996444f0c08f8749799bd77))
+- **auth:** remove a client by its id on @zgeoff/mcp-auth 0.2.1
+  ([#106](https://github.com/zgeoff/boxxy/issues/106))
+  ([a4c216a](https://github.com/zgeoff/boxxy/commit/a4c216a7b4ddbabd1ac1fbbd4fd410b86f2eb3ab))
+- **contract:** drop the held bind answer that no server sends
+  ([9dff204](https://github.com/zgeoff/boxxy/commit/9dff204ea202f6338ddd2f1b521693fa7ce2de76))
+- **dispatch:** compare-and-set a job's action mark on the row it read
+  ([84b4bd2](https://github.com/zgeoff/boxxy/commit/84b4bd2aa5803acf015e88b00b9a8e0819b37091))
+- **dispatch:** keep cleanup going when a stray lookup throws
+  ([011fac2](https://github.com/zgeoff/boxxy/commit/011fac2bf6f9acac255871973bb978739b7a0f56))
+- **dispatch:** record why atc refused a no-capacity attempt
+  ([#176](https://github.com/zgeoff/boxxy/issues/176))
+  ([f8f6607](https://github.com/zgeoff/boxxy/commit/f8f6607e19e05cb7a62b52875a57ef11d246849f))
+- **dispatch:** refuse a retry of a held item so release starts at triage
+  ([6e00400](https://github.com/zgeoff/boxxy/commit/6e0040069efcebbb958f4dbb248b423302bdc506))
+- **dispatch:** resume dropped sessions and back off an unreachable host
+  ([#329](https://github.com/zgeoff/boxxy/issues/329))
+  ([35b727f](https://github.com/zgeoff/boxxy/commit/35b727ff7492bf62419fe2411d1c53d1756d2913))
+- **dispatch:** time out a job attempt whose read throws past its limit
+  ([06d8303](https://github.com/zgeoff/boxxy/commit/06d830391eb9596d3883779d3d4c4e202a09e364))
+- **mcp:** declare what each tool does ([#314](https://github.com/zgeoff/boxxy/issues/314))
+  ([22c30b1](https://github.com/zgeoff/boxxy/commit/22c30b1040f576fb7bc0781d3553e43ba8eab635))
+- **server:** accept a repeated evidence write ([#171](https://github.com/zgeoff/boxxy/issues/171))
+  ([5603162](https://github.com/zgeoff/boxxy/commit/5603162df2376e579eee284c9372e119054901f8))
+- **server:** depend on zod so the declaration build names its types
+  ([#482](https://github.com/zgeoff/boxxy/issues/482))
+  ([99562e5](https://github.com/zgeoff/boxxy/commit/99562e5fcbb1121fe2a71514d595d19f16108561))
+- **server:** ignore git replace objects when reading the rules
+  ([e02a010](https://github.com/zgeoff/boxxy/commit/e02a010b039f4c4d7824e6676671ba20c7db13c7))
+- **server:** load rules only from a commit the rules ref holds
+  ([abbede7](https://github.com/zgeoff/boxxy/commit/abbede794514234930dd431ea331e0b2ac740907))
+- **server:** load the rules check's rules from the checkout alone
+  ([3147e9e](https://github.com/zgeoff/boxxy/commit/3147e9e466d044b473103a541b78ee7ff6c94450))
+- **server:** log a call that fails with an internal error
+  ([bf1f61b](https://github.com/zgeoff/boxxy/commit/bf1f61b1f5628bb8f64c266a87c73939a05f938f))
+- **server:** read the rules from the checked commit, never the tree
+  ([f87a6e1](https://github.com/zgeoff/boxxy/commit/f87a6e167aece6abe0bfd05d9b9227006d18cdc1))
+- **server:** refuse a boxxy app key that is not rsa
+  ([6a94338](https://github.com/zgeoff/boxxy/commit/6a9433889d7ea239b7bf342fdba47136090d3a76))
+- **server:** refuse malformed boxxy app keys at start
+  ([a80197b](https://github.com/zgeoff/boxxy/commit/a80197bb5e88aa56074bfee2201700e1862a9fa9))
+- **train:** hold a merge that has no pull request or head to read
+  ([635679a](https://github.com/zgeoff/boxxy/commit/635679adcf42020d8022f4c1b843c15e96b7d21d))
 
 ### Miscellaneous Chores
 
-* delete the v1 packages and admit plugins and examples ([#456](https://github.com/zgeoff/boxxy/issues/456)) ([9763ba6](https://github.com/zgeoff/boxxy/commit/9763ba6023f76cf09cd3080770fd01b15a6effb2))
-
+- delete the v1 packages and admit plugins and examples
+  ([#456](https://github.com/zgeoff/boxxy/issues/456))
+  ([9763ba6](https://github.com/zgeoff/boxxy/commit/9763ba6023f76cf09cd3080770fd01b15a6effb2))
 
 ### Code Refactoring
 
-* bump oxlint-config and reach git through an adapter ([#434](https://github.com/zgeoff/boxxy/issues/434)) ([d19bc45](https://github.com/zgeoff/boxxy/commit/d19bc45b21e435d766c0c5912555ddb3379e5207))
-
+- bump oxlint-config and reach git through an adapter
+  ([#434](https://github.com/zgeoff/boxxy/issues/434))
+  ([d19bc45](https://github.com/zgeoff/boxxy/commit/d19bc45b21e435d766c0c5912555ddb3379e5207))
 
 ### Dependencies
 
-* The following workspace dependencies were updated
-  * dependencies
-    * @boxxy/auth-token bumped to 0.9.0
-    * @boxxy/bundler-bun bumped to 0.9.0
-    * @boxxy/contract bumped to 0.9.0
-    * @boxxy/dispatch bumped to 0.9.0
-    * @boxxy/engine bumped to 0.9.0
-    * @boxxy/evaluator-subprocess bumped to 0.9.0
-    * @boxxy/kit bumped to 0.9.0
-    * @boxxy/model bumped to 0.9.0
-    * @boxxy/store-sqlite bumped to 0.9.0
-    * @boxxy/versions bumped to 0.9.0
-  * devDependencies
-    * @boxxy/auth-oauth bumped to 0.9.0
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/auth-token bumped to 0.9.0
+    - @boxxy/bundler-bun bumped to 0.9.0
+    - @boxxy/contract bumped to 0.9.0
+    - @boxxy/dispatch bumped to 0.9.0
+    - @boxxy/engine bumped to 0.9.0
+    - @boxxy/evaluator-subprocess bumped to 0.9.0
+    - @boxxy/kit bumped to 0.9.0
+    - @boxxy/model bumped to 0.9.0
+    - @boxxy/store-sqlite bumped to 0.9.0
+    - @boxxy/versions bumped to 0.9.0
+  - devDependencies
+    - @boxxy/auth-oauth bumped to 0.9.0
