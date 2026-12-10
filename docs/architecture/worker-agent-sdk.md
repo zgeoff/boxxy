@@ -64,7 +64,8 @@ of the last fetch. A fetch never deletes a branch the agent made and has not pus
 starts at the head of the remote's default branch, which the worker asks the remote for after each
 fetch, or at the `startCommit` that a rerun's `rerun` bag carries. A run whose fields hold no `repo`
 gets an empty folder. Two attempts on one repo take turns on its mirror, because two fetches into
-one mirror fight over its ref locks.
+one mirror fight over its ref locks. [The process worker](./worker-process.md#the-worktree) imports
+this mirror and worktree code from the `/server` entry, so a change to it changes both workers.
 
 Each attempt also gets a local Claude plug-in folder under `root/plugins/<attempt id>`, whose
 `skills` folder holds each skill the recipe names. The worker copies the skills from `skills/<name>`

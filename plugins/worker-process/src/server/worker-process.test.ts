@@ -359,7 +359,14 @@ test('it kills the command on stop and reads the attempt as failed', async () =>
 
   await port.start(buildMockStartRequest());
 
-  const pid = await waitFor(() => Number(readFileSync(pidPath, 'utf8')));
+  const pid = await waitFor(() => {
+    const written = Number(readFileSync(pidPath, 'utf8'));
+
+    invariant(written > 0, 'the command has not written its pid yet');
+
+    return written;
+  });
+
   const stopped = await port.stop({ attemptId: 'at_1', session: 'at_1' });
   const reading = await port.read({ attemptId: 'at_1', session: 'at_1' });
 
@@ -430,6 +437,95 @@ test('it refuses a start whose process the plug-in does not host', async () => {
     kind: 'refused',
     cause: 'other',
     reason: 'the server hosts no process format',
+  });
+});
+
+test('it starts nothing for a second start of the same attempt', async () => {
+  const ctx = setupTest();
+  let commandCalls = 0;
+
+  const port = ctx.buildPort([
+    hostProcess(ctx.lint, {
+      command: () => {
+        commandCalls += 1;
+
+        return [process.execPath, '-e', 'console.log("clean")'];
+      },
+      env: () => ({}),
+      outcome: () =>
+        Promise.resolve({ result: { outcome: 'read', value: { code: 0, stdout: '' } } }),
+    }),
+  ]);
+
+  await port.start(buildMockStartRequest());
+
+  const second = await port.start(buildMockStartRequest());
+
+  expect(second).toStrictEqual({ kind: 'started', session: 'at_1', recorded: {} });
+  expect(commandCalls).toBe(1);
+});
+
+test('it refuses a start whose repo is not an owner/name pair', async () => {
+  const ctx = setupTest();
+
+  const port = ctx.buildPort([
+    hostProcess(ctx.lint, {
+      command: () => [process.execPath, '-e', 'console.log("clean")'],
+      env: () => ({}),
+      outcome: () =>
+        Promise.resolve({ result: { outcome: 'read', value: { code: 0, stdout: '' } } }),
+    }),
+  ]);
+
+  const started = await port.start(
+    buildMockStartRequest({
+      context: { item: 'bx-1', title: 'Lint the parser', fields: { repo: '../outside' } },
+    }),
+  );
+
+  expect(started).toStrictEqual({
+    kind: 'refused',
+    cause: 'other',
+    reason: 'the repo ../outside is not an owner/name pair',
+  });
+});
+
+test('it refuses a start whose command cannot be found', async () => {
+  const ctx = setupTest();
+
+  const port = ctx.buildPort([
+    hostProcess(ctx.lint, {
+      command: () => ['/tmp/boxxy-test/missing-lint'],
+      env: () => ({}),
+      outcome: () =>
+        Promise.resolve({ result: { outcome: 'read', value: { code: 0, stdout: '' } } }),
+    }),
+  ]);
+
+  const started = await port.start(buildMockStartRequest());
+
+  expect(started).toStrictEqual({ kind: 'refused', cause: 'other', reason: expect.any(String) });
+});
+
+test('it fails the attempt with the message of an outcome that throws', async () => {
+  const ctx = setupTest();
+
+  const port = ctx.buildPort([
+    hostProcess(ctx.lint, {
+      command: () => [process.execPath, '-e', 'console.log("clean")'],
+      env: () => ({}),
+      outcome: () => Promise.reject(new Error('the lint report is missing')),
+    }),
+  ]);
+
+  await port.start(buildMockStartRequest());
+
+  const reading = await ctx.readEnd(port, { attemptId: 'at_1', session: 'at_1' });
+
+  expect(reading).toStrictEqual({
+    kind: 'failed',
+    reason: 'the lint report is missing',
+    usage: { kind: 'unavailable' },
   });
 });
 
