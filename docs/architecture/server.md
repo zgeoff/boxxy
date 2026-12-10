@@ -34,8 +34,8 @@ reporter it gives no code for. The error names every part that refused at once, 
 the install in one pass.
 
 The names the plug-ins host are what a version's check takes as installed, so a recipe on a worker
-that no plug-in hosts fails the put with `unknown-worker`. The server starts one evaluator child
-process per version it keeps, and stops each one when the server stops.
+that no plug-in hosts fails the put with `unknown-worker`. When the server stops, it stops every
+evaluator child process it started, so a stopped server leaves no process behind.
 
 ## The middleware chain
 
@@ -80,10 +80,3 @@ The sink sender sends the outbox to every sink of every plug-in, one pass at a t
 interval after the last ends. The outbox keeps no memory of a refusal, and sends a refused batch
 again on the next call. So the sender holds each sink that refused a batch or itself, and sends it
 nothing more until the server starts again. A restart sends the refused batch again.
-
-## Functions
-
-The `fn` worker runs each function a plug-in hosts in the server's process. It parses the attempt's
-input and settings with the function's schemas, and keeps each attempt's reading in memory, so a
-restart loses every running function and each one reads `gone`, which returns its attempt. A
-function reports no model calls, so its usage is `unavailable`.

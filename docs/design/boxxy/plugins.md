@@ -29,8 +29,8 @@ flowchart LR
 
 ### The server install
 
-Read [the server](../../architecture/server.md) for the start-up refusals, the `fn` worker and the
-sink sender, which are built. `@boxxy/server/adapters` exports `openSQLiteStore(path)` and
+Read [the server](../../architecture/server.md) for the start-up refusals and the sink sender,
+which are built. `@boxxy/server/adapters` exports `openSQLiteStore(path)` and
 `createBunBundler` in place of the two adapters below. `tokenAuth`, processes, feeds, `endTry` and
 the reporters' delivery are not built yet.
 
@@ -432,18 +432,8 @@ For these plug-ins that means:
 
 - No package in `libs/`, `modules/`, `adapters/` or `apps/` names a pull request, a review, a merge
   or a forge.
-- `startServer` refuses to start when two plug-ins declare one worker, function, reporter or sink name, when a
-  plug-in's `hosts`, `functions` or `reporters` misses one its declaration names, or when
-  `middleware` is empty.
-- The server refuses a call that leaves the chain with no `caller`, as `call_refused` with the
-  reason `no caller`.
-- A refused call writes one `call.refused` fact and nothing else. The server writes it, after the
-  chain answers `refused`.
-- A middleware refuses only before it calls `next()`. Once `next()` resolves, the call's answer is
-  the one `next()` gave: the server ignores any other answer the middleware returns.
-- A middleware that calls `next` more than once gets the first answer again, and the call runs once.
-- A call made through `call.boxxy` more than 4 calls deep answers `call_refused` with the reason
-  `too deep`, so a middleware that calls the procedure it guards can't loop.
+- Read [the server](../../architecture/server.md) for what stops `startServer` from starting, the
+  middleware chain's rules and the `call.refused` fact, which are built.
 - The merge job reports `touched` as the pull request's entity id, `github:pull_request:` with
   GitHub's own id, which its call to GitHub returns.
 - A recipe that names a worker no plug-in in the server install hosts is the check's
