@@ -1,7 +1,7 @@
 # The JSONL sink and reporter
 
-boxxy ships its own fact sink and its own reporter, so a deployment runs end to end with nothing
-outside boxxy, and an agent reads the record and the reports from a file. Each is a plug-in that
+boxxy ships its own fact sink and its own reporter, so an owner needs no outside system to keep the
+record or receive a report, and an agent reads the record from a file. Each is a plug-in that
 appends one JSON line to a file: the sink one line per fact, the reporter one line per delivery.
 Each answers only after its lines are flushed to disk, and answers `retry` when the write fails, so
 the outbox sends the same batch or the same fact again and loses nothing.
