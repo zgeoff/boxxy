@@ -144,18 +144,13 @@ cancelled    settled `cancelled`
 
 ### The store
 
-The server's store holds these tables. The first version starts from an empty store.
-`item_evaluations`, `wanted_runs`, `attempts` and `seats` are built: read
-[dispatch](../../architecture/dispatch.md#the-store).
+The server's store holds these tables, beside the built ones that
+[dispatch](../../architecture/dispatch.md#the-store) describes. The first version starts from an
+empty store.
 
 ```text
 items             key, type, title, body, fields, version (ItemVersion), filed_by, state
 history           item, sequence, entry (HistoryEntry); append-only
-item_evaluations  as the engine defines it
-wanted_runs       as the engine defines it
-attempts          attempt_id, item, key, attempt, recipe, version, state, session, recorded,
-                  input, usage, touched, claimed_at, history_at_claim, started_at
-seats             limit, attempt_id; one row per seat held
 versions          hash, role (live, draft), bundle, manifest, put_by, expires_at
 outbox            sequence, fact, sent; as the record defines it
 cursors           consumer (a sink or a reporter), sequence
