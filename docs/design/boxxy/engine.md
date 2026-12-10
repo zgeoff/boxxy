@@ -175,8 +175,8 @@ interface ExploredPath {
 
 **Filings and the stored evaluation**
 
-Read [items](../../architecture/items.md#filing-editing-and-ending) and
-[the refresh loop](../../architecture/items.md#the-refresh-loop).
+Read [items](../../architecture/items.md#filing-editing-and-ending) for filings, and
+[the refresh loop](../../architecture/items.md#the-refresh-loop) for the stored evaluation.
 
 **The explorer**
 

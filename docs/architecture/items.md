@@ -13,9 +13,10 @@ evaluation holds.
 `fileItem` routes a new item in its version's evaluator, outside any transaction. Then, in one
 transaction, it writes the item with the flow it routed to and writes `item.filed`, which names that
 flow. No later evaluation routes the item again, so a changed route applies only to items filed
-after the change. A key the store already holds files nothing and answers `exists`, and a refused
-route files nothing and answers `refused` with the fault. A new item is stored stale, so the refresh
-loop evaluates it. Its version, `live` or pinned to a hash, is set at the filing and never changes.
+after the change. Under a key the store already holds, `fileItem` files nothing and answers
+`exists`. On a refused route, it files nothing and answers `refused` with the fault. A new item is
+stored stale, so the refresh loop evaluates it. Its version, `live` or pinned to a hash, is set at
+the filing and never changes.
 
 `editItem` writes `item.edited` with each part that changed, title, body or fields, and counts a
 change. An edit that changes nothing writes nothing. `writeMessage` writes `message.received` and
@@ -34,22 +35,21 @@ end at its next evaluation.
 `runRefresh` evaluates each stale open item until it is fresh, and answers how many items were
 stale. First, it adds 1 to the change count of each open item on `live` whose stored evaluation ran
 on another version than the live version it is given. So a new live version makes each such item
-stale, and the loop evaluates it again under that version and places its runs again. Until that
-call, the claim still offers the runs the old version placed. For each item, it reads the item, its
-change count, its history, its going keys, its return counts, its wanted times and its stored
-filings in one transaction. Then it evaluates the item in the evaluator of the item's version: the
-live version for an item on `live`, else the version the item is pinned to. A pinned item whose
-version the server no longer keeps stays stale, and the loop skips it.
+stale, and the loop evaluates it again under that version and places its runs again. Until the next
+`runRefresh`, the claim still offers the runs the old version placed. For each item, the loop reads
+the item, its change count, its history, its going keys, its return counts, its wanted times and its
+stored filings in one transaction. Then it evaluates the item in the evaluator of the item's
+version: the live version for an item on `live`, else the version the item is pinned to. A pinned
+item whose version the server no longer keeps stays stale, and the loop skips it.
 
 Outside any transaction, the loop then checks each filing under a key the store holds no item under.
-The item's version must have the filing's item type, which is an `unknown-item-type` fault
-otherwise, and the filing must route in that version, which is a `filing-refused` fault otherwise. A
-filing under a key the store holds skips both checks and binds to the item that holds the key, open
-or ended. That item must run in the filing item's try, or outside any try when the filing item does,
-and is a `filing-refused` fault otherwise. Then it places the item's wanted runs with one `order`
-request to the live version's evaluator, which answers each run's pool and sort key. A failed check
-or a failed order holds the item with the reason `flow fault` and that one fault, and the evaluation
-writes no intent.
+The filing is an `unknown-item-type` fault when the item's version lacks its item type, and a
+`filing-refused` fault when it doesn't route in that version. A filing under a key the store holds
+skips both checks and binds to the item that holds the key, open or ended. It is a `filing-refused`
+fault unless that item runs in the filing item's try, or outside any try when the filing item does.
+Then the loop places the item's wanted runs with one `order` request to the live version's
+evaluator, which answers each run's pool and sort key. A failed check or a failed order holds the
+item with the reason `flow fault` and that one fault, and the evaluation writes no intent.
 
 The loop writes in one transaction, and only while the item is still open and its change count still
 holds the value it read. When the count moved, it writes nothing and reads the item again. When the
@@ -69,7 +69,7 @@ that holds the key, or faults when that item runs outside the try. The transacti
 
 The stored evaluation goes first, so each `cancel` and `report` entry under a key the new evaluation
 read counts a change. The item then stays stale, and the loop evaluates it again over its own
-entries. A key with a `cancel` or `report` entry writes none again, so the loop stops once an
+entries. The loop never writes a second `cancel` or `report` entry under a key, so it stops once an
 evaluation writes no entry. A flow that files a new item on every evaluation never lets the loop
 stop.
 
