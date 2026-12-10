@@ -41,8 +41,8 @@ boxxy/
 └── scripts/               repo tooling; may do I/O
 ```
 
-`apps/`, `plugins/` and `examples/` hold no package yet, and git keeps no empty folder,
-so create the folder with its first package. Name each package for its folder, under `@boxxy/`:
+`apps/`, `plugins/` and `examples/` hold no package yet, and git keeps no empty folder, so create
+the folder with its first package. Name each package for its folder, under `@boxxy/`:
 `libs/content-hash` is `@boxxy/content-hash`. Add a package in the same pull request as the first
 code that needs it. Put a type that two or more packages share in a lib, so two modules that share a
 type both import the lib and neither imports the other.
