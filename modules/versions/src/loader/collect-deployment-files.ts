@@ -89,9 +89,10 @@ function collectMarkedPaths(schema: z.core.$ZodType, value: unknown): string[] {
 }
 
 function collectTuplePaths(schema: z.ZodTuple, value: readonly unknown[]): string[] {
-  return value.flatMap((element, index) => {
-    const member = schema.def.items[index] ?? schema.def.rest;
+  // An omitted slot still takes its item's default, so walk every item as well as every value.
+  const length = Math.max(value.length, schema.def.items.length);
 
-    return member === null ? [] : collectMarkedPaths(member, element);
-  });
+  return Array.from({ length }, (_, index) => schema.def.items[index] ?? schema.def.rest).flatMap(
+    (member, index) => (member === null ? [] : collectMarkedPaths(member, value[index])),
+  );
 }

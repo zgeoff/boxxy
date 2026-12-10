@@ -38,6 +38,12 @@ test.each<Row>([
     paths: ['prompts/a.md', 'prompts/b.md'],
   },
   {
+    shape: "a tuple's omitted slot with a default",
+    prompt: (file) => z.tuple([z.number(), file.default('prompts/a.md')]),
+    value: [1],
+    paths: ['prompts/a.md'],
+  },
+  {
     shape: 'a record',
     prompt: (file) => z.record(z.string(), file),
     value: { draft: 'prompts/a.md' },
