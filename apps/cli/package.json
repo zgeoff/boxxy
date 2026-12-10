@@ -1,0 +1,51 @@
+{
+  "name": "@boxxy/cli",
+  "version": "0.7.4",
+  "description": "boxxy's command line, generated from its API contract: build and check a deployment locally, and call the server for the rest",
+  "homepage": "https://github.com/zgeoff/boxxy/tree/main/apps/cli#readme",
+  "bugs": "https://github.com/zgeoff/boxxy/issues",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zgeoff/boxxy.git",
+    "directory": "apps/cli"
+  },
+  "bin": {
+    "boxxy": "./src/main.ts"
+  },
+  "files": [
+    "src",
+    "!src/**/*.test.ts",
+    "!src/test-utils"
+  ],
+  "type": "module",
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "typecheck": "tsrs --fast --noEmit"
+  },
+  "dependencies": {
+    "@boxxy/bundler-bun": "workspace:*",
+    "@boxxy/contract": "workspace:*",
+    "@boxxy/engine": "workspace:*",
+    "@boxxy/model": "workspace:*",
+    "@boxxy/versions": "workspace:*",
+    "@orpc/client": "catalog:",
+    "@orpc/contract": "catalog:",
+    "@orpc/mcp": "catalog:",
+    "@zgeoff/orpc-cli": "catalog:",
+    "@zgeoff/std": "catalog:",
+    "gunshi": "catalog:",
+    "ts-pattern": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@orpc/server": "catalog:",
+    "@zgeoff/testing": "catalog:"
+  },
+  "engines": {
+    "bun": ">=1.3",
+    "node": ">=24"
+  }
+}

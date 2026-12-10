@@ -130,6 +130,12 @@
             "reason": "only libs/contract defines boxxy's API; import the contract from @boxxy/contract"
           },
           {
+            "name": "orpc-server",
+            "modules": ["@orpc/server", "@orpc/server/fetch"],
+            "allow": ["apps"],
+            "reason": "only an app serves boxxy's API: the server, and the CLI's stand-in server in its tests"
+          },
+          {
             "name": "domain-io",
             "modules": ["node:fs", "node:child_process", "node:net", "node:http", "node:https"],
             "from": ["domain"],

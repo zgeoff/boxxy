@@ -7,5 +7,8 @@
   "libs/contract": "0.7.4",
   "libs/kit": "0.7.4",
   "libs/engine": "0.7.4",
-  "packages/testing": "0.7.4"
+  "packages/testing": "0.7.4",
+  "adapters/bundler-bun": "0.7.4",
+  "modules/versions": "0.7.4",
+  "apps/cli": "0.7.4"
 }
