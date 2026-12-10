@@ -24,7 +24,8 @@
         "@boxxy/git-subprocess",
         "@boxxy/kit",
         "@boxxy/model",
-        "@boxxy/prompt-template"
+        "@boxxy/prompt-template",
+        "@boxxy/testing"
       ]
     }
   ],
@@ -59,6 +60,10 @@
     },
     "libs/engine": {
       "component": "@boxxy/engine",
+      "initial-version": "0.1.0"
+    },
+    "packages/testing": {
+      "component": "@boxxy/testing",
       "initial-version": "0.1.0"
     }
   }

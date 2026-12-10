@@ -75,7 +75,7 @@
     },
     "libs/engine": {
       "name": "@boxxy/engine",
-      "version": "0.0.0",
+      "version": "0.7.0",
       "dependencies": {
         "@boxxy/kit": "workspace:*",
         "@boxxy/model": "workspace:*",
@@ -107,6 +107,20 @@
       "dependencies": {
         "liquidjs": "catalog:",
         "tiny-invariant": "catalog:",
+      },
+    },
+    "packages/testing": {
+      "name": "@boxxy/testing",
+      "version": "0.7.0",
+      "dependencies": {
+        "@boxxy/engine": "workspace:*",
+        "@boxxy/kit": "workspace:*",
+        "@boxxy/model": "workspace:*",
+        "tiny-invariant": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@zgeoff/testing": "catalog:",
       },
     },
   },
@@ -192,6 +206,8 @@
     "@boxxy/model": ["@boxxy/model@workspace:libs/model"],
 
     "@boxxy/prompt-template": ["@boxxy/prompt-template@workspace:libs/prompt-template"],
+
+    "@boxxy/testing": ["@boxxy/testing@workspace:packages/testing"],
 
     "@cacheable/memory": ["@cacheable/memory@2.2.0", "", { "dependencies": { "@cacheable/utils": "^2.5.0", "@keyv/bigmap": "^1.3.1", "hookified": "^1.15.1", "keyv": "^5.6.0" } }, "sha512-CTLKqLItRCEixEAewD3/j9DB3/o96gpTPD4eJ1v+DGOlxZRZncRQkGYqqnAGCscYd6RNeXfGeiuCphsPtqyIfQ=="],
 

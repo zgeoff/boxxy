@@ -6,5 +6,6 @@
   "libs/model": "0.7.1",
   "libs/contract": "0.7.1",
   "libs/kit": "0.7.1",
-  "libs/engine": "0.7.1"
+  "libs/engine": "0.7.1",
+  "packages/testing": "0.7.1"
 }
