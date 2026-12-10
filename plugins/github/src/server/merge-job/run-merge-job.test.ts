@@ -273,6 +273,54 @@ test('it answers refused with the reason GitHub gives for refusing a clean green
   });
 });
 
+test('it answers repair for a refused merge whose head GitHub then reads as a conflict', async () => {
+  const ctx = setupTest();
+
+  const github = ctx.createGithub({
+    pullRequests: {
+      'acme/widgets#412': {
+        kind: 'read',
+        githubID: 7001,
+        title: 'Add the widget polish',
+        head: '9f2c1ab',
+        state: 'open',
+        mergeable: 'unknown',
+        checks: {},
+        baseRequired: [],
+      },
+    },
+    readingsAfterMerge: {
+      'acme/widgets#412': {
+        kind: 'read',
+        githubID: 7001,
+        title: 'Add the widget polish',
+        head: '9f2c1ab',
+        state: 'open',
+        mergeable: 'conflict',
+        checks: {},
+        baseRequired: [],
+      },
+    },
+    refusal: 'Pull Request is not mergeable',
+    tryWork: [],
+  });
+
+  const result = await ctx.runMergeJob(
+    github,
+    { pullRequest: { repo: 'acme/widgets', number: 412 }, heads: ['9f2c1ab'], checks: [] },
+    { settings: { method: 'merge' }, try: null },
+  );
+
+  expect({ result, calls: github.calls }).toStrictEqual({
+    result: {
+      outcome: 'repair',
+      value: { cause: 'conflict', failed: [] },
+      touched: ['github:pull_request:7001'],
+    },
+    calls: ['readPullRequest', 'merge', 'readPullRequest'],
+  });
+});
+
 test('it answers merged with no second merge for a pull request already merged at the head', async () => {
   const ctx = setupTest();
 
