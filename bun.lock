@@ -258,6 +258,31 @@
         "@zgeoff/testing": "catalog:",
       },
     },
+    "plugins/reporter-jsonl": {
+      "name": "@boxxy/reporter-jsonl",
+      "version": "0.8.0",
+      "dependencies": {
+        "@boxxy/kit": "workspace:*",
+        "@boxxy/model": "workspace:*",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@zgeoff/testing": "catalog:",
+        "tiny-invariant": "catalog:",
+      },
+    },
+    "plugins/sink-jsonl": {
+      "name": "@boxxy/sink-jsonl",
+      "version": "0.8.0",
+      "dependencies": {
+        "@boxxy/kit": "workspace:*",
+        "@boxxy/model": "workspace:*",
+      },
+      "devDependencies": {
+        "@zgeoff/testing": "catalog:",
+        "tiny-invariant": "catalog:",
+      },
+    },
   },
   "catalog": {
     "@commitlint/cli": "21.2.4",
@@ -353,7 +378,11 @@
 
     "@boxxy/prompt-template": ["@boxxy/prompt-template@workspace:libs/prompt-template"],
 
+    "@boxxy/reporter-jsonl": ["@boxxy/reporter-jsonl@workspace:plugins/reporter-jsonl"],
+
     "@boxxy/server": ["@boxxy/server@workspace:apps/server"],
+
+    "@boxxy/sink-jsonl": ["@boxxy/sink-jsonl@workspace:plugins/sink-jsonl"],
 
     "@boxxy/store-sqlite": ["@boxxy/store-sqlite@workspace:adapters/store-sqlite"],
 
