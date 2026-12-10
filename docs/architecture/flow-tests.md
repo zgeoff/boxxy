@@ -43,12 +43,14 @@ the next attempt number after the highest one under its key, and the next sequen
 entry.
 
 `done` parses the value with the schema of the step's named outcome, and `message` parses it with
-the flow's `receives` schema, so a fixture never holds a value the flow could not get. A flow from
-`defineFlow` keeps the types of its steps and its `receives`, so the compiler refuses a handle the
-flow lacks, an outcome its step lacks, a message it doesn't receive, and a value of the wrong type.
-A flow typed as `AnyFlow` loses those types, so the builder also throws on an unknown handle,
-outcome or message when the call runs. A schema with an async refinement can't parse when the call
-runs, so `evaluate` parses that value, and rejects when the schema refuses it.
+the flow's `receives` schema. A value that the schema refuses throws when the call runs. A schema
+with an async refinement can't parse there, so `evaluate` parses that value and rejects when the
+schema refuses it. Either way, the flow never sees a value it could not get from a real run.
+
+A flow from `defineFlow` keeps the types of its steps and its `receives`, so the compiler refuses a
+handle the flow lacks, an outcome its step lacks, a message it doesn't receive, and a value of the
+wrong type. A flow typed as `AnyFlow` loses those types, so the builder also throws on an unknown
+handle, outcome or message when the call runs.
 
 `going` marks the key's current attempt, and the key stays going until `done` or `failed` settles an
 attempt under it. A message's sender is `fixture`, and a filed item's end carries no value.
