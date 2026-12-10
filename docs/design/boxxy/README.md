@@ -208,8 +208,8 @@ modules/   dispatch                the claim, the attempt machine, stored evalua
 adapters/  store-sqlite · git-subprocess
            bundler-bun             built: builds a deployment's sources into one bundle
            evaluator-subprocess    built: runs each version's evaluator in a child process
-           auth-oauth              the OAuth door for the MCP endpoint, and its middleware
-           auth-token              middleware that names a caller from a plain token
+           auth-oauth              built: the OAuth door for the MCP endpoint, and its middleware
+           auth-token              built: middleware that names a caller from a plain token
 plugins/   worker-agent-sdk        runs each agent session through the Claude Agent SDK
            worker-process          runs a command in a worktree, for a plug-in that parses its output
            github                  the merge step, the merge job and its GitHub port

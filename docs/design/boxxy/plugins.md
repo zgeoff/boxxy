@@ -31,7 +31,8 @@ flowchart LR
 
 Read [the server](../../architecture/server.md) for the start-up refusals and the sink sender,
 which are built. `@boxxy/server/adapters` exports `openSQLiteStore(path)` and
-`createBunBundler` in place of the two adapters below. `tokenAuth`, processes, feeds, `endTry` and
+`createBunBundler` in place of the two adapters below, and `tokenAuth`, which
+[the server](../../architecture/server.md#authentication) describes. Processes, feeds, `endTry` and
 the loop that sends the outbox to the reporters are not built yet.
 
 `@boxxy/server` is a library. A server install calls its start function once, with every part it
@@ -110,8 +111,8 @@ interface RunningServer {
 ### Middleware
 
 Read [the server](../../architecture/server.md#the-middleware-chain) for the chain, `call.boxxy`,
-`call.as` and `call.refused`, which are built. The authentication middleware and the MCP endpoint
-are not built yet.
+`call.as` and `call.refused`, and for [the authentication middleware](../../architecture/server.md#authentication),
+which are built. The MCP endpoint is not built yet.
 
 Every call to the server, from the CLI, the MCP endpoint or the public door, runs through the server
 install's middleware, in the order the install lists it. A middleware names the caller, refuses a
@@ -162,10 +163,6 @@ type Answer =
   | { readonly kind: 'refused'; readonly reason: string };
 ```
 
-- `auth-token` and `auth-oauth` are middleware: each sets `caller` from a token it recognises, and
-  passes on a call whose token it doesn't. `auth-token` maps each token in the server install's
-  configuration to a caller name, one per caller, each agent included. `auth-oauth` refuses a
-  `write` call made with a token that holds only `read`.
 - A plug-in ships middleware from its `/server` entry, and the server install places it in the
   list. A deployment ships none, so the middleware is the same for live and for every draft.
 - An authentication middleware leaves a call whose `caller` is already set as it is, so a call made

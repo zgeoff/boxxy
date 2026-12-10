@@ -48,7 +48,9 @@ const door = await createPublicDoor({
 
 - `createPublicDoor(options)` opens and migrates the auth database and returns the door:
   `answerRequest` for each request, `addLocalPort` for the loopback address, `admin` for the owner's
-  commands, `auth` for the test helpers, and `stop`.
+  commands, `middleware` for the server's chain, `auth` for the test helpers, and `stop`.
+- `middleware` names the caller of a server call whose token the door issued, and refuses a `write`
+  call made with a token that holds only `read`.
 - The door serves MCP at `/mcp` and at `/`, the OAuth routes, the two `.well-known` documents and
   the sign-in pages, and answers 404 on any other path.
 - It checks the `Host` and `Origin` headers, verifies each bearer token, and passes the verified
