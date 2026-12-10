@@ -179,7 +179,7 @@ repeated event file nothing.
 
 ### worker-agent-sdk
 
-Read [the SDK worker](../../architecture/worker-agent-sdk.md) for an agent's scope, the workspace, sessions and usage, which are built. `RanWith.inputs` does not yet name the skills source at its pin.
+Read [the SDK worker](../../architecture/worker-agent-sdk.md) for an agent's scope, the workspace, sessions and usage, which are built. `RanWith.inputs` does not yet name the skills source at its pin, and no code yet fills `StartRequest.pluginSettings` from the claimed version.
 
 `worker-agent-sdk` runs each agent attempt through the Claude Agent SDK, which spawns the Claude
 Code binary as a child process in a fresh git worktree.

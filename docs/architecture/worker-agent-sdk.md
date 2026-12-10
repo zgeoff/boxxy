@@ -54,8 +54,12 @@ one repo take turns on its mirror, because two fetches into one mirror fight ove
 Each attempt also gets a local Claude plug-in folder under `root/plugins/<attempt id>`, whose
 `skills` folder holds each skill the recipe names. The worker copies the skills from `skills/<name>`
 of the skills source at the deployment's pin, which it keeps checked out under `root/skills`, one
-folder per pin. The pin comes from the deployment's settings for the plug-in, which reach the start
-from the version the attempt was claimed under.
+folder per pin. The worker reads the pin from the start request's `pluginSettings`.
+
+The recipe's prompt template reads the run's input as JSON text in `input`, the item's title in
+`title`, the item's key in `item_ref`, its repo in `repo`, and the attempt's id in `attempt_id`.
+Every other placeholder of the prompt-template lib renders empty. A run on a try gets a line after
+the template that keeps its pushes on the try's branches, and the try's id in `BOXXY_TRY`.
 
 `forget` removes the attempt's worktree and plug-in folder, and a start sent again after a restart
 removes what the first start left before it adds the worktree again.
@@ -64,9 +68,9 @@ removes what the first start left before it adds the worktree again.
 
 A fresh attempt starts a new session with an id the worker picks, and writes a session record under
 `root/sessions` with the session's repo, start commit and spend. An attempt whose run continues
-another resumes that attempt's session in that attempt's worktree, because Claude Code finds a
-session by the folder it ran in. When the worker has no record or no worktree for the continued
-session, it starts a fresh session and sets `fresh: 'true'` in `recorded`.
+another resumes that attempt's session in that attempt's worktree, so the agent finds the files it
+left there. When the worker has no record or no worktree for the continued session, it starts a
+fresh session and sets `fresh: 'true'` in `recorded`.
 
 ## Usage
 

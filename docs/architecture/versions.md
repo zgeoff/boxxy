@@ -72,8 +72,9 @@ the source lacks is a `missing-deployment-file` fault. A put with any fault stop
 keeps nothing, so the live version stays.
 
 The manifest keeps each plug-in's settings from the deployment, as the plug-in's settings schema
-parsed them, by plug-in name. A start hands a worker its own plug-in's settings from the version the
-attempt was claimed under, so a change to them reaches new claims only.
+parsed them, by plug-in name. The start request's `pluginSettings` field holds the worker's own
+plug-in's settings, so that a change to them reaches new claims only. No code builds a start request
+from the claimed version yet.
 
 The versions live only in the server's memory, so a restart loses every version and its evaluator.
 
