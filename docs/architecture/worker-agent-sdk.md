@@ -97,9 +97,10 @@ Each `query()` gets these options:
   so the host must keep each agent's process to its worktree and the mirrors.
 - `plugins` holds the attempt's skills plug-in folder.
 - `settingSources: []` and `strictMcpConfig: true`, so the agent loads no settings file, `.mcp.json`
-  or `CLAUDE.md` from the repo, the user or the host. A repo's hooks and MCP servers would otherwise
-  run commands outside the recipe's tools, with the agent's environment. A prompt that needs the
-  repo's agent instructions tells the agent to read them.
+  or `CLAUDE.md` from the repo or the user. Managed policy settings on the host still load, so the
+  host's owner keeps them free of hooks that read the agent's environment. A repo's hooks and MCP
+  servers would otherwise run commands outside the recipe's tools, with the agent's environment. A
+  prompt that needs the repo's agent instructions tells the agent to read them.
 - `env` is the agent entry's environment and nothing else. The SDK's `env` replaces the child's
   environment, so nothing of the server's reaches the agent.
 - `outputFormat` is a JSON Schema format with the request's `outcomes` unchanged. `read` takes

@@ -286,11 +286,9 @@ For these plug-ins that means:
 - A value that fails the step's outcome schema fails the attempt, from any worker.
 - An agent process and a command get the environment their configuration names, and nothing from
   the server's own environment.
-- `worker-agent-sdk` refuses a recipe that names an agent with `steps` for a step outside them, a
-  recipe whose `tools` are not all in its agent's inventory, and a recipe for a step in
-  `requireListed` whose agent lists no such step, at the version's put. Before each start, it
-  checks the run's step, the recipe's `tools` and the run's `repo` against the agent's `steps`, `tools` and `repos` and against `requireListed` again, and a run outside them fails with the reason `agent out of scope`, so a
-  configuration change after the claim can't move a credential.
+- `worker-agent-sdk` keeps each run to its agent's scope at the version's put and again before each
+  start, as [the SDK worker](../../architecture/worker-agent-sdk.md#agents-and-their-scope) says,
+  so a configuration change after the claim can't move a credential.
   [0019](../../decisions/0019-credential-scope-in-server-config.md)
 - When the SDK's structured output retries run out (`error_max_structured_output_retries`), the
   attempt fails and spends an attempt.
