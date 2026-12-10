@@ -42,28 +42,41 @@ export function createSQLiteStore(sqlite: Database): DispatchStore {
 }
 
 function buildTransaction(db: Kysely<StoreTables>): StoreTransaction {
-  const selectWantedRuns = () =>
-    db
-      .selectFrom('wanted_runs')
-      .innerJoin('item_evaluations', 'item_evaluations.item', 'wanted_runs.item')
-      .selectAll('wanted_runs')
-      .select([
-        'item_evaluations.changes',
-        'item_evaluations.evaluated_changes',
-        'item_evaluations.version',
-      ]);
-
   return {
     readWantedRuns: async () => {
-      const rows = await selectWantedRuns().execute();
+      const rows = await db
+        .selectFrom('wanted_runs')
+        .innerJoin('item_evaluations', 'item_evaluations.item', 'wanted_runs.item')
+        .selectAll('wanted_runs')
+        .select([
+          'item_evaluations.changes',
+          'item_evaluations.evaluated_changes',
+          'item_evaluations.version',
+        ])
+        .execute();
 
       return rows.map((row) => toStoredWantedRun(row));
     },
 
-    readItemWantedRuns: async (item) => {
-      const rows = await selectWantedRuns().where('wanted_runs.item', '=', item).execute();
+    readWantedTimes: async (item) => {
+      const wanted = await db
+        .selectFrom('wanted_runs')
+        .select(['key', 'wanted_at'])
+        .where('item', '=', item)
+        .execute();
 
-      return rows.map((row) => toStoredWantedRun(row));
+      const attempts = await db
+        .selectFrom('attempts')
+        .select(['key', 'wanted_at'])
+        .where('item', '=', item)
+        .orderBy('attempt')
+        .execute();
+
+      // A later row of a key overwrites an earlier one, so the wanted run wins over every attempt,
+      // and the newest attempt over older ones.
+      const times = new Map([...attempts, ...wanted].map((row) => [row.key, row.wanted_at]));
+
+      return [...times].map(([key, wantedAt]) => ({ key, wantedAt }));
     },
 
     readSeatCounts: async () => {
@@ -166,6 +179,7 @@ async function writeClaim(db: Kysely<StoreTables>, claim: ClaimWrite): Promise<s
       version: claim.run.version,
       state: 'starting',
       input: JSON.stringify(claim.run.input),
+      wanted_at: claim.run.wantedAt,
       claimed_at: claim.claimedAt,
     })
     .execute();

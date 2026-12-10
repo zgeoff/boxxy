@@ -46,9 +46,10 @@ while deployment code runs.
 
 A sort key is computed again only when the item's evaluation is stored again. An edit of the item
 counts a change, which makes the item stale, so the claim skips its runs until the next stored
-evaluation computes their keys from the edited fields. A key that the stored evaluation already
-wanted keeps its first wanted time, so an edit never sends a run to the back of an oldest-first
-pool.
+evaluation computes their keys from the edited fields. A key keeps the time it was first wanted,
+across edits and claims: the store reads it from the key's wanted run, or else from the key's newest
+attempt, which kept it at the claim. So neither an edit nor an attempt that fails sends a run to the
+back of an oldest-first pool.
 
 Sort keys compare element by element, with `null` last and a shorter key first. Two values of
 different types sort `false`, `true`, numbers, then text. Two runs with equal keys go in the order

@@ -41,6 +41,7 @@ export interface StoreTables {
     readonly input: string;
     readonly usage: string | null;
     readonly touched: string | null;
+    readonly wanted_at: number;
     readonly claimed_at: number;
     readonly history_at_claim: number | null;
     readonly started_at: number | null;

@@ -64,7 +64,7 @@ test('it gives a wanted start its field bag, its pool and its sort key', () => {
       ],
       recipes: ctx.recipes,
       pools: [ctx.builds],
-      stored: [],
+      wantedTimes: [],
       now: 2000,
     }),
   ).toStrictEqual([
@@ -111,19 +111,7 @@ test('it keeps the wanted time of a key the item already wants', () => {
       ],
       recipes: ctx.recipes,
       pools: [ctx.builds],
-      stored: [
-        {
-          key: 'build/1',
-          step: 'build',
-          recipe: 'build-v1',
-          input: { spec: 'Fix the parser' },
-          continues: null,
-          fields: {},
-          wantedAt: 1000,
-          pool: 'builds',
-          sortKey: [1, 1000, 500],
-        },
-      ],
+      wantedTimes: [{ key: 'build/1', wantedAt: 1000 }],
       now: 9000,
     }),
   ).toStrictEqual([expect.objectContaining({ wantedAt: 1000, sortKey: [0, 1000, 500] })]);
@@ -150,7 +138,7 @@ test('it gives a run that no pool takes neither a pool nor a sort key', () => {
       ],
       recipes: ctx.recipes,
       pools: [ctx.builds],
-      stored: [],
+      wantedTimes: [],
       now: 1000,
     }),
   ).toStrictEqual([expect.objectContaining({ key: 'review/1', pool: null, sortKey: null })]);
@@ -178,7 +166,7 @@ test('it skips every intent that is no wanted start', () => {
       ],
       recipes: ctx.recipes,
       pools: [ctx.builds],
-      stored: [],
+      wantedTimes: [],
       now: 1000,
     }),
   ).toStrictEqual([]);

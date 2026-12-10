@@ -47,6 +47,7 @@ const statements = [
     input text NOT NULL,
     usage text,
     touched text,
+    wanted_at integer NOT NULL,
     claimed_at integer NOT NULL,
     history_at_claim integer,
     started_at integer,

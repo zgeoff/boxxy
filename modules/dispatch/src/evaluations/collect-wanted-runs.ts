@@ -2,7 +2,7 @@ import type { Intent } from '@boxxy/engine';
 import type { AnyPool, AnyRecipe, SortKey } from '@boxxy/kit';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
-import type { FieldBag, WantedRun } from '../types.ts';
+import type { FieldBag, WantedRun, WantedTime } from '../types.ts';
 import { isMatched } from '../utils/is-matched.ts';
 import { buildFieldBag } from './build-field-bag.ts';
 
@@ -26,8 +26,8 @@ export interface WantedRunsInput {
   // the live version's pools, in its order
   readonly pools: readonly AnyPool[];
 
-  // the item's stored wanted runs, whose keys keep their `wantedAt`
-  readonly stored: readonly WantedRun[];
+  // the time each of the item's keys was first wanted, from the store
+  readonly wantedTimes: readonly WantedTime[];
 
   // ms since the epoch
   readonly now: number;
@@ -56,7 +56,7 @@ export function collectWantedRuns(input: WantedRunsInput): WantedRun[] {
     });
 
     const wantedAt =
-      input.stored.find((stored) => stored.key === intent.key)?.wantedAt ?? input.now;
+      input.wantedTimes.find((time) => time.key === intent.key)?.wantedAt ?? input.now;
 
     return [
       {

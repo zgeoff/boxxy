@@ -92,7 +92,7 @@ async function setupTest() {
       ],
       recipes,
       pools: policy.pools,
-      stored: input.stored,
+      wantedTimes: input.wantedTimes,
       now: input.now,
     });
 
@@ -103,7 +103,7 @@ async function setupTest() {
     collectRun,
     seed: {
       // an item filed and evaluated once, wanting one run
-      wantedRun: async (input: Omit<RunInput, 'stored'>) => {
+      wantedRun: async (input: Omit<RunInput, 'wantedTimes'>) => {
         await store.withTransaction((transaction) => transaction.addChange(input.item));
 
         await writeEvaluation({
@@ -111,7 +111,7 @@ async function setupTest() {
           item: input.item,
           changes: 1,
           evaluation: buildMockStoredEvaluation(),
-          wanted: collectRun({ ...input, stored: [] }),
+          wanted: collectRun({ ...input, wantedTimes: [] }),
         });
       },
     },
@@ -124,7 +124,7 @@ interface RunInput {
   readonly step: string;
   readonly recipe: string;
   readonly urgent: boolean;
-  readonly stored: Parameters<typeof collectWantedRuns>[0]['stored'];
+  readonly wantedTimes: Parameters<typeof collectWantedRuns>[0]['wantedTimes'];
   readonly now: number;
 }
 
@@ -144,9 +144,7 @@ test('it reads back the wanted runs an evaluation wrote', async () => {
     });
   });
 
-  const runs = await ctx.store.withTransaction((transaction) =>
-    transaction.readItemWantedRuns('bx-1'),
-  );
+  const runs = await ctx.store.withTransaction((transaction) => transaction.readWantedRuns());
 
   expect(runs).toStrictEqual([
     { ...run, item: 'bx-1', attempt: 1, version: 'v-hash-2', stale: false },
@@ -167,9 +165,7 @@ test('it reads back a field named like an object property', async () => {
     });
   });
 
-  const runs = await ctx.store.withTransaction((transaction) =>
-    transaction.readItemWantedRuns('bx-1'),
-  );
+  const runs = await ctx.store.withTransaction((transaction) => transaction.readWantedRuns());
 
   expect(runs.map((run) => Object.entries(run.fields))).toStrictEqual([[['__proto__', 'fast']]]);
 });
@@ -284,6 +280,7 @@ test('it writes a claim as a starting attempt with its seats, and removes the wa
         input: JSON.stringify(run.input),
         usage: null,
         touched: null,
+        wanted_at: run.wantedAt,
         claimed_at: 3000,
         history_at_claim: null,
         started_at: null,
@@ -340,9 +337,7 @@ test('it gives a key wanted again the display number after its newest attempt', 
     }),
   );
 
-  const runs = await ctx.store.withTransaction((transaction) =>
-    transaction.readItemWantedRuns('bx-1'),
-  );
+  const runs = await ctx.store.withTransaction((transaction) => transaction.readWantedRuns());
 
   expect(runs).toStrictEqual([expect.objectContaining({ key: 'build/1', attempt: 2 })]);
 });
@@ -469,8 +464,8 @@ test('#claimNext takes a waiting run first once an edit of its item lowers its s
 
   await ctx.store.withTransaction((transaction) => transaction.addChange('bx-2'));
 
-  const stored = await ctx.store.withTransaction((transaction) =>
-    transaction.readItemWantedRuns('bx-2'),
+  const wantedTimes = await ctx.store.withTransaction((transaction) =>
+    transaction.readWantedTimes('bx-2'),
   );
 
   await writeEvaluation({
@@ -484,7 +479,7 @@ test('#claimNext takes a waiting run first once an edit of its item lowers its s
       step: 'build',
       recipe: 'build-script',
       urgent: true,
-      stored,
+      wantedTimes,
       now: 3000,
     }),
   });
@@ -498,6 +493,37 @@ test('#claimNext takes a waiting run first once an edit of its item lowers its s
     key: 'build/1',
     pool: 'builds',
   });
+});
+
+test('#collectWantedRuns keeps the first wanted time of a key wanted again after a claim', async () => {
+  const ctx = await setupTest();
+
+  await ctx.seed.wantedRun({
+    item: 'bx-1',
+    key: 'build/1',
+    step: 'build',
+    recipe: 'build-script',
+    urgent: false,
+    now: 10,
+  });
+
+  await claimNext({ store: ctx.store, policy: ctx.policy, now: 20 });
+
+  const wantedTimes = await ctx.store.withTransaction((transaction) =>
+    transaction.readWantedTimes('bx-1'),
+  );
+
+  const runs = ctx.collectRun({
+    item: 'bx-1',
+    key: 'build/1',
+    step: 'build',
+    recipe: 'build-script',
+    urgent: false,
+    wantedTimes,
+    now: 30,
+  });
+
+  expect(runs).toStrictEqual([expect.objectContaining({ wantedAt: 10, sortKey: [1, 10] })]);
 });
 
 test('#writeEvaluation stores no wanted run for an item whose verdict is end', async () => {

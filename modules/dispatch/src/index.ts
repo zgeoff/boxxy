@@ -16,4 +16,5 @@ export type {
   StoredWantedRun,
   StoreTransaction,
   WantedRun,
+  WantedTime,
 } from './types.ts';

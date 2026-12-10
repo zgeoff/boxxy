@@ -43,6 +43,12 @@ export interface StoredWantedRun extends WantedRun {
   readonly stale: boolean;
 }
 
+// ms since the epoch: when the key was first wanted; a claim keeps it for the key's next run
+export interface WantedTime {
+  readonly key: string;
+  readonly wantedAt: number;
+}
+
 export interface StoredEvaluation {
   readonly version: string;
   readonly flow: string;
@@ -84,8 +90,9 @@ export interface StoreTransaction {
   // every wanted run of every item
   readonly readWantedRuns: () => Promise<readonly StoredWantedRun[]>;
 
-  // the wanted runs of one item
-  readonly readItemWantedRuns: (item: string) => Promise<readonly StoredWantedRun[]>;
+  // The first wanted time of each of the item's keys that has a wanted run or an attempt: the
+  // wanted run's, or else the newest attempt's.
+  readonly readWantedTimes: (item: string) => Promise<readonly WantedTime[]>;
 
   // the seats held, by limit name; a limit with none is left out
   readonly readSeatCounts: () => Promise<ReadonlyMap<string, number>>;
