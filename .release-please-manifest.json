@@ -19,5 +19,6 @@
   "plugins/sink-jsonl": "0.9.3",
   "plugins/reporter-jsonl": "0.9.3",
   "plugins/github": "0.9.3",
-  "plugins/worker-agent-sdk": "0.9.3"
+  "plugins/worker-agent-sdk": "0.9.3",
+  "plugins/worker-process": "0.9.3"
 }

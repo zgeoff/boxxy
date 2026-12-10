@@ -1,3 +1,8 @@
+export { repoNameSchema } from '../repo-name-schema.ts';
+export { createWorktree } from './create-worktree.ts';
+export { getWorktreePath } from './get-worktree-path.ts';
+export { makeRepoTurns } from './make-repo-turns.ts';
+export { probeFolder } from './probe-folder.ts';
 export { workerAgentSdk } from './worker-agent-sdk.ts';
 export type { WorkerAgentSdkPlugin } from './worker-agent-sdk.ts';
-export type { AgentEntry, HostDependencies, WorkerAgentSdkConfig } from './types.ts';
+export type { AgentEntry, GitAccess, HostDependencies, WorkerAgentSdkConfig } from './types.ts';
