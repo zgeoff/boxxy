@@ -1,4 +1,3 @@
-import type { EvaluatorHost, EvaluatorProcess } from '@boxxy/engine';
 import { createSubprocessHost } from '@boxxy/evaluator-subprocess';
 import type { FactSink } from '@boxxy/model';
 import { createVersions } from '@boxxy/versions';
@@ -6,6 +5,7 @@ import { RPCHandler } from '@orpc/server/fetch';
 import { systemClock } from '@zgeoff/std';
 import { buildServedRouter } from './calls/build-served-router.ts';
 import { rpcPrefix, sendIntervalMs, sinkBatchSize } from './constants.ts';
+import { createTrackedHost } from './evaluators/create-tracked-host.ts';
 import { createSinkSender } from './outbox/create-sink-sender.ts';
 import { collectInstalled } from './plugins/collect-installed.ts';
 import { collectStartRefusals } from './plugins/collect-start-refusals.ts';
@@ -21,22 +21,11 @@ export function startServer(parts: ServerParts): Promise<RunningServer> {
   }
 
   const clock = systemClock;
-  const evaluators: EvaluatorProcess[] = [];
-  const subprocessHost = createSubprocessHost({ clock });
-
-  const host: EvaluatorHost = {
-    start: (load) => {
-      const evaluator = subprocessHost.start(load);
-
-      evaluators.push(evaluator);
-
-      return evaluator;
-    },
-  };
+  const evaluators = createTrackedHost(createSubprocessHost({ clock }));
 
   const versions = createVersions({
     bundler: parts.bundler,
-    host,
+    host: evaluators.host,
     installed: collectInstalled(parts.plugins),
     judges: parts.plugins,
   });
@@ -75,9 +64,7 @@ export function startServer(parts: ServerParts): Promise<RunningServer> {
 
       await stopSending();
 
-      for (const evaluator of evaluators) {
-        evaluator.stop();
-      }
+      evaluators.stopAll();
     },
   });
 }
