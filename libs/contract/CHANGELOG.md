@@ -2,17 +2,17 @@
 
 ## [0.8.0](https://github.com/zgeoff/boxxy/compare/@boxxy/contract@0.7.4...@boxxy/contract@0.8.0) (2026-12-10)
 
-
 ### Features
 
-* **cli:** build, check and plan a deployment from the contract ([#476](https://github.com/zgeoff/boxxy/issues/476)) ([32656d7](https://github.com/zgeoff/boxxy/commit/32656d781b976105097e62c202a105487ce013b7))
-
+- **cli:** build, check and plan a deployment from the contract
+  ([#476](https://github.com/zgeoff/boxxy/issues/476))
+  ([32656d7](https://github.com/zgeoff/boxxy/commit/32656d781b976105097e62c202a105487ce013b7))
 
 ### Dependencies
 
-* The following workspace dependencies were updated
-  * dependencies
-    * @boxxy/model bumped to 0.8.0
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/model bumped to 0.8.0
 
 ## [0.7.4](https://github.com/zgeoff/boxxy/compare/@boxxy/contract@0.7.3...@boxxy/contract@0.7.4) (2026-12-10)
 
