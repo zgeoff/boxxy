@@ -255,7 +255,7 @@ For these plug-ins that means:
   [0019](../../decisions/0019-credential-scope-in-server-config.md)
 - When the SDK's structured output retries run out (`error_max_structured_output_retries`), the
   attempt fails and spends an attempt.
-- A server restart ends every agent query and command; each attempt reads `gone` and is returned.
+- A server restart ends every agent query and command; each attempt reads `gone` and is returned. The host ends every command because it ends the server's whole process tree: a systemd stop kills the service's cgroup, and the hosted server runs in a container, whose stop kills every process in it.
 - `endTry` closes only pull requests labelled `try` from branches under `try/<try id>/`, and a
   second call for the same try does nothing.
 
@@ -322,6 +322,7 @@ For these plug-ins that means:
 - **Try pull requests run the repo's CI and show in its list of pull requests while the try runs.**
   They are drafts labelled `try`, and `endTry` closes them.
 - **A server install that leaves a process body out of worker-process's `processes` fails at the put.** The put of a version that runs the process fails with `unknown-process`, which names the process, and the owner adds the body to the install's list. Start-up checks nothing here, because a tool plug-in declares the process and worker-process holds its body.
+- **A command can outlive a server killed outside a service manager or a container,** such as by Ctrl-C in a dev terminal. The server adds no supervisor, signal handler or shutdown hook for it. A person sees the leftover command on the host and kills it.
 - **A resume fails when the session's transcript is gone and its worktree is not.** The SDK worker resumes a continued session when it keeps the session's record and worktree, and never checks for the transcript. The failure reaches the owner as a failed attempt with the SDK's error.
 
 ## Builder decides
