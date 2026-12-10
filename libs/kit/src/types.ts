@@ -260,10 +260,11 @@ export interface Flow<
   in Fields,
   out Reports extends ReportSchemas = ReportSchemas,
   out Messages extends MessageSchemas = MessageSchemas,
+  out Steps extends StepSchemas = StepSchemas,
 > {
   readonly name: string;
   readonly input: z.ZodObject;
-  readonly steps: StepSchemas;
+  readonly steps: Steps;
   readonly recipes: Readonly<Record<string, AnyRecipe>>;
   readonly reports?: Reports | undefined;
   readonly receives?: Messages | undefined;

@@ -4,7 +4,7 @@ import { defineFlow, defineRecipe, defineStep, defineWorker, end, hold } from '@
 import { z } from 'zod';
 import { buildHistory } from './build-history.ts';
 import { evaluate } from './evaluate.ts';
-import type { MessageOf, MessageValueOf } from './types.ts';
+import type { HandleOf, MessageOf, MessageValueOf, OutcomeOf, ValueOf } from './types.ts';
 
 function setupTest() {
   const write = defineStep({
@@ -308,35 +308,51 @@ test('#done throws on a value that does not fit the outcome schema', () => {
 
 test('#done throws on a handle the flow lacks', () => {
   const ctx = setupTest();
+  const flow: AnyFlow = ctx.poemFlow;
 
   expect(() =>
-    buildHistory(ctx.poemFlow).done('illustrate', 'illustrate/1', 'drawn', {}),
+    buildHistory(flow).done('illustrate', 'illustrate/1', 'drawn', {}),
   ).toThrowWithMessage(Error, /no step handle "illustrate"/u);
 });
 
 test('#done throws on an outcome the step lacks', () => {
   const ctx = setupTest();
+  const flow: AnyFlow = ctx.poemFlow;
 
-  expect(() =>
-    buildHistory(ctx.poemFlow).done('write', 'write/1', 'abandoned', {}),
-  ).toThrowWithMessage(Error, /no outcome "abandoned"/u);
+  expect(() => buildHistory(flow).done('write', 'write/1', 'abandoned', {})).toThrowWithMessage(
+    Error,
+    /no outcome "abandoned"/u,
+  );
 });
 
 test('#done throws on an outcome named like an object property', () => {
   const ctx = setupTest();
+  const flow: AnyFlow = ctx.poemFlow;
 
-  expect(() =>
-    buildHistory(ctx.poemFlow).done('write', 'write/1', 'toString', {}),
-  ).toThrowWithMessage(Error, /no outcome "toString"/u);
+  expect(() => buildHistory(flow).done('write', 'write/1', 'toString', {})).toThrowWithMessage(
+    Error,
+    /no outcome "toString"/u,
+  );
 });
 
 test('#failed throws on a handle named like an object property', () => {
   const ctx = setupTest();
+  const flow: AnyFlow = ctx.poemFlow;
 
-  expect(() => buildHistory(ctx.poemFlow).failed('constructor', 'write/1')).toThrowWithMessage(
+  expect(() => buildHistory(flow).failed('constructor', 'write/1')).toThrowWithMessage(
     Error,
     /no step handle "constructor"/u,
   );
+});
+
+test('#done takes only a handle and an outcome the flow declares, with a value of its schema', () => {
+  const ctx = setupTest();
+
+  type PoemFlow = typeof ctx.poemFlow;
+
+  expectTypeOf<HandleOf<PoemFlow>>().toEqualTypeOf<'write' | 'review'>();
+  expectTypeOf<OutcomeOf<PoemFlow, 'write'>>().toEqualTypeOf<'drafted'>();
+  expectTypeOf<ValueOf<PoemFlow, 'write', 'drafted'>>().toEqualTypeOf<{ text: string }>();
 });
 
 test('#done keeps a value whose outcome schema refines it asynchronously', async () => {

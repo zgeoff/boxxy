@@ -3,9 +3,9 @@ import type { AnyFlow, Flow, ItemBase } from '@boxxy/kit';
 import type { HistoryEntry } from '@boxxy/model';
 import type { z } from 'zod';
 
-// A handle name is a key of the flow's `steps`, as in its `recipes`. The kit's flow type keeps its
-// steps as a record of any step, so a handle, an outcome and a value narrow only as far as that type
-// allows, and the builder checks each one when it runs.
+// A handle name is a key of the flow's `steps`, as in its `recipes`. A flow from `defineFlow` keeps
+// its steps' types, so a handle, an outcome and a value narrow to what the flow declares. A flow
+// typed as `AnyFlow` narrows to nothing, so the builder also checks each one when it runs.
 export type HandleOf<K extends AnyFlow> = keyof K['steps'] & string;
 
 type StepAt<K extends AnyFlow, H extends HandleOf<K>> = K['steps'][H];
