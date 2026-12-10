@@ -85,34 +85,9 @@ type HistoryEntry =
 
 ### What is stored per item
 
-```text
-item_evaluations                 one row per open item
-  item              text  key
-  changes           int   counts every cause, from 1 at filing
-  evaluated_changes int   the value of `changes` that the stored evaluation was computed at; the
-                          item is stale while the two differ, and the claim skips a stale item
-  version           text  the hash of the version the row was evaluated under
-  flow              text  the flow's name
-  trigger           int   the record sequence of the fact that caused the evaluation
-  verdict           json  EvaluationVerdict
-  reads             json  string[]
-  awaits            json  string[]: the messages the flow waits on
-  filings           json  the keys this item filed under
-  faults            json  FlowFault[]
-
-wanted_runs                      one row per start intent whose state is `wanted`
-  item          text
-  key           text  unique with item
-  step          text
-  recipe        text
-  input         json
-  continues     text  null when the run starts fresh
-  fields        json  the run's field bag, as dispatch defines it
-  attempt       int   the number the next attempt takes
-  wanted_at     int   when the key was first wanted since its latest retry
-  pool          text  the first pool whose `takes` matches the bag; null when none does
-  sort_key      json  that pool's `order` for the run, the claim's index within the pool
-```
+The stored evaluation and the wanted runs are built: read
+[dispatch](../../architecture/dispatch.md#stored-evaluations) and the store adapter's migrations
+for each column.
 
 ### The explorer
 

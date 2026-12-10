@@ -35,6 +35,12 @@ and its attempts come from the history, and when an item holds.
 A deployment's own tests drive its flows through the engine with history fixtures. Read
 [flow tests](./flow-tests.md) for what a fixture checks and how a pulled history loads.
 
+## Dispatch
+
+Dispatch stores each item's evaluation with the runs it wants, and claims the next run under the
+deployment's limits and pools. Read [dispatch](./dispatch.md) for how a run gets its pool and sort
+key, how the claim walks the pools, and the store that holds both.
+
 ## The repo
 
 - [Layout](./repo/layout.md) covers the packages, which package may import which, and where a file

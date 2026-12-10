@@ -14,8 +14,8 @@ is in [How boxxy ships](./release.md).
 - **Bun runs the TypeScript source as it is,** with no build step. A published package therefore
   ships its source, and only its type declarations need a build
   ([package manifests](#typescript-and-package-manifests)).
-- **The auth database is one SQLite file** that only the auth adapter opens, through Kysely on
-  `bun:sqlite`.
+- **The auth database and the store are each one SQLite file,** which only the auth adapter and the
+  store adapter open, through Kysely on `bun:sqlite`.
 - **The auth adapter's OAuth door runs on Elysia 2,** the HTTP server that `@zgeoff/mcp-auth` serves
   on, and the catalog pins its exact version.
 - **[zgeoff/tools](https://github.com/zgeoff/tools) holds the files every zgeoff repo shares,** such
