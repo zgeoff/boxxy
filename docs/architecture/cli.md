@@ -33,13 +33,13 @@ the working tree changes, before and after, then each other list of the plan tha
 changed verdicts, runs under a key the flow never reads, inputs that differ, and evaluations that
 threw.
 
-Two commands do less than [developing a deployment](../design/boxxy/dev-loop.md#commands) designs:
+`boxxy history pull <item>` prints the item and its history as one line of JSON, the shape
+`loadHistory` reads. Redirect it into the fixture file, such as
+`boxxy history pull item-412 > fixtures/item-412.json`.
 
-- `boxxy history pull <item>` writes no fixture file. It prints the item and its history as one line
-  of JSON, the shape `loadHistory` reads, so redirect it into the file, such as
-  `boxxy history pull item-412 > fixtures/item-412.json`.
-- `boxxy try` prints the filed try. `try.file` returns no stream, so the CLI prints no settled run
-  and no comparison with the past run.
+`boxxy try` does less than [developing a deployment](../design/boxxy/dev-loop.md#commands) designs.
+It prints the filed try. `try.file` returns no stream, so the CLI prints no settled run and no
+comparison with the past run.
 
 ## The working tree
 

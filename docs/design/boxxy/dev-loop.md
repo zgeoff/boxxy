@@ -35,7 +35,7 @@ The table lists the commands of the loop; [reports and messages](./messages.md) 
 | --------------------------- | --------- | ---------------------------------------------------------------------- |
 | `boxxy build`               | locally   | builds the working tree, and prints the build's hash                   |
 | `boxxy check`               | locally   | the same build, then every fault `checkDeployment` finds               |
-| `boxxy history pull <item>` | on server | writes an item's history as a fixture file                             |
+| `boxxy history pull <item>` | on server | prints an item's history as a fixture, to redirect into a file         |
 | `boxxy plan`                | on server | returns what the working tree's flows would change for existing items  |
 | `boxxy draft put`           | on server | sends the working tree's files, which the server builds into a draft   |
 | `boxxy draft list`          | on server | lists the caller's own drafts that have not expired                    |
@@ -214,8 +214,8 @@ interface Why {
 
 **Tests**
 
-- `history pull` writes the item and its history entries with their values, and `loadHistory`
-  reads that file back to the same entries.
+- `history pull` prints the item and its history entries with their values, and `loadHistory`
+  reads that output, saved to a file, back to the same entries.
 
 **Plan**
 
