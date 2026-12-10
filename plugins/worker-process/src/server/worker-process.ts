@@ -22,6 +22,13 @@ export function workerProcess(
 ): WorkerProcessPlugin {
   const processes = new Map(config.processes.map((body) => [body.process.name, body]));
 
+  if (processes.size < config.processes.length) {
+    const names = config.processes.map((body) => body.process.name);
+    const repeated = names.filter((name, index) => names.indexOf(name) !== index);
+
+    throw new Error(`the processes list two bodies for the process ${repeated.join(', ')}`);
+  }
+
   return {
     plugin: workerProcessPlugin,
     hosts: {

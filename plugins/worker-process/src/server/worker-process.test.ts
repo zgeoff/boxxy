@@ -542,3 +542,23 @@ test('it lists each body under its process name', () => {
 
   expect(plugin.processes).toStrictEqual({ lint: body });
 });
+
+test('it throws when two bodies share a process name', () => {
+  const ctx = setupTest();
+
+  const first = hostProcess(ctx.lint, {
+    command: () => ['lint'],
+    env: () => ({}),
+    outcome: () => Promise.resolve({ result: { outcome: 'read', value: { code: 0, stdout: '' } } }),
+  });
+
+  const second = hostProcess(ctx.lint, {
+    command: () => ['lint', '--strict'],
+    env: () => ({}),
+    outcome: () => Promise.resolve({ result: { outcome: 'read', value: { code: 1, stdout: '' } } }),
+  });
+
+  expect(() => workerProcess({ root: ctx.root, processes: [first, second] })).toThrow(
+    'the processes list two bodies for the process lint',
+  );
+});

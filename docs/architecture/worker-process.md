@@ -41,7 +41,8 @@ The install calls `workerProcess({ root, processes })` with every body from ever
 process name in `processes`. The server names those processes to each version's check, so a recipe
 whose process the list leaves out fails the put with `unknown-process`. A tool plug-in's own
 `/server` entry gives no `processes`. When the install forgets a body, the put of the first version
-that runs it fails with `unknown-process`, and the owner adds the body to the list.
+that runs it fails with `unknown-process`, and the owner adds the body to the list. When two bodies
+in the list share a process name, `workerProcess` throws, so the server doesn't start.
 
 Give `root` a folder that no other plug-in uses. Each plug-in queues its own fetches into a repo's
 mirror, so two plug-ins on one `root` can fetch into one mirror at once.
