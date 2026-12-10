@@ -39,9 +39,14 @@ export interface RefreshInput {
 }
 
 // Evaluates each stale open item until it is fresh, and answers how many were stale. An item that
-// a flow files is stored stale, so the next call evaluates it.
+// a flow files is stored stale, so the next call evaluates it. An item on `live` evaluated under
+// another version counts a change first, so a new live version makes it stale.
 export async function runRefresh(input: RefreshInput): Promise<number> {
-  const stale = await input.store.withTransaction((transaction) => transaction.readStaleItems());
+  const stale = await input.store.withTransaction(async (transaction) => {
+    await transaction.writeLiveChange(input.live.hash);
+
+    return transaction.readStaleItems();
+  });
 
   for (const key of stale) {
     await runItemRefresh(input, key);

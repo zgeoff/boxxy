@@ -176,10 +176,7 @@ interface ExploredPath {
 **Filings and the stored evaluation**
 
 Read [items](../../architecture/items.md#filing-editing-and-ending) and
-[the refresh loop](../../architecture/items.md#the-refresh-loop) for the built part.
-
-- For an item on `live`, a change of the live version adds 1 to the item's `changes`, so the refresh
-  loop evaluates it again under the new version, and computes its keys' pools and sort keys again.
+[the refresh loop](../../architecture/items.md#the-refresh-loop).
 
 **The explorer**
 

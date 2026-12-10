@@ -32,11 +32,14 @@ end at its next evaluation.
 ## The refresh loop
 
 `runRefresh` evaluates each stale open item until it is fresh, and answers how many items were
-stale. For each item, it reads the item, its change count, its history, its going keys, its return
-counts, its wanted times and its stored filings in one transaction. Then it evaluates the item in
-the evaluator of the item's version: the live version for an item on `live`, else the version the
-item is pinned to. A pinned item whose version the server no longer keeps stays stale, and the loop
-skips it.
+stale. First, it adds 1 to the change count of each open item on `live` whose stored evaluation ran
+on another version than the live version it is given. So a new live version makes each such item
+stale, and the loop evaluates it again under that version and places its runs again. Until that
+call, the claim still offers the runs the old version placed. For each item, it reads the item, its
+change count, its history, its going keys, its return counts, its wanted times and its stored
+filings in one transaction. Then it evaluates the item in the evaluator of the item's version: the
+live version for an item on `live`, else the version the item is pinned to. A pinned item whose
+version the server no longer keeps stays stale, and the loop skips it.
 
 Outside any transaction, the loop then checks each filing under a key the store holds no item under.
 The item's version must have the filing's item type, which is an `unknown-item-type` fault

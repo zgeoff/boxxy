@@ -199,6 +199,10 @@ export interface StoreTransaction {
   // open item whose stored evaluation filed under the item's key.
   readonly writeItemEnd: (end: ItemEnd) => Promise<void>;
 
+  // Adds 1 to the change count of each open item on `live` whose stored evaluation ran on another
+  // version than the one with this hash.
+  readonly writeLiveChange: (version: string) => Promise<void>;
+
   // the keys of the open items whose change count moved past their stored evaluation, oldest filing
   // first
   readonly readStaleItems: () => Promise<readonly string[]>;

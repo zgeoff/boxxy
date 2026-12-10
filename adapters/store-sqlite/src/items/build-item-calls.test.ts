@@ -285,6 +285,26 @@ test('#runRefresh gives a filed item wanted runs with a pool and sort key from t
   ]);
 });
 
+test('#runRefresh evaluates an item on live again under a new live version', async () => {
+  const ctx = await setupTest();
+  const first = await ctx.putLive();
+
+  await ctx.file(first, { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 });
+  await ctx.refresh(first, 2000);
+
+  const second = await ctx.putLive({
+    run: "async (item, steps) => { await steps.draft.start('draft/2', { brief: item.fields.brief }); }",
+  });
+
+  await ctx.refresh(second, 3000);
+
+  const wanted = await ctx.readWantedRuns();
+
+  expect(wanted).toStrictEqual([
+    expect.objectContaining({ key: 'draft/2', version: second.hash, stale: false }),
+  ]);
+});
+
 test('#runRefresh stores the fact that caused the evaluation as its trigger', async () => {
   const ctx = await setupTest();
   const live = await ctx.putLive();

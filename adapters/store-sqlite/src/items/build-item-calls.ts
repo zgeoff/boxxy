@@ -17,6 +17,7 @@ type ItemCalls = Pick<
   | 'readItems'
   | 'writeItemEdit'
   | 'writeItemEnd'
+  | 'writeLiveChange'
   | 'readStaleItems'
   | 'readCause'
   | 'readFilings'
@@ -125,6 +126,21 @@ export function buildItemCalls(db: Kysely<StoreTables>): ItemCalls {
           reason: end.reason,
           value: JSON.stringify(end.value ?? null),
         });
+      }
+    },
+
+    writeLiveChange: async (version) => {
+      const items = await db
+        .selectFrom('items')
+        .innerJoin('item_evaluations', 'item_evaluations.item', 'items.key')
+        .select('items.key')
+        .where('items.state', '=', 'open')
+        .where('items.version', '=', JSON.stringify({ kind: 'live' }))
+        .where('item_evaluations.version', '!=', version)
+        .execute();
+
+      for (const item of items) {
+        await writeChange(db, item.key);
       }
     },
 
