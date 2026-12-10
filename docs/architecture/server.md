@@ -41,10 +41,11 @@ worker, function or reporter it gives no code for. The error names every fault a
 fixes the install in one pass.
 
 A version's check takes the names the plug-ins host as the installed ones, so a recipe on a worker
-that no plug-in hosts fails the put with `unknown-worker`, and a recipe on a process that no
-plug-in's `processes` holds fails it with `unknown-process`. Start-up never compares a plug-in's
-declared processes with the bodies, because the body of a tool's process sits in another plug-in's
-`processes`. When the server stops, it stops every evaluator child process it started.
+that no plug-in hosts fails the put with `unknown-worker`. A recipe on a process fails it with
+`unknown-process` unless a plug-in that hosts `proc` holds the process in its `processes`. Start-up
+never compares a plug-in's declared processes with the bodies, because the body of a tool's process
+sits in another plug-in's `processes`. When the server stops, it stops every evaluator child process
+it started.
 
 ## The middleware chain
 

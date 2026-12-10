@@ -37,7 +37,8 @@ export interface ServerPlugin {
   // one per function name the declaration holds; the `fn` worker runs them
   readonly functions: Readonly<Record<string, FunctionBody>>;
 
-  // one per process name the server runs, whichever plug-in declares it; the `proc` worker runs them
+  // one per process name the server runs, whichever plug-in declares it; this plug-in's `proc`
+  // worker runs them, and the server counts none from a plug-in that hosts no `proc`
   readonly processes?: Readonly<Record<string, ProcessBody>>;
 
   // one per reporter name the declaration holds
