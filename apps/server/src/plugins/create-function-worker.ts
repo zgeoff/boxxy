@@ -87,7 +87,13 @@ async function runFunction(
       try: request.try,
     });
 
-    running.reading = { kind: 'done', outcome: result.outcome, value: result.value, usage };
+    running.reading = {
+      kind: 'done',
+      outcome: result.outcome,
+      value: result.value,
+      usage,
+      touched: result.touched ?? [],
+    };
   } catch (error) {
     running.reading = {
       kind: 'failed',

@@ -1,0 +1,108 @@
+import type {
+  GithubPort,
+  MergeRequest,
+  PullRequestReading,
+  PullRequestRef,
+  TryWork,
+} from '../server/types.ts';
+
+export interface FakeGithubPort {
+  readonly port: GithubPort;
+
+  // each call to the port, by method name, in order
+  readonly calls: readonly string[];
+
+  // each merge the port accepted
+  readonly merges: readonly MergeRequest[];
+
+  // the work each close took
+  readonly closed: readonly TryWork[];
+}
+
+export interface FakeGithubPortState {
+  // the reading of each pull request, by `owner/name#number`
+  readonly pullRequests: Readonly<Record<string, PullRequestReading>>;
+
+  // the answer to every merge of a head that matches, when GitHub refuses it
+  readonly refusal: string | null;
+  readonly tryWork: readonly TryWork[];
+
+  // the readings that replace those in `pullRequests` once a merge was asked, as GitHub works out
+  // a head's mergeable state when a merge asks for it
+  readonly readingsAfterMerge?: Readonly<Record<string, PullRequestReading>>;
+}
+
+// The GitHub port in memory, over the readings given. An open reading at a head other than every
+// head asked for reads `moved`. A merge at the head GitHub reads answers `merged`, and any other
+// head `head-moved`.
+export function createFakeGithubPort(state: FakeGithubPortState): FakeGithubPort {
+  const calls: string[] = [];
+  const merges: MergeRequest[] = [];
+  const closed: TryWork[] = [];
+
+  const findReading = (ref: PullRequestRef) => {
+    const key = `${ref.repo}#${ref.number}`;
+    const after = calls.includes('merge') ? state.readingsAfterMerge?.[key] : undefined;
+
+    return after ?? state.pullRequests[key];
+  };
+
+  const port: GithubPort = {
+    readPullRequest: (ref, heads) => {
+      calls.push('readPullRequest');
+
+      const reading = findReading(ref);
+
+      if (reading === undefined) {
+        return Promise.resolve({
+          kind: 'unreadable',
+          reason: `GitHub holds no pull request ${ref.repo}#${ref.number}`,
+        });
+      }
+
+      if (reading.state === 'open' && !heads.every((head) => head === reading.head)) {
+        return Promise.resolve({
+          kind: reading.kind,
+          githubID: reading.githubID,
+          title: reading.title,
+          head: reading.head,
+          state: 'moved',
+        });
+      }
+
+      return Promise.resolve(reading);
+    },
+    merge: (request) => {
+      const head = findReading(request.ref)?.head;
+
+      calls.push('merge');
+
+      if (head !== request.head) {
+        return Promise.resolve({ kind: 'head-moved' });
+      }
+
+      if (state.refusal !== null) {
+        return Promise.resolve({ kind: 'not-mergeable', reason: state.refusal });
+      }
+
+      merges.push(request);
+
+      return Promise.resolve({ kind: 'merged', commit: `${request.method}-of-${request.head}` });
+    },
+    listTryWork: (tryID) => {
+      calls.push('listTryWork');
+
+      return Promise.resolve(
+        state.tryWork.filter((work) => work.branch.startsWith(`try/${tryID}/`)),
+      );
+    },
+    closeTryWork: (work) => {
+      calls.push('closeTryWork');
+      closed.push(work);
+
+      return Promise.resolve();
+    },
+  };
+
+  return { port, calls, merges, closed };
+}

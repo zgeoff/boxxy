@@ -34,7 +34,11 @@ async function setupTest() {
   const body: FunctionBody = hostFunction(measure, (input, context) => {
     ran.push({ input, settings: context.settings });
 
-    return Promise.resolve({ outcome: 'built', value: { length: input.spec.length } });
+    return Promise.resolve({
+      outcome: 'built',
+      value: { length: input.spec.length },
+      touched: ['tracker:ticket:42'],
+    });
   });
 
   const worker = createFunctionWorker({
@@ -105,6 +109,35 @@ test('it runs a hosted function when dispatch starts its attempt, and settles it
         value: { length: 14 },
       }),
     ],
+  });
+});
+
+test('it reads done with the ids the function reports it touched', async () => {
+  const ctx = await setupTest();
+
+  await ctx.worker.start(
+    buildMockStartRequest({
+      attemptId: 'at_9',
+      function: 'measure',
+      input: { spec: 'Fix the parser' },
+      settings: { unit: 'chars' },
+    }),
+  );
+
+  const reading = await waitFor(async () => {
+    const read = await ctx.worker.read({ attemptId: 'at_9', session: 'at_9' });
+
+    invariant(read.kind !== 'going', 'the function is still going');
+
+    return read;
+  });
+
+  expect(reading).toStrictEqual({
+    kind: 'done',
+    outcome: 'built',
+    value: { length: 14 },
+    usage: { kind: 'unavailable' },
+    touched: ['tracker:ticket:42'],
   });
 });
 

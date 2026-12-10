@@ -19,7 +19,10 @@ flowchart LR
 
 A server install is the owner's entry that calls `startServer`. A plug-in's `/server` entry gives
 the server the code behind the plug-in's declaration: a host for each worker, a body for each
-function, a port for each reporter, and its sinks.
+function, a port for each reporter, and its sinks. The server's `fn` worker runs each function in
+the server's process, and copies the outcome, the value and the `touched` ids the function returns
+into the attempt's reading. It keeps each reading in memory, so a restart loses every running
+function, and its attempt reads `gone`.
 
 Read [the contract](./contract.md) for the procedures and their declared errors,
 [versions](./versions.md) for the put, [dispatch](./dispatch.md#the-outbox) for the outbox, and

@@ -32,5 +32,10 @@ minimumReleaseAgeExcludes = [
 ]
 
 [test]
-# registers the jest-extended matchers, and restores the env that a test changed
-preload = ["@zgeoff/bun-test-extended", "@zgeoff/testing/preload"]
+# registers the jest-extended matchers, restores the env that a test changed, and answers each
+# outside request from the MSW handlers a test adds
+preload = [
+  "@zgeoff/bun-test-extended",
+  "@zgeoff/testing/preload",
+  "./plugins/github/src/test-utils/mock-network.ts",
+]

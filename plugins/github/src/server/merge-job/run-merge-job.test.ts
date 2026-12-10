@@ -1,0 +1,456 @@
+import { expect, test } from 'bun:test';
+import type { Input } from '@boxxy/kit';
+import type { merge } from '../../merge.ts';
+import { createFakeGithubPort } from '../../test-utils/create-fake-github-port.ts';
+import type {
+  FakeGithubPort,
+  FakeGithubPortState,
+} from '../../test-utils/create-fake-github-port.ts';
+import { runMergeJob } from './run-merge-job.ts';
+import type { MergeJobContext } from './run-merge-job.ts';
+
+// the merge job may write to acme/widgets alone; `stop` aborts the attempt's signal
+function setupTest() {
+  const controller = new AbortController();
+
+  return {
+    stop: () => {
+      controller.abort();
+    },
+    createGithub: (state: FakeGithubPortState) => createFakeGithubPort(state),
+    runMergeJob: (
+      github: FakeGithubPort,
+      input: Input<typeof merge>,
+      context: Omit<MergeJobContext, 'signal'>,
+    ) =>
+      runMergeJob({ port: github.port, repos: ['acme/widgets'] }, input, {
+        ...context,
+        signal: controller.signal,
+      }),
+  };
+}
+
+test('it merges a clean green pull request at every head with the method, and reports it touched', async () => {
+  const ctx = setupTest();
+
+  const github = ctx.createGithub({
+    pullRequests: {
+      'acme/widgets#412': {
+        kind: 'read',
+        githubID: 7001,
+        title: 'Add the widget polish',
+        head: '9f2c1ab',
+        state: 'open',
+        mergeable: 'clean',
+        checks: { build: 'success', lint: 'success' },
+        baseRequired: ['lint'],
+      },
+    },
+    refusal: null,
+    tryWork: [],
+  });
+
+  const result = await ctx.runMergeJob(
+    github,
+    {
+      pullRequest: { repo: 'acme/widgets', number: 412 },
+      heads: ['9f2c1ab', '9f2c1ab'],
+      checks: ['build'],
+    },
+    { settings: { method: 'squash' }, try: null },
+  );
+
+  expect({ result, merges: github.merges }).toStrictEqual({
+    result: {
+      outcome: 'merged',
+      value: { commit: 'squash-of-9f2c1ab' },
+      touched: ['github:pull_request:7001'],
+    },
+    merges: [
+      {
+        ref: { repo: 'acme/widgets', number: 412 },
+        head: '9f2c1ab',
+        method: 'squash',
+        title: 'Add the widget polish',
+      },
+    ],
+  });
+});
+
+test('it answers stale and merges nothing when the head is not every head in heads', async () => {
+  const ctx = setupTest();
+
+  const github = ctx.createGithub({
+    pullRequests: {
+      'acme/widgets#412': {
+        kind: 'read',
+        githubID: 7001,
+        title: 'Add the widget polish',
+        head: '1e0d3f4',
+        state: 'open',
+        mergeable: 'clean',
+        checks: { build: 'success' },
+        baseRequired: [],
+      },
+    },
+    refusal: null,
+    tryWork: [],
+  });
+
+  const result = await ctx.runMergeJob(
+    github,
+    { pullRequest: { repo: 'acme/widgets', number: 412 }, heads: ['9f2c1ab'], checks: ['build'] },
+    { settings: { method: 'merge' }, try: null },
+  );
+
+  expect({ result, calls: github.calls }).toStrictEqual({
+    result: {
+      outcome: 'stale',
+      value: { head: '1e0d3f4' },
+      touched: ['github:pull_request:7001'],
+    },
+    calls: ['readPullRequest'],
+  });
+});
+
+test('it answers repair and merges nothing when a required check of the base branch is red', async () => {
+  const ctx = setupTest();
+
+  const github = ctx.createGithub({
+    pullRequests: {
+      'acme/widgets#412': {
+        kind: 'read',
+        githubID: 7001,
+        title: 'Add the widget polish',
+        head: '9f2c1ab',
+        state: 'open',
+        mergeable: 'clean',
+        checks: { build: 'success', lint: 'failure' },
+        baseRequired: ['lint'],
+      },
+    },
+    refusal: null,
+    tryWork: [],
+  });
+
+  const result = await ctx.runMergeJob(
+    github,
+    { pullRequest: { repo: 'acme/widgets', number: 412 }, heads: ['9f2c1ab'], checks: ['build'] },
+    { settings: { method: 'merge' }, try: null },
+  );
+
+  expect({ result, calls: github.calls }).toStrictEqual({
+    result: {
+      outcome: 'repair',
+      value: { cause: 'checks-red', failed: ['lint'] },
+      touched: ['github:pull_request:7001'],
+    },
+    calls: ['readPullRequest'],
+  });
+});
+
+test('it answers stalled and merges nothing when a required check is pending', async () => {
+  const ctx = setupTest();
+
+  const github = ctx.createGithub({
+    pullRequests: {
+      'acme/widgets#412': {
+        kind: 'read',
+        githubID: 7001,
+        title: 'Add the widget polish',
+        head: '9f2c1ab',
+        state: 'open',
+        mergeable: 'clean',
+        checks: { build: 'pending' },
+        baseRequired: [],
+      },
+    },
+    refusal: null,
+    tryWork: [],
+  });
+
+  const result = await ctx.runMergeJob(
+    github,
+    { pullRequest: { repo: 'acme/widgets', number: 412 }, heads: ['9f2c1ab'], checks: ['build'] },
+    { settings: { method: 'merge' }, try: null },
+  );
+
+  expect({ result, calls: github.calls }).toStrictEqual({
+    result: {
+      outcome: 'stalled',
+      value: { pending: ['build'] },
+      touched: ['github:pull_request:7001'],
+    },
+    calls: ['readPullRequest'],
+  });
+});
+
+test('it answers blocked on a try and calls GitHub for nothing', async () => {
+  const ctx = setupTest();
+
+  const github = ctx.createGithub({
+    pullRequests: {
+      'acme/widgets#412': {
+        kind: 'read',
+        githubID: 7001,
+        title: 'Add the widget polish',
+        head: '9f2c1ab',
+        state: 'open',
+        mergeable: 'clean',
+        checks: {},
+        baseRequired: [],
+      },
+    },
+    refusal: null,
+    tryWork: [],
+  });
+
+  const result = await ctx.runMergeJob(
+    github,
+    { pullRequest: { repo: 'acme/widgets', number: 412 }, heads: ['9f2c1ab'], checks: [] },
+    { settings: { method: 'merge' }, try: { id: 'try_3' } },
+  );
+
+  expect({ result, calls: github.calls }).toStrictEqual({
+    result: { outcome: 'blocked', value: { reason: 'try' } },
+    calls: [],
+  });
+});
+
+test('it answers blocked for a repo outside its repos and calls GitHub for nothing', async () => {
+  const ctx = setupTest();
+
+  const github = ctx.createGithub({
+    pullRequests: {
+      'acme/gadgets#7': {
+        kind: 'read',
+        githubID: 7002,
+        title: 'Tune the gadget',
+        head: '9f2c1ab',
+        state: 'open',
+        mergeable: 'clean',
+        checks: {},
+        baseRequired: [],
+      },
+    },
+    refusal: null,
+    tryWork: [],
+  });
+
+  const result = await ctx.runMergeJob(
+    github,
+    { pullRequest: { repo: 'acme/gadgets', number: 7 }, heads: ['9f2c1ab'], checks: [] },
+    { settings: { method: 'merge' }, try: null },
+  );
+
+  expect({ result, calls: github.calls }).toStrictEqual({
+    result: {
+      outcome: 'blocked',
+      value: { reason: 'the merge job may not write to the repo acme/gadgets' },
+    },
+    calls: [],
+  });
+});
+
+test('it answers refused with the reason GitHub gives for refusing a clean green head', async () => {
+  const ctx = setupTest();
+
+  const github = ctx.createGithub({
+    pullRequests: {
+      'acme/widgets#412': {
+        kind: 'read',
+        githubID: 7001,
+        title: 'Add the widget polish',
+        head: '9f2c1ab',
+        state: 'open',
+        mergeable: 'clean',
+        checks: {},
+        baseRequired: [],
+      },
+    },
+    refusal: 'Pull Request is not mergeable',
+    tryWork: [],
+  });
+
+  const result = await ctx.runMergeJob(
+    github,
+    { pullRequest: { repo: 'acme/widgets', number: 412 }, heads: ['9f2c1ab'], checks: [] },
+    { settings: { method: 'rebase' }, try: null },
+  );
+
+  expect(result).toStrictEqual({
+    outcome: 'refused',
+    value: { reason: 'Pull Request is not mergeable' },
+    touched: ['github:pull_request:7001'],
+  });
+});
+
+test('it answers repair for a refused merge whose head GitHub then reads as a conflict', async () => {
+  const ctx = setupTest();
+
+  const github = ctx.createGithub({
+    pullRequests: {
+      'acme/widgets#412': {
+        kind: 'read',
+        githubID: 7001,
+        title: 'Add the widget polish',
+        head: '9f2c1ab',
+        state: 'open',
+        mergeable: 'unknown',
+        checks: {},
+        baseRequired: [],
+      },
+    },
+    readingsAfterMerge: {
+      'acme/widgets#412': {
+        kind: 'read',
+        githubID: 7001,
+        title: 'Add the widget polish',
+        head: '9f2c1ab',
+        state: 'open',
+        mergeable: 'conflict',
+        checks: {},
+        baseRequired: [],
+      },
+    },
+    refusal: 'Pull Request is not mergeable',
+    tryWork: [],
+  });
+
+  const result = await ctx.runMergeJob(
+    github,
+    { pullRequest: { repo: 'acme/widgets', number: 412 }, heads: ['9f2c1ab'], checks: [] },
+    { settings: { method: 'merge' }, try: null },
+  );
+
+  expect({ result, calls: github.calls }).toStrictEqual({
+    result: {
+      outcome: 'repair',
+      value: { cause: 'conflict', failed: [] },
+      touched: ['github:pull_request:7001'],
+    },
+    calls: ['readPullRequest', 'merge', 'readPullRequest'],
+  });
+});
+
+test('it answers merged with no second merge for a pull request already merged at the head', async () => {
+  const ctx = setupTest();
+
+  const github = ctx.createGithub({
+    pullRequests: {
+      'acme/widgets#412': {
+        kind: 'read',
+        githubID: 7001,
+        title: 'Add the widget polish',
+        head: '9f2c1ab',
+        state: 'merged',
+        mergeCommit: 'c0ffee1',
+      },
+    },
+    refusal: null,
+    tryWork: [],
+  });
+
+  const result = await ctx.runMergeJob(
+    github,
+    { pullRequest: { repo: 'acme/widgets', number: 412 }, heads: ['9f2c1ab'], checks: [] },
+    { settings: { method: 'merge' }, try: null },
+  );
+
+  expect({ result, calls: github.calls }).toStrictEqual({
+    result: {
+      outcome: 'merged',
+      value: { commit: 'c0ffee1' },
+      touched: ['github:pull_request:7001'],
+    },
+    calls: ['readPullRequest'],
+  });
+});
+
+test('it sends no merge when the attempt stops while its read is pending', async () => {
+  const ctx = setupTest();
+
+  const github = ctx.createGithub({
+    pullRequests: {
+      'acme/widgets#412': {
+        kind: 'read',
+        githubID: 7001,
+        title: 'Add the widget polish',
+        head: '9f2c1ab',
+        state: 'open',
+        mergeable: 'clean',
+        checks: { build: 'success' },
+        baseRequired: [],
+      },
+    },
+    refusal: null,
+    tryWork: [],
+  });
+
+  const stopping: FakeGithubPort = {
+    ...github,
+    port: {
+      ...github.port,
+      readPullRequest: async (ref, heads) => {
+        const reading = await github.port.readPullRequest(ref, heads);
+
+        ctx.stop();
+
+        return reading;
+      },
+    },
+  };
+
+  const run = ctx.runMergeJob(
+    stopping,
+    { pullRequest: { repo: 'acme/widgets', number: 412 }, heads: ['9f2c1ab'], checks: ['build'] },
+    { settings: { method: 'squash' }, try: null },
+  );
+
+  await expect(run).toReject();
+
+  expect(github.calls).toStrictEqual(['readPullRequest']);
+});
+
+test('it answers merged when another merge lands between its read and its merge', async () => {
+  const ctx = setupTest();
+
+  const github = ctx.createGithub({
+    pullRequests: {
+      'acme/widgets#412': {
+        kind: 'read',
+        githubID: 7001,
+        title: 'Add the widget polish',
+        head: '9f2c1ab',
+        state: 'open',
+        mergeable: 'clean',
+        checks: {},
+        baseRequired: [],
+      },
+    },
+    readingsAfterMerge: {
+      'acme/widgets#412': {
+        kind: 'read',
+        githubID: 7001,
+        title: 'Add the widget polish',
+        head: '9f2c1ab',
+        state: 'merged',
+        mergeCommit: 'c0ffee1',
+      },
+    },
+    refusal: 'Pull Request is not mergeable',
+    tryWork: [],
+  });
+
+  const result = await ctx.runMergeJob(
+    github,
+    { pullRequest: { repo: 'acme/widgets', number: 412 }, heads: ['9f2c1ab'], checks: [] },
+    { settings: { method: 'merge' }, try: null },
+  );
+
+  expect(result).toStrictEqual({
+    outcome: 'merged',
+    value: { commit: 'c0ffee1' },
+    touched: ['github:pull_request:7001'],
+  });
+});

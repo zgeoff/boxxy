@@ -110,7 +110,7 @@ export const lengthCheckBody = hostFunction(lengthCheck, async (input, { setting
 });
 ```
 
-[`@boxxy/github`](./plugins.md#github) is a function that writes.
+[`@boxxy/github`](../../architecture/github-plugin.md) is a function that writes.
 
 A process has the same shape: `defineProcess` declares its handle, a recipe writes
 `worker: proc(handle)`, and a plug-in hosts the command through

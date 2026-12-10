@@ -1,3 +1,4 @@
+import type { Touched } from '@boxxy/model';
 import type { z } from 'zod';
 import type { AnyFunctionHandle, AnyStep, FunctionHandle, StepResult } from '../types.ts';
 
@@ -14,13 +15,16 @@ export interface FunctionContext<SettingsSchema extends z.ZodObject> {
   readonly try: { readonly id: string } | null;
 }
 
+// An outcome with its value, and the outside things the function touched, when it can tell.
+export type FunctionResult<S extends AnyStep> = StepResult<S> & { readonly touched?: Touched };
+
 // The server's `fn` worker parses the input with the step's input schema before it calls `run`.
 export interface FunctionBody {
   readonly function: AnyFunctionHandle;
   readonly run: (
     input: unknown,
     context: FunctionContext<z.ZodObject>,
-  ) => Promise<StepResult<AnyStep>>;
+  ) => Promise<FunctionResult<AnyStep>>;
 }
 
 export function hostFunction<S extends AnyStep, SettingsSchema extends z.ZodObject>(
@@ -28,7 +32,7 @@ export function hostFunction<S extends AnyStep, SettingsSchema extends z.ZodObje
   run: (
     input: z.output<S['input']>,
     context: FunctionContext<SettingsSchema>,
-  ) => Promise<StepResult<S>>,
+  ) => Promise<FunctionResult<S>>,
 ): FunctionBody;
 
 export function hostFunction(handle: AnyFunctionHandle, run: FunctionBody['run']): FunctionBody {
