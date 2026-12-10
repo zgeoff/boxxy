@@ -30,6 +30,7 @@
     "typecheck": "tsrs --fast --noEmit"
   },
   "dependencies": {
+    "@boxxy/content-hash": "workspace:*",
     "@boxxy/kit": "workspace:*",
     "@boxxy/model": "workspace:*",
     "ts-pattern": "catalog:",

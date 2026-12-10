@@ -1,0 +1,55 @@
+export interface NoteDeploymentOptions {
+  // the flow's `run`, as JavaScript source with `kit` in scope
+  readonly run?: string;
+
+  // the draft recipe's `prompt` setting, a deployment file
+  readonly prompt?: string;
+
+  // the outcomes of the `draft` step, as JavaScript source of zod shapes with `z` in scope
+  readonly outcomes?: string;
+
+  // JavaScript source run at the top of the module, such as a throw
+  readonly preamble?: string;
+}
+
+// The source of one CommonJS deployment for the fake bundler: a `writing` plug-in with a `draft`
+// step and its `writer` worker, a `write` flow, a `note` item type, a `drafts` limit and an `all`
+// pool.
+export function buildNoteDeployment(options: NoteDeploymentOptions = {}): string {
+  return `
+const { z } = require('zod');
+const kit = require('@boxxy/kit');
+${options.preamble ?? ''}
+const draft = kit.defineStep({
+  name: 'draft',
+  input: z.object({ brief: z.string() }),
+  outcomes: ${options.outcomes ?? '{ drafted: z.object({ text: z.string() }) }'},
+});
+const writer = kit.defineWorker({ name: 'writer', settings: z.object({ prompt: kit.deploymentFile() }) });
+const writing = kit.definePlugin({ name: 'writing', steps: [draft], workers: [writer] });
+const draftV1 = kit.defineRecipe(draft, {
+  name: 'draft-v1',
+  worker: writer,
+  settings: { prompt: ${JSON.stringify(options.prompt ?? 'prompts/draft.md')} },
+  attempts: 2,
+  timeoutMinutes: null,
+});
+const write = kit.defineFlow({
+  name: 'write',
+  input: z.object({ brief: z.string() }),
+  steps: { draft },
+  recipes: { draft: draftV1 },
+  receives: { nudge: z.object({ note: z.string() }) },
+  run: ${options.run ?? "async (item, steps) => { await steps.draft.start('draft/1', { brief: item.fields.brief }); return kit.end('drafted'); }"},
+});
+const note = kit.defineItemType({ name: 'note', schema: z.object({ brief: z.string() }), flow: write });
+module.exports = {
+  default: kit.defineDeployment({
+    plugins: [writing],
+    itemTypes: [note],
+    limits: [kit.defineLimit({ name: 'drafts', max: 2, counts: { worker: writer } })],
+    pools: [kit.definePool({ name: 'all', takes: { step: draft }, order: (run) => [run.wantedAt] })],
+  }),
+};
+`;
+}

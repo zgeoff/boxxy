@@ -288,7 +288,8 @@ function parseSettings(schema: z.ZodType, value: unknown): Result<unknown, reado
       ? { ok: true, value: parsed.data }
       : { ok: false, failure: parsed.error.issues.map((issue) => formatIssue(issue)) };
   } catch (error) {
-    return { ok: false, failure: [error instanceof Error ? error.message : String(error)] };
+    // `instanceof` misses an error from the evaluator's own context, which has its own `Error`
+    return { ok: false, failure: [Error.isError(error) ? error.message : String(error)] };
   }
 }
 

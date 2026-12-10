@@ -1,0 +1,45 @@
+{
+  "name": "@boxxy/versions",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Builds a boxxy deployment into a version, and loads and evaluates each version in an evaluator",
+  "homepage": "https://github.com/zgeoff/boxxy/tree/main/modules/versions#readme",
+  "bugs": "https://github.com/zgeoff/boxxy/issues",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zgeoff/boxxy.git",
+    "directory": "modules/versions"
+  },
+  "files": [
+    "src",
+    "!src/**/*.test.ts",
+    "dist"
+  ],
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./src/index.ts"
+    },
+    "./test-utils/*": "./src/test-utils/*.ts"
+  },
+  "scripts": {
+    "build": "rm -rf dist && tsrs -p tsconfig.build.json",
+    "typecheck": "tsrs --fast --noEmit"
+  },
+  "dependencies": {
+    "@boxxy/content-hash": "workspace:*",
+    "@boxxy/engine": "workspace:*",
+    "@boxxy/kit": "workspace:*",
+    "@boxxy/model": "workspace:*",
+    "@zgeoff/std": "catalog:",
+    "tiny-invariant": "catalog:",
+    "ts-pattern": "catalog:",
+    "zod": "catalog:"
+  },
+  "engines": {
+    "bun": ">=1.3",
+    "node": ">=24"
+  }
+}
