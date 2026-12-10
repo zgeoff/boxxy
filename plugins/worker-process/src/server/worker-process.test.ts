@@ -314,6 +314,58 @@ test("it starts the worktree at the rerun's start commit", async () => {
   expect(head).toBe(first);
 });
 
+test("it runs the command in the repo's worktree when root is a relative path", async () => {
+  const ctx = setupTest();
+
+  const widgets = await createGitRepo(ctx.gitEnv, [
+    { message: 'start', files: { 'README.md': 'widgets v1' } },
+  ]);
+
+  const plugin = workerProcess(
+    {
+      root: path.relative(process.cwd(), ctx.root),
+      processes: [
+        hostProcess(ctx.lint, {
+          command: () => [
+            process.execPath,
+            '-e',
+            'process.stdout.write(require("fs").readFileSync("README.md", "utf8"))',
+          ],
+          env: () => ({}),
+          outcome: (_folder, exit) =>
+            Promise.resolve({
+              result: { outcome: 'read', value: { code: exit.code, stdout: exit.stdout } },
+            }),
+        }),
+      ],
+    },
+    {
+      clock: createFakeClock({ startMs: 1000 }),
+      gitEnv: ctx.gitEnv,
+      toRemoteURL: () => widgets.path,
+    },
+  );
+
+  const port = plugin.hosts['proc'];
+
+  invariant(port, 'the plug-in hosts proc');
+
+  await port.start(
+    buildMockStartRequest({
+      context: { item: 'bx-1', title: 'Lint the parser', fields: { repo: 'acme/widgets' } },
+    }),
+  );
+
+  const reading = await ctx.readEnd(port, { attemptId: 'at_1', session: 'at_1' });
+
+  expect(reading).toStrictEqual({
+    kind: 'done',
+    outcome: 'read',
+    value: { code: 0, stdout: 'widgets v1' },
+    usage: { kind: 'unavailable' },
+  });
+});
+
 test('it runs the command in an empty folder for a run with no repo', async () => {
   const ctx = setupTest();
 

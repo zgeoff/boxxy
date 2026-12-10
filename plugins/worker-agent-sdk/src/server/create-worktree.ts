@@ -1,4 +1,5 @@
 import { mkdir, rm } from 'node:fs/promises';
+import path from 'node:path';
 import { resolveMirror } from './resolve-mirror.ts';
 import { runGit } from './run-git.ts';
 import type { GitAccess } from './types.ts';
@@ -36,12 +37,13 @@ export async function createWorktree(
 
     await runGit(mirror, git.env, ['worktree', 'prune']);
 
+    // git runs in the mirror, so a relative folder would land under the mirror
     await runGit(mirror, git.env, [
       'worktree',
       'add',
       '--quiet',
       '--detach',
-      request.folder,
+      path.resolve(request.folder),
       startCommit,
     ]);
 
