@@ -1,7 +1,7 @@
 import type { Effect, ProcedureName } from '@boxxy/contract';
 import type { DispatchStore } from '@boxxy/dispatch';
 import type { JudgedRecipe, Plugin } from '@boxxy/kit';
-import type { FunctionBody, ReporterPort } from '@boxxy/kit/server';
+import type { FunctionBody, ProcessBody, ReporterPort } from '@boxxy/kit/server';
 import type { Bundler, FactSink, WorkerPort } from '@boxxy/model';
 import type { RouterClient } from '@orpc/server';
 import type { ServedRouter } from './calls/build-served-router.ts';
@@ -28,7 +28,7 @@ export interface ServerParts {
 
 // What a plug-in's `/server` entry returns. The kit's `Plugin` is what a deployment imports.
 export interface ServerPlugin {
-  // the declaration: its workers, functions, reporters and their steps
+  // the declaration: its workers, functions, processes, reporters and their steps
   readonly plugin: Plugin;
 
   // one per worker name the declaration holds
@@ -37,14 +37,17 @@ export interface ServerPlugin {
   // one per function name the declaration holds; the `fn` worker runs them
   readonly functions: Readonly<Record<string, FunctionBody>>;
 
+  // one per process name the server runs, whichever plug-in declares it; the `proc` worker runs them
+  readonly processes?: Readonly<Record<string, ProcessBody>>;
+
   // one per reporter name the declaration holds
   readonly reporters?: Readonly<Record<string, ReporterPort>>;
 
   // the record's sinks; the sender keeps one cursor per sink name
   readonly sinks?: readonly FactSink[];
 
-  // Called for each recipe that names one of this plug-in's workers or functions when a version is
-  // put. A reason fails the put with the kit's `recipe-refused` fault.
+  // Called for each recipe that names one of this plug-in's workers, functions or processes when a
+  // version is put. A reason fails the put with the kit's `recipe-refused` fault.
   readonly refuseRecipe?: (recipe: JudgedRecipe) => string | null;
 }
 

@@ -1,7 +1,7 @@
 import { expect, onTestFinished, spyOn, test } from 'bun:test';
 import { createScriptedSink } from '@boxxy/dispatch/test-utils/create-scripted-sink';
 import { createScriptedWorker } from '@boxxy/dispatch/test-utils/create-scripted-worker';
-import { definePlugin, defineWorker } from '@boxxy/kit';
+import { definePlugin, defineProcess, defineStep, defineWorker } from '@boxxy/kit';
 import { createSQLiteStore } from '@boxxy/store-sqlite';
 import { createTestStoreDatabase } from '@boxxy/store-sqlite/test-utils/create-test-store-database';
 import { buildNoteDeployment } from '@boxxy/versions/test-utils/build-note-deployment';
@@ -11,7 +11,7 @@ import { RPCLink } from '@orpc/client/fetch';
 import { waitFor } from '@zgeoff/testing';
 import { z } from 'zod';
 import { startServer } from './start-server.ts';
-import type { Client, Middleware, ServerParts } from './types.ts';
+import type { Client, Middleware, ServerParts, ServerPlugin } from './types.ts';
 
 async function setupTest() {
   const sqlite = await createTestStoreDatabase();
@@ -20,7 +20,12 @@ async function setupTest() {
   const sink = createScriptedSink('jsonl-file', []);
   const writer = defineWorker({ name: 'writer', settings: z.object({ prompt: z.string() }) });
 
-  const buildParts = (middleware: readonly Middleware[], sinks = [sink]): ServerParts => ({
+  // `more` follows the `writing` plug-in
+  const buildParts = (
+    middleware: readonly Middleware[],
+    sinks = [sink],
+    more: readonly ServerPlugin[] = [],
+  ): ServerParts => ({
     config: { hostname: '127.0.0.1', port: 0 },
     store,
     bundler: buildSourceBundler(),
@@ -32,6 +37,7 @@ async function setupTest() {
         functions: {},
         sinks,
       },
+      ...more,
     ],
   });
 
@@ -49,8 +55,12 @@ async function setupTest() {
     return next();
   };
 
-  const start = async (middleware: readonly Middleware[], sinks = [sink]) => {
-    const server = await startServer(buildParts([nameFromHeader, ...middleware], sinks));
+  const start = async (
+    middleware: readonly Middleware[],
+    sinks = [sink],
+    more: readonly ServerPlugin[] = [],
+  ) => {
+    const server = await startServer(buildParts([nameFromHeader, ...middleware], sinks, more));
 
     onTestFinished(() => server.stop());
 
@@ -187,6 +197,90 @@ test('it returns the faults of a put as a declared error, and keeps no version',
   });
 
   expect(next).toMatchObject({ hash: expect.any(String) });
+});
+
+test("it puts a version whose recipe runs a process that a plug-in's processes hold", async () => {
+  const ctx = await setupTest();
+
+  const check = defineStep({
+    name: 'check',
+    input: z.object({ path: z.string() }),
+    outcomes: { passed: z.object({}) },
+  });
+
+  const lint = defineProcess({ name: 'lint', step: check, settings: z.object({}) });
+
+  const server = await ctx.start(
+    [],
+    [],
+    [
+      {
+        plugin: definePlugin({ name: 'worker-process' }),
+        hosts: {},
+        functions: {},
+        processes: {
+          lint: {
+            process: lint,
+            run: {
+              command: () => ['lint'],
+              env: () => ({}),
+              outcome: () => Promise.resolve({ result: { outcome: 'passed', value: {} } }),
+            },
+          },
+        },
+      },
+    ],
+  );
+
+  const put = await server.client('owner').versions.put({
+    commit: '4be1c0de',
+    files: {
+      'deployment.js': `
+const { z } = require('zod');
+const kit = require('@boxxy/kit');
+const check = kit.defineStep({ name: 'check', input: z.object({ path: z.string() }), outcomes: { passed: z.object({}) } });
+const lint = kit.defineProcess({ name: 'lint', step: check, settings: z.object({}) });
+const tools = kit.definePlugin({ name: 'lint-tools', steps: [check], processes: [lint] });
+const lintV1 = kit.defineRecipe(check, { name: 'lint-v1', worker: kit.proc(lint), settings: {}, attempts: 1, timeoutMinutes: null });
+const review = kit.defineFlow({ name: 'review', input: z.object({ path: z.string() }), steps: { check }, recipes: { check: lintV1 }, run: async (item, steps) => { await steps.check.start('check/1', { path: item.fields.path }); return kit.end('checked'); } });
+const change = kit.defineItemType({ name: 'change', schema: z.object({ path: z.string() }), flow: review });
+module.exports = { default: kit.defineDeployment({ plugins: [tools], itemTypes: [change], limits: [], pools: [kit.definePool({ name: 'all', takes: { step: check }, order: (run) => [run.wantedAt] })] }) };
+`,
+    },
+  });
+
+  expect(put).toMatchObject({ hash: expect.any(String) });
+});
+
+test('it refuses a version whose recipe runs a process that no plug-in hosts', async () => {
+  const ctx = await setupTest();
+  const server = await ctx.start([], []);
+
+  const refusal = await server
+    .client('owner')
+    .versions.put({
+      commit: '4be1c0de',
+      files: {
+        'deployment.js': `
+const { z } = require('zod');
+const kit = require('@boxxy/kit');
+const check = kit.defineStep({ name: 'check', input: z.object({ path: z.string() }), outcomes: { passed: z.object({}) } });
+const lint = kit.defineProcess({ name: 'lint', step: check, settings: z.object({}) });
+const tools = kit.definePlugin({ name: 'lint-tools', steps: [check], processes: [lint] });
+const lintV1 = kit.defineRecipe(check, { name: 'lint-v1', worker: kit.proc(lint), settings: {}, attempts: 1, timeoutMinutes: null });
+const review = kit.defineFlow({ name: 'review', input: z.object({ path: z.string() }), steps: { check }, recipes: { check: lintV1 }, run: async (item, steps) => { await steps.check.start('check/1', { path: item.fields.path }); return kit.end('checked'); } });
+const change = kit.defineItemType({ name: 'change', schema: z.object({ path: z.string() }), flow: review });
+module.exports = { default: kit.defineDeployment({ plugins: [tools], itemTypes: [change], limits: [], pools: [kit.definePool({ name: 'all', takes: { step: check }, order: (run) => [run.wantedAt] })] }) };
+`,
+      },
+    })
+    .catch((error: unknown) => error);
+
+  expect(refusal).toMatchObject({
+    code: 'version_refused',
+    message:
+      'The commit has 1 fault: [{"kind":"unknown-process","recipe":"lint-v1","process":"lint"}]',
+  });
 });
 
 test('it refuses every draft with a declared error', async () => {
