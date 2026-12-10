@@ -646,6 +646,30 @@ test.each([
   });
 });
 
+test('it refuses a start whose tools its agent entry no longer allows, and runs no query', async () => {
+  const ctx = setupTest();
+  const worker = ctx.buildWorker([]);
+
+  const started = await worker.port.start(
+    buildMockStartRequest({
+      context: { item: 'bx-1', title: 'Fix', fields: {} },
+      settings: {
+        agent: 'builder',
+        model: 'claude-sonnet-4-5',
+        effort: 'high',
+        prompt: 'prompts/build.md',
+        tools: ['Read', 'Bash'],
+        skills: [],
+      },
+    }),
+  );
+
+  expect({ started, calls: worker.calls }).toStrictEqual({
+    started: { kind: 'refused', cause: 'other', reason: 'agent out of scope' },
+    calls: [],
+  });
+});
+
 test("it copies each skill the recipe names from the skills source at the deployment's pin", async () => {
   const ctx = setupTest();
 

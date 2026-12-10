@@ -289,7 +289,7 @@ For these plug-ins that means:
 - `worker-agent-sdk` refuses a recipe that names an agent with `steps` for a step outside them, a
   recipe whose `tools` are not all in its agent's inventory, and a recipe for a step in
   `requireListed` whose agent lists no such step, at the version's put. Before each start, it
-  checks the run's step and `repo` against the agent's `steps` and `repos` again, and a run outside them fails with the reason `agent out of scope`, so a
+  checks the run's step, the recipe's `tools` and the run's `repo` against the agent's `steps`, `tools` and `repos` and against `requireListed` again, and a run outside them fails with the reason `agent out of scope`, so a
   configuration change after the claim can't move a credential.
   [0019](../../decisions/0019-credential-scope-in-server-config.md)
 - When the SDK's structured output retries run out (`error_max_structured_output_retries`), the
@@ -330,7 +330,7 @@ For these plug-ins that means:
 - **A run's repo is checked against an agent's `repos` at start, not at put.** The repo comes from
   the item's input, which the put never sees, so the check before each start is the earliest. The
   option turned down is a repo declared on each recipe, which would tie a recipe to one repo.
-- **The SDK facts above come from the
+- **The SDK facts in [the SDK worker](../../architecture/worker-agent-sdk.md) come from the
   [agent session facts spike](https://github.com/zgeoff/atc/tree/spike/agent-session-facts/docs/design/headless-sessions/spikes/agent-session-facts),**
   run against a fake provider with no live model: the result fields, the draft-07 schema rule,
   cumulative usage on resume, and that an aborted query yields no result and then resumes. Before
