@@ -4,11 +4,13 @@ boxxy is one Bun workspace, split so the domain never does I/O. Modules hold the
 that needs an outside system declares a port, an interface for that system, and an adapter
 implements the port for one system. Apps build the adapters and hand them to the modules. Libs hold
 the shared types, schemas and pure helpers, and do no I/O either. A deployed package, under
-`packages/`, is one that another repo's deployment installs. A plug-in, under `plugins/`, connects
-boxxy to one outside system or runs one kind of work, and an example, under `examples/`, is a
-deployment that the repo's own tests drive. Lint, `turbo boundaries` and `check:test-layout` enforce
-most of the rules below, and a reviewer checks each rule with no check beside it. Read this doc
-before you add a package, a dependency or a file whose home isn't obvious.
+`packages/`, is one that another repo's deployment imports. A deployment also installs the
+`@boxxy/cli` app, from `apps/cli`, to run the `boxxy` command, and imports nothing from it. A
+plug-in, under `plugins/`, connects boxxy to one outside system or runs one kind of work, and an
+example, under `examples/`, is a deployment that the repo's own tests drive. Lint,
+`turbo boundaries` and `check:test-layout` enforce most of the rules below, and a reviewer checks
+each rule with no check beside it. Read this doc before you add a package, a dependency or a file
+whose home isn't obvious.
 
 [Decision 0016](../../decisions/0016-layout.md) records why the repo is split this way.
 [Tech stack](./tech-stack.md) covers the libraries and the repo's setup files. The packages below

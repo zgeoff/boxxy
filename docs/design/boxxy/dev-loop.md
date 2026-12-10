@@ -67,7 +67,7 @@ for the error's shape on stderr and the exit code each family picks.
 
 ### The build
 
-One build function turns a deployment's files into a bundle and its version hash.
+One build function turns a deployment's files into a bundle and the bundle's hash.
 [Versions](./versions.md) defines the function, the hash and the port to the bundler. `boxxy build`
 and `boxxy check` run it on the working tree, CI runs it on a pull request, and the server runs it
 on each live commit and on the files of each draft. No caller sends the server a bundle or a hash.
@@ -195,8 +195,8 @@ interface Why {
   local-only mark, and the server serves no procedure for it. `plan` and `draft put` read the
   working tree in the CLI, and send its files to a procedure on the server.
 - The MCP tools come from the same contract, with the same inputs, outputs and errors.
-- Every command prints one line of JSON on stdout, or JSON lines for a command that streams. An
-  error goes to stderr in the declared shape.
+- Every command prints one line of JSON on stdout, or JSON lines for a command that streams. A
+  declared error goes to stderr in the declared shape.
 - The CLI never prompts. A command that needs a choice fails, with the choices in `next`.
 - Every declared error has a `code`, a `message` and a `next`. A test walks the contract and
   fails on a declared error with no default `next`.

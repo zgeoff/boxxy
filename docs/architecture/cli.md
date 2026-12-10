@@ -90,8 +90,10 @@ A declared error goes to stderr as `{ "error": { "code", "message", "next", "fam
 `@zgeoff/orpc-cli` exits with 1 for every declared error, and nests `next` and the family in the
 error's data, so the CLI rewrites each declared error's line and its exit code. A failure that no
 procedure declares, such as a refused flag or a server that doesn't answer, keeps the generator's
-own line, `{ "error": { "kind", "message" } }`, and its exit code. A build that fails is the
-declared `build_failed`, whose `next` is `boxxy check`, the command that lists every fault.
+own line, `{ "error": { "kind", "message" } }`, and its exit code. When the build fails,
+`boxxy build` refuses with the declared `build_failed`, whose `next` is `boxxy check`. `boxxy check`
+refuses nothing for a failed build: it lists the failure as a `build-failed` fault, with every other
+fault it finds.
 
 ## The server
 
@@ -101,8 +103,9 @@ read it. When `BOXXY_TOKEN` is set, the CLI sends it as a bearer token in the `A
 header, so the server's authentication middleware can name the caller. When it is unset, the CLI
 sends no `Authorization` header.
 
-The CLI reads the deployment's `package.json` only in `build` and `check`, so a manifest that isn't
-valid JSON leaves help and the server commands working.
+Only `build` and `check` parse the deployment's `package.json`, to find its plug-ins. `plan` and
+`draft put` send the file as text, so a manifest that isn't valid JSON leaves help and the server
+commands working.
 
 The CLI's tests call a stand-in server that implements the procedures each test needs from the
 contract. Only an app imports `@orpc/server`, the library that serves the contract.
