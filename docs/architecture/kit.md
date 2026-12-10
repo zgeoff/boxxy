@@ -59,6 +59,12 @@ A recipe whose worker serves one step must run a step of the same name. The type
 alone, because an extended step keeps its base's name and must still accept the plug-in's function
 for the base.
 
+`hostFunction` gives a function its code in a plug-in's server entry. The code returns an outcome
+with its value, and may add `touched`, the ids of the outside things it read or changed, each as
+`<system>:<type>:<id>` with the outside system's own id. The `fn` worker copies them into the
+attempt's reading, and the record joins the attempt to them, so return them whenever the function
+can tell.
+
 ## Reporters
 
 `defineReporter` declares a reporter by its name and the schema of its settings, and a flow binds
