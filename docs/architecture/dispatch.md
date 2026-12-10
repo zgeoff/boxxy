@@ -123,10 +123,12 @@ the claim reads no version. The claim takes the flow from the stored evaluation.
 The attempt tick moves one open attempt on by one call to its worker: it starts a `starting`
 attempt, and reads any other. Run one tick at a time for each attempt, and pass in what the store
 can't give: the start request built from the version the attempt was claimed under, the recipe's
-timeout, and the parse of a `done` value with that version's outcome schema. Each worker call
-happens outside any store transaction, and each write after it runs in its own transaction that
-reads the attempt again. So a slow worker never holds the store's write lock, and a tick never
-writes over an attempt that settled while it waited.
+timeout, and the parse of a `done` value with that version's outcome schema. Also pass the name of
+the plug-in that declares the worker, and the plug-in settings in that version's manifest. The tick
+sets the start request's `pluginSettings` to that plug-in's settings, or to null when the deployment
+sets none. Each worker call happens outside any store transaction, and each write after it runs in
+its own transaction that reads the attempt again. So a slow worker never holds the store's write
+lock, and a tick never writes over an attempt that settled while it waited.
 
 An attempt is open while it is `starting`, `reconciling`, `running` or `closing`, and settles or
 returns only from an open state, so a settled attempt never writes a second history entry. Read each

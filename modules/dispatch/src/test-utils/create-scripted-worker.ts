@@ -1,4 +1,4 @@
-import type { Reading, StartOutcome, WorkerPort } from '@boxxy/model';
+import type { Reading, StartOutcome, StartRequest, WorkerPort } from '@boxxy/model';
 import invariant from 'tiny-invariant';
 
 export interface WorkerScript {
@@ -12,19 +12,25 @@ export interface WorkerScript {
 export interface ScriptedWorker extends WorkerPort {
   // each call as `<call> <attemptId>`, in order
   readonly calls: readonly string[];
+
+  // each start request, in order
+  readonly requests: readonly StartRequest[];
 }
 
 // A worker that answers each start and each read with the script's next answer, stops and forgets
-// every attempt, and records each call.
+// every attempt, and records each call and each start request.
 export function createScriptedWorker(script: WorkerScript): ScriptedWorker {
   const starts = [...script.starts];
   const readings = [...script.readings];
   const calls: string[] = [];
+  const requests: StartRequest[] = [];
 
   return {
     calls,
+    requests,
     start: (request) => {
       calls.push(`start ${request.attemptId}`);
+      requests.push(request);
 
       const outcome = starts.shift();
 

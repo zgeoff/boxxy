@@ -29,6 +29,8 @@ async function setupTest() {
       attempt,
       timeoutMinutes: null,
       now: 2000,
+      plugin: 'agents',
+      pluginSettings: {},
       readStartRequest: () => Promise.resolve(buildMockStartRequest({ attemptId })),
       parseOutcome: (_attempt, _outcome, value) => Promise.resolve({ ok: true, value }),
     });

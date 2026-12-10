@@ -101,6 +101,8 @@ async function setupTest() {
       attempt,
       timeoutMinutes: buildV1.timeoutMinutes,
       now,
+      plugin: 'agents',
+      pluginSettings: {},
       readStartRequest: () =>
         Promise.resolve(buildMockStartRequest({ attemptId: attempt.attemptId })),
       parseOutcome: (_attempt, _outcome, value) => {
@@ -185,6 +187,8 @@ async function setupTest() {
           attempt,
           timeoutMinutes: null,
           now,
+          plugin: 'agents',
+          pluginSettings: {},
           readStartRequest: () => Promise.resolve(buildMockStartRequest({ attemptId })),
           parseOutcome: () => Promise.resolve({ ok: false, failure: [] }),
         });
@@ -276,6 +280,39 @@ test.each([
     });
   },
 );
+
+test('#runAttemptTick starts an attempt with its worker plug-in settings from the claimed version', async () => {
+  const ctx = await setupTest();
+  const attemptId = await ctx.seed.claimedAttempt('bx-1', 1000);
+  const attempt = await ctx.readAttempt(attemptId);
+
+  const worker = createScriptedWorker({
+    starts: [{ kind: 'started', session: 'ses_9', recorded: {} }],
+    readings: [],
+  });
+
+  await runAttemptTick({
+    store: ctx.store,
+    worker,
+    attempt,
+    timeoutMinutes: null,
+    now: 2000,
+    plugin: 'agents',
+    pluginSettings: {
+      agents: { skills: { source: 'acme/skills', ref: '4be1c0de' } },
+      writing: { tone: 'plain' },
+    },
+    readStartRequest: () => Promise.resolve(buildMockStartRequest({ attemptId })),
+    parseOutcome: () => Promise.resolve({ ok: false, failure: [] }),
+  });
+
+  expect(worker.requests).toStrictEqual([
+    buildMockStartRequest({
+      attemptId,
+      pluginSettings: { skills: { source: 'acme/skills', ref: '4be1c0de' } },
+    }),
+  ]);
+});
 
 test('it answers returned for an attempt the worker has no trace of', async () => {
   const ctx = await setupTest();
