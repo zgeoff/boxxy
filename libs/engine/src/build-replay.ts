@@ -334,7 +334,11 @@ export function buildReplay(input: EvaluateInput): Replay {
   const reports = Object.fromEntries(
     Object.entries(input.flow.reports ?? {}).map(([report, schema]) => [
       report,
-      { send: (key: string, value: unknown) => sendReport(report, schema, key, value) },
+      {
+        send: (key: string, value: unknown) => {
+          sendReport(report, schema, key, value);
+        },
+      },
     ]),
   );
 
