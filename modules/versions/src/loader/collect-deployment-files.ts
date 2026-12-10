@@ -66,7 +66,9 @@ function collectMarkedPaths(schema: z.core.$ZodType, value: unknown): string[] {
   }
 
   if (schema instanceof z.ZodDefault || schema instanceof z.ZodPrefault) {
-    return collectMarkedPaths(schema.def.innerType, value ?? schema.def.defaultValue);
+    const defaulted = value === undefined ? schema.def.defaultValue : value;
+
+    return collectMarkedPaths(schema.def.innerType, defaulted);
   }
 
   if (

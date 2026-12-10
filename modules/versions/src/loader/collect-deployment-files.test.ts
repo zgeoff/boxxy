@@ -76,6 +76,12 @@ test.each<Row>([
     paths: ['prompts/a.md'],
   },
   {
+    shape: 'a null field with a default',
+    prompt: (file) => file.nullable().default('prompts/a.md'),
+    value: null,
+    paths: [],
+  },
+  {
     shape: 'a lazy schema',
     prompt: (file) => z.lazy(() => file),
     value: 'prompts/a.md',
