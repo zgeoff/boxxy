@@ -123,54 +123,7 @@ interface FlowTools</* …existing parameters */ Reports, Receives> {
 
 ### A reporter
 
-A plug-in declares a reporter, and hosts its code in the plug-in's `/server` entry, the same split
-as a function's. [A flow](./flows.md) binds each of its reports, and boxxy's own `item.held` and
-`item.ended` facts about its items, to a reporter.
-
-```ts
-// a plug-in's declaration entry
-export const chatMessage = defineReporter({
-  name: 'chat-message',
-  settings: z.object({ channel: z.string() }),
-});
-
-// the plug-in's `/server` entry
-export const chatMessagePort = hostReporter(chatMessage, async (delivery, { settings }) => {
-  await postToChannel(settings.channel, render(delivery));
-  return { kind: 'delivered' };
-});
-```
-
-```ts
-// @boxxy/kit
-interface Reporter<Name extends string, Settings extends z.ZodObject> {
-  readonly name: Name;
-  readonly settings: Settings;
-}
-
-// @boxxy/kit/server
-declare function hostReporter<Settings extends z.ZodObject>(
-  reporter: Reporter<string, Settings>,
-  deliver: (delivery: Delivery, context: { settings: z.output<Settings> }) => Promise<DeliveryAnswer>,
-): ReporterPort;
-
-type Delivery =
-  | {
-      readonly kind: 'report';
-      readonly sequence: number; // the `report.sent` fact's sequence; a reporter drops a repeat
-      readonly item: string;
-      readonly itemType: string;
-      readonly key: string;
-      readonly report: string; // the report's name in the flow
-      readonly value: unknown; // parsed by the report's schema
-    }
-  | { readonly kind: 'fact'; readonly fact: Fact }; // Fact: the record
-
-type DeliveryAnswer =
-  | { readonly kind: 'delivered' }
-  | { readonly kind: 'retry'; readonly reason: string }
-  | { readonly kind: 'refused'; readonly reason: string };
-```
+A reporter is built: read [the kit](../../architecture/kit.md#reporters).
 
 ### Filing an item
 
