@@ -1,0 +1,53 @@
+// The tables as Kysely reads and writes them, written from the migrations by
+// `bun run generate`. Times are ms since the epoch, and each json column holds JSON text.
+export interface StoreTables {
+  readonly item_evaluations: {
+    readonly item: string;
+    readonly changes: number;
+    readonly evaluated_changes: number;
+    readonly version: string | null;
+    readonly flow: string | null;
+    readonly trigger: number | null;
+    readonly verdict: string | null;
+    readonly reads: string | null;
+    readonly awaits: string | null;
+    readonly filings: string | null;
+    readonly faults: string | null;
+  };
+  readonly wanted_runs: {
+    readonly item: string;
+    readonly key: string;
+    readonly step: string;
+    readonly recipe: string;
+    readonly input: string;
+    readonly continues: string | null;
+    readonly fields: string;
+    readonly attempt: number;
+    readonly wanted_at: number;
+    readonly pool: string | null;
+    readonly sort_key: string | null;
+  };
+  readonly attempts: {
+    readonly attempt_id: string;
+    readonly item: string;
+    readonly key: string;
+    readonly step: string;
+    readonly attempt: number;
+    readonly recipe: string;
+    readonly version: string;
+    readonly state: string;
+    readonly session: string | null;
+    readonly recorded: string | null;
+    readonly input: string;
+    readonly usage: string | null;
+    readonly touched: string | null;
+    readonly wanted_at: number;
+    readonly claimed_at: number;
+    readonly history_at_claim: number | null;
+    readonly started_at: number | null;
+  };
+  readonly seats: {
+    readonly limit: string;
+    readonly attempt_id: string;
+  };
+}

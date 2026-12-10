@@ -1,0 +1,555 @@
+import { expect, test } from 'bun:test';
+import { claimNext, collectWantedRuns, writeEvaluation } from '@boxxy/dispatch';
+import { buildMockStoredEvaluation } from '@boxxy/dispatch/test-utils/build-mock-stored-evaluation';
+import { buildMockStoredWantedRun } from '@boxxy/dispatch/test-utils/build-mock-stored-wanted-run';
+import { buildMockWantedRun } from '@boxxy/dispatch/test-utils/build-mock-wanted-run';
+import { defineLimit, definePool, defineRecipe, defineStep, defineWorker } from '@boxxy/kit';
+import { z } from 'zod';
+import { createSQLiteStore } from './create-sqlite-store.ts';
+import { createTestStoreDatabase } from './test-utils/create-test-store-database.ts';
+
+async function setupTest() {
+  const sqlite = await createTestStoreDatabase();
+
+  const store = createSQLiteStore(sqlite);
+  const agent = defineWorker({ name: 'agent', settings: z.object({}) });
+  const script = defineWorker({ name: 'script', settings: z.object({}) });
+
+  const build = defineStep({
+    name: 'build',
+    input: z.object({ spec: z.string() }),
+    outcomes: { built: z.object({}) },
+  });
+
+  const review = defineStep({
+    name: 'review',
+    input: z.object({}),
+    outcomes: { passed: z.object({}) },
+  });
+
+  const recipes = [
+    defineRecipe(build, {
+      name: 'build-agent',
+      worker: agent,
+      settings: {},
+      attempts: 2,
+      timeoutMinutes: null,
+    }),
+    defineRecipe(build, {
+      name: 'build-script',
+      worker: script,
+      settings: {},
+      attempts: 2,
+      timeoutMinutes: null,
+    }),
+    defineRecipe(review, {
+      name: 'review-agent',
+      worker: agent,
+      settings: {},
+      attempts: 2,
+      timeoutMinutes: null,
+    }),
+  ];
+
+  const policy = {
+    limits: [defineLimit({ name: 'agent-sessions', max: 1, counts: { worker: agent } })],
+    pools: [
+      definePool({ name: 'reviews', takes: { step: review }, order: (run) => [run.wantedAt] }),
+      definePool({
+        name: 'builds',
+        takes: { step: build },
+        order: (run) => [run.item['urgent'] === true ? 0 : 1, run.wantedAt],
+      }),
+    ],
+  };
+
+  // what the refresh loop writes for an item that wants one run: its pool and sort key come from
+  // the item's fields as `urgent` gives them
+  const collectRun = (input: RunInput) =>
+    collectWantedRuns({
+      item: { key: input.item, type: 'bug', fields: { urgent: input.urgent }, filedAt: 100 },
+      runsOn: 'live',
+      intents: [
+        {
+          kind: 'start',
+          key: input.key,
+          step: input.step,
+          recipe: input.recipe,
+          state: 'wanted',
+          input: { spec: 'Fix the parser' },
+          continues: null,
+          fields: {},
+        },
+      ],
+      recipes,
+      pools: policy.pools,
+      wantedTimes: input.wantedTimes,
+      now: input.now,
+    });
+
+  return {
+    store,
+    policy,
+    query: (statement: string) => sqlite.query(statement).all(),
+    collectRun,
+    seed: {
+      // an item filed and evaluated once, wanting one run
+      wantedRun: async (input: Omit<RunInput, 'wantedTimes'>) => {
+        await store.withTransaction((transaction) => transaction.addChange(input.item));
+
+        await writeEvaluation({
+          store,
+          item: input.item,
+          changes: 1,
+          evaluation: buildMockStoredEvaluation(),
+          wanted: collectRun({ ...input, wantedTimes: [] }),
+        });
+      },
+    },
+  };
+}
+
+interface RunInput {
+  readonly item: string;
+  readonly key: string;
+  readonly step: string;
+  readonly recipe: string;
+  readonly urgent: boolean;
+  readonly wantedTimes: Parameters<typeof collectWantedRuns>[0]['wantedTimes'];
+  readonly now: number;
+}
+
+test('it reads back the wanted runs an evaluation wrote', async () => {
+  const ctx = await setupTest();
+
+  const run = buildMockWantedRun({ sortKey: [1, 1000, null, true, 'a'], fields: { lane: 'fast' } });
+
+  await ctx.store.withTransaction(async (transaction) => {
+    await transaction.addChange('bx-1');
+
+    await transaction.writeEvaluation({
+      item: 'bx-1',
+      changes: 1,
+      evaluation: buildMockStoredEvaluation({ version: 'v-hash-2' }),
+      wanted: [run],
+    });
+  });
+
+  const runs = await ctx.store.withTransaction((transaction) => transaction.readWantedRuns());
+
+  expect(runs).toStrictEqual([
+    { ...run, item: 'bx-1', attempt: 1, version: 'v-hash-2', stale: false },
+  ]);
+});
+
+test('it reads back a field named like an object property', async () => {
+  const ctx = await setupTest();
+
+  await ctx.store.withTransaction(async (transaction) => {
+    await transaction.addChange('bx-1');
+
+    await transaction.writeEvaluation({
+      item: 'bx-1',
+      changes: 1,
+      evaluation: buildMockStoredEvaluation(),
+      wanted: [buildMockWantedRun({ fields: Object.fromEntries([['__proto__', 'fast']]) })],
+    });
+  });
+
+  const runs = await ctx.store.withTransaction((transaction) => transaction.readWantedRuns());
+
+  expect(runs.map((run) => Object.entries(run.fields))).toStrictEqual([[['__proto__', 'fast']]]);
+});
+
+test('it stores the evaluation at the change count it was computed at', async () => {
+  const ctx = await setupTest();
+
+  await ctx.store.withTransaction(async (transaction) => {
+    await transaction.addChange('bx-1');
+    await transaction.addChange('bx-1');
+
+    await transaction.writeEvaluation({
+      item: 'bx-1',
+      changes: 2,
+      evaluation: buildMockStoredEvaluation({
+        version: 'v-hash-2',
+        flow: 'triage',
+        trigger: 7,
+        verdict: { kind: 'hold', reason: 'attempts used up', key: 'build/1' },
+        reads: ['build/1'],
+        awaits: ['approval'],
+        filings: ['child/1'],
+        faults: [{ kind: 'foreign-await' }],
+      }),
+      wanted: [],
+    });
+  });
+
+  expect(ctx.query('SELECT * FROM item_evaluations')).toStrictEqual([
+    {
+      item: 'bx-1',
+      changes: 2,
+      evaluated_changes: 2,
+      version: 'v-hash-2',
+      flow: 'triage',
+      trigger: 7,
+      verdict: '{"kind":"hold","reason":"attempts used up","key":"build/1"}',
+      reads: '["build/1"]',
+      awaits: '["approval"]',
+      filings: '["child/1"]',
+      faults: '[{"kind":"foreign-await"}]',
+    },
+  ]);
+});
+
+test('it reads no change count for an item it never counted', async () => {
+  const ctx = await setupTest();
+  const changes = await ctx.store.withTransaction((transaction) => transaction.readChanges('bx-9'));
+
+  expect(changes).toBeNull();
+});
+
+test('it marks the wanted runs of an item stale once a change is counted', async () => {
+  const ctx = await setupTest();
+
+  await ctx.store.withTransaction(async (transaction) => {
+    await transaction.addChange('bx-1');
+
+    await transaction.writeEvaluation({
+      item: 'bx-1',
+      changes: 1,
+      evaluation: buildMockStoredEvaluation(),
+      wanted: [buildMockWantedRun()],
+    });
+
+    await transaction.addChange('bx-1');
+  });
+
+  const runs = await ctx.store.withTransaction((transaction) => transaction.readWantedRuns());
+
+  expect(runs).toStrictEqual([expect.objectContaining({ item: 'bx-1', stale: true })]);
+});
+
+test('it writes a claim as a starting attempt with its seats, and removes the wanted run', async () => {
+  const ctx = await setupTest();
+
+  const run = buildMockStoredWantedRun({ item: 'bx-1', key: 'build/1', recipe: 'build-script' });
+
+  await ctx.store.withTransaction(async (transaction) => {
+    await transaction.addChange('bx-1');
+
+    await transaction.writeEvaluation({
+      item: 'bx-1',
+      changes: 1,
+      evaluation: buildMockStoredEvaluation(),
+      wanted: [run],
+    });
+  });
+
+  const attemptId = await ctx.store.withTransaction((transaction) =>
+    transaction.writeClaim({ run, seats: ['agent-sessions', 'everything'], claimedAt: 3000 }),
+  );
+
+  expect({
+    attempts: ctx.query('SELECT * FROM attempts'),
+    seats: ctx.query('SELECT * FROM seats ORDER BY "limit"'),
+    wanted: ctx.query('SELECT * FROM wanted_runs'),
+    changes: ctx.query('SELECT changes FROM item_evaluations'),
+  }).toStrictEqual({
+    attempts: [
+      {
+        attempt_id: attemptId,
+        item: 'bx-1',
+        key: 'build/1',
+        step: run.step,
+        attempt: 1,
+        recipe: 'build-script',
+        version: run.version,
+        state: 'starting',
+        session: null,
+        recorded: null,
+        input: JSON.stringify(run.input),
+        usage: null,
+        touched: null,
+        wanted_at: run.wantedAt,
+        claimed_at: 3000,
+        history_at_claim: null,
+        started_at: null,
+      },
+    ],
+    seats: [
+      { limit: 'agent-sessions', attempt_id: attemptId },
+      { limit: 'everything', attempt_id: attemptId },
+    ],
+    wanted: [],
+    changes: [{ changes: 2 }],
+  });
+});
+
+test('it counts the seats each limit holds', async () => {
+  const ctx = await setupTest();
+
+  await ctx.seed.wantedRun({
+    item: 'bx-1',
+    key: 'review/1',
+    step: 'review',
+    recipe: 'review-agent',
+    urgent: false,
+    now: 1000,
+  });
+
+  await claimNext({ store: ctx.store, policy: ctx.policy, now: 2000 });
+
+  const seatCounts = await ctx.store.withTransaction((transaction) => transaction.readSeatCounts());
+
+  expect(seatCounts).toStrictEqual(new Map([['agent-sessions', 1]]));
+});
+
+test('it gives a key wanted again the display number after its newest attempt', async () => {
+  const ctx = await setupTest();
+
+  await ctx.seed.wantedRun({
+    item: 'bx-1',
+    key: 'build/1',
+    step: 'build',
+    recipe: 'build-script',
+    urgent: false,
+    now: 1000,
+  });
+
+  await claimNext({ store: ctx.store, policy: ctx.policy, now: 2000 });
+
+  await ctx.store.withTransaction((transaction) =>
+    transaction.writeEvaluation({
+      item: 'bx-1',
+      changes: 2,
+      evaluation: buildMockStoredEvaluation(),
+      wanted: [buildMockWantedRun({ key: 'build/1' })],
+    }),
+  );
+
+  const runs = await ctx.store.withTransaction((transaction) => transaction.readWantedRuns());
+
+  expect(runs).toStrictEqual([expect.objectContaining({ key: 'build/1', attempt: 2 })]);
+});
+
+test('it writes nothing from a transaction whose work rejects', async () => {
+  const ctx = await setupTest();
+
+  const written = ctx.store.withTransaction(async (transaction) => {
+    await transaction.addChange('bx-1');
+
+    throw new Error('the evaluator timed out');
+  });
+
+  await written.catch(() => {});
+
+  expect(written).rejects.toThrow('the evaluator timed out');
+  expect(ctx.query('SELECT * FROM item_evaluations')).toStrictEqual([]);
+});
+
+test('#claimNext takes the run with the lowest sort key that fits under the limit', async () => {
+  const ctx = await setupTest();
+
+  await ctx.seed.wantedRun({
+    item: 'bx-1',
+    key: 'review/1',
+    step: 'review',
+    recipe: 'review-agent',
+    urgent: false,
+    now: 1000,
+  });
+
+  await claimNext({ store: ctx.store, policy: ctx.policy, now: 1500 });
+
+  await ctx.seed.wantedRun({
+    item: 'bx-2',
+    key: 'build/1',
+    step: 'build',
+    recipe: 'build-agent',
+    urgent: true,
+    now: 2000,
+  });
+
+  await ctx.seed.wantedRun({
+    item: 'bx-3',
+    key: 'build/1',
+    step: 'build',
+    recipe: 'build-script',
+    urgent: false,
+    now: 4000,
+  });
+
+  await ctx.seed.wantedRun({
+    item: 'bx-4',
+    key: 'build/1',
+    step: 'build',
+    recipe: 'build-script',
+    urgent: false,
+    now: 3000,
+  });
+
+  const claimed = await claimNext({ store: ctx.store, policy: ctx.policy, now: 5000 });
+
+  expect(claimed).toStrictEqual({
+    kind: 'claimed',
+    attemptId: expect.stringMatching(/^at_/u),
+    item: 'bx-4',
+    key: 'build/1',
+    pool: 'builds',
+  });
+});
+
+test('#claimNext claims nothing while the limit blocks every waiting run', async () => {
+  const ctx = await setupTest();
+
+  await ctx.seed.wantedRun({
+    item: 'bx-1',
+    key: 'review/1',
+    step: 'review',
+    recipe: 'review-agent',
+    urgent: false,
+    now: 1000,
+  });
+
+  await claimNext({ store: ctx.store, policy: ctx.policy, now: 1500 });
+
+  await ctx.seed.wantedRun({
+    item: 'bx-2',
+    key: 'build/1',
+    step: 'build',
+    recipe: 'build-agent',
+    urgent: true,
+    now: 2000,
+  });
+
+  const claimed = await claimNext({ store: ctx.store, policy: ctx.policy, now: 5000 });
+
+  expect(claimed).toStrictEqual({
+    kind: 'none',
+    waiting: 1,
+    blocked: [{ limit: 'agent-sessions', waiting: 1 }],
+  });
+});
+
+test('#claimNext takes a waiting run first once an edit of its item lowers its sort key', async () => {
+  const ctx = await setupTest();
+
+  await ctx.seed.wantedRun({
+    item: 'bx-1',
+    key: 'build/1',
+    step: 'build',
+    recipe: 'build-script',
+    urgent: false,
+    now: 1000,
+  });
+
+  await ctx.seed.wantedRun({
+    item: 'bx-2',
+    key: 'build/1',
+    step: 'build',
+    recipe: 'build-script',
+    urgent: false,
+    now: 2000,
+  });
+
+  await ctx.store.withTransaction((transaction) => transaction.addChange('bx-2'));
+
+  const wantedTimes = await ctx.store.withTransaction((transaction) =>
+    transaction.readWantedTimes('bx-2'),
+  );
+
+  await writeEvaluation({
+    store: ctx.store,
+    item: 'bx-2',
+    changes: 2,
+    evaluation: buildMockStoredEvaluation(),
+    wanted: ctx.collectRun({
+      item: 'bx-2',
+      key: 'build/1',
+      step: 'build',
+      recipe: 'build-script',
+      urgent: true,
+      wantedTimes,
+      now: 3000,
+    }),
+  });
+
+  const claimed = await claimNext({ store: ctx.store, policy: ctx.policy, now: 4000 });
+
+  expect(claimed).toStrictEqual({
+    kind: 'claimed',
+    attemptId: expect.stringMatching(/^at_/u),
+    item: 'bx-2',
+    key: 'build/1',
+    pool: 'builds',
+  });
+});
+
+test('#collectWantedRuns keeps the first wanted time of a key wanted again after a claim', async () => {
+  const ctx = await setupTest();
+
+  await ctx.seed.wantedRun({
+    item: 'bx-1',
+    key: 'build/1',
+    step: 'build',
+    recipe: 'build-script',
+    urgent: false,
+    now: 10,
+  });
+
+  await claimNext({ store: ctx.store, policy: ctx.policy, now: 20 });
+
+  const wantedTimes = await ctx.store.withTransaction((transaction) =>
+    transaction.readWantedTimes('bx-1'),
+  );
+
+  const runs = ctx.collectRun({
+    item: 'bx-1',
+    key: 'build/1',
+    step: 'build',
+    recipe: 'build-script',
+    urgent: false,
+    wantedTimes,
+    now: 30,
+  });
+
+  expect(runs).toStrictEqual([expect.objectContaining({ wantedAt: 10, sortKey: [1, 10] })]);
+});
+
+test('#writeEvaluation stores no wanted run for an item whose verdict is end', async () => {
+  const ctx = await setupTest();
+
+  await ctx.store.withTransaction((transaction) => transaction.addChange('bx-1'));
+
+  await writeEvaluation({
+    store: ctx.store,
+    item: 'bx-1',
+    changes: 1,
+    evaluation: buildMockStoredEvaluation({ verdict: { kind: 'end', reason: 'done' } }),
+    wanted: [buildMockWantedRun()],
+  });
+
+  const claimed = await claimNext({ store: ctx.store, policy: ctx.policy, now: 2000 });
+
+  expect(claimed).toStrictEqual({ kind: 'none', waiting: 0, blocked: [] });
+});
+
+test('#writeEvaluation writes nothing when the change count moved', async () => {
+  const ctx = await setupTest();
+
+  await ctx.store.withTransaction(async (transaction) => {
+    await transaction.addChange('bx-1');
+    await transaction.addChange('bx-1');
+  });
+
+  const written = await writeEvaluation({
+    store: ctx.store,
+    item: 'bx-1',
+    changes: 1,
+    evaluation: buildMockStoredEvaluation(),
+    wanted: [buildMockWantedRun()],
+  });
+
+  expect(written).toBe('changed');
+});

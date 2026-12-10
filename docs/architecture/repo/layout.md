@@ -21,9 +21,11 @@ are the ones on `main`. Find the packages the rebuild adds in the
 boxxy/
 ├── apps/                  build the adapters and pass them to the modules
 ├── modules/               the domain; no I/O, no adapter imports
+│   └── dispatch/          claims wanted runs under limits and pools, and stores evaluations
 ├── adapters/              one package per port on an outside system, named <port>-<system>
 │   ├── auth-oauth/        the public listener's OAuth server and its auth database
-│   └── git-subprocess/    runs git in a subprocess
+│   ├── git-subprocess/    runs git in a subprocess
+│   └── store-sqlite/      the store, in one SQLite file
 ├── libs/                  shared types, schemas and pure helpers; no I/O
 │   ├── content-hash/      the content hash type and its hashes
 │   ├── contract/          the API's oRPC contract, which the CLI is generated from
@@ -39,8 +41,8 @@ boxxy/
 └── scripts/               repo tooling; may do I/O
 ```
 
-`apps/`, `modules/`, `plugins/` and `examples/` hold no package yet, and git keeps no empty folder,
-so create the folder with its first package. Name each package for its folder, under `@boxxy/`:
+`apps/`, `plugins/` and `examples/` hold no package yet, and git keeps no empty folder, so create
+the folder with its first package. Name each package for its folder, under `@boxxy/`:
 `libs/content-hash` is `@boxxy/content-hash`. Add a package in the same pull request as the first
 code that needs it. Put a type that two or more packages share in a lib, so two modules that share a
 type both import the lib and neither imports the other.
@@ -95,7 +97,7 @@ package. A library the domain needs for one job is pinned to the one package who
 
 - `@zgeoff/mcp-auth`, the OAuth server, to the auth adapter;
 - `bun:sqlite`, `kysely` and `@zgeoff/kysely-bun-sqlite` to the auth adapter, which opens its own
-  auth database;
+  auth database, and to the store adapter, which opens the store;
 - Liquid to the prompt-template lib, which parses and renders a launch prompt;
 - `@orpc/contract` to the contract lib, which defines the API. Every other package in the repo
   imports the contract from `@boxxy/contract`.
@@ -133,7 +135,8 @@ To place a new file:
 - **Code** goes at the root of `src/` or in the feature folder of its subject. `src/index.ts` only
   re-exports. A folder's types go in its own `types.ts`, and its fixed values in its own
   `constants.ts`.
-- **A migration** of the auth database gets its own file in `adapters/auth-oauth/src/migrations/`.
+- **A migration** gets its own file in the `src/migrations/` folder of the adapter whose database it
+  changes: `adapters/auth-oauth` for the auth database, `adapters/store-sqlite` for the store.
 
 Tests follow the layout `bun run check:test-layout` enforces. A package's test helpers live in its
 `src/test-utils/`, exported as `./test-utils/*`, and production code never imports one. A helper

@@ -65,7 +65,8 @@
           "examples": ["examples/**"],
           "prompt-template": ["libs/prompt-template/**"],
           "contract": ["libs/contract/**"],
-          "auth-oauth": ["adapters/auth-oauth/**"]
+          "auth-oauth": ["adapters/auth-oauth/**"],
+          "store-sqlite": ["adapters/store-sqlite/**"]
         },
         "edges": [
           {
@@ -104,8 +105,8 @@
           {
             "name": "sqlite",
             "modules": ["bun:sqlite", "kysely", "@zgeoff/kysely-bun-sqlite"],
-            "allow": ["auth-oauth"],
-            "reason": "only adapters/auth-oauth opens the auth database; take its public door"
+            "allow": ["auth-oauth", "store-sqlite"],
+            "reason": "only adapters/auth-oauth opens the auth database, and only adapters/store-sqlite the store; take their public doors"
           },
           {
             "name": "oauth",

@@ -25,38 +25,12 @@ flowchart LR
 
 ### The claim
 
-```ts
-const claimed = await claimNext({ store, policy, now });
-// → { kind: 'claimed', attemptId: 'at_7k2', item: 'bx-412', key: 'build/2', pool: 'build' }
-//   or { kind: 'none', waiting: 14, blocked: [{ limit: 'agent-sessions', waiting: 9 }] }
-```
-
-```ts
-// dispatch module. `policy` is the live version's limits and pools.
-type Claimed =
-  | { readonly kind: 'claimed'; readonly attemptId: string; readonly item: string; readonly key: string; readonly pool: string }
-  | {
-      readonly kind: 'none';
-      readonly waiting: number; // wanted runs that took no seat
-      readonly blocked: readonly { readonly limit: string; readonly waiting: number }[];
-    };
-```
+The claim is built: read [dispatch](../../architecture/dispatch.md#the-claim) and the dispatch
+module's code for `claimNext` and its answer.
 
 ### The field bag
 
-Each wanted run carries one bag, built when the server stores the run. [A limit and a
-pool](./kit.md#limits-and-pools) match on it, by the names of the kit objects they reference. A
-later row wins over an earlier one of the same name.
-
-```text
-…          each of the item's fields that is text, a number or a boolean, as text
-…          each field of the run's `start`
-type       the item's type
-step       the step's name
-recipe     the recipe's name
-worker     the recipe's worker
-version    `live` or `draft`
-```
+The field bag is built: read [dispatch](../../architecture/dispatch.md#the-field-bag).
 
 ### The worker port
 
@@ -170,16 +144,13 @@ cancelled    settled `cancelled`
 
 ### The store
 
-The server's store holds these tables. The first version starts from an empty store.
+The server's store holds these tables, beside the built ones that
+[dispatch](../../architecture/dispatch.md#the-store) describes. The first version starts from an
+empty store.
 
 ```text
 items             key, type, title, body, fields, version (ItemVersion), filed_by, state
 history           item, sequence, entry (HistoryEntry); append-only
-item_evaluations  as the engine defines it
-wanted_runs       as the engine defines it
-attempts          attempt_id, item, key, attempt, recipe, version, state, session, recorded,
-                  input, usage, touched, claimed_at, history_at_claim, started_at
-seats             limit, attempt_id; one row per seat held
 versions          hash, role (live, draft), bundle, manifest, put_by, expires_at
 outbox            sequence, fact, sent; as the record defines it
 cursors           consumer (a sink or a reporter), sequence

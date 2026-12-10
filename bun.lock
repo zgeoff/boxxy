@@ -51,6 +51,23 @@
       "name": "@boxxy/git-subprocess",
       "version": "0.7.2",
     },
+    "adapters/store-sqlite": {
+      "name": "@boxxy/store-sqlite",
+      "version": "0.0.0",
+      "dependencies": {
+        "@boxxy/dispatch": "workspace:*",
+        "@boxxy/kit": "workspace:*",
+        "@zgeoff/kysely-bun-sqlite": "catalog:",
+        "@zgeoff/std": "catalog:",
+        "kysely": "catalog:",
+        "tiny-invariant": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@zgeoff/rig": "catalog:",
+        "@zgeoff/testing": "catalog:",
+      },
+    },
     "libs/content-hash": {
       "name": "@boxxy/content-hash",
       "version": "0.7.2",
@@ -107,6 +124,17 @@
       "dependencies": {
         "liquidjs": "catalog:",
         "tiny-invariant": "catalog:",
+      },
+    },
+    "modules/dispatch": {
+      "name": "@boxxy/dispatch",
+      "version": "0.0.0",
+      "dependencies": {
+        "@boxxy/engine": "workspace:*",
+        "@boxxy/kit": "workspace:*",
+        "tiny-invariant": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
       },
     },
     "packages/testing": {
@@ -197,6 +225,8 @@
 
     "@boxxy/contract": ["@boxxy/contract@workspace:libs/contract"],
 
+    "@boxxy/dispatch": ["@boxxy/dispatch@workspace:modules/dispatch"],
+
     "@boxxy/engine": ["@boxxy/engine@workspace:libs/engine"],
 
     "@boxxy/git-subprocess": ["@boxxy/git-subprocess@workspace:adapters/git-subprocess"],
@@ -206,6 +236,8 @@
     "@boxxy/model": ["@boxxy/model@workspace:libs/model"],
 
     "@boxxy/prompt-template": ["@boxxy/prompt-template@workspace:libs/prompt-template"],
+
+    "@boxxy/store-sqlite": ["@boxxy/store-sqlite@workspace:adapters/store-sqlite"],
 
     "@boxxy/testing": ["@boxxy/testing@workspace:packages/testing"],
 
