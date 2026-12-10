@@ -2,6 +2,7 @@
   <h1>@boxxy/testing</h1>
 
   <p>
+    <a href="https://www.npmjs.com/package/@boxxy/testing"><img src="https://img.shields.io/npm/v/@boxxy/testing" alt="npm version"></a>
     <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
   </p>
 
