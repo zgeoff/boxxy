@@ -293,7 +293,7 @@ test('it counts the seats each limit holds', async () => {
 
   const seatCounts = await ctx.store.withTransaction((transaction) => transaction.readSeatCounts());
 
-  expect(seatCounts).toStrictEqual({ 'agent-sessions': 1 });
+  expect(seatCounts).toStrictEqual(new Map([['agent-sessions', 1]]));
 });
 
 test('it gives a key wanted again the display number after its newest attempt', async () => {

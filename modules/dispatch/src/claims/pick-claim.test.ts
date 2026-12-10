@@ -50,7 +50,7 @@ test('it takes the run with the lowest sort key that fits under the limit', () =
     pickClaim({
       policy: { limits: [ctx.agentSessions, ctx.scripts], pools: [ctx.reviews, ctx.all] },
       runs: [later, blocked, fits],
-      seatCounts: { 'agent-sessions': 1 },
+      seatCounts: new Map([['agent-sessions', 1]]),
     }),
   ).toStrictEqual({ kind: 'claim', run: fits, pool: 'all', seats: ['scripts'] });
 });
@@ -64,7 +64,7 @@ test('it takes a run of an earlier pool before a lower sort key of a later pool'
     pickClaim({
       policy: { limits: [], pools: [ctx.reviews, ctx.all] },
       runs: [other, review],
-      seatCounts: {},
+      seatCounts: new Map(),
     }),
   ).toStrictEqual({ kind: 'claim', run: review, pool: 'reviews', seats: [] });
 });
@@ -75,7 +75,11 @@ test('it takes the oldest wanted run of two with equal sort keys', () => {
   const older = buildMockStoredWantedRun({ item: 'bx-2', sortKey: [0], wantedAt: 1000 });
 
   expect(
-    pickClaim({ policy: { limits: [], pools: [ctx.all] }, runs: [newer, older], seatCounts: {} }),
+    pickClaim({
+      policy: { limits: [], pools: [ctx.all] },
+      runs: [newer, older],
+      seatCounts: new Map(),
+    }),
   ).toStrictEqual({ kind: 'claim', run: older, pool: 'all', seats: [] });
 });
 
@@ -85,7 +89,11 @@ test('it skips every run of a stale item', () => {
   const fresh = buildMockStoredWantedRun({ item: 'bx-2', sortKey: [1] });
 
   expect(
-    pickClaim({ policy: { limits: [], pools: [ctx.all] }, runs: [stale, fresh], seatCounts: {} }),
+    pickClaim({
+      policy: { limits: [], pools: [ctx.all] },
+      runs: [stale, fresh],
+      seatCounts: new Map(),
+    }),
   ).toStrictEqual({ kind: 'claim', run: fresh, pool: 'all', seats: [] });
 });
 
@@ -98,7 +106,7 @@ test('it never takes a run that no listed pool holds', () => {
     pickClaim({
       policy: { limits: [], pools: [ctx.all] },
       runs: [unpooled, removedPool],
-      seatCounts: {},
+      seatCounts: new Map(),
     }),
   ).toStrictEqual({ kind: 'none', waiting: 2, blocked: [] });
 });
@@ -114,7 +122,7 @@ test('it counts each run a full limit blocks when no run fits', () => {
         buildMockStoredWantedRun({ item: 'bx-2', fields: { worker: 'agent' } }),
         buildMockStoredWantedRun({ item: 'bx-3', stale: true }),
       ],
-      seatCounts: { 'agent-sessions': 1 },
+      seatCounts: new Map([['agent-sessions', 1]]),
     }),
   ).toStrictEqual({ kind: 'none', waiting: 3, blocked: [{ limit: 'agent-sessions', waiting: 2 }] });
 });
@@ -128,7 +136,21 @@ test('it takes a seat in each limit that counts the run', () => {
     pickClaim({
       policy: { limits: [ctx.agentSessions, everything, ctx.scripts], pools: [ctx.all] },
       runs: [run],
-      seatCounts: { everything: 4 },
+      seatCounts: new Map([['everything', 4]]),
     }),
   ).toStrictEqual({ kind: 'claim', run, pool: 'all', seats: ['agent-sessions', 'everything'] });
+});
+
+test('it gives a free seat in a limit named like an object property', () => {
+  const ctx = setupTest();
+  const named = defineLimit({ name: 'toString', max: 1, counts: {} });
+  const run = buildMockStoredWantedRun();
+
+  expect(
+    pickClaim({
+      policy: { limits: [named], pools: [ctx.all] },
+      runs: [run],
+      seatCounts: new Map(),
+    }),
+  ).toStrictEqual({ kind: 'claim', run, pool: 'all', seats: ['toString'] });
 });

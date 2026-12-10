@@ -88,7 +88,7 @@ export interface StoreTransaction {
   readonly readItemWantedRuns: (item: string) => Promise<readonly StoredWantedRun[]>;
 
   // the seats held, by limit name; a limit with none is left out
-  readonly readSeatCounts: () => Promise<Readonly<Record<string, number>>>;
+  readonly readSeatCounts: () => Promise<ReadonlyMap<string, number>>;
 
   // the item's change count, or null for an item the store has never counted
   readonly readChanges: (item: string) => Promise<number | null>;

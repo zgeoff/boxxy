@@ -8,7 +8,7 @@ export interface ClaimInput {
   readonly runs: readonly StoredWantedRun[];
 
   // the seats held, by limit name
-  readonly seatCounts: Readonly<Record<string, number>>;
+  readonly seatCounts: ReadonlyMap<string, number>;
 }
 
 export type ClaimPick =
@@ -77,6 +77,6 @@ function compareText(left: string, right: string): number {
   return left < right ? -1 : 1;
 }
 
-function hasFreeSeat(limit: AnyLimit, seatCounts: Readonly<Record<string, number>>): boolean {
-  return (seatCounts[limit.name] ?? 0) < limit.max;
+function hasFreeSeat(limit: AnyLimit, seatCounts: ReadonlyMap<string, number>): boolean {
+  return (seatCounts.get(limit.name) ?? 0) < limit.max;
 }

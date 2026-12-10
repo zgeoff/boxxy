@@ -71,7 +71,7 @@ function buildTransaction(db: Kysely<StoreTables>): StoreTransaction {
         .groupBy('limit')
         .execute();
 
-      return Object.fromEntries(rows.map((row) => [row.limit, row.held]));
+      return new Map(rows.map((row) => [row.limit, row.held]));
     },
 
     readChanges: async (item) => {
