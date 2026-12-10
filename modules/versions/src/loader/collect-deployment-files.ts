@@ -1,45 +1,95 @@
 import type { DeploymentFileRef } from '@boxxy/engine';
-import type { CheckedDeployment } from '@boxxy/kit';
+import type { AnyRecipe } from '@boxxy/kit';
 import { isRecord } from '@zgeoff/std';
 import { z } from 'zod';
 
-// The kit marks a `deploymentFile()` setting in its JSON Schema, so the walk reads the mark there,
-// beside the recipe's value at the same place.
-export function collectDeploymentFiles(checked: CheckedDeployment): DeploymentFileRef[] {
-  return [...checked.recipes.values()].flatMap((recipe) =>
-    collectMarkedPaths(
-      z.toJSONSchema(recipe.worker.settings, { io: 'input', unrepresentable: 'any' }),
-      recipe.settings,
-    ).map((path) => ({ recipe: recipe.name, path })),
+type RecipeSettings = Pick<AnyRecipe, 'name' | 'settings'> & {
+  readonly worker: Pick<AnyRecipe['worker'], 'settings'>;
+};
+
+// Walks each recipe's settings beside its worker's settings schema, and collects the value at each
+// place that `deploymentFile()` marks. At a union, it walks only the first branch that accepts the
+// value, as zod's own parse picks it.
+export function collectDeploymentFiles(recipes: Iterable<RecipeSettings>): DeploymentFileRef[] {
+  return [...recipes].flatMap((recipe) =>
+    [...new Set(collectMarkedPaths(recipe.worker.settings, recipe.settings))].map((path) => ({
+      recipe: recipe.name,
+      path,
+    })),
   );
 }
 
-function collectMarkedPaths(schema: unknown, value: unknown): string[] {
-  if (!isRecord(schema)) {
-    return [];
-  }
-
-  if (schema['deploymentFile'] === true) {
+function collectMarkedPaths(schema: z.core.$ZodType, value: unknown): string[] {
+  if (z.globalRegistry.get(schema)?.['deploymentFile'] === true) {
     return typeof value === 'string' ? [value] : [];
   }
 
-  const branches = [schema['anyOf'], schema['oneOf'], schema['allOf']].flatMap((members) =>
-    Array.isArray(members) ? members.flatMap((member) => collectMarkedPaths(member, value)) : [],
-  );
-
-  const properties = schema['properties'];
-
-  const fields =
-    isRecord(properties) && isRecord(value)
-      ? Object.entries(properties).flatMap(([field, member]) =>
+  if (schema instanceof z.ZodObject) {
+    return isRecord(value)
+      ? Object.entries(schema.shape).flatMap(([field, member]) =>
           collectMarkedPaths(member, value[field]),
         )
       : [];
+  }
 
-  const items =
-    Array.isArray(value) && isRecord(schema['items'])
-      ? value.flatMap((element) => collectMarkedPaths(schema['items'], element))
+  if (schema instanceof z.ZodArray) {
+    return Array.isArray(value)
+      ? value.flatMap((element) => collectMarkedPaths(schema.element, element))
       : [];
+  }
 
-  return [...new Set([...branches, ...fields, ...items])];
+  if (schema instanceof z.ZodTuple) {
+    return Array.isArray(value) ? collectTuplePaths(schema, value) : [];
+  }
+
+  if (schema instanceof z.ZodRecord) {
+    return isRecord(value)
+      ? Object.values(value).flatMap((member) => collectMarkedPaths(schema.valueType, member))
+      : [];
+  }
+
+  if (schema instanceof z.ZodUnion) {
+    const branch = schema.options.find((option) => z.safeParse(option, value).success);
+
+    return branch === undefined ? [] : collectMarkedPaths(branch, value);
+  }
+
+  if (schema instanceof z.ZodIntersection) {
+    return [
+      ...collectMarkedPaths(schema.def.left, value),
+      ...collectMarkedPaths(schema.def.right, value),
+    ];
+  }
+
+  if (schema instanceof z.ZodPipe) {
+    return collectMarkedPaths(schema.def.in, value);
+  }
+
+  if (schema instanceof z.ZodDefault || schema instanceof z.ZodPrefault) {
+    return collectMarkedPaths(schema.def.innerType, value ?? schema.def.defaultValue);
+  }
+
+  if (
+    schema instanceof z.ZodOptional ||
+    schema instanceof z.ZodNullable ||
+    schema instanceof z.ZodNonOptional ||
+    schema instanceof z.ZodReadonly ||
+    schema instanceof z.ZodCatch
+  ) {
+    return collectMarkedPaths(schema.def.innerType, value);
+  }
+
+  if (schema instanceof z.ZodLazy) {
+    return collectMarkedPaths(schema.unwrap(), value);
+  }
+
+  return [];
+}
+
+function collectTuplePaths(schema: z.ZodTuple, value: readonly unknown[]): string[] {
+  return value.flatMap((element, index) => {
+    const member = schema.def.items[index] ?? schema.def.rest;
+
+    return member === null ? [] : collectMarkedPaths(member, element);
+  });
 }

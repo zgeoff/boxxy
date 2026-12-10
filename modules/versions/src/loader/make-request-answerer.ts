@@ -47,7 +47,7 @@ export function makeRequestAnswerer(
         Promise.resolve({
           kind: 'checked',
           manifest: buildManifest(checked.value),
-          deploymentFiles: collectDeploymentFiles(checked.value),
+          deploymentFiles: collectDeploymentFiles(checked.value.recipes.values()),
         }),
       )
       .with({ kind: 'evaluate' }, async (evaluated) => {
