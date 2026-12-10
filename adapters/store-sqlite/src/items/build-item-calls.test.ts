@@ -375,6 +375,36 @@ test('#runRefresh evaluates a try parent again over its open scoped filing with 
   ).toStrictEqual([{ verdict: '{"kind":"waiting"}', faults: '[]', filings: '["try-7/child/1"]' }]);
 });
 
+test('#runRefresh keeps a try step whose key starts with the try id going after its claim', async () => {
+  const ctx = await setupTest();
+
+  const live = await ctx.putLive({
+    run: "async (item, steps) => { await steps.draft.start('trial/work', { brief: item.fields.brief }); }",
+  });
+
+  await ctx.file(live, {
+    key: 'note-1',
+    fields: { brief: 'Say hello' },
+    version: { kind: 'pinned', version: live.hash },
+    try: 'trial',
+    now: 1000,
+  });
+
+  await ctx.refreshAll(live, 2000);
+
+  await claimNext({
+    store: ctx.store,
+    policy: { limits: [], pools: [definePool({ name: 'all', takes: {}, order: () => [] })] },
+    now: 3000,
+  });
+
+  await ctx.refreshAll(live, 4000);
+
+  const wanted = await ctx.readWantedRuns();
+
+  expect(wanted).toStrictEqual([]);
+});
+
 test('#runRefresh writes a filed-item-ended entry into the parent in the transaction that ends the child', async () => {
   const ctx = await setupTest();
   const live = await ctx.putFilingLive();
@@ -427,6 +457,70 @@ test('#runRefresh holds a parent whose filing the item type refuses, and files n
   const child = await ctx.readItem('child/1');
 
   expect(child).toBeNull();
+});
+
+test('#runRefresh holds a try parent whose filing key a live item holds, and binds to nothing', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.putFilingLive();
+
+  await ctx.file(live, { key: 'trial/child/1', fields: { brief: 'live child' }, now: 1000 });
+
+  await ctx.file(live, {
+    key: 'note-1',
+    fields: { brief: 'parent' },
+    version: { kind: 'pinned', version: live.hash },
+    try: 'trial',
+    now: 1000,
+  });
+
+  await ctx.refreshAll(live, 2000);
+
+  expect(
+    ctx.query("SELECT verdict, faults, filings FROM item_evaluations WHERE item = 'note-1'"),
+  ).toStrictEqual([
+    {
+      verdict: '{"kind":"hold","reason":"flow fault","key":null}',
+      faults:
+        '[{"kind":"filing-refused","key":"child/1","issues":["the item trial/child/1 runs outside the try of the item that files it"]}]',
+      filings: '[]',
+    },
+  ]);
+});
+
+test('#runRefresh binds a filing to the ended item that holds its key, whatever the filing fields', async () => {
+  const ctx = await setupTest();
+
+  const live = await ctx.putLive({
+    run: `async (item, steps, tools) => {
+      if (item.fields.brief !== 'parent') {
+        return;
+      }
+
+      const child = await tools.items.file('note', 'child/1', { title: 'Child', fields: { brief: 3 } });
+
+      return kit.end('parent done', child);
+    }`,
+  });
+
+  await ctx.file(live, { key: 'child/1', fields: { brief: 'child' }, now: 1000 });
+
+  await closeItem({
+    store: ctx.store,
+    key: 'child/1',
+    reason: 'Not needed.',
+    live: live.hash,
+    now: 1500,
+  });
+
+  await ctx.file(live, { key: 'note-1', fields: { brief: 'parent' }, now: 2000 });
+  await ctx.refreshAll(live, 3000);
+
+  const parent = await ctx.readItem('note-1');
+
+  expect(parent?.ended).toStrictEqual({
+    reason: 'parent done',
+    value: { reason: 'Not needed.', value: null },
+  });
 });
 
 test('#runRefresh writes each report entry with report.sent, and evaluates the item again until it writes none', async () => {

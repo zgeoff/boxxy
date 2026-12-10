@@ -135,8 +135,8 @@ interface Refresh {
   readonly routes: ReadonlyMap<string, string>;
 }
 
-// The engine sees the keys the flow wrote, so a try item's scoped keys lose their scope on the way
-// in. A filing check or an order that fails holds the item, as a fault of the flow does.
+// The engine sees the keys the flow wrote, so a try item's scoped filing keys lose their scope on
+// the way in. A filing check or an order that fails holds the item, as a fault of the flow does.
 async function runEvaluation(
   input: RefreshInput,
   state: RefreshState,
@@ -153,10 +153,11 @@ async function runEvaluation(
       fields: state.item.fields,
     },
     history: state.history.map((entry) => toUnscopedEntry(state.item.try, entry)),
-    going: state.going.map((going) => ({
-      key: toUnscopedKey(state.item.try, going.key),
-      effect: going.effect,
-    })),
+    going: state.going.map((going) =>
+      going.effect.kind === 'file'
+        ? { key: toUnscopedKey(state.item.try, going.key), effect: going.effect }
+        : going,
+    ),
     returned: state.returned,
   });
 
@@ -166,7 +167,7 @@ async function runEvaluation(
     return { ...unwritten, evaluation };
   }
 
-  const routes = await runFilingChecks(input.evaluator, state, version, evaluation.intents);
+  const routes = await runFilingChecks(input, state, version, evaluation.intents);
 
   if (!routes.ok) {
     return { ...unwritten, evaluation: buildHeld(evaluation, routes.failure) };
@@ -199,50 +200,95 @@ async function runEvaluation(
   return { ...unwritten, evaluation, wanted: wanted.value, routes: routes.value };
 }
 
+// Only a filing key is scoped: a step's, a report's and a retry's keys are stored as the flow wrote
+// them, even when they start with the try id.
 function toUnscopedEntry(tryID: string | null, entry: HistoryEntry): HistoryEntry {
-  return 'key' in entry ? { ...entry, key: toUnscopedKey(tryID, entry.key) } : entry;
+  return entry.kind === 'filed-item-ended'
+    ? { ...entry, key: toUnscopedKey(tryID, entry.key) }
+    : entry;
 }
 
-// Checks each filing the store doesn't hold yet: the version has its item type, and it routes to a
-// flow that accepts its fields. Answers each one's flow by its stored key, or the first fault.
+// Checks that a new filing's version has its item type and routes it, and that a filing under a held
+// key binds to an item of the filing item's try. Answers each new item's flow by its stored key, or
+// the first fault.
 async function runFilingChecks(
-  evaluator: Pick<Evaluator, 'route'>,
+  input: RefreshInput,
   state: RefreshState,
   version: Version,
   intents: readonly Intent[],
 ): Promise<Result<Map<string, string>, FlowFault>> {
+  const filings = intents.flatMap((intent) =>
+    intent.kind === 'file' ? [{ ...intent, stored: toScopedKey(state.item.try, intent.key) }] : [],
+  );
+
+  const held = await input.store.withTransaction((transaction) =>
+    readHeldItems(
+      transaction,
+      filings.map((filing) => filing.stored),
+    ),
+  );
+
   const routes = new Map<string, string>();
 
-  for (const intent of intents) {
-    const key = intent.kind === 'file' ? toScopedKey(state.item.try, intent.key) : null;
+  for (const filing of filings) {
+    const holder = held.get(filing.stored);
 
-    if (intent.kind !== 'file' || key === null || state.filings.includes(key)) {
+    if (holder !== undefined) {
+      if (holder.try !== state.item.try) {
+        return {
+          ok: false,
+          failure: {
+            kind: 'filing-refused',
+            key: filing.key,
+            issues: [`the item ${filing.stored} runs outside the try of the item that files it`],
+          },
+        };
+      }
+
       continue;
     }
 
-    if (!version.manifest.itemTypes.some((itemType) => itemType.name === intent.filing.type)) {
+    if (!version.manifest.itemTypes.some((itemType) => itemType.name === filing.filing.type)) {
       return {
         ok: false,
-        failure: { kind: 'unknown-item-type', key: intent.key, filedType: intent.filing.type },
+        failure: { kind: 'unknown-item-type', key: filing.key, filedType: filing.filing.type },
       };
     }
 
-    const routed = await evaluator.route({
+    const routed = await input.evaluator.route({
       version: version.hash,
-      item: { ...intent.filing, key, body: intent.filing.body ?? '' },
+      item: { ...filing.filing, key: filing.stored, body: filing.filing.body ?? '' },
     });
 
     if (!routed.ok) {
       return {
         ok: false,
-        failure: { kind: 'filing-refused', key: intent.key, issues: collectIssues(routed.failure) },
+        failure: { kind: 'filing-refused', key: filing.key, issues: collectIssues(routed.failure) },
       };
     }
 
-    routes.set(key, routed.value.flow);
+    routes.set(filing.stored, routed.value.flow);
   }
 
   return { ok: true, value: routes };
+}
+
+// each item the store holds under one of the keys, by its key
+async function readHeldItems(
+  transaction: StoreTransaction,
+  keys: readonly string[],
+): Promise<Map<string, StoredItem>> {
+  const held = new Map<string, StoredItem>();
+
+  for (const key of keys) {
+    const item = await transaction.readItem(key);
+
+    if (item !== null) {
+      held.set(key, item);
+    }
+  }
+
+  return held;
 }
 
 function collectIssues(fault: FlowFault): readonly string[] {
@@ -320,6 +366,14 @@ async function writeRefresh(
     return;
   }
 
+  // An item filed under one of the filing keys since the check could run outside the try, so the
+  // write waits for the next evaluation to check it.
+  const outside = await readOutsideHolders(transaction, refresh);
+
+  if (outside.length > 0) {
+    return;
+  }
+
   for (const intent of refresh.evaluation.intents) {
     await writeIntent(transaction, refresh, intent, now);
   }
@@ -353,6 +407,22 @@ async function writeRefresh(
     },
     wanted: refresh.wanted,
   });
+}
+
+// the items outside the evaluated item's try that hold one of its filing keys
+async function readOutsideHolders(
+  transaction: StoreTransaction,
+  refresh: Refresh,
+): Promise<StoredItem[]> {
+  const item = refresh.state.item;
+
+  const keys = refresh.evaluation.intents.flatMap((intent) =>
+    intent.kind === 'file' ? [toScopedKey(item.try, intent.key)] : [],
+  );
+
+  const held = await readHeldItems(transaction, keys);
+
+  return [...held.values()].filter((holder) => holder.try !== item.try);
 }
 
 function writeIntent(

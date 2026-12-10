@@ -38,12 +38,15 @@ the evaluator of the item's version: the live version for an item on `live`, els
 item is pinned to. A pinned item whose version the server no longer keeps stays stale, and the loop
 skips it.
 
-Outside any transaction, the loop then checks each filing that the store doesn't hold yet. The
-item's version must have the filing's item type, which is an `unknown-item-type` fault otherwise,
-and the filing must route in that version, which is a `filing-refused` fault otherwise. Then it
-places the item's wanted runs with one `order` request to the live version's evaluator, which
-answers each run's pool and sort key. A failed check or a failed order holds the item with the
-reason `flow fault` and that one fault, and the evaluation writes no intent.
+Outside any transaction, the loop then checks each filing under a key the store holds no item under.
+The item's version must have the filing's item type, which is an `unknown-item-type` fault
+otherwise, and the filing must route in that version, which is a `filing-refused` fault otherwise. A
+filing under a key the store holds skips both checks and binds to the item that holds the key, open
+or ended. That item must run in the filing item's try, or outside any try when the filing item does,
+and is a `filing-refused` fault otherwise. Then it places the item's wanted runs with one `order`
+request to the live version's evaluator, which answers each run's pool and sort key. A failed check
+or a failed order holds the item with the reason `flow fault` and that one fault, and the evaluation
+writes no intent.
 
 The loop writes in one transaction, and only while the item's change count still holds the value it
 read. When the count moved, it writes nothing and reads the item again. The transaction writes:
@@ -62,9 +65,10 @@ stops once an evaluation writes no entry. A flow that files a new item on every 
 lets the loop stop.
 
 The engine writes filing keys as the flow wrote them. The loop stores each filing of a try item
-under `<try id>/<key>`, and strips that scope from every history key and going key it passes to the
-engine, so the replay sees the keys the flow wrote. The stored evaluation's filings hold the scoped
-keys.
+under `<try id>/<key>`, and strips that scope from each filing key in the history and the going keys
+it passes to the engine, so the replay sees the keys the flow wrote. Step, report and retry keys are
+stored as the flow wrote them, even when they start with the try id. The stored evaluation's filings
+hold the scoped keys.
 
 Each item keeps the cause of its latest change: the first fact of the last transaction that counted
 a change for it. A transaction that writes no fact keeps the cause before it. The stored evaluation
