@@ -148,8 +148,8 @@ interface ExploredPath {
   engine doesn't call the flow.
 - When the flow returns nothing, or is still pending after the drain, the verdict is `waiting`.
 - When the verdict is `waiting` and nothing the flow started can still settle, the verdict becomes
-  `hold`. With a used-up key, the reason is `attempts used up` and the key is the first used-up key
-  in intent order. With none, the reason is `nothing to wait for` and the key is null. Something can
+  `hold`. With a used-up key, the reason is `attempts used up` or `returns used up`, as below, and the
+  key is the first used-up key in intent order. With none, the reason is `nothing to wait for` and the key is null. Something can
   still settle while a start is `wanted` or `going`, a filed item is open, or the flow awaits a
   message.
 - An evaluation with a fault has the verdict `hold`, with the reason `flow fault`, and no intents.
@@ -236,7 +236,7 @@ Read [items](../../architecture/items.md#filing-editing-and-ending) and
 
 ## Accepted risks
 
-- **A new live commit marks every item on `live` stale at once.** It reaches the owner as a pause in
+- **A new live commit makes every item on `live` stale at the refresh loop's next pass.** It reaches the owner as a pause in
   claims while the loop works through them. The runner's status shows the count of stale items, and
   the pause ends by itself.
 - **A run that a changed flow no longer starts runs to its end, and no flow reads it.** It reaches

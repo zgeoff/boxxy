@@ -100,9 +100,9 @@ rolls back leaves no fact. A limit's `max` comes from the policy at each claim, 
 applies to the next claim and never takes a seat back.
 
 Pass the claim each run's worker plug-in and its version's plug-in settings. The claim writes that
-plug-in's settings into the fact's `with.inputs` under the plug-in's name, as canonical JSON, so the
-fact records a pin such as the SDK worker's skills source. It writes nothing there when the
-deployment sets none.
+plug-in's settings into the fact's `with.inputs`, its `RanWith.inputs`, under the plug-in's name, as
+canonical JSON, so the fact records a pin such as the SDK worker's skills source. It writes nothing
+there when the deployment sets none.
 
 The store adapter's benchmark fails when a claim over a store of open items passes the budget in
 [the dispatch design](../design/boxxy/dispatch.md#constraints). CI doesn't run it, so run

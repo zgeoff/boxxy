@@ -32,8 +32,8 @@ flowchart LR
 Read [the server](../../architecture/server.md) for the start-up refusals and the sink sender,
 which are built. `@boxxy/server/adapters` exports `tokenAuth` as the sketch below imports it. In
 place of the sketch's `sqliteStore` and `bunBundler`, it exports `openSQLiteStore(path)` and
-`createBunBundler`. Processes, feeds, `endTry` and the loop that sends the outbox to the reporters
-are not built yet.
+`createBunBundler`. Processes, feeds, `endTry` and a server loop that runs dispatch's reporter
+sender are not built yet.
 
 `@boxxy/server` is a library. A server install calls its start function once, with every part it
 picks. The default entry in boxxy's repo passes only boxxy's own parts.

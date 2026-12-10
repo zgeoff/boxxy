@@ -9,8 +9,8 @@ records the version it runs on when it is filed. [The engine](./engine.md) sends
 items to evaluate.
 
 Read [versions and the evaluator](../../architecture/versions.md) for the build, the put of a
-commit and the evaluator process, which are built. Drafts, the version an item records, and keeping
-a bundle across a restart are not built yet.
+commit and the evaluator process, which are built. Drafts and keeping a bundle across a restart are
+not built yet.
 
 ## Shape
 
