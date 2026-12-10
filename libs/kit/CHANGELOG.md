@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.9.4](https://github.com/zgeoff/boxxy/compare/@boxxy/kit@0.9.3...@boxxy/kit@0.9.4) (2026-12-10)
+
+### Features
+
+- **plugins:** run a hosted command as a step's process
+  ([#490](https://github.com/zgeoff/boxxy/issues/490))
+  ([b975959](https://github.com/zgeoff/boxxy/commit/b975959e12a58a85632be75dba61d023222a51e6))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/model bumped to 0.9.4
+
 ## [0.9.3](https://github.com/zgeoff/boxxy/compare/@boxxy/kit@0.9.2...@boxxy/kit@0.9.3) (2026-12-10)
 
 ### Miscellaneous Chores
