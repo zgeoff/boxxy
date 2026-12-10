@@ -76,9 +76,10 @@ The store adapter's benchmark fails when a claim over a store of open items pass
 
 The evaluation write stores an item's evaluation and replaces its wanted runs in one transaction,
 only when the item's change count still matches the count the evaluation was computed at. When the
-count moved, it writes nothing and answers `changed`, and the caller evaluates the item again. Each
-wanted run takes the display number after the newest attempt under its key, so a key wanted again
-after a claim never reuses a number.
+count moved, it writes nothing and answers `changed`, and the caller evaluates the item again. An
+item whose verdict is `end` keeps no wanted run, even when its flow started one before it ended.
+Each wanted run takes the display number after the newest attempt under its key, so a key wanted
+again after a claim never reuses a number.
 
 ## The store
 

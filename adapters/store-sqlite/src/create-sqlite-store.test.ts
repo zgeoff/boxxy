@@ -479,6 +479,24 @@ test('#claimNext takes a waiting run first once an edit of its item lowers its s
   });
 });
 
+test('#writeEvaluation stores no wanted run for an item whose verdict is end', async () => {
+  const ctx = await setupTest();
+
+  await ctx.store.withTransaction((transaction) => transaction.addChange('bx-1'));
+
+  await writeEvaluation({
+    store: ctx.store,
+    item: 'bx-1',
+    changes: 1,
+    evaluation: buildMockStoredEvaluation({ verdict: { kind: 'end', reason: 'done' } }),
+    wanted: [buildMockWantedRun()],
+  });
+
+  const claimed = await claimNext({ store: ctx.store, policy: ctx.policy, now: 2000 });
+
+  expect(claimed).toStrictEqual({ kind: 'none', waiting: 0, blocked: [] });
+});
+
 test('#writeEvaluation writes nothing when the change count moved', async () => {
   const ctx = await setupTest();
 

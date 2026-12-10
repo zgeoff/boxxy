@@ -18,7 +18,10 @@ export function writeEvaluation(input: WriteEvaluationInput): Promise<Evaluation
       return 'changed';
     }
 
-    await transaction.writeEvaluation(write);
+    await transaction.writeEvaluation({
+      ...write,
+      wanted: write.evaluation.verdict.kind === 'end' ? [] : write.wanted,
+    });
 
     return 'written';
   });
