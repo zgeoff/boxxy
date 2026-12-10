@@ -192,8 +192,9 @@ or `attempt.settled` only after it reads the attempt again in that transaction a
 still open. So an attempt gets at most one `attempt.started`, and one `attempt.returned` or one
 `attempt.settled` after its `attempt.claimed`, never both. An attempt gets no `attempt.started` when
 the worker refused its start, or when its start answer stayed unknown past the timeout. The SQLite
-adapter rolls back a transaction that writes a history entry whose fact isn't in its outbox, except
-a `filed-item-ended` entry, whose fact is the filed item's earlier `item.ended`.
+adapter rolls back a transaction that writes a history entry whose fact isn't in its outbox. A
+`filed-item-ended` entry is the exception: the filed item must have ended, which wrote its
+`item.ended`.
 
 The store gives each fact its `sequence` as it writes it. The sequence rises by one per fact with no
 gap, because a write that rolls back takes its number back with it, and the store never hands a

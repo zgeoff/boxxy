@@ -226,6 +226,10 @@ async function runFilingChecks(
     intent.kind === 'file' ? [{ ...intent, stored: toScopedKey(state.item.try, intent.key) }] : [],
   );
 
+  if (filings.length === 0) {
+    return { ok: true, value: new Map() };
+  }
+
   const held = await input.store.withTransaction((transaction) =>
     readHeldItems(
       transaction,

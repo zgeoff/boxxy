@@ -4,9 +4,9 @@ import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import type { StoreTables } from '../types.ts';
 
-// Each history row written after the row `afterRow` that no fact in the outbox describes, named for
-// an error. Every entry's fact comes after the fact `afterFact`, in the same transaction, except a
-// `filed-item-ended` entry's, which is the filed item's `item.ended`, written whenever it ended.
+// Each history row written after the row `afterRow` that no fact after the fact `afterFact`
+// describes, named for an error. A `filed-item-ended` entry needs no fact of its own transaction: it
+// needs the filed item to have ended, which wrote its `item.ended`.
 export async function readUnloggedEntries(
   db: Kysely<StoreTables>,
   afterRow: number,
@@ -23,20 +23,8 @@ export async function readUnloggedEntries(
   for (const row of rows) {
     const fact = pickEntryFact(row);
 
-    let query = db
-      .selectFrom('outbox')
-      .select('sequence')
-      .where((eb) => eb.fn('json_extract', ['fact', sql.lit('$.type')]), '=', fact.type);
-
-    if (fact.inTransaction) {
-      query = query.where('sequence', '>', afterFact);
-    }
-
-    for (const [path, value] of fact.fields) {
-      query = query.where((eb) => eb.fn('json_extract', ['fact', sql.lit(path)]), '=', value);
-    }
-
-    const found = await query.executeTakeFirst();
+    const found =
+      fact === null ? await readEndedItem(db, row) : await readFact(db, fact, afterFact);
 
     if (found === undefined) {
       unlogged.push(`the ${row.kind} entry ${row.sequence} of ${row.item}`);
@@ -60,12 +48,10 @@ interface EntryFact {
 
   // each JSON path of the fact with the value it must hold
   readonly fields: readonly (readonly [string, string])[];
-
-  // false for a fact written before the entry's transaction
-  readonly inTransaction: boolean;
 }
 
-function pickEntryFact(row: EntryRow): EntryFact {
+// null for a `filed-item-ended` entry
+function pickEntryFact(row: EntryRow): EntryFact | null {
   const keyed = (type: string, keyPath: string): EntryFact => {
     invariant(row.key !== null, `the ${row.kind} entry ${row.sequence} of ${row.item} has no key`);
 
@@ -75,12 +61,11 @@ function pickEntryFact(row: EntryRow): EntryFact {
         ['$.item', row.item],
         [keyPath, row.key],
       ],
-      inTransaction: true,
     };
   };
 
   return match(row.kind)
-    .returnType<EntryFact>()
+    .returnType<EntryFact | null>()
     .with('cancel', () => keyed('run.cancelled', '$.run.key'))
     .with('retry', () => keyed('run.retried', '$.key'))
     .with('report', () => keyed('report.sent', '$.key'))
@@ -93,13 +78,11 @@ function pickEntryFact(row: EntryRow): EntryFact {
           ['$.item', row.item],
           ['$.name', row.name],
         ],
-        inTransaction: true,
       };
     })
     .with('close', () => ({
       type: 'item.ended',
       fields: [['$.item', row.item]],
-      inTransaction: true,
     }))
     .with('attempt', () => {
       invariant(
@@ -113,15 +96,35 @@ function pickEntryFact(row: EntryRow): EntryFact {
           ['$.item', row.item],
           ['$.attempt.attemptId', row.attempt_id],
         ],
-        inTransaction: true,
       };
     })
-    .with('filed-item-ended', () => {
-      invariant(row.key !== null, `the filed-item-ended entry ${row.sequence} has no key`);
-
-      return { type: 'item.ended', fields: [['$.item', row.key]], inTransaction: false };
-    })
+    .with('filed-item-ended', () => null)
     .otherwise((kind) => {
       throw new Error(`the store never writes a history entry of kind ${kind}`);
     });
+}
+
+function readEndedItem(db: Kysely<StoreTables>, row: EntryRow) {
+  invariant(row.key !== null, `the filed-item-ended entry ${row.sequence} has no key`);
+
+  return db
+    .selectFrom('items')
+    .select('key')
+    .where('key', '=', row.key)
+    .where('state', '=', 'ended')
+    .executeTakeFirst();
+}
+
+function readFact(db: Kysely<StoreTables>, fact: EntryFact, afterFact: number) {
+  let query = db
+    .selectFrom('outbox')
+    .select('sequence')
+    .where('sequence', '>', afterFact)
+    .where((eb) => eb.fn('json_extract', ['fact', sql.lit('$.type')]), '=', fact.type);
+
+  for (const [path, value] of fact.fields) {
+    query = query.where((eb) => eb.fn('json_extract', ['fact', sql.lit(path)]), '=', value);
+  }
+
+  return query.executeTakeFirst();
 }
