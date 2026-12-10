@@ -17,5 +17,6 @@
   "apps/server": "0.9.0",
   "adapters/auth-token": "0.9.0",
   "plugins/sink-jsonl": "0.9.0",
-  "plugins/reporter-jsonl": "0.9.0"
+  "plugins/reporter-jsonl": "0.9.0",
+  "plugins/github": "0.9.0"
 }

@@ -27,6 +27,7 @@
         "@boxxy/engine",
         "@boxxy/evaluator-subprocess",
         "@boxxy/git-subprocess",
+        "@boxxy/github",
         "@boxxy/kit",
         "@boxxy/model",
         "@boxxy/prompt-template",
@@ -114,6 +115,10 @@
     },
     "plugins/reporter-jsonl": {
       "component": "@boxxy/reporter-jsonl",
+      "initial-version": "0.1.0"
+    },
+    "plugins/github": {
+      "component": "@boxxy/github",
       "initial-version": "0.1.0"
     }
   }
