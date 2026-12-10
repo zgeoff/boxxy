@@ -208,3 +208,28 @@ test('it answers the next request from a new evaluator after one exits', async (
     next: { kind: 'evaluated', evaluation: { verdict: { kind: 'hold', reason: 'answered' } } },
   });
 });
+
+test('it kills an evaluator stopped while it starts, and fails the request it was starting for', async () => {
+  const ctx = setupTest();
+  const evaluator = ctx.startEvaluator(buildNoteDeployment());
+  const checking = evaluator.request({ kind: 'check', live: null });
+
+  await Promise.resolve();
+
+  evaluator.stop();
+
+  const reply = await checking;
+
+  expect(reply).toStrictEqual({ kind: 'load-failed', message: 'the evaluator was stopped' });
+});
+
+test('it starts no evaluator for a request made after a stop', async () => {
+  const ctx = setupTest();
+  const evaluator = ctx.startEvaluator(buildNoteDeployment());
+
+  evaluator.stop();
+
+  const reply = await evaluator.request({ kind: 'check', live: null });
+
+  expect(reply).toStrictEqual({ kind: 'load-failed', message: 'the evaluator was stopped' });
+});

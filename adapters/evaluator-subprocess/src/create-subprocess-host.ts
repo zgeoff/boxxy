@@ -31,33 +31,45 @@ interface ChildEvaluator {
   readonly hasExited: () => boolean;
 }
 
+const stoppedReply: EvaluatorReply = { kind: 'load-failed', message: 'the evaluator was stopped' };
+
 function createEvaluatorProcess(load: EvaluatorLoad, clock: Clock): EvaluatorProcess {
   let child: ChildEvaluator | null = null;
+  let isStopped = false;
   let queue: Promise<void> = Promise.resolve();
 
   const send = async (request: EvaluatorRequest): Promise<EvaluatorReply> => {
-    // An evaluator that crashed is replaced as one that timed out is.
-    if (child === null || child.hasExited()) {
-      const started = createChildEvaluator(load, clock);
+    if (isStopped) {
+      return stoppedReply;
+    }
 
-      const isReady = await started.ready;
+    // An evaluator that crashed is replaced as one that timed out is. The child is kept while it
+    // starts, so a stop kills it.
+    const current = child === null || child.hasExited() ? createChildEvaluator(load, clock) : child;
 
-      if (!isReady) {
-        started.kill();
+    child = current;
 
-        return { kind: 'timed-out', limitMs: loadLimitMs };
-      }
+    const isReady = await current.ready;
 
-      child = started;
+    if (isStopped) {
+      return stoppedReply;
+    }
+
+    if (!isReady) {
+      current.kill();
+
+      child = null;
+
+      return { kind: 'timed-out', limitMs: loadLimitMs };
     }
 
     // A check loads the deployment for the first time, so it gets a load's limit.
     const limitMs = request.kind === 'check' ? loadLimitMs : requestLimitMs;
 
-    const reply = await child.ask(request, limitMs);
+    const reply = await current.ask(request, limitMs);
 
     if (reply.kind === 'timed-out') {
-      child.kill();
+      current.kill();
 
       child = null;
     }
@@ -81,6 +93,7 @@ function createEvaluatorProcess(load: EvaluatorLoad, clock: Clock): EvaluatorPro
       }
     },
     stop: () => {
+      isStopped = true;
       child?.kill();
       child = null;
     },
