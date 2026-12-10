@@ -69,10 +69,9 @@ result and no `cancel` entry.
 ## Filings
 
 `items.file` records a `file` intent with the item type, title, body and fields the flow gave, under
-the key the flow gave. The engine sees no try, so it writes unscoped filing keys, and the refresh
-loop scopes a try item's filing keys to its try id when it stores them. The engine checks neither
-the item type nor the fields, and leaves both to the refresh loop, as the
-[engine design](../design/boxxy/engine.md#constraints) says.
+the key the flow gave. The engine sees no try, so it writes unscoped filing keys. The engine checks
+neither the item type nor the fields. The refresh loop checks both, and scopes a try item's filing
+keys to the try, as the [engine design](../design/boxxy/engine.md#constraints) says.
 
 The engine records the `file` intent on every evaluation until the history holds a
 `filed-item-ended` entry under the key, so each stored evaluation lists every filing still open.

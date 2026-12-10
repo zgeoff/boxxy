@@ -34,8 +34,8 @@ in the same evaluator as `evaluate`.
 - The server routes an item once, when it files it, whether a person, a source or a flow files it.
   The filing stores the flow's name on the item and on its `item.filed` fact, and no later
   evaluation routes it again. A changed route applies only to items filed after the change.
-- A refusal from `route` files nothing: the API answers `fields_refused`, a flow's
-  filing is a `filing-refused` fault, and a source logs the filing it dropped.
+- A refusal from `route` files nothing: the API answers `fields_refused`, a flow's filing is a
+  `filing-refused` fault, and a source logs the filing it dropped.
 - A route that throws or passes the evaluator's time limit files nothing, the same way.
 
 ### The history
@@ -169,11 +169,10 @@ interface ExploredPath {
   fault.
 - A report under a key the history holds a `report` entry for sends nothing.
 - The nth call of `messages.next(name)` in one evaluation resolves with the value and the sender of
-  the nth `message` entry of that name, and stays pending while the history holds fewer. Each name pending
-  at the end of the evaluation goes in `awaits`.
+  the nth `message` entry of that name, and stays pending while the history holds fewer. Each name
+  pending at the end of the evaluation goes in `awaits`.
 - The handle of a filed item resolves with the reason and value of the `filed-item-ended` entry
-  under its key.
-  Its `state()` is `done` with that entry, else `going`.
+  under its key. Its `state()` is `done` with that entry, else `going`.
 - When the history holds a `close` entry, the verdict is `end` with the entry's reason, and the
   engine doesn't call the flow.
 - When the flow returns nothing, or is still pending after the drain, the verdict is `waiting`.
@@ -212,9 +211,11 @@ interface ExploredPath {
   gets the entry in the transaction that stores the evaluation.
 - Before the refresh loop files anything, it checks each `file` intent: the version has the item
   type, the type's schema accepts the fields, and the item routes to a flow that accepts them. A
-  filing that fails any of these is an
-  `unknown-item-type` or a `filing-refused` fault on the filing item, which holds with `flow fault`
-  and files nothing.
+  filing that fails any of these is an `unknown-item-type` or a `filing-refused` fault on the
+  filing item, which holds with `flow fault` and files nothing.
+- The engine writes filing keys unscoped. The refresh loop scopes each filing key of a try item to
+  the try id when it stores the filing, and strips that scope from every key it passes back to
+  `evaluate`, so a replay sees the keys the flow wrote.
 - A filed item is stored stale and evaluated by the refresh loop. No evaluation runs inside another.
 - An item whose own fields its item type's schema, or its flow's `input`, refuses, such as after an
   edit, holds with a `fields-refused` fault.
