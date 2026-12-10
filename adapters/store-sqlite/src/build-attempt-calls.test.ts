@@ -585,6 +585,25 @@ test('it writes attempt.started before attempt.settled for a reconciling attempt
   ]);
 });
 
+test('it settles a reconciling attempt the worker reports done past its timeout', async () => {
+  const ctx = await setupTest();
+  const attemptId = await ctx.seed.claimedAttempt('bx-1', 1000);
+
+  const worker = createScriptedWorker({
+    starts: [
+      { kind: 'unknown', reason: 'the call timed out' },
+      { kind: 'unknown', reason: 'the call timed out' },
+    ],
+    readings: [{ kind: 'done', outcome: 'built', value: { sha: 'abc' }, usage: buildMockUsage() }],
+  });
+
+  await ctx.tick(worker, attemptId, 2000);
+
+  const state = await ctx.tick(worker, attemptId, 1000 + 31 * 60_000);
+
+  expect(state).toBe('succeeded');
+});
+
 test('it times out a reconciling attempt whose start answer stays unknown', async () => {
   const ctx = await setupTest();
   const attemptId = await ctx.seed.claimedAttempt('bx-1', 1000);
