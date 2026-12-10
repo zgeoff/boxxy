@@ -1,0 +1,501 @@
+import { expect, onTestFinished, spyOn, test } from 'bun:test';
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import type { HostedAttempt, Reading, WorkerPort } from '@boxxy/model';
+import { waitFor } from '@zgeoff/testing';
+import { createFakeClock } from '@zgeoff/testing/clock';
+import { createTempDir } from '@zgeoff/testing/fs';
+import { createGitRepo, readGitEnv, readGitHead } from '@zgeoff/testing/git';
+import invariant from 'tiny-invariant';
+import { buildMockSessionError } from '../test-utils/build-mock-session-error.ts';
+import { buildMockSessionResult } from '../test-utils/build-mock-session-result.ts';
+import { buildMockStartRequest } from '../test-utils/build-mock-start-request.ts';
+import { buildStubQuery } from '../test-utils/build-stub-query.ts';
+import type { QueryScript } from '../test-utils/build-stub-query.ts';
+import { getSkillsPluginPath } from './get-skills-plugin-path.ts';
+import { getWorktreePath } from './get-worktree-path.ts';
+import { workerAgentSdk } from './worker-agent-sdk.ts';
+
+function setupTest() {
+  const work = createTempDir('worker-agent-sdk');
+  const root = path.join(work.path, 'root');
+  const gitEnv = readGitEnv(work.path);
+
+  const remotes = new Map<string, string>();
+
+  const clock = createFakeClock({ startMs: 1000 });
+
+  const config = {
+    root,
+    agents: {
+      builder: {
+        env: { ANTHROPIC_API_KEY: 'sk-invented-builder-key' },
+        tools: ['Read', 'Edit', 'Write'],
+      },
+      'live-check': {
+        env: { PROD_TOKEN: 'invented-prod-token' },
+        tools: ['Read'],
+        steps: ['verify'],
+        repos: ['acme/widgets'],
+      },
+    },
+  };
+
+  return {
+    root,
+    gitEnv,
+    remotes,
+    buildWorker: (scripts: readonly QueryScript[]) => {
+      const stub = buildStubQuery(scripts);
+
+      const plugin = workerAgentSdk(config, {
+        runQuery: stub.runQuery,
+        clock,
+        gitEnv,
+        toRemoteURL: (repo) => remotes.get(repo) ?? path.join(work.path, 'missing', repo),
+      });
+
+      const port = plugin.hosts['agent-session'];
+
+      invariant(port, 'the plug-in hosts agent-session');
+
+      return { plugin, port, calls: stub.calls };
+    },
+    readEnd: (port: WorkerPort, attempt: HostedAttempt): Promise<Reading> =>
+      waitFor(async () => {
+        const reading = await port.read(attempt);
+
+        invariant(reading.kind !== 'going', 'the query is still going');
+
+        return reading;
+      }),
+  };
+}
+
+test("it runs the query in a worktree at the default branch's head and reads its structured output as the step's outcome", async () => {
+  const ctx = setupTest();
+
+  const widgets = await createGitRepo(ctx.gitEnv, [
+    { message: 'start', files: { 'README.md': 'widgets' } },
+  ]);
+
+  const [startCommit] = widgets.commits;
+
+  invariant(startCommit, 'the repo has a commit');
+
+  ctx.remotes.set('acme/widgets', widgets.path);
+
+  const worker = ctx.buildWorker([
+    {
+      messages: [
+        { type: 'assistant' },
+        buildMockSessionResult({
+          structured_output: { result: { outcome: 'opened', value: { number: 7 } } },
+          total_cost_usd: 0.42,
+          modelUsage: {
+            'claude-sonnet-4-5': {
+              inputTokens: 1200,
+              outputTokens: 300,
+              cacheReadInputTokens: 5000,
+              cacheCreationInputTokens: 800,
+            },
+          },
+        }),
+      ],
+    },
+  ]);
+
+  const started = await worker.port.start(buildMockStartRequest({ attemptId: 'at_1' }));
+
+  invariant(started.kind === 'started' && started.session !== null, 'the start was refused');
+
+  const reading = await ctx.readEnd(worker.port, { attemptId: 'at_1', session: started.session });
+  const head = await readGitHead(getWorktreePath(ctx.root, 'at_1'), ctx.gitEnv);
+
+  expect(started).toStrictEqual({
+    kind: 'started',
+    session: expect.any(String),
+    recorded: { repo: 'acme/widgets', startCommit, sessionId: started.session, modelUsage: '{}' },
+  });
+
+  expect(reading).toStrictEqual({
+    kind: 'done',
+    outcome: 'opened',
+    value: { number: 7 },
+    usage: {
+      kind: 'reported',
+      models: [
+        {
+          provider: 'anthropic',
+          model: 'claude-sonnet-4-5',
+          inputTokens: 7000,
+          outputTokens: 300,
+          cacheReadInputTokens: 5000,
+          cacheWriteInputTokens: 800,
+        },
+      ],
+      cost: { usd: 0.42, basis: 'list-price' },
+    },
+  });
+
+  expect(worker.calls).toStrictEqual([
+    {
+      prompt: 'Build Fix the parser from {"spec":"Fix the parser"}.',
+      options: {
+        cwd: getWorktreePath(ctx.root, 'at_1'),
+        model: 'claude-sonnet-4-5',
+        effort: 'high',
+        tools: ['Read', 'Edit'],
+        allowedTools: ['Read', 'Edit'],
+        permissionMode: 'dontAsk',
+        plugins: [{ type: 'local', path: getSkillsPluginPath(ctx.root, 'at_1') }],
+        env: { ANTHROPIC_API_KEY: 'sk-invented-builder-key' },
+        outputFormat: {
+          type: 'json_schema',
+          schema: {
+            type: 'object',
+            properties: { result: { type: 'object' } },
+            required: ['result'],
+          },
+        },
+        abortController: expect.any(AbortController),
+        sessionId: started.session,
+      },
+    },
+  ]);
+
+  expect(head).toBe(startCommit);
+});
+
+test('it reads a result that says the account hit its usage limit as usage-limit', async () => {
+  const ctx = setupTest();
+
+  const worker = ctx.buildWorker([
+    {
+      messages: [
+        buildMockSessionResult({ is_error: true, result: "You've hit your limit · resets 5pm" }),
+      ],
+    },
+  ]);
+
+  const request = buildMockStartRequest({ context: { item: 'bx-1', title: 'Fix', fields: {} } });
+
+  const started = await worker.port.start(request);
+
+  invariant(started.kind === 'started', 'the start was refused');
+
+  const reading = await ctx.readEnd(worker.port, { attemptId: 'at_1', session: started.session });
+
+  expect(reading).toStrictEqual({
+    kind: 'usage-limit',
+    usage: expect.objectContaining({ kind: 'reported' }),
+  });
+});
+
+test("it resumes a continued session in that session's worktree and reports only the new totals", async () => {
+  const ctx = setupTest();
+
+  const worker = ctx.buildWorker([
+    {
+      messages: [
+        buildMockSessionResult({
+          total_cost_usd: 0.5,
+          modelUsage: {
+            'claude-sonnet-4-5': {
+              inputTokens: 1000,
+              outputTokens: 200,
+              cacheReadInputTokens: 0,
+              cacheCreationInputTokens: 0,
+            },
+          },
+        }),
+      ],
+    },
+    {
+      messages: [
+        buildMockSessionResult({
+          total_cost_usd: 0.75,
+          modelUsage: {
+            'claude-sonnet-4-5': {
+              inputTokens: 1600,
+              outputTokens: 250,
+              cacheReadInputTokens: 0,
+              cacheCreationInputTokens: 0,
+            },
+          },
+        }),
+      ],
+    },
+  ]);
+
+  const noRepo = { item: 'bx-1', title: 'Fix', fields: {} };
+
+  const first = await worker.port.start(
+    buildMockStartRequest({ attemptId: 'at_1', context: noRepo }),
+  );
+
+  invariant(first.kind === 'started', 'the first start was refused');
+
+  const firstAttempt = { attemptId: 'at_1', session: first.session };
+
+  await ctx.readEnd(worker.port, firstAttempt);
+
+  const second = await worker.port.start(
+    buildMockStartRequest({ attemptId: 'at_2', context: noRepo, continues: firstAttempt }),
+  );
+
+  const reading = await ctx.readEnd(worker.port, { attemptId: 'at_2', session: first.session });
+
+  expect(reading).toMatchObject({
+    usage: {
+      kind: 'reported',
+      models: [{ model: 'claude-sonnet-4-5', inputTokens: 600, outputTokens: 50 }],
+      cost: { usd: 0.25, basis: 'list-price' },
+    },
+  });
+
+  expect({ second, options: worker.calls[1]?.options }).toMatchObject({
+    second: { kind: 'started', session: first.session },
+    options: { cwd: getWorktreePath(ctx.root, 'at_1'), resume: first.session },
+  });
+});
+
+test('it starts fresh, and records so, when the session the run continues is not on this host', async () => {
+  const ctx = setupTest();
+  const worker = ctx.buildWorker([{ messages: [buildMockSessionResult()] }]);
+
+  const started = await worker.port.start(
+    buildMockStartRequest({
+      attemptId: 'at_2',
+      context: { item: 'bx-1', title: 'Fix', fields: {} },
+      continues: { attemptId: 'at_1', session: '0b6f9a3e-1d2c-4e5f-8a7b-9c0d1e2f3a4b' },
+    }),
+  );
+
+  expect(started).toStrictEqual({
+    kind: 'started',
+    session: expect.not.stringMatching('0b6f9a3e-1d2c-4e5f-8a7b-9c0d1e2f3a4b'),
+    recorded: { sessionId: expect.any(String), modelUsage: '{}', fresh: 'true' },
+  });
+});
+
+test('it starts a rerun at the commit the past run recorded', async () => {
+  const ctx = setupTest();
+
+  const widgets = await createGitRepo(ctx.gitEnv, [
+    { message: 'start', files: { 'README.md': 'widgets' } },
+    { message: 'later', files: { 'README.md': 'widgets, later' } },
+  ]);
+
+  const [startCommit] = widgets.commits;
+
+  invariant(startCommit, 'the repo has a first commit');
+
+  ctx.remotes.set('acme/widgets', widgets.path);
+
+  const worker = ctx.buildWorker([{ messages: [buildMockSessionResult()] }]);
+
+  await worker.port.start(buildMockStartRequest({ rerun: { startCommit } }));
+
+  const head = await readGitHead(getWorktreePath(ctx.root, 'at_1'), ctx.gitEnv);
+
+  expect(head).toBe(startCommit);
+});
+
+test('it refuses a run in a repo its agent does not list, with the reason agent out of scope', async () => {
+  const ctx = setupTest();
+  const worker = ctx.buildWorker([]);
+
+  const request = buildMockStartRequest({
+    step: 'verify',
+    settings: {
+      agent: 'live-check',
+      model: 'claude-sonnet-4-5',
+      effort: 'high',
+      prompt: 'prompts/build.md',
+      tools: ['Read'],
+      skills: [],
+    },
+    context: { item: 'bx-1', title: 'Fix', fields: { repo: 'acme/gadgets' } },
+  });
+
+  const started = await worker.port.start(request);
+
+  expect(started).toStrictEqual({ kind: 'refused', cause: 'other', reason: 'agent out of scope' });
+});
+
+test("it copies each skill the recipe names from the skills source at the deployment's pin", async () => {
+  const ctx = setupTest();
+
+  const skills = await createGitRepo(ctx.gitEnv, [
+    { message: 'pinned', files: { 'skills/review/SKILL.md': 'Review the change.' } },
+    { message: 'later', files: { 'skills/review/SKILL.md': 'Review it later.' } },
+  ]);
+
+  const [ref] = skills.commits;
+
+  invariant(ref, 'the skills source has a first commit');
+
+  ctx.remotes.set('acme/skills', skills.path);
+
+  const worker = ctx.buildWorker([{ messages: [buildMockSessionResult()] }]);
+
+  await worker.port.start(
+    buildMockStartRequest({
+      context: { item: 'bx-1', title: 'Fix', fields: {} },
+      settings: {
+        agent: 'builder',
+        model: 'claude-sonnet-4-5',
+        effort: 'high',
+        prompt: 'prompts/build.md',
+        tools: ['Read'],
+        skills: ['review'],
+      },
+      pluginSettings: { skills: { source: 'acme/skills', ref } },
+    }),
+  );
+
+  const skillsPlugin = getSkillsPluginPath(ctx.root, 'at_1');
+  const skill = readFileSync(path.join(skillsPlugin, 'skills', 'review', 'SKILL.md'), 'utf8');
+
+  expect(skill).toBe('Review the change.');
+});
+
+test("it puts a try's id in the agent's environment and its prompt", async () => {
+  const ctx = setupTest();
+  const worker = ctx.buildWorker([{ messages: [buildMockSessionResult()] }]);
+
+  await worker.port.start(
+    buildMockStartRequest({
+      context: { item: 'bx-1', title: 'Fix', fields: {} },
+      try: { id: 'try_4' },
+    }),
+  );
+
+  expect(worker.calls[0]).toMatchObject({
+    prompt:
+      'Build Fix from {"spec":"Fix the parser"}.\n\nThis run is on the try try_4. Push only to branches under try/try_4/, and open each pull request as a draft labelled try.',
+    options: { env: { ANTHROPIC_API_KEY: 'sk-invented-builder-key', BOXXY_TRY: 'try_4' } },
+  });
+});
+
+test('it starts nothing for a second start under the same attempt id', async () => {
+  const ctx = setupTest();
+  const worker = ctx.buildWorker([{ messages: [buildMockSessionResult()] }]);
+  const request = buildMockStartRequest({ context: { item: 'bx-1', title: 'Fix', fields: {} } });
+
+  const first = await worker.port.start(request);
+  const second = await worker.port.start(request);
+
+  expect({ second, calls: worker.calls.length }).toStrictEqual({ second: first, calls: 1 });
+});
+
+test('it aborts a stopped query, which then reads failed', async () => {
+  const ctx = setupTest();
+  const worker = ctx.buildWorker([{ messages: [{ type: 'assistant' }], holdsUntilAbort: true }]);
+
+  const started = await worker.port.start(
+    buildMockStartRequest({ context: { item: 'bx-1', title: 'Fix', fields: {} } }),
+  );
+
+  invariant(started.kind === 'started', 'the start was refused');
+
+  const attempt = { attemptId: 'at_1', session: started.session };
+
+  const stopped = await worker.port.stop(attempt);
+  const reading = await ctx.readEnd(worker.port, attempt);
+
+  expect(stopped).toBe('stopped');
+
+  expect(reading).toStrictEqual({
+    kind: 'failed',
+    reason: 'the attempt was stopped',
+    usage: { kind: 'unavailable' },
+  });
+});
+
+test("it removes a forgotten attempt's worktree, and reads the attempt as gone", async () => {
+  const ctx = setupTest();
+  const worker = ctx.buildWorker([{ messages: [buildMockSessionResult()] }]);
+
+  const started = await worker.port.start(
+    buildMockStartRequest({ context: { item: 'bx-1', title: 'Fix', fields: {} } }),
+  );
+
+  invariant(started.kind === 'started', 'the start was refused');
+
+  const attempt = { attemptId: 'at_1', session: started.session };
+
+  const forgotten = await worker.port.forget(attempt);
+  const reading = await worker.port.read(attempt);
+  const again = await worker.port.forget(attempt);
+
+  expect(forgotten).toBe('forgotten');
+
+  expect({
+    worktree: existsSync(getWorktreePath(ctx.root, 'at_1')),
+    reading,
+    again,
+  }).toStrictEqual({ worktree: false, reading: { kind: 'gone' }, again: 'absent' });
+});
+
+test('it reads an attempt it never started as gone, and stops it as absent', async () => {
+  const ctx = setupTest();
+  const worker = ctx.buildWorker([]);
+  const attempt = { attemptId: 'at_7', session: null };
+
+  const reading = await worker.port.read(attempt);
+  const stopped = await worker.port.stop(attempt);
+
+  expect({ reading, stopped }).toStrictEqual({ reading: { kind: 'gone' }, stopped: 'absent' });
+});
+
+test("it keeps an agent's secret out of every start answer, reading and stderr line", async () => {
+  const ctx = setupTest();
+  const stderr = spyOn(process.stderr, 'write');
+
+  onTestFinished(() => stderr.mockRestore());
+
+  const consoleError = spyOn(console, 'error');
+
+  onTestFinished(() => consoleError.mockRestore());
+
+  const worker = ctx.buildWorker([
+    { messages: [buildMockSessionResult()] },
+    { messages: [buildMockSessionError()] },
+  ]);
+
+  const noRepo = { item: 'bx-1', title: 'Fix', fields: {} };
+
+  const answers = [
+    await worker.port.start(buildMockStartRequest({ attemptId: 'at_1', context: noRepo })),
+    await worker.port.start(buildMockStartRequest({ attemptId: 'at_2', context: noRepo })),
+    await worker.port.start(buildMockStartRequest({ attemptId: 'at_3' })),
+    await ctx.readEnd(worker.port, { attemptId: 'at_1', session: null }),
+    await ctx.readEnd(worker.port, { attemptId: 'at_2', session: null }),
+  ];
+
+  const written = JSON.stringify([answers, stderr.mock.calls, consoleError.mock.calls]);
+
+  expect(written).not.toContain('sk-invented-builder-key');
+});
+
+test("it refuses a recipe that asks for a tool its agent entry lacks, at the version's put", () => {
+  const ctx = setupTest();
+  const worker = ctx.buildWorker([]);
+
+  const recipe = {
+    step: 'build',
+    worker: 'agent-session',
+    settings: {
+      agent: 'builder',
+      model: 'claude-sonnet-4-5',
+      effort: 'high',
+      prompt: 'prompts/build.md',
+      tools: ['Read', 'Bash'],
+      skills: [],
+    },
+  };
+
+  expect(worker.plugin.refuseRecipe(recipe)).toBe("the tool Bash is outside agent builder's tools");
+});
