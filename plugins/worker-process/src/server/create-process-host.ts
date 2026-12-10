@@ -9,6 +9,7 @@ import {
   repoNameSchema,
 } from '@boxxy/worker-agent-sdk/server';
 import type { GitAccess } from '@boxxy/worker-agent-sdk/server';
+import { z } from 'zod';
 import type { ProcessHostDependencies } from './types.ts';
 
 export interface ProcessHostConfig {
@@ -61,9 +62,10 @@ export function createProcessHost(
       };
     }
 
-    const input = await body.process.step.input.parseAsync(request.input);
     const settings = await body.process.settings.parseAsync(request.settings);
 
+    // the engine stored the input that the step's schema output, so a transform must not run twice
+    const input = z.record(z.string(), z.unknown()).parse(request.input);
     const argv = body.run.command(input, settings);
     const folder = getWorktreePath(config.root, request.attemptId);
 

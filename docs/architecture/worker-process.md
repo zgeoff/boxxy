@@ -9,7 +9,7 @@ a restart loses each one, and the attempt reads `gone`.
 
 ```mermaid
 flowchart LR
-  start[start] --> parse[parse input and settings]
+  start[start] --> parse[parse settings]
   parse --> tree[worktree at the start commit]
   tree --> command[the command, with its own env]
   command -->|exit| outcome["the body's outcome(folder, exit)"]
@@ -49,10 +49,11 @@ mirror, so two plug-ins on one `root` can fetch into one mirror at once.
 
 ## The command
 
-The worker parses the run's input with the step's input schema and the recipe's settings with the
-process's settings schema, then calls `command` for the argv. A start that throws, such as on input
-the schema refuses, a failed clone or a command that can't be found, refuses the attempt with the
-thrown message.
+The worker parses the recipe's settings with the process's settings schema, then calls `command` for
+the argv. It passes the run's input as the engine stored it, already the output of the step's input
+schema, so a schema's transform runs once. A start that throws, such as on settings the schema
+refuses, a failed clone or a command that can't be found, refuses the attempt with the thrown
+message.
 
 The command's environment is what `env` returns for the attempt's try, and nothing of the server's,
 so a credential reaches only the command whose body names it. Bun looks up the command's first

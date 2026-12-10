@@ -98,6 +98,45 @@ test("it passes the command's exit code and stdout to outcome, and reads its res
   });
 });
 
+test('it passes command the input as the step parsed it, without parsing it again', async () => {
+  const ctx = setupTest();
+
+  const count = defineStep({
+    name: 'count',
+    input: z.object({ limit: z.string().transform(Number) }),
+    outcomes: { read: z.object({ code: z.number(), stdout: z.string() }) },
+  });
+
+  const counter = defineProcess({
+    name: 'counter',
+    step: count,
+    settings: z.object({}),
+    effects: 'read',
+  });
+
+  const port = ctx.buildPort([
+    hostProcess(counter, {
+      command: (input) => [process.execPath, '-e', `console.log(${String(input.limit + 1)})`],
+      env: () => ({}),
+      outcome: (_folder, exit) =>
+        Promise.resolve({
+          result: { outcome: 'read', value: { code: exit.code, stdout: exit.stdout } },
+        }),
+    }),
+  ]);
+
+  await port.start(buildMockStartRequest({ function: 'counter', input: { limit: 42 } }));
+
+  const reading = await ctx.readEnd(port, { attemptId: 'at_1', session: 'at_1' });
+
+  expect(reading).toStrictEqual({
+    kind: 'done',
+    outcome: 'read',
+    value: { code: 0, stdout: '43\n' },
+    usage: { kind: 'unavailable' },
+  });
+});
+
 test('it reads the usage that outcome returns as the attempt usage', async () => {
   const ctx = setupTest();
 

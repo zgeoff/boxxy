@@ -31,8 +31,8 @@ export interface ProcessRun<S extends AnyStep, SettingsSchema extends z.ZodObjec
   readonly outcome: (folder: string, exit: ProcessExit) => Promise<ProcessOutcome<S>>;
 }
 
-// The server's `proc` worker parses the input and the settings with the process's schemas before it
-// calls `command`.
+// The server's `proc` worker parses the settings with the process's schema before it calls
+// `command`. The input arrives already parsed by the step's schema.
 export interface ProcessBody {
   readonly process: AnyProcessHandle;
   readonly run: ProcessRun<AnyStep, z.ZodObject>;
