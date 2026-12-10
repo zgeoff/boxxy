@@ -197,7 +197,8 @@ a batch only when the sink answers `stored`. When the sink answers `retry`, the 
 batch's end, so the sink gets the same batch again, with no fact written since added to it and none
 taken out, even when the batch size drops. A `refused-batch` or `refused-sink` answer leaves the
 cursor where it was, and the sender answers `stopped` with the batch's first sequence and the
-reason. Send that sink nothing more until the server starts again.
+reason. The sender keeps no memory of the stop, so a later call sends the refused batch again. The
+caller that gets `stopped` sends that sink nothing more until the server starts again.
 
 A reporter gets one delivery at a time: a `report.sent` fact that names it, or an `item.held` or
 `item.ended` fact that the item's flow binds to it. Pass every binding of the fact to that reporter,
@@ -205,8 +206,10 @@ each with its settings and the item's type, from the version the item runs on. T
 fact once for each binding. A fact about a try reaches no reporter. The reporter's cursor passes
 each fact it was offered, delivered or bound to no one, so unbound facts never hold it. A fact with
 a delivery the reporter answers `retry` to stays after the cursor, so the next call delivers it
-again under every binding, the ones the reporter already took included. A `refused` answer stops the
-reporter the way a refused batch stops a sink.
+again under every binding, the ones the reporter already took included. A `refused` answer leaves
+the cursor before the fact, and the sender answers `stopped` with the fact's sequence and the
+reason. The caller that gets `stopped` sends that reporter nothing more until the server starts
+again.
 
 ## The history
 
