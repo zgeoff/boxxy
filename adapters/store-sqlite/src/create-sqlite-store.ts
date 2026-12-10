@@ -6,6 +6,7 @@ import type {
   StoreTransaction,
   StoredWantedRun,
 } from '@boxxy/dispatch';
+import { ranWithSchema } from '@boxxy/model';
 import { buildSQLiteDialect } from '@zgeoff/kysely-bun-sqlite';
 import { Kysely, sql } from 'kysely';
 import type { Selectable } from 'kysely';
@@ -13,6 +14,7 @@ import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { buildAttemptCalls } from './build-attempt-calls.ts';
 import { buildHistoryCalls } from './build-history-calls.ts';
+import { buildOutboxCalls } from './outbox/build-outbox-calls.ts';
 import { parseJSON } from './parse-json.ts';
 import { parseTextBag } from './parse-text-bag.ts';
 import type { StoreTables } from './types.ts';
@@ -55,6 +57,7 @@ function buildTransaction(db: Kysely<StoreTables>): StoreTransaction {
           'item_evaluations.changes',
           'item_evaluations.evaluated_changes',
           'item_evaluations.version',
+          'item_evaluations.flow',
         ])
         .execute();
 
@@ -126,6 +129,7 @@ function buildTransaction(db: Kysely<StoreTables>): StoreTransaction {
 
     ...buildAttemptCalls(db),
     ...buildHistoryCalls(db),
+    ...buildOutboxCalls(db),
   };
 }
 
@@ -133,13 +137,15 @@ type WantedRunRow = Selectable<StoreTables['wanted_runs']> & {
   readonly changes: number;
   readonly evaluated_changes: number;
   readonly version: string | null;
+  readonly flow: string | null;
 };
 
 const sortKeySchema = z.array(z.union([z.string(), z.number(), z.boolean(), z.null()])).readonly();
+const recipeRanWithSchema = ranWithSchema.unwrap().omit({ recipe: true, input: true });
 
 function toStoredWantedRun(row: WantedRunRow): StoredWantedRun {
   invariant(
-    row.version !== null,
+    row.version !== null && row.flow !== null,
     `the wanted run ${row.key} of ${row.item} has no stored evaluation`,
   );
 
@@ -151,11 +157,15 @@ function toStoredWantedRun(row: WantedRunRow): StoredWantedRun {
     input: parseJSON(row.input),
     continues: row.continues,
     fields: parseTextBag(row.fields),
+    itemType: row.item_type,
+    try: row.try === 1,
+    ranWith: recipeRanWithSchema.parse(parseJSON(row.ran_with)),
     wantedAt: row.wanted_at,
     pool: row.pool,
     sortKey: row.sort_key === null ? null : sortKeySchema.parse(parseJSON(row.sort_key)),
     attempt: row.attempt,
     version: row.version,
+    flow: row.flow,
     stale: row.changes !== row.evaluated_changes,
   };
 }
@@ -178,6 +188,9 @@ async function writeClaim(db: Kysely<StoreTables>, claim: ClaimWrite): Promise<s
     .values({
       attempt_id: attemptId,
       item: claim.run.item,
+      item_type: claim.run.itemType,
+      flow: claim.run.flow,
+      try: claim.run.try ? 1 : 0,
       key: claim.run.key,
       step: claim.run.step,
       attempt: claim.run.attempt,
@@ -249,6 +262,9 @@ async function writeEvaluation(db: Kysely<StoreTables>, write: EvaluationWrite):
         input: JSON.stringify(run.input),
         continues: run.continues,
         fields: JSON.stringify(run.fields),
+        item_type: run.itemType,
+        try: run.try ? 1 : 0,
+        ran_with: JSON.stringify(run.ranWith),
         attempt: (newest?.attempt ?? 0) + 1,
         wanted_at: run.wantedAt,
         pool: run.pool,

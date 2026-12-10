@@ -6,9 +6,8 @@ its settings and its rules for a run that fails. Each `define*` function returns
 and reads no file, clock or environment, so a test loads a deployment's declarations the same way
 the server does. The types carry most of the checking: a recipe that a deployment could never run
 fails to compile, and `checkDeployment` returns each fault the types can't see that it can judge
-without a server install. `defineReporter` and `hostReporter` are still in
-[the reports and messages design](../design/boxxy/messages.md). The kit holds the type of a
-reporter, which a flow binds to its reports.
+without a server install. A reporter delivers a flow's reports, and the facts a flow binds to it, to
+a channel outside boxxy, such as a chat.
 
 A flow is the order of an item's work, and an item type routes each new item to a flow. A source
 files items on a schedule or on an event. A limit caps the runs that hold a seat at once, and a pool
@@ -19,9 +18,11 @@ A function is one async function from a step's input to one of its outcomes, whi
 declares and the server hosts. A process is a command that a plug-in runs for a step, declared the
 same way.
 
-The kit has two entries. A deployment and a plug-in's declaration entry import `@boxxy/kit`. Only a
-plug-in's server entry imports `@boxxy/kit/server`, which holds `hostFunction`, so the code that
-runs a function never reaches a deployment's bundle.
+The kit has two entries. A deployment and a plug-in's declaration entry import `@boxxy/kit`. A
+plug-in's server entry imports `@boxxy/kit/server`, which holds `hostFunction` and `hostReporter`.
+Never import `@boxxy/kit/server` from a deployment, so the code that runs a function or delivers a
+report never reaches a deployment's bundle. Dispatch imports the types of a delivery from
+`@boxxy/kit/server`.
 
 ## Steps and their extensions
 
@@ -57,6 +58,15 @@ continue a run, and each writes its `effects` in, as `write` when the declaratio
 A recipe whose worker serves one step must run a step of the same name. The types compare the names
 alone, because an extended step keeps its base's name and must still accept the plug-in's function
 for the base.
+
+## Reporters
+
+`defineReporter` declares a reporter by its name and the schema of its settings, and a flow binds
+each of its reports to a reporter with settings. `hostReporter` gives the reporter its code in a
+plug-in's server entry. The port it returns parses a binding's settings with the reporter's schema
+before the code runs. The port takes one delivery at a time: a report the flow sent, with the item's
+type, or one of boxxy's own facts, whole. It answers `delivered`, `retry` or `refused`. Read
+[dispatch](./dispatch.md#the-outbox) for what the sender does with each answer.
 
 ## Flows
 

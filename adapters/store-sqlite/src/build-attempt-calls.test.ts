@@ -16,6 +16,7 @@ import {
   defineStep,
   defineWorker,
 } from '@boxxy/kit';
+import type { Fact, Reading, StartOutcome } from '@boxxy/model';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { createSQLiteStore } from './create-sqlite-store.ts';
@@ -133,6 +134,11 @@ async function setupTest() {
     readHistory: (item: string) =>
       store.withTransaction((transaction) => transaction.readHistory(item)),
 
+    readFacts: () =>
+      store.withTransaction((transaction) =>
+        transaction.readFacts({ after: 0, through: null, limit: 100 }),
+      ),
+
     readSeatCounts: () => store.withTransaction((transaction) => transaction.readSeatCounts()),
 
     evaluateItem: async (item: string) => {
@@ -214,9 +220,12 @@ test('it starts a claimed attempt and stores what the worker recorded', async ()
   expect(attempt).toStrictEqual({
     attemptId,
     item: 'bx-1',
+    itemType: 'bug',
+    flow: 'fix',
     key: 'build/1',
     step: 'build',
     recipe: 'build-v1',
+    try: false,
     version: 'v-hash-1',
     attempt: 1,
     input: { spec: 'Fix the parser' },
@@ -544,6 +553,57 @@ test('it stores the start answer of a reconciling attempt the worker reports goi
   });
 });
 
+test('it writes attempt.started before attempt.settled for a reconciling attempt the worker reports done', async () => {
+  const ctx = await setupTest();
+  const attemptId = await ctx.seed.claimedAttempt('bx-1', 1000);
+
+  const done: Reading = {
+    kind: 'done',
+    outcome: 'built',
+    value: { sha: 'abc' },
+    usage: buildMockUsage(),
+  };
+
+  const worker = createScriptedWorker({
+    starts: [
+      { kind: 'unknown', reason: 'the call timed out' },
+      { kind: 'started', session: 'ses_2', recorded: { startCommit: '9f2c' } },
+    ],
+    readings: [done, done],
+  });
+
+  await ctx.tick(worker, attemptId, 2000);
+  await ctx.tick(worker, attemptId, 3000);
+  await ctx.tick(worker, attemptId, 4000);
+
+  const facts = await ctx.readFacts();
+
+  expect(facts).toStrictEqual([
+    expect.objectContaining({ type: 'attempt.claimed' }),
+    expect.objectContaining({ type: 'attempt.started', recorded: { startCommit: '9f2c' } }),
+    expect.objectContaining({ type: 'attempt.settled', how: { kind: 'done', outcome: 'built' } }),
+  ]);
+});
+
+test('it settles a reconciling attempt the worker reports done past its timeout', async () => {
+  const ctx = await setupTest();
+  const attemptId = await ctx.seed.claimedAttempt('bx-1', 1000);
+
+  const worker = createScriptedWorker({
+    starts: [
+      { kind: 'unknown', reason: 'the call timed out' },
+      { kind: 'unknown', reason: 'the call timed out' },
+    ],
+    readings: [{ kind: 'done', outcome: 'built', value: { sha: 'abc' }, usage: buildMockUsage() }],
+  });
+
+  await ctx.tick(worker, attemptId, 2000);
+
+  const state = await ctx.tick(worker, attemptId, 1000 + 31 * 60_000);
+
+  expect(state).toBe('succeeded');
+});
+
 test('it times out a reconciling attempt whose start answer stays unknown', async () => {
   const ctx = await setupTest();
   const attemptId = await ctx.seed.claimedAttempt('bx-1', 1000);
@@ -757,4 +817,252 @@ test('it returns a closing attempt that the worker lost', async () => {
   );
 
   expect(state).toBe('returned');
+});
+
+test('it writes attempt.started with what the worker recorded at the start', async () => {
+  const ctx = await setupTest();
+  const attemptId = await ctx.seed.claimedAttempt('bx-1', 1000);
+
+  const worker = createScriptedWorker({
+    starts: [{ kind: 'started', session: 'ses_9', recorded: { startCommit: '9f2c' } }],
+    readings: [],
+  });
+
+  await ctx.tick(worker, attemptId, Date.UTC(2026, 11, 8, 9, 30));
+
+  const facts = await ctx.readFacts();
+
+  expect(facts.at(-1)).toStrictEqual({
+    sequence: 2,
+    type: 'attempt.started',
+    item: 'bx-1',
+    at: '2026-12-08T09:30:00.000Z',
+    version: 'v-hash-1',
+    try: false,
+    attempt: {
+      itemType: 'bug',
+      flow: 'fix',
+      step: 'build',
+      key: 'build/1',
+      attemptId,
+      attempt: 1,
+    },
+    recorded: { startCommit: '9f2c' },
+  });
+});
+
+test('it writes attempt.settled with the outcome, its parsed value, the usage and what it touched', async () => {
+  const ctx = await setupTest();
+  const attemptId = await ctx.seed.runningAttempt('bx-1', 1000);
+
+  const worker = createScriptedWorker({
+    starts: [],
+    readings: [
+      {
+        kind: 'done',
+        outcome: 'built',
+        value: { sha: 'abc', extra: 1 },
+        usage: buildMockUsage(),
+        touched: ['github:pull_request:412'],
+      },
+    ],
+  });
+
+  await ctx.tick(worker, attemptId, Date.UTC(2026, 11, 8, 9, 30));
+
+  const facts = await ctx.readFacts();
+
+  expect(facts.at(-1)).toStrictEqual({
+    sequence: 3,
+    type: 'attempt.settled',
+    item: 'bx-1',
+    at: '2026-12-08T09:30:00.000Z',
+    version: 'v-hash-1',
+    try: false,
+    attempt: {
+      itemType: 'bug',
+      flow: 'fix',
+      step: 'build',
+      key: 'build/1',
+      attemptId,
+      attempt: 1,
+    },
+    how: { kind: 'done', outcome: 'built' },
+    value: { sha: 'abc' },
+    usage: buildMockUsage(),
+    touched: ['github:pull_request:412'],
+  });
+});
+
+test('it writes attempt.settled with an unavailable usage for an attempt with no reading', async () => {
+  const ctx = await setupTest();
+  const attemptId = await ctx.seed.claimedAttempt('bx-1', 1000);
+
+  const worker = createScriptedWorker({
+    starts: [{ kind: 'refused', cause: 'other', reason: 'unknown model' }],
+    readings: [],
+  });
+
+  await ctx.tick(worker, attemptId, 2000);
+
+  const facts = await ctx.readFacts();
+
+  expect(facts.at(-1)).toStrictEqual(
+    expect.objectContaining({
+      type: 'attempt.settled',
+      how: { kind: 'failed', cause: 'unknown model' },
+      usage: { kind: 'unavailable' },
+    }),
+  );
+});
+
+test('it writes attempt.returned with the reason and the usage', async () => {
+  const ctx = await setupTest();
+  const attemptId = await ctx.seed.runningAttempt('bx-1', 1000);
+
+  const worker = createScriptedWorker({
+    starts: [],
+    readings: [{ kind: 'usage-limit', usage: buildMockUsage() }],
+  });
+
+  await ctx.tick(worker, attemptId, Date.UTC(2026, 11, 8, 9, 30));
+
+  const facts = await ctx.readFacts();
+
+  expect(facts.at(-1)).toStrictEqual({
+    sequence: 3,
+    type: 'attempt.returned',
+    item: 'bx-1',
+    at: '2026-12-08T09:30:00.000Z',
+    version: 'v-hash-1',
+    try: false,
+    attempt: {
+      itemType: 'bug',
+      flow: 'fix',
+      step: 'build',
+      key: 'build/1',
+      attemptId,
+      attempt: 1,
+    },
+    reason: 'usage-limit',
+    usage: buildMockUsage(),
+  });
+});
+
+test.each<{
+  name: string;
+  start: StartOutcome;
+  reading: Reading;
+  readAt: number;
+  facts: Fact['type'][];
+}>([
+  {
+    name: 'a done reading',
+    start: { kind: 'started', session: 'ses_1', recorded: {} },
+    reading: { kind: 'done', outcome: 'built', value: { sha: 'abc' }, usage: buildMockUsage() },
+    readAt: 3000,
+    facts: ['attempt.claimed', 'attempt.started', 'attempt.settled'],
+  },
+  {
+    name: 'a failed reading',
+    start: { kind: 'started', session: 'ses_1', recorded: {} },
+    reading: { kind: 'failed', reason: 'tests failed', usage: buildMockUsage() },
+    readAt: 3000,
+    facts: ['attempt.claimed', 'attempt.started', 'attempt.settled'],
+  },
+  {
+    name: 'a reading past the timeout',
+    start: { kind: 'started', session: 'ses_1', recorded: {} },
+    reading: { kind: 'going', lastActivityAt: 3000, usage: buildMockUsage() },
+    readAt: 1000 + 31 * 60_000,
+    facts: ['attempt.claimed', 'attempt.started', 'attempt.settled'],
+  },
+  {
+    name: 'a gone reading',
+    start: { kind: 'started', session: 'ses_1', recorded: {} },
+    reading: { kind: 'gone' },
+    readAt: 3000,
+    facts: ['attempt.claimed', 'attempt.started', 'attempt.returned'],
+  },
+  {
+    name: 'a usage-limit reading',
+    start: { kind: 'started', session: 'ses_1', recorded: {} },
+    reading: { kind: 'usage-limit', usage: buildMockUsage() },
+    readAt: 3000,
+    facts: ['attempt.claimed', 'attempt.started', 'attempt.returned'],
+  },
+  {
+    name: 'a start refused for capacity',
+    start: { kind: 'refused', cause: 'capacity', reason: 'no free slot' },
+    reading: { kind: 'gone' },
+    readAt: 3000,
+    facts: ['attempt.claimed', 'attempt.returned'],
+  },
+  {
+    name: 'a start refused for another cause',
+    start: { kind: 'refused', cause: 'other', reason: 'unknown model' },
+    reading: { kind: 'gone' },
+    readAt: 3000,
+    facts: ['attempt.claimed', 'attempt.settled'],
+  },
+])('it follows attempt.claimed with one end fact, and no second one, after $name', async (row) => {
+  const ctx = await setupTest();
+  const attemptId = await ctx.seed.claimedAttempt('bx-1', 1000);
+
+  const worker = createScriptedWorker({
+    starts: [row.start],
+    readings: [row.reading, { kind: 'gone' }],
+  });
+
+  await ctx.tick(worker, attemptId, 2000);
+  await ctx.tick(worker, attemptId, row.readAt);
+  await ctx.tick(worker, attemptId, row.readAt + 1);
+
+  const facts = await ctx.readFacts();
+
+  expect(facts.map((fact) => fact.type)).toStrictEqual(row.facts);
+});
+
+test('it follows attempt.claimed with one attempt.settled for a cancelled attempt', async () => {
+  const ctx = await setupTest();
+  const attemptId = await ctx.seed.runningAttempt('bx-1', 1000);
+
+  await writeCancel({ store: ctx.store, item: 'bx-1', key: 'build/1', step: 'build' });
+
+  const worker = createScriptedWorker({
+    starts: [],
+    readings: [{ kind: 'going', lastActivityAt: 2000, usage: buildMockUsage() }, { kind: 'gone' }],
+  });
+
+  await ctx.tick(worker, attemptId, 2000);
+  await ctx.tick(worker, attemptId, 3000);
+
+  const facts = await ctx.readFacts();
+
+  expect(facts).toStrictEqual([
+    expect.objectContaining({ type: 'attempt.claimed' }),
+    expect.objectContaining({ type: 'attempt.started' }),
+    expect.objectContaining({ type: 'attempt.settled', how: { kind: 'cancelled' } }),
+  ]);
+});
+
+test('it writes one attempt.started when a second tick starts an attempt the first already started', async () => {
+  const ctx = await setupTest();
+  const attemptId = await ctx.seed.claimedAttempt('bx-1', 1000);
+  const starting = await ctx.readAttempt(attemptId);
+
+  const worker = createScriptedWorker({
+    starts: [
+      { kind: 'started', session: 'ses_9', recorded: { startCommit: '9f2c' } },
+      { kind: 'started', session: 'ses_9', recorded: { startCommit: '9f2c' } },
+    ],
+    readings: [],
+  });
+
+  await ctx.tickAttempt(worker, starting, 2000);
+  await ctx.tickAttempt(worker, starting, 3000);
+
+  const facts = await ctx.readFacts();
+
+  expect(facts.map((fact) => fact.type)).toStrictEqual(['attempt.claimed', 'attempt.started']);
 });

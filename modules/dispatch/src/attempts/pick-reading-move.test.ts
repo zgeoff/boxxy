@@ -81,6 +81,27 @@ test('it starts again a reconciling attempt the worker reports going, to learn i
 });
 
 test.each<{ name: string; reading: Reading }>([
+  {
+    name: 'done',
+    reading: { kind: 'done', outcome: 'built', value: { sha: 'abc' }, usage: buildMockUsage() },
+  },
+  { name: 'failed', reading: { kind: 'failed', reason: 'tests failed', usage: buildMockUsage() } },
+  { name: 'usage-limit', reading: { kind: 'usage-limit', usage: buildMockUsage() } },
+])(
+  'it starts again a reconciling attempt the worker reports $name, to learn its start answer',
+  (row) => {
+    expect(
+      pickReadingMove({
+        attempt: buildMockStoredAttempt({ state: 'reconciling', session: null }),
+        reading: row.reading,
+        timeoutMinutes: null,
+        now: 2000,
+      }),
+    ).toStrictEqual({ kind: 'start-again' });
+  },
+);
+
+test.each<{ name: string; reading: Reading }>([
   { name: 'gone', reading: { kind: 'gone' } },
   { name: 'going', reading: { kind: 'going', lastActivityAt: 1500, usage: buildMockUsage() } },
 ])('it stops a reconciling attempt past its timeout on a $name reading', (row) => {

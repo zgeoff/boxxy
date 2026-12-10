@@ -22,8 +22,8 @@
       "default": "./src/index.ts"
     },
     "./server": {
-      "types": "./dist/functions/host-function.d.ts",
-      "default": "./src/functions/host-function.ts"
+      "types": "./dist/server/index.d.ts",
+      "default": "./src/server/index.ts"
     }
   },
   "publishConfig": {

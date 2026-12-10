@@ -1,12 +1,14 @@
 # Dispatch
 
 Dispatch decides which wanted run starts next, runs each claimed attempt through its worker, and
-writes the result into the item's history. The claim reads the wanted runs and seats from the store,
-and the live version's limits and pools from the policy. Each wanted run arrives with its pool and
-its sort key, computed when the item's evaluation was stored. So the claim runs no flow and no
-deployment code, and its cost grows with the count of wanted runs, not of open items. The dispatch
-module `@boxxy/dispatch` holds the claim, the attempt's moves, cancels and retries, the store port
-and the write of a stored evaluation. The SQLite adapter `@boxxy/store-sqlite` implements the port.
+writes the result into the item's history. It writes each fact into the outbox in the transaction of
+the change the fact records, and the sender feeds the outbox to sinks and reporters in sequence
+order. The claim reads the wanted runs and seats from the store, and the live version's limits and
+pools from the policy. Each wanted run arrives with its pool and its sort key, computed when the
+item's evaluation was stored. So the claim runs no flow and no deployment code, and its cost grows
+with the count of wanted runs, not of open items. The dispatch module `@boxxy/dispatch` holds the
+claim, the attempt's moves, cancels and retries, the store port, the write of a stored evaluation
+and the sender. The SQLite adapter `@boxxy/store-sqlite` implements the port.
 
 ```mermaid
 flowchart LR
@@ -20,6 +22,9 @@ flowchart LR
   tick <-->|"start, read, stop"| worker
   tick -->|"history entry, freed seats, change"| store
   person -->|"retry, cancel"| store
+  store -->|"facts, in sequence"| sender
+  sender -->|"batches"| sinks
+  sender -->|"deliveries"| reporters
 ```
 
 A wanted run is one start the item's flow asked for that no attempt has taken yet. A seat is one
@@ -35,8 +40,9 @@ session: the attempt keeps its number, writes no history entry, and the run wait
 
 Read [the kit](./kit.md#limits-and-pools) for what a deployment writes for a limit and a pool, and
 [the engine](./engine.md#results-and-attempts) for how the history and the return counts spend a
-recipe's budgets. Dispatch doesn't write facts or ask a worker to forget an item's attempts yet, so
-read both in [the dispatch design](../design/boxxy/dispatch.md#constraints).
+recipe's budgets. Dispatch doesn't ask a worker to forget an item's attempts yet, so read that in
+[the dispatch design](../design/boxxy/dispatch.md#constraints). Dispatch writes the facts
+`attempt.claimed`, `attempt.started`, `attempt.returned`, `attempt.settled` and `run.retried`.
 
 ## The field bag
 
@@ -82,8 +88,9 @@ it blocked.
 The claim runs in one store transaction. It reads the wanted runs and the seats held, writes the
 attempt as `starting` with a seat in each limit that counts it, removes the wanted run and adds 1 to
 the item's change count. That change makes the item stale, so the item's other wanted runs wait for
-its next evaluation. The claim writes no fact yet. A limit's `max` comes from the policy at each
-claim, so a lower limit applies to the next claim and never takes a seat back.
+its next evaluation. The claim writes `attempt.claimed` in the same transaction, so a claim that
+rolls back leaves no fact. A limit's `max` comes from the policy at each claim, so a lower limit
+applies to the next claim and never takes a seat back.
 
 The store adapter's benchmark fails when a claim over a store of open items passes the budget in
 [the dispatch design](../design/boxxy/dispatch.md#constraints). CI doesn't run it, so run
@@ -97,6 +104,11 @@ count moved, it writes nothing and answers `changed`, and the caller evaluates t
 item whose verdict is `end` keeps no wanted run, even when its flow started one before it ended.
 Each wanted run takes the display number after the newest attempt under its key, so a key wanted
 again after a claim never reuses a number.
+
+Each wanted run also keeps the item's type, whether the item is a try, and the hash, worker,
+function and inputs of the run's recipe, because `attempt.claimed` holds them beside the run. Pass
+the hash, worker, function and inputs of each recipe in the item's version, by recipe name, because
+the claim reads no version. The claim takes the flow from the stored evaluation.
 
 ## Attempts
 
@@ -114,27 +126,31 @@ state's meaning in the dispatch module's attempt state type, and the moves a tic
 move table.
 
 A worker call can fail with no answer, so a worker must make every call safe to send twice. A start
-with an unknown answer leaves the attempt `reconciling`. When the worker then reports the attempt
-going, or has no trace of it, the tick sends the start again under the same attempt id. A worker
-that took the first start sends back its first answer, with the session and what the worker
-recorded. Past the recipe's timeout, counted from the claim, the tick stops a `reconciling` attempt
-and settles it as timed out. The value of a `done` reading is parsed outside any transaction,
-because the parse runs deployment code. A value the schema refuses settles the attempt as `failed`.
+with an unknown answer leaves the attempt `reconciling`. Until the recipe's timeout, counted from
+the claim, the tick sends the start again under the same attempt id, whatever the worker reports. A
+worker that took the first start sends back its first answer, with the session and what the worker
+recorded, so an attempt that already finished still gets its `attempt.started` before it ends. Past
+the timeout, the tick stops a `reconciling` attempt that the worker reports going or has no trace
+of, and settles it as timed out. A finished one ends with what the worker reported, and gets no
+`attempt.started`. The value of a `done` reading is parsed outside any transaction, because the
+parse runs deployment code. A value the schema refuses settles the attempt as `failed`.
 
-Each settle writes the attempt's history entry, frees its seats and adds 1 to the item's change
-count, in one transaction, so the next evaluation sees the result and the seats go to the next claim
-at once. A reading's usage replaces the stored usage unless its token total is lower or it is
-`unavailable`, so a reading that can't see the usage never erases a known one, a known zero
-included.
+The tick writes `attempt.started` when the worker answers a start. Each settle writes the attempt's
+history entry and `attempt.settled`, frees its seats and adds 1 to the item's change count, in one
+transaction, so the next evaluation sees the result and the seats go to the next claim at once. A
+reading's usage replaces the stored usage unless its token total is lower or it is `unavailable`, so
+a reading that can't see the usage never erases a known one, a known zero included. When an attempt
+settles with no reading, such as when its start was refused, its `attempt.settled` holds an
+`unavailable` usage, because nobody measured its usage.
 
 ## Returns
 
 A start refused for `capacity` or `host-unavailable`, a `usage-limit` reading and a `gone` reading
-from a running attempt each return the attempt. A return frees the seats and adds 1 to the item's
-change count, and writes no history entry. So the next evaluation wants the run again, unless the
-key's return count reached the recipe's `returnedMax`, and spends none of the recipe's `attempts` on
-it. Pass the evaluation the store's return counts, which count each key's returned attempts claimed
-since its latest `retry` entry.
+from a running attempt each return the attempt. A return frees the seats, adds 1 to the item's
+change count and writes `attempt.returned`, and writes no history entry. So the next evaluation
+wants the run again, unless the key's return count reached the recipe's `returnedMax`, and spends
+none of the recipe's `attempts` on it. Pass the evaluation the store's return counts, which count
+each key's returned attempts claimed since its latest `retry` entry.
 
 A return for `capacity`, `host-unavailable` or `usage-limit` backs the attempt's pool off: the claim
 takes nothing from it for a time that doubles with each return in a row, up to the cap in
@@ -153,10 +169,52 @@ settles as `cancelled` whatever the worker reports next. A `starting` attempt wh
 cancelled is stopped through the worker too, because its start may have reached the worker before
 the store recorded the answer.
 
-A person's retry writes one `retry` entry and removes the key's wanted run, in one transaction. The
-engine counts a key's attempts from that entry, and the store counts the key's returns from it too,
-so a retry gives the key a fresh budget of both. A key wanted again after the retry takes a new
-wanted time, even when it was queued at the retry.
+A person's retry writes one `retry` entry, removes the key's wanted run and writes `run.retried`, in
+one transaction. Pass the person, the version the item runs on and whether the item is a try,
+because the store keeps none of them for an item. The engine counts a key's attempts from that
+entry, and the store counts the key's returns from it too, so a retry gives the key a fresh budget
+of both. A key wanted again after the retry takes a new wanted time, even when it was queued at the
+retry.
+
+## The outbox
+
+Every fact dispatch writes goes into the outbox inside the transaction of the change it records, and
+each fact type has one function that writes it. A tick writes `attempt.started`, `attempt.returned`
+or `attempt.settled` only after it reads the attempt again in that transaction and finds the move
+still open. So an attempt gets at most one `attempt.started`, and one `attempt.returned` or one
+`attempt.settled` after its `attempt.claimed`, never both. An attempt gets no `attempt.started` when
+the worker refused its start, or when its start answer stayed unknown past the timeout.
+
+The store gives each fact its `sequence` as it writes it. The sequence rises by one per fact with no
+gap, because a write that rolls back takes its number back with it, and the store never hands a
+number out twice, even once the outbox is empty. The store also turns the fact's time into text,
+since dispatch keeps times in milliseconds.
+
+The sender keeps one cursor per sink and one per reporter, under the reader's name, and calls each
+of them outside any store transaction, so a slow sink never holds the write lock. Run one sender at
+a time for each reader. A reader with no cursor starts at the oldest fact the outbox holds. Nothing
+deletes a fact from the outbox yet.
+
+A sink gets the facts after its cursor in batches, in sequence order. Its cursor moves to the end of
+a batch only when the sink answers `stored`. When the sink answers `retry`, the cursor stays where
+it was and records where the batch ended. So the sink gets the same batch again, with no fact
+written since added to it and none taken out, even when the batch size drops. A `refused-batch` or
+`refused-sink` answer leaves the cursor where it was, and the sender answers `stopped` with the
+batch's first sequence and the reason. The sender keeps no memory of the stop, so a later call sends
+the refused batch again. When the sender answers `stopped`, send that sink nothing more until the
+server starts again.
+
+A reporter gets one delivery at a time: a `report.sent` fact that names it, or an `item.held` or
+`item.ended` fact that the item's flow binds to it. Pass every binding of the fact to that reporter,
+each with its settings and the item's type, from the version the item runs on. The reporter gets the
+fact once for each binding. A fact about a try reaches no reporter.
+
+The reporter's cursor passes each fact whose deliveries the reporter took, and each fact bound to no
+one. When the reporter answers `retry` to any delivery of a fact, the cursor stays before that fact,
+so the next call delivers the fact again under every binding, including the ones the reporter
+already took. A `refused` answer leaves the cursor before the fact, and the sender answers `stopped`
+with the fact's sequence and the reason. When the sender answers `stopped`, send that reporter
+nothing more until the server starts again.
 
 ## The history
 
@@ -175,10 +233,11 @@ read and the write it decides happen under one lock.
 The SQLite adapter opens each transaction with `BEGIN IMMEDIATE`, which takes the write lock before
 the first read. A deferred transaction would read, then fail on a lock another writer took in
 between. The adapter's migrations create the stored evaluations, the wanted runs, the attempts, the
-seats, the history and the pools' back-offs. A field bag, a sort key, an input, a usage and each
-part of a stored evaluation sit in their columns as JSON text, and every time is in milliseconds
-since the epoch. An `attempt` history entry takes its recipe, version, number and input from the
-attempt it names, so the store keeps each of them once.
+seats, the history, the pools' back-offs, the outbox and its readers' cursors. A field bag, a sort
+key, an input, a usage, a fact and each part of a stored evaluation sit in their columns as JSON
+text. Every time in a column is in milliseconds since the epoch. An `attempt` history entry takes
+its recipe, version, number and input from the attempt it names, so the store keeps each of them
+once.
 
 After you change a migration, run `bun run generate` in the adapter to write its table types from
 the migrations. A test fails while the committed types differ from the migrations.

@@ -19,7 +19,7 @@ export async function readTableTypes(): Promise<string> {
   try {
     const tableRows = sqlite
       .query(
-        "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'kysely_%' ORDER BY rowid",
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'kysely_%' AND name NOT LIKE 'sqlite_%' ORDER BY rowid",
       )
       .all();
 

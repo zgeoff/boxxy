@@ -29,6 +29,7 @@ export { definePlugin } from './plugins/define-plugin.ts';
 export { definePool } from './pools/define-pool.ts';
 export { defineProcess } from './processes/define-process.ts';
 export { proc } from './processes/proc.ts';
+export { defineReporter } from './reporters/define-reporter.ts';
 export { defineRecipe } from './recipes/define-recipe.ts';
 export { defineSource } from './sources/define-source.ts';
 export { schedule } from './sources/schedule.ts';

@@ -9,6 +9,7 @@ export function buildMockStoredWantedRun(
     item: 'bx-1',
     attempt: 1,
     version: 'v-hash-1',
+    flow: 'fix',
     stale: false,
     ...overrides,
   };

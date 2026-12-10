@@ -8,8 +8,8 @@ step's outcomes, so a consumer written against one version keeps working on the 
 reader is an agent that the owner sets loose on it, to find what each piece of work cost, where it
 waited, why it ran, and which part of the factory to change. So the record keeps every raw fact,
 documents what each one means, and lets every fact join on an id. boxxy builds no view over it.
-This doc owns the stream: the envelope, the order and delivery to sinks.
-Each fact type is in [the facts](../../architecture/facts.md).
+This doc owns the stream: the order and delivery to sinks.
+Each fact type, and the envelope every fact carries, is in [the facts](../../architecture/facts.md).
 
 ## Shape
 
@@ -56,27 +56,7 @@ The server sends to every sink of every plug-in in the server install.
 
 ### The envelope
 
-```ts
-// @boxxy/model
-interface Envelope<Type extends string> {
-  // The fact's place in the stream, from the outbox. It rises by one per fact, with no gap, and
-  // it is the only order a consumer may rely on.
-  readonly sequence: number;
-  readonly type: Type;
-
-  // the item's key, or null for a fact about no item, such as `version.loaded`
-  readonly item: string | null;
-
-  // when the server wrote the fact; for display and for durations, never for order
-  readonly at: string;
-
-  // the hash of the deployment version the fact was decided under; the engine defines the hash
-  readonly version: string;
-
-  // true for a fact about a try item
-  readonly try: boolean;
-}
-```
+The envelope is built: read [the facts](../../architecture/facts.md#the-envelope).
 
 ## Constraints
 

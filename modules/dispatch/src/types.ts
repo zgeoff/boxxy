@@ -1,6 +1,14 @@
 import type { EvaluationVerdict, FlowFault } from '@boxxy/engine';
 import type { AnyLimit, AnyPool, SortKey } from '@boxxy/kit';
-import type { HistoryEntry, HostedAttempt, Settled, Touched, Usage } from '@boxxy/model';
+import type {
+  Fact,
+  HistoryEntry,
+  HostedAttempt,
+  RanWith,
+  Settled,
+  Touched,
+  Usage,
+} from '@boxxy/model';
 
 // the live version's limits and pools; the claim walks the pools in this order
 export interface Policy {
@@ -12,6 +20,9 @@ export interface Policy {
 // `type`, `step`, `recipe`, `worker` and `version`. A later field wins over an earlier one.
 export type FieldBag = Readonly<Record<string, string>>;
 
+// what an attempt runs with that its recipe fixes, from the item's version
+export type RecipeRanWith = Omit<RanWith, 'recipe' | 'input'>;
+
 // one wanted start of the item whose evaluation it belongs to
 export interface WantedRun {
   readonly key: string;
@@ -20,6 +31,11 @@ export interface WantedRun {
   readonly input: unknown;
   readonly continues: string | null;
   readonly fields: FieldBag;
+  readonly itemType: string;
+
+  // true for an item on a draft
+  readonly try: boolean;
+  readonly ranWith: RecipeRanWith;
 
   // ms since the epoch: when the key was first wanted since its latest retry
   readonly wantedAt: number;
@@ -39,6 +55,9 @@ export interface StoredWantedRun extends WantedRun {
 
   // the hash of the version the item's stored evaluation ran under
   readonly version: string;
+
+  // the flow the item's stored evaluation ran
+  readonly flow: string;
 
   // true while the item's change count has moved past its stored evaluation
   readonly stale: boolean;
@@ -151,6 +170,16 @@ export interface StoreTransaction {
 
   readonly removeWantedRun: (item: string, key: string) => Promise<void>;
 
+  // Appends the fact to the outbox with the next sequence, which rises by one per fact with no gap.
+  readonly writeFact: (write: FactWrite) => Promise<void>;
+
+  // the facts after `after` and up to `through`, oldest first, at most `limit` of them
+  readonly readFacts: (read: FactsRead) => Promise<readonly Fact[]>;
+
+  // null for a reader with no stored cursor
+  readonly readCursor: (reader: OutboxReader) => Promise<OutboxCursor | null>;
+  readonly writeCursor: (reader: OutboxReader, cursor: OutboxCursor) => Promise<void>;
+
   // every pool's back-off; a pool with none is left out
   readonly readPoolBackoffs: () => Promise<ReadonlyMap<string, PoolBackoff>>;
   readonly writePoolBackoff: (pool: string, backoff: PoolBackoff) => Promise<void>;
@@ -187,9 +216,14 @@ export type ReturnReason = 'capacity' | 'host-unavailable' | 'usage-limit' | 'lo
 export interface StoredAttempt {
   readonly attemptId: string;
   readonly item: string;
+  readonly itemType: string;
+  readonly flow: string;
   readonly key: string;
   readonly step: string;
   readonly recipe: string;
+
+  // true for an item on a draft
+  readonly try: boolean;
 
   // the hash of the version the attempt was claimed under
   readonly version: string;
@@ -266,6 +300,41 @@ export interface ReturnWrite {
 export type HistoryWrite =
   | { readonly kind: 'cancel'; readonly item: string; readonly key: string; readonly step: string }
   | { readonly kind: 'retry'; readonly item: string; readonly key: string };
+
+type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
+
+// a fact before the outbox gives it its sequence and its time as text
+export type FactDraft = DistributiveOmit<Fact, 'sequence' | 'at'>;
+
+export interface FactWrite {
+  readonly fact: FactDraft;
+
+  // ms since the epoch
+  readonly at: number;
+}
+
+export interface FactsRead {
+  // 0 for the oldest fact the outbox holds
+  readonly after: number;
+
+  // null for no upper bound
+  readonly through: number | null;
+  readonly limit: number;
+}
+
+// A sink and a reporter each keep a cursor under their own name.
+export interface OutboxReader {
+  readonly kind: 'sink' | 'reporter';
+  readonly name: string;
+}
+
+export interface OutboxCursor {
+  // the last sequence a sink stored, or a reporter passed
+  readonly sequence: number;
+
+  // the last sequence of the batch a sink answered `retry` to; null when no batch waits
+  readonly retryThrough: number | null;
+}
 
 // `returns`: the pool's returns in a row; `until`: ms since the epoch, before which the claim takes
 // nothing from the pool

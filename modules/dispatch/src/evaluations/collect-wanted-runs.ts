@@ -2,7 +2,7 @@ import type { Intent } from '@boxxy/engine';
 import type { AnyPool, AnyRecipe, SortKey } from '@boxxy/kit';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
-import type { FieldBag, WantedRun, WantedTime } from '../types.ts';
+import type { FieldBag, RecipeRanWith, WantedRun, WantedTime } from '../types.ts';
 import { isMatched } from '../utils/is-matched.ts';
 import { buildFieldBag } from './build-field-bag.ts';
 
@@ -23,6 +23,9 @@ export interface WantedRunsInput {
   // the recipes of the item's version, for each run's worker
   readonly recipes: readonly AnyRecipe[];
 
+  // what each recipe of the item's version fixes for an attempt, by recipe name
+  readonly ranWith: Readonly<Record<string, RecipeRanWith>>;
+
   // the live version's pools, in its order
   readonly pools: readonly AnyPool[];
 
@@ -42,8 +45,12 @@ export function collectWantedRuns(input: WantedRunsInput): WantedRun[] {
     }
 
     const recipe = input.recipes.find((candidate) => candidate.name === intent.recipe);
+    const ranWith = input.ranWith[intent.recipe];
 
-    invariant(recipe, `the version lacks the recipe ${intent.recipe} that its flow started`);
+    invariant(
+      recipe && ranWith,
+      `the version lacks the recipe ${intent.recipe} that its flow started`,
+    );
 
     const fields = buildFieldBag({
       itemType: input.item.type,
@@ -66,6 +73,9 @@ export function collectWantedRuns(input: WantedRunsInput): WantedRun[] {
         input: intent.input,
         continues: intent.continues,
         fields,
+        itemType: input.item.type,
+        try: input.runsOn === 'draft',
+        ranWith,
         wantedAt,
         ...pickPlace(input.pools, fields, {
           item: input.item.fields,

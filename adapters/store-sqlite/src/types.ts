@@ -22,6 +22,9 @@ export interface StoreTables {
     readonly input: string;
     readonly continues: string | null;
     readonly fields: string;
+    readonly item_type: string;
+    readonly try: number;
+    readonly ran_with: string;
     readonly attempt: number;
     readonly wanted_at: number;
     readonly pool: string | null;
@@ -30,6 +33,9 @@ export interface StoreTables {
   readonly attempts: {
     readonly attempt_id: string;
     readonly item: string;
+    readonly item_type: string;
+    readonly flow: string;
+    readonly try: number;
     readonly key: string;
     readonly step: string;
     readonly attempt: number;
@@ -68,5 +74,15 @@ export interface StoreTables {
     readonly pool: string;
     readonly returns: number;
     readonly until: number;
+  };
+  readonly outbox: {
+    readonly sequence: number | null;
+    readonly fact: string;
+  };
+  readonly outbox_cursors: {
+    readonly kind: string;
+    readonly name: string;
+    readonly sequence: number;
+    readonly retry_through: number | null;
   };
 }

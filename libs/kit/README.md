@@ -17,8 +17,7 @@ can't see, except the two that need a server install.
 
 ## Install
 
-Install the package and zod from [npm](https://www.npmjs.com/package/@boxxy/kit) with Bun. A
-plug-in's server entry imports `@boxxy/kit/server` from the same package:
+Install the package and zod from [npm](https://www.npmjs.com/package/@boxxy/kit) with Bun:
 
 ```bash
 bun add @boxxy/kit zod
@@ -66,5 +65,6 @@ export const checkV1 = defineRecipe(check, {
   flows, route items to them, file items, and cap and queue runs.
 - `definePlugin` and `defineDeployment`, which gather declarations under a name.
 - `checkDeployment`, which returns every fault in a deployment at once, or the checked deployment.
-- `hostFunction`, from `@boxxy/kit/server`, which gives a function its body.
+- `defineReporter`, which declares a reporter that delivers a flow's reports.
+- `hostFunction` and `hostReporter`, from `@boxxy/kit/server`, which host a function or a reporter.
 - `Input`, `Outcome`, `Settings`, `Item`, `Message` and `Report`, which read back a type.
