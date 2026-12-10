@@ -65,6 +65,9 @@ each as `<system>:<type>:<id>` with the outside system's own id. The `fn` worker
 the attempt's reading, and the record joins the attempt to them, so return them whenever the
 function can tell.
 
+Give a process its command and its parsing with `hostProcess`, from the process worker's server
+entry. The kit holds the body's type, `ProcessBody`. Read [the process worker](./worker-process.md).
+
 ## Reporters
 
 `defineReporter` declares a reporter by its name and the schema of its settings, and a flow binds

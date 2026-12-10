@@ -32,18 +32,21 @@ flowchart LR
 Read [the server](../../architecture/server.md) for the start-up refusals and the sink sender,
 which are built. `@boxxy/server/adapters` exports `tokenAuth` as the sketch below imports it. In
 place of the sketch's `sqliteStore` and `bunBundler`, it exports `openSQLiteStore(path)` and
-`createBunBundler`. Processes, feeds, `endTry` and a server loop that runs dispatch's reporter
-sender are not built yet.
+`createBunBundler`. Feeds, `endTry` and a server loop that runs dispatch's reporter sender are not
+built yet.
 
 `@boxxy/server` is a library. A server install calls its start function once, with every part it
-picks. The default entry in boxxy's repo passes only boxxy's own parts.
+picks. The default entry in boxxy's repo passes only boxxy's own parts. The install lists each
+process body from each tool plug-in's `/server` entry in worker-process's `processes`.
 
 ```ts
 // the owner's server install
 import { startServer } from '@boxxy/server';
 import { sqliteStore, bunBundler, tokenAuth } from '@boxxy/server/adapters';
 import { onlyOwnerSends } from './middleware'; // the owner's own, an invented example
+import { lintBody } from './lint-plugin/server'; // the owner's own tool plug-in, an invented example
 import { workerAgentSdk } from '@boxxy/worker-agent-sdk/server';
+import { workerProcess } from '@boxxy/worker-process/server';
 import { github } from '@boxxy/github/server';
 import { reporterJsonl } from '@boxxy/reporter-jsonl/server';
 import { sinkJsonl } from '@boxxy/sink-jsonl/server';
@@ -55,6 +58,8 @@ const server = await startServer({
   middleware: [tokenAuth({ tokens: config.callerTokens }), onlyOwnerSends], // run in this order
   plugins: [
     workerAgentSdk(config.agentSdk),
+    // `root` holds the worktrees and the repos' mirrors, in a folder no other plug-in uses
+    workerProcess({ root: '/var/lib/boxxy/processes', processes: [lintBody] }),
     github(config.github),
     reporterJsonl(config.reporterJsonl),
     sinkJsonl(config.sinkJsonl), // with no sink in any plug-in, the facts stay in the outbox
@@ -81,7 +86,7 @@ interface ServerPlugin {
   readonly plugin: Plugin; // the declaration: its workers, functions, processes, reporters and their steps
   readonly hosts: Readonly<Record<string, WorkerPort>>; // one per worker name, as dispatch defines
   readonly functions: Readonly<Record<string, FunctionBody>>; // one per function name; `fn` runs them
-  readonly processes?: Readonly<Record<string, ProcessBody>>; // one per process name; `proc` runs them
+  readonly processes?: Readonly<Record<string, ProcessBody>>; // one per process name; worker-process's `proc` runs them
   // one per reporter name, as reports and messages defines
   readonly reporters?: Readonly<Record<string, ReporterPort>>;
   // one per event a source can wait on; the server starts each feed at start-up
@@ -167,7 +172,7 @@ type Answer =
 ### Writing a plug-in
 
 Write a plug-in with [the kit](../../architecture/kit.md#functions-and-processes): its two entries, `defineFunction` and
-`hostFunction`. boxxy's own plug-ins follow the same rules, and
+`hostFunction`, or `defineProcess` and worker-process's `hostProcess` for a command. boxxy's own plug-ins follow the same rules, and
 [`@boxxy/github`](../../architecture/github-plugin.md) is the worked example of a function.
 
 A plug-in that delivers events from an outside feed to a
@@ -183,46 +188,7 @@ The SDK worker is built. Read [the SDK worker](../../architecture/worker-agent-s
 
 ### worker-process
 
-`worker-process` runs one command in a fresh worktree, then turns what the command left into the
-step's outcome. A test suite, a linter and a review tool with a CLI are examples. A process takes the
-shape of a [function](./kit.md#a-function): a plug-in for the tool declares a typed handle with the
-kit's `defineProcess`, a recipe runs it through the kit's one generic `proc` worker, and the
-plug-in's `/server` entry gives the command and its parsing through `hostProcess`, so both stay
-with the tool's owner.
-
-```ts
-// a plug-in's declaration entry: a typed handle with no body
-export const lintCheck = defineProcess({ name: 'lint', step: check, settings: z.object({}), effects: 'read' });
-
-// the deployment
-export const lintV1 = defineRecipe(check, { name: 'lint-v1', worker: proc(lintCheck), settings: {}, attempts: 1 });
-
-// the plug-in's `/server` entry
-export const lintBody = hostProcess(lintCheck, {
-  command: () => ['bun', 'run', 'lint'],
-  env: () => ({ PATH: '/usr/bin:/bin' }),
-  outcome: async (folder, exit) => ({
-    result: exit.code === 0 ? { outcome: 'passed', value: {} } : { outcome: 'changes-requested', value: { findings: [exit.stdout] } },
-  }),
-});
-```
-
-```ts
-// @boxxy/worker-process/server
-declare function hostProcess<S extends AnyStep, Settings extends z.ZodObject>(
-  handle: ProcessHandle<S, Settings>,
-  run: {
-    command(input: z.output<S['input']>, settings: z.output<Settings>): readonly string[]; // argv
-    // the whole environment, nothing of the server's; `attemptTry` is null off a draft
-    env(attemptTry: { id: string } | null): Readonly<Record<string, string>>;
-    // `usage` is the attempt's, such as the models the command called; `unavailable` when left out
-    outcome(folder: string, exit: { code: number; stdout: string; stderr: string }): Promise<{ result: StepResult<S>; usage?: Usage }>;
-  },
-): ProcessBody; // the server's `proc` worker runs it
-```
-
-`Usage` is in [the facts](../../architecture/facts.md#usage). The command never continues. `stop` kills it. A recipe whose process no plug-in in the server
-install hosts is the check's `unknown-process` fault.
+The process worker is built. Read [the process worker](../../architecture/worker-process.md) for `hostProcess`, the server install's configuration, the command's environment, the worktree, `stop` and usage.
 
 ### github
 
@@ -355,6 +321,8 @@ For these plug-ins that means:
   right with a force-push back.
 - **Try pull requests run the repo's CI and show in its list of pull requests while the try runs.**
   They are drafts labelled `try`, and `endTry` closes them.
+- **A server install that leaves a process body out of worker-process's `processes` fails at the put.** The put of a version that runs the process fails with `unknown-process`, which names the process, and the owner adds the body to the install's list. Start-up checks nothing here, because a tool plug-in declares the process and worker-process holds its body.
+- **`stop` kills only the command.** A process that the command started, such as a test runner's workers, runs on until it ends. The attempt reads `failed` at once, and the owner sees the leftover process on the host.
 - **A resume fails when the session's transcript is gone and its worktree is not.** The SDK worker resumes a continued session when it keeps the session's record and worktree, and never checks for the transcript. The failure reaches the owner as a failed attempt with the SDK's error.
 
 ## Builder decides
