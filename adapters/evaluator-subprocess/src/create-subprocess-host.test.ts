@@ -55,23 +55,17 @@ test('it evaluates a flow in a process other than the server, with an empty envi
   // `process`, which a flow's own context lacks.
   const evaluator = ctx.startEvaluator(
     buildNoteDeployment({
-      run: "async () => kit.hold(kit.hold.constructor('return JSON.stringify([process.pid, process.env.HOME ?? null])')())",
+      run: `async () => kit.hold(kit.hold.constructor('return process.pid === ${process.pid} ? "the server" : "another process"')())`,
     }),
   );
 
   const reply = await evaluator.request(ctx.evaluateRequest);
 
-  const anotherProcess: unknown = expect.not.stringMatching(new RegExp(`^\\[${process.pid},`, 'u'));
-
   expect(reply).toStrictEqual({
     kind: 'evaluated',
     evaluation: {
       intents: [],
-      verdict: {
-        kind: 'hold',
-        reason: anotherProcess,
-        key: null,
-      },
+      verdict: { kind: 'hold', reason: 'another process', key: null },
       reads: [],
       awaits: [],
       faults: [],
