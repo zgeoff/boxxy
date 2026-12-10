@@ -26,8 +26,8 @@ function collectMarkedPaths(schema: z.core.$ZodType, value: unknown): string[] {
 
   if (schema instanceof z.ZodObject) {
     return isRecord(value)
-      ? Object.entries(schema.shape).flatMap(([field, member]) =>
-          collectMarkedPaths(member, value[field]),
+      ? Object.entries<unknown>(schema.shape).flatMap(([field, member]) =>
+          member instanceof z.core.$ZodType ? collectMarkedPaths(member, value[field]) : [],
         )
       : [];
   }
