@@ -359,7 +359,6 @@ For these plug-ins that means:
 - **Try pull requests run the repo's CI and show in its list of pull requests while the try runs.**
   They are drafts labelled `try`, and `endTry` closes them.
 - **A resume fails when the session's transcript is gone and its worktree is not.** The SDK worker resumes a continued session when it keeps the session's record and worktree, and checks no transcript. It reaches the owner as a failed attempt with the SDK's error.
-- **A rotated secret takes effect after a server restart.** The server install resolves each secret when it parses its configuration, so until the restart the stale secret fails visibly.
 
 ## Builder decides
 
