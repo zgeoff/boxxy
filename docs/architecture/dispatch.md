@@ -192,10 +192,10 @@ deletes a fact from the outbox yet.
 
 A sink gets the facts after its cursor in batches, in sequence order. Its cursor moves to the end of
 a batch only when the sink answers `stored`. When the sink answers `retry`, the cursor keeps the
-batch's end, so the sink gets the same batch again, with no fact written since added to it. A
-`refused-batch` or `refused-sink` answer leaves the cursor where it was, and the sender answers
-`stopped` with the batch's first sequence and the reason. Send that sink nothing more until the
-server starts again.
+batch's end, so the sink gets the same batch again, with no fact written since added to it and none
+taken out, even when the batch size drops. A `refused-batch` or `refused-sink` answer leaves the
+cursor where it was, and the sender answers `stopped` with the batch's first sequence and the
+reason. Send that sink nothing more until the server starts again.
 
 A reporter gets one delivery at a time: a `report.sent` fact that names it, or an `item.held` or
 `item.ended` fact that the item's flow binds to it. Pass the binding, with its settings and the

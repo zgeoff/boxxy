@@ -25,17 +25,22 @@ export type SinkSent =
 
 // Sends the sink the facts after its cursor, in sequence order, outside any store transaction. The
 // cursor moves only when the sink answers `stored`. A batch the sink answered `retry` to is sent
-// again whole, with no fact written since added to it.
+// again whole, with no fact written since added to it and none taken out of it.
 export async function writeSinkBatch(input: SinkBatchInput): Promise<SinkSent> {
   const reader: OutboxReader = { kind: 'sink', name: input.sink.name };
 
   const read = await input.store.withTransaction(async (transaction) => {
     const cursor = await transaction.readCursor(reader);
 
+    const after = cursor?.sequence ?? 0;
+    const retryThrough = cursor?.retryThrough ?? null;
+
+    // A batch waiting on a retry is read whole, whatever the batch size is now; the sequence has
+    // no gap, so the batch holds one fact per number.
     const facts = await transaction.readFacts({
-      after: cursor?.sequence ?? 0,
-      through: cursor?.retryThrough ?? null,
-      limit: input.batchSize,
+      after,
+      through: retryThrough,
+      limit: retryThrough === null ? input.batchSize : retryThrough - after,
     });
 
     return { cursor, facts };

@@ -149,6 +149,22 @@ test('#writeSinkBatch sends a sink that answered retry the same batch again', as
   ]);
 });
 
+test('#writeSinkBatch sends a batch the sink answered retry to whole after the batch size drops', async () => {
+  const ctx = await setupTest();
+
+  await ctx.seed.retries(['build/1', 'build/2'], 1000);
+
+  const sink = createScriptedSink('telemetry', [{ kind: 'retry', reason: 'timeout' }]);
+
+  await writeSinkBatch({ store: ctx.store, sink, batchSize: 10 });
+  await writeSinkBatch({ store: ctx.store, sink, batchSize: 1 });
+
+  expect(sink.batches).toStrictEqual([
+    [1, 2],
+    [1, 2],
+  ]);
+});
+
 test('#writeSinkBatch moves a sink past the batch it stored', async () => {
   const ctx = await setupTest();
 
