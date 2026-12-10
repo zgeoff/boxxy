@@ -30,10 +30,10 @@ flowchart LR
 ### The server install
 
 Read [the server](../../architecture/server.md) for the start-up refusals and the sink sender,
-which are built. `@boxxy/server/adapters` exports `openSQLiteStore(path)` and
-`createBunBundler` in place of the two adapters below, and `tokenAuth`, which
-[the server](../../architecture/server.md#authentication) describes. Processes, feeds, `endTry` and
-the loop that sends the outbox to the reporters are not built yet.
+which are built. `@boxxy/server/adapters` exports `tokenAuth` as the sketch below imports it. In
+place of the sketch's `sqliteStore` and `bunBundler`, it exports `openSQLiteStore(path)` and
+`createBunBundler`. Processes, feeds, `endTry` and the loop that sends the outbox to the reporters
+are not built yet.
 
 `@boxxy/server` is a library. A server install calls its start function once, with every part it
 picks. The default entry in boxxy's repo passes only boxxy's own parts.
@@ -111,12 +111,12 @@ interface RunningServer {
 ### Middleware
 
 Read [the server](../../architecture/server.md#the-middleware-chain) for the chain, `call.boxxy`,
-`call.as` and `call.refused`, and for [the authentication middleware](../../architecture/server.md#authentication),
-which are built. The MCP endpoint is not built yet.
+`call.as`, `call.refused` and [the authentication middleware](../../architecture/server.md#authentication),
+which are built. The public door serves MCP, but no app passes it the server's MCP tools yet. A
+call through those tools will run through the same chain as every other call.
 
-Calls through the MCP endpoint run through the same chain as every other call. A middleware names
-the caller, refuses a call, or acts on the answer. boxxy has no idea of a person or a permission of its own: the
-middleware decides who a caller is and what it may do.
+A middleware names the caller, refuses a call, or acts on the answer. boxxy has no idea of a person
+or a permission of its own: the middleware decides who a caller is and what it may do.
 
 ```ts
 // the owner's server install: a middleware that lets only the owner send a go-ahead
