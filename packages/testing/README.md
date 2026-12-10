@@ -50,5 +50,6 @@ test('a review that asks for changes sends its notes to a second write', async (
 
 - `buildHistory`, which starts a history of an item on a flow. Each call adds an entry: `done`,
   `failed`, `cancelled`, `going`, `filedItemEnded`, `message`, `retry` and `close`.
-- `loadHistory`, which reads a history that `boxxy history pull` wrote to a file.
+- `loadHistory`, which reads an item and its history from a JSON file in the shape that the API's
+  `history.pull` procedure returns.
 - `evaluate`, which runs the engine's `evaluate` over a history and returns its evaluation.

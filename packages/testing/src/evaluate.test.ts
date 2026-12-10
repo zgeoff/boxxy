@@ -239,13 +239,16 @@ test('it asks for a used-up key again after a retry', async () => {
   ]);
 });
 
-test('it asks for no run under a cancelled key', async () => {
+test('it asks for no run under a cancelled key, and holds with nothing to wait for', async () => {
   const ctx = setupTest();
   const history = buildHistory(ctx.poemFlow).cancelled('write', 'write/1');
 
   const evaluation = await evaluate({ flow: ctx.poemFlow, item: ctx.poemItem, history });
 
-  expect(evaluation.intents).toStrictEqual([]);
+  expect({ intents: evaluation.intents, verdict: evaluation.verdict }).toStrictEqual({
+    intents: [],
+    verdict: { kind: 'hold', reason: 'nothing to wait for', key: null },
+  });
 });
 
 test('it ends a closed item with the close reason', async () => {
