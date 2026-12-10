@@ -1,6 +1,6 @@
 {
   "name": "@boxxy/contract",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "The oRPC contract of boxxy's API: one procedure per command, each with its effect and its declared errors",
   "homepage": "https://github.com/zgeoff/boxxy/tree/main/libs/contract#readme",
   "bugs": "https://github.com/zgeoff/boxxy/issues",
