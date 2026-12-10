@@ -5,7 +5,8 @@ import { isAttemptMove } from './is-attempt-move.ts';
 test.each<{ from: AttemptState; to: AttemptState; allowed: boolean }>([
   { from: 'starting', to: 'running', allowed: true },
   { from: 'starting', to: 'returned', allowed: true },
-  { from: 'reconciling', to: 'closing', allowed: true },
+  { from: 'reconciling', to: 'running', allowed: true },
+  { from: 'reconciling', to: 'closing', allowed: false },
   { from: 'running', to: 'cancelled', allowed: true },
   { from: 'closing', to: 'succeeded', allowed: true },
   { from: 'running', to: 'succeeded', allowed: false },

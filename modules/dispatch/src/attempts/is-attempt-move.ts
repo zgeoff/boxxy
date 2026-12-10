@@ -4,7 +4,7 @@ import type { AttemptState } from '../types.ts';
 // again.
 const attemptMoves: Readonly<Record<AttemptState, readonly AttemptState[]>> = {
   starting: ['reconciling', 'running', 'failed', 'returned', 'cancelled'],
-  reconciling: ['running', 'closing', 'failed', 'returned', 'cancelled'],
+  reconciling: ['running', 'failed', 'returned', 'cancelled'],
   running: ['closing', 'failed', 'returned', 'cancelled'],
   closing: ['succeeded', 'failed', 'returned', 'cancelled'],
   succeeded: [],

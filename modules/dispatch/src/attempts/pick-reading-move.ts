@@ -16,8 +16,8 @@ export interface ReadingMoveInput {
 }
 
 // A committed cancel stops the attempt whatever the worker reports, and keeps only the reading's
-// usage. A reconciling attempt that is going or gone gets its start again, whose answer carries
-// the session and what the worker recorded.
+// usage. A reconciling attempt gets its start again, whose answer carries the session and what the
+// worker recorded, unless it is going or gone past its timeout.
 export function pickReadingMove(input: ReadingMoveInput): AttemptMove {
   const attempt = input.attempt;
 
@@ -30,6 +30,10 @@ export function pickReadingMove(input: ReadingMoveInput): AttemptMove {
           ? attempt.usage
           : pickUsage(attempt.usage, input.reading.usage),
     };
+  }
+
+  if (attempt.state === 'reconciling' && isFinished(input.reading)) {
+    return { kind: 'start-again' };
   }
 
   return match(input.reading)
@@ -78,6 +82,10 @@ export function pickReadingMove(input: ReadingMoveInput): AttemptMove {
       return { kind: 'start-again' };
     })
     .exhaustive();
+}
+
+function isFinished(reading: Reading): boolean {
+  return reading.kind === 'done' || reading.kind === 'failed' || reading.kind === 'usage-limit';
 }
 
 // The time counts from the start, or from the claim while the start's answer is unknown.

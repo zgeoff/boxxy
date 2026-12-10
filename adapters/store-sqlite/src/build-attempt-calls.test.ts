@@ -553,6 +553,38 @@ test('it stores the start answer of a reconciling attempt the worker reports goi
   });
 });
 
+test('it writes attempt.started before attempt.settled for a reconciling attempt the worker reports done', async () => {
+  const ctx = await setupTest();
+  const attemptId = await ctx.seed.claimedAttempt('bx-1', 1000);
+
+  const done: Reading = {
+    kind: 'done',
+    outcome: 'built',
+    value: { sha: 'abc' },
+    usage: buildMockUsage(),
+  };
+
+  const worker = createScriptedWorker({
+    starts: [
+      { kind: 'unknown', reason: 'the call timed out' },
+      { kind: 'started', session: 'ses_2', recorded: { startCommit: '9f2c' } },
+    ],
+    readings: [done, done],
+  });
+
+  await ctx.tick(worker, attemptId, 2000);
+  await ctx.tick(worker, attemptId, 3000);
+  await ctx.tick(worker, attemptId, 4000);
+
+  const facts = await ctx.readFacts();
+
+  expect(facts).toStrictEqual([
+    expect.objectContaining({ type: 'attempt.claimed' }),
+    expect.objectContaining({ type: 'attempt.started', recorded: { startCommit: '9f2c' } }),
+    expect.objectContaining({ type: 'attempt.settled', how: { kind: 'done', outcome: 'built' } }),
+  ]);
+});
+
 test('it times out a reconciling attempt whose start answer stays unknown', async () => {
   const ctx = await setupTest();
   const attemptId = await ctx.seed.claimedAttempt('bx-1', 1000);

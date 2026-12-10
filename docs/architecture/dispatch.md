@@ -126,12 +126,13 @@ state's meaning in the dispatch module's attempt state type, and the moves a tic
 move table.
 
 A worker call can fail with no answer, so a worker must make every call safe to send twice. A start
-with an unknown answer leaves the attempt `reconciling`. When the worker then reports the attempt
-going, or has no trace of it, the tick sends the start again under the same attempt id. A worker
-that took the first start sends back its first answer, with the session and what the worker
-recorded. Past the recipe's timeout, counted from the claim, the tick stops a `reconciling` attempt
-and settles it as timed out. The value of a `done` reading is parsed outside any transaction,
-because the parse runs deployment code. A value the schema refuses settles the attempt as `failed`.
+with an unknown answer leaves the attempt `reconciling`. Whatever the worker then reports, the tick
+sends the start again under the same attempt id. A worker that took the first start sends back its
+first answer, with the session and what the worker recorded, so an attempt that already finished
+still gets its `attempt.started` before it ends. Past the recipe's timeout, counted from the claim,
+the tick stops a `reconciling` attempt that the worker reports going or has no trace of, and settles
+it as timed out. The value of a `done` reading is parsed outside any transaction, because the parse
+runs deployment code. A value the schema refuses settles the attempt as `failed`.
 
 A start the worker answers writes `attempt.started`. Each settle writes the attempt's history entry
 and `attempt.settled`, frees its seats and adds 1 to the item's change count, in one transaction, so
@@ -179,11 +180,12 @@ retry.
 Every fact dispatch writes goes into the outbox inside the transaction of the change it records, and
 each fact type has one function that writes it. A tick writes `attempt.started`, `attempt.returned`
 or `attempt.settled` only after it reads the attempt again in that transaction and finds the move
-still open. So an attempt gets one `attempt.started`, and one `attempt.returned` or one
-`attempt.settled` after its `attempt.claimed`, never both. The store gives each fact its `sequence`
-as it writes it. The sequence rises by one per fact with no gap, because a write that rolls back
-takes its number back with it, and the store never hands a number out twice, even once the outbox is
-empty. The store also turns the fact's time into text, since dispatch keeps times in milliseconds.
+still open. So an attempt gets at most one `attempt.started`, and one `attempt.returned` or one
+`attempt.settled` after its `attempt.claimed`, never both. An attempt whose start the worker refused
+gets no `attempt.started`. The store gives each fact its `sequence` as it writes it. The sequence
+rises by one per fact with no gap, because a write that rolls back takes its number back with it,
+and the store never hands a number out twice, even once the outbox is empty. The store also turns
+the fact's time into text, since dispatch keeps times in milliseconds.
 
 The sender keeps one cursor per sink and one per reporter, under the reader's name, and calls each
 of them outside any store transaction, so a slow sink never holds the write lock. Run one sender at
