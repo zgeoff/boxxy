@@ -130,8 +130,8 @@ function isInSource(file: string): boolean {
   return file.startsWith(`${sourceRoot}/`);
 }
 
-// Bun resolves no extension or index file among in-memory files, so the bundler picks the source
-// file that Bun would pick on disk.
+// Bun infers no extension or index file among in-memory files, so the bundler tries Bun's
+// extensions, in Bun's order, on the path and then on its index file.
 const resolveExtensions = ['.tsx', '.ts', '.jsx', '.js', '.mjs', '.cjs', '.mts', '.cts', '.json'];
 
 function pickSourceFile(resolved: string, sourcePaths: ReadonlySet<string>): string {

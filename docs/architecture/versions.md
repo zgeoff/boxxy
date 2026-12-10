@@ -33,8 +33,8 @@ copies, so a deployment imports them statically: the bundler refuses a dynamic i
 because the evaluator's context can't load one. The bundler refuses every other import, with one
 message for each, so a deployment can't reach a plug-in's `/server` entry, Node's modules, or a file
 outside its source. That refusal is a `build-failed` fault, and the kit's `imports-server-package`
-fault never arises. An import of a deployment's own file resolves as Bun resolves one on disk, with
-or without its extension, or to the folder's index file.
+fault never arises. An import of a deployment's own file may leave out the file's extension, or name
+a folder that holds an index file.
 
 The same files give the same bundle bytes in any folder, because the bundler drops the path comments
 that would hold the folder it built in. Keep it that way: the CLI, CI and the server each build the
