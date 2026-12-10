@@ -1,24 +1,15 @@
 import { expect, test } from 'bun:test';
-import { join } from 'node:path';
 import { claimNext, collectWantedRuns, writeEvaluation } from '@boxxy/dispatch';
 import { buildMockStoredEvaluation } from '@boxxy/dispatch/test-utils/build-mock-stored-evaluation';
 import { buildMockStoredWantedRun } from '@boxxy/dispatch/test-utils/build-mock-stored-wanted-run';
 import { buildMockWantedRun } from '@boxxy/dispatch/test-utils/build-mock-wanted-run';
 import { defineLimit, definePool, defineRecipe, defineStep, defineWorker } from '@boxxy/kit';
-import { registerTestCleanup } from '@zgeoff/testing';
-import { createTempDir } from '@zgeoff/testing/fs';
 import { z } from 'zod';
 import { createSQLiteStore } from './create-sqlite-store.ts';
-import { openStoreDatabase } from './open-store-database.ts';
+import { createTestStoreDatabase } from './test-utils/create-test-store-database.ts';
 
 async function setupTest() {
-  const folder = createTempDir('boxxy-test-store');
-
-  const sqlite = await openStoreDatabase(join(folder.path, 'store.db'));
-
-  registerTestCleanup(() => {
-    sqlite.close();
-  });
+  const sqlite = await createTestStoreDatabase();
 
   const store = createSQLiteStore(sqlite);
   const agent = defineWorker({ name: 'agent', settings: z.object({}) });

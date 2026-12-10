@@ -1,19 +1,10 @@
 import { expect, test } from 'bun:test';
-import { join } from 'node:path';
-import { registerTestCleanup } from '@zgeoff/testing';
-import { createTempDir } from '@zgeoff/testing/fs';
 import { createSQLiteStore } from '../create-sqlite-store.ts';
-import { openStoreDatabase } from '../open-store-database.ts';
+import { createTestStoreDatabase } from './create-test-store-database.ts';
 import { seedOpenItems } from './seed-open-items.ts';
 
 async function setupTest() {
-  const folder = createTempDir('boxxy-test-store');
-
-  const sqlite = await openStoreDatabase(join(folder.path, 'store.db'));
-
-  registerTestCleanup(() => {
-    sqlite.close();
-  });
+  const sqlite = await createTestStoreDatabase();
 
   const store = createSQLiteStore(sqlite);
 
