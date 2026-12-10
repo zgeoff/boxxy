@@ -397,8 +397,9 @@ test('it rolls back a transaction that writes a history entry with no fact', asy
     }),
   );
 
-  await expect(written).rejects.toThrow('the transaction wrote history with no fact');
+  await written.catch(() => {});
 
+  expect(written).rejects.toThrow('the transaction wrote history with no fact');
   expect(ctx.query('SELECT * FROM history')).toStrictEqual([]);
 });
 

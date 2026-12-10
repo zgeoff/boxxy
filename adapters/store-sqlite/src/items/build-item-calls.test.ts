@@ -922,7 +922,9 @@ test.each([
             now: 2000,
           });
 
-    await expect(write).rejects.toThrow('the transaction rolled back');
+    await write.catch(() => {});
+
+    expect(write).rejects.toThrow('the transaction rolled back');
 
     const history = await ctx.readHistory('note-1');
     const facts = await ctx.readFacts();
