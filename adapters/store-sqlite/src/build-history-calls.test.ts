@@ -1,0 +1,216 @@
+import { expect, test } from 'bun:test';
+import { claimNext, runAttemptTick, writeCancel, writeRetry } from '@boxxy/dispatch';
+import { buildMockStartRequest } from '@boxxy/dispatch/test-utils/build-mock-start-request';
+import { buildMockStoredEvaluation } from '@boxxy/dispatch/test-utils/build-mock-stored-evaluation';
+import { buildMockWantedRun } from '@boxxy/dispatch/test-utils/build-mock-wanted-run';
+import type { ScriptedWorker } from '@boxxy/dispatch/test-utils/create-scripted-worker';
+import { createScriptedWorker } from '@boxxy/dispatch/test-utils/create-scripted-worker';
+import { definePool } from '@boxxy/kit';
+import invariant from 'tiny-invariant';
+import { createSQLiteStore } from './create-sqlite-store.ts';
+import { createTestStoreDatabase } from './test-utils/create-test-store-database.ts';
+
+async function setupTest() {
+  const sqlite = await createTestStoreDatabase();
+
+  const store = createSQLiteStore(sqlite);
+  const policy = { limits: [], pools: [definePool({ name: 'all', takes: {}, order: () => [] })] };
+
+  const runTick = async (worker: ScriptedWorker, attemptId: string) => {
+    const attempt = await store.withTransaction((transaction) =>
+      transaction.readAttempt(attemptId),
+    );
+
+    invariant(attempt, `the attempt ${attemptId} is not in the store`);
+
+    return runAttemptTick({
+      store,
+      worker,
+      attempt,
+      timeoutMinutes: null,
+      now: 2000,
+      readStartRequest: () => Promise.resolve(buildMockStartRequest({ attemptId })),
+      parseOutcome: (_attempt, _outcome, value) => Promise.resolve({ ok: true, value }),
+    });
+  };
+
+  // The item's evaluation wants the key again, so the store holds a wanted run under it.
+  const wantKey = (item: string, key: string) =>
+    store.withTransaction(async (transaction) => {
+      await transaction.addChange(item);
+
+      const changes = await transaction.readChanges(item);
+
+      invariant(changes !== null, `the item ${item} has no change count`);
+
+      await transaction.writeEvaluation({
+        item,
+        changes,
+        evaluation: buildMockStoredEvaluation(),
+        wanted: [buildMockWantedRun({ key, pool: 'all' })],
+      });
+    });
+
+  // The claim takes the wanted key, so the store holds a `starting` attempt under it.
+  const claimKey = async (item: string, key: string) => {
+    await wantKey(item, key);
+
+    const claimed = await claimNext({ store, policy, now: 1000 });
+
+    invariant(claimed.kind === 'claimed', 'the claim took no run');
+
+    await runTick(
+      createScriptedWorker({
+        starts: [{ kind: 'started', session: null, recorded: {} }],
+        readings: [],
+      }),
+      claimed.attemptId,
+    );
+
+    return claimed.attemptId;
+  };
+
+  return {
+    store,
+    readHistory: (item: string) =>
+      store.withTransaction((transaction) => transaction.readHistory(item)),
+    readHistoryAtClaim: (item: string, key: string) =>
+      store.withTransaction((transaction) => transaction.readHistoryAtClaim(item, key)),
+    readReturnCounts: (item: string) =>
+      store.withTransaction((transaction) => transaction.readReturnCounts(item)),
+
+    seed: {
+      wantedRun: wantKey,
+
+      // an attempt the worker lost, so it returned
+      returnedAttempt: async (item: string, key: string) => {
+        const attemptId = await claimKey(item, key);
+
+        await runTick(
+          createScriptedWorker({ starts: [], readings: [{ kind: 'gone' }] }),
+          attemptId,
+        );
+      },
+
+      // an attempt that settled with an outcome
+      settledAttempt: async (item: string, key: string) => {
+        const attemptId = await claimKey(item, key);
+
+        await runTick(
+          createScriptedWorker({
+            starts: [],
+            readings: [
+              { kind: 'done', outcome: 'built', value: {}, usage: { kind: 'unavailable' } },
+            ],
+          }),
+          attemptId,
+        );
+      },
+    },
+  };
+}
+
+test('it counts the returned attempts of each key', async () => {
+  const ctx = await setupTest();
+
+  await ctx.seed.returnedAttempt('bx-1', 'build/1');
+  await ctx.seed.returnedAttempt('bx-1', 'build/1');
+  await ctx.seed.returnedAttempt('bx-1', 'review/1');
+
+  const counts = await ctx.readReturnCounts('bx-1');
+
+  expect(counts).toStrictEqual({ 'build/1': 2, 'review/1': 1 });
+});
+
+test('it resets the return count of a key at its retry', async () => {
+  const ctx = await setupTest();
+
+  await ctx.seed.returnedAttempt('bx-1', 'build/1');
+
+  await writeRetry({ store: ctx.store, item: 'bx-1', key: 'build/1' });
+
+  const counts = await ctx.readReturnCounts('bx-1');
+
+  expect(counts).toStrictEqual({});
+});
+
+test('it counts the returns claimed after the latest retry', async () => {
+  const ctx = await setupTest();
+
+  await ctx.seed.returnedAttempt('bx-1', 'build/1');
+
+  await writeRetry({ store: ctx.store, item: 'bx-1', key: 'build/1' });
+
+  await ctx.seed.returnedAttempt('bx-1', 'build/1');
+
+  const counts = await ctx.readReturnCounts('bx-1');
+
+  expect(counts).toStrictEqual({ 'build/1': 1 });
+});
+
+test('it takes a new wanted time for a key wanted again after its retry', async () => {
+  const ctx = await setupTest();
+
+  await ctx.seed.settledAttempt('bx-1', 'build/1');
+
+  await writeRetry({ store: ctx.store, item: 'bx-1', key: 'build/1' });
+
+  const times = await ctx.store.withTransaction((transaction) =>
+    transaction.readWantedTimes('bx-1'),
+  );
+
+  expect(times).toStrictEqual([]);
+});
+
+test('it takes a new wanted time for a key already wanted again at its retry', async () => {
+  const ctx = await setupTest();
+
+  await ctx.seed.returnedAttempt('bx-1', 'build/1');
+  await ctx.seed.wantedRun('bx-1', 'build/1');
+
+  await writeRetry({ store: ctx.store, item: 'bx-1', key: 'build/1' });
+
+  const times = await ctx.store.withTransaction((transaction) =>
+    transaction.readWantedTimes('bx-1'),
+  );
+
+  expect(times).toStrictEqual([]);
+});
+
+test('it cuts the history at the first claim under a key', async () => {
+  const ctx = await setupTest();
+
+  await writeRetry({ store: ctx.store, item: 'bx-1', key: 'build/1' });
+
+  await ctx.seed.settledAttempt('bx-1', 'build/1');
+
+  await writeCancel({ store: ctx.store, item: 'bx-1', key: 'review/1', step: 'review' });
+
+  const history = await ctx.readHistoryAtClaim('bx-1', 'build/1');
+
+  expect(history).toStrictEqual([{ kind: 'retry', sequence: 1, key: 'build/1' }]);
+});
+
+test('it answers null for the history at the claim of a key with no claim', async () => {
+  const ctx = await setupTest();
+
+  await writeRetry({ store: ctx.store, item: 'bx-1', key: 'build/1' });
+
+  const history = await ctx.readHistoryAtClaim('bx-1', 'build/1');
+
+  expect(history).toBeNull();
+});
+
+test('it reads the history oldest first', async () => {
+  const ctx = await setupTest();
+
+  await writeCancel({ store: ctx.store, item: 'bx-1', key: 'build/1', step: 'build' });
+  await writeRetry({ store: ctx.store, item: 'bx-1', key: 'build/1' });
+
+  const history = await ctx.readHistory('bx-1');
+
+  expect(history).toStrictEqual([
+    { kind: 'cancel', sequence: 1, key: 'build/1', step: 'build' },
+    { kind: 'retry', sequence: 2, key: 'build/1' },
+  ]);
+});

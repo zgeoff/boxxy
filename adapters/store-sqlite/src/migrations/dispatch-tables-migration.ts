@@ -41,16 +41,20 @@ const statements = [
     attempt integer NOT NULL,
     recipe text NOT NULL,
     version text NOT NULL,
+    pool text NOT NULL,
+    continues text,
     state text NOT NULL,
     session text,
     recorded text,
     input text NOT NULL,
     usage text,
     touched text,
+    return_reason text,
     wanted_at integer NOT NULL,
     claimed_at integer NOT NULL,
-    history_at_claim integer,
+    history_at_claim integer NOT NULL,
     started_at integer,
+    last_activity_at integer,
     UNIQUE (item, key, attempt)
   ) STRICT`,
 
@@ -58,6 +62,27 @@ const statements = [
     "limit" text NOT NULL,
     attempt_id text NOT NULL REFERENCES attempts (attempt_id),
     PRIMARY KEY ("limit", attempt_id)
+  ) STRICT`,
+
+  // An `attempt` entry takes its run's fields from the attempt it names.
+  sql`CREATE TABLE history (
+    item text NOT NULL,
+    sequence integer NOT NULL,
+    kind text NOT NULL,
+    key text,
+    step text,
+    attempt_id text REFERENCES attempts (attempt_id),
+    settled text,
+    value text,
+    PRIMARY KEY (item, sequence)
+  ) STRICT`,
+
+  sql`CREATE INDEX history_by_key ON history (item, key, kind)`,
+
+  sql`CREATE TABLE pool_backoffs (
+    pool text NOT NULL PRIMARY KEY,
+    returns integer NOT NULL,
+    "until" integer NOT NULL
   ) STRICT`,
 ];
 

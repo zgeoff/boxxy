@@ -3,17 +3,20 @@ import type {
   ClaimWrite,
   DispatchStore,
   EvaluationWrite,
-  FieldBag,
   StoreTransaction,
   StoredWantedRun,
 } from '@boxxy/dispatch';
 import { buildSQLiteDialect } from '@zgeoff/kysely-bun-sqlite';
-import { isRecord } from '@zgeoff/std';
 import { Kysely, sql } from 'kysely';
 import type { Selectable } from 'kysely';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
+import { buildAttemptCalls } from './build-attempt-calls.ts';
+import { buildHistoryCalls } from './build-history-calls.ts';
+import { parseJSON } from './parse-json.ts';
+import { parseTextBag } from './parse-text-bag.ts';
 import type { StoreTables } from './types.ts';
+import { writeChange } from './write-change.ts';
 
 // The opener owns the handle: the store neither migrates nor closes it.
 export function createSQLiteStore(sqlite: Database): DispatchStore {
@@ -65,10 +68,22 @@ function buildTransaction(db: Kysely<StoreTables>): StoreTransaction {
         .where('item', '=', item)
         .execute();
 
+      // An attempt claimed before its key's latest retry gives the key no wanted time.
       const attempts = await db
         .selectFrom('attempts')
         .select(['key', 'wanted_at'])
         .where('item', '=', item)
+        .where((eb) => {
+          const laterRetry = eb
+            .selectFrom('history')
+            .select('sequence')
+            .whereRef('history.item', '=', 'attempts.item')
+            .whereRef('history.key', '=', 'attempts.key')
+            .where('history.kind', '=', 'retry')
+            .whereRef('history.sequence', '>', 'attempts.history_at_claim');
+
+          return eb.not(eb.exists(laterRetry));
+        })
         .orderBy('attempt')
         .execute();
 
@@ -99,19 +114,18 @@ function buildTransaction(db: Kysely<StoreTables>): StoreTransaction {
       return row?.changes ?? null;
     },
 
-    addChange: async (item) => {
-      await db
-        .insertInto('item_evaluations')
-        .values({ item, changes: 1, evaluated_changes: 0 })
-        .onConflict((conflict) =>
-          conflict.column('item').doUpdateSet({ changes: sql`changes + 1` }),
-        )
-        .execute();
-    },
+    addChange: (item) => writeChange(db, item),
 
     writeClaim: (claim) => writeClaim(db, claim),
 
     writeEvaluation: (write) => writeEvaluation(db, write),
+
+    removeWantedRun: async (item, key) => {
+      await db.deleteFrom('wanted_runs').where('item', '=', item).where('key', '=', key).execute();
+    },
+
+    ...buildAttemptCalls(db),
+    ...buildHistoryCalls(db),
   };
 }
 
@@ -136,7 +150,7 @@ function toStoredWantedRun(row: WantedRunRow): StoredWantedRun {
     recipe: row.recipe,
     input: parseJSON(row.input),
     continues: row.continues,
-    fields: parseFieldBag(row.fields),
+    fields: parseTextBag(row.fields),
     wantedAt: row.wanted_at,
     pool: row.pool,
     sortKey: row.sort_key === null ? null : sortKeySchema.parse(parseJSON(row.sort_key)),
@@ -146,26 +160,18 @@ function toStoredWantedRun(row: WantedRunRow): StoredWantedRun {
   };
 }
 
-function parseJSON(text: string): unknown {
-  const value: unknown = JSON.parse(text);
-
-  return value;
-}
-
-// zod's record parse assigns each key, so a field named `__proto__` would set the prototype and
-// vanish. Parsing the entries keeps every field as an own property.
-const fieldEntriesSchema = z.array(z.tuple([z.string(), z.string()]));
-
-function parseFieldBag(text: string): FieldBag {
-  const bag = parseJSON(text);
-
-  invariant(isRecord(bag), 'a stored field bag is no JSON object');
-
-  return Object.fromEntries(fieldEntriesSchema.parse(Object.entries(bag)));
-}
-
+// The attempt keeps the item's newest history sequence at the claim, where a copy of the history
+// for a rerun cuts.
 async function writeClaim(db: Kysely<StoreTables>, claim: ClaimWrite): Promise<string> {
   const attemptId = `at_${crypto.randomUUID()}`;
+
+  invariant(claim.run.pool !== null, `the claimed run ${claim.run.key} sits in no pool`);
+
+  const newest = await db
+    .selectFrom('history')
+    .select((eb) => eb.fn.max('sequence').as('sequence'))
+    .where('item', '=', claim.run.item)
+    .executeTakeFirst();
 
   await db
     .insertInto('attempts')
@@ -177,10 +183,13 @@ async function writeClaim(db: Kysely<StoreTables>, claim: ClaimWrite): Promise<s
       attempt: claim.run.attempt,
       recipe: claim.run.recipe,
       version: claim.run.version,
+      pool: claim.run.pool,
+      continues: claim.run.continues,
       state: 'starting',
       input: JSON.stringify(claim.run.input),
       wanted_at: claim.run.wantedAt,
       claimed_at: claim.claimedAt,
+      history_at_claim: newest?.sequence ?? 0,
     })
     .execute();
 

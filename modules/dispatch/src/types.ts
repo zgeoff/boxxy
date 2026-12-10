@@ -1,5 +1,6 @@
 import type { EvaluationVerdict, FlowFault } from '@boxxy/engine';
 import type { AnyLimit, AnyPool, SortKey } from '@boxxy/kit';
+import type { HistoryEntry, HostedAttempt, Settled, Touched, Usage } from '@boxxy/model';
 
 // the live version's limits and pools; the claim walks the pools in this order
 export interface Policy {
@@ -110,6 +111,167 @@ export interface StoreTransaction {
   // Stores the evaluation at the change count it was computed at, and replaces the item's wanted
   // runs. Each wanted run takes the display number after the key's newest attempt.
   readonly writeEvaluation: (write: EvaluationWrite) => Promise<void>;
+
+  // the attempt, or null for an id no claim wrote
+  readonly readAttempt: (attemptId: string) => Promise<StoredAttempt | null>;
+
+  // every attempt that has not settled or returned, oldest claim first
+  readonly readOpenAttempts: () => Promise<readonly StoredAttempt[]>;
+
+  // Writes the attempt's new state, with what the worker recorded when the move is a start.
+  readonly writeAttemptState: (write: AttemptStateWrite) => Promise<void>;
+
+  // the usage and the last activity of the attempt's newest `going` reading
+  readonly writeAttemptReading: (write: AttemptReadingWrite) => Promise<void>;
+
+  // Writes the attempt's history entry and its end state, frees its seats, and adds 1 to the item's
+  // change count.
+  readonly writeSettle: (write: SettleWrite) => Promise<void>;
+
+  // Writes the attempt as `returned` with its reason, frees its seats, and adds 1 to the item's
+  // change count.
+  readonly writeReturn: (write: ReturnWrite) => Promise<void>;
+
+  // Appends the entry to the item's history, and adds 1 to the item's change count.
+  readonly writeHistoryEntry: (write: HistoryWrite) => Promise<void>;
+
+  // oldest first
+  readonly readHistory: (item: string) => Promise<readonly HistoryEntry[]>;
+
+  // The item's history up to the first claim under the key: the entries written before that claim.
+  // Null when no attempt was ever claimed under the key.
+  readonly readHistoryAtClaim: (
+    item: string,
+    key: string,
+  ) => Promise<readonly HistoryEntry[] | null>;
+
+  // Each key's count of returned attempts claimed since its latest `retry` entry. A key with none is
+  // left out.
+  readonly readReturnCounts: (item: string) => Promise<Readonly<Record<string, number>>>;
+
+  readonly removeWantedRun: (item: string, key: string) => Promise<void>;
+
+  // every pool's back-off; a pool with none is left out
+  readonly readPoolBackoffs: () => Promise<ReadonlyMap<string, PoolBackoff>>;
+  readonly writePoolBackoff: (pool: string, backoff: PoolBackoff) => Promise<void>;
+  readonly removePoolBackoff: (pool: string) => Promise<void>;
+}
+
+// `starting`: the claim wrote the attempt, and the worker has not answered the start
+export type AttemptState =
+  | 'starting'
+
+  // the start's answer is unknown, so the next tick reads the worker
+  | 'reconciling'
+
+  // the worker reports the attempt going
+  | 'running'
+
+  // the worker reported a result, and the tick is parsing its value
+  | 'closing'
+
+  // settled with an outcome
+  | 'succeeded'
+
+  // settled as failed or timed out
+  | 'failed'
+
+  // the run waits again, and the attempt spends nothing
+  | 'returned'
+
+  // settled after a `cancel` entry under its key
+  | 'cancelled';
+
+export type ReturnReason = 'capacity' | 'host-unavailable' | 'usage-limit' | 'lost';
+
+export interface StoredAttempt {
+  readonly attemptId: string;
+  readonly item: string;
+  readonly key: string;
+  readonly step: string;
+  readonly recipe: string;
+
+  // the hash of the version the attempt was claimed under
+  readonly version: string;
+
+  // the display number
+  readonly attempt: number;
+  readonly input: unknown;
+  readonly pool: string;
+  readonly state: AttemptState;
+  readonly session: string | null;
+
+  // what the worker recorded at the start; null before it started
+  readonly recorded: Readonly<Record<string, string>> | null;
+
+  // the newest attempt under the key that the run's `continues` names
+  readonly continues: HostedAttempt | null;
+
+  // null before a reading reported it
+  readonly usage: Usage | null;
+
+  // ms since the epoch
+  readonly claimedAt: number;
+
+  // ms since the epoch; null before the worker started the attempt
+  readonly startedAt: number | null;
+
+  // true once a `cancel` entry under the key committed after the claim
+  readonly cancelled: boolean;
+}
+
+export interface AttemptStateWrite {
+  readonly attemptId: string;
+  readonly state: 'reconciling' | 'running' | 'closing';
+
+  // the worker's answer, when the move is a start
+  readonly started?: {
+    readonly session: string | null;
+    readonly recorded: Readonly<Record<string, string>>;
+
+    // ms since the epoch
+    readonly startedAt: number;
+  };
+}
+
+export interface AttemptReadingWrite {
+  readonly attemptId: string;
+  readonly usage: Usage;
+
+  // ms since the epoch
+  readonly lastActivityAt: number;
+}
+
+export interface SettleWrite {
+  readonly attemptId: string;
+  readonly state: 'succeeded' | 'failed' | 'cancelled';
+  readonly settled: Settled;
+
+  // for `done`, the value the outcome's schema parsed; null for every other end
+  readonly value: unknown;
+
+  // null when the attempt never started
+  readonly usage: Usage | null;
+  readonly touched: Touched;
+}
+
+export interface ReturnWrite {
+  readonly attemptId: string;
+  readonly reason: ReturnReason;
+
+  // null when the attempt never started
+  readonly usage: Usage | null;
+}
+
+export type HistoryWrite =
+  | { readonly kind: 'cancel'; readonly item: string; readonly key: string; readonly step: string }
+  | { readonly kind: 'retry'; readonly item: string; readonly key: string };
+
+// `returns`: the pool's returns in a row; `until`: ms since the epoch, before which the claim takes
+// nothing from the pool
+export interface PoolBackoff {
+  readonly returns: number;
+  readonly until: number;
 }
 
 // The server's store. `withTransaction` runs `work` in one write transaction, which commits when

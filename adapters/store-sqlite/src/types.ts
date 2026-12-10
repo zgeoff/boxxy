@@ -35,19 +35,38 @@ export interface StoreTables {
     readonly attempt: number;
     readonly recipe: string;
     readonly version: string;
+    readonly pool: string;
+    readonly continues: string | null;
     readonly state: string;
     readonly session: string | null;
     readonly recorded: string | null;
     readonly input: string;
     readonly usage: string | null;
     readonly touched: string | null;
+    readonly return_reason: string | null;
     readonly wanted_at: number;
     readonly claimed_at: number;
-    readonly history_at_claim: number | null;
+    readonly history_at_claim: number;
     readonly started_at: number | null;
+    readonly last_activity_at: number | null;
   };
   readonly seats: {
     readonly limit: string;
     readonly attempt_id: string;
+  };
+  readonly history: {
+    readonly item: string;
+    readonly sequence: number;
+    readonly kind: string;
+    readonly key: string | null;
+    readonly step: string | null;
+    readonly attempt_id: string | null;
+    readonly settled: string | null;
+    readonly value: string | null;
+  };
+  readonly pool_backoffs: {
+    readonly pool: string;
+    readonly returns: number;
+    readonly until: number;
   };
 }

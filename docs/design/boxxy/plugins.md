@@ -249,7 +249,7 @@ The options of each `query()`:
 - `env` is the agent entry's environment and nothing else. The SDK's `env` replaces the child's
   environment, so nothing of the server's reaches the agent.
 - `outputFormat: { type: 'json_schema', schema: outcomes }`, with the request's
-  [`outcomes`](./dispatch.md#the-worker-port) unchanged. `read` takes `structured_output.result`,
+  [`outcomes`](./dispatch.md#constraints) unchanged. `read` takes `structured_output.result`,
   and the SDK re-prompts on a value that misses the schema.
 - The tools never include the built-in `AskUserQuestion`, so the agent never waits on a person
   mid-run. A step that needs a person declares an outcome for it.

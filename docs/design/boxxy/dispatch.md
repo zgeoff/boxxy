@@ -34,113 +34,14 @@ The field bag is built: read [dispatch](../../architecture/dispatch.md#the-field
 
 ### The worker port
 
-```ts
-const started = await worker.start({
-  attemptId: 'at_7k2',
-  step: 'build',
-  settings: {
-    agent: 'boxxy',
-    model: 'claude-opus-5-5',
-    effort: 'medium',
-    prompt: 'prompts/build-bug-v1.md',
-    tools: ['Read', 'Edit', 'Bash(bun test:*)'],
-  },
-  files: { 'prompts/build-bug-v1.md': 'Fix the bug in {{ item.title }}. …' },
-  input: { plan: null, findings: [] },
-  context: { item: 'bx-412', title: 'Fix the parser', fields: { repo: 'acme/widgets' } },
-  continues: null,
-  try: null,
-  rerun: null,
-});
-// → { kind: 'started', session: 'ses_91',
-//     recorded: { repo: 'acme/widgets', startCommit: '9f2c…', sessionId: 'ses_91' } }
-//   or { kind: 'refused', cause: 'capacity', reason: 'no free slot on the target' }
-```
-
-```ts
-// model lib. Adapters: one per worker a plug-in declares, such as an agent session host, and the
-// server's `fn` worker, which runs every function, and `proc`, which runs every process; a
-// scripted worker in the repo's tests.
-// Every call is safe to send twice. After a call that failed with no answer, dispatch reads the
-// attempt before it calls again.
-interface WorkerPort {
-  start(request: StartRequest): Promise<StartOutcome>;
-  read(attempt: HostedAttempt): Promise<Reading>;
-  stop(attempt: HostedAttempt): Promise<'stopped' | 'absent'>; // keeps what the attempt wrote
-  forget(attempt: HostedAttempt): Promise<'forgotten' | 'absent'>; // frees what the worker kept
-}
-
-interface StartRequest {
-  readonly attemptId: string; // the idempotency key: a second start with it starts nothing
-  readonly step: string;
-  readonly function: string | null; // the function or process the recipe names, for `fn` and `proc`
-  readonly settings: unknown; // the recipe's settings, parsed by the worker's schema
-  // each file the settings' `deploymentFile()` fields name, from the claimed version: path to text
-  readonly files: Readonly<Record<string, string>>;
-  readonly input: unknown; // parsed by the step's input schema
-  // For a worker that asks its agent for structured output: a JSON Schema draft-07 object whose
-  // one required property, `result`, is the union of the step's outcomes, each `{ outcome, value }`.
-  // Dispatch builds it once with zod's `draft-7` target; an agent host refuses a top-level union.
-  // The worker passes it unchanged, and reports the `result` it gets back as its `done` reading.
-  // Dispatch parses that with the step's own schema, whatever the worker asked for.
-  readonly outcomes: unknown;
-  readonly context: RunContext;
-  // the attempt whose session this one picks up, when the run's `continues` names a run
-  readonly continues: HostedAttempt | null;
-  // For an item on a draft, the try it runs for; null for every other item. A worker that writes
-  // confines its writes to the try, as its plug-in defines.
-  readonly try: { readonly id: string } | null;
-  // for a try that runs a past run again: what that run's worker recorded at its start
-  readonly rerun: Readonly<Record<string, string>> | null;
-}
-
-// what the core knows of the item, for a worker that needs it, such as to name a session
-interface RunContext {
-  readonly item: string;
-  readonly title: string;
-  readonly fields: Readonly<Record<string, string>>;
-}
-
-interface HostedAttempt {
-  readonly attemptId: string;
-  readonly session: string | null; // the worker's own name for what runs the attempt
-}
-
-type StartOutcome =
-  // `recorded`: what a later run needs to start from the same place, such as a commit
-  | { readonly kind: 'started'; readonly session: string | null; readonly recorded: Readonly<Record<string, string>> }
-  | { readonly kind: 'refused'; readonly cause: 'capacity' | 'host-unavailable' | 'other'; readonly reason: string }
-  | { readonly kind: 'unknown'; readonly reason: string }; // the call failed with no answer
-
-// `Usage` is the record's: totals for this attempt alone, or `unavailable`
-type Reading =
-  | { readonly kind: 'going'; readonly lastActivityAt: number; readonly usage: Usage }
-  | { readonly kind: 'done'; readonly outcome: string; readonly value: unknown; readonly usage: Usage; readonly touched?: Touched }
-  | { readonly kind: 'failed'; readonly reason: string; readonly usage: Usage; readonly touched?: Touched }
-  // the host stopped the attempt at its account's usage limit; not the work's fault
-  | { readonly kind: 'usage-limit'; readonly usage: Usage }
-  | { readonly kind: 'gone' }; // the worker has no trace of the attempt
-
-// The outside things the attempt read or changed, as entity ids a consumer can join on, in the
-// form the facts define. A worker reports them when it can tell.
-type Touched = readonly string[];
-```
-
-`Usage` and `ModelUsage` are in [the facts](../../architecture/facts.md#usage). A worker's
-declaration, with its `effects`, is in [the kit](../../architecture/kit.md#workers-and-recipes).
+The worker port is built: read [dispatch](../../architecture/dispatch.md#attempts) and the model
+lib's code for `WorkerPort`, its start request and its readings. `Usage` and `ModelUsage` are in
+[the facts](../../architecture/facts.md#usage). A worker's declaration, with its `effects`, is in
+[the kit](../../architecture/kit.md#workers-and-recipes).
 
 ### An attempt's states
 
-```text
-starting     the claim wrote the attempt; the worker has not answered the start
-reconciling  a call's answer is unknown; dispatch reads the worker to learn it
-running      the worker reports the attempt going
-closing      the worker reported a result; dispatch is writing the entry
-succeeded    settled `done`
-failed       settled `failed` or `timed-out`
-returned     the run waits again, and the attempt spends nothing
-cancelled    settled `cancelled`
-```
+An attempt's states are built: read [dispatch](../../architecture/dispatch.md#attempts).
 
 ### The store
 
@@ -150,7 +51,6 @@ empty store.
 
 ```text
 items             key, type, title, body, fields, version (ItemVersion), filed_by, state
-history           item, sequence, entry (HistoryEntry); append-only
 versions          hash, role (live, draft), bundle, manifest, put_by, expires_at
 outbox            sequence, fact, sent; as the record defines it
 cursors           consumer (a sink or a reporter), sequence
@@ -178,8 +78,8 @@ cursors           consumer (a sink or a reporter), sequence
 - Every claim takes the key's next display number, a returned one included. See [the
   facts](../../architecture/facts.md#the-attempt-number) for the number, and [the
   engine](./engine.md#constraints) for the budget of attempts.
-- The claim evaluates no flow and reads no history.
-- A seat is held from the claim until the attempt settles.
+- The claim evaluates no flow, and reads only the number of the item's newest history entry.
+- A seat is held from the claim until the attempt settles or returns.
 - A change of a limit applies to the next claim. An attempt keeps a seat it holds until it gives the
   seat up.
 - The claim's p99 is under 50 ms at 5,000 open items with 500 wanted runs. A benchmark in the
@@ -187,12 +87,18 @@ cursors           consumer (a sink or a reporter), sequence
 
 **Attempts and the worker**
 
+- A start's `outcomes` is a JSON Schema draft-07 object whose one required property, `result`, is
+  the union of the step's outcomes, each `{ outcome, value }`. Dispatch builds it once with zod's
+  `draft-7` target, because an agent host refuses a top-level union. The worker passes it
+  unchanged, and reports the `result` it gets back as its `done` reading. Dispatch parses that with
+  the step's own schema, whatever the worker asked for.
 - Dispatch parses a `done` reading through [the evaluator](./versions.md),
   with the outcome's schema in the version the attempt was claimed under. A value the schema
   refuses, or an outcome the step lacks, settles the attempt as `failed`.
 - An attempt that passes its recipe's `timeoutMinutes` is stopped, and settles as `timed-out`.
 - A start that the worker refuses for `capacity` or `host-unavailable` ends the attempt as returned:
-  dispatch puts the wanted run back, writes a fact that records the return, and spends no attempt.
+  dispatch writes a fact that records the return and spends no attempt, and the next evaluation
+  wants the run again.
   Dispatch claims nothing from that pool for 1 minute, doubling per return in a row up to 15
   minutes.
 - An attempt whose reading is `usage-limit` is returned the same way, with the reason
@@ -210,9 +116,8 @@ cursors           consumer (a sink or a reporter), sequence
   continue any earlier session.
 - A worker whose `continues` names a session it no longer has starts the attempt fresh from its
   input, and sets `fresh: 'true'` in `recorded`, so the start's fact records the fresh start.
-- A start that answers `unknown` leaves the attempt `reconciling`. Dispatch reads it: a `gone`
-  reading sends the start again under the same `attemptId`, which a worker answers with the first
-  start's answer when that start reached it, and any other reading moves the attempt on from it.
+- A start whose answer is `unknown` leaves the attempt `reconciling`, which is built: read
+  [dispatch](../../architecture/dispatch.md#attempts) for how the attempt recovers.
 - Usage on a reading replaces the attempt's stored usage. Dispatch ignores a total lower than the
   stored one.
 - A worker never asks a person anything mid-run. A step that needs a person ends with an outcome

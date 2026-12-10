@@ -284,6 +284,11 @@ interface ExploredPath {
 - **A run that a changed flow no longer starts runs to its end, and no flow reads it.** It reaches
   the owner as cost with no use. The plan lists each such run before the commit merges, and the
   owner cancels it by hand.
+- **A key reused for another step after a return keeps its return count.** This needs a live flow
+  edit that gives a key a different step after an attempt under it returned. A returned attempt
+  stores no result, so the new step runs fresh and never replays another step's result. Only the
+  return count carries over, which at worst holds the item early with `returns used up`. The owner
+  sees the hold and retries the key, and the retry resets the count.
 
 ## Builder decides
 

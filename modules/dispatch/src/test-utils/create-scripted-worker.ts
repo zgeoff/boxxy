@@ -1,0 +1,55 @@
+import type { Reading, StartOutcome, WorkerPort } from '@boxxy/model';
+import invariant from 'tiny-invariant';
+
+export interface WorkerScript {
+  // the answers to the starts, in order
+  readonly starts: readonly StartOutcome[];
+
+  // the answers to the reads, in order
+  readonly readings: readonly Reading[];
+}
+
+export interface ScriptedWorker extends WorkerPort {
+  // each call as `<call> <attemptId>`, in order
+  readonly calls: readonly string[];
+}
+
+// A worker that answers each start and each read with the script's next answer, stops and forgets
+// every attempt, and records each call.
+export function createScriptedWorker(script: WorkerScript): ScriptedWorker {
+  const starts = [...script.starts];
+  const readings = [...script.readings];
+  const calls: string[] = [];
+
+  return {
+    calls,
+    start: (request) => {
+      calls.push(`start ${request.attemptId}`);
+
+      const outcome = starts.shift();
+
+      invariant(outcome, `the script has no answer left for the start of ${request.attemptId}`);
+
+      return Promise.resolve(outcome);
+    },
+    read: (attempt) => {
+      calls.push(`read ${attempt.attemptId}`);
+
+      const reading = readings.shift();
+
+      invariant(reading, `the script has no answer left for the read of ${attempt.attemptId}`);
+
+      return Promise.resolve(reading);
+    },
+    stop: (attempt) => {
+      calls.push(`stop ${attempt.attemptId}`);
+
+      return Promise.resolve('stopped');
+    },
+    forget: (attempt) => {
+      calls.push(`forget ${attempt.attemptId}`);
+
+      return Promise.resolve('forgotten');
+    },
+  };
+}

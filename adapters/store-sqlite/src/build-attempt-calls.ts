@@ -1,0 +1,197 @@
+import type { StoreTransaction, StoredAttempt } from '@boxxy/dispatch';
+import { usageSchema } from '@boxxy/model';
+import type { Kysely, Selectable } from 'kysely';
+import { z } from 'zod';
+import { parseJSON } from './parse-json.ts';
+import { parseTextBag } from './parse-text-bag.ts';
+import type { StoreTables } from './types.ts';
+import { writeChange } from './write-change.ts';
+import { writeHistoryRow } from './write-history-row.ts';
+
+type AttemptCalls = Pick<
+  StoreTransaction,
+  | 'readAttempt'
+  | 'readOpenAttempts'
+  | 'writeAttemptState'
+  | 'writeAttemptReading'
+  | 'writeSettle'
+  | 'writeReturn'
+  | 'readPoolBackoffs'
+  | 'writePoolBackoff'
+  | 'removePoolBackoff'
+>;
+
+const openStates = ['starting', 'reconciling', 'running', 'closing'] as const;
+
+// The store's calls on attempts and pool back-offs, inside one transaction.
+export function buildAttemptCalls(db: Kysely<StoreTables>): AttemptCalls {
+  return {
+    readAttempt: async (attemptId) => {
+      const row = await db
+        .selectFrom('attempts')
+        .selectAll()
+        .where('attempt_id', '=', attemptId)
+        .executeTakeFirst();
+
+      return row === undefined ? null : readStoredAttempt(db, row);
+    },
+
+    readOpenAttempts: async () => {
+      const rows = await db
+        .selectFrom('attempts')
+        .selectAll()
+        .where('state', 'in', openStates)
+        .orderBy('claimed_at')
+        .orderBy('attempt_id')
+        .execute();
+
+      return Promise.all(rows.map((row) => readStoredAttempt(db, row)));
+    },
+
+    writeAttemptState: async (write) => {
+      await db
+        .updateTable('attempts')
+        .set({
+          state: write.state,
+          ...(write.started && {
+            session: write.started.session,
+            recorded: JSON.stringify(write.started.recorded),
+            started_at: write.started.startedAt,
+          }),
+        })
+        .where('attempt_id', '=', write.attemptId)
+        .execute();
+    },
+
+    writeAttemptReading: async (write) => {
+      await db
+        .updateTable('attempts')
+        .set({ usage: JSON.stringify(write.usage), last_activity_at: write.lastActivityAt })
+        .where('attempt_id', '=', write.attemptId)
+        .execute();
+    },
+
+    writeSettle: async (write) => {
+      const row = await db
+        .updateTable('attempts')
+        .set({
+          state: write.state,
+          usage: write.usage === null ? null : JSON.stringify(write.usage),
+          touched: JSON.stringify(write.touched),
+        })
+        .where('attempt_id', '=', write.attemptId)
+        .returning(['item', 'key', 'step'])
+        .executeTakeFirstOrThrow();
+
+      await db.deleteFrom('seats').where('attempt_id', '=', write.attemptId).execute();
+
+      await writeHistoryRow(db, {
+        item: row.item,
+        kind: 'attempt',
+        key: row.key,
+        step: row.step,
+        attempt_id: write.attemptId,
+        settled: JSON.stringify(write.settled),
+        value: JSON.stringify(write.value),
+      });
+    },
+
+    writeReturn: async (write) => {
+      const row = await db
+        .updateTable('attempts')
+        .set({
+          state: 'returned',
+          return_reason: write.reason,
+          usage: write.usage === null ? null : JSON.stringify(write.usage),
+        })
+        .where('attempt_id', '=', write.attemptId)
+        .returning('item')
+        .executeTakeFirstOrThrow();
+
+      await db.deleteFrom('seats').where('attempt_id', '=', write.attemptId).execute();
+
+      await writeChange(db, row.item);
+    },
+
+    readPoolBackoffs: async () => {
+      const rows = await db.selectFrom('pool_backoffs').selectAll().execute();
+
+      return new Map(rows.map((row) => [row.pool, { returns: row.returns, until: row.until }]));
+    },
+
+    writePoolBackoff: async (pool, backoff) => {
+      await db
+        .insertInto('pool_backoffs')
+        .values({ pool, returns: backoff.returns, until: backoff.until })
+        .onConflict((conflict) =>
+          conflict.column('pool').doUpdateSet({ returns: backoff.returns, until: backoff.until }),
+        )
+        .execute();
+    },
+
+    removePoolBackoff: async (pool) => {
+      await db.deleteFrom('pool_backoffs').where('pool', '=', pool).execute();
+    },
+  };
+}
+
+const stateSchema = z.enum([
+  'starting',
+  'reconciling',
+  'running',
+  'closing',
+  'succeeded',
+  'failed',
+  'returned',
+  'cancelled',
+]);
+
+// A cancel counts once its entry commits after the claim, which the entry's sequence past the
+// attempt's history sequence at the claim shows.
+async function readStoredAttempt(
+  db: Kysely<StoreTables>,
+  row: Selectable<StoreTables['attempts']>,
+): Promise<StoredAttempt> {
+  const continued =
+    row.continues === null
+      ? undefined
+      : await db
+          .selectFrom('attempts')
+          .select(['attempt_id', 'session'])
+          .where('item', '=', row.item)
+          .where('key', '=', row.continues)
+          .orderBy('attempt', 'desc')
+          .executeTakeFirst();
+
+  const cancel = await db
+    .selectFrom('history')
+    .select('sequence')
+    .where('item', '=', row.item)
+    .where('key', '=', row.key)
+    .where('kind', '=', 'cancel')
+    .where('sequence', '>', row.history_at_claim)
+    .executeTakeFirst();
+
+  return {
+    attemptId: row.attempt_id,
+    item: row.item,
+    key: row.key,
+    step: row.step,
+    recipe: row.recipe,
+    version: row.version,
+    attempt: row.attempt,
+    input: parseJSON(row.input),
+    pool: row.pool,
+    state: stateSchema.parse(row.state),
+    session: row.session,
+    recorded: row.recorded === null ? null : parseTextBag(row.recorded),
+    continues:
+      continued === undefined
+        ? null
+        : { attemptId: continued.attempt_id, session: continued.session },
+    usage: row.usage === null ? null : usageSchema.parse(parseJSON(row.usage)),
+    claimedAt: row.claimed_at,
+    startedAt: row.started_at,
+    cancelled: cancel !== undefined,
+  };
+}
