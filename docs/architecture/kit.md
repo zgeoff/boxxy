@@ -19,9 +19,10 @@ declares and the server hosts. A process is a command that a plug-in runs for a 
 same way.
 
 The kit has two entries. A deployment and a plug-in's declaration entry import `@boxxy/kit`. A
-plug-in's server entry imports `@boxxy/kit/server`, which holds `hostFunction` and `hostReporter`,
-and no deployment imports it, so the code that runs a function or delivers a report never reaches a
-deployment's bundle. Dispatch imports the types of a delivery from it.
+plug-in's server entry imports `@boxxy/kit/server`, which holds `hostFunction` and `hostReporter`.
+Never import `@boxxy/kit/server` from a deployment, so the code that runs a function or delivers a
+report never reaches a deployment's bundle. Dispatch imports the types of a delivery from
+`@boxxy/kit/server`.
 
 ## Steps and their extensions
 
@@ -64,8 +65,8 @@ for the base.
 each of its reports to a reporter with settings. `hostReporter` gives the reporter its code in a
 plug-in's server entry. The port it returns parses a binding's settings with the reporter's schema
 before the code runs. The port takes one delivery at a time: a report the flow sent, with the item's
-type, or one of boxxy's own facts, whole. It answers `delivered`, `retry` or `refused`, and
-[dispatch](./dispatch.md#the-outbox) says what the sender does with each answer.
+type, or one of boxxy's own facts, whole. It answers `delivered`, `retry` or `refused`. Read
+[dispatch](./dispatch.md#the-outbox) for what the sender does with each answer.
 
 ## Flows
 

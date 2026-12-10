@@ -8,9 +8,9 @@ lib, `@boxxy/model`, beside the parts a fact names: a run, an attempt, what the 
 how it settled, and what it spent. Every fact joins to the others on an id: the item's key, the
 run's key or the attempt's `attemptId`.
 
-The [record design](../design/boxxy/record.md) owns the order of the stream and delivery to sinks,
-and [dispatch](./dispatch.md#the-outbox) describes the outbox that builds both. The
-[facts design](../design/boxxy/facts.md) owns what each fact must hold, such as one
+Read the [record design](../design/boxxy/record.md) for the order of the stream and delivery to
+sinks, and [dispatch](./dispatch.md#the-outbox) for the outbox and the sender that build them. Read
+the [facts design](../design/boxxy/facts.md) for what each fact must hold, such as one
 `attempt.returned` or `attempt.settled` after every `attempt.claimed`, and what a consumer can join.
 
 ## The schemas
@@ -40,9 +40,9 @@ empty one.
 Every fact carries the envelope in
 [`build-envelope-schema.ts`](../../libs/model/src/build-envelope-schema.ts): its `sequence`, its
 type, its item, the time the server wrote it, the version it was decided under, and whether it is
-about a try. The outbox fills in `sequence` and the time when it writes the fact, so code that
-writes a fact gives neither. Order facts by `sequence` alone, because a clock that steps back
-reorders facts sorted by time.
+about a try. The outbox fills in `sequence` and the time when it writes the fact, so leave both out
+when you write a fact. Order facts by `sequence` alone, because a clock that steps back reorders
+facts sorted by time.
 
 ## The attempt number
 

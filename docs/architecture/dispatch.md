@@ -41,7 +41,7 @@ session: the attempt keeps its number, writes no history entry, and the run wait
 Read [the kit](./kit.md#limits-and-pools) for what a deployment writes for a limit and a pool, and
 [the engine](./engine.md#results-and-attempts) for how the history and the return counts spend a
 recipe's budgets. Dispatch doesn't ask a worker to forget an item's attempts yet, so read that in
-[the dispatch design](../design/boxxy/dispatch.md#constraints). Of the fact types, dispatch writes
+[the dispatch design](../design/boxxy/dispatch.md#constraints). Dispatch writes the facts
 `attempt.claimed`, `attempt.started`, `attempt.returned`, `attempt.settled` and `run.retried`.
 
 ## The field bag
@@ -105,10 +105,10 @@ item whose verdict is `end` keeps no wanted run, even when its flow started one 
 Each wanted run takes the display number after the newest attempt under its key, so a key wanted
 again after a claim never reuses a number.
 
-Each wanted run also keeps what `attempt.claimed` names beside the run: the item's type, whether the
-item is a try, and what the run's recipe fixes for an attempt, which is its hash, worker, function
-and inputs. Pass those last four by recipe name from the item's version, because the claim reads no
-version. The claim takes the flow from the stored evaluation.
+Each wanted run also keeps the item's type, whether the item is a try, and the hash, worker,
+function and inputs of the run's recipe, because `attempt.claimed` holds them beside the run. Pass
+the hash, worker, function and inputs of each recipe in the item's version, by recipe name, because
+the claim reads no version. The claim takes the flow from the stored evaluation.
 
 ## Attempts
 
@@ -135,13 +135,13 @@ of, and settles it as timed out. A finished one ends with what the worker report
 `attempt.started`. The value of a `done` reading is parsed outside any transaction, because the
 parse runs deployment code. A value the schema refuses settles the attempt as `failed`.
 
-A start the worker answers writes `attempt.started`. Each settle writes the attempt's history entry
-and `attempt.settled`, frees its seats and adds 1 to the item's change count, in one transaction, so
-the next evaluation sees the result and the seats go to the next claim at once. A reading's usage
-replaces the stored usage unless its token total is lower or it is `unavailable`, so a reading that
-can't see the usage never erases a known one, a known zero included. An attempt that settles with no
-reading, such as one whose start was refused, gives `attempt.settled` an `unavailable` usage, so the
-fact never claims a zero that nobody measured.
+The tick writes `attempt.started` when the worker answers a start. Each settle writes the attempt's
+history entry and `attempt.settled`, frees its seats and adds 1 to the item's change count, in one
+transaction, so the next evaluation sees the result and the seats go to the next claim at once. A
+reading's usage replaces the stored usage unless its token total is lower or it is `unavailable`, so
+a reading that can't see the usage never erases a known one, a known zero included. When an attempt
+settles with no reading, such as when its start was refused, its `attempt.settled` holds an
+`unavailable` usage, because nobody measured its usage.
 
 ## Returns
 
@@ -182,12 +182,12 @@ Every fact dispatch writes goes into the outbox inside the transaction of the ch
 each fact type has one function that writes it. A tick writes `attempt.started`, `attempt.returned`
 or `attempt.settled` only after it reads the attempt again in that transaction and finds the move
 still open. So an attempt gets at most one `attempt.started`, and one `attempt.returned` or one
-`attempt.settled` after its `attempt.claimed`, never both. Two attempts get no `attempt.started`:
-one whose start the worker refused, and one whose start answer stayed unknown past the timeout. The
-store gives each fact its `sequence` as it writes it. The sequence rises by one per fact with no
-gap, because a write that rolls back takes its number back with it, and the store never hands a
-number out twice, even once the outbox is empty. The store also turns the fact's time into text,
-since dispatch keeps times in milliseconds.
+`attempt.settled` after its `attempt.claimed`, never both. An attempt gets no `attempt.started` when
+the worker refused its start, or when its start answer stayed unknown past the timeout. The store
+gives each fact its `sequence` as it writes it. The sequence rises by one per fact with no gap,
+because a write that rolls back takes its number back with it, and the store never hands a number
+out twice, even once the outbox is empty. The store also turns the fact's time into text, since
+dispatch keeps times in milliseconds.
 
 The sender keeps one cursor per sink and one per reporter, under the reader's name, and calls each
 of them outside any store transaction, so a slow sink never holds the write lock. Run one sender at
@@ -200,19 +200,19 @@ it was and records where the batch ended. So the sink gets the same batch again,
 written since added to it and none taken out, even when the batch size drops. A `refused-batch` or
 `refused-sink` answer leaves the cursor where it was, and the sender answers `stopped` with the
 batch's first sequence and the reason. The sender keeps no memory of the stop, so a later call sends
-the refused batch again. The caller that gets `stopped` sends that sink nothing more until the
+the refused batch again. When the sender answers `stopped`, send that sink nothing more until the
 server starts again.
 
 A reporter gets one delivery at a time: a `report.sent` fact that names it, or an `item.held` or
 `item.ended` fact that the item's flow binds to it. Pass every binding of the fact to that reporter,
 each with its settings and the item's type, from the version the item runs on. The reporter gets the
 fact once for each binding. A fact about a try reaches no reporter. The reporter's cursor passes
-each fact whose deliveries the reporter took, and each fact bound to no one, so unbound facts never
-hold it. A fact with a delivery the reporter answers `retry` to stays after the cursor, so the next
-call delivers it again under every binding, the ones the reporter already took included. A `refused`
-answer leaves the cursor before the fact, and the sender answers `stopped` with the fact's sequence
-and the reason. The caller that gets `stopped` sends that reporter nothing more until the server
-starts again.
+each fact whose deliveries the reporter took, and each fact bound to no one. When the reporter
+answers `retry` to any delivery of a fact, the cursor stays before that fact, so the next call
+delivers the fact again under every binding, including the ones the reporter already took. A
+`refused` answer leaves the cursor before the fact, and the sender answers `stopped` with the fact's
+sequence and the reason. When the sender answers `stopped`, send that reporter nothing more until
+the server starts again.
 
 ## The history
 
