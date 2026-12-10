@@ -11,8 +11,8 @@ export interface Policy {
 // `type`, `step`, `recipe`, `worker` and `version`. A later field wins over an earlier one.
 export type FieldBag = Readonly<Record<string, string>>;
 
+// one wanted start of the item whose evaluation it belongs to
 export interface WantedRun {
-  readonly item: string;
   readonly key: string;
   readonly step: string;
   readonly recipe: string;
@@ -31,6 +31,8 @@ export interface WantedRun {
 }
 
 export interface StoredWantedRun extends WantedRun {
+  readonly item: string;
+
   // the display number the next attempt under the key takes
   readonly attempt: number;
 

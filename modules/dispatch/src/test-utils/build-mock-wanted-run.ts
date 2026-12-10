@@ -2,7 +2,6 @@ import type { WantedRun } from '../types.ts';
 
 export function buildMockWantedRun(overrides: Partial<WantedRun> = {}): WantedRun {
   return {
-    item: 'bx-1',
     key: 'build/1',
     step: 'build',
     recipe: 'build-v1',

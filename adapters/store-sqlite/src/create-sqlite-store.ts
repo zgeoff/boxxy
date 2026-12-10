@@ -199,14 +199,14 @@ async function writeEvaluation(db: Kysely<StoreTables>, write: EvaluationWrite):
     const newest = await db
       .selectFrom('attempts')
       .select((eb) => eb.fn.max('attempt').as('attempt'))
-      .where('item', '=', run.item)
+      .where('item', '=', write.item)
       .where('key', '=', run.key)
       .executeTakeFirst();
 
     await db
       .insertInto('wanted_runs')
       .values({
-        item: run.item,
+        item: write.item,
         key: run.key,
         step: run.step,
         recipe: run.recipe,

@@ -148,7 +148,9 @@ test('it reads back the wanted runs an evaluation wrote', async () => {
     transaction.readItemWantedRuns('bx-1'),
   );
 
-  expect(runs).toStrictEqual([{ ...run, attempt: 1, version: 'v-hash-2', stale: false }]);
+  expect(runs).toStrictEqual([
+    { ...run, item: 'bx-1', attempt: 1, version: 'v-hash-2', stale: false },
+  ]);
 });
 
 test('it stores the evaluation at the change count it was computed at', async () => {
@@ -209,7 +211,7 @@ test('it marks the wanted runs of an item stale once a change is counted', async
       item: 'bx-1',
       changes: 1,
       evaluation: buildMockStoredEvaluation(),
-      wanted: [buildMockWantedRun({ item: 'bx-1' })],
+      wanted: [buildMockWantedRun()],
     });
 
     await transaction.addChange('bx-1');
@@ -313,7 +315,7 @@ test('it gives a key wanted again the display number after its newest attempt', 
       item: 'bx-1',
       changes: 2,
       evaluation: buildMockStoredEvaluation(),
-      wanted: [buildMockWantedRun({ item: 'bx-1', key: 'build/1' })],
+      wanted: [buildMockWantedRun({ key: 'build/1' })],
     }),
   );
 
@@ -490,7 +492,7 @@ test('#writeEvaluation writes nothing when the change count moved', async () => 
     item: 'bx-1',
     changes: 1,
     evaluation: buildMockStoredEvaluation(),
-    wanted: [buildMockWantedRun({ item: 'bx-1' })],
+    wanted: [buildMockWantedRun()],
   });
 
   expect(written).toBe('changed');

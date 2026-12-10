@@ -6,6 +6,7 @@ export function buildMockStoredWantedRun(
 ): StoredWantedRun {
   return {
     ...buildMockWantedRun(),
+    item: 'bx-1',
     attempt: 1,
     version: 'v-hash-1',
     stale: false,

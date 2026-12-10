@@ -69,7 +69,6 @@ test('it gives a wanted start its field bag, its pool and its sort key', () => {
     }),
   ).toStrictEqual([
     {
-      item: 'bx-1',
       key: 'build/1',
       step: 'build',
       recipe: 'build-v1',
@@ -114,7 +113,6 @@ test('it keeps the wanted time of a key the item already wants', () => {
       pools: [ctx.builds],
       stored: [
         {
-          item: 'bx-1',
           key: 'build/1',
           step: 'build',
           recipe: 'build-v1',

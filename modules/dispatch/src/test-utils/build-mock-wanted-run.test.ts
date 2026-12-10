@@ -3,7 +3,6 @@ import { buildMockWantedRun } from './build-mock-wanted-run.ts';
 
 test('it builds a wanted run in a pool', () => {
   expect(buildMockWantedRun()).toStrictEqual({
-    item: expect.any(String),
     key: expect.any(String),
     step: expect.any(String),
     recipe: expect.any(String),

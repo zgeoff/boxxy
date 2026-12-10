@@ -60,7 +60,6 @@ export function collectWantedRuns(input: WantedRunsInput): WantedRun[] {
 
     return [
       {
-        item: input.item.key,
         key: intent.key,
         step: intent.step,
         recipe: intent.recipe,

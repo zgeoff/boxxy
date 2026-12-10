@@ -18,7 +18,7 @@ export async function seedOpenItems(store: DispatchStore, input: OpenItems): Pro
       const wanted: WantedRun[] = [];
 
       if (index < input.wanted) {
-        wanted.push(buildMockWantedRun({ item, wantedAt: index, sortKey: [index % 2, index] }));
+        wanted.push(buildMockWantedRun({ wantedAt: index, sortKey: [index % 2, index] }));
       }
 
       await transaction.addChange(item);
