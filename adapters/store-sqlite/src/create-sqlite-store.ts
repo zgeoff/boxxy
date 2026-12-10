@@ -110,7 +110,10 @@ const fieldBagSchema = z.record(z.string(), z.string()).readonly();
 const sortKeySchema = z.array(z.union([z.string(), z.number(), z.boolean(), z.null()])).readonly();
 
 function toStoredWantedRun(row: WantedRunRow): StoredWantedRun {
-  invariant(row.version, `the wanted run ${row.key} of ${row.item} has no stored evaluation`);
+  invariant(
+    row.version !== null,
+    `the wanted run ${row.key} of ${row.item} has no stored evaluation`,
+  );
 
   return {
     item: row.item,
