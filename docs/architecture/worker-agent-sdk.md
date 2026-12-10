@@ -22,8 +22,8 @@ The plug-in is `@boxxy/worker-agent-sdk`. Its declaration entry exports the `age
 that a deployment's recipes name, and its `/server` entry exports `workerAgentSdk`, which the server
 install passes its configuration. Read `src/agent-session.ts` in the package for a recipe's
 settings, and `WorkerAgentSdkConfig` in `src/server/types.ts` for the server install's
-configuration. A deployment sets the skills source for the plug-in, by plug-in name, as
-`{ 'worker-agent-sdk': { skills: { source: 'acme/skills', ref: '<commit>' } } }`. Read
+configuration. In a deployment, set the skills source in the plug-in's settings, under its plug-in
+name, as `{ 'worker-agent-sdk': { skills: { source: 'acme/skills', ref: '<commit>' } } }`. Read
 [dispatch](./dispatch.md#attempts) for how an attempt calls its worker, and
 [the facts](./facts.md#usage) for what an attempt's usage means.
 
@@ -36,14 +36,15 @@ configuration. A deployment sets the skills source for the plug-in, by plug-in n
 
 ## Agents and their scope
 
-A recipe names an agent, and the server install's configuration gives each agent its whole
-environment, its most tools, and optionally the steps and repos it may run. The server install
-resolves each secret before it passes the configuration, so the worker takes each environment value
-as plain text and never reads a secret store. The agent's process gets that environment and nothing
-of the server's, so a credential reaches only the agent whose entry names it. Keep every value of an
-agent's environment out of each answer the worker gives: a start's `recorded` bag and a reading's
-reason become facts. A failed reading's reason can quote the SDK's own error, so the worker replaces
-each value of the agent's environment in it with `[redacted]`.
+A recipe names an agent. In the server install's configuration, give each agent its whole
+environment, the most tools a recipe may give it, and optionally the steps and repos it may run. The
+server install resolves each secret before it passes the configuration, so the worker takes each
+environment value as plain text and never reads a secret store. The agent's process gets that
+environment and nothing of the server's, so a credential reaches only the agent whose entry names
+it. Keep every value of an agent's environment out of each answer the worker gives, because a
+start's `recorded` bag and a reading's reason become facts. A failed reading's reason can quote the
+SDK's own error, so the worker replaces each value of the agent's environment in it with
+`[redacted]`.
 
 The worker judges an agent's scope twice. At a version's put, it refuses a recipe whose tools go
 past its agent's, a recipe that names `AskUserQuestion`, a recipe for a step its agent's `steps`
@@ -58,12 +59,12 @@ run's repo.
 The worker keeps one bare repository per repo under `root/mirrors`, fetched with the server's own
 git credentials, and adds each attempt's worktree under `root/worktrees/<attempt id>`. The
 repository fetches the remote's branches into `refs/remotes/origin` and keeps no local branch of its
-own. An agent pushes a branch from its worktree as from any clone, reads each remote branch as of
-the last fetch, and never loses to a fetch a branch it made and has not pushed. The worktree starts
-at the head of the remote's default branch, which the worker asks the remote for after each fetch,
-or at the `startCommit` that a rerun's `rerun` bag carries. A run whose fields hold no `repo` gets
-an empty folder. Two attempts on one repo take turns on its mirror, because two fetches into one
-mirror fight over its ref locks.
+own. An agent pushes a branch from its worktree as from any clone, and reads each remote branch as
+of the last fetch. A fetch never deletes a branch the agent made and has not pushed. The worktree
+starts at the head of the remote's default branch, which the worker asks the remote for after each
+fetch, or at the `startCommit` that a rerun's `rerun` bag carries. A run whose fields hold no `repo`
+gets an empty folder. Two attempts on one repo take turns on its mirror, because two fetches into
+one mirror fight over its ref locks.
 
 Each attempt also gets a local Claude plug-in folder under `root/plugins/<attempt id>`, whose
 `skills` folder holds each skill the recipe names. The worker copies the skills from `skills/<name>`
@@ -76,31 +77,31 @@ A repo, a skills source and a skill name each become a path under `root`, so the
 one before it touches the disk. It refuses a start whose repo or skills source is not an
 `owner/name` pair, or whose skill name is not a single folder name.
 
-The recipe's prompt template reads the run's input as JSON text in `input`, the item's title in
+In the recipe's prompt template, read the run's input as JSON text in `input`, the item's title in
 `title`, the item's key in `item_ref`, its repo in `repo`, and the attempt's id in `attempt_id`.
 Every other placeholder of the prompt-template lib renders empty. A run on a try gets a line after
 the template that keeps its pushes on the try's branches, and the try's id in `BOXXY_TRY`.
 
-`forget` removes the attempt's worktree and plug-in folder and the record of its session, and a
-start sent again after a restart removes what the first start left before it adds the worktree
-again.
+`forget` removes the attempt's worktree and plug-in folder and the record of its session. A start
+sent again after a restart removes what the first start left, then adds the worktree again.
 
 ## The query
 
 Each `query()` gets these options:
 
 - `cwd` is the worktree, and `model` and `effort` come from the recipe's settings.
-- `tools` is the recipe's `tools`, always passed, so the agent has no other tool: the SDK's default
-  inventory is wide. `allowedTools` is the same list, so each listed tool runs without a prompt.
+- `tools` is the recipe's `tools`. The worker always passes it, so the agent has no other tool. The
+  SDK's default inventory is wide. `allowedTools` is the same list, so each listed tool runs without
+  a prompt.
 - `permissionMode` is the agent entry's, `dontAsk` by default, so a call that would still prompt is
   refused. Calls that need no approval, such as file reads and read-only shell commands, still run,
   so the host must keep each agent's process to its worktree and the mirrors.
 - `plugins` holds the attempt's skills plug-in folder.
 - `settingSources: []` and `strictMcpConfig: true`, so the agent loads no settings file, `.mcp.json`
-  or `CLAUDE.md` from the repo or the user. Managed policy settings on the host still load, so the
-  host's owner keeps them free of hooks that read the agent's environment. A repo's hooks and MCP
-  servers would otherwise run commands outside the recipe's tools, with the agent's environment. A
-  prompt that needs the repo's agent instructions tells the agent to read them.
+  or `CLAUDE.md` from the repo or the user. Managed policy settings on the host still load, so keep
+  them free of hooks that read the agent's environment. A repo's hooks and MCP servers would
+  otherwise run commands outside the recipe's tools, with the agent's environment. When a prompt
+  needs the repo's agent instructions, tell the agent in the prompt to read them.
 - `env` is the agent entry's environment and nothing else. The SDK's `env` replaces the child's
   environment, so nothing of the server's reaches the agent.
 - `outputFormat` is a JSON Schema format with the request's `outcomes` unchanged. `read` takes

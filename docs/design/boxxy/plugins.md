@@ -179,7 +179,7 @@ repeated event file nothing.
 
 ### worker-agent-sdk
 
-Read [the SDK worker](../../architecture/worker-agent-sdk.md) for the worker, its settings, the server install's configuration, an agent's scope, the workspace, the options of each query, sessions and usage, which are built. Two pieces of wiring around it are not built yet:
+The SDK worker is built. Read [the SDK worker](../../architecture/worker-agent-sdk.md) for its settings, the server install's configuration, an agent's scope, the workspace, the options of each query, sessions and usage. These two pieces of wiring around it are not built yet:
 
 - Dispatch passes the deployment's settings for the plug-in as `StartRequest.pluginSettings`, from the version the attempt was claimed under, so a pin change affects new claims only.
 - The claim names the skills source at its pin in `RanWith.inputs`, beside the prompt's content hash, and reads the pin from the version.
@@ -358,7 +358,7 @@ For these plug-ins that means:
   right with a force-push back.
 - **Try pull requests run the repo's CI and show in its list of pull requests while the try runs.**
   They are drafts labelled `try`, and `endTry` closes them.
-- **A resume fails when the session's transcript is gone and its worktree is not.** The SDK worker resumes a continued session when it keeps the session's record and worktree, and checks no transcript. It reaches the owner as a failed attempt with the SDK's error.
+- **A resume fails when the session's transcript is gone and its worktree is not.** The SDK worker resumes a continued session when it keeps the session's record and worktree, and never checks for the transcript. The failure reaches the owner as a failed attempt with the SDK's error.
 
 ## Builder decides
 

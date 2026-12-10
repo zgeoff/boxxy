@@ -73,9 +73,9 @@ keeps nothing, so the live version stays.
 
 The manifest keeps each plug-in's settings from the deployment, as the plug-in's settings schema
 parsed them, by plug-in name. The start request's `pluginSettings` field holds the worker's own
-plug-in's settings, so that a change to them reaches new claims only. No code builds a start request
-from the claimed version yet. Read [the SDK worker](./worker-agent-sdk.md#the-workspace) for the
-settings it reads.
+plug-in's settings from the claimed version, so a change to them reaches new claims only. No code
+builds a start request from the claimed version yet. Read
+[the SDK worker](./worker-agent-sdk.md#the-workspace) for the settings it reads.
 
 The versions live only in the server's memory, so a restart loses every version and its evaluator.
 
