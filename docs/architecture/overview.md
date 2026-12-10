@@ -23,7 +23,8 @@ the errors a call can answer.
 A plug-in declares its steps, workers, recipes, functions, processes, flows, item types and sources
 with the kit. A deployment declares its own steps, recipes, flows, item types and sources, its
 limits and pools, and the plug-ins it gathers, and takes every worker from those plug-ins. Read
-[the kit](./kit.md) for what the types refuse, and how a recipe runs a function or a process.
+[the kit](./kit.md) for what the types refuse, what the check faults, and how a recipe runs a
+function or a process.
 
 ## Evaluation
 

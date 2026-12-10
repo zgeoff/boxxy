@@ -277,7 +277,7 @@ interface Why {
 - The server builds every version it loads from files. It takes no bundle and no hash from a
   caller.
 - `boxxy check` returns every fault of the build and of `checkDeployment` at once, checked against
-  the live version's step contracts.
+  the live version's contracts: its steps' and its flows' `receives` schemas.
 
 **Tests**
 

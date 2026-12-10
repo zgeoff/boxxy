@@ -54,10 +54,8 @@ Every package folder under `apps/`, `modules/`, `adapters/`, `libs/` and `packag
 `@boxxy/<folder>`, unless its `package.json` sets `"private": true`. A published package ships its
 source with no bundler, so every `@boxxy/*` package it imports must be on npm too. Keep a package
 private only until its first release, and import it from no published package while it is private.
-`@boxxy/kit` stays private while part of its design is unbuilt, so its npm name gets its trusted
-publisher once, for a release that holds the whole kit. Each package ships its TypeScript source,
-its declarations in `dist/`, its README and the license, with `publishConfig.access` set to
-`public`.
+Each package ships its TypeScript source, its declarations in `dist/`, its README and the license,
+with `publishConfig.access` set to `public`.
 
 The pack job refuses a package whose tarball would break on install. It packs each package, reads
 the file list, and fails the run before the release job when an `exports` target has no packed file,

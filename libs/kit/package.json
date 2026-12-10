@@ -1,8 +1,7 @@
 {
   "name": "@boxxy/kit",
-  "version": "0.0.0",
-  "private": true,
-  "description": "The declarations a boxxy deployment and a plug-in are written with: steps, workers, recipes, functions and processes",
+  "version": "0.7.0",
+  "description": "The declarations a boxxy deployment and a plug-in are written with, and the check of a deployment's declarations",
   "homepage": "https://github.com/zgeoff/boxxy/tree/main/libs/kit#readme",
   "bugs": "https://github.com/zgeoff/boxxy/issues",
   "license": "MIT",
@@ -37,6 +36,9 @@
   "dependencies": {
     "@boxxy/model": "workspace:*",
     "zod": "catalog:"
+  },
+  "devDependencies": {
+    "tiny-invariant": "catalog:"
   },
   "engines": {
     "bun": ">=1.3",

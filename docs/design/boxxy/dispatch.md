@@ -194,7 +194,7 @@ cursors           consumer (a sink or a reporter), sequence
 - The claim walks pools in the order the live version lists them. In a pool, it walks wanted runs in
   ascending `sort_key`, as [the engine](./engine.md#what-is-stored-per-item) stores it. The claim
   runs no deployment code.
-- A wanted run belongs to the first pool whose `takes` matches its bag. [The check](./kit.md) faults
+- A wanted run belongs to the first pool whose `takes` matches its bag. [The check](../../architecture/kit.md#the-check) faults
   a flow's handle that no pool can take, judged on `type`, `step`, `recipe` and `worker`. A
   run that still matches no pool, because a pool takes on another field, is never claimed, and the
   runner's status lists it.
