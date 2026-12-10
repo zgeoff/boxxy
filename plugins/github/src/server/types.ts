@@ -60,7 +60,8 @@ export type MergeAnswer =
   | { readonly kind: 'head-moved' }
   | { readonly kind: 'not-mergeable'; readonly reason: string };
 
-// An open pull request of a try, labelled `try`, from a branch under `try/<try id>/`.
+// An open pull request of a try, labelled `try`, from a branch of its own repo under
+// `try/<try id>/`.
 export interface TryWork {
   readonly ref: PullRequestRef;
   readonly branch: string;
@@ -75,6 +76,6 @@ export interface GithubPort {
   readonly merge: (request: MergeRequest) => Promise<MergeAnswer>;
   readonly listTryWork: (tryID: string) => Promise<readonly TryWork[]>;
 
-  // closes the pull request and deletes its branch
+  // deletes the pull request's branch, then closes it
   readonly closeTryWork: (work: TryWork) => Promise<void>;
 }

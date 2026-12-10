@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { generateKeyPairSync } from 'node:crypto';
+import { HttpResponse, http } from 'msw';
 import { createFakeGithub } from '../../test-utils/create-fake-github.ts';
 import type { FakeGithubState } from '../../test-utils/create-fake-github.ts';
 import { mockNetwork } from '../../test-utils/mock-network.ts';
@@ -21,6 +22,26 @@ function setupTest() {
 
   return {
     port,
+    toTryPullRequest: (branch: string) => ({
+      repo: 'acme/widgets',
+      number: 413,
+      id: 7002,
+      title: 'Try the polish',
+      state: 'open' as const,
+      head: '9f2c1ab',
+      branch,
+      base: 'main',
+      labels: ['try'],
+      mergeable: true,
+      mergeCommit: null,
+    }),
+    failBranchDeletes: (status: number, message: string) => {
+      mockNetwork.use(
+        http.delete('https://api.github.com/repos/:owner/:name/git/refs/heads/*', () =>
+          HttpResponse.json({ message }, { status }),
+        ),
+      );
+    },
     startGithub: (state: Omit<FakeGithubState, 'publicKey'>) => {
       const fake = createFakeGithub({ ...state, publicKey: keys.publicKey });
 
@@ -129,4 +150,94 @@ test('it closes the pull request and deletes its branch, and a second close chan
     state: github.pullRequests[0]?.state,
     deleted: github.deletedBranches,
   }).toStrictEqual({ state: 'closed', deleted: ['acme/widgets:try/try_3/polish'] });
+});
+
+test('it lists no pull request whose head branch lives in a fork', () => {
+  const ctx = setupTest();
+
+  ctx.startGithub({
+    installations: { 'acme/widgets': 55 },
+    pullRequests: [{ ...ctx.toTryPullRequest('try/try_3/polish'), fork: 'stranger/widgets' }],
+    checkRuns: [],
+    statuses: [],
+    branches: [],
+    mintStatus: 201,
+    mergeRefusal: null,
+    deletedBranches: [],
+  });
+
+  expect(ctx.port.listTryWork('try_3')).resolves.toStrictEqual([]);
+});
+
+test('it deletes a branch whose name holds a character a URL reserves', async () => {
+  const ctx = setupTest();
+
+  const github: Omit<FakeGithubState, 'publicKey'> = {
+    installations: { 'acme/widgets': 55 },
+    pullRequests: [ctx.toTryPullRequest('try/try_3/part#two')],
+    checkRuns: [],
+    statuses: [],
+    branches: [],
+    mintStatus: 201,
+    mergeRefusal: null,
+    deletedBranches: [],
+  };
+
+  ctx.startGithub(github);
+
+  await ctx.port.closeTryWork({
+    ref: { repo: 'acme/widgets', number: 413 },
+    branch: 'try/try_3/part#two',
+  });
+
+  expect(github.deletedBranches).toStrictEqual(['acme/widgets:try/try_3/part#two']);
+});
+
+test('it throws when GitHub refuses the delete of a branch that still exists', () => {
+  const ctx = setupTest();
+
+  ctx.startGithub({
+    installations: { 'acme/widgets': 55 },
+    pullRequests: [ctx.toTryPullRequest('try/try_3/polish')],
+    checkRuns: [],
+    statuses: [],
+    branches: [],
+    mintStatus: 201,
+    mergeRefusal: null,
+    deletedBranches: [],
+  });
+
+  ctx.failBranchDeletes(422, 'Cannot delete this protected branch');
+
+  const work = { ref: { repo: 'acme/widgets', number: 413 }, branch: 'try/try_3/polish' };
+
+  expect(ctx.port.closeTryWork(work)).rejects.toThrow(
+    'GitHub answered 422 to DELETE /repos/acme/widgets/git/refs/heads/try/try_3/polish',
+  );
+});
+
+test('it still lists the work after its branch delete fails, so a second close can finish it', async () => {
+  const ctx = setupTest();
+
+  ctx.startGithub({
+    installations: { 'acme/widgets': 55 },
+    pullRequests: [ctx.toTryPullRequest('try/try_3/polish')],
+    checkRuns: [],
+    statuses: [],
+    branches: [],
+    mintStatus: 201,
+    mergeRefusal: null,
+    deletedBranches: [],
+  });
+
+  ctx.failBranchDeletes(500, 'Server Error');
+
+  const work = { ref: { repo: 'acme/widgets', number: 413 }, branch: 'try/try_3/polish' };
+
+  const settled = await Promise.allSettled([ctx.port.closeTryWork(work)]);
+
+  expect({
+    close: settled[0]?.status,
+    listed: await ctx.port.listTryWork('try_3'),
+  }).toStrictEqual({ close: 'rejected', listed: [work] });
 });

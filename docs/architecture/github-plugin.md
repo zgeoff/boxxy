@@ -68,7 +68,9 @@ because a number repeats across repos.
 
 The job reaches GitHub through a port with two adapters: one on GitHub's REST API, and an in-memory
 fake for the job's tests. The port also lists and closes a try's pull requests, which the end of a
-try will call.
+try will call. It lists only pull requests from branches of the repo itself, never from a fork. It
+deletes each branch before it closes the pull request, so after a failed delete the pull request
+stays open and the next list finds it again.
 
 The adapter acts as a GitHub App. For each call it signs a JWT with the App's private key, looks up
 the App's installation on the call's repo, and mints that installation's token. It holds no token

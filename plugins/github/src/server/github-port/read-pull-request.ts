@@ -6,6 +6,7 @@ import { githubLimits } from './constants.ts';
 import type { GithubClient } from './create-github-client.ts';
 import { GithubError } from './github-error.ts';
 import { githubSchemas } from './github-schemas.ts';
+import { toBranchPath } from './to-branch-path.ts';
 
 // Reads the pull request, and for an open one at every head in `heads` the checks at its head and
 // the checks its base branch requires. A merged pull request is one with a merge time; GitHub
@@ -128,11 +129,7 @@ async function readRequiredChecks(
   repo: string,
   branch: string,
 ): Promise<readonly string[]> {
-  const encoded = branch
-    .split('/')
-    .map((segment) => encodeURIComponent(segment))
-    .join('/');
-
+  const encoded = toBranchPath(branch);
   const branchPath = `/repos/${repo}/branches/${encoded}`;
   const rulesPath = `/repos/${repo}/rules/branches/${encoded}`;
   const maxRules = githubLimits.maxRulePages * githubLimits.pageSize;

@@ -3,7 +3,8 @@ import { githubLimits } from './constants.ts';
 import type { GithubClient } from './create-github-client.ts';
 import { githubSchemas } from './github-schemas.ts';
 
-// The repo's open pull requests labelled `try` from branches under `try/<try id>/`.
+// The repo's open pull requests labelled `try` from its own branches under `try/<try id>/`. A
+// pull request from a fork is never a try's work, because a try pushes to the repo itself.
 export async function readTryWork(
   client: GithubClient,
   repo: string,
@@ -20,6 +21,7 @@ export async function readTryWork(
   return pullRequests
     .filter(
       (pullRequest) =>
+        pullRequest.head.repo?.full_name === repo &&
         pullRequest.head.ref.startsWith(prefix) &&
         pullRequest.labels.some((label) => label.name === 'try'),
     )

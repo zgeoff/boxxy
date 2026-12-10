@@ -11,6 +11,9 @@ interface FakePullRequest {
   state: 'open' | 'closed';
   readonly head: string;
   readonly branch: string;
+
+  // the fork that holds the head branch, absent for a branch of the repo itself
+  readonly fork?: string;
   readonly base: string;
   readonly labels: readonly string[];
 
@@ -230,9 +233,7 @@ export function createFakeGithub(state: FakeGithubState): FakeGithub {
 
       const repo = toRepo(info.params);
       const prefix = `/repos/${repo}/git/refs/heads/`;
-
-      const branch = new URL(info.request.url).pathname.slice(prefix.length);
-
+      const branch = decodeURIComponent(new URL(info.request.url).pathname.slice(prefix.length));
       const key = `${repo}:${branch}`;
 
       if (!isInstalled(info.request, repo)) {
@@ -244,6 +245,17 @@ export function createFakeGithub(state: FakeGithubState): FakeGithub {
       }
 
       state.deletedBranches.push(key);
+
+      // GitHub closes each open pull request whose head branch it deletes
+      for (const pullRequest of state.pullRequests) {
+        if (
+          pullRequest.repo === repo &&
+          pullRequest.fork === undefined &&
+          pullRequest.branch === branch
+        ) {
+          pullRequest.state = 'closed';
+        }
+      }
 
       return new HttpResponse(null, { status: 204 });
     }),
@@ -342,7 +354,11 @@ function toPullRequestBody(pullRequest: FakePullRequest) {
     merged_at: pullRequest.mergeCommit === null ? null : '2026-12-10T09:00:00Z',
     merge_commit_sha: pullRequest.mergeCommit,
     mergeable: pullRequest.mergeable,
-    head: { sha: pullRequest.head, ref: pullRequest.branch },
+    head: {
+      sha: pullRequest.head,
+      ref: pullRequest.branch,
+      repo: { full_name: pullRequest.fork ?? pullRequest.repo },
+    },
     base: { ref: pullRequest.base },
     labels: pullRequest.labels.map((name) => ({ name })),
   };
