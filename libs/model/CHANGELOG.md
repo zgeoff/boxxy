@@ -2,10 +2,11 @@
 
 ## [0.9.3](https://github.com/zgeoff/boxxy/compare/@boxxy/model@0.9.2...@boxxy/model@0.9.3) (2026-12-10)
 
-
 ### Features
 
-* **dispatch:** store items, refresh them, route through the evaluator ([#488](https://github.com/zgeoff/boxxy/issues/488)) ([2e9887b](https://github.com/zgeoff/boxxy/commit/2e9887b86ad43c8d0917faad307f67ca93c83a14))
+- **dispatch:** store items, refresh them, route through the evaluator
+  ([#488](https://github.com/zgeoff/boxxy/issues/488))
+  ([2e9887b](https://github.com/zgeoff/boxxy/commit/2e9887b86ad43c8d0917faad307f67ca93c83a14))
 
 ## [0.9.2](https://github.com/zgeoff/boxxy/compare/@boxxy/model@0.9.1...@boxxy/model@0.9.2) (2026-12-10)
 
