@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.7.3](https://github.com/zgeoff/boxxy/compare/@boxxy/engine@0.7.2...@boxxy/engine@0.7.3) (2026-12-10)
+
+
+### Features
+
+* **versions:** build a deployment and evaluate it in its own process ([#471](https://github.com/zgeoff/boxxy/issues/471)) ([93a274e](https://github.com/zgeoff/boxxy/commit/93a274ebdfb67209b3d470a9f2233965447b60ad))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @boxxy/content-hash bumped to 0.7.3
+    * @boxxy/kit bumped to 0.7.3
+    * @boxxy/model bumped to 0.7.3
+
 ## [0.7.2](https://github.com/zgeoff/boxxy/compare/@boxxy/engine@0.7.1...@boxxy/engine@0.7.2) (2026-12-10)
 
 ### Features
