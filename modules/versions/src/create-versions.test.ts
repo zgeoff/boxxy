@@ -281,6 +281,37 @@ test('it checks a commit against the contracts of the live version', async () =>
   });
 });
 
+test('it checks a commit put while another is checked against the version that one makes live', async () => {
+  const ctx = setupTest();
+
+  const firstFiles = buildSourceFiles({
+    'deployment.js': buildNoteDeployment(),
+    'prompts/draft.md': 'Draft the note.',
+  });
+
+  const secondFiles = buildSourceFiles({
+    'deployment.js': buildNoteDeployment({
+      outcomes: '{ drafted: z.object({ text: z.string(), extra: z.string() }) }',
+    }),
+    'prompts/draft.md': 'Draft the note.',
+  });
+
+  const [first, second] = await Promise.all([
+    ctx.versions.put({ commit: '4be1c0de', files: firstFiles }),
+    ctx.versions.put({ commit: '9a7f3e21', files: secondFiles }),
+  ]);
+
+  expect([first.ok, second]).toStrictEqual([
+    true,
+    {
+      ok: false,
+      failure: [
+        { kind: 'outcome-field-required', step: 'draft', outcome: 'drafted', path: 'extra' },
+      ],
+    },
+  ]);
+});
+
 test('it evaluates an item on its version, with the history it is given', async () => {
   const ctx = setupTest();
 

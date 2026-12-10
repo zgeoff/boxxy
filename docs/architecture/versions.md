@@ -49,6 +49,9 @@ returns that version, and stops the evaluator it started for the put.
 A put refuses every draft with `drafts-unavailable` before it builds anything, because no host yet
 denies an evaluator the network and the filesystem, and a draft is code nobody reviewed.
 
+The puts run one at a time, so each commit is checked against the version that the put before it
+made live.
+
 For a commit, the put builds the bundle, starts an evaluator on it, and asks for a check against the
 live version's contracts. The evaluator also names each path that a recipe's `deploymentFile()`
 settings hold, and the put reads each one from the source files: a file as itself, a folder as each

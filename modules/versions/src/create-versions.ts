@@ -43,64 +43,85 @@ export function createVersions(dependencies: VersionsDependencies): Versions & E
     return entry;
   };
 
+  // A commit is checked against the live version, so each put waits for the one before it to make
+  // its version live or fail.
+  let putQueue: Promise<void> = Promise.resolve();
+
+  const putInTurn: Versions['put'] = async (source) => {
+    const previous = putQueue;
+    const turn = Promise.withResolvers<void>();
+
+    putQueue = turn.promise;
+
+    await previous;
+
+    try {
+      return await putVersion(source);
+    } finally {
+      turn.resolve();
+    }
+  };
+
+  const putVersion: Versions['put'] = async (source) => {
+    // No host yet denies an evaluator the network and the filesystem, so a draft, which is code
+    // nobody reviewed, never loads.
+    if (source.commit === null) {
+      return { ok: false, failure: [{ kind: 'drafts-unavailable' }] };
+    }
+
+    const built = await buildVersion(source.files, dependencies.bundler);
+
+    if (!built.ok) {
+      return { ok: false, failure: [{ kind: 'build-failed', messages: built.failure }] };
+    }
+
+    const evaluator = dependencies.host.start({
+      bundle: built.value.bundle,
+      installed: dependencies.installed,
+    });
+
+    const reply = await evaluator.request({
+      kind: 'check',
+      live: live?.manifest.contracts ?? null,
+    });
+
+    const checked = pickChecked(reply);
+
+    if (!checked.ok) {
+      evaluator.stop();
+
+      return checked;
+    }
+
+    const files = collectVersionFiles(checked.value.deploymentFiles, source.files);
+
+    if (!files.ok) {
+      evaluator.stop();
+
+      return files;
+    }
+
+    const hash = contentHash({
+      bundle: built.value.hash,
+      files: [...files.value].toSorted(([left], [right]) => (left < right ? -1 : 1)),
+    });
+
+    if (stored.has(hash)) {
+      evaluator.stop();
+    } else {
+      stored.set(hash, {
+        version: { hash, manifest: checked.value.manifest, files: files.value },
+        evaluator,
+      });
+    }
+
+    live = getStored(hash).version;
+
+    return { ok: true, value: live };
+  };
+
   return {
-    put: async (source) => {
-      // No host yet denies an evaluator the network and the filesystem, so a draft, which is code
-      // nobody reviewed, never loads.
-      if (source.commit === null) {
-        return { ok: false, failure: [{ kind: 'drafts-unavailable' }] };
-      }
-
-      const built = await buildVersion(source.files, dependencies.bundler);
-
-      if (!built.ok) {
-        return { ok: false, failure: [{ kind: 'build-failed', messages: built.failure }] };
-      }
-
-      const evaluator = dependencies.host.start({
-        bundle: built.value.bundle,
-        installed: dependencies.installed,
-      });
-
-      const reply = await evaluator.request({
-        kind: 'check',
-        live: live?.manifest.contracts ?? null,
-      });
-
-      const checked = pickChecked(reply);
-
-      if (!checked.ok) {
-        evaluator.stop();
-
-        return checked;
-      }
-
-      const files = collectVersionFiles(checked.value.deploymentFiles, source.files);
-
-      if (!files.ok) {
-        evaluator.stop();
-
-        return files;
-      }
-
-      const hash = contentHash({
-        bundle: built.value.hash,
-        files: [...files.value].toSorted(([left], [right]) => (left < right ? -1 : 1)),
-      });
-
-      if (stored.has(hash)) {
-        evaluator.stop();
-      } else {
-        stored.set(hash, {
-          version: { hash, manifest: checked.value.manifest, files: files.value },
-          evaluator,
-        });
-      }
-
-      live = getStored(hash).version;
-
-      return { ok: true, value: live };
-    },
+    put: putInTurn,
 
     find: (hash) => stored.get(hash)?.version ?? null,
 
