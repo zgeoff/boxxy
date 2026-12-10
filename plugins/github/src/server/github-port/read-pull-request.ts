@@ -59,7 +59,10 @@ export async function readPullRequest(
   };
 }
 
-// Both endpoints wrap each page in an object with the total, so the array pager can't read them.
+const maxCheckRows = githubLimits.maxCheckPages * githubLimits.pageSize;
+
+// Both endpoints wrap each page in an object with the total, so the array pager can't read them. A
+// head with more rows than the pages hold throws, because an unread row can be a red check.
 async function readCheckRuns(
   client: GithubClient,
   repo: string,
@@ -88,11 +91,11 @@ async function readCheckRuns(
     );
 
     if (answer.check_runs.length < githubLimits.pageSize || runs.length >= answer.total_count) {
-      break;
+      return runs;
     }
   }
 
-  return runs;
+  throw new GithubError(`GitHub gave more than ${maxCheckRows} check runs for GET ${path}`, null);
 }
 
 async function readStatuses(
@@ -115,11 +118,11 @@ async function readStatuses(
     statuses.push(...answer.statuses);
 
     if (answer.statuses.length < githubLimits.pageSize || statuses.length >= answer.total_count) {
-      break;
+      return statuses;
     }
   }
 
-  return statuses;
+  throw new GithubError(`GitHub gave more than ${maxCheckRows} statuses for GET ${path}`, null);
 }
 
 // GitHub answers the rules of any branch name, even one that does not exist, so the branch read

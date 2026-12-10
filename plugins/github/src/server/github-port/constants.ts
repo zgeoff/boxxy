@@ -5,7 +5,7 @@ export const githubLimits = {
   // GitHub's largest page size
   pageSize: 100,
 
-  // 300 check runs and 300 commit statuses at one head; a head with more reads the first 300
+  // 300 check runs and 300 commit statuses at one head; a head with more throws
   maxCheckPages: 3,
 
   // 300 rules on one branch, from every ruleset that targets it; a branch with more throws, because

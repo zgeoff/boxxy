@@ -353,3 +353,102 @@ test('it answers stale at a moved head without reading the checks there', async 
     checkReads: [],
   });
 });
+
+test("it answers repair when one App's run of a required check is red and another App's newer run is green", async () => {
+  const ctx = setupTest();
+
+  ctx.startGithub({
+    installations: { 'acme/widgets': 55 },
+    pullRequests: [ctx.toOpenPullRequest('9f2c1ab')],
+    checkRuns: [
+      {
+        repo: 'acme/widgets',
+        head: '9f2c1ab',
+        id: 4,
+        appID: 15_368,
+        name: 'build',
+        status: 'completed',
+        conclusion: 'failure',
+      },
+      {
+        repo: 'acme/widgets',
+        head: '9f2c1ab',
+        id: 8,
+        appID: 90_210,
+        name: 'build',
+        status: 'completed',
+        conclusion: 'success',
+      },
+    ],
+    statuses: [],
+    branches: [{ repo: 'acme/widgets', name: 'main', ruleChecks: ['build'], classicChecks: null }],
+    mintStatus: 201,
+    mergeRefusal: null,
+    deletedBranches: [],
+  });
+
+  const result = await ctx.runMergeJob({
+    pullRequest: { repo: 'acme/widgets', number: 412 },
+    heads: ['9f2c1ab'],
+    checks: [],
+  });
+
+  expect(result).toStrictEqual({
+    outcome: 'repair',
+    value: { cause: 'checks-red', failed: ['build'] },
+    touched: ['github:pull_request:7001'],
+  });
+});
+
+test('it throws and sends no merge when the head has more check runs than it reads', async () => {
+  const ctx = setupTest();
+
+  const fake = ctx.startGithub({
+    installations: { 'acme/widgets': 55 },
+    pullRequests: [ctx.toOpenPullRequest('9f2c1ab')],
+    checkRuns: [],
+    statuses: [],
+    branches: [{ repo: 'acme/widgets', name: 'main', ruleChecks: [], classicChecks: null }],
+    mintStatus: 201,
+    mergeRefusal: null,
+    deletedBranches: [],
+  });
+
+  mockNetwork.use(
+    http.get('https://api.github.com/repos/:owner/:name/commits/:head/check-runs', (info) => {
+      const page = Number(new URL(info.request.url).searchParams.get('page'));
+
+      const runs = Array.from({ length: 100 }, (_, index) => ({
+        id: page * 100 + index,
+        app: { id: 15_368 },
+        name: `shard ${page * 100 + index}`,
+        status: 'completed',
+        conclusion: 'success',
+      }));
+
+      return HttpResponse.json({ total_count: 301, check_runs: runs });
+    }),
+  );
+
+  const settled = await Promise.allSettled([
+    ctx.runMergeJob({
+      pullRequest: { repo: 'acme/widgets', number: 412 },
+      heads: ['9f2c1ab'],
+      checks: [],
+    }),
+  ]);
+
+  const [failure] = settled;
+
+  invariant(failure?.status === 'rejected', 'the merge job resolved');
+  invariant(Error.isError(failure.reason), 'the merge job threw a non-error');
+
+  expect({
+    message: failure.reason.message,
+    merges: fake.requests.filter((line) => line.startsWith('PUT')),
+  }).toStrictEqual({
+    message:
+      'GitHub gave more than 300 check runs for GET /repos/acme/widgets/commits/9f2c1ab/check-runs',
+    merges: [],
+  });
+});

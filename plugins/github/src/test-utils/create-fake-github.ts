@@ -26,6 +26,9 @@ interface FakeCheckRun {
   readonly repo: string;
   readonly head: string;
   readonly id: number;
+
+  // the GitHub App that ran the check, absent for a run GitHub names no App for
+  readonly appID?: number;
   readonly name: string;
   readonly status: 'queued' | 'in_progress' | 'completed';
   readonly conclusion: string | null;
@@ -270,6 +273,7 @@ export function createFakeGithub(state: FakeGithubState): FakeGithub {
         total_count: runs.length,
         check_runs: runs.map((run) => ({
           id: run.id,
+          app: run.appID === undefined ? null : { id: run.appID },
           name: run.name,
           status: run.status,
           conclusion: run.conclusion,
