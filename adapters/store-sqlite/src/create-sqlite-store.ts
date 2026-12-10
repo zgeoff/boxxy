@@ -16,6 +16,7 @@ import { buildAttemptCalls } from './build-attempt-calls.ts';
 import { buildHistoryCalls } from './build-history-calls.ts';
 import { buildItemCalls } from './items/build-item-calls.ts';
 import { buildOutboxCalls } from './outbox/build-outbox-calls.ts';
+import { readUnloggedEntries } from './outbox/read-unlogged-entries.ts';
 import { parseJSON } from './parse-json.ts';
 import { parseTextBag } from './parse-text-bag.ts';
 import type { StoreTables } from './types.ts';
@@ -34,9 +35,17 @@ export function createSQLiteStore(sqlite: Database): DispatchStore {
 
         try {
           const before = await readNewestSequence(connection);
+          const historyBefore = await readNewestHistoryRow(connection);
           const result = await work(buildTransaction(connection));
 
           await writeCauses(connection, before);
+
+          const unlogged = await readUnloggedEntries(connection, historyBefore, before);
+
+          invariant(
+            unlogged.length === 0,
+            `the transaction wrote history with no fact: ${unlogged.join(', ')}`,
+          );
 
           await sql`COMMIT`.execute(connection);
 
@@ -58,6 +67,18 @@ async function readNewestSequence(db: Kysely<StoreTables>): Promise<number> {
     .executeTakeFirst();
 
   return row?.sequence ?? 0;
+}
+
+const newestRowSchema = z.object({ row: z.number().nullable() });
+
+// 0 for an empty history
+async function readNewestHistoryRow(db: Kysely<StoreTables>): Promise<number> {
+  const row = await db
+    .selectFrom('history')
+    .select(sql`max(rowid)`.as('row'))
+    .executeTakeFirstOrThrow();
+
+  return newestRowSchema.parse(row).row ?? 0;
 }
 
 function buildTransaction(db: Kysely<StoreTables>): StoreTransaction {
