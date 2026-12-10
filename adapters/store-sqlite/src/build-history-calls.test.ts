@@ -191,7 +191,7 @@ test('it cuts the history at the first claim under a key', async () => {
   expect(history).toStrictEqual([{ kind: 'retry', sequence: 1, key: 'build/1' }]);
 });
 
-test('it answers null for the history cut of a key with no claim', async () => {
+test('it answers null for the history at the claim of a key with no claim', async () => {
   const ctx = await setupTest();
 
   await writeRetry({ store: ctx.store, item: 'bx-1', key: 'build/1' });

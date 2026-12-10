@@ -116,8 +116,8 @@ cursors           consumer (a sink or a reporter), sequence
   continue any earlier session.
 - A worker whose `continues` names a session it no longer has starts the attempt fresh from its
   input, and sets `fresh: 'true'` in `recorded`, so the start's fact records the fresh start.
-- A start that answers `unknown` is built: read
-  [dispatch](../../architecture/dispatch.md#attempts) for how a `reconciling` attempt recovers.
+- A start whose answer is `unknown` leaves the attempt `reconciling`, which is built: read
+  [dispatch](../../architecture/dispatch.md#attempts) for how the attempt recovers.
 - Usage on a reading replaces the attempt's stored usage. Dispatch ignores a total lower than the
   stored one.
 - A worker never asks a person anything mid-run. A step that needs a person ends with an outcome

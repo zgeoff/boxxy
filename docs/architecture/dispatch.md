@@ -28,10 +28,10 @@ goes up by 1 for each cause that can change its evaluation, such as its filing, 
 as [the engine design](../design/boxxy/engine.md#constraints) lists. An item is stale while its
 change count has moved past the count its stored evaluation was computed at.
 
-A worker runs an attempt for boxxy, such as an agent session host, and dispatch reaches it through
-the worker port, which the model lib declares with its start request, its readings and the promises
-each call keeps. A return ends an attempt through no fault of the work, such as a full host or a
-lost session: the attempt keeps its number, writes no history entry, and the run waits again.
+A worker, such as an agent session host, runs an attempt for boxxy. Dispatch reaches it through the
+worker port, which the model lib declares with its start request, its readings and the promises each
+call keeps. A return ends an attempt through no fault of the work, such as a full host or a lost
+session: the attempt keeps its number, writes no history entry, and the run waits again.
 
 Read [the kit](./kit.md#limits-and-pools) for what a deployment writes for a limit and a pool, and
 [the engine](./engine.md#results-and-attempts) for how the history and the return counts spend a
@@ -63,8 +63,8 @@ A run's wanted time comes from the store: from the key's wanted run, or else fro
 attempt claimed since its latest `retry` entry, which kept the time at the claim. So a key that
 stays wanted across an edit or a claim keeps the time it was first wanted, and a failed attempt
 never sends its run to the back of an oldest-first pool. A key with neither row, because an
-evaluation stopped wanting it before its first claim or a person retried it, takes the new time when
-a later evaluation wants it again.
+evaluation stopped wanting it before its first claim or a person retried it, takes a new wanted time
+when a later evaluation wants it again.
 
 Sort keys compare element by element, with `null` last and a shorter key first. Two values of
 different types sort `false`, `true`, numbers, then text. Two runs with equal keys go in the order
@@ -101,25 +101,25 @@ again after a claim never reuses a number.
 ## Attempts
 
 The attempt tick moves one open attempt on by one call to its worker: it starts a `starting`
-attempt, and reads any other. The caller runs one tick at a time for each attempt, and passes in
-what the store can't give: the start request built from the version the attempt was claimed under,
-the recipe's timeout, and the parse of a `done` value with that version's outcome schema. Each
-worker call happens outside any store transaction, and each write after it runs in its own
-transaction that reads the attempt again. So a slow worker never holds the store's write lock, and a
-tick never writes over an attempt that settled while it waited.
+attempt, and reads any other. Run one tick at a time for each attempt, and pass in what the store
+can't give: the start request built from the version the attempt was claimed under, the recipe's
+timeout, and the parse of a `done` value with that version's outcome schema. Each worker call
+happens outside any store transaction, and each write after it runs in its own transaction that
+reads the attempt again. So a slow worker never holds the store's write lock, and a tick never
+writes over an attempt that settled while it waited.
 
 An attempt is open while it is `starting`, `reconciling`, `running` or `closing`, and settles or
-returns only from an open state, so a settled attempt never writes a second history entry. The
-dispatch module's attempt state type gives each state's meaning, and its move table lists the moves
-a tick may write.
+returns only from an open state, so a settled attempt never writes a second history entry. Read each
+state's meaning in the dispatch module's attempt state type, and the moves a tick may write in its
+move table.
 
-A worker call can fail with no answer, so every call is safe to send twice. A start with an unknown
-answer leaves the attempt `reconciling`. When the worker then reports it going or has no trace of
-it, the tick sends the start again under the same attempt id, and a worker that took the first start
-answers with its first answer, which carries the session and what the worker recorded. Past the
-recipe's timeout, counted from the claim, the tick stops a `reconciling` attempt and settles it as
-timed out. The value of a `done` reading is parsed outside any transaction, because the parse runs
-deployment code. A value the schema refuses settles the attempt as `failed`.
+A worker call can fail with no answer, so a worker must make every call safe to send twice. A start
+with an unknown answer leaves the attempt `reconciling`. When the worker then reports the attempt
+going, or has no trace of it, the tick sends the start again under the same attempt id. A worker
+that took the first start sends back its first answer, with the session and what the worker
+recorded. Past the recipe's timeout, counted from the claim, the tick stops a `reconciling` attempt
+and settles it as timed out. The value of a `done` reading is parsed outside any transaction,
+because the parse runs deployment code. A value the schema refuses settles the attempt as `failed`.
 
 Each settle writes the attempt's history entry, frees its seats and adds 1 to the item's change
 count, in one transaction, so the next evaluation sees the result and the seats go to the next claim
@@ -131,27 +131,27 @@ included.
 
 A start refused for `capacity` or `host-unavailable`, a `usage-limit` reading and a `gone` reading
 from a running attempt each return the attempt. A return frees the seats and adds 1 to the item's
-change count, and writes no history entry. So the next evaluation wants the run again, and spends
-none of the recipe's `attempts` on it, unless the key's return count reached the recipe's
-`returnedMax`. Pass the evaluation the store's return counts, which count each key's returned
-attempts claimed since its latest `retry` entry.
+change count, and writes no history entry. So the next evaluation wants the run again, unless the
+key's return count reached the recipe's `returnedMax`, and spends none of the recipe's `attempts` on
+it. Pass the evaluation the store's return counts, which count each key's returned attempts claimed
+since its latest `retry` entry.
 
 A return for `capacity`, `host-unavailable` or `usage-limit` backs the attempt's pool off: the claim
-takes nothing from it for a time that doubles with each return in a row, up to a cap, as
-[the dispatch design](../design/boxxy/dispatch.md#constraints) sets. The back-off is per pool, so a
-full host slows only the pools that send work to it. The next attempt in the pool that settles, as
+takes nothing from it for a time that doubles with each return in a row, up to the cap in
+[the dispatch design](../design/boxxy/dispatch.md#constraints). The back-off is per pool, so a full
+host slows only the pools that send work to it. The next attempt in the pool that settles, as
 anything but `cancelled`, clears the back-off. A start doesn't clear it, because an attempt that
-starts can still reach the usage limit. A lost session backs nothing off, because it says nothing
-about the host's room for the next one.
+starts can still reach the usage limit. A lost session backs nothing off, because it is no sign that
+the host is full.
 
 ## Cancels and retries
 
-A cancel writes the `cancel` entry and removes the key's wanted run in one transaction. An attempt
-going under the key learns of it at its next tick, which stops it through the worker and settles it
-as `cancelled`. The store's order decides between a cancel and a result: a settle that commits first
-stands, and once the `cancel` entry commits, the attempt settles as `cancelled` whatever the worker
-reports next. A `starting` attempt whose key was cancelled is stopped through the worker too,
-because its start may have reached the worker before the store recorded the answer.
+A cancel writes the `cancel` entry and removes the key's wanted run in one transaction. At its next
+tick, an attempt going under the key is stopped through the worker and settled as `cancelled`. When
+a cancel and a result race, the first to commit stands: once the `cancel` entry commits, the attempt
+settles as `cancelled` whatever the worker reports next. A `starting` attempt whose key was
+cancelled is stopped through the worker too, because its start may have reached the worker before
+the store recorded the answer.
 
 A person's retry writes one `retry` entry and removes the key's wanted run, in one transaction. The
 engine counts a key's attempts from that entry, and the store counts the key's returns from it too,
@@ -162,9 +162,9 @@ wanted time, even when it was queued at the retry.
 
 The store keeps each item's history as entries numbered from 1. An `attempt` entry lands when the
 attempt settles, long after its claim, so the claim keeps the item's newest history number on the
-attempt. The history cut of a key holds the entries up to the first claim under it, which is the
-history a copy of the item starts from when a try runs that key again. A `cancel` entry counts
-against an attempt only when its number is past the one the attempt kept at its claim.
+attempt. A key's history at its first claim holds the entries up to that claim, and a copy of the
+item starts from it when a try runs that key again. A `cancel` entry counts against an attempt only
+when its number is past the one the attempt kept at its claim.
 
 ## The store
 
