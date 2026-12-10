@@ -408,6 +408,34 @@ test('it refuses a run in a repo its agent does not list, with the reason agent 
   expect(started).toStrictEqual({ kind: 'refused', cause: 'other', reason: 'agent out of scope' });
 });
 
+test.each([
+  {
+    case: 'a repo outside the mirrors folder',
+    fields: { repo: '../outside' },
+    pluginSettings: null,
+  },
+  {
+    case: 'a skills pin that is a branch name',
+    fields: {},
+    pluginSettings: { skills: { source: 'acme/skills', ref: 'main' } },
+  },
+])('it refuses $case before it touches the disk', async (row) => {
+  const ctx = setupTest();
+  const worker = ctx.buildWorker([]);
+
+  const started = await worker.port.start(
+    buildMockStartRequest({
+      context: { item: 'bx-1', title: 'Fix', fields: row.fields },
+      pluginSettings: row.pluginSettings,
+    }),
+  );
+
+  expect({ kind: started.kind, root: existsSync(ctx.root) }).toStrictEqual({
+    kind: 'refused',
+    root: false,
+  });
+});
+
 test("it copies each skill the recipe names from the skills source at the deployment's pin", async () => {
   const ctx = setupTest();
 

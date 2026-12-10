@@ -31,6 +31,20 @@ test.each([
     skills: ['review'],
     refusal: "the recipe names skills, and the deployment's settings name no skills source",
   },
+  {
+    case: 'a repo that climbs out of its owner',
+    step: 'verify',
+    repo: 'acme/..',
+    skills: [],
+    refusal: 'the repo acme/.. is not an owner/name pair',
+  },
+  {
+    case: 'a skill name that climbs out of the skills folder',
+    step: 'verify',
+    repo: 'acme/widgets',
+    skills: ['../secrets'],
+    refusal: 'the skill ../secrets is not a folder name',
+  },
 ])('it judges $case', (row) => {
   const agent = {
     env: { PROD_TOKEN: 'invented-token' },
@@ -46,7 +60,7 @@ test.each([
       step: row.step,
       repo: row.repo,
       skills: row.skills,
-      hasSkillsSource: false,
+      hasSkillsSource: row.skills.includes('../secrets'),
     }),
   ).toBe(row.refusal);
 });

@@ -1,4 +1,7 @@
+import { repoNameSchema } from '../repo-name-schema.ts';
 import type { AgentEntry } from './types.ts';
+
+const skillNamePattern = /^(?!\.\.?$)[\w.-]+$/u;
 
 export interface StartScope {
   readonly agentName: string;
@@ -12,6 +15,16 @@ export interface StartScope {
 // The reason a start refuses a run, or null to start it. The put checked the recipe's agent, but
 // the server's configuration can change after the claim, and only a start sees the run's repo.
 export function pickStartRefusal(scope: StartScope): string | null {
+  if (scope.repo !== null && !repoNameSchema.safeParse(scope.repo).success) {
+    return `the repo ${scope.repo} is not an owner/name pair`;
+  }
+
+  const badSkill = scope.skills.find((skill) => !skillNamePattern.test(skill));
+
+  if (badSkill !== undefined) {
+    return `the skill ${badSkill} is not a folder name`;
+  }
+
   if (scope.agent === undefined) {
     return `the server install has no agent named ${scope.agentName}`;
   }
