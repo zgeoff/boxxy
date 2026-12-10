@@ -201,3 +201,31 @@ test('it passes the declared error the procedure throws to the middleware and ba
     seen: [{ kind: 'error', code: 'version_refused', message: 'The commit has 1 fault.' }],
   });
 });
+
+test('it never runs the procedure when a middleware calls next after it refused', async () => {
+  const ctx = setupTest();
+  const kept: { next?: () => Promise<unknown> } = {};
+
+  const end = await ctx.run([
+    (call, next) => {
+      call.caller = 'lead-agent';
+      kept.next = next;
+
+      return Promise.resolve({ kind: 'refused', reason: 'only the owner puts a version' });
+    },
+  ]);
+
+  const late = kept.next?.();
+
+  expect({ end, answered: ctx.answered }).toStrictEqual({
+    end: {
+      kind: 'refused',
+      reason: 'only the owner puts a version',
+      caller: 'lead-agent',
+      target: {},
+    },
+    answered: [],
+  });
+
+  expect(late).rejects.toThrow('after it answered');
+});

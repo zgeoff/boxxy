@@ -82,11 +82,22 @@ export async function runCall<Output>(run: CallRun<Output>): Promise<CallEnd<Out
     }
 
     let nextAnswer: Promise<Answer> | null = null;
+    let hasAnswered = false;
 
-    const answer = await middleware(call, () => {
+    const next = (): Promise<Answer> => {
+      if (nextAnswer === null && hasAnswered) {
+        return Promise.reject(
+          new Error(`a middleware called next() for ${run.name} after it answered`),
+        );
+      }
+
       nextAnswer ??= runFrom(index + 1);
 
       return nextAnswer;
+    };
+
+    const answer = await middleware(call, next).finally(() => {
+      hasAnswered = true;
     });
 
     // Once `next()` ran, the call's answer is the one it gave, whatever the middleware returns.
