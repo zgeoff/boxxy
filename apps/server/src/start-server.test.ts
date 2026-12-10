@@ -290,7 +290,9 @@ test('it sends each fact the server writes to the sinks the plug-ins bring', asy
 test('it logs the reason a sink answers retry with once, however many passes it repeats', async () => {
   const stderr = spyOn(process.stderr, 'write').mockImplementation(() => true);
 
-  onTestFinished(() => stderr.mockRestore());
+  onTestFinished(() => {
+    stderr.mockRestore();
+  });
 
   const ctx = await setupTest();
 
