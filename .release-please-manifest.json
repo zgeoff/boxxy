@@ -1,14 +1,14 @@
 {
-  "libs/content-hash": "0.7.4",
-  "adapters/git-subprocess": "0.7.4",
-  "adapters/auth-oauth": "0.7.4",
-  "libs/prompt-template": "0.7.4",
-  "libs/model": "0.7.4",
-  "libs/contract": "0.7.4",
-  "libs/kit": "0.7.4",
-  "libs/engine": "0.7.4",
-  "packages/testing": "0.7.4",
-  "adapters/bundler-bun": "0.7.4",
-  "modules/versions": "0.7.4",
-  "apps/cli": "0.7.4"
+  "libs/content-hash": "0.8.0",
+  "adapters/git-subprocess": "0.8.0",
+  "adapters/auth-oauth": "0.8.0",
+  "libs/prompt-template": "0.8.0",
+  "libs/model": "0.8.0",
+  "libs/contract": "0.8.0",
+  "libs/kit": "0.8.0",
+  "libs/engine": "0.8.0",
+  "packages/testing": "0.8.0",
+  "adapters/bundler-bun": "0.8.0",
+  "modules/versions": "0.8.0",
+  "apps/cli": "0.8.0"
 }

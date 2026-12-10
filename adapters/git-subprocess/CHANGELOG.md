@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0](https://github.com/zgeoff/boxxy/compare/@boxxy/git-subprocess@0.7.4...@boxxy/git-subprocess@0.8.0) (2026-12-10)
+
+
+### Miscellaneous Chores
+
+* **@boxxy/git-subprocess:** Synchronize boxxy versions
+
 ## [0.7.4](https://github.com/zgeoff/boxxy/compare/@boxxy/git-subprocess@0.7.3...@boxxy/git-subprocess@0.7.4) (2026-12-10)
 
 ### Miscellaneous Chores
