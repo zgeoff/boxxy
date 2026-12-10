@@ -8,6 +8,10 @@ reads only its bundle, with no store, environment, credential, process or networ
 records the version it runs on when it is filed. [The engine](./engine.md) sends the evaluator the
 items to evaluate.
 
+The build, the put of a commit and the evaluator process are built: read
+[versions and the evaluator](../../architecture/versions.md). Drafts, the version an item records,
+and keeping a bundle across a restart are not built yet.
+
 ## Shape
 
 ```mermaid
@@ -43,18 +47,29 @@ declare function buildVersion(
 
 interface Built {
   readonly bundle: Uint8Array;
-  readonly hash: string; // the content hash of `bundle`
+  readonly hash: string; // the content hash of `bundle`, which `boxxy build` prints
 }
 
-// model lib's ports. `Bundler` turns source files into one module, and refuses an import outside
-// the allowed list. Adapters: a bundler on Bun and a child process, wired by the server and
-// the CLI; in-memory fakes that call `evaluate` directly, in the repo's tests.
+// The ports. `Bundler` lives in the model lib: it turns source files into one module, and refuses
+// an import outside the allowed list. `Versions`, `Evaluator` and `EvaluatorHost` live in the
+// engine lib, beside the types they return, because the model lib can't import the engine's
+// `Evaluation` or the kit's `Fault`. Adapters: a bundler on Bun and a child process, wired by the
+// server and the CLI; in-memory fakes that call `evaluate` directly, in the repo's tests.
 interface Versions {
   // Builds the source with `buildVersion`, loads the bundle in an evaluator, runs
   // `checkDeployment` there, and stores the bundle.
-  put(source: VersionSource): Promise<Result<Version, readonly Fault[]>>; // Fault: kit
+  put(source: VersionSource): Promise<Result<Version, readonly PutFault[]>>;
   find(hash: string): Version | null; // null once the bundle is no longer stored
 }
+
+type PutFault =
+  | Fault // the kit's check
+  | { readonly kind: 'build-failed'; readonly messages: readonly string[] } // the bundler's refusals
+  // After the check, the evaluator names each path that a recipe's `deploymentFile()` settings
+  // hold, and the put reports each one the source lacks.
+  | { readonly kind: 'missing-deployment-file'; readonly recipe: string; readonly path: string }
+  // every draft (`commit: null`); the server maps it to a declared error
+  | { readonly kind: 'drafts-unavailable' };
 
 interface VersionSource {
   readonly commit: string | null; // null for a draft
@@ -77,6 +92,11 @@ interface Evaluator {
   // parses a start's settings, an outcome's value, a filing's fields or a message's value with the
   // version's schema
   parse(request: ParseRequest): Promise<Result<unknown, readonly string[]>>;
+}
+
+// Starts the evaluator for one version, which then answers a check, an evaluation or a parse.
+interface EvaluatorHost {
+  start(load: { readonly bundle: Uint8Array; readonly installed: Installed }): EvaluatorProcess;
 }
 
 // model lib: what an item records, set when it is filed. `pinned.version` is the version hash of
@@ -106,7 +126,8 @@ type ItemVersion = { readonly kind: 'live' } | { readonly kind: 'pinned'; readon
 - An item pinned to a draft that has expired holds with the reason `draft expired`, and gets no
   further evaluation.
 - A source that fails the build or the check stores nothing, and the live version stays. A
-  `deploymentFile()` setting that names a path the source lacks fails the check.
+  `deploymentFile()` setting that names a path the source lacks fails the put with
+  `missing-deployment-file`.
 - A stored value is never parsed again, so a flow reads a field that a later version added as absent
   from an older result or message. [The check](../../architecture/kit.md#the-check) lets a live step's outcome, and a message a
   live flow receives, gain only an optional field with no default.
@@ -118,7 +139,8 @@ type ItemVersion = { readonly kind: 'live' } | { readonly kind: 'pinned'; readon
   reads no file but its bundle, and starts no process.
 - The server starts every evaluator with no network access and no filesystem beyond its bundle. On
   a host that can't give both, the server loads the live version, which is reviewed code, and
-  refuses every draft put with a declared error.
+  refuses every draft put with a declared error. Until the [open question](#open-questions) is
+  settled, `Versions.put` returns `drafts-unavailable` for every draft.
 - Before it loads a bundle, the evaluator removes `Date`, the timers, `Math.random`, `fetch` and
   `performance.now`, so a flow that reaches for one throws and holds as `threw`, never takes a
   silent wrong branch.
