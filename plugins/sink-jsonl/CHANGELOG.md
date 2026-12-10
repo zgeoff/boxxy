@@ -1,0 +1,16 @@
+# Changelog
+
+## [0.9.0](https://github.com/zgeoff/boxxy/compare/@boxxy/sink-jsonl@0.8.0...@boxxy/sink-jsonl@0.9.0) (2026-12-10)
+
+### Features
+
+- **plugins:** write facts and reports to jsonl files
+  ([#481](https://github.com/zgeoff/boxxy/issues/481))
+  ([44d547f](https://github.com/zgeoff/boxxy/commit/44d547f5a907e8c2bae6907e0eac4fbe45a8e5bb))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/kit bumped to 0.9.0
+    - @boxxy/model bumped to 0.9.0
