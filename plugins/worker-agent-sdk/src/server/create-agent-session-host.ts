@@ -10,6 +10,7 @@ import { pluginSettingsSchema } from '../plugin-settings-schema.ts';
 import { buildQueryOptions } from './build-query-options.ts';
 import { createSkillsPlugin } from './create-skills-plugin.ts';
 import { createWorktree } from './create-worktree.ts';
+import { getSessionRecordPath } from './get-session-record-path.ts';
 import { getSkillsPluginPath } from './get-skills-plugin-path.ts';
 import { getWorktreePath } from './get-worktree-path.ts';
 import { makeRepoTurns } from './make-repo-turns.ts';
@@ -76,7 +77,8 @@ export function createAgentSessionHost(
   };
 
   // Resumes the session the run continues in that session's worktree, so the agent finds the files
-  // it left, when this host still has the record and the worktree. Otherwise starts a fresh one.
+  // it left, when this host still has the record and the worktree and the run's repo is the
+  // session's. Otherwise starts a fresh one.
   const createSession = async (
     request: StartRequest,
     repo: string | null,
@@ -86,12 +88,14 @@ export function createAgentSessionHost(
     if (continued !== null && continued.session !== null) {
       const record = await readSessionRecord(config.root, continued.session);
 
-      const folder = getWorktreePath(config.root, continued.attemptId);
+      if (record !== null && record.repo === repo) {
+        const folder = getWorktreePath(config.root, record.worktreeAttemptID);
 
-      const hasFolder = await probeFolder(folder);
+        const hasFolder = await probeFolder(folder);
 
-      if (record !== null && hasFolder) {
-        return { id: continued.session, folder, record, resumed: true };
+        if (hasFolder) {
+          return { id: continued.session, folder, record, resumed: true };
+        }
       }
     }
 
@@ -104,7 +108,12 @@ export function createAgentSessionHost(
       startCommit: request.rerun?.['startCommit'] ?? null,
     });
 
-    const record: SessionRecord = { repo, startCommit, totals: emptyTotals };
+    const record: SessionRecord = {
+      worktreeAttemptID: request.attemptId,
+      repo,
+      startCommit,
+      totals: emptyTotals,
+    };
 
     await writeSessionRecord(config.root, id, record);
 
@@ -119,7 +128,7 @@ export function createAgentSessionHost(
   ): Promise<void> => {
     try {
       for await (const message of dependencies.runQuery({ prompt, options })) {
-        if (message.type === 'result') {
+        if (message.type === 'result' && runs.has(attemptID)) {
           await writeSessionRecord(config.root, session.id, {
             ...session.record,
             totals: { models: message.modelUsage, costUSD: message.total_cost_usd },
@@ -154,6 +163,8 @@ export function createAgentSessionHost(
       agent,
       step: request.step,
       repo,
+      tools: settings.tools,
+      requireListed: config.requireListed ?? [],
       skills: settings.skills,
       hasSkillsSource: pluginSettings !== null,
     });
@@ -284,6 +295,11 @@ export function createAgentSessionHost(
 
       const hasFolder = await probeFolder(folder);
 
+      const recordPath =
+        attempt.session === null ? null : getSessionRecordPath(config.root, attempt.session);
+
+      const hasRecord = recordPath === null ? false : await Bun.file(recordPath).exists();
+
       run?.abortController.abort();
       runs.delete(attempt.attemptId);
       states.delete(attempt.attemptId);
@@ -296,7 +312,11 @@ export function createAgentSessionHost(
         force: true,
       });
 
-      return run !== undefined || hasFolder ? 'forgotten' : 'absent';
+      if (recordPath !== null) {
+        await rm(recordPath, { force: true });
+      }
+
+      return run !== undefined || hasFolder || hasRecord ? 'forgotten' : 'absent';
     },
   };
 }

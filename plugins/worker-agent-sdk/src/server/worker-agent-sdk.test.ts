@@ -12,6 +12,7 @@ import { buildMockSessionResult } from '../test-utils/build-mock-session-result.
 import { buildMockStartRequest } from '../test-utils/build-mock-start-request.ts';
 import { buildStubQuery } from '../test-utils/build-stub-query.ts';
 import type { QueryScript } from '../test-utils/build-stub-query.ts';
+import { getSessionRecordPath } from './get-session-record-path.ts';
 import { getSkillsPluginPath } from './get-skills-plugin-path.ts';
 import { getWorktreePath } from './get-worktree-path.ts';
 import { workerAgentSdk } from './worker-agent-sdk.ts';
@@ -283,6 +284,97 @@ test("it resumes a continued session in that session's worktree and reports only
   });
 });
 
+test('it resumes the first session of a chain in its worktree when a continue continues a continue', async () => {
+  const ctx = setupTest();
+
+  const worker = ctx.buildWorker([
+    { messages: [buildMockSessionResult()] },
+    { messages: [buildMockSessionResult()] },
+    { messages: [buildMockSessionResult()] },
+  ]);
+
+  const noRepo = { item: 'bx-1', title: 'Fix', fields: {} };
+
+  const first = await worker.port.start(
+    buildMockStartRequest({ attemptId: 'at_1', context: noRepo }),
+  );
+
+  invariant(first.kind === 'started', 'the first start was refused');
+
+  await ctx.readEnd(worker.port, { attemptId: 'at_1', session: first.session });
+
+  await worker.port.start(
+    buildMockStartRequest({
+      attemptId: 'at_2',
+      context: noRepo,
+      continues: { attemptId: 'at_1', session: first.session },
+    }),
+  );
+
+  await ctx.readEnd(worker.port, { attemptId: 'at_2', session: first.session });
+
+  const third = await worker.port.start(
+    buildMockStartRequest({
+      attemptId: 'at_3',
+      context: noRepo,
+      continues: { attemptId: 'at_2', session: first.session },
+    }),
+  );
+
+  expect({ third, options: worker.calls[2]?.options }).toMatchObject({
+    third: { kind: 'started', session: first.session, recorded: { sessionId: first.session } },
+    options: { cwd: getWorktreePath(ctx.root, 'at_1'), resume: first.session },
+  });
+});
+
+test("it starts fresh when the run's repo differs from the repo of the session it continues", async () => {
+  const ctx = setupTest();
+
+  const widgets = await createGitRepo(ctx.gitEnv, [
+    { message: 'start', files: { 'README.md': 'widgets' } },
+  ]);
+
+  ctx.remotes.set('acme/widgets', widgets.path);
+
+  const worker = ctx.buildWorker([
+    { messages: [buildMockSessionResult()] },
+    { messages: [buildMockSessionResult()] },
+  ]);
+
+  const first = await worker.port.start(
+    buildMockStartRequest({
+      attemptId: 'at_1',
+      context: { item: 'bx-1', title: 'Fix', fields: {} },
+    }),
+  );
+
+  invariant(first.kind === 'started', 'the first start was refused');
+
+  await ctx.readEnd(worker.port, { attemptId: 'at_1', session: first.session });
+
+  const second = await worker.port.start(
+    buildMockStartRequest({
+      attemptId: 'at_2',
+      continues: { attemptId: 'at_1', session: first.session },
+    }),
+  );
+
+  expect({ second, cwd: worker.calls[1]?.options.cwd }).toStrictEqual({
+    second: {
+      kind: 'started',
+      session: expect.not.stringMatching(first.session ?? ''),
+      recorded: {
+        repo: 'acme/widgets',
+        startCommit: widgets.commits[0],
+        sessionId: expect.any(String),
+        modelUsage: '{}',
+        fresh: 'true',
+      },
+    },
+    cwd: getWorktreePath(ctx.root, 'at_2'),
+  });
+});
+
 test('it starts fresh, and records so, when the session the run continues is not on this host', async () => {
   const ctx = setupTest();
   const worker = ctx.buildWorker([{ messages: [buildMockSessionResult()] }]);
@@ -526,7 +618,7 @@ test('it aborts a stopped query, which then reads failed', async () => {
   });
 });
 
-test("it removes a forgotten attempt's worktree, and reads the attempt as gone", async () => {
+test("it removes a forgotten attempt's worktree and session record, and reads the attempt as gone", async () => {
   const ctx = setupTest();
   const worker = ctx.buildWorker([{ messages: [buildMockSessionResult()] }]);
 
@@ -538,6 +630,8 @@ test("it removes a forgotten attempt's worktree, and reads the attempt as gone",
 
   const attempt = { attemptId: 'at_1', session: started.session };
 
+  await ctx.readEnd(worker.port, attempt);
+
   const forgotten = await worker.port.forget(attempt);
   const reading = await worker.port.read(attempt);
   const again = await worker.port.forget(attempt);
@@ -546,9 +640,15 @@ test("it removes a forgotten attempt's worktree, and reads the attempt as gone",
 
   expect({
     worktree: existsSync(getWorktreePath(ctx.root, 'at_1')),
+    sessionRecord: existsSync(getSessionRecordPath(ctx.root, started.session ?? '')),
     reading,
     again,
-  }).toStrictEqual({ worktree: false, reading: { kind: 'gone' }, again: 'absent' });
+  }).toStrictEqual({
+    worktree: false,
+    sessionRecord: false,
+    reading: { kind: 'gone' },
+    again: 'absent',
+  });
 });
 
 test('it reads an attempt it never started as gone, and stops it as absent', async () => {

@@ -59,8 +59,41 @@ test.each([
       agent,
       step: row.step,
       repo: row.repo,
+      tools: ['Read'],
+      requireListed: [],
       skills: row.skills,
       hasSkillsSource: row.skills.includes('../secrets'),
+    }),
+  ).toBe(row.refusal);
+});
+
+test.each([
+  {
+    case: 'tools the agent entry no longer allows',
+    tools: ['Read', 'Edit'],
+    requireListed: [],
+    refusal: 'agent out of scope',
+  },
+  {
+    case: 'a step that now needs a listed agent',
+    tools: ['Read'],
+    requireListed: ['review'],
+    refusal: 'agent out of scope',
+  },
+  { case: 'a run within the current entry', tools: ['Read'], requireListed: [], refusal: null },
+])('it judges $case against the configuration at the start', (row) => {
+  const agent = { env: { ANTHROPIC_API_KEY: 'sk-invented-key' }, tools: ['Read'] };
+
+  expect(
+    pickStartRefusal({
+      agentName: 'builder',
+      agent,
+      step: 'review',
+      repo: 'acme/widgets',
+      tools: row.tools,
+      requireListed: row.requireListed,
+      skills: [],
+      hasSkillsSource: false,
     }),
   ).toBe(row.refusal);
 });
@@ -72,6 +105,8 @@ test('it refuses a run whose agent left the server install after the claim', () 
       agent: undefined,
       step: 'verify',
       repo: 'acme/widgets',
+      tools: ['Read'],
+      requireListed: [],
       skills: [],
       hasSkillsSource: false,
     }),

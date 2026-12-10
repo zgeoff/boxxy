@@ -78,6 +78,9 @@ export interface SessionTotals {
 
 // what the host keeps of a session it started, so an attempt that continues it can resume it
 export interface SessionRecord {
+  // the attempt whose folder holds the session's worktree, which each attempt that continues the
+  // session resumes in
+  readonly worktreeAttemptID: string;
   readonly repo: string | null;
 
   // the commit the session's worktree started at; null for a run with no repo

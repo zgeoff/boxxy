@@ -39,9 +39,10 @@ reason become facts.
 The worker judges an agent's scope twice. At a version's put, it refuses a recipe whose tools go
 past its agent's, a recipe that names `AskUserQuestion`, a recipe for a step its agent's `steps`
 leave out, and a recipe for a step in `requireListed` on an agent that lists no steps. At each
-start, it checks the run's step and repo against the agent's `steps` and `repos` again, and refuses
-with the reason `agent out of scope`, because the configuration can change after the claim and only
-a start sees the run's repo.
+start, it checks the run's step, the recipe's tools and the run's repo against the agent's `steps`,
+`tools` and `repos` and against `requireListed` again, and refuses with the reason
+`agent out of scope`, because the configuration can change after the claim and only a start sees the
+run's repo.
 
 ## The workspace
 
@@ -57,28 +58,30 @@ one mirror fight over its ref locks.
 Each attempt also gets a local Claude plug-in folder under `root/plugins/<attempt id>`, whose
 `skills` folder holds each skill the recipe names. The worker copies the skills from `skills/<name>`
 of the skills source at the deployment's pin, which it keeps checked out under `root/skills`, one
-folder per pin. The pin is a full commit hash, so a checkout never goes stale.
+folder per pin. The pin is a full commit hash, so a checkout never goes stale. The worker reads the
+pin from the start request's `pluginSettings`, which dispatch fills from the version the attempt was
+claimed under. The worker names nothing in `RanWith`.
 
 A repo, a skills source and a skill name each become a path under `root`, so the worker checks each
 one before it touches the disk. It refuses a start whose repo or skills source is not an
-`owner/name` pair, or whose skill name is not a single folder name. The worker reads the pin from
-the start request's `pluginSettings`, which dispatch fills from the version the attempt was claimed
-under. The worker names nothing in `RanWith`.
+`owner/name` pair, or whose skill name is not a single folder name.
 
 The recipe's prompt template reads the run's input as JSON text in `input`, the item's title in
 `title`, the item's key in `item_ref`, its repo in `repo`, and the attempt's id in `attempt_id`.
 Every other placeholder of the prompt-template lib renders empty. A run on a try gets a line after
 the template that keeps its pushes on the try's branches, and the try's id in `BOXXY_TRY`.
 
-`forget` removes the attempt's worktree and plug-in folder, and a start sent again after a restart
-removes what the first start left before it adds the worktree again.
+`forget` removes the attempt's worktree and plug-in folder and the record of its session, and a
+start sent again after a restart removes what the first start left before it adds the worktree
+again.
 
 ## Sessions and continues
 
 A fresh attempt starts a new session with an id the worker picks, and writes a session record under
-`root/sessions` with the session's repo, start commit and spend. An attempt whose run continues
-another resumes that attempt's session in that attempt's worktree, so the agent finds the files it
-left there. When the worker has no record or no worktree for the continued session, it starts a
+`root/sessions` with the session's worktree, repo, start commit and spend. An attempt whose run
+continues another resumes that attempt's session in the worktree its record names, so the agent
+finds the files the session left there, however long the chain of continues. When the worker has no
+record or no worktree for the continued session, or the run's repo is not the session's, it starts a
 fresh session and sets `fresh: 'true'` in `recorded`.
 
 ## Usage

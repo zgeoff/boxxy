@@ -16,6 +16,7 @@ const totalsSchema = z.object({
 });
 
 const sessionRecordSchema = z.object({
+  worktreeAttemptID: z.string(),
   repo: z.string().nullable(),
   startCommit: z.string().nullable(),
   totals: totalsSchema,

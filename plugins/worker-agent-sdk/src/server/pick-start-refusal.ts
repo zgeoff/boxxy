@@ -8,12 +8,17 @@ export interface StartScope {
   readonly agent: AgentEntry | undefined;
   readonly step: string;
   readonly repo: string | null;
+
+  // the recipe's tools, and the server install's steps that need an agent which lists them
+  readonly tools: readonly string[];
+  readonly requireListed: readonly string[];
   readonly skills: readonly string[];
   readonly hasSkillsSource: boolean;
 }
 
 // The reason a start refuses a run, or null to start it. The put checked the recipe's agent, but
 // the server's configuration can change after the claim, and only a start sees the run's repo.
+// So a start checks the agent's steps, tools and repos against the configuration again.
 export function pickStartRefusal(scope: StartScope): string | null {
   if (scope.repo !== null && !repoNameSchema.safeParse(scope.repo).success) {
     return `the repo ${scope.repo} is not an owner/name pair`;
@@ -29,7 +34,14 @@ export function pickStartRefusal(scope: StartScope): string | null {
     return `the server install has no agent named ${scope.agentName}`;
   }
 
-  if (scope.agent.steps !== undefined && !scope.agent.steps.includes(scope.step)) {
+  const allowed = scope.agent.tools;
+  const steps = scope.agent.steps;
+
+  if (
+    (steps !== undefined && !steps.includes(scope.step)) ||
+    (steps === undefined && scope.requireListed.includes(scope.step)) ||
+    scope.tools.some((tool) => !allowed.includes(tool))
+  ) {
     return 'agent out of scope';
   }
 
