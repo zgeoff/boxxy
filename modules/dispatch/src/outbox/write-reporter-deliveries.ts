@@ -16,8 +16,8 @@ export interface ReporterDeliveriesInput {
   readonly batchSize: number;
 }
 
-// `passed`: the cursor's new sequence. `stopped`: the reporter refused the delivery, so the sender
-// gives it nothing more until the server starts again.
+// `passed`: the cursor's new sequence. `stopped`: the reporter refused the delivery, so the
+// caller sends it nothing more until the server starts again.
 export type ReporterSent =
   | { readonly kind: 'idle' }
   | { readonly kind: 'passed'; readonly through: number }

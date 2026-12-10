@@ -1,14 +1,14 @@
 # Dispatch
 
 Dispatch decides which wanted run starts next, runs each claimed attempt through its worker, and
-writes the result into the item's history. Each change it makes writes its facts into the outbox in
-the same transaction, and the sender feeds the outbox to sinks and reporters in sequence order. The
-claim reads the wanted runs and seats from the store, and the live version's limits and pools from
-the policy. Each wanted run arrives with its pool and its sort key, computed when the item's
-evaluation was stored. So the claim runs no flow and no deployment code, and its cost grows with the
-count of wanted runs, not of open items. The dispatch module `@boxxy/dispatch` holds the claim, the
-attempt's moves, cancels and retries, the store port, the write of a stored evaluation and the
-sender. The SQLite adapter `@boxxy/store-sqlite` implements the port.
+writes the result into the item's history. It writes each fact into the outbox in the transaction of
+the change the fact records, and the sender feeds the outbox to sinks and reporters in sequence
+order. The claim reads the wanted runs and seats from the store, and the live version's limits and
+pools from the policy. Each wanted run arrives with its pool and its sort key, computed when the
+item's evaluation was stored. So the claim runs no flow and no deployment code, and its cost grows
+with the count of wanted runs, not of open items. The dispatch module `@boxxy/dispatch` holds the
+claim, the attempt's moves, cancels and retries, the store port, the write of a stored evaluation
+and the sender. The SQLite adapter `@boxxy/store-sqlite` implements the port.
 
 ```mermaid
 flowchart LR
@@ -195,23 +195,24 @@ a time for each reader. A reader with no cursor starts at the oldest fact the ou
 deletes a fact from the outbox yet.
 
 A sink gets the facts after its cursor in batches, in sequence order. Its cursor moves to the end of
-a batch only when the sink answers `stored`. When the sink answers `retry`, the cursor keeps the
-batch's end, so the sink gets the same batch again, with no fact written since added to it and none
-taken out, even when the batch size drops. A `refused-batch` or `refused-sink` answer leaves the
-cursor where it was, and the sender answers `stopped` with the batch's first sequence and the
-reason. The sender keeps no memory of the stop, so a later call sends the refused batch again. The
-caller that gets `stopped` sends that sink nothing more until the server starts again.
+a batch only when the sink answers `stored`. When the sink answers `retry`, the cursor stays where
+it was and records where the batch ended. So the sink gets the same batch again, with no fact
+written since added to it and none taken out, even when the batch size drops. A `refused-batch` or
+`refused-sink` answer leaves the cursor where it was, and the sender answers `stopped` with the
+batch's first sequence and the reason. The sender keeps no memory of the stop, so a later call sends
+the refused batch again. The caller that gets `stopped` sends that sink nothing more until the
+server starts again.
 
 A reporter gets one delivery at a time: a `report.sent` fact that names it, or an `item.held` or
 `item.ended` fact that the item's flow binds to it. Pass every binding of the fact to that reporter,
 each with its settings and the item's type, from the version the item runs on. The reporter gets the
 fact once for each binding. A fact about a try reaches no reporter. The reporter's cursor passes
-each fact it was offered, delivered or bound to no one, so unbound facts never hold it. A fact with
-a delivery the reporter answers `retry` to stays after the cursor, so the next call delivers it
-again under every binding, the ones the reporter already took included. A `refused` answer leaves
-the cursor before the fact, and the sender answers `stopped` with the fact's sequence and the
-reason. The caller that gets `stopped` sends that reporter nothing more until the server starts
-again.
+each fact whose deliveries the reporter took, and each fact bound to no one, so unbound facts never
+hold it. A fact with a delivery the reporter answers `retry` to stays after the cursor, so the next
+call delivers it again under every binding, the ones the reporter already took included. A `refused`
+answer leaves the cursor before the fact, and the sender answers `stopped` with the fact's sequence
+and the reason. The caller that gets `stopped` sends that reporter nothing more until the server
+starts again.
 
 ## The history
 

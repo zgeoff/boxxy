@@ -10,7 +10,7 @@ export interface SinkBatchInput {
   readonly batchSize: number;
 }
 
-// `stopped`: the sink refused the batch or itself, so the sender gives it nothing more until the
+// `stopped`: the sink refused the batch or itself, so the caller sends it nothing more until the
 // server starts again. `sequence` is the batch's first.
 export type SinkSent =
   | { readonly kind: 'idle' }
