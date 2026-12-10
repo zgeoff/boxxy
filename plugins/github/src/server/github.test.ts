@@ -231,9 +231,9 @@ test('it keeps the App key out of the result and stderr of a merge', async () =>
 
   const seen = JSON.stringify({ result, stderr: stderr.mock.calls });
 
-  expect({ outcome: result.outcome, seen }).toStrictEqual({
+  expect({ outcome: result.outcome, holdsKey: seen.includes(ctx.keyLine) }).toStrictEqual({
     outcome: 'merged',
-    seen: expect.not.stringContaining(ctx.keyLine),
+    holdsKey: false,
   });
 });
 
@@ -270,13 +270,10 @@ test('it keeps the App key out of the error and stderr of a merge whose token mi
   invariant(failure?.status === 'rejected', 'the merge job resolved');
   invariant(Error.isError(failure.reason), 'the merge job threw a non-error');
 
-  expect({
-    message: failure.reason.message,
-    stack: failure.reason.stack,
-    stderr: JSON.stringify(stderr.mock.calls),
-  }).toStrictEqual({
+  const seen = JSON.stringify({ stack: failure.reason.stack, stderr: stderr.mock.calls });
+
+  expect({ message: failure.reason.message, holdsKey: seen.includes(ctx.keyLine) }).toStrictEqual({
     message: 'GitHub answered 500 to POST /app/installations/55/access_tokens',
-    stack: expect.not.stringContaining(ctx.keyLine),
-    stderr: expect.not.stringContaining(ctx.keyLine),
+    holdsKey: false,
   });
 });
