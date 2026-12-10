@@ -179,7 +179,7 @@ repeated event file nothing.
 
 ### worker-agent-sdk
 
-Read [the SDK worker](../../architecture/worker-agent-sdk.md) for an agent's scope, the workspace, sessions and usage, which are built. `RanWith.inputs` does not yet name the skills source at its pin, and no code yet fills `StartRequest.pluginSettings` from the claimed version.
+Read [the SDK worker](../../architecture/worker-agent-sdk.md) for an agent's scope, the workspace, sessions and usage, which are built. The claim does not yet name the skills source at its pin in `RanWith.inputs`, and dispatch does not yet fill `StartRequest.pluginSettings` from the claimed version.
 
 `worker-agent-sdk` runs each agent attempt through the Claude Agent SDK, which spawns the Claude
 Code binary as a child process in a fresh git worktree.
@@ -268,7 +268,7 @@ with `is_error: true` fails the attempt as an agent error, unless its message sa
 its usage limit: then `read` answers the `usage-limit` reading, and the attempt is returned.
 `read` reports no `touched`: an agent's outcome names a pull request by repo and number, never by
 GitHub's id. The `recorded` bag holds `repo`, `startCommit`, `sessionId` and the `modelUsage`
-totals. `RanWith.inputs` names the prompt's content hash and the skills source at its pin. The repo comes from the run's field bag; a run with no `repo` runs in an empty folder.
+totals. `RanWith.inputs` names the prompt's content hash. The claim also names there the skills source at its pin, which it reads from the version. The repo comes from the run's field bag; a run with no `repo` runs in an empty folder.
 
 ### worker-process
 

@@ -54,7 +54,8 @@ one repo take turns on its mirror, because two fetches into one mirror fight ove
 Each attempt also gets a local Claude plug-in folder under `root/plugins/<attempt id>`, whose
 `skills` folder holds each skill the recipe names. The worker copies the skills from `skills/<name>`
 of the skills source at the deployment's pin, which it keeps checked out under `root/skills`, one
-folder per pin. The worker reads the pin from the start request's `pluginSettings`.
+folder per pin. The worker reads the pin from the start request's `pluginSettings`, which dispatch
+fills from the version the attempt was claimed under. The worker names nothing in `RanWith`.
 
 The recipe's prompt template reads the run's input as JSON text in `input`, the item's title in
 `title`, the item's key in `item_ref`, its repo in `repo`, and the attempt's id in `attempt_id`.
