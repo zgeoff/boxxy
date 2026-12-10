@@ -1,11 +1,11 @@
 {
-  "libs/content-hash": "0.7.1",
-  "adapters/git-subprocess": "0.7.1",
-  "adapters/auth-oauth": "0.7.1",
-  "libs/prompt-template": "0.7.1",
-  "libs/model": "0.7.1",
-  "libs/contract": "0.7.1",
-  "libs/kit": "0.7.1",
-  "libs/engine": "0.7.1",
-  "packages/testing": "0.7.1"
+  "libs/content-hash": "0.7.2",
+  "adapters/git-subprocess": "0.7.2",
+  "adapters/auth-oauth": "0.7.2",
+  "libs/prompt-template": "0.7.2",
+  "libs/model": "0.7.2",
+  "libs/contract": "0.7.2",
+  "libs/kit": "0.7.2",
+  "libs/engine": "0.7.2",
+  "packages/testing": "0.7.2"
 }
