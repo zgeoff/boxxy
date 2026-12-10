@@ -37,8 +37,8 @@ fails before the append leaves the file as it was, so the batch or delivery sent
   as it always is for the reporter, the file loses that fact's line.
 
 The reporter also writes one line for each binding of a fact, and the outbox delivers a fact again
-under every binding after a `retry`. Each binding's line differs, and a repeat is the same text as
-the line it repeats, so drop a line that matches an earlier line exactly.
+under every binding after a `retry`. A repeat is the same text as the line it repeats, so drop a
+line that matches an earlier line exactly.
 
 The plug-ins create no folder, so create the folder of each configured path yourself. Until you do,
 each send answers `retry`, and the facts wait in the outbox.
