@@ -114,9 +114,8 @@ Read [the server](../../architecture/server.md#the-middleware-chain) for the cha
 `call.as` and `call.refused`, and for [the authentication middleware](../../architecture/server.md#authentication),
 which are built. The MCP endpoint is not built yet.
 
-Every call to the server, from the CLI, the MCP endpoint or the public door, runs through the server
-install's middleware, in the order the install lists it. A middleware names the caller, refuses a
-call, or acts on the answer. boxxy has no idea of a person or a permission of its own: the
+Calls through the MCP endpoint run through the same chain as every other call. A middleware names
+the caller, refuses a call, or acts on the answer. boxxy has no idea of a person or a permission of its own: the
 middleware decides who a caller is and what it may do.
 
 ```ts
@@ -144,9 +143,6 @@ interface Call {
   // Unset until an authentication middleware sets it. It becomes `by` on every fact the call
   // writes, such as `message.received`, and `filedBy.who` on `item.filed`.
   caller?: string;
-  // Makes ordinary calls to this server, which run through the whole chain themselves. `boxxy`
-  // calls as this call's `caller`; `as(name)` calls as any caller the middleware names, such as
-  // its own, and that name becomes `by` on what those calls write.
   readonly boxxy: Client; // the client the contract generates, the CLI's own
   as(caller: string): Client;
 }
