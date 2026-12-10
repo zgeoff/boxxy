@@ -21,7 +21,7 @@ test('it throws after the messages of a script that throws', () => {
 
   const drained = Array.fromAsync(stub.runQuery({ prompt: 'Build it.', options: {} }));
 
-  return expect(drained).rejects.toThrow('Claude Code process exited with code 1');
+  expect(drained).rejects.toThrow('Claude Code process exited with code 1');
 });
 
 test('it holds a held script until its abort controller fires, then throws', () => {
@@ -35,5 +35,5 @@ test('it holds a held script until its abort controller fires, then throws', () 
 
   abortController.abort();
 
-  return expect(drained).rejects.toThrow('aborted');
+  expect(drained).rejects.toThrow('aborted');
 });

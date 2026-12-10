@@ -81,7 +81,7 @@ test("it runs the query in a worktree at the default branch's head and reads its
 
   const [startCommit] = widgets.commits;
 
-  invariant(startCommit, 'the repo has a commit');
+  invariant(startCommit !== undefined, 'the repo has a commit');
 
   ctx.remotes.set('acme/widgets', widgets.path);
 
@@ -295,10 +295,14 @@ test('it starts fresh, and records so, when the session the run continues is not
     }),
   );
 
-  expect(started).toStrictEqual({
-    kind: 'started',
-    session: expect.not.stringMatching('0b6f9a3e-1d2c-4e5f-8a7b-9c0d1e2f3a4b'),
-    recorded: { sessionId: expect.any(String), modelUsage: '{}', fresh: 'true' },
+  invariant(started.kind === 'started' && started.session !== null, 'the start was refused');
+
+  expect({
+    newSession: started.session !== '0b6f9a3e-1d2c-4e5f-8a7b-9c0d1e2f3a4b',
+    recorded: started.recorded,
+  }).toStrictEqual({
+    newSession: true,
+    recorded: { sessionId: started.session, modelUsage: '{}', fresh: 'true' },
   });
 });
 
@@ -312,7 +316,7 @@ test('it starts a rerun at the commit the past run recorded', async () => {
 
   const [startCommit] = widgets.commits;
 
-  invariant(startCommit, 'the repo has a first commit');
+  invariant(startCommit !== undefined, 'the repo has a first commit');
 
   ctx.remotes.set('acme/widgets', widgets.path);
 
@@ -357,7 +361,7 @@ test("it copies each skill the recipe names from the skills source at the deploy
 
   const [ref] = skills.commits;
 
-  invariant(ref, 'the skills source has a first commit');
+  invariant(ref !== undefined, 'the skills source has a first commit');
 
   ctx.remotes.set('acme/skills', skills.path);
 
@@ -477,11 +481,15 @@ test("it keeps an agent's secret out of every start answer, reading and stderr l
   const ctx = setupTest();
   const stderr = spyOn(process.stderr, 'write');
 
-  onTestFinished(() => stderr.mockRestore());
+  onTestFinished(() => {
+    stderr.mockRestore();
+  });
 
   const consoleError = spyOn(console, 'error');
 
-  onTestFinished(() => consoleError.mockRestore());
+  onTestFinished(() => {
+    consoleError.mockRestore();
+  });
 
   const worker = ctx.buildWorker([
     { messages: [buildMockSessionResult()] },
