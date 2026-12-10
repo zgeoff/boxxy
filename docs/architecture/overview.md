@@ -35,9 +35,9 @@ and its attempts come from the history, and when an item holds.
 A deployment's own tests drive its flows through the engine with history fixtures. Read
 [flow tests](./flow-tests.md) for what a fixture checks and how a pulled history loads.
 
-A flow runs only in an evaluator, a child process that loads one version's bundle. Read
-[versions and the evaluator](./versions.md) for how source files become a version, what a bundle may
-import, and what keeps an evaluation the same from one request to the next.
+In the server, a flow runs only in an evaluator, a child process that loads one version's bundle.
+Read [versions and the evaluator](./versions.md) for how source files become a version, what a
+bundle may import, and what keeps an evaluation the same from one request to the next.
 
 ## Dispatch
 

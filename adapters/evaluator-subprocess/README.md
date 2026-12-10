@@ -8,5 +8,5 @@ import { systemClock } from '@zgeoff/std';
 const host = createSubprocessHost({ clock: systemClock });
 ```
 
-Read [versions and the evaluator](../../docs/architecture/versions.md#the-evaluator) for what an
-evaluator gets and its time limits.
+Read [the evaluator](../../docs/architecture/versions.md#the-evaluator) for what an evaluator gets,
+and [time limits](../../docs/architecture/versions.md#time-limits) for when the host kills one.

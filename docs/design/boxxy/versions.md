@@ -8,9 +8,9 @@ reads only its bundle, with no store, environment, credential, process or networ
 records the version it runs on when it is filed. [The engine](./engine.md) sends the evaluator the
 items to evaluate.
 
-The build, the put of a commit and the evaluator process are built: read
-[versions and the evaluator](../../architecture/versions.md). Drafts, the version an item records,
-and keeping a bundle across a restart are not built yet.
+Read [versions and the evaluator](../../architecture/versions.md) for the build, the put of a
+commit and the evaluator process, which are built. Drafts, the version an item records, and keeping
+a bundle across a restart are not built yet.
 
 ## Shape
 
@@ -50,11 +50,12 @@ interface Built {
   readonly hash: string; // the content hash of `bundle`, which `boxxy build` prints
 }
 
-// The ports. `Bundler` lives in the model lib: it turns source files into one module, and refuses
-// an import outside the allowed list. `Versions`, `Evaluator` and `EvaluatorHost` live in the
-// engine lib, beside the types they return, because the model lib can't import the engine's
-// `Evaluation` or the kit's `Fault`. Adapters: a bundler on Bun and a child process, wired by the
-// server and the CLI; in-memory fakes that call `evaluate` directly, in the repo's tests.
+// `Bundler`, `Versions`, `Evaluator` and `EvaluatorHost` are the ports. `Bundler` lives in the
+// model lib: it turns source files into one module, and refuses an import outside the allowed list.
+// `Versions`, `Evaluator` and `EvaluatorHost` live in the engine lib, beside the types they return,
+// because the model lib can't import the engine's `Evaluation` or the kit's `Fault`. The server and
+// the CLI wire a bundler on Bun and a child process as the adapters. The repo's tests use in-memory
+// fakes that call `evaluate` directly.
 interface Versions {
   // Builds the source with `buildVersion`, loads the bundle in an evaluator, runs
   // `checkDeployment` there, and stores the bundle.
@@ -68,7 +69,7 @@ type PutFault =
   // After the check, the evaluator names each path that a recipe's `deploymentFile()` settings
   // hold, and the put reports each one the source lacks.
   | { readonly kind: 'missing-deployment-file'; readonly recipe: string; readonly path: string }
-  // every draft (`commit: null`); the server maps it to a declared error
+  // the put's answer to every draft (`commit: null`), which the server maps to a declared error
   | { readonly kind: 'drafts-unavailable' };
 
 interface VersionSource {

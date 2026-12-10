@@ -21,8 +21,8 @@ and deployment declarations, and the check of a deployment, described in
 [the kit](../../architecture/kit.md). The contract lib holds the API's oRPC contract, described in
 [the API contract](../../architecture/contract.md). The engine lib evaluates a flow and routes an
 item, described in [the engine](../../architecture/engine.md); its explorer is still unbuilt. The
-engine lib also builds a deployment's files into a bundle, and the versions module, the bundler on
-Bun and the evaluator's child process turn the bundle into a version and evaluate it, described in
+engine lib also builds a deployment's files into a bundle. The versions module, the bundler on Bun
+and the evaluator's child process turn the bundle into a version and evaluate it, described in
 [versions and the evaluator](../../architecture/versions.md). The other packages on `main` are the
 ones the rebuild keeps.
 

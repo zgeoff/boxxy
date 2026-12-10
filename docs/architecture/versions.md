@@ -16,12 +16,13 @@ flowchart LR
   version --- evaluator
 ```
 
-The live version is the last commit whose put passed. Its contracts are what the next commit's check
-compares against.
+A commit's version goes live when its put passes. When a put fails, the version before it stays
+live, so the live version can lag the deployment repo's main branch. The next commit's check
+compares against the live version's contracts.
 
-[The kit](./kit.md#the-check) owns the check and its faults, and [the engine](./engine.md) owns
-`evaluate`. Drafts, the version an item records, and keeping bundles across a restart are still in
-[the versions design](../design/boxxy/versions.md).
+Read [the kit](./kit.md#the-check) for the check and its faults, and [the engine](./engine.md) for
+`evaluate`. Read [the versions design](../design/boxxy/versions.md) for drafts, the version an item
+records, and keeping bundles across a restart, which are not built yet.
 
 ## The bundle
 
@@ -29,12 +30,15 @@ The bundler on Bun builds the file `deployment.ts`, at the root of the source fi
 CommonJS module, and the deployment is that file's default export. A deployment may import the kit,
 zod, its own files and the declaration entry of each plug-in the server install names. The bundle
 holds the plug-ins' code. The kit and zod stay imports, which the evaluator answers with its own
-copies, so a deployment imports them statically: the bundler refuses a dynamic import of either,
-because the evaluator's context can't load one. The bundler refuses every other import, with one
-message for each, so a deployment can't reach a plug-in's `/server` entry, Node's modules, or a file
-outside its source. That refusal is a `build-failed` fault, and the kit's `imports-server-package`
-fault never arises. An import of a deployment's own file may leave out the file's extension, or name
-a folder that holds an index file.
+copies. The bundler refuses a dynamic import of either, because the evaluator's context can't load
+one.
+
+The bundler refuses every other import, with one message for each, so a deployment can't reach a
+plug-in's `/server` entry, Node's modules, or a file outside its source. That refusal is a
+`build-failed` fault, and the kit's `imports-server-package` fault never arises. A deployment's
+tests import `@boxxy/testing`, and the bundler refuses it in `deployment.ts` and every file that
+file imports. An import of a deployment's own file may leave out the file's extension, or name a
+folder that holds an index file.
 
 The same files give the same bundle bytes in any folder, because the bundler drops the path comments
 that would hold the folder it built in. Keep it that way: the CLI, CI and the server each build the
@@ -49,8 +53,9 @@ returns that version, and stops the evaluator it started for the put.
 
 ## The put
 
-A put refuses every draft with `drafts-unavailable` before it builds anything, because no host yet
-denies an evaluator the network and the filesystem, and a draft is code nobody reviewed.
+A put refuses every draft with `drafts-unavailable` before it builds anything. A draft is code
+nobody reviewed, and the child-process host still gives its evaluator the network and the
+filesystem, which the versions design denies it.
 
 The puts run one at a time, so each commit is checked against the version that the put before it
 made live.
@@ -90,8 +95,8 @@ evaluator logs that rejection to its stderr and keeps answering.
 ## Time limits
 
 The server kills an evaluator that passes the load limit while it starts or answers a check, or the
-shorter request limit while it answers an evaluation or a parse.
-[The versions design](../design/boxxy/versions.md#constraints) sets both limits. A killed evaluation
+shorter request limit while it answers an evaluation or a parse. Read
+[the versions design](../design/boxxy/versions.md#constraints) for both limits. A killed evaluation
 holds its item with the `timed-out` fault, and a killed parse fails with a message. The next request
 starts a new evaluator, so a flow that loops forever costs its own item and no other. An evaluator
 that exits on its own fails the request it was answering, and the next request starts a new one too.
