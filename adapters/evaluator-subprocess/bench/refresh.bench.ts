@@ -7,8 +7,8 @@ import { buildRefreshRequest } from '../src/test-utils/build-refresh-request.ts'
 import { refreshFlow } from '../src/test-utils/constants.ts';
 
 // The versions design's budget: a refresh of 20,000 items of 20 history entries through one warm
-// evaluator under 60 seconds. rig measures 25 runs, so each run evaluates 800 items, and the runs
-// together cover 20,000, with the budget shared out the same way.
+// evaluator under 60 seconds. rig makes 25 runs, 5 to warm up and 20 it measures, so each run
+// evaluates 800 items, and the 25 together cover 20,000, with the budget shared out the same way.
 const itemsPerRun = 800;
 
 export default defineBench({
