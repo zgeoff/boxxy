@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.9.0](https://github.com/zgeoff/boxxy/compare/@boxxy/kit@0.8.0...@boxxy/kit@0.9.0) (2026-12-10)
+
+
+### Features
+
+* **server:** host plug-ins and serve the contract behind middleware ([#479](https://github.com/zgeoff/boxxy/issues/479)) ([96093a5](https://github.com/zgeoff/boxxy/commit/96093a541189fef79915a77b4b38e1c158c8078a))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @boxxy/model bumped to 0.9.0
+
 ## [0.8.0](https://github.com/zgeoff/boxxy/compare/@boxxy/kit@0.7.4...@boxxy/kit@0.8.0) (2026-12-10)
 
 ### Miscellaneous Chores

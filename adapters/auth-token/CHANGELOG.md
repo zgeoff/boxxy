@@ -1,0 +1,8 @@
+# Changelog
+
+## [0.9.0](https://github.com/zgeoff/boxxy/compare/@boxxy/auth-token@0.8.0...@boxxy/auth-token@0.9.0) (2026-12-10)
+
+
+### Features
+
+* **auth:** name the caller through token and oauth middleware ([#480](https://github.com/zgeoff/boxxy/issues/480)) ([047fe7d](https://github.com/zgeoff/boxxy/commit/047fe7d0d6e9f08e12b830d33b64ac3dd7154c67))

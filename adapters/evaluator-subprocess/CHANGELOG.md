@@ -1,0 +1,17 @@
+# Changelog
+
+## [0.9.0](https://github.com/zgeoff/boxxy/compare/@boxxy/evaluator-subprocess@0.8.0...@boxxy/evaluator-subprocess@0.9.0) (2026-12-10)
+
+
+### Features
+
+* **server:** host plug-ins and serve the contract behind middleware ([#479](https://github.com/zgeoff/boxxy/issues/479)) ([96093a5](https://github.com/zgeoff/boxxy/commit/96093a541189fef79915a77b4b38e1c158c8078a))
+* **versions:** build a deployment and evaluate it in its own process ([#471](https://github.com/zgeoff/boxxy/issues/471)) ([93a274e](https://github.com/zgeoff/boxxy/commit/93a274ebdfb67209b3d470a9f2233965447b60ad))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @boxxy/engine bumped to 0.9.0
+    * @boxxy/versions bumped to 0.9.0
