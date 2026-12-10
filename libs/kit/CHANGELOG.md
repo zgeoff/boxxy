@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.9.1](https://github.com/zgeoff/boxxy/compare/@boxxy/kit@0.9.0...@boxxy/kit@0.9.1) (2026-12-10)
+
+
+### Features
+
+* **plugins:** merge pull requests at the heads a flow approved ([#484](https://github.com/zgeoff/boxxy/issues/484)) ([2fe0cde](https://github.com/zgeoff/boxxy/commit/2fe0cdef8c83f9370e860cbd3bb23ba3ee44f0fc))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @boxxy/model bumped to 0.9.1
+
 ## [0.9.0](https://github.com/zgeoff/boxxy/compare/@boxxy/kit@0.8.0...@boxxy/kit@0.9.0) (2026-12-10)
 
 ### Features

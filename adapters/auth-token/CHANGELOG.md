@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.1](https://github.com/zgeoff/boxxy/compare/@boxxy/auth-token@0.9.0...@boxxy/auth-token@0.9.1) (2026-12-10)
+
+
+### Miscellaneous Chores
+
+* **@boxxy/auth-token:** Synchronize boxxy versions
+
 ## [0.9.0](https://github.com/zgeoff/boxxy/compare/@boxxy/auth-token@0.8.0...@boxxy/auth-token@0.9.0) (2026-12-10)
 
 ### Features
