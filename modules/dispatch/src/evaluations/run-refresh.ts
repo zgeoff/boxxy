@@ -138,6 +138,9 @@ interface Refresh {
 
   // the flow each filing new to the store routes to, by the key the store holds it under
   readonly routes: ReadonlyMap<string, string>;
+
+  // each filing's stored key that the store held no item under at the filing checks
+  readonly unheld: readonly string[];
 }
 
 // The engine sees the keys the flow wrote, so a try item's scoped filing keys lose their scope on
@@ -166,13 +169,16 @@ async function runEvaluation(
     returned: state.returned,
   });
 
-  const unwritten = { state, version, wanted: [], routes: new Map<string, string>() };
+  const unchecked = { state, version, wanted: [], routes: new Map<string, string>(), unheld: [] };
 
   if (evaluation.faults.length > 0) {
-    return { ...unwritten, evaluation };
+    return { ...unchecked, evaluation };
   }
 
-  const routes = await runFilingChecks(input, state, version, evaluation.intents);
+  const checks = await runFilingChecks(input, state, version, evaluation.intents);
+
+  const routes = checks.routes;
+  const unwritten = { ...unchecked, unheld: checks.unheld };
 
   if (!routes.ok) {
     return { ...unwritten, evaluation: buildHeld(evaluation, routes.failure) };
@@ -213,21 +219,24 @@ function toUnscopedEntry(tryID: string | null, entry: HistoryEntry): HistoryEntr
     : entry;
 }
 
-// Checks that a new filing's version has its item type and routes it, and that a filing under a held
-// key binds to an item of the filing item's try. Answers each new item's flow by its stored key, or
-// the first fault.
+interface FilingChecks {
+  // each filing's stored key that the store held no item under at the check
+  readonly unheld: readonly string[];
+  readonly routes: Result<Map<string, string>, FlowFault>;
+}
+
 async function runFilingChecks(
   input: RefreshInput,
   state: RefreshState,
   version: Version,
   intents: readonly Intent[],
-): Promise<Result<Map<string, string>, FlowFault>> {
+): Promise<FilingChecks> {
   const filings = intents.flatMap((intent) =>
     intent.kind === 'file' ? [{ ...intent, stored: toScopedKey(state.item.try, intent.key) }] : [],
   );
 
   if (filings.length === 0) {
-    return { ok: true, value: new Map() };
+    return { unheld: [], routes: { ok: true, value: new Map() } };
   }
 
   const held = await input.store.withTransaction((transaction) =>
@@ -237,13 +246,62 @@ async function runFilingChecks(
     ),
   );
 
+  const checked = filings.map((filing) => ({
+    key: filing.key,
+    filing: filing.filing,
+    stored: filing.stored,
+    holder: held.get(filing.stored) ?? null,
+  }));
+
+  return {
+    unheld: checked.flatMap((filing) => (filing.holder === null ? [filing.stored] : [])),
+    routes: await runFilingRoutes(input, state, version, checked),
+  };
+}
+
+// each item the store holds under one of the keys, by its key
+async function readHeldItems(
+  transaction: StoreTransaction,
+  keys: readonly string[],
+): Promise<Map<string, StoredItem>> {
+  const held = new Map<string, StoredItem>();
+
+  for (const key of keys) {
+    const item = await transaction.readItem(key);
+
+    if (item !== null) {
+      held.set(key, item);
+    }
+  }
+
+  return held;
+}
+
+interface StoredFiling {
+  readonly key: string;
+  readonly filing: Filing;
+
+  // the key the store holds the filing under
+  readonly stored: string;
+
+  // the item the store held under that key at the check
+  readonly holder: StoredItem | null;
+}
+
+// Checks that a new filing's version has its item type and routes it, and that a filing under a held
+// key binds to an item of the filing item's try. Answers each new item's flow by its stored key, or
+// the first fault.
+async function runFilingRoutes(
+  input: RefreshInput,
+  state: RefreshState,
+  version: Version,
+  filings: readonly StoredFiling[],
+): Promise<Result<Map<string, string>, FlowFault>> {
   const routes = new Map<string, string>();
 
   for (const filing of filings) {
-    const holder = held.get(filing.stored);
-
-    if (holder !== undefined) {
-      if (holder.try !== state.item.try) {
+    if (filing.holder !== null) {
+      if (filing.holder.try !== state.item.try) {
         return {
           ok: false,
           failure: {
@@ -280,24 +338,6 @@ async function runFilingChecks(
   }
 
   return { ok: true, value: routes };
-}
-
-// each item the store holds under one of the keys, by its key
-async function readHeldItems(
-  transaction: StoreTransaction,
-  keys: readonly string[],
-): Promise<Map<string, StoredItem>> {
-  const held = new Map<string, StoredItem>();
-
-  for (const key of keys) {
-    const item = await transaction.readItem(key);
-
-    if (item !== null) {
-      held.set(key, item);
-    }
-  }
-
-  return held;
 }
 
 function collectIssues(fault: FlowFault): readonly string[] {
@@ -383,11 +423,11 @@ async function writeRefresh(
     return;
   }
 
-  // An item filed under one of the filing keys since the check could run outside the try, so the
-  // write waits for the next evaluation to check it.
-  const outside = await readOutsideHolders(transaction, refresh);
+  // A filing binds to an item filed under its key since the check, and that item could run outside
+  // the try, so the write waits for the next evaluation to check it.
+  const held = await readHeldItems(transaction, refresh.unheld);
 
-  if (outside.length > 0) {
+  if (held.size > 0) {
     return;
   }
 
@@ -423,22 +463,6 @@ async function writeRefresh(
       now,
     });
   }
-}
-
-// the items outside the evaluated item's try that hold one of its filing keys
-async function readOutsideHolders(
-  transaction: StoreTransaction,
-  refresh: Refresh,
-): Promise<StoredItem[]> {
-  const item = refresh.state.item;
-
-  const keys = refresh.evaluation.intents.flatMap((intent) =>
-    intent.kind === 'file' ? [toScopedKey(item.try, intent.key)] : [],
-  );
-
-  const held = await readHeldItems(transaction, keys);
-
-  return [...held.values()].filter((holder) => holder.try !== item.try);
 }
 
 // A filing stays bound to its key for the life of the item, so an evaluation that faults or files

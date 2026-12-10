@@ -148,6 +148,26 @@ async function setupTest() {
       return written;
     },
 
+    // the refresh loop, with an evaluator that runs `during` before it answers the first route
+    refreshWhileRouting: async (live: Version, now: number, during: () => Promise<unknown>) => {
+      let isFirst = true;
+
+      const evaluator: Pick<Evaluator, 'evaluate' | 'route' | 'order'> = {
+        ...versions,
+        route: async (request) => {
+          if (isFirst) {
+            isFirst = false;
+
+            await during();
+          }
+
+          return versions.route(request);
+        },
+      };
+
+      await runRefresh({ ...buildRefresh(live, now), evaluator });
+    },
+
     // the store, but each transaction rolls back once its work has run
     rollingBackStore: {
       withTransaction: (work) =>
@@ -571,6 +591,43 @@ test('#runRefresh binds a filing to the ended item that holds its key, whatever 
 
   await ctx.file(live, { key: 'note-1', fields: { brief: 'parent' }, now: 2000 });
   await ctx.refreshAll(live, 3000);
+
+  const parent = await ctx.readItem('note-1');
+
+  expect(parent?.ended).toStrictEqual({
+    reason: 'parent done',
+    value: { reason: 'Not needed.', value: null },
+  });
+});
+
+test('#runRefresh binds a filing to an item filed and ended under its key while the filing routed', async () => {
+  const ctx = await setupTest();
+
+  const live = await ctx.putLive({
+    run: `async (item, steps, tools) => {
+      if (item.fields.brief !== 'parent') {
+        return;
+      }
+
+      const child = await tools.items.file('note', 'child/1', { title: 'Child', fields: { brief: 3 } });
+
+      return kit.end('parent done', child);
+    }`,
+  });
+
+  await ctx.file(live, { key: 'note-1', fields: { brief: 'parent' }, now: 1000 });
+
+  await ctx.refreshWhileRouting(live, 3000, async () => {
+    await ctx.file(live, { key: 'child/1', fields: { brief: 'child' }, now: 2000 });
+
+    await closeItem({
+      store: ctx.store,
+      key: 'child/1',
+      reason: 'Not needed.',
+      live: live.hash,
+      now: 2500,
+    });
+  });
 
   const parent = await ctx.readItem('note-1');
 
