@@ -2,17 +2,23 @@
 
 ## [0.7.1](https://github.com/zgeoff/boxxy/compare/@boxxy/kit@0.7.0...@boxxy/kit@0.7.1) (2026-12-10)
 
-
 ### Features
 
-* **engine:** evaluate a flow over an item's history ([#464](https://github.com/zgeoff/boxxy/issues/464)) ([529bb2f](https://github.com/zgeoff/boxxy/commit/529bb2fb5e771198deb5ccdb7b4e12bf8a9ae56e))
-* **kit:** add item types, flows, limits, pools and the deployment ([#463](https://github.com/zgeoff/boxxy/issues/463)) ([9b90d9c](https://github.com/zgeoff/boxxy/commit/9b90d9c18105f5bf08ede293e9b560d85046598a))
-* **kit:** add steps, workers, recipes, functions and processes ([#460](https://github.com/zgeoff/boxxy/issues/460)) ([eed5a3c](https://github.com/zgeoff/boxxy/commit/eed5a3cbfbbfe9fc5addebcb2fe2a49a0c0ceb6a))
-* **kit:** check a deployment and publish the kit ([#465](https://github.com/zgeoff/boxxy/issues/465)) ([fd71cbc](https://github.com/zgeoff/boxxy/commit/fd71cbcf056919a7dd22795631f9dcc9fd829608))
-
+- **engine:** evaluate a flow over an item's history
+  ([#464](https://github.com/zgeoff/boxxy/issues/464))
+  ([529bb2f](https://github.com/zgeoff/boxxy/commit/529bb2fb5e771198deb5ccdb7b4e12bf8a9ae56e))
+- **kit:** add item types, flows, limits, pools and the deployment
+  ([#463](https://github.com/zgeoff/boxxy/issues/463))
+  ([9b90d9c](https://github.com/zgeoff/boxxy/commit/9b90d9c18105f5bf08ede293e9b560d85046598a))
+- **kit:** add steps, workers, recipes, functions and processes
+  ([#460](https://github.com/zgeoff/boxxy/issues/460))
+  ([eed5a3c](https://github.com/zgeoff/boxxy/commit/eed5a3cbfbbfe9fc5addebcb2fe2a49a0c0ceb6a))
+- **kit:** check a deployment and publish the kit
+  ([#465](https://github.com/zgeoff/boxxy/issues/465))
+  ([fd71cbc](https://github.com/zgeoff/boxxy/commit/fd71cbcf056919a7dd22795631f9dcc9fd829608))
 
 ### Dependencies
 
-* The following workspace dependencies were updated
-  * dependencies
-    * @boxxy/model bumped to 0.7.1
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/model bumped to 0.7.1
