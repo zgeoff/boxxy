@@ -150,6 +150,8 @@ test("it runs the query in a worktree at the default branch's head and reads its
         allowedTools: ['Read', 'Edit'],
         permissionMode: 'dontAsk',
         plugins: [{ type: 'local', path: getSkillsPluginPath(ctx.root, 'at_1') }],
+        settingSources: [],
+        strictMcpConfig: true,
         env: { ANTHROPIC_API_KEY: 'sk-invented-builder-key' },
         outputFormat: {
           type: 'json_schema',

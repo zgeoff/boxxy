@@ -250,6 +250,7 @@ The options of each `query()`:
   folder holds each skill the recipe names, copied from the skills source at the deployment's pin,
   which the worker keeps checked out under `root`, since a skill folder is not a Claude plug-in. The
   prompt comes from the start's `files`.
+- `settingSources: []` and `strictMcpConfig: true`, so the agent loads no settings file, `.mcp.json` or `CLAUDE.md` from the repo, the user or the host. A repo's hooks and MCP servers would otherwise run commands outside the recipe's tools, with the agent's environment. A prompt that needs the repo's agent instructions tells the agent to read them.
 - `env` is the agent entry's environment and nothing else. The SDK's `env` replaces the child's
   environment, so nothing of the server's reaches the agent.
 - `outputFormat: { type: 'json_schema', schema: outcomes }`, with the request's
