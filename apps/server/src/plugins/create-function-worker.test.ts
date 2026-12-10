@@ -146,7 +146,7 @@ test('it refuses to start a function the plug-ins host none of', async () => {
 test('it reads gone for an attempt it never started', async () => {
   const ctx = await setupTest();
 
-  await expect(ctx.worker.read({ attemptId: 'at_9', session: null })).resolves.toStrictEqual({
+  expect(ctx.worker.read({ attemptId: 'at_9', session: null })).resolves.toStrictEqual({
     kind: 'gone',
   });
 });

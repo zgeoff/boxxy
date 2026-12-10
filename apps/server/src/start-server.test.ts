@@ -81,14 +81,17 @@ test('it refuses a call that no middleware names a caller for, and records the r
   const ctx = await setupTest();
   const server = await ctx.start([]);
 
-  const put = server.client(null).versions.put({
-    commit: '4be1c0de',
-    files: { 'deployment.js': buildNoteDeployment(), 'prompts/draft.md': 'Draft the note.' },
-  });
-
-  await expect(put).rejects.toMatchObject({ code: 'call_refused', message: 'no caller' });
+  const refusal = await server
+    .client(null)
+    .versions.put({
+      commit: '4be1c0de',
+      files: { 'deployment.js': buildNoteDeployment(), 'prompts/draft.md': 'Draft the note.' },
+    })
+    .catch((error: unknown) => error);
 
   const facts = await ctx.readFacts();
+
+  expect(refusal).toMatchObject({ code: 'call_refused', message: 'no caller' });
 
   expect(facts).toStrictEqual([
     {
@@ -116,20 +119,18 @@ test('it writes one call.refused fact and puts no version for a call refused bef
         : next(),
   ]);
 
-  const refused = server.client('lead-agent').versions.put({
-    commit: '4be1c0de',
-    files: {
-      'deployment.js': buildNoteDeployment({
-        outcomes: '{ drafted: z.object({ text: z.string() }), skipped: z.object({}) }',
-      }),
-      'prompts/draft.md': 'Draft the note.',
-    },
-  });
-
-  await expect(refused).rejects.toMatchObject({
-    code: 'call_refused',
-    message: 'only the owner puts a version',
-  });
+  const refusal = await server
+    .client('lead-agent')
+    .versions.put({
+      commit: '4be1c0de',
+      files: {
+        'deployment.js': buildNoteDeployment({
+          outcomes: '{ drafted: z.object({ text: z.string() }), skipped: z.object({}) }',
+        }),
+        'prompts/draft.md': 'Draft the note.',
+      },
+    })
+    .catch((error: unknown) => error);
 
   // Had the refused put gone live, this put would drop its `skipped` outcome and fail.
   const owned = await server.client('owner').versions.put({
@@ -138,6 +139,11 @@ test('it writes one call.refused fact and puts no version for a call refused bef
   });
 
   const facts = await ctx.readFacts();
+
+  expect(refusal).toMatchObject({
+    code: 'call_refused',
+    message: 'only the owner puts a version',
+  });
 
   expect({ owned, facts }).toStrictEqual({
     owned: { hash: expect.stringMatching(/^[0-9a-f]{64}$/u), manifest: expect.any(Object) },
@@ -155,29 +161,32 @@ test('it returns the faults of a put as a declared error, and keeps no version',
   const ctx = await setupTest();
   const server = await ctx.start([]);
 
-  const refused = server.client('owner').versions.put({
-    commit: '4be1c0de',
-    files: {
-      'deployment.js': buildNoteDeployment({
-        outcomes: '{ drafted: z.object({ text: z.string() }), skipped: z.object({}) }',
-        pluginSettings: 'z.object({ voice: z.string() })',
-      }),
-      'prompts/draft.md': 'Draft the note.',
-    },
-  });
-
-  await expect(refused).rejects.toMatchObject({
-    code: 'version_refused',
-    message: expect.stringMatching(/^The commit has 1 fault: \[\{"kind":"invalid-settings",/u),
-  });
+  const refusal = await server
+    .client('owner')
+    .versions.put({
+      commit: '4be1c0de',
+      files: {
+        'deployment.js': buildNoteDeployment({
+          outcomes: '{ drafted: z.object({ text: z.string() }), skipped: z.object({}) }',
+          pluginSettings: 'z.object({ voice: z.string() })',
+        }),
+        'prompts/draft.md': 'Draft the note.',
+      },
+    })
+    .catch((error: unknown) => error);
 
   // Had the refused commit gone live, this put would drop its `skipped` outcome and fail.
-  const next = server.client('owner').versions.put({
+  const next = await server.client('owner').versions.put({
     commit: '5ca1ab1e',
     files: { 'deployment.js': buildNoteDeployment(), 'prompts/draft.md': 'Draft the note.' },
   });
 
-  await expect(next).resolves.toMatchObject({ hash: expect.any(String) });
+  expect(refusal).toMatchObject({
+    code: 'version_refused',
+    message: expect.stringMatching(/^The commit has 1 fault: \[\{"kind":"invalid-settings",/u),
+  });
+
+  expect(next).toMatchObject({ hash: expect.any(String) });
 });
 
 test('it refuses every draft with a declared error', async () => {
@@ -189,7 +198,7 @@ test('it refuses every draft with a declared error', async () => {
     baseCommit: '4be1c0de',
   });
 
-  await expect(put).rejects.toMatchObject({
+  expect(put).rejects.toMatchObject({
     code: 'draft_refused',
     message:
       'The server refuses every draft until its host denies an evaluator the network and the filesystem.',
@@ -209,11 +218,14 @@ test('it refuses a call made through call.boxxy more than 4 calls deep', async (
     },
   ]);
 
-  const put = server.client('owner').draft.put({ files: {}, baseCommit: '4be1c0de' });
-
-  await expect(put).rejects.toMatchObject({ code: 'call_refused', message: 'too deep' });
+  const refusal = await server
+    .client('owner')
+    .draft.put({ files: {}, baseCommit: '4be1c0de' })
+    .catch((error: unknown) => error);
 
   const facts = await ctx.readFacts();
+
+  expect(refusal).toMatchObject({ code: 'call_refused', message: 'too deep' });
 
   expect(facts).toStrictEqual([
     expect.objectContaining({
@@ -278,7 +290,7 @@ test('it sends each fact the server writes to the sinks the plug-ins bring', asy
 test('it refuses to start with no middleware', async () => {
   const ctx = await setupTest();
 
-  await expect(startServer(ctx.buildParts([]))).rejects.toThrow(
+  expect(startServer(ctx.buildParts([]))).rejects.toThrow(
     "the server can't start: middleware is empty: list at least one middleware",
   );
 });

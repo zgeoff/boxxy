@@ -68,7 +68,7 @@ export async function runCall<Output>(run: CallRun<Output>): Promise<CallEnd<Out
 
       ended.declared = error;
 
-      return { kind: 'error', code: error.code, message: error.message };
+      return { kind: 'error', code: String(error.code), message: error.message };
     }
   };
 
