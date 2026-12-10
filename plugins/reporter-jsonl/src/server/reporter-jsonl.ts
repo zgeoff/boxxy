@@ -1,4 +1,5 @@
 import { open } from 'node:fs/promises';
+import type { FileHandle } from 'node:fs/promises';
 import type { Plugin } from '@boxxy/kit';
 import { hostReporter } from '@boxxy/kit/server';
 import type { Delivery, DeliveryAnswer, FunctionBody, ReporterPort } from '@boxxy/kit/server';
@@ -35,10 +36,10 @@ export function reporterJsonl(config: ReporterJsonlConfig): ReporterJsonlPlugin 
 // One append per delivery, flushed before the answer, so `delivered` means the line is on disk.
 async function writeDeliveryLine(path: string, delivery: Delivery): Promise<DeliveryAnswer> {
   try {
-    const file = await open(path, 'a');
+    const file = await open(path, 'a+');
 
     try {
-      await file.appendFile(`${JSON.stringify(delivery)}\n`);
+      await file.appendFile(`${await readLineStart(file)}${JSON.stringify(delivery)}\n`);
       await file.sync();
     } finally {
       await file.close();
@@ -48,4 +49,18 @@ async function writeDeliveryLine(path: string, delivery: Delivery): Promise<Deli
   } catch (error) {
     return { kind: 'retry', reason: error instanceof Error ? error.message : String(error) };
   }
+}
+
+// A write cut off partway leaves a last line with no newline. Starting the next write on a new line
+// keeps that write's first line whole.
+async function readLineStart(file: FileHandle): Promise<string> {
+  const stats = await file.stat();
+
+  if (stats.size === 0) {
+    return '';
+  }
+
+  const last = await file.read(new Uint8Array(1), 0, 1, stats.size - 1);
+
+  return last.buffer[0] === 0x0a ? '' : '\n';
 }

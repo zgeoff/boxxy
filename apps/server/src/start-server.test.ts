@@ -1,4 +1,4 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, onTestFinished, spyOn, test } from 'bun:test';
 import { createScriptedSink } from '@boxxy/dispatch/test-utils/create-scripted-sink';
 import { createScriptedWorker } from '@boxxy/dispatch/test-utils/create-scripted-worker';
 import { definePlugin, defineWorker } from '@boxxy/kit';
@@ -20,7 +20,7 @@ async function setupTest() {
   const sink = createScriptedSink('jsonl-file', []);
   const writer = defineWorker({ name: 'writer', settings: z.object({ prompt: z.string() }) });
 
-  const buildParts = (middleware: readonly Middleware[]): ServerParts => ({
+  const buildParts = (middleware: readonly Middleware[], sinks = [sink]): ServerParts => ({
     config: { hostname: '127.0.0.1', port: 0 },
     store,
     bundler: buildSourceBundler(),
@@ -30,7 +30,7 @@ async function setupTest() {
         plugin: definePlugin({ name: 'writing', workers: [writer] }),
         hosts: { writer: createScriptedWorker({ starts: [], readings: [] }) },
         functions: {},
-        sinks: [sink],
+        sinks,
       },
     ],
   });
@@ -49,8 +49,8 @@ async function setupTest() {
     return next();
   };
 
-  const start = async (middleware: readonly Middleware[]) => {
-    const server = await startServer(buildParts([nameFromHeader, ...middleware]));
+  const start = async (middleware: readonly Middleware[], sinks = [sink]) => {
+    const server = await startServer(buildParts([nameFromHeader, ...middleware], sinks));
 
     onTestFinished(() => server.stop());
 
@@ -285,6 +285,36 @@ test('it sends each fact the server writes to the sinks the plug-ins bring', asy
   await waitFor(() => {
     expect(ctx.sink.batches).toStrictEqual([[1]]);
   });
+});
+
+test('it logs the reason a sink answers retry with once, however many passes it repeats', async () => {
+  const stderr = spyOn(process.stderr, 'write').mockImplementation(() => true);
+
+  onTestFinished(() => stderr.mockRestore());
+
+  const ctx = await setupTest();
+
+  const sink = createScriptedSink('jsonl-file', [
+    { kind: 'retry', reason: 'ENOENT: no such file or directory' },
+    { kind: 'retry', reason: 'ENOENT: no such file or directory' },
+  ]);
+
+  const server = await ctx.start([], [sink]);
+
+  await server
+    .client(null)
+    .draft.put({ files: {}, baseCommit: '4be1c0de' })
+    .catch(() => null);
+
+  await waitFor(() => {
+    expect(sink.batches).toStrictEqual([[1], [1], [1]]);
+  });
+
+  expect(stderr.mock.calls).toStrictEqual([
+    [
+      "the sink jsonl-file couldn't take its next batch: ENOENT: no such file or directory; the server sends it again each pass\n",
+    ],
+  ]);
 });
 
 test('it refuses to start with no middleware', async () => {

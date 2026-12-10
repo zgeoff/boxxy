@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { createTempDir } from '@zgeoff/testing/fs';
 import invariant from 'tiny-invariant';
@@ -131,6 +131,33 @@ test('it writes each delivery once when the delivery it answered retry to comes 
   expect(ctx.readLines(filePath)).toStrictEqual([
     '{"kind":"report","sequence":42,"item":"bx-1","itemType":"change","key":"go-ahead","report":"goAhead","value":{}}',
     '{"kind":"report","sequence":44,"item":"bx-1","itemType":"change","key":"landed","report":"landed","value":{}}',
+    '',
+  ]);
+});
+
+test('it starts a delivery on a new line when the file ends in a line a failed write cut off', async () => {
+  const ctx = setupTest();
+  const filePath = ctx.pathTo('reports.jsonl');
+  const reporter = ctx.buildReporter(filePath);
+
+  writeFileSync(filePath, '{"kind":"report","sequence":42,"item":"bx-1","itemTy');
+
+  await reporter.deliver(
+    {
+      kind: 'report',
+      sequence: 42,
+      item: 'bx-1',
+      itemType: 'change',
+      key: 'go-ahead',
+      report: 'goAhead',
+      value: {},
+    },
+    {},
+  );
+
+  expect(ctx.readLines(filePath)).toStrictEqual([
+    '{"kind":"report","sequence":42,"item":"bx-1","itemTy',
+    '{"kind":"report","sequence":42,"item":"bx-1","itemType":"change","key":"go-ahead","report":"goAhead","value":{}}',
     '',
   ]);
 });

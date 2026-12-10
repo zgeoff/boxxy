@@ -33,8 +33,9 @@ fails before the append leaves the file as it was, so the batch or delivery sent
 - The server stops after the append and before the outbox moves the reader's cursor, so the outbox
   sends the same lines again after the restart.
 - A write fails partway through a batch, such as on a full disk, so the batch sent again repeats the
-  lines that reached the file. A line cut off partway has no newline, so the next write's first line
-  joins it, and that line doesn't parse.
+  lines that reached the file. A line cut off partway stays in the file as a line that doesn't
+  parse, and the next write starts on a new line, so each line it writes is whole. A consumer skips
+  a line that doesn't parse: the outbox sends its fact again whole.
 
 The reporter also writes one line for each binding of a fact, and the outbox delivers a fact again
 under every binding after a `retry`. So a consumer drops a repeat by `sequence`.
