@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { symlink } from 'node:fs/promises';
 import path from 'node:path';
 import { contract } from '@boxxy/contract';
 import { ORPCError, implement } from '@orpc/server';
@@ -299,6 +300,47 @@ test('it leaves the files git ignores out of the files it sends the server plan'
   await Bun.write(path.join(ctx.root, 'deployment.ts'), 'export default {};');
   await Bun.write(path.join(ctx.root, 'secrets.env'), 'API_KEY=invented-value');
   await Bun.write(path.join(ctx.root, 'build/out.js'), 'module.exports = {};');
+
+  const result = await ctx.run(['plan'], server.url);
+
+  expect({ exitCode: result.exitCode, received }).toStrictEqual({
+    exitCode: 0,
+    received: [{ 'deployment.ts': 'export default {};' }],
+  });
+});
+
+test('it leaves a symlink out of the files it sends the server plan', async () => {
+  const ctx = setupTest();
+  const outside = createTempDir('boxxy-cli-outside').path;
+  const received: unknown[] = [];
+
+  const server = startStandInServer({
+    deployment: {
+      plan: implement(contract).deployment.plan.handler((options) => {
+        received.push(options.input.files);
+
+        return {
+          version: 'b3a9',
+          evaluated: { open: 0, ended: 0 },
+          changed: [],
+          verdicts: [],
+          unread: [],
+          inputs: [],
+          faults: [],
+        };
+      }),
+    },
+  });
+
+  Bun.spawnSync(['git', 'init', '--quiet'], { cwd: ctx.root });
+
+  await Bun.write(path.join(ctx.root, '.gitignore'), 'secrets.env\n');
+  await Bun.write(path.join(ctx.root, 'deployment.ts'), 'export default {};');
+  await Bun.write(path.join(ctx.root, 'secrets.env'), 'API_KEY=invented-value');
+  await Bun.write(path.join(outside, 'token.txt'), 'invented-token');
+
+  await symlink(path.join(ctx.root, 'secrets.env'), path.join(ctx.root, 'settings.env'));
+  await symlink(path.join(outside, 'token.txt'), path.join(ctx.root, 'token.txt'));
 
   const result = await ctx.run(['plan'], server.url);
 

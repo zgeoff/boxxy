@@ -33,11 +33,10 @@ the working tree changes, before and after, then each other list of the plan tha
 changed verdicts, runs under a key the flow never reads, inputs that differ, and evaluations that
 threw.
 
-Two commands print less than [developing a deployment](../design/boxxy/dev-loop.md#commands)
-designs, because the contract gives them no more:
+Two commands do less than [developing a deployment](../design/boxxy/dev-loop.md#commands) designs:
 
-- `boxxy history pull <item>` prints the item and its history as one line of JSON, the shape
-  `loadHistory` reads. Redirect it into the fixture file, such as
+- `boxxy history pull <item>` writes no fixture file. It prints the item and its history as one line
+  of JSON, the shape `loadHistory` reads, so redirect it into the file, such as
   `boxxy history pull item-412 > fixtures/item-412.json`.
 - `boxxy try` prints the filed try. `try.file` returns no stream, so the CLI prints no settled run
   and no comparison with the past run.
@@ -46,10 +45,10 @@ designs, because the contract gives them no more:
 
 The CLI reads the files that `git ls-files --cached --others --exclude-standard` lists under the
 working tree, so a file that git ignores, such as a local secret, never reaches the server. It
-leaves out files and folders whose names start with a dot, and every `node_modules` folder. Outside
-a git repo, nothing is ignored, and the CLI reads every other file under the working tree. `plan`
-and `draft put` send those files to the server as text. The build's hash covers only the bundle, so
-a file that the deployment never imports leaves `boxxy build`'s hash as it is.
+leaves out every symlink, files and folders whose names start with a dot, and every `node_modules`
+folder. Outside a git repo, nothing is ignored, and the CLI reads every other file under the working
+tree. `plan` and `draft put` send those files to the server as text. The build's hash covers only
+the bundle, so a file that the deployment never imports leaves `boxxy build`'s hash as it is.
 
 The server bundles the plug-ins its install names. The CLI has no install, so it treats each package
 in the deployment's `dependencies` that resolves from the working tree as a plug-in the deployment

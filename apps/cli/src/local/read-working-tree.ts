@@ -1,14 +1,15 @@
-import { readdir } from 'node:fs/promises';
+import { lstat, readdir } from 'node:fs/promises';
 import path from 'node:path';
+import { isRecord } from '@zgeoff/std';
 import type { SourceFiles } from '../types.ts';
 
 // The paths git keeps under the root, relative to it, tracked or untracked but never ignored; null
 // when the root is in no git repo.
-export type ReadGitPaths = (root: string) => Promise<readonly string[] | null>;
+type ReadGitPaths = (root: string) => Promise<readonly string[] | null>;
 
-// The deployment's source files under the root, path to bytes. A file git ignores, a folder or file
-// whose name starts with a dot, and every `node_modules` folder are left out. Outside a git repo,
-// every other file under the root is read.
+// The deployment's regular source files under the root, path to bytes. A file git ignores, a
+// symlink, a folder or file whose name starts with a dot, and every `node_modules` folder are left
+// out. Outside a git repo, every other file under the root is read.
 export async function readWorkingTree(
   root: string,
   readGitPaths: ReadGitPaths,
@@ -23,16 +24,15 @@ export async function readWorkingTree(
 
   const files = await Promise.all(
     kept.map(async (relative) => {
-      const file = Bun.file(path.join(root, relative));
+      const file = path.join(root, relative);
 
-      const exists = await file.exists();
+      const isRegular = await probeRegularFile(file);
 
-      // git lists a tracked file that the working tree has deleted
-      if (!exists) {
+      if (!isRegular) {
         return [];
       }
 
-      const bytes = await file.bytes();
+      const bytes = await Bun.file(file).bytes();
 
       return [[relative, bytes] as const];
     }),
@@ -65,4 +65,20 @@ async function readPaths(root: string, folder: string): Promise<string[]> {
 
 function isKeptName(name: string): boolean {
   return !name.startsWith('.') && name !== 'node_modules';
+}
+
+// False for a symlink, whose target may be an ignored file or lie outside the root, and for a
+// tracked file that the working tree has deleted, which git still lists.
+async function probeRegularFile(file: string): Promise<boolean> {
+  try {
+    const stats = await lstat(file);
+
+    return stats.isFile();
+  } catch (error) {
+    if (isRecord(error) && error['code'] === 'ENOENT') {
+      return false;
+    }
+
+    throw error;
+  }
 }
