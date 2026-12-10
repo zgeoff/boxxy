@@ -39,8 +39,9 @@ const put = await versions.put({ commit: '4be1c0de', files });
 - `createVersions` keeps each version with its evaluator, and makes a commit's version live when its
   put passes.
 - `makeRequestAnswerer` answers an evaluator's check, evaluate and parse requests for one bundle.
-- `resolveDeclaredInstalled` names the workers, functions, processes and reporters that a bundle's
-  own plug-ins declare.
+- `checkBundle` loads a bundle once and checks it with no live version, as if a server install
+  hosted each worker, function, process and reporter that the bundle's own plug-ins declare. It
+  returns every fault, and every report and fact binding of the flows as declared.
 
 Read [versions and the evaluator](../../docs/architecture/versions.md) for what a put refuses, how
 the hashes are made, and what an evaluator keeps from one request to the next.

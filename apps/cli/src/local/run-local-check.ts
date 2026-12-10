@@ -1,7 +1,7 @@
 import { buildVersion } from '@boxxy/engine';
-import type { EvaluatorReply, PutFault } from '@boxxy/engine';
+import type { PutFault } from '@boxxy/engine';
 import type { Bundler } from '@boxxy/model';
-import { makeRequestAnswerer, resolveDeclaredInstalled } from '@boxxy/versions';
+import { checkBundle } from '@boxxy/versions';
 import { match } from 'ts-pattern';
 import type { SourceFiles } from '../types.ts';
 
@@ -30,35 +30,19 @@ export async function runLocalCheck(files: SourceFiles, bundler: Bundler): Promi
     };
   }
 
-  const installed = await resolveDeclaredInstalled(built.value.bundle);
+  const checked = await checkBundle(built.value.bundle);
 
-  const answer = makeRequestAnswerer({
-    load: { bundle: built.value.bundle, installed },
-    drain: () =>
-      new Promise<void>((resolve) => {
-        setImmediate(resolve);
-      }),
-  });
-
-  const reply = await answer({ kind: 'check', live: null });
-
-  return { version: built.value.hash, ...collectCheckReport(reply) };
-}
-
-function collectCheckReport(reply: EvaluatorReply): Omit<CheckReport, 'version'> {
-  return match(reply)
-    .returnType<Omit<CheckReport, 'version'>>()
-    .with({ kind: 'checked' }, (checked) => ({
-      faults: [],
-      bindings: checked.manifest.reporters,
-    }))
-    .with({ kind: 'refused' }, (refused) => ({ faults: refused.faults, bindings: [] }))
+  return match(checked)
+    .returnType<CheckReport>()
     .with({ kind: 'load-failed' }, (failed) => ({
+      version: built.value.hash,
       faults: [{ kind: 'build-failed', messages: [failed.message] }],
       bindings: [],
     }))
-    .with({ kind: 'timed-out' }, { kind: 'evaluated' }, { kind: 'parsed' }, (other) => {
-      throw new Error(`a check answered ${other.kind}`);
-    })
+    .with({ kind: 'checked' }, (report) => ({
+      version: built.value.hash,
+      faults: report.faults,
+      bindings: report.bindings,
+    }))
     .exhaustive();
 }
