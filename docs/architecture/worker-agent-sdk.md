@@ -93,6 +93,10 @@ its session. The usage counts come from the result's `modelUsage`, which include
 cost is the result's `total_cost_usd` with the basis `list-price`. A query still running reads
 `going` with its usage `unavailable`.
 
+A crashed query can end with a result whose totals are zeroed. When a result reports less than the
+session record for any model or for the cost, the attempt's usage reads `unavailable`, and the
+worker keeps the record as it was, so the next attempt of the session subtracts the right totals.
+
 A result whose message says the account hit its usage limit reads `usage-limit`, so dispatch returns
 the attempt instead of failing it. The worker matches the message against the SDK's own list of
 usage-limit prefixes, so an SDK upgrade brings each new wording with it.

@@ -2,6 +2,7 @@ import { USAGE_LIMIT_ERROR_PREFIXES } from '@anthropic-ai/claude-agent-sdk';
 import type { ModelUsage, Reading, Usage } from '@boxxy/model';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
+import { isBehindTotals } from './is-behind-totals.ts';
 import type { ModelTotals, SessionResult, SessionTotals } from './types.ts';
 
 // the request's `outcomes` schema requires `result`, one of the step's outcomes
@@ -48,6 +49,10 @@ export function pickResultReading(result: SessionResult, before: SessionTotals):
 }
 
 function buildAttemptUsage(result: SessionResult, before: SessionTotals): Usage {
+  if (isBehindTotals(result, before)) {
+    return { kind: 'unavailable' };
+  }
+
   return {
     kind: 'reported',
     models: collectModelUsage(result.modelUsage, before.models),

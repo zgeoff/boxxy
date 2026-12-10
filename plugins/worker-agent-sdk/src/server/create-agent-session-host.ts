@@ -13,6 +13,7 @@ import { createWorktree } from './create-worktree.ts';
 import { getSessionRecordPath } from './get-session-record-path.ts';
 import { getSkillsPluginPath } from './get-skills-plugin-path.ts';
 import { getWorktreePath } from './get-worktree-path.ts';
+import { isBehindTotals } from './is-behind-totals.ts';
 import { makeRepoTurns } from './make-repo-turns.ts';
 import { pickResultReading } from './pick-result-reading.ts';
 import { pickStartRefusal } from './pick-start-refusal.ts';
@@ -128,11 +129,13 @@ export function createAgentSessionHost(
   ): Promise<void> => {
     try {
       for await (const message of dependencies.runQuery({ prompt, options })) {
-        if (message.type === 'result' && runs.has(attemptID)) {
-          await writeSessionRecord(config.root, session.id, {
-            ...session.record,
-            totals: { models: message.modelUsage, costUSD: message.total_cost_usd },
-          });
+        if (message.type === 'result') {
+          if (runs.has(attemptID) && !isBehindTotals(message, session.record.totals)) {
+            await writeSessionRecord(config.root, session.id, {
+              ...session.record,
+              totals: { models: message.modelUsage, costUSD: message.total_cost_usd },
+            });
+          }
 
           writeState(attemptID, { kind: 'ended', result: message });
         } else {

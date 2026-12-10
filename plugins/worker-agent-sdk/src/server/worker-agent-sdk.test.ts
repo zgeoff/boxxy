@@ -284,6 +284,74 @@ test("it resumes a continued session in that session's worktree and reports only
   });
 });
 
+test('it keeps the totals a session had spent when a later result of it reports zeroed totals', async () => {
+  const ctx = setupTest();
+
+  const spent = {
+    'claude-sonnet-4-5': {
+      inputTokens: 1000,
+      outputTokens: 200,
+      cacheReadInputTokens: 0,
+      cacheCreationInputTokens: 0,
+    },
+  };
+
+  const worker = ctx.buildWorker([
+    { messages: [buildMockSessionResult({ total_cost_usd: 0.5, modelUsage: spent })] },
+    { messages: [buildMockSessionError({ total_cost_usd: 0, modelUsage: {} })] },
+    {
+      messages: [
+        buildMockSessionResult({
+          total_cost_usd: 0.75,
+          modelUsage: {
+            'claude-sonnet-4-5': {
+              inputTokens: 1600,
+              outputTokens: 250,
+              cacheReadInputTokens: 0,
+              cacheCreationInputTokens: 0,
+            },
+          },
+        }),
+      ],
+    },
+  ]);
+
+  const noRepo = { item: 'bx-1', title: 'Fix', fields: {} };
+
+  const first = await worker.port.start(
+    buildMockStartRequest({ attemptId: 'at_1', context: noRepo }),
+  );
+
+  invariant(first.kind === 'started', 'the first start was refused');
+
+  await ctx.readEnd(worker.port, { attemptId: 'at_1', session: first.session });
+
+  for (const [attemptId, continued] of [
+    ['at_2', 'at_1'],
+    ['at_3', 'at_2'],
+  ] as const) {
+    await worker.port.start(
+      buildMockStartRequest({
+        attemptId,
+        context: noRepo,
+        continues: { attemptId: continued, session: first.session },
+      }),
+    );
+
+    await ctx.readEnd(worker.port, { attemptId, session: first.session });
+  }
+
+  const reading = await worker.port.read({ attemptId: 'at_3', session: first.session });
+
+  expect(reading).toMatchObject({
+    usage: {
+      kind: 'reported',
+      models: [{ model: 'claude-sonnet-4-5', inputTokens: 600, outputTokens: 50 }],
+      cost: { usd: 0.25, basis: 'list-price' },
+    },
+  });
+});
+
 test('it resumes the first session of a chain in its worktree when a continue continues a continue', async () => {
   const ctx = setupTest();
 

@@ -122,6 +122,28 @@ test.each([
   });
 });
 
+test('it reads usage as unavailable when a resumed result reports less than the session had spent', () => {
+  const result = buildMockSessionError({ total_cost_usd: 0, modelUsage: {} });
+
+  const before = {
+    models: {
+      'claude-sonnet-4-5': {
+        inputTokens: 1000,
+        outputTokens: 200,
+        cacheReadInputTokens: 0,
+        cacheCreationInputTokens: 0,
+      },
+    },
+    costUSD: 0.5,
+  };
+
+  expect(pickResultReading(result, before)).toStrictEqual({
+    kind: 'failed',
+    reason: 'error_during_execution: the tool call failed',
+    usage: { kind: 'unavailable' },
+  });
+});
+
 test('it fails an error result that names no usage limit as an agent error', () => {
   const result = buildMockSessionResult({ is_error: true, result: 'API Error: 500 overloaded' });
 
