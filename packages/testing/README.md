@@ -10,8 +10,9 @@
   </p>
 </div>
 
-Test a boxxy deployment's flows in its own repo, with no server. Build an item's history from
-fixtures, or load one pulled from a real item, and run the engine's own `evaluate` over it.
+**@boxxy/testing** tests a boxxy deployment's flows in its own repo, with no server. Build an item's
+history from fixtures, or load one pulled from a real item, and run the engine's own `evaluate` over
+it.
 
 ## Install
 
@@ -48,8 +49,8 @@ test('a review that asks for changes sends its notes to a second write', async (
 
 ## Features
 
-- `buildHistory`, which starts a history of an item on a flow. Each call adds an entry: `done`,
-  `failed`, `cancelled`, `going`, `filedItemEnded`, `message`, `retry` and `close`.
-- `loadHistory`, which reads an item and its history from a JSON file in the shape that the API's
+- `buildHistory` starts a history of an item on a flow. Each call adds an entry: `done`, `failed`,
+  `cancelled`, `going`, `filedItemEnded`, `message`, `retry` and `close`.
+- `loadHistory` reads an item and its history from a JSON file in the shape that the API's
   `history.pull` procedure returns.
-- `evaluate`, which runs the engine's `evaluate` over a history and returns its evaluation.
+- `evaluate` runs the engine's `evaluate` over a history and returns the evaluation.

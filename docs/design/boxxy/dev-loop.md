@@ -85,8 +85,8 @@ on each live commit and on the files of each draft. No caller sends the server a
 
 ### Tests
 
-A deployment's own tests drive its flows through the engine with history fixtures, as
-[flow tests](../../architecture/flow-tests.md) describes.
+A deployment's own tests drive its flows through the engine with history fixtures. Read
+[flow tests](../../architecture/flow-tests.md) for how.
 
 ### The plan
 
