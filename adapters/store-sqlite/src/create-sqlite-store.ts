@@ -295,8 +295,9 @@ async function writeEvaluation(db: Kysely<StoreTables>, write: EvaluationWrite):
   }
 }
 
-// Each item whose change count the transaction moved takes the transaction's first fact as its
-// cause, and keeps its cause when the transaction wrote none.
+// Each item whose change count the transaction moved takes as its cause the transaction's first fact
+// about that item, or else the transaction's first fact, and keeps its cause when the transaction
+// wrote none.
 async function writeCauses(db: Kysely<StoreTables>, before: number): Promise<void> {
   const first = await db
     .selectFrom('outbox')
@@ -307,7 +308,19 @@ async function writeCauses(db: Kysely<StoreTables>, before: number): Promise<voi
   await db
     .updateTable('item_evaluations')
     .set((eb) => ({
-      cause: first?.sequence ?? eb.ref('cause'),
+      cause: eb.fn.coalesce(
+        eb
+          .selectFrom('outbox')
+          .select((outbox) => outbox.fn.min('sequence').as('sequence'))
+          .where('sequence', '>', before)
+          .where(
+            (outbox) => outbox.fn('json_extract', ['fact', sql.lit('$.item')]),
+            '=',
+            eb.ref('item_evaluations.item'),
+          ),
+        eb.val(first?.sequence ?? null),
+        eb.ref('cause'),
+      ),
       cause_pending: 0,
     }))
     .where('cause_pending', '=', 1)

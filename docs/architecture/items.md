@@ -74,6 +74,8 @@ stored as the flow wrote them, even when they start with the try id. The stored 
 hold the scoped keys, and keep each key the item ever filed under, so an evaluation that faults or
 files nothing leaves each filing bound.
 
-Each item keeps the cause of its latest change: the first fact of the last transaction that counted
-a change for it. A transaction that writes no fact keeps the cause before it. The stored evaluation
-records that cause as its `trigger`, and an item a flow files records it in its `filedBy`.
+Each item keeps the cause of its latest change, from the last transaction that counted a change for
+it: that transaction's first fact about the item, or else its first fact. Two items that one
+evaluation files then each get their own `item.filed` as their cause. A transaction that writes no
+fact keeps the cause before it. The stored evaluation records that cause as its `trigger`, and an
+item a flow files records it in its `filedBy`.

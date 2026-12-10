@@ -179,8 +179,8 @@ export interface StoreTransaction {
   readonly removeWantedRun: (item: string, key: string) => Promise<void>;
 
   // Appends the fact to the outbox with the next sequence, which rises by one per fact with no gap,
-  // and returns that sequence. The first fact a transaction writes becomes the cause of each item
-  // whose change count the transaction moved.
+  // and returns that sequence. Each item whose change count the transaction moved takes as its
+  // cause the transaction's first fact about that item, or else the transaction's first fact.
   readonly writeFact: (write: FactWrite) => Promise<number>;
 
   // Writes the item, open, and counts its first change, so the refresh loop evaluates it.
@@ -203,8 +203,8 @@ export interface StoreTransaction {
   // first
   readonly readStaleItems: () => Promise<readonly string[]>;
 
-  // the record sequence of the first fact of the last transaction that moved the item's change
-  // count, or null when that transaction wrote no fact
+  // the record sequence of the item's cause, from the last transaction that moved its change count
+  // and wrote a fact; null when no such transaction wrote one
   readonly readCause: (item: string) => Promise<number | null>;
 
   // each key the item has filed under, as the store holds them

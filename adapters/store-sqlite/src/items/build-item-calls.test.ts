@@ -297,6 +297,41 @@ test('#runRefresh stores the fact that caused the evaluation as its trigger', as
   );
 });
 
+test('#runRefresh gives each sibling filed in one evaluation its own item.filed as its cause', async () => {
+  const ctx = await setupTest();
+
+  const live = await ctx.putLive({
+    run: `async (item, steps, tools) => {
+      if (item.fields.brief !== 'parent') {
+        return;
+      }
+
+      tools.items.file('note', 'a', { title: 'A', fields: { brief: 'a' } });
+      tools.items.file('note', 'b', { title: 'B', fields: { brief: 'b' } });
+    }`,
+  });
+
+  await ctx.file(live, { key: 'note-1', fields: { brief: 'parent' }, now: 1000 });
+  await ctx.refreshAll(live, 2000);
+
+  const facts = await ctx.readFacts();
+
+  expect(facts.map((fact) => [fact.sequence, fact.type, fact.item])).toStrictEqual([
+    [1, 'item.filed', 'note-1'],
+    [2, 'item.filed', 'a'],
+    [3, 'item.filed', 'b'],
+  ]);
+
+  expect(
+    ctx.query(
+      "SELECT item, \"trigger\" FROM item_evaluations WHERE item IN ('a', 'b') ORDER BY item",
+    ),
+  ).toStrictEqual([
+    { item: 'a', trigger: 2 },
+    { item: 'b', trigger: 3 },
+  ]);
+});
+
 test.each([
   ['a live item', null, 'child/1'],
   ['a try item', 'try-7', 'try-7/child/1'],
