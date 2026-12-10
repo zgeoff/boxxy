@@ -404,6 +404,10 @@ test("it starts fresh when the run's repo differs from the repo of the session i
     { message: 'start', files: { 'README.md': 'widgets' } },
   ]);
 
+  const [startCommit] = widgets.commits;
+
+  invariant(startCommit !== undefined, 'the repo has a commit');
+
   ctx.remotes.set('acme/widgets', widgets.path);
 
   const worker = ctx.buildWorker([
@@ -435,7 +439,7 @@ test("it starts fresh when the run's repo differs from the repo of the session i
       session: expect.not.stringMatching(first.session ?? ''),
       recorded: {
         repo: 'acme/widgets',
-        startCommit: widgets.commits[0],
+        startCommit,
         sessionId: expect.any(String),
         modelUsage: '{}',
         fresh: 'true',
@@ -522,7 +526,11 @@ test("it lets the agent push a branch from its worktree to the repo's remote", a
 
   const pushed = await runGit(widgets.path, ctx.gitEnv, ['rev-parse', 'refs/heads/fix-parser']);
 
-  expect(pushed.trim()).toBe(widgets.commits[0]);
+  const [startCommit] = widgets.commits;
+
+  invariant(startCommit !== undefined, 'the repo has a commit');
+
+  expect(pushed.trim()).toBe(startCommit);
 });
 
 test('it starts a rerun at the commit the past run recorded', async () => {

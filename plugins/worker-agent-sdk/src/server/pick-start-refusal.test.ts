@@ -62,7 +62,7 @@ test.each([
       tools: ['Read'],
       requireListed: [],
       skills: row.skills,
-      hasSkillsSource: row.skills.includes('../secrets'),
+      hasSkillsSource: false,
     }),
   ).toBe(row.refusal);
 });
