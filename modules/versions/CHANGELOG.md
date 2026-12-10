@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.9.3](https://github.com/zgeoff/boxxy/compare/@boxxy/versions@0.9.2...@boxxy/versions@0.9.3) (2026-12-10)
+
+### Features
+
+- **dispatch:** store items, refresh them, route through the evaluator
+  ([#488](https://github.com/zgeoff/boxxy/issues/488))
+  ([2e9887b](https://github.com/zgeoff/boxxy/commit/2e9887b86ad43c8d0917faad307f67ca93c83a14))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/content-hash bumped to 0.9.3
+    - @boxxy/engine bumped to 0.9.3
+    - @boxxy/kit bumped to 0.9.3
+    - @boxxy/model bumped to 0.9.3
+
 ## [0.9.2](https://github.com/zgeoff/boxxy/compare/@boxxy/versions@0.9.1...@boxxy/versions@0.9.2) (2026-12-10)
 
 ### Features

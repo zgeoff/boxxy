@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.9.3](https://github.com/zgeoff/boxxy/compare/@boxxy/server@0.9.2...@boxxy/server@0.9.3) (2026-12-10)
+
+### Features
+
+- **dispatch:** store items, refresh them, route through the evaluator
+  ([#488](https://github.com/zgeoff/boxxy/issues/488))
+  ([2e9887b](https://github.com/zgeoff/boxxy/commit/2e9887b86ad43c8d0917faad307f67ca93c83a14))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/auth-token bumped to 0.9.3
+    - @boxxy/bundler-bun bumped to 0.9.3
+    - @boxxy/contract bumped to 0.9.3
+    - @boxxy/dispatch bumped to 0.9.3
+    - @boxxy/engine bumped to 0.9.3
+    - @boxxy/evaluator-subprocess bumped to 0.9.3
+    - @boxxy/kit bumped to 0.9.3
+    - @boxxy/model bumped to 0.9.3
+    - @boxxy/store-sqlite bumped to 0.9.3
+    - @boxxy/versions bumped to 0.9.3
+  - devDependencies
+    - @boxxy/auth-oauth bumped to 0.9.3
+
 ## [0.9.2](https://github.com/zgeoff/boxxy/compare/@boxxy/server@0.9.1...@boxxy/server@0.9.2) (2026-12-10)
 
 ### Miscellaneous Chores
