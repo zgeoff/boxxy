@@ -9,6 +9,8 @@ import { createAuthAdmin } from '../auth/create-auth-admin.ts';
 import type { AuthAdmin } from '../auth/create-auth-admin.ts';
 import { createSecurityEventLog } from '../auth/create-security-event-log.ts';
 import { openAuthDatabase } from '../auth/open-auth-database.ts';
+import { makeOAuthMiddleware } from '../middleware/make-oauth-middleware.ts';
+import type { OAuthMiddleware } from '../middleware/make-oauth-middleware.ts';
 import { runAuthMigrations } from '../migrations/run-auth-migrations.ts';
 import { serviceTokenPrefix } from '../service-tokens/constants.ts';
 import { readServiceTokenFile } from '../service-tokens/read-service-token-file.ts';
@@ -63,6 +65,9 @@ export interface PublicDoor {
   // The door answers to the loopback address on this port as well as to its public host.
   readonly addLocalPort: (port: number) => void;
   readonly admin: AuthAdmin;
+
+  // Middleware for the server's chain: it names the caller of a call whose token the door issued.
+  readonly middleware: OAuthMiddleware;
 
   // The OAuth server itself, for the test helpers that sign a client in.
   readonly auth: MCPAuth<GrantScope>;
@@ -176,6 +181,7 @@ export async function createPublicDoor(options: PublicDoorOptions): Promise<Publ
       origins.add(`http://localhost:${port}`);
     },
     admin: createAuthAdmin({ auth, origin }),
+    middleware: makeOAuthMiddleware(auth.verify),
     auth,
     stop: async () => {
       sweep.stop();
