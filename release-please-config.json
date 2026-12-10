@@ -18,6 +18,7 @@
       "groupName": "boxxy",
       "components": [
         "@boxxy/auth-oauth",
+        "@boxxy/auth-token",
         "@boxxy/bundler-bun",
         "@boxxy/cli",
         "@boxxy/content-hash",
@@ -99,6 +100,10 @@
     },
     "apps/server": {
       "component": "@boxxy/server",
+      "initial-version": "0.1.0"
+    },
+    "adapters/auth-token": {
+      "component": "@boxxy/auth-token",
       "initial-version": "0.1.0"
     }
   }

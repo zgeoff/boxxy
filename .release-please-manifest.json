@@ -14,5 +14,6 @@
   "modules/dispatch": "0.8.0",
   "adapters/store-sqlite": "0.8.0",
   "adapters/evaluator-subprocess": "0.8.0",
-  "apps/server": "0.8.0"
+  "apps/server": "0.8.0",
+  "adapters/auth-token": "0.8.0"
 }

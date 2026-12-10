@@ -29,13 +29,13 @@ The package runs on [Bun](https://bun.sh) 1.3 or newer.
 
 ```ts
 import { startServer } from '@boxxy/server';
-import { createBunBundler, openSQLiteStore } from '@boxxy/server/adapters';
+import { createBunBundler, openSQLiteStore, tokenAuth } from '@boxxy/server/adapters';
 
 const server = await startServer({
   config: { hostname: '127.0.0.1', port: 7410 },
   store: await openSQLiteStore('/var/lib/boxxy/boxxy.db'),
   bundler: createBunBundler({ plugins: new Map() }),
-  middleware: [nameCaller],
+  middleware: [tokenAuth({ tokens: { owner: ownerToken } })],
   plugins: [],
 });
 ```

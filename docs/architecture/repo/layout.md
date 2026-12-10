@@ -28,7 +28,8 @@ boxxy/
 │   ├── dispatch/          claims wanted runs, runs their attempts, and stores evaluations
 │   └── versions/          builds a deployment into a version, and loads it in an evaluator
 ├── adapters/              one package per port on an outside system, named <port>-<system>
-│   ├── auth-oauth/        the public listener's OAuth server and its auth database
+│   ├── auth-oauth/        the public listener's OAuth server, its auth database and its middleware
+│   ├── auth-token/        middleware that names a caller from a token the server install lists
 │   ├── bundler-bun/       bundles a deployment's source files with Bun
 │   ├── evaluator-subprocess/  runs each version's evaluator in a child process
 │   ├── git-subprocess/    runs git in a subprocess

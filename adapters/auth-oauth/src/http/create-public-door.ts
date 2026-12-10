@@ -9,12 +9,15 @@ import { createAuthAdmin } from '../auth/create-auth-admin.ts';
 import type { AuthAdmin } from '../auth/create-auth-admin.ts';
 import { createSecurityEventLog } from '../auth/create-security-event-log.ts';
 import { openAuthDatabase } from '../auth/open-auth-database.ts';
+import { makeOAuthMiddleware } from '../middleware/make-oauth-middleware.ts';
+import type { OAuthMiddleware } from '../middleware/make-oauth-middleware.ts';
 import { runAuthMigrations } from '../migrations/run-auth-migrations.ts';
 import { serviceTokenPrefix } from '../service-tokens/constants.ts';
 import { readServiceTokenFile } from '../service-tokens/read-service-token-file.ts';
 import type { ServiceTokenReload } from '../service-tokens/reload-service-tokens.ts';
 import { startServiceTokenReloads } from '../service-tokens/start-service-token-reloads.ts';
 import { grantScopes } from '../utils/grant-scopes.ts';
+import { pickBearerToken } from '../utils/pick-bearer-token.ts';
 import type { AuthClock, GrantScope } from '../utils/types.ts';
 import { isLoopbackHost } from './is-loopback-host.ts';
 import { normalizePublicURL } from './normalize-public-url.ts';
@@ -63,6 +66,9 @@ export interface PublicDoor {
   // The door answers to the loopback address on this port as well as to its public host.
   readonly addLocalPort: (port: number) => void;
   readonly admin: AuthAdmin;
+
+  // Middleware for the server's chain: it names the caller of a call whose token the door issued.
+  readonly middleware: OAuthMiddleware;
 
   // The OAuth server itself, for the test helpers that sign a client in.
   readonly auth: MCPAuth<GrantScope>;
@@ -144,10 +150,7 @@ export async function createPublicDoor(options: PublicDoorOptions): Promise<Publ
       // The adapter answers only a request whose bearer token verified, so the header holds one.
       fetch: (request, access) =>
         options.serveMCP(request, {
-          token:
-            /^Bearer (?<token>\S+)$/iu.exec(request.headers.get('authorization') ?? '')?.groups?.[
-              'token'
-            ] ?? '',
+          token: pickBearerToken(request.headers.get('authorization')) ?? '',
           clientId: access.clientID,
           scopes: [...access.scopes],
           resourceMetadataUrl: metadataURL,
@@ -176,6 +179,7 @@ export async function createPublicDoor(options: PublicDoorOptions): Promise<Publ
       origins.add(`http://localhost:${port}`);
     },
     admin: createAuthAdmin({ auth, origin }),
+    middleware: makeOAuthMiddleware(auth.verify),
     auth,
     stop: async () => {
       sweep.stop();
