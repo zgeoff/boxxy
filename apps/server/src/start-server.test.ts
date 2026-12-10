@@ -20,7 +20,6 @@ async function setupTest() {
   const sink = createScriptedSink('jsonl-file', []);
   const writer = defineWorker({ name: 'writer', settings: z.object({ prompt: z.string() }) });
 
-  // `more` follows the `writing` plug-in
   const buildParts = (
     middleware: readonly Middleware[],
     sinks = [sink],
