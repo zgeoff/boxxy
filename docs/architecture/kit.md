@@ -213,12 +213,14 @@ run only for some items still counts. The check judges a flow for each item type
 route, because the check can't tell which flow a route returns.
 
 The kit exports two helpers that build the faults only a server install can judge. The kit never
-calls them, and [the kit design](../design/boxxy/kit.md) describes the server's put that uses them.
+calls them.
 
 - `collectRecipeRefusals` asks the plug-in that hosts each recipe's worker, function or process to
-  judge it, and turns each reason into `recipe-refused`.
-- `buildServerImportFaults` turns each module that the bundler names, a plug-in's server entry or an
-  adapter, into `imports-server-package`.
+  judge it, and turns each reason into `recipe-refused`. It takes each recipe as a version's
+  manifest holds it, because [the put](./versions.md#the-put) that calls it has no checked
+  deployment, which stays in the evaluator.
+- `buildServerImportFaults` turns each module the bundler names that is a plug-in's server entry or
+  an adapter into `imports-server-package`.
 
 ## Types read back from a declaration
 

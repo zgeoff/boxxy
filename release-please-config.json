@@ -22,11 +22,15 @@
         "@boxxy/cli",
         "@boxxy/content-hash",
         "@boxxy/contract",
+        "@boxxy/dispatch",
         "@boxxy/engine",
+        "@boxxy/evaluator-subprocess",
         "@boxxy/git-subprocess",
         "@boxxy/kit",
         "@boxxy/model",
         "@boxxy/prompt-template",
+        "@boxxy/server",
+        "@boxxy/store-sqlite",
         "@boxxy/testing",
         "@boxxy/versions"
       ]
@@ -79,6 +83,22 @@
     },
     "apps/cli": {
       "component": "@boxxy/cli",
+      "initial-version": "0.1.0"
+    },
+    "modules/dispatch": {
+      "component": "@boxxy/dispatch",
+      "initial-version": "0.1.0"
+    },
+    "adapters/store-sqlite": {
+      "component": "@boxxy/store-sqlite",
+      "initial-version": "0.1.0"
+    },
+    "adapters/evaluator-subprocess": {
+      "component": "@boxxy/evaluator-subprocess",
+      "initial-version": "0.1.0"
+    },
+    "apps/server": {
+      "component": "@boxxy/server",
       "initial-version": "0.1.0"
     }
   }

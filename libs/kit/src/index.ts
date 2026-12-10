@@ -1,7 +1,7 @@
 export { buildServerImportFaults } from './checks/build-server-import-faults.ts';
 export { checkDeployment } from './checks/check-deployment.ts';
 export { collectRecipeRefusals } from './checks/collect-recipe-refusals.ts';
-export type { JudgedRecipe, RecipeJudge } from './checks/collect-recipe-refusals.ts';
+export type { HostedRecipe, JudgedRecipe, RecipeJudge } from './checks/collect-recipe-refusals.ts';
 
 export type {
   CheckInput,
