@@ -68,5 +68,5 @@ empty, so a flow that awaits a deep chain of its own helpers still records every
 `loadHistory` reads a JSON file in the shape that the `history.pull` procedure of
 [the contract](./contract.md) returns: the item, and its entries in sequence order. It resolves the
 path against the working directory, and refuses a file whose entry lacks a field of its kind. An
-entry may leave out its value, as JSON leaves out an undefined one. A test can add entries to the
-loaded builder, and they follow the file's own.
+entry may leave out its `value`, or an attempt its `input`, as JSON leaves out an undefined one. A
+test can add entries to the loaded builder, and they follow the file's own.
