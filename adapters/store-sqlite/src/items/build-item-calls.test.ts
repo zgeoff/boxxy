@@ -6,6 +6,7 @@ import {
   fileItem,
   runRefresh,
   writeMessage,
+  writeRetry,
 } from '@boxxy/dispatch';
 import type { DispatchStore, StoreTransaction } from '@boxxy/dispatch';
 import type { Evaluator, Version } from '@boxxy/engine';
@@ -654,6 +655,54 @@ test('#runRefresh writes one item.ended when a second refresh ends the item duri
   const facts = await ctx.readFacts();
 
   expect(facts.map((fact) => fact.type)).toStrictEqual(['item.filed', 'item.ended']);
+});
+
+test('#writeRetry leaves an item fresh when its stored evaluation never read the key', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.putLive();
+
+  await ctx.file(live, { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 });
+  await ctx.refresh(live, 2000);
+
+  await writeRetry({
+    store: ctx.store,
+    item: 'note-1',
+    key: 'unread',
+    by: 'tester',
+    version: live.hash,
+    try: false,
+    now: 3000,
+  });
+
+  const stale = await ctx.readStaleItems();
+
+  expect(stale).toStrictEqual([]);
+});
+
+test('#runRefresh evaluates an item again over a report entry under a key its last evaluation never read', async () => {
+  const ctx = await setupTest();
+
+  const live = await ctx.putLive({
+    reports: true,
+    run: "async (item, steps, tools) => { const nudge = await tools.messages.next('nudge'); tools.reports.status.send('status/1', { text: nudge.value.note }); }",
+  });
+
+  await ctx.file(live, { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 });
+  await ctx.refreshAll(live, 2000);
+
+  await writeMessage({
+    store: ctx.store,
+    item: 'note-1',
+    name: 'nudge',
+    value: { note: 'Shorter.' },
+    by: 'tester',
+    live: live.hash,
+    now: 3000,
+  });
+
+  const written = await ctx.refreshWhile(live, 4000, () => Promise.resolve());
+
+  expect(written).toStrictEqual(['note-1', 'note-1']);
 });
 
 test('#claimNext skips the wanted runs of an item an edit made stale', async () => {

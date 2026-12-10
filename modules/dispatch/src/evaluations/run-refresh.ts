@@ -353,8 +353,8 @@ async function runPlacing(
 }
 
 // One store transaction, written only while the item stays open and its change count holds the
-// value read before the evaluation. Each entry it writes counts a change, which leaves the item stale
-// for the next evaluation.
+// value read before the evaluation. Each entry it writes under a key the flow read counts a change,
+// which leaves the item stale for the next evaluation.
 async function writeRefresh(
   transaction: StoreTransaction,
   refresh: Refresh,
@@ -377,6 +377,23 @@ async function writeRefresh(
     return;
   }
 
+  // The stored reads decide which of the entries below count a change, so they go in first.
+  await transaction.writeEvaluation({
+    item: item.key,
+    changes: refresh.state.changes,
+    evaluation: {
+      version: refresh.version.hash,
+      flow: item.flow,
+      trigger: refresh.state.cause,
+      verdict: refresh.evaluation.verdict,
+      reads: refresh.evaluation.reads,
+      awaits: refresh.evaluation.awaits,
+      filings: collectFilings(refresh),
+      faults: refresh.evaluation.faults,
+    },
+    wanted: refresh.wanted,
+  });
+
   for (const intent of refresh.evaluation.intents) {
     await writeIntent(transaction, refresh, intent, now);
   }
@@ -392,22 +409,6 @@ async function writeRefresh(
       now,
     });
   }
-
-  await transaction.writeEvaluation({
-    item: item.key,
-    changes: refresh.state.changes,
-    evaluation: {
-      version: refresh.version.hash,
-      flow: item.flow,
-      trigger: refresh.state.cause,
-      verdict,
-      reads: refresh.evaluation.reads,
-      awaits: refresh.evaluation.awaits,
-      filings: collectFilings(refresh),
-      faults: refresh.evaluation.faults,
-    },
-    wanted: refresh.wanted,
-  });
 }
 
 // the items outside the evaluated item's try that hold one of its filing keys
@@ -424,6 +425,18 @@ async function readOutsideHolders(
   const held = await readHeldItems(transaction, keys);
 
   return [...held.values()].filter((holder) => holder.try !== item.try);
+}
+
+// A filing stays bound to its key for the life of the item, so an evaluation that faults or files
+// nothing keeps the filings stored before it.
+function collectFilings(refresh: Refresh): string[] {
+  const item = refresh.state.item;
+
+  const filed = refresh.evaluation.intents.flatMap((intent) =>
+    intent.kind === 'file' ? [toScopedKey(item.try, intent.key)] : [],
+  );
+
+  return [...new Set([...refresh.state.filings, ...filed])];
 }
 
 function writeIntent(
@@ -532,16 +545,4 @@ async function writeFiled(
       value: held.ended.value,
     });
   }
-}
-
-// A filing stays bound to its key for the life of the item, so an evaluation that faults or files
-// nothing keeps the filings stored before it.
-function collectFilings(refresh: Refresh): string[] {
-  const item = refresh.state.item;
-
-  const filed = refresh.evaluation.intents.flatMap((intent) =>
-    intent.kind === 'file' ? [toScopedKey(item.try, intent.key)] : [],
-  );
-
-  return [...new Set([...refresh.state.filings, ...filed])];
 }

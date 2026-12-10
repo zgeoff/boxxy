@@ -1,11 +1,17 @@
 import type { Insertable, Kysely } from 'kysely';
+import { z } from 'zod';
+import { parseJSON } from './parse-json.ts';
 import type { StoreTables } from './types.ts';
 import { writeChange } from './write-change.ts';
 
 export type HistoryRow = Omit<Insertable<StoreTables['history']>, 'sequence'>;
 
-// Appends the row as the item's next history entry, counted from 1, and adds 1 to the item's change
-// count.
+// the kinds of entry that change an evaluation only when it read their key
+const readKinds = new Set(['cancel', 'retry', 'report']);
+
+// Appends the row as the item's next history entry, counted from 1. A `cancel`, `retry` or `report`
+// entry adds 1 to the item's change count when the item's stored evaluation read its key, or when it
+// has none, and every other entry adds 1 always.
 export async function writeHistoryRow(db: Kysely<StoreTables>, row: HistoryRow): Promise<void> {
   const newest = await db
     .selectFrom('history')
@@ -18,5 +24,24 @@ export async function writeHistoryRow(db: Kysely<StoreTables>, row: HistoryRow):
     .values({ ...row, sequence: (newest?.sequence ?? 0) + 1 })
     .execute();
 
-  await writeChange(db, row.item);
+  const reads = readKinds.has(row.kind) ? await readStoredReads(db, row.item) : null;
+
+  if (reads === null || (row.key !== null && row.key !== undefined && reads.includes(row.key))) {
+    await writeChange(db, row.item);
+  }
+}
+
+const readsSchema = z.array(z.string());
+
+// null for an item with no stored evaluation
+async function readStoredReads(db: Kysely<StoreTables>, item: string): Promise<string[] | null> {
+  const row = await db
+    .selectFrom('item_evaluations')
+    .select('reads')
+    .where('item', '=', item)
+    .executeTakeFirst();
+
+  return row?.reads === null || row?.reads === undefined
+    ? null
+    : readsSchema.parse(parseJSON(row.reads));
 }

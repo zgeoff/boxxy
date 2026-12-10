@@ -53,18 +53,19 @@ holds the value it read. When the count moved, it writes nothing and reads the i
 item ended meanwhile, such as through a close or another refresh, it writes nothing, so the item
 gets one `item.ended`. The transaction writes:
 
+- the stored evaluation and its wanted runs, through the evaluation write;
 - a `cancel` entry and `run.cancelled` for each cancel intent;
 - a `report` entry and `report.sent` for each report intent, naming the reporter the flow binds the
   report to;
 - each new filing, as an item that runs on the filing item's version and its try, with `item.filed`;
 - a `filed-item-ended` entry for a filing under a key whose item has already ended;
-- the item's end, when the verdict is `end`;
-- the stored evaluation and its wanted runs, through the evaluation write.
+- the item's end, when the verdict is `end`.
 
-Each entry the transaction writes counts a change, so the item stays stale and the loop evaluates it
-again over its own entries. A key with a `cancel` or `report` entry writes none again, so the loop
-stops once an evaluation writes no entry. A flow that files a new item on every evaluation never
-lets the loop stop.
+The stored evaluation goes first, so each `cancel` and `report` entry under a key the new evaluation
+read counts a change. The item then stays stale, and the loop evaluates it again over its own
+entries. A key with a `cancel` or `report` entry writes none again, so the loop stops once an
+evaluation writes no entry. A flow that files a new item on every evaluation never lets the loop
+stop.
 
 The engine writes filing keys as the flow wrote them. The loop stores each filing of a try item
 under `<try id>/<key>`, and strips that scope from each filing key in the history and the going keys

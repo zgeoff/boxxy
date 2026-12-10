@@ -157,7 +157,9 @@ export interface StoreTransaction {
   // change count.
   readonly writeReturn: (write: ReturnWrite) => Promise<void>;
 
-  // Appends the entry to the item's history, and adds 1 to the item's change count.
+  // Appends the entry to the item's history, and adds 1 to the item's change count. A `cancel`,
+  // `retry` or `report` entry adds 1 only when the item's stored evaluation read its key, or when the
+  // item has none.
   readonly writeHistoryEntry: (write: HistoryWrite) => Promise<void>;
 
   // oldest first

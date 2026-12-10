@@ -33,9 +33,11 @@ flowchart LR
 
 A wanted run is one start the item's flow asked for that no attempt has taken yet. A seat is one
 place in a limit: a claimed attempt holds one in each limit that counts it. An item's change count
-goes up by 1 for each cause that can change its evaluation: its filing, each history entry, an edit,
-and a claim, settle or return under one of its keys. An item is stale while its change count has
-moved past the count its stored evaluation was computed at.
+goes up by 1 for each cause that can change its evaluation: its filing, an edit, a message, a close,
+a filed item's end, and a claim, settle or return under one of its keys. A `cancel`, `retry` or
+`report` entry counts only when the stored evaluation read its key, or when the item has no stored
+evaluation yet. An item is stale while its change count has moved past the count its stored
+evaluation was computed at.
 
 A worker, such as an agent session host, runs an attempt for boxxy. Dispatch reaches it through the
 worker port, which the model lib declares with its start request, its readings and the promises each
