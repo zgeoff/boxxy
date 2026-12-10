@@ -13,7 +13,7 @@
     },
     // the host starts the evaluator's entry by its path, so no import reaches it
     "adapters/evaluator-subprocess": {
-      "entry": ["src/**/*.test.ts", "src/run-evaluator.ts"]
+      "entry": ["src/**/*.test.ts", "bench/*.bench.ts", "src/run-evaluator.ts"]
     }
   }
 }
