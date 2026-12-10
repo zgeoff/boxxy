@@ -33,6 +33,10 @@
     "@zgeoff/std": "catalog:",
     "zod": "catalog:"
   },
+  "devDependencies": {
+    "@zgeoff/rig": "catalog:",
+    "tiny-invariant": "catalog:"
+  },
   "engines": {
     "bun": ">=1.3",
     "node": ">=24"

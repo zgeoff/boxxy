@@ -68,6 +68,10 @@
         "@zgeoff/std": "catalog:",
         "zod": "catalog:",
       },
+      "devDependencies": {
+        "@zgeoff/rig": "catalog:",
+        "tiny-invariant": "catalog:",
+      },
     },
     "adapters/git-subprocess": {
       "name": "@boxxy/git-subprocess",
