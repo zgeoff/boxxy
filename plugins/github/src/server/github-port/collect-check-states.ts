@@ -41,17 +41,18 @@ export function collectCheckStates(
     ...[...newest.values()].map((run) => ({ name: run.name, state: pickRunState(run) })),
   ];
 
-  const states: Record<string, CheckState> = {};
+  // a Map, because a plain object already holds inherited names such as `constructor`
+  const states = new Map<string, CheckState>();
 
   for (const reading of readings) {
-    const seen = states[reading.name];
+    const seen = states.get(reading.name);
 
     if (seen === undefined || stateRanks[reading.state] > stateRanks[seen]) {
-      states[reading.name] = reading.state;
+      states.set(reading.name, reading.state);
     }
   }
 
-  return states;
+  return Object.fromEntries(states);
 }
 
 const failedStates = new Set(['failure', 'error']);

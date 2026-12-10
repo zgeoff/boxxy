@@ -23,6 +23,15 @@ test.each([
   },
 );
 
+test('it reads a red check run named after an inherited property as failure', () => {
+  const states = collectCheckStates(
+    [{ id: 1, appID: 15_368, name: 'constructor', status: 'completed', conclusion: 'failure' }],
+    [],
+  );
+
+  expect(states).toStrictEqual(Object.fromEntries([['constructor', 'failure']]));
+});
+
 test.each([
   ['success', 'success'],
   ['failure', 'failure'],
