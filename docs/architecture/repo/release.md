@@ -51,10 +51,11 @@ failed jobs of that run. The rerun skips each version npm already holds
 ## The packages
 
 Every package folder under `apps/`, `modules/`, `adapters/`, `libs/` and `packages/` publishes as
-`@boxxy/<folder>`. A published package ships its source with no bundler, so every `@boxxy/*` package
-it imports must be on npm too. boxxy therefore keeps no private package in those folders. Each
-package ships its TypeScript source, its declarations in `dist/`, its README and the license, with
-`publishConfig.access` set to `public`.
+`@boxxy/<folder>`, unless its `package.json` sets `"private": true`. A published package ships its
+source with no bundler, so every `@boxxy/*` package it imports must be on npm too. Keep a package
+private only until its first release, and import it from no published package while it is private.
+Each package ships its TypeScript source, its declarations in `dist/`, its README and the license,
+with `publishConfig.access` set to `public`.
 
 The pack job refuses a package whose tarball would break on install. It packs each package, reads
 the file list, and fails the run before the release job when an `exports` target has no packed file,
@@ -80,9 +81,9 @@ one release pull request, because it needs every package at once to give them on
 `node-workspace` runs with `"merge": false` and only updates the `@boxxy/*` dependency ranges.
 
 To add a package, add its entry under `packages` and its component name to the `linked-versions`
-plugin's `components`. `release-please-config.test.ts` fails while any package folder lacks either.
-Before 1.0, a breaking change raises the minor version and any other releasable change raises the
-patch.
+plugin's `components`. `release-please-config.test.ts` fails while any public package folder lacks
+either. To release a private package, remove its `"private": true` in the same pull request. Before
+1.0, a breaking change raises the minor version and any other releasable change raises the patch.
 
 ## The first publish of a new name
 
