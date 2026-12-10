@@ -361,9 +361,9 @@ async function runPlacing(
   };
 }
 
-// One store transaction, written only while the item stays open and its change count holds the
-// value read before the evaluation. Each entry it writes under a key the flow read counts a change,
-// which leaves the item stale for the next evaluation.
+// One store transaction, written only while the item stays open and stale at the change count read
+// before the evaluation. Each entry it writes under a key the flow read counts a change, which
+// leaves the item stale for the next evaluation.
 async function writeRefresh(
   transaction: StoreTransaction,
   refresh: Refresh,
@@ -372,9 +372,14 @@ async function writeRefresh(
   const item = refresh.state.item;
 
   const changes = await transaction.readChanges(item.key);
+  const evaluated = await transaction.readEvaluatedChanges(item.key);
   const current = await transaction.readItem(item.key);
 
-  if (changes !== refresh.state.changes || current?.ended !== null) {
+  if (
+    changes !== refresh.state.changes ||
+    evaluated === refresh.state.changes ||
+    current?.ended !== null
+  ) {
     return;
   }
 

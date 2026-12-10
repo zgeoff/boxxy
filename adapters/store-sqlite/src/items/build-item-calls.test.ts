@@ -712,6 +712,24 @@ test('#runRefresh writes one item.ended when a second refresh ends the item duri
   expect(facts.map((fact) => fact.type)).toStrictEqual(['item.filed', 'item.ended']);
 });
 
+test('#runRefresh writes nothing over a newer refresh that evaluated the item at the same change count', async () => {
+  const ctx = await setupTest();
+  const first = await ctx.putLive();
+
+  const second = await ctx.putLive({
+    run: "async (item, steps) => { await steps.draft.start('draft/2', { brief: item.fields.brief }); }",
+  });
+
+  await ctx.file(second, { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 });
+  await ctx.refreshWhile(first, 2000, () => ctx.refresh(second, 1500));
+
+  const wanted = await ctx.readWantedRuns();
+
+  expect(wanted).toStrictEqual([
+    expect.objectContaining({ key: 'draft/2', version: second.hash, stale: false }),
+  ]);
+});
+
 test('#writeRetry leaves an item fresh when its stored evaluation never read the key', async () => {
   const ctx = await setupTest();
   const live = await ctx.putLive();
