@@ -151,12 +151,12 @@
         "@zgeoff/std": "catalog:",
         "tiny-invariant": "catalog:",
         "ts-pattern": "catalog:",
+        "zod": "catalog:",
       },
       "devDependencies": {
         "@boxxy/auth-oauth": "workspace:*",
         "@orpc/client": "catalog:",
         "@zgeoff/testing": "catalog:",
-        "zod": "catalog:",
       },
     },
     "libs/content-hash": {

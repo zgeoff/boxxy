@@ -48,13 +48,13 @@
     "@orpc/server": "catalog:",
     "@zgeoff/std": "catalog:",
     "tiny-invariant": "catalog:",
-    "ts-pattern": "catalog:"
+    "ts-pattern": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@boxxy/auth-oauth": "workspace:*",
     "@orpc/client": "catalog:",
-    "@zgeoff/testing": "catalog:",
-    "zod": "catalog:"
+    "@zgeoff/testing": "catalog:"
   },
   "engines": {
     "bun": ">=1.3",
