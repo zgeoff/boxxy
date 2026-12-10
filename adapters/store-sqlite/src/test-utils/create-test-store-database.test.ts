@@ -6,7 +6,9 @@ test('it opens a store that holds the migrated tables', async () => {
   const sqlite = await createTestStoreDatabase();
 
   const tables = sqlite
-    .query("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'kysely_%'")
+    .query(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'kysely_%' AND name NOT LIKE 'sqlite_%'",
+    )
     .all();
 
   expect(tables).toIncludeSameMembers([
@@ -16,6 +18,8 @@ test('it opens a store that holds the migrated tables', async () => {
     { name: 'seats' },
     { name: 'history' },
     { name: 'pool_backoffs' },
+    { name: 'outbox' },
+    { name: 'outbox_cursors' },
   ]);
 });
 

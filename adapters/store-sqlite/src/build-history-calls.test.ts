@@ -78,6 +78,10 @@ async function setupTest() {
       store.withTransaction((transaction) => transaction.readHistoryAtClaim(item, key)),
     readReturnCounts: (item: string) =>
       store.withTransaction((transaction) => transaction.readReturnCounts(item)),
+    readFacts: () =>
+      store.withTransaction((transaction) =>
+        transaction.readFacts({ after: 0, through: null, limit: 100 }),
+      ),
 
     seed: {
       wantedRun: wantKey,
@@ -127,7 +131,15 @@ test('it resets the return count of a key at its retry', async () => {
 
   await ctx.seed.returnedAttempt('bx-1', 'build/1');
 
-  await writeRetry({ store: ctx.store, item: 'bx-1', key: 'build/1' });
+  await writeRetry({
+    store: ctx.store,
+    item: 'bx-1',
+    key: 'build/1',
+    by: 'owner',
+    version: 'v-hash-1',
+    try: false,
+    now: 5000,
+  });
 
   const counts = await ctx.readReturnCounts('bx-1');
 
@@ -139,7 +151,15 @@ test('it counts the returns claimed after the latest retry', async () => {
 
   await ctx.seed.returnedAttempt('bx-1', 'build/1');
 
-  await writeRetry({ store: ctx.store, item: 'bx-1', key: 'build/1' });
+  await writeRetry({
+    store: ctx.store,
+    item: 'bx-1',
+    key: 'build/1',
+    by: 'owner',
+    version: 'v-hash-1',
+    try: false,
+    now: 5000,
+  });
 
   await ctx.seed.returnedAttempt('bx-1', 'build/1');
 
@@ -153,7 +173,15 @@ test('it takes a new wanted time for a key wanted again after its retry', async 
 
   await ctx.seed.settledAttempt('bx-1', 'build/1');
 
-  await writeRetry({ store: ctx.store, item: 'bx-1', key: 'build/1' });
+  await writeRetry({
+    store: ctx.store,
+    item: 'bx-1',
+    key: 'build/1',
+    by: 'owner',
+    version: 'v-hash-1',
+    try: false,
+    now: 5000,
+  });
 
   const times = await ctx.store.withTransaction((transaction) =>
     transaction.readWantedTimes('bx-1'),
@@ -168,7 +196,15 @@ test('it takes a new wanted time for a key already wanted again at its retry', a
   await ctx.seed.returnedAttempt('bx-1', 'build/1');
   await ctx.seed.wantedRun('bx-1', 'build/1');
 
-  await writeRetry({ store: ctx.store, item: 'bx-1', key: 'build/1' });
+  await writeRetry({
+    store: ctx.store,
+    item: 'bx-1',
+    key: 'build/1',
+    by: 'owner',
+    version: 'v-hash-1',
+    try: false,
+    now: 5000,
+  });
 
   const times = await ctx.store.withTransaction((transaction) =>
     transaction.readWantedTimes('bx-1'),
@@ -180,7 +216,15 @@ test('it takes a new wanted time for a key already wanted again at its retry', a
 test('it cuts the history at the first claim under a key', async () => {
   const ctx = await setupTest();
 
-  await writeRetry({ store: ctx.store, item: 'bx-1', key: 'build/1' });
+  await writeRetry({
+    store: ctx.store,
+    item: 'bx-1',
+    key: 'build/1',
+    by: 'owner',
+    version: 'v-hash-1',
+    try: false,
+    now: 5000,
+  });
 
   await ctx.seed.settledAttempt('bx-1', 'build/1');
 
@@ -194,7 +238,15 @@ test('it cuts the history at the first claim under a key', async () => {
 test('it answers null for the history at the claim of a key with no claim', async () => {
   const ctx = await setupTest();
 
-  await writeRetry({ store: ctx.store, item: 'bx-1', key: 'build/1' });
+  await writeRetry({
+    store: ctx.store,
+    item: 'bx-1',
+    key: 'build/1',
+    by: 'owner',
+    version: 'v-hash-1',
+    try: false,
+    now: 5000,
+  });
 
   const history = await ctx.readHistoryAtClaim('bx-1', 'build/1');
 
@@ -205,12 +257,52 @@ test('it reads the history oldest first', async () => {
   const ctx = await setupTest();
 
   await writeCancel({ store: ctx.store, item: 'bx-1', key: 'build/1', step: 'build' });
-  await writeRetry({ store: ctx.store, item: 'bx-1', key: 'build/1' });
+
+  await writeRetry({
+    store: ctx.store,
+    item: 'bx-1',
+    key: 'build/1',
+    by: 'owner',
+    version: 'v-hash-1',
+    try: false,
+    now: 5000,
+  });
 
   const history = await ctx.readHistory('bx-1');
 
   expect(history).toStrictEqual([
     { kind: 'cancel', sequence: 1, key: 'build/1', step: 'build' },
     { kind: 'retry', sequence: 2, key: 'build/1' },
+  ]);
+});
+
+test('#writeRetry records run.retried with the person who reopened the key', async () => {
+  const ctx = await setupTest();
+
+  await ctx.seed.wantedRun('bx-1', 'build/1');
+
+  await writeRetry({
+    store: ctx.store,
+    item: 'bx-1',
+    key: 'build/1',
+    by: 'owner',
+    version: 'v-hash-1',
+    try: false,
+    now: Date.UTC(2026, 11, 8, 9, 30),
+  });
+
+  const facts = await ctx.readFacts();
+
+  expect(facts).toStrictEqual([
+    {
+      sequence: 1,
+      type: 'run.retried',
+      item: 'bx-1',
+      at: '2026-12-08T09:30:00.000Z',
+      version: 'v-hash-1',
+      try: false,
+      key: 'build/1',
+      by: 'owner',
+    },
   ]);
 });

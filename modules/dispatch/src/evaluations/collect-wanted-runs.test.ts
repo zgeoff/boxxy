@@ -35,6 +35,15 @@ function setupTest() {
         timeoutMinutes: null,
       }),
     ],
+    ranWith: {
+      'build-v1': {
+        recipeHash: 'rh-build-1',
+        worker: 'agent',
+        function: null,
+        inputs: { 'prompts/build.md': 'ch-prompt-1' },
+      },
+      'review-v1': { recipeHash: 'rh-review-1', worker: 'agent', function: null, inputs: {} },
+    },
     builds: definePool({
       name: 'builds',
       takes: { step: build },
@@ -63,6 +72,7 @@ test('it gives a wanted start its field bag, its pool and its sort key', () => {
         },
       ],
       recipes: ctx.recipes,
+      ranWith: ctx.ranWith,
       pools: [ctx.builds],
       wantedTimes: [],
       now: 2000,
@@ -82,6 +92,14 @@ test('it gives a wanted start its field bag, its pool and its sort key', () => {
         recipe: 'build-v1',
         worker: 'agent',
         version: 'live',
+      },
+      itemType: 'bug',
+      try: false,
+      ranWith: {
+        recipeHash: 'rh-build-1',
+        worker: 'agent',
+        function: null,
+        inputs: { 'prompts/build.md': 'ch-prompt-1' },
       },
       wantedAt: 2000,
       pool: 'builds',
@@ -110,11 +128,40 @@ test('it keeps the wanted time of a key the item already wants', () => {
         },
       ],
       recipes: ctx.recipes,
+      ranWith: ctx.ranWith,
       pools: [ctx.builds],
       wantedTimes: [{ key: 'build/1', wantedAt: 1000 }],
       now: 9000,
     }),
   ).toStrictEqual([expect.objectContaining({ wantedAt: 1000, sortKey: [0, 1000, 500] })]);
+});
+
+test('it marks a wanted run of an item on a draft as a try', () => {
+  const ctx = setupTest();
+
+  expect(
+    collectWantedRuns({
+      item: { key: 'bx-1', type: 'bug', fields: {}, filedAt: 500 },
+      runsOn: 'draft',
+      intents: [
+        {
+          kind: 'start',
+          key: 'build/1',
+          step: 'build',
+          recipe: 'build-v1',
+          state: 'wanted',
+          input: { spec: 'Fix the parser' },
+          continues: null,
+          fields: {},
+        },
+      ],
+      recipes: ctx.recipes,
+      ranWith: ctx.ranWith,
+      pools: [ctx.builds],
+      wantedTimes: [],
+      now: 1000,
+    }),
+  ).toStrictEqual([expect.objectContaining({ key: 'build/1', try: true })]);
 });
 
 test('it gives a run that no pool takes neither a pool nor a sort key', () => {
@@ -137,6 +184,7 @@ test('it gives a run that no pool takes neither a pool nor a sort key', () => {
         },
       ],
       recipes: ctx.recipes,
+      ranWith: ctx.ranWith,
       pools: [ctx.builds],
       wantedTimes: [],
       now: 1000,
@@ -165,6 +213,7 @@ test('it skips every intent that is no wanted start', () => {
         { kind: 'cancel', key: 'review/1' },
       ],
       recipes: ctx.recipes,
+      ranWith: ctx.ranWith,
       pools: [ctx.builds],
       wantedTimes: [],
       now: 1000,

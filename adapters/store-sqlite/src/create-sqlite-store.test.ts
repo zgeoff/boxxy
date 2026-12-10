@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { claimNext, collectWantedRuns, writeEvaluation } from '@boxxy/dispatch';
+import type { DispatchStore } from '@boxxy/dispatch';
 import { buildMockStoredEvaluation } from '@boxxy/dispatch/test-utils/build-mock-stored-evaluation';
 import { buildMockStoredWantedRun } from '@boxxy/dispatch/test-utils/build-mock-stored-wanted-run';
 import { buildMockWantedRun } from '@boxxy/dispatch/test-utils/build-mock-wanted-run';
@@ -82,6 +83,11 @@ async function setupTest() {
         },
       ],
       recipes,
+      ranWith: {
+        'build-agent': { recipeHash: 'rh-1', worker: 'agent', function: null, inputs: {} },
+        'build-script': { recipeHash: 'rh-2', worker: 'script', function: null, inputs: {} },
+        'review-agent': { recipeHash: 'rh-3', worker: 'agent', function: null, inputs: {} },
+      },
       pools: policy.pools,
       wantedTimes: input.wantedTimes,
       now: input.now,
@@ -92,6 +98,21 @@ async function setupTest() {
     policy,
     query: (statement: string) => sqlite.query(statement).all(),
     collectRun,
+
+    readFacts: () =>
+      store.withTransaction((transaction) =>
+        transaction.readFacts({ after: 0, through: null, limit: 100 }),
+      ),
+
+    // the store, but each transaction rolls back once its work has run
+    rollingBackStore: {
+      withTransaction: (work) =>
+        store.withTransaction(async (transaction) => {
+          await work(transaction);
+
+          throw new Error('the transaction rolled back');
+        }),
+    } satisfies DispatchStore,
     seed: {
       // an item filed and evaluated once, wanting one run
       wantedRun: async (input: Omit<RunInput, 'wantedTimes'>) => {
@@ -138,7 +159,7 @@ test('it reads back the wanted runs an evaluation wrote', async () => {
   const runs = await ctx.store.withTransaction((transaction) => transaction.readWantedRuns());
 
   expect(runs).toStrictEqual([
-    { ...run, item: 'bx-1', attempt: 1, version: 'v-hash-2', stale: false },
+    { ...run, item: 'bx-1', attempt: 1, version: 'v-hash-2', flow: 'fix', stale: false },
   ]);
 });
 
@@ -260,6 +281,9 @@ test('it writes a claim as a starting attempt with its seats, and removes the wa
       {
         attempt_id: attemptId,
         item: 'bx-1',
+        item_type: 'bug',
+        flow: 'fix',
+        try: 0,
         key: 'build/1',
         step: run.step,
         attempt: 1,
@@ -402,6 +426,74 @@ test('#claimNext takes the run with the lowest sort key that fits under the limi
     key: 'build/1',
     pool: 'builds',
   });
+});
+
+test('#claimNext writes attempt.claimed in its transaction', async () => {
+  const ctx = await setupTest();
+
+  await ctx.seed.wantedRun({
+    item: 'bx-1',
+    key: 'build/1',
+    step: 'build',
+    recipe: 'build-agent',
+    urgent: true,
+    now: 1000,
+  });
+
+  await claimNext({ store: ctx.store, policy: ctx.policy, now: Date.UTC(2026, 11, 8, 9, 30) });
+
+  const facts = await ctx.readFacts();
+
+  expect(facts).toStrictEqual([
+    {
+      sequence: 1,
+      type: 'attempt.claimed',
+      item: 'bx-1',
+      at: '2026-12-08T09:30:00.000Z',
+      version: 'v-hash-1',
+      try: false,
+      attempt: {
+        itemType: 'bug',
+        flow: 'fix',
+        step: 'build',
+        key: 'build/1',
+        attemptId: expect.stringMatching(/^at_/u),
+        attempt: 1,
+      },
+      with: {
+        recipe: 'build-agent',
+        recipeHash: 'rh-1',
+        worker: 'agent',
+        function: null,
+        inputs: {},
+        input: { spec: 'Fix the parser' },
+      },
+      seats: ['agent-sessions'],
+      pool: 'builds',
+    },
+  ]);
+});
+
+test('#claimNext writes no fact and no attempt when its transaction rolls back', async () => {
+  const ctx = await setupTest();
+
+  await ctx.seed.wantedRun({
+    item: 'bx-1',
+    key: 'build/1',
+    step: 'build',
+    recipe: 'build-agent',
+    urgent: true,
+    now: 1000,
+  });
+
+  const claimed = claimNext({ store: ctx.rollingBackStore, policy: ctx.policy, now: 2000 });
+
+  await expect(claimed).rejects.toThrow('the transaction rolled back');
+
+  expect({
+    facts: await ctx.readFacts(),
+    attempts: ctx.query('SELECT attempt_id FROM attempts'),
+  }).toStrictEqual({ facts: [], attempts: [] });
 });
 
 test('#claimNext claims nothing while the limit blocks every waiting run', async () => {

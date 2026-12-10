@@ -3,6 +3,7 @@ import { buildSQLiteDialect } from '@zgeoff/kysely-bun-sqlite';
 import { Kysely, sql } from 'kysely';
 import { Migrator } from 'kysely/migration';
 import { dispatchTablesMigration } from './dispatch-tables-migration.ts';
+import { outboxMigration } from './outbox-migration.ts';
 
 // Kysely's SQLite adapter reports no transactional DDL, so its Migrator opens no transaction; the
 // runner opens one itself, around every migration and its record.
@@ -31,6 +32,7 @@ export async function runStoreMigrations(sqlite: Database): Promise<void> {
 // Kysely runs the migrations in the order of their names, and skips each one the file has run.
 const migrations = {
   '0001-dispatch-tables': dispatchTablesMigration,
+  '0002-outbox': outboxMigration,
 };
 
 async function runMigrator(db: Kysely<unknown>): Promise<void> {

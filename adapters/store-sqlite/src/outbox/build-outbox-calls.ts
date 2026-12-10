@@ -1,0 +1,70 @@
+import type { StoreTransaction } from '@boxxy/dispatch';
+import { factSchema } from '@boxxy/model';
+import { isRecord } from '@zgeoff/std';
+import type { Kysely } from 'kysely';
+import invariant from 'tiny-invariant';
+import { parseJSON } from '../parse-json.ts';
+import type { StoreTables } from '../types.ts';
+
+type OutboxCalls = Pick<StoreTransaction, 'writeFact' | 'readFacts' | 'readCursor' | 'writeCursor'>;
+
+// The store's calls on the outbox and the cursors of its readers, inside one transaction. A fact is
+// stored as JSON text with its time, and takes its sequence from the outbox row.
+export function buildOutboxCalls(db: Kysely<StoreTables>): OutboxCalls {
+  return {
+    writeFact: async (write) => {
+      const fact = { ...write.fact, at: new Date(write.at).toISOString() };
+
+      await db
+        .insertInto('outbox')
+        .values({ fact: JSON.stringify(fact) })
+        .execute();
+    },
+
+    readFacts: async (read) => {
+      let query = db
+        .selectFrom('outbox')
+        .selectAll()
+        .where('sequence', '>', read.after)
+        .orderBy('sequence')
+        .limit(read.limit);
+
+      if (read.through !== null) {
+        query = query.where('sequence', '<=', read.through);
+      }
+
+      const rows = await query.execute();
+
+      return rows.map((row) => {
+        invariant(row.sequence !== null, 'an outbox row has no sequence');
+
+        const fact = parseJSON(row.fact);
+
+        invariant(isRecord(fact), `the fact ${row.sequence} is no JSON object`);
+
+        return factSchema.parse({ ...fact, sequence: row.sequence });
+      });
+    },
+
+    readCursor: async (reader) => {
+      const row = await db
+        .selectFrom('outbox_cursors')
+        .select(['sequence', 'retry_through'])
+        .where('kind', '=', reader.kind)
+        .where('name', '=', reader.name)
+        .executeTakeFirst();
+
+      return row === undefined ? null : { sequence: row.sequence, retryThrough: row.retry_through };
+    },
+
+    writeCursor: async (reader, cursor) => {
+      const values = { sequence: cursor.sequence, retry_through: cursor.retryThrough };
+
+      await db
+        .insertInto('outbox_cursors')
+        .values({ kind: reader.kind, name: reader.name, ...values })
+        .onConflict((conflict) => conflict.columns(['kind', 'name']).doUpdateSet(values))
+        .execute();
+    },
+  };
+}

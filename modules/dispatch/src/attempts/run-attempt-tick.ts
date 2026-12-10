@@ -1,5 +1,6 @@
 import type { Result } from '@boxxy/engine';
 import type {
+  AttemptRef,
   HostedAttempt,
   Settled,
   StartRequest,
@@ -12,6 +13,7 @@ import { match } from 'ts-pattern';
 import type {
   AttemptState,
   DispatchStore,
+  FactDraft,
   ReturnReason,
   SettleWrite,
   StoreTransaction,
@@ -77,13 +79,23 @@ function runMove(input: AttemptTickInput, move: AttemptMove): Promise<AttemptSta
   return match(move)
     .returnType<Promise<AttemptState>>()
     .with({ kind: 'start' }, (started) =>
-      writeOpenState(input, 'running', (transaction) =>
-        transaction.writeAttemptState({
+      writeOpenState(input, 'running', async (transaction) => {
+        await transaction.writeAttemptState({
           attemptId: input.attempt.attemptId,
           state: 'running',
           started: { session: started.session, recorded: started.recorded, startedAt: input.now },
-        }),
-      ),
+        });
+
+        await transaction.writeFact({
+          fact: {
+            type: 'attempt.started',
+            ...toEnvelope(input.attempt),
+            attempt: toAttemptRef(input.attempt),
+            recorded: started.recorded,
+          },
+          at: input.now,
+        });
+      }),
     )
     .with({ kind: 'reconcile' }, () =>
       writeOpenState(input, 'reconciling', (transaction) =>
@@ -175,6 +187,21 @@ function isOpen(state: AttemptState): boolean {
   );
 }
 
+function toEnvelope(attempt: StoredAttempt): Pick<FactDraft, 'item' | 'version' | 'try'> {
+  return { item: attempt.item, version: attempt.version, try: attempt.try };
+}
+
+function toAttemptRef(attempt: StoredAttempt): AttemptRef {
+  return {
+    itemType: attempt.itemType,
+    flow: attempt.flow,
+    step: attempt.step,
+    key: attempt.key,
+    attemptId: attempt.attemptId,
+    attempt: attempt.attempt,
+  };
+}
+
 // A second start under the same attempt id starts nothing, so a start the worker already took
 // answers with the first start's answer.
 async function runStart(input: AttemptTickInput): Promise<AttemptState> {
@@ -242,6 +269,20 @@ function writeEnd(input: AttemptTickInput, end: AttemptEnd): Promise<AttemptStat
           touched: settle.touched,
         });
 
+        // An attempt with no reading has no known usage, and the fact never claims a zero.
+        await transaction.writeFact({
+          fact: {
+            type: 'attempt.settled',
+            ...toEnvelope(current),
+            attempt: toAttemptRef(current),
+            how: settle.settled,
+            value: settle.value ?? null,
+            usage: settle.usage ?? { kind: 'unavailable' },
+            touched: settle.touched,
+          },
+          at: input.now,
+        });
+
         // An attempt that ran to its end ends the pool's returns in a row.
         if (state !== 'cancelled') {
           await transaction.removePoolBackoff(current.pool);
@@ -259,6 +300,17 @@ function writeEnd(input: AttemptTickInput, end: AttemptEnd): Promise<AttemptStat
           attemptId: current.attemptId,
           reason: returned.reason,
           usage: returned.usage,
+        });
+
+        await transaction.writeFact({
+          fact: {
+            type: 'attempt.returned',
+            ...toEnvelope(current),
+            attempt: toAttemptRef(current),
+            reason: returned.reason,
+            usage: returned.usage,
+          },
+          at: input.now,
         });
 
         if (returned.backoff) {

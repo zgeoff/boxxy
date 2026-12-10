@@ -175,9 +175,12 @@ async function readStoredAttempt(
   return {
     attemptId: row.attempt_id,
     item: row.item,
+    itemType: row.item_type,
+    flow: row.flow,
     key: row.key,
     step: row.step,
     recipe: row.recipe,
+    try: row.try === 1,
     version: row.version,
     attempt: row.attempt,
     input: parseJSON(row.input),
