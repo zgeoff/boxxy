@@ -25,6 +25,7 @@
   },
   "scripts": {
     "build": "rm -rf dist && tsrs -p tsconfig.build.json",
+    "generate": "bun src/migrations/write-table-types.ts",
     "typecheck": "tsrs --fast --noEmit"
   },
   "dependencies": {

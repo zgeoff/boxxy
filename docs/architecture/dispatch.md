@@ -93,3 +93,6 @@ the first read. A deferred transaction would read, then fail on a lock another w
 between. The adapter's migrations create the stored evaluations, the wanted runs, the attempts and
 the seats. A field bag, a sort key, an input and each part of a stored evaluation sit in their
 columns as JSON text, and every time is in milliseconds since the epoch.
+
+After you change a migration, run `bun run generate` in the adapter to write its table types from
+the migrations. A test fails while the committed types differ from the migrations.

@@ -1,5 +1,5 @@
-// The tables as Kysely reads and writes them. Times are ms since the epoch, and each json column
-// holds JSON text.
+// The tables as Kysely reads and writes them, written from the migrations by
+// `bun run generate`. Times are ms since the epoch, and each json column holds JSON text.
 export interface StoreTables {
   readonly item_evaluations: {
     readonly item: string;
