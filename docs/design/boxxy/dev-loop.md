@@ -63,7 +63,7 @@ Its procedures, by name, are these:
 ### Errors
 
 A refusal is a declared error, never an output. Read [the CLI](../../architecture/cli.md#errors)
-for the error's shape on stderr and the exit code each family picks.
+for the error's shape on stderr and the exit code of each family.
 
 ### The build
 

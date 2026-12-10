@@ -8,25 +8,26 @@ the server through the contract's client.
 
 The working tree is the folder the command runs in, which holds the deployment's source files.
 
-[The API contract](./contract.md) owns the procedures, their effects and their declared errors.
-[Versions and the evaluator](./versions.md) owns the build, the bundle and the hashes, and
-[the kit](./kit.md#the-check) owns the check and its faults. The commands that call the server are
+Read [the API contract](./contract.md) for the procedures, their effects and their declared errors,
+[versions and the evaluator](./versions.md) for the build, the bundle and the hashes, and
+[the kit](./kit.md#the-check) for the check and its faults. The commands that call the server are
 designed in [developing a deployment](../design/boxxy/dev-loop.md#commands), and no server serves
 them yet.
 
 ## The command tree
 
 `@zgeoff/orpc-cli` generates one command per procedure from the contract, with flags from the input
-schema. The CLI's config hides four generated commands and writes each by hand, because each one
-reads the working tree: `build`, `check`, `plan` and `draft put`. It also names three commands more
-shortly than their procedures: `boxxy plan`, `boxxy why` and `boxxy try`.
+schema. The CLI's config hides four generated commands, and a hand-written command replaces each
+one, because each one reads the working tree: `build`, `check`, `plan` and `draft put`. The config
+also gives three commands shorter names than their procedures: `boxxy plan`, `boxxy why` and
+`boxxy try`.
 
 `apps/cli/cli.json` holds the command tree, so a pull request that changes a command shows the
 change in its diff. It holds each generated command's usage line, flags and output schema. For the
 four hand-written commands, `@zgeoff/orpc-cli` records only the usage line, so a change to their
 output shows in [the contract's snapshot](./contract.md#the-snapshot). After you change the contract
-or the CLI's config, run `bun run render:cli` to write the file again. Its test fails when the
-committed file differs from the tree.
+or the CLI's config, run `bun run render:cli` to write the file again.
+`scripts/cli/write-cli-snapshot.test.ts` fails when the committed file differs from the tree.
 
 `--human` prints the whole result for a person to read. For `boxxy plan`, it prints the wanted runs
 the working tree changes, before and after, then each other list of the plan that holds anything:
@@ -37,9 +38,9 @@ threw.
 `loadHistory` reads. Redirect it into the fixture file, such as
 `boxxy history pull item-412 > fixtures/item-412.json`.
 
-`boxxy try` does less than [developing a deployment](../design/boxxy/dev-loop.md#commands) designs.
-It prints the filed try. `try.file` returns no stream, so the CLI prints no settled run and no
-comparison with the past run.
+`boxxy try` prints the filed try. `try.file` returns no stream, so the CLI prints neither the
+settled run nor the comparison with the past run that
+[developing a deployment](../design/boxxy/dev-loop.md#commands) designs.
 
 ## The working tree
 
@@ -50,10 +51,10 @@ folder. Outside a git repo, nothing is ignored, and the CLI reads every other fi
 tree. `plan` and `draft put` send those files to the server as text. The build's hash covers only
 the bundle, so a file that the deployment never imports leaves `boxxy build`'s hash as it is.
 
-The server bundles the plug-ins its install names. The CLI has no install, so it treats each package
-in the deployment's `dependencies` that resolves from the working tree as a plug-in the deployment
-may import. A deployment that imports a dependency that is no plug-in builds locally, and the
-server's put refuses it.
+The server bundles the plug-ins listed in its install. The CLI has no install, so it treats each
+package in the deployment's `dependencies` that resolves from the working tree as a plug-in the
+deployment may import. A deployment that imports a dependency that isn't a plug-in builds locally,
+and the server's put refuses it.
 
 ## The local check
 
@@ -78,7 +79,8 @@ covers the deployment files, so the server's version hash differs from it.
 ## Errors
 
 A declared error goes to stderr as `{ "error": { "code", "message", "next", "family" } }`, with
-`file` and `line` when the error points at a line of the deployment. The family picks the exit code:
+`file` and `line` when the error points at a line of the deployment. Each family has its own exit
+code:
 
 | Family        | Exit code |
 | ------------- | --------- |

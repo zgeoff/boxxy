@@ -15,8 +15,7 @@ export async function readWorkingTree(
   readGitPaths: ReadGitPaths,
 ): Promise<SourceFiles> {
   const gitPaths = await readGitPaths(root);
-
-  const listed = gitPaths === null ? await readPaths(root, '') : gitPaths;
+  const listed = await (gitPaths ?? readPaths(root, ''));
 
   const kept = listed
     .filter((relative) => relative.split('/').every((name) => isKeptName(name)))

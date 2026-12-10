@@ -20,7 +20,7 @@ the errors a call can answer.
 
 The `boxxy` command is generated from that contract. It builds and checks a deployment's working
 tree without a server, and calls the server for every other command. Read [the CLI](./cli.md) for
-what the local check skips, which files it reads, and how a declared error picks the exit code.
+what the local check skips, which files the CLI reads, and the exit code of each error family.
 
 ## Declarations
 

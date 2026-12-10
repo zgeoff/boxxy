@@ -60,7 +60,9 @@ test('it fails the check of a deployment whose recipe runs a function no plug-in
 
   const result = await ctx.run(['check'], null);
 
-  expect({ ...result, stdout: JSON.parse(result.stdout) }).toStrictEqual({
+  const stdout: unknown = JSON.parse(result.stdout);
+
+  expect({ ...result, stdout }).toStrictEqual({
     exitCode: 1,
     stdout: {
       version: expect.stringMatching(/^[0-9a-f]{64}$/u),
@@ -89,7 +91,9 @@ test('it passes the check of a deployment whose plug-in declares the function it
 
   const result = await ctx.run(['check'], null);
 
-  expect({ ...result, stdout: JSON.parse(result.stdout) }).toStrictEqual({
+  const stdout: unknown = JSON.parse(result.stdout);
+
+  expect({ ...result, stdout }).toStrictEqual({
     exitCode: 0,
     stdout: {
       version: expect.stringMatching(/^[0-9a-f]{64}$/u),
@@ -119,7 +123,9 @@ test('it lists the reporter bindings of a deployment whose check finds a fault',
 
   const result = await ctx.run(['check'], null);
 
-  expect({ ...result, stdout: JSON.parse(result.stdout) }).toStrictEqual({
+  const stdout: unknown = JSON.parse(result.stdout);
+
+  expect({ ...result, stdout }).toStrictEqual({
     exitCode: 1,
     stdout: {
       version: expect.stringMatching(/^[0-9a-f]{64}$/u),
@@ -137,7 +143,9 @@ test('it reports a working tree that fails to build as a fault of the check', as
 
   const result = await ctx.run(['check'], null);
 
-  expect({ ...result, stdout: JSON.parse(result.stdout) }).toStrictEqual({
+  const stdout: unknown = JSON.parse(result.stdout);
+
+  expect({ ...result, stdout }).toStrictEqual({
     exitCode: 1,
     stdout: {
       version: null,
@@ -163,7 +171,9 @@ test('it prints the hash of the build of the working tree', async () => {
 
   const result = await ctx.run(['build'], null);
 
-  expect({ ...result, stdout: JSON.parse(result.stdout) }).toStrictEqual({
+  const stdout: unknown = JSON.parse(result.stdout);
+
+  expect({ ...result, stdout }).toStrictEqual({
     exitCode: 0,
     stdout: { version: expect.stringMatching(/^[0-9a-f]{64}$/u) },
     stderr: '',
@@ -177,7 +187,9 @@ test('it refuses to build a working tree with no entry file, and names the check
 
   const result = await ctx.run(['build'], null);
 
-  expect({ ...result, stderr: JSON.parse(result.stderr) }).toStrictEqual({
+  const stderr: unknown = JSON.parse(result.stderr);
+
+  expect({ ...result, stderr }).toStrictEqual({
     exitCode: 2,
     stdout: '',
     stderr: {
@@ -429,7 +441,9 @@ test('it sends the server plan the working tree files and prints the plan as JSO
 
   const result = await ctx.run(['plan', '--sample', '0'], server.url);
 
-  expect({ ...result, stdout: JSON.parse(result.stdout), received }).toStrictEqual({
+  const stdout: unknown = JSON.parse(result.stdout);
+
+  expect({ ...result, stdout, received }).toStrictEqual({
     exitCode: 0,
     stdout: {
       version: 'b3a9',
@@ -463,7 +477,9 @@ test('it prints a declared error from the server with its next command, and exit
 
   const result = await ctx.run(['why', 'item-9'], server.url);
 
-  expect({ ...result, stderr: JSON.parse(result.stderr) }).toStrictEqual({
+  const stderr: unknown = JSON.parse(result.stderr);
+
+  expect({ ...result, stderr }).toStrictEqual({
     exitCode: 1,
     stdout: '',
     stderr: {
@@ -759,7 +775,9 @@ test.each([
 
   const result = await ctx.run(argv, standIn.url);
 
-  expect({ ...result, stdout: JSON.parse(result.stdout), received }).toStrictEqual({
+  const stdout: unknown = JSON.parse(result.stdout);
+
+  expect({ ...result, stdout, received }).toStrictEqual({
     exitCode: 0,
     stdout: output,
     stderr: '',
@@ -782,7 +800,9 @@ test('it exits with the usage code when the server refuses the plan with build_f
 
   const result = await ctx.run(['plan'], standIn.url);
 
-  expect({ ...result, stderr: JSON.parse(result.stderr) }).toStrictEqual({
+  const stderr: unknown = JSON.parse(result.stderr);
+
+  expect({ ...result, stderr }).toStrictEqual({
     exitCode: 2,
     stdout: '',
     stderr: {
@@ -801,7 +821,9 @@ test('it refuses a server command when the server URL is not set', async () => {
 
   const result = await ctx.run(['why', 'item-9'], null);
 
-  expect({ ...result, stderr: JSON.parse(result.stderr) }).toStrictEqual({
+  const stderr: unknown = JSON.parse(result.stderr);
+
+  expect({ ...result, stderr }).toStrictEqual({
     exitCode: 2,
     stdout: '',
     stderr: {
