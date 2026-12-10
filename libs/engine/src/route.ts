@@ -4,9 +4,7 @@ import { describeThrown } from './describe-thrown.ts';
 import { formatIssues } from './format-issues.ts';
 import type { FlowFault, Result, RouteInput, Routed } from './types.ts';
 
-// Picks the flow for an item at filing: the item type's schema parses the fields, its constant
-// `flow` or its `route` picks the flow, and the flow's `input` parses the fields again. Pure, like
-// `evaluate`, and synchronous, so a schema with an async refinement throws.
+// Synchronous, as the engine design declares it, so a schema with an async refinement throws.
 export function route(input: RouteInput): Result<Routed, FlowFault> {
   try {
     return pickRoute(input);

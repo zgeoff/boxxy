@@ -3,6 +3,7 @@ import type { HistoryEntry } from '@boxxy/model';
 import type { z } from 'zod';
 import type { AttemptEntry } from './collect-key-records.ts';
 import { collectKeyRecords } from './collect-key-records.ts';
+import { describeThrown } from './describe-thrown.ts';
 import { formatIssues } from './format-issues.ts';
 import { pickVerdict } from './pick-verdict.ts';
 import type {
@@ -28,6 +29,9 @@ interface Replay {
   readonly steps: Readonly<Record<string, StepHandle>>;
   readonly tools: object;
   readonly collectEvaluation: (outcome: FlowOutcome) => Evaluation;
+
+  // the report parses still running, which settle before the evaluation is collected
+  readonly reportParses: readonly Promise<void>[];
 }
 
 type RunState = ReturnType<Run<unknown>['state']>;
@@ -53,7 +57,9 @@ export function buildReplay(input: EvaluateInput): Replay {
   const handles = new Map<string, Run<unknown>>();
 
   const starts: StartIntent[] = [];
-  const others: Intent[] = [];
+
+  // null holds the place of a report whose parse has not settled
+  const others: (Intent | null)[] = [];
 
   const cancelled = new Set<string>();
   const reads = new Set<string>();
@@ -61,7 +67,8 @@ export function buildReplay(input: EvaluateInput): Replay {
   // the hold reason of each used-up key: its attempts or its returns
   const usedUpReasons = new Map<string, string>();
 
-  const faults: FlowFault[] = [];
+  const faults: (FlowFault | null)[] = [];
+  const reportParses: Promise<void>[] = [];
   const counts = { pendingHandles: 0, openFilings: 0 };
 
   const buildPendingRun = (
@@ -275,8 +282,6 @@ export function buildReplay(input: EvaluateInput): Replay {
     return run;
   };
 
-  // A report binds its key to `report <name>`, and sends once: never again under a key the history
-  // holds its entry for, and once for a repeat in one evaluation.
   const sendReport = (report: string, schema: z.ZodObject, key: string, value: unknown): void => {
     const asked = `report ${report}`;
 
@@ -301,20 +306,31 @@ export function buildReplay(input: EvaluateInput): Replay {
       return;
     }
 
-    const parsed = schema.safeParse(value);
+    // A copy, so a flow that changes the value after the send changes nothing the schema checked.
+    const copy: unknown = structuredClone(value);
+    const intentAt = others.push(null) - 1;
+    const faultAt = faults.push(null) - 1;
 
-    if (!parsed.success) {
-      faults.push({
-        kind: 'report-refused',
-        key,
-        report,
-        issues: formatIssues('value', parsed.error.issues),
-      });
+    reportParses.push(
+      (async () => {
+        try {
+          const parsed = await schema.safeParseAsync(copy);
 
-      return;
-    }
-
-    others.push({ kind: 'report', key, report, value: parsed.data });
+          if (parsed.success) {
+            others[intentAt] = { kind: 'report', key, report, value: parsed.data };
+          } else {
+            faults[faultAt] = {
+              kind: 'report-refused',
+              key,
+              report,
+              issues: formatIssues('value', parsed.error.issues),
+            };
+          }
+        } catch (error) {
+          faults[faultAt] = { kind: 'threw', message: describeThrown(error) };
+        }
+      })(),
+    );
   };
 
   const reports = Object.fromEntries(
@@ -329,8 +345,6 @@ export function buildReplay(input: EvaluateInput): Replay {
   const messageCalls = new Map<string, number>();
   const awaits = new Set<string>();
 
-  // The nth call for a name resolves with a copy of the nth message of that name, and stays pending
-  // while the history holds fewer.
   const resolveNextMessage = (name: string): Promise<ReceivedMessage> => {
     const index = messageCalls.get(name) ?? 0;
 
@@ -349,7 +363,7 @@ export function buildReplay(input: EvaluateInput): Replay {
 
   const collectEvaluation = (outcome: FlowOutcome): Evaluation => {
     const allFaults = [
-      ...faults,
+      ...faults.filter((fault) => fault !== null),
       ...collectOutcomeFaults(outcome, counts.pendingHandles + awaits.size),
     ];
 
@@ -358,7 +372,7 @@ export function buildReplay(input: EvaluateInput): Replay {
         intents: [],
         verdict: { kind: 'hold', reason: 'flow fault', key: null },
         reads: [...reads],
-        awaits: [],
+        awaits: [...awaits],
         faults: allFaults,
       };
     }
@@ -366,7 +380,7 @@ export function buildReplay(input: EvaluateInput): Replay {
     const returned = outcome.kind === 'returned' ? outcome.returned : undefined;
 
     return {
-      intents: [...starts, ...others],
+      intents: [...starts, ...others.filter((intent) => intent !== null)],
       verdict: pickVerdict(
         returned,
         { starts, othersOpen: counts.openFilings > 0 || awaits.size > 0 },
@@ -382,6 +396,7 @@ export function buildReplay(input: EvaluateInput): Replay {
     steps,
     tools: { items: { file: fileItem }, reports, messages: { next: resolveNextMessage } },
     collectEvaluation,
+    reportParses,
   };
 }
 
@@ -515,7 +530,6 @@ function buildKeptRun(result: unknown, parts: KeptRunParts): Run<unknown> {
 
 type MessageEntry = Extract<HistoryEntry, { readonly kind: 'message' }>;
 
-// each name's messages, oldest first
 function collectMessages(
   history: readonly HistoryEntry[],
 ): ReadonlyMap<string, readonly MessageEntry[]> {

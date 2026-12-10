@@ -82,10 +82,12 @@ sequence. `cancel()` on a filed item changes nothing.
 
 ## Reports and messages
 
-`reports.<name>.send` parses the value with the report's schema and records a `report` intent with
-the parsed value. A value the schema refuses is a `report-refused` fault. A send records nothing
-under a key whose history holds a `report` entry, and a second send under one key in one evaluation
-records nothing more.
+`reports.<name>.send` copies the value, parses the copy with the report's schema, and records a
+`report` intent with the parsed value, in the order of the flow's calls. The parse is asynchronous,
+so a schema with an async refinement works, and `evaluate` waits for each parse after the drain. A
+value the schema refuses is a `report-refused` fault. A send records nothing under a key whose
+history holds a `report` entry, and a second send under one key in one evaluation records nothing
+more.
 
 `messages.next(name)` counts its calls for each name in one evaluation. The nth call resolves with a
 copy of the value and the sender, `by`, of the nth `message` entry of that name, and stays pending
@@ -118,9 +120,9 @@ item type's schema or the flow's `input` refuses are a `fields-refused` fault, a
 doesn't call the flow either.
 
 An evaluation with any fault holds with the reason `flow fault` and gives no intents, so a fault
-costs its own item and no other. A `hold` or `end` the flow returns is the verdict, and a hold keeps
-the runs the flow started wanted. A flow that returns nothing, or is still pending on a handle, is
-`waiting`. When nothing it started can still settle, no item it filed is open, and it awaits no
-message, it holds instead: on the first used-up key in intent order, with the reason
-`attempts used up` when its attempts reached the budget and `returns used up` when only its returns
-did, or with `nothing to wait for` and no key.
+costs its own item and no other. It still lists the messages the flow awaits in `awaits`. A `hold`
+or `end` the flow returns is the verdict, and a hold keeps the runs the flow started wanted. A flow
+that returns nothing, or is still pending on a handle, is `waiting`. When nothing it started can
+still settle, no item it filed is open, and it awaits no message, it holds instead: on the first
+used-up key in intent order, with the reason `attempts used up` when its attempts reached the budget
+and `returns used up` when only its returns did, or with `nothing to wait for` and no key.

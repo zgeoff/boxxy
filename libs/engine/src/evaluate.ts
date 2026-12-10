@@ -57,6 +57,7 @@ export async function evaluate(input: EvaluateInput): Promise<Evaluation> {
   })();
 
   await input.drain();
+  await Promise.all(replay.reportParses);
 
   return replay.collectEvaluation(settled.outcome);
 }

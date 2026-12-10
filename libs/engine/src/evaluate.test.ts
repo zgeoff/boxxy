@@ -1380,6 +1380,161 @@ test('it faults with report-refused when a report value breaks its schema', asyn
   });
 });
 
+test('it sends a report whose schema refines the value asynchronously, in the order the flow sent it', async () => {
+  const ctx = setupTest();
+
+  const flow = defineFlow({
+    name: 'land',
+    input: z.object({ brief: z.string() }),
+    steps: {},
+    recipes: {},
+    reports: {
+      landed: z.object({
+        commit: z.string().refine((commit) => Promise.resolve(commit.length === 7)),
+      }),
+    },
+    reporters: { landed: { via: { name: 'chat', settings: z.object({}) }, settings: {} } },
+    run(_item, _steps, tools) {
+      tools.reports.landed.send('landed', { commit: '9f2c1ab' });
+      tools.items.file('idea', 'part-1', { title: 'A part', fields: {} });
+    },
+  });
+
+  const evaluation = await ctx.evaluateFlow({ flow, history: [] });
+
+  expect(evaluation).toStrictEqual({
+    intents: [
+      { kind: 'report', key: 'landed', report: 'landed', value: { commit: '9f2c1ab' } },
+      {
+        kind: 'file',
+        key: 'part-1',
+        filing: { key: 'part-1', type: 'idea', title: 'A part', fields: {} },
+      },
+    ],
+    verdict: { kind: 'waiting' },
+    reads: ['landed', 'part-1'],
+    awaits: [],
+    faults: [],
+  });
+});
+
+test('it faults with report-refused when an async refinement refuses a report value', async () => {
+  const ctx = setupTest();
+
+  const flow = defineFlow({
+    name: 'land',
+    input: z.object({ brief: z.string() }),
+    steps: {},
+    recipes: {},
+    reports: {
+      landed: z.object({
+        commit: z
+          .string()
+          .refine((commit) => Promise.resolve(commit.length === 7), 'Not a short hash'),
+      }),
+    },
+    reporters: { landed: { via: { name: 'chat', settings: z.object({}) }, settings: {} } },
+    run(_item, _steps, tools) {
+      tools.reports.landed.send('landed', { commit: 'abc' });
+
+      return end('merged');
+    },
+  });
+
+  const evaluation = await ctx.evaluateFlow({ flow, history: [] });
+
+  expect(evaluation).toStrictEqual({
+    intents: [],
+    verdict: { kind: 'hold', reason: 'flow fault', key: null },
+    reads: ['landed'],
+    awaits: [],
+    faults: [
+      {
+        kind: 'report-refused',
+        key: 'landed',
+        report: 'landed',
+        issues: ['value.commit: Not a short hash'],
+      },
+    ],
+  });
+});
+
+test('it sends a report value as the flow sent it when the flow changes the value afterwards', async () => {
+  const ctx = setupTest();
+
+  const flow = defineFlow({
+    name: 'land',
+    input: z.object({ brief: z.string() }),
+    steps: {},
+    recipes: {},
+    reports: {
+      checked: z.object({
+        payload: z
+          .unknown()
+          .refine((payload) => z.object({ status: z.literal('ok') }).safeParse(payload).success),
+      }),
+    },
+    reporters: { checked: { via: { name: 'chat', settings: z.object({}) }, settings: {} } },
+    run(_item, _steps, tools) {
+      const value = { payload: { status: 'ok' } };
+
+      tools.reports.checked.send('checked', value);
+
+      value.payload.status = 'broken';
+
+      return end('merged');
+    },
+  });
+
+  const evaluation = await ctx.evaluateFlow({ flow, history: [] });
+
+  expect(evaluation).toStrictEqual({
+    intents: [
+      { kind: 'report', key: 'checked', report: 'checked', value: { payload: { status: 'ok' } } },
+    ],
+    verdict: { kind: 'end', reason: 'merged' },
+    reads: ['checked'],
+    awaits: [],
+    faults: [],
+  });
+});
+
+test('it keeps each message the flow awaits in awaits when the evaluation faults', async () => {
+  const ctx = setupTest();
+
+  const flow = defineFlow({
+    name: 'land',
+    input: z.object({ brief: z.string() }),
+    steps: {},
+    recipes: {},
+    reports: { landed: z.object({ commit: z.string().length(7) }) },
+    receives: { goAhead: z.object({ choice: z.enum(['merge', 'stop']) }) },
+    reporters: { landed: { via: { name: 'chat', settings: z.object({}) }, settings: {} } },
+    async run(_item, _steps, tools) {
+      tools.reports.landed.send('landed', { commit: 'abc' });
+
+      await tools.messages.next('goAhead');
+    },
+  });
+
+  const evaluation = await ctx.evaluateFlow({ flow, history: [] });
+
+  expect(evaluation).toStrictEqual({
+    intents: [],
+    verdict: { kind: 'hold', reason: 'flow fault', key: null },
+    reads: ['landed'],
+    awaits: ['goAhead'],
+    faults: [
+      {
+        kind: 'report-refused',
+        key: 'landed',
+        report: 'landed',
+        issues: ['value.commit: Too small: expected string to have exactly 7 characters'],
+      },
+    ],
+  });
+});
+
 test('it gives the same evaluation again after the flow changes a result it read', async () => {
   const ctx = setupTest();
 
