@@ -134,6 +134,11 @@ function writeEnd(input: AttemptTickInput, end: AttemptEnd): Promise<AttemptStat
         return state;
       })
       .with({ kind: 'return' }, async (returned) => {
+        invariant(
+          isAttemptMove(current.state, 'returned'),
+          `an attempt never moves from ${current.state} to returned`,
+        );
+
         await transaction.writeReturn({
           attemptId: current.attemptId,
           reason: returned.reason,

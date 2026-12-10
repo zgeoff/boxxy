@@ -107,18 +107,10 @@ worker call happens outside any store transaction, and each write after it runs 
 transaction that reads the attempt again. So a slow worker never holds the store's write lock, and a
 tick never writes over an attempt that settled while it waited.
 
-An attempt moves through these states, and settles or returns only from an open one:
-
-| State         | Meaning                                                                |
-| ------------- | ---------------------------------------------------------------------- |
-| `starting`    | the claim wrote the attempt, and the worker has not answered the start |
-| `reconciling` | the start's answer is unknown, so the next tick reads the worker       |
-| `running`     | the worker reports the attempt going                                   |
-| `closing`     | the worker reported a result, and the tick is parsing its value        |
-| `succeeded`   | settled with an outcome                                                |
-| `failed`      | settled as failed or timed out                                         |
-| `returned`    | the run waits again, and the attempt spends nothing                    |
-| `cancelled`   | settled after a `cancel` entry under its key                           |
+An attempt is open while it is `starting`, `reconciling`, `running` or `closing`, and settles or
+returns only from an open state, so a settled attempt never writes a second history entry. The
+dispatch module's attempt state type gives each state's meaning, and its move table lists the moves
+a tick may write.
 
 A worker call can fail with no answer, so every call is safe to send twice. A start with an unknown
 answer leaves the attempt `reconciling`. When the worker then has no trace of it, the tick sends the

@@ -6,7 +6,7 @@ const attemptMoves: Readonly<Record<AttemptState, readonly AttemptState[]>> = {
   starting: ['reconciling', 'running', 'failed', 'returned', 'cancelled'],
   reconciling: ['running', 'closing', 'failed', 'returned', 'cancelled'],
   running: ['closing', 'failed', 'returned', 'cancelled'],
-  closing: ['succeeded', 'failed', 'cancelled'],
+  closing: ['succeeded', 'failed', 'returned', 'cancelled'],
   succeeded: [],
   failed: [],
   returned: [],

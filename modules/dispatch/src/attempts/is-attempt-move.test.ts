@@ -9,7 +9,8 @@ test.each<{ from: AttemptState; to: AttemptState; allowed: boolean }>([
   { from: 'running', to: 'cancelled', allowed: true },
   { from: 'closing', to: 'succeeded', allowed: true },
   { from: 'running', to: 'succeeded', allowed: false },
-  { from: 'closing', to: 'returned', allowed: false },
+  { from: 'closing', to: 'returned', allowed: true },
+  { from: 'closing', to: 'running', allowed: false },
   { from: 'succeeded', to: 'running', allowed: false },
   { from: 'returned', to: 'starting', allowed: false },
 ])('it answers $allowed for a move from $from to $to', (row) => {

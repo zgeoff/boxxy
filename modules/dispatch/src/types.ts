@@ -157,15 +157,29 @@ export interface StoreTransaction {
   readonly removePoolBackoff: (pool: string) => Promise<void>;
 }
 
-// The dispatch architecture doc gives each state's meaning. `failed` covers a timeout too.
+// `starting`: the claim wrote the attempt, and the worker has not answered the start
 export type AttemptState =
   | 'starting'
+
+  // the start's answer is unknown, so the next tick reads the worker
   | 'reconciling'
+
+  // the worker reports the attempt going
   | 'running'
+
+  // the worker reported a result, and the tick is parsing its value
   | 'closing'
+
+  // settled with an outcome
   | 'succeeded'
+
+  // settled as failed or timed out
   | 'failed'
+
+  // the run waits again, and the attempt spends nothing
   | 'returned'
+
+  // settled after a `cancel` entry under its key
   | 'cancelled';
 
 export type ReturnReason = 'capacity' | 'host-unavailable' | 'usage-limit' | 'lost';

@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { claimNext, runAttemptTick, writeCancel } from '@boxxy/dispatch';
+import type { WantedRun } from '@boxxy/dispatch';
 import { buildMockStartRequest } from '@boxxy/dispatch/test-utils/build-mock-start-request';
 import { buildMockStoredEvaluation } from '@boxxy/dispatch/test-utils/build-mock-stored-evaluation';
 import { buildMockUsage } from '@boxxy/dispatch/test-utils/build-mock-usage';
@@ -53,12 +54,12 @@ async function setupTest() {
   });
 
   const policy = {
-    limits: [defineLimit({ name: 'agent-sessions', max: 1, counts: { worker: agent } })],
+    limits: [defineLimit({ name: 'agent-sessions', max: 2, counts: { worker: agent } })],
     pools: [definePool({ name: 'all', takes: {}, order: (run) => [run.wantedAt] })],
   };
 
   // the item's evaluation now wants `build/1`, as the refresh loop stores it
-  const writeWanted = (item: string) =>
+  const writeWanted = (item: string, run: Partial<WantedRun> = {}) =>
     store.withTransaction(async (transaction) => {
       await transaction.addChange(item);
 
@@ -70,7 +71,7 @@ async function setupTest() {
         item,
         changes,
         evaluation: buildMockStoredEvaluation(),
-        wanted: [buildMockWantedRun({ pool: 'all' })],
+        wanted: [buildMockWantedRun({ pool: 'all', ...run })],
       });
     });
 
@@ -95,6 +96,8 @@ async function setupTest() {
   return {
     store,
     policy,
+    query: (statement: string) => sqlite.query(statement).all(),
+    readOpenAttempts: () => store.withTransaction((transaction) => transaction.readOpenAttempts()),
     claim,
     readAttempt,
 
@@ -177,6 +180,13 @@ async function setupTest() {
       },
 
       wantedAgain: writeWanted,
+
+      // the item now wants the run, and a claim takes it
+      claimedRun: async (item: string, run: Partial<WantedRun>, now: number) => {
+        await writeWanted(item, run);
+
+        return claim(now);
+      },
     },
   };
 }
@@ -544,4 +554,103 @@ test('it stores the usage of a going reading', async () => {
   const attempt = await ctx.readAttempt(attemptId);
 
   expect(attempt.usage).toStrictEqual(buildMockUsage());
+});
+
+test('it reads the open attempts oldest claim first, and leaves out the ended ones', async () => {
+  const ctx = await setupTest();
+  const ended = await ctx.seed.runningAttempt('bx-1', 1000);
+
+  await ctx.tick(createScriptedWorker({ starts: [], readings: [{ kind: 'gone' }] }), ended, 1500);
+
+  const older = await ctx.seed.claimedAttempt('bx-2', 2000);
+  const newer = await ctx.seed.claimedAttempt('bx-3', 3000);
+  const open = await ctx.readOpenAttempts();
+
+  expect(open.map((attempt) => attempt.attemptId)).toStrictEqual([older, newer]);
+});
+
+test('it gives an attempt the newest attempt under the key its run continues', async () => {
+  const ctx = await setupTest();
+  const first = await ctx.seed.runningAttempt('bx-1', 1000);
+
+  await ctx.tick(createScriptedWorker({ starts: [], readings: [{ kind: 'gone' }] }), first, 1500);
+
+  const continuing = await ctx.seed.claimedRun(
+    'bx-1',
+    { key: 'review/1', step: 'review', continues: 'build/1' },
+    2000,
+  );
+
+  const attempt = await ctx.readAttempt(continuing);
+
+  expect(attempt.continues).toStrictEqual({ attemptId: first, session: 'ses_1' });
+});
+
+test('it stores the reason of a return', async () => {
+  const ctx = await setupTest();
+  const attemptId = await ctx.seed.runningAttempt('bx-1', 1000);
+
+  const worker = createScriptedWorker({ starts: [], readings: [{ kind: 'gone' }] });
+
+  await ctx.tick(worker, attemptId, 2000);
+
+  expect(ctx.query('SELECT state, return_reason FROM attempts')).toStrictEqual([
+    { state: 'returned', return_reason: 'lost' },
+  ]);
+});
+
+test('it stores the last activity of a going reading', async () => {
+  const ctx = await setupTest();
+  const attemptId = await ctx.seed.runningAttempt('bx-1', 1000);
+
+  const worker = createScriptedWorker({
+    starts: [],
+    readings: [{ kind: 'going', lastActivityAt: 1500, usage: buildMockUsage() }],
+  });
+
+  await ctx.tick(worker, attemptId, 2000);
+
+  expect(ctx.query('SELECT last_activity_at FROM attempts')).toStrictEqual([
+    { last_activity_at: 1500 },
+  ]);
+});
+
+test('it stores the outside ids a settled attempt touched', async () => {
+  const ctx = await setupTest();
+  const attemptId = await ctx.seed.runningAttempt('bx-1', 1000);
+
+  const worker = createScriptedWorker({
+    starts: [],
+    readings: [
+      {
+        kind: 'failed',
+        reason: 'the tests failed',
+        usage: buildMockUsage(),
+        touched: ['github:pull_request:1'],
+      },
+    ],
+  });
+
+  await ctx.tick(worker, attemptId, 2000);
+
+  expect(ctx.query('SELECT state, touched FROM attempts')).toStrictEqual([
+    { state: 'failed', touched: '["github:pull_request:1"]' },
+  ]);
+});
+
+test('it returns a closing attempt that the worker lost', async () => {
+  const ctx = await setupTest();
+  const attemptId = await ctx.seed.runningAttempt('bx-1', 1000);
+
+  await ctx.store.withTransaction((transaction) =>
+    transaction.writeAttemptState({ attemptId, state: 'closing' }),
+  );
+
+  const state = await ctx.tick(
+    createScriptedWorker({ starts: [], readings: [{ kind: 'gone' }] }),
+    attemptId,
+    2000,
+  );
+
+  expect(state).toBe('returned');
 });
