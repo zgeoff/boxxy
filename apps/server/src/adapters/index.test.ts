@@ -10,7 +10,6 @@ import { buildNoteDeployment } from '@boxxy/versions/test-utils/build-note-deplo
 import { buildSourceBundler } from '@boxxy/versions/test-utils/build-source-bundler';
 import { createORPCClient } from '@orpc/client';
 import { RPCLink } from '@orpc/client/fetch';
-import { registerTestCleanup } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
@@ -18,8 +17,6 @@ import { startServer } from '../start-server.ts';
 import type { Client } from '../types.ts';
 import { tokenAuth } from './index.ts';
 
-// A server whose chain is the token middleware, for the callers `owner` and `lead-agent`, then the
-// middleware of a public door.
 async function setupTest() {
   const folder = createTempDir('boxxy-server-auth');
 
@@ -41,39 +38,40 @@ async function setupTest() {
     serveMCP: () => Promise.resolve(new Response('served')),
   });
 
-  registerTestCleanup(() => door.stop());
-
-  const server = await startServer({
-    config: { hostname: '127.0.0.1', port: 0 },
-    store,
-    bundler: buildSourceBundler(),
-    middleware: [
-      tokenAuth({ tokens: { owner: 'tok-owner-7f3a', 'lead-agent': 'tok-lead-91c2' } }),
-      door.middleware,
-    ],
-    plugins: [
-      {
-        plugin: definePlugin({ name: 'writing', workers: [writer] }),
-        hosts: { writer: createScriptedWorker({ starts: [], readings: [] }) },
-        functions: {},
-      },
-    ],
-  });
-
-  onTestFinished(() => server.stop());
+  onTestFinished(() => door.stop());
 
   return {
+    startServer: async (tokens: Readonly<Record<string, string>>) => {
+      const server = await startServer({
+        config: { hostname: '127.0.0.1', port: 0 },
+        store,
+        bundler: buildSourceBundler(),
+        middleware: [tokenAuth({ tokens }), door.middleware],
+        plugins: [
+          {
+            plugin: definePlugin({ name: 'writing', workers: [writer] }),
+            hosts: { writer: createScriptedWorker({ starts: [], readings: [] }) },
+            functions: {},
+          },
+        ],
+      });
+
+      onTestFinished(() => server.stop());
+
+      return {
+        client: (token: string): Client =>
+          createORPCClient(
+            new RPCLink({
+              url: '/rpc',
+              origin: server.url,
+              headers: { authorization: `Bearer ${token}` },
+            }),
+          ),
+      };
+    },
     authorize: (scopes: readonly ('read' | 'write')[]) =>
       authorizeTestClient(door.auth, { scopes }),
     listClients: () => door.admin.listClients(),
-    client: (token: string): Client =>
-      createORPCClient(
-        new RPCLink({
-          url: '/rpc',
-          origin: server.url,
-          headers: { authorization: `Bearer ${token}` },
-        }),
-      ),
     readFacts: () =>
       store.withTransaction((transaction) =>
         transaction.readFacts({ after: 0, through: null, limit: 100 }),
@@ -83,8 +81,9 @@ async function setupTest() {
 
 test('it serves a call whose token names a caller', async () => {
   const ctx = await setupTest();
+  const server = await ctx.startServer({ owner: 'tok-owner-7f3a' });
 
-  const put = await ctx.client('tok-owner-7f3a').versions.put({
+  const put = await server.client('tok-owner-7f3a').versions.put({
     commit: '4be1c0de',
     files: { 'deployment.js': buildNoteDeployment(), 'prompts/draft.md': 'Draft the note.' },
   });
@@ -97,8 +96,9 @@ test('it serves a call whose token names a caller', async () => {
 
 test('it refuses a call with a token neither middleware knows, and records only the refusal', async () => {
   const ctx = await setupTest();
+  const server = await ctx.startServer({ owner: 'tok-owner-7f3a' });
 
-  const refusal = await ctx
+  const refusal = await server
     .client('tok-stranger-0000')
     .versions.put({
       commit: '4be1c0de',
@@ -133,7 +133,9 @@ test('it refuses a write call with an OAuth token that holds only read, and reco
 
   invariant(client !== undefined, 'the sign-in adds one client');
 
-  const refusal = await ctx
+  const server = await ctx.startServer({ owner: 'tok-owner-7f3a' });
+
+  const refusal = await server
     .client(grant.accessToken)
     .versions.put({
       commit: '4be1c0de',

@@ -165,9 +165,7 @@ type Answer =
 
 - A plug-in ships middleware from its `/server` entry, and the server install places it in the
   list. A deployment ships none, so the middleware is the same for live and for every draft.
-- An authentication middleware leaves a call whose `caller` is already set as it is, so a call made
-  through `call.boxxy` or `call.as(name)` keeps the caller its middleware chose. The server
-  install's author is trusted: middleware may act as any caller.
+- The server install's author is trusted: middleware may act as any caller.
 - Middleware reads and writes boxxy only through `call.boxxy`, never the store.
 
 ### Writing a plug-in

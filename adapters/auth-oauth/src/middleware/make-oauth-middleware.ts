@@ -1,4 +1,5 @@
 import type { Access } from '@zgeoff/mcp-auth';
+import { pickBearerToken } from '../utils/pick-bearer-token.ts';
 import type { GrantScope } from '../utils/types.ts';
 
 // What the middleware reads of the server's call, and the caller it sets. A call's effect is the
@@ -20,9 +21,6 @@ export type OAuthMiddleware = <Answer>(
   next: () => Promise<Answer>,
 ) => Promise<Answer | OAuthRefusal>;
 
-// Names the caller of a call whose bearer token verifies, as the client's name, and refuses the
-// call when the token lacks the scope of its effect. Passes on a call with no token it verifies,
-// and leaves a call whose caller is already set as it is.
 export function makeOAuthMiddleware(
   verify: (bearer: string) => Promise<Access<GrantScope, null> | null>,
 ): OAuthMiddleware {
@@ -47,8 +45,4 @@ export function makeOAuthMiddleware(
 
     return next();
   };
-}
-
-function pickBearerToken(authorization: string | null): string | null {
-  return /^Bearer (?<token>\S+)$/iu.exec(authorization ?? '')?.groups?.['token'] ?? null;
 }

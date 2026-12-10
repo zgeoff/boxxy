@@ -17,6 +17,7 @@ import { readServiceTokenFile } from '../service-tokens/read-service-token-file.
 import type { ServiceTokenReload } from '../service-tokens/reload-service-tokens.ts';
 import { startServiceTokenReloads } from '../service-tokens/start-service-token-reloads.ts';
 import { grantScopes } from '../utils/grant-scopes.ts';
+import { pickBearerToken } from '../utils/pick-bearer-token.ts';
 import type { AuthClock, GrantScope } from '../utils/types.ts';
 import { isLoopbackHost } from './is-loopback-host.ts';
 import { normalizePublicURL } from './normalize-public-url.ts';
@@ -149,10 +150,7 @@ export async function createPublicDoor(options: PublicDoorOptions): Promise<Publ
       // The adapter answers only a request whose bearer token verified, so the header holds one.
       fetch: (request, access) =>
         options.serveMCP(request, {
-          token:
-            /^Bearer (?<token>\S+)$/iu.exec(request.headers.get('authorization') ?? '')?.groups?.[
-              'token'
-            ] ?? '',
+          token: pickBearerToken(request.headers.get('authorization')) ?? '',
           clientId: access.clientID,
           scopes: [...access.scopes],
           resourceMetadataUrl: metadataURL,

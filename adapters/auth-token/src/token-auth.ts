@@ -9,8 +9,6 @@ export interface TokenCall {
   caller?: string;
 }
 
-// Names the caller of a call whose bearer token the options hold, and passes every call on. Throws
-// when two callers share a token, because the token could then name either one.
 export function tokenAuth(
   options: TokenAuthOptions,
 ): <Answer>(call: TokenCall, next: () => Promise<Answer>) => Promise<Answer> {

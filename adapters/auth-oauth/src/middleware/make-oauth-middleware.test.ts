@@ -1,11 +1,9 @@
-import { expect, test } from 'bun:test';
+import { expect, onTestFinished, test } from 'bun:test';
 import { join } from 'node:path';
 import { authorizeTestClient } from '@zgeoff/mcp-auth/testing';
-import { registerTestCleanup } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { createPublicDoor } from '../http/create-public-door.ts';
 import type { GrantScope } from '../utils/types.ts';
-import { makeOAuthMiddleware } from './make-oauth-middleware.ts';
 import type { OAuthCall } from './make-oauth-middleware.ts';
 
 async function setupTest() {
@@ -24,15 +22,12 @@ async function setupTest() {
     serveMCP: () => Promise.resolve(new Response('served')),
   });
 
-  registerTestCleanup(() => door.stop());
-
-  const middleware = makeOAuthMiddleware(door.auth.verify);
+  onTestFinished(() => door.stop());
 
   return {
     authorize: (scopes: readonly GrantScope[]) => authorizeTestClient(door.auth, { scopes }),
     listClients: () => door.admin.listClients(),
 
-    // the caller the middleware leaves on the call, and its answer
     send: async (effect: GrantScope, token: string, caller?: string) => {
       const call: OAuthCall = {
         effect,
@@ -42,7 +37,7 @@ async function setupTest() {
         ...(caller === undefined ? {} : { caller }),
       };
 
-      const answer = await middleware(call, () => Promise.resolve('passed on'));
+      const answer = await door.middleware(call, () => Promise.resolve('passed on'));
 
       return { caller: call.caller, answer };
     },

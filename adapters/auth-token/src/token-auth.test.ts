@@ -3,13 +3,14 @@ import { tokenAuth } from './token-auth.ts';
 import type { TokenCall } from './token-auth.ts';
 
 function setupTest() {
-  const middleware = tokenAuth({
-    tokens: { owner: 'tok-owner-7f3a', 'lead-agent': 'tok-lead-91c2' },
-  });
-
   return {
-    // the caller the middleware leaves on the call, and the answer it passes back
-    send: async (headers: Readonly<Record<string, string>>, caller?: string) => {
+    send: async (
+      tokens: Readonly<Record<string, string>>,
+      headers: Readonly<Record<string, string>>,
+      caller?: string,
+    ) => {
+      const middleware = tokenAuth({ tokens });
+
       const call: TokenCall = {
         request: new Request('http://127.0.0.1/rpc', { headers }),
         ...(caller === undefined ? {} : { caller }),
@@ -25,7 +26,10 @@ function setupTest() {
 test('it names the caller whose token the call carries', async () => {
   const ctx = setupTest();
 
-  const sent = await ctx.send({ authorization: 'Bearer tok-lead-91c2' });
+  const sent = await ctx.send(
+    { owner: 'tok-owner-7f3a', 'lead-agent': 'tok-lead-91c2' },
+    { authorization: 'Bearer tok-lead-91c2' },
+  );
 
   expect(sent).toStrictEqual({ caller: 'lead-agent', answer: 'passed on' });
 });
@@ -37,7 +41,7 @@ test.each([
 ])('it names no caller and passes the call on for %s', async (_, headers) => {
   const ctx = setupTest();
 
-  const sent = await ctx.send(headers);
+  const sent = await ctx.send({ owner: 'tok-owner-7f3a', 'lead-agent': 'tok-lead-91c2' }, headers);
 
   expect(sent).toStrictEqual({ caller: undefined, answer: 'passed on' });
 });
@@ -45,7 +49,11 @@ test.each([
 test('it leaves a caller already set as it is', async () => {
   const ctx = setupTest();
 
-  const sent = await ctx.send({ authorization: 'Bearer tok-owner-7f3a' }, 'lead-agent');
+  const sent = await ctx.send(
+    { owner: 'tok-owner-7f3a', 'lead-agent': 'tok-lead-91c2' },
+    { authorization: 'Bearer tok-owner-7f3a' },
+    'lead-agent',
+  );
 
   expect(sent).toStrictEqual({ caller: 'lead-agent', answer: 'passed on' });
 });
