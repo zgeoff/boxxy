@@ -30,7 +30,9 @@
         "@boxxy/kit",
         "@boxxy/model",
         "@boxxy/prompt-template",
+        "@boxxy/reporter-jsonl",
         "@boxxy/server",
+        "@boxxy/sink-jsonl",
         "@boxxy/store-sqlite",
         "@boxxy/testing",
         "@boxxy/versions"
@@ -104,6 +106,14 @@
     },
     "adapters/auth-token": {
       "component": "@boxxy/auth-token",
+      "initial-version": "0.1.0"
+    },
+    "plugins/sink-jsonl": {
+      "component": "@boxxy/sink-jsonl",
+      "initial-version": "0.1.0"
+    },
+    "plugins/reporter-jsonl": {
+      "component": "@boxxy/reporter-jsonl",
       "initial-version": "0.1.0"
     }
   }

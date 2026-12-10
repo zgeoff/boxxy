@@ -99,7 +99,7 @@ test('it packs a public package into a folder of its path and lists it with its 
   ]);
 });
 
-test('it packs every package in apps, modules, adapters, libs and packages, in path order', async () => {
+test('it packs every package in apps, modules, adapters, libs, packages and plugins, in path order', async () => {
   const ctx = await setupTest();
 
   await writeTreeFiles(ctx.repo, {
@@ -108,6 +108,7 @@ test('it packs every package in apps, modules, adapters, libs and packages, in p
     'adapters/spout/package.json': JSON.stringify({ name: '@acme/spout', version: '0.1.0' }),
     'libs/std/package.json': JSON.stringify({ name: '@acme/std', version: '0.4.0' }),
     'packages/jar/package.json': JSON.stringify({ name: '@acme/jar', version: '1.0.0' }),
+    'plugins/lid/package.json': JSON.stringify({ name: '@acme/lid', version: '0.2.0' }),
     'test-utils/package.json': JSON.stringify({ name: '@acme/test-utils', version: '0.0.0' }),
   });
 
@@ -122,6 +123,7 @@ test('it packs every package in apps, modules, adapters, libs and packages, in p
       expect.objectContaining({ file: 'libs/std/acme-std-0.4.0.tgz' }),
       expect.objectContaining({ file: 'modules/brew/acme-brew-0.3.0.tgz' }),
       expect.objectContaining({ file: 'packages/jar/acme-jar-1.0.0.tgz' }),
+      expect.objectContaining({ file: 'plugins/lid/acme-lid-0.2.0.tgz' }),
     ],
   ]);
 });

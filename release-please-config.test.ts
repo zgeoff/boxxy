@@ -3,9 +3,9 @@ import { basename, dirname, join } from 'node:path';
 import { Glob } from 'bun';
 import releaseConfig from './release-please-config.json' with { type: 'json' };
 
-test('it gives each public package in apps, modules, adapters, libs and packages the release component @boxxy/<folder>', async () => {
+test('it gives each public package in apps, modules, adapters, libs, packages and plugins the release component @boxxy/<folder>', async () => {
   const manifests = await Array.fromAsync(
-    new Glob('{apps,modules,adapters,libs,packages}/*/package.json').scan(import.meta.dir),
+    new Glob('{apps,modules,adapters,libs,packages,plugins}/*/package.json').scan(import.meta.dir),
   );
 
   const manifestTexts = await Promise.all(

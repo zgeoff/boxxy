@@ -50,16 +50,12 @@ failed jobs of that run. The rerun skips each version npm already holds
 
 ## The packages
 
-Every package folder under `apps/`, `modules/`, `adapters/`, `libs/` and `packages/` publishes as
-`@boxxy/<folder>`, unless its `package.json` sets `"private": true`. A plug-in under `plugins/`
-doesn't publish: the pack skips the folder, the release config lists no plug-in, and each plug-in
-sets `"private": true`. To publish one, add `plugins` to the folders the pack script and
-`release-please-config.test.ts` read, then follow
-[The first publish of a new name](#the-first-publish-of-a-new-name). A published package ships its
-source with no bundler, so every `@boxxy/*` package it imports must be on npm too. Keep a package
-private only until its first release, and import it from no published package while it is private.
-Each package ships its TypeScript source, its declarations in `dist/`, its README and the license,
-with `publishConfig.access` set to `public`.
+Every package folder under `apps/`, `modules/`, `adapters/`, `libs/`, `packages/` and `plugins/`
+publishes as `@boxxy/<folder>`, unless its `package.json` sets `"private": true`. A published
+package ships its source with no bundler, so every `@boxxy/*` package it imports must be on npm too.
+Keep a package private only until its first release, and import it from no published package while
+it is private. Each package ships its TypeScript source, its declarations in `dist/`, its README and
+the license, with `publishConfig.access` set to `public`.
 
 The pack job refuses a package whose tarball would break on install. It packs each package, reads
 the file list, and fails the run before the release job when an `exports` target has no packed file,

@@ -124,7 +124,7 @@ export async function writePackageTarballs(options: PackageTarballsOptions): Pro
   return 0;
 }
 
-const publishedFolders = ['apps', 'modules', 'adapters', 'libs', 'packages'] as const;
+const publishedFolders = ['apps', 'modules', 'adapters', 'libs', 'packages', 'plugins'] as const;
 
 async function readWorkspacePackagePaths(options: PackageTarballsOptions): Promise<string[]> {
   const listed = await Promise.all(
