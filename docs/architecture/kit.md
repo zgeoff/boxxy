@@ -130,12 +130,12 @@ a worker faults as `unknown-worker`.
 
 `checkDeployment` takes a deployment, the live version's contracts, and the names of the workers,
 functions, processes and reporters that the server install hosts. It returns the checked deployment,
-or every fault it finds at once. It runs no flow, no route and no pool order. It still runs the code
-inside a schema while it writes the schema as JSON Schema, such as a default, a catch or a lazy
-getter, and it throws what that code throws. A settings schema that throws an `Error` while it
-parses is an `invalid-settings` fault. The checked deployment holds the steps, recipes, flows, item
-types and sources as maps by name, the limits and pools, each plug-in's settings as its schema
-parsed them, and the contracts. The engine and dispatch read only the checked deployment.
+or every fault it finds at once. It runs no flow, no route and no pool order. Writing a schema as
+JSON Schema does run the code inside it, such as a default, a catch or a lazy getter, and the check
+throws what that code throws. A settings schema that throws an `Error` while it parses is an
+`invalid-settings` fault. The checked deployment holds the steps, recipes, flows, item types and
+sources as maps by name, the limits and pools, each plug-in's settings as its schema parsed them,
+and the contracts. The engine and dispatch read only the checked deployment.
 
 The check resolves names as follows:
 

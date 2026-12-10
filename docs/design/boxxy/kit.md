@@ -4,8 +4,7 @@
 
 Write a deployment and a plug-in with the kit, `@boxxy/kit`: a set of `define*` functions that
 return plain typed data, and one check that returns each fault in a deployment's declarations that
-it can judge without a server install. The
-core knows steps, runs, items, limits and workers by name. Everything about one sort of work, such
+it can judge without a server install. The core knows steps, runs, items, limits and workers by name. Everything about one sort of work, such
 as what a review returns, lives in a declaration made with the kit. [Flows](./flows.md) owns the
 flow, the one declaration that is a function.
 

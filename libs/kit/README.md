@@ -10,10 +10,10 @@
   </p>
 </div>
 
-**kit** holds the declarations a boxxy deployment and a plug-in are written with: steps, workers,
-recipes, functions, processes, flows, item types, sources, limits, pools, plug-ins and deployments,
-and the check of a deployment. The types refuse a recipe that a deployment could never run, and the
-check finds the faults the types can't see, except the two that need a server install.
+Write a boxxy deployment and a plug-in with these declarations: steps, workers, recipes, functions,
+processes, flows, item types, sources, limits, pools, plug-ins and deployments. The types refuse a
+recipe that a deployment could never run, and the check of a deployment finds the faults the types
+can't see, except the two that need a server install.
 
 ## Install
 
@@ -65,6 +65,6 @@ export const checkV1 = defineRecipe(check, {
 - `defineFlow`, `defineItemType`, `defineSource`, `defineLimit` and `definePool`, which declare
   flows, route items to them, file items, and cap and queue runs.
 - `definePlugin` and `defineDeployment`, which gather declarations under a name.
-- `checkDeployment`, which returns every fault in a deployment at once, or its checked form.
+- `checkDeployment`, which returns every fault in a deployment at once, or the checked deployment.
 - `hostFunction`, from `@boxxy/kit/server`, which gives a function its body.
 - `Input`, `Outcome`, `Settings`, `Item`, `Message` and `Report`, which read back a type.

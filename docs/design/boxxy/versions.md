@@ -109,7 +109,7 @@ type ItemVersion = { readonly kind: 'live' } | { readonly kind: 'pinned'; readon
   `deploymentFile()` setting that names a path the source lacks fails the check.
 - A stored value is never parsed again, so a flow reads a field that a later version added as absent
   from an older result or message. [The check](../../architecture/kit.md#the-check) lets a live step's outcome, and a message a
-  live flow receives, gain only such a field.
+  live flow receives, gain only an optional field with no default.
 
 **The evaluator**
 
