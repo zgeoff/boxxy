@@ -121,9 +121,10 @@ needs it as a peer.
 
 The rule has these other entries:
 
-- **`network`** lets only an adapter or a deployed package call `fetch`. An app reads `fetch` only
-  in `src/main.ts` or a `src/start-*.ts` file, and passes it in as an argument. A plug-in that calls
-  an outside system takes `fetch` from the server install's configuration.
+- **`network`** lets only an adapter or a deployed package use the global `fetch`. An app reads
+  `fetch` only in `src/main.ts` or a `src/start-*.ts` file, and passes it in as an argument. A
+  plug-in that calls an outside system calls the `fetch` that the server install passes in its
+  configuration.
 - **`domain-io`** fails an import of `node:fs`, `node:child_process`, `node:net`, `node:http` or
   `node:https` in a module or lib, and oxlint's `no-restricted-globals` fails any use of `Date`,
   `process` or `Bun` there. Time and settings come in as arguments, so a test or a replay sets them.

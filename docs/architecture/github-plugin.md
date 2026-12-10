@@ -17,9 +17,10 @@ flowchart LR
 ```
 
 Read [the kit](./kit.md#functions-and-processes) for how a plug-in declares and hosts a function,
-and [the server](./server.md) for how the server takes a plug-in's server entry. Read
-[the plug-ins design](../design/boxxy/plugins.md#github) for the step's outcomes and the parts not
-built yet, such as the end of a try.
+and [the server](./server.md) for how the server takes a plug-in's server entry. The step's outcomes
+and their values are declared in [`merge.ts`](../../plugins/github/src/merge.ts). Read
+[the plug-ins design](../design/boxxy/plugins.md#github) for the end of a try, which is not built
+yet.
 
 ## The merge rule
 
@@ -47,10 +48,11 @@ GitHub's message.
 
 GitHub merges only while the pull request's head is the commit the merge names. So a push between
 the read and the merge makes GitHub refuse it, and the job reads again and answers `stale` with the
-new head. A pull request already merged at every head in `heads` answers `merged`, so a second run
-of one attempt, after a restart, merges nothing twice. When `stop` or the recipe's timeout aborts an
-attempt before its merge call, the job sends no merge and the attempt fails. The job never aborts a
-merge call already sent, because then nobody could tell whether GitHub merged.
+new head. A pull request already merged at every head in `heads` answers `merged`, so a merge that
+runs again, such as a new attempt after a restart left the first one `gone`, merges nothing twice.
+When `stop` or the recipe's timeout aborts an attempt before its merge call, the job sends no merge
+and the attempt fails. The job never aborts a merge call already sent, because then nobody could
+tell whether GitHub merged.
 
 ## Where the job refuses to write
 
