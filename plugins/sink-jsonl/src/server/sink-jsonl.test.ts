@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Fact } from '@boxxy/model';
 import { createTempDir } from '@zgeoff/testing/fs';
@@ -166,33 +166,6 @@ test('it writes each fact once when the batch it answered retry to is sent again
   expect(ctx.readLines(filePath)).toStrictEqual([
     '{"sequence":1,"item":"bx-1","at":"2026-12-08T09:30:00.000Z","version":"v-hash-1","type":"run.retried","try":false,"key":"build/1","by":"owner"}',
     '{"sequence":2,"item":"bx-1","at":"2026-12-08T09:31:00.000Z","version":"v-hash-1","type":"run.retried","try":false,"key":"build/2","by":"owner"}',
-    '',
-  ]);
-});
-
-test('it starts a batch on a new line when the file ends in a line a failed write cut off', async () => {
-  const ctx = setupTest();
-  const filePath = ctx.pathTo('facts.jsonl');
-  const sink = ctx.buildSink(filePath);
-
-  writeFileSync(filePath, '{"sequence":1,"item":"bx-1","at":"2026-12-08T09:3');
-
-  await sink.send([
-    {
-      sequence: 1,
-      item: 'bx-1',
-      at: '2026-12-08T09:30:00.000Z',
-      version: 'v-hash-1',
-      type: 'run.retried',
-      try: false,
-      key: 'build/1',
-      by: 'owner',
-    },
-  ]);
-
-  expect(ctx.readLines(filePath)).toStrictEqual([
-    '{"sequence":1,"item":"bx-1","at":"2026-12-08T09:3',
-    '{"sequence":1,"item":"bx-1","at":"2026-12-08T09:30:00.000Z","version":"v-hash-1","type":"run.retried","try":false,"key":"build/1","by":"owner"}',
     '',
   ]);
 });

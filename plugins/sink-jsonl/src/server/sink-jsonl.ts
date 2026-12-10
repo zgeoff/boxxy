@@ -1,5 +1,4 @@
 import { open } from 'node:fs/promises';
-import type { FileHandle } from 'node:fs/promises';
 import { definePlugin } from '@boxxy/kit';
 import type { Plugin } from '@boxxy/kit';
 import type { FunctionBody } from '@boxxy/kit/server';
@@ -32,12 +31,10 @@ export function sinkJsonl(config: SinkJsonlConfig): SinkJsonlPlugin {
 // One append per batch, flushed before the answer, so `stored` means the lines are on disk.
 async function writeFactLines(path: string, facts: readonly Fact[]): Promise<SinkAnswer> {
   try {
-    const file = await open(path, 'a+');
+    const file = await open(path, 'a');
 
     try {
-      const lines = facts.map((fact) => `${JSON.stringify(fact)}\n`).join('');
-
-      await file.appendFile(`${await readLineStart(file)}${lines}`);
+      await file.appendFile(facts.map((fact) => `${JSON.stringify(fact)}\n`).join(''));
       await file.sync();
     } finally {
       await file.close();
@@ -47,18 +44,4 @@ async function writeFactLines(path: string, facts: readonly Fact[]): Promise<Sin
   } catch (error) {
     return { kind: 'retry', reason: error instanceof Error ? error.message : String(error) };
   }
-}
-
-// A write cut off partway leaves a last line with no newline. Starting the next write on a new line
-// keeps that write's first line whole.
-async function readLineStart(file: FileHandle): Promise<string> {
-  const stats = await file.stat();
-
-  if (stats.size === 0) {
-    return '';
-  }
-
-  const last = await file.read(new Uint8Array(1), 0, 1, stats.size - 1);
-
-  return last.buffer[0] === 0x0a ? '' : '\n';
 }
