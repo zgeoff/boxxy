@@ -1,5 +1,5 @@
 **store-sqlite** keeps boxxy's store in one SQLite file: the stored evaluations, the wanted runs,
-the attempts and the seats.
+the attempts, the seats, each item's history and the pools' back-offs.
 
 ```ts
 import { createSQLiteStore, openStoreDatabase } from '@boxxy/store-sqlite';

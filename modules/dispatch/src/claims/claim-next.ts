@@ -18,6 +18,8 @@ export function claimNext(input: ClaimNextInput): Promise<Claimed> {
       policy: input.policy,
       runs: await transaction.readWantedRuns(),
       seatCounts: await transaction.readSeatCounts(),
+      backoffs: await transaction.readPoolBackoffs(),
+      now: input.now,
     });
 
     return match(pick)

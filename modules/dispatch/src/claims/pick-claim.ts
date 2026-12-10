@@ -1,5 +1,5 @@
 import type { AnyLimit } from '@boxxy/kit';
-import type { Policy, StoredWantedRun } from '../types.ts';
+import type { Policy, PoolBackoff, StoredWantedRun } from '../types.ts';
 import { compareSortKeys } from '../utils/compare-sort-keys.ts';
 import { isMatched } from '../utils/is-matched.ts';
 
@@ -9,6 +9,12 @@ export interface ClaimInput {
 
   // the seats held, by limit name
   readonly seatCounts: ReadonlyMap<string, number>;
+
+  // each pool's back-off, by pool name
+  readonly backoffs: ReadonlyMap<string, PoolBackoff>;
+
+  // ms since the epoch
+  readonly now: number;
 }
 
 export type ClaimPick =
@@ -27,12 +33,16 @@ export type ClaimPick =
     };
 
 // Walks the pools in the policy's order, and each pool's runs in ascending sort key, and picks the
-// first run that every limit counting it has a free seat for. A run of a stale item, or of no pool
-// the policy lists, is never picked.
+// first run that every limit counting it has a free seat for. A run of a stale item, of no pool the
+// policy lists, or of a pool whose back-off has not ended, is never picked.
 export function pickClaim(input: ClaimInput): ClaimPick {
   const blocked = new Map<string, number>();
 
   for (const pool of input.policy.pools) {
+    if ((input.backoffs.get(pool.name)?.until ?? 0) > input.now) {
+      continue;
+    }
+
     const queue = input.runs
       .filter((run) => !run.stale && run.pool === pool.name)
       .toSorted(compareRuns);

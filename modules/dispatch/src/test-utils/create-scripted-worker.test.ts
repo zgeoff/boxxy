@@ -1,0 +1,33 @@
+import { expect, test } from 'bun:test';
+import { buildMockStartRequest } from './build-mock-start-request.ts';
+import { createScriptedWorker } from './create-scripted-worker.ts';
+
+test('it answers each call with the script, in order, and records the calls', async () => {
+  const worker = createScriptedWorker({
+    starts: [{ kind: 'started', session: 'ses_1', recorded: {} }],
+    readings: [{ kind: 'gone' }],
+  });
+
+  const answers = [
+    await worker.start(buildMockStartRequest({ attemptId: 'at_1' })),
+    await worker.read({ attemptId: 'at_1', session: 'ses_1' }),
+    await worker.stop({ attemptId: 'at_1', session: 'ses_1' }),
+    await worker.forget({ attemptId: 'at_1', session: 'ses_1' }),
+  ];
+
+  expect({ answers, calls: worker.calls }).toStrictEqual({
+    answers: [
+      { kind: 'started', session: 'ses_1', recorded: {} },
+      { kind: 'gone' },
+      'stopped',
+      'forgotten',
+    ],
+    calls: ['start at_1', 'read at_1', 'stop at_1', 'forget at_1'],
+  });
+});
+
+test('it throws on a read the script has no answer left for', () => {
+  const worker = createScriptedWorker({ starts: [], readings: [] });
+
+  expect(() => worker.read({ attemptId: 'at_1', session: null })).toThrow(/no answer left/u);
+});

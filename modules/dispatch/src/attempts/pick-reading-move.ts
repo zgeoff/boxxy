@@ -1,0 +1,84 @@
+import type { Reading } from '@boxxy/model';
+import { match } from 'ts-pattern';
+import type { StoredAttempt } from '../types.ts';
+import { pickUsage } from './pick-usage.ts';
+import type { AttemptMove } from './types.ts';
+
+export interface ReadingMoveInput {
+  readonly attempt: StoredAttempt;
+  readonly reading: Reading;
+
+  // the recipe's; null for no timeout
+  readonly timeoutMinutes: number | null;
+
+  // ms since the epoch
+  readonly now: number;
+}
+
+// A committed cancel stops the attempt whatever the worker reports, and keeps only the reading's
+// usage. A `gone` reading starts again an attempt whose start may not have reached the worker, and
+// returns any other attempt as lost.
+export function pickReadingMove(input: ReadingMoveInput): AttemptMove {
+  const attempt = input.attempt;
+
+  if (attempt.cancelled) {
+    return {
+      kind: 'stop',
+      settled: { kind: 'cancelled' },
+      usage:
+        input.reading.kind === 'gone'
+          ? attempt.usage
+          : pickUsage(attempt.usage, input.reading.usage),
+    };
+  }
+
+  return match(input.reading)
+    .returnType<AttemptMove>()
+    .with({ kind: 'going' }, (going) => {
+      const usage = pickUsage(attempt.usage, going.usage);
+
+      if (isTimedOut(input)) {
+        return { kind: 'stop', settled: { kind: 'timed-out' }, usage };
+      }
+
+      return { kind: 'keep-going', usage, lastActivityAt: going.lastActivityAt };
+    })
+    .with({ kind: 'done' }, (done) => ({
+      kind: 'close',
+      outcome: done.outcome,
+      value: done.value,
+      usage: pickUsage(attempt.usage, done.usage),
+      touched: done.touched ?? [],
+    }))
+    .with({ kind: 'failed' }, (failed) => ({
+      kind: 'fail',
+      cause: failed.reason,
+      usage: pickUsage(attempt.usage, failed.usage),
+      touched: failed.touched ?? [],
+    }))
+    .with({ kind: 'usage-limit' }, (limited) => ({
+      kind: 'return',
+      reason: 'usage-limit',
+      usage: pickUsage(attempt.usage, limited.usage),
+      backoff: true,
+    }))
+    .with({ kind: 'gone' }, () => {
+      if (attempt.state === 'starting' || attempt.state === 'reconciling') {
+        return { kind: 'start-again' };
+      }
+
+      return { kind: 'return', reason: 'lost', usage: attempt.usage, backoff: false };
+    })
+    .exhaustive();
+}
+
+// The time counts from the start, or from the claim while the start's answer is unknown.
+function isTimedOut(input: ReadingMoveInput): boolean {
+  if (input.timeoutMinutes === null) {
+    return false;
+  }
+
+  const startedAt = input.attempt.startedAt ?? input.attempt.claimedAt;
+
+  return input.now >= startedAt + input.timeoutMinutes * 60_000;
+}

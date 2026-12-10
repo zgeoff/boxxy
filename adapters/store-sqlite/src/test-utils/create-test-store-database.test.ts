@@ -14,6 +14,8 @@ test('it opens a store that holds the migrated tables', async () => {
     { name: 'wanted_runs' },
     { name: 'attempts' },
     { name: 'seats' },
+    { name: 'history' },
+    { name: 'pool_backoffs' },
   ]);
 });
 

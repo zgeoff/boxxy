@@ -83,13 +83,16 @@
       "dependencies": {
         "@boxxy/dispatch": "workspace:*",
         "@boxxy/kit": "workspace:*",
+        "@boxxy/model": "workspace:*",
         "@zgeoff/kysely-bun-sqlite": "catalog:",
         "@zgeoff/std": "catalog:",
         "kysely": "catalog:",
         "tiny-invariant": "catalog:",
+        "ts-pattern": "catalog:",
         "zod": "catalog:",
       },
       "devDependencies": {
+        "@boxxy/engine": "workspace:*",
         "@zgeoff/rig": "catalog:",
         "@zgeoff/testing": "catalog:",
       },
@@ -159,6 +162,7 @@
       "dependencies": {
         "@boxxy/engine": "workspace:*",
         "@boxxy/kit": "workspace:*",
+        "@boxxy/model": "workspace:*",
         "tiny-invariant": "catalog:",
         "ts-pattern": "catalog:",
         "zod": "catalog:",
