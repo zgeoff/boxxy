@@ -33,6 +33,9 @@ export interface Version {
   // each file a recipe's `deploymentFile()` settings name, a folder as each file under it: path to
   // text, read from the source at the put
   readonly files: ReadonlyMap<string, string>;
+
+  // each path a recipe's `deploymentFile()` settings name, with the recipe that names it
+  readonly deploymentFiles: readonly DeploymentFileRef[];
 }
 
 export type PutFault =
@@ -144,11 +147,13 @@ export interface DeploymentManifest {
     readonly timeoutMinutes: number | null;
   }[];
 
-  // each report a flow sends, and each fact type it follows, with its reporters
+  // each report a flow sends, and each fact type it follows, with its reporters and the settings
+  // of each binding, which the reporter parses
   readonly reporters: readonly {
     readonly flow: string;
     readonly report: string;
     readonly reporter: string;
+    readonly settings: unknown;
   }[];
   readonly limits: readonly {
     readonly name: string;

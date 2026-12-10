@@ -15,7 +15,7 @@ function setupTest() {
   const versions = createVersions({
     bundler: buildSourceBundler(),
     host,
-    installed: { workers: ['writer'], functions: [], processes: [], reporters: [] },
+    installed: { workers: ['writer'], functions: [], processes: [], reporters: ['notify'] },
     judges: [],
   });
 
@@ -63,6 +63,7 @@ test('it returns the hash and manifest of a commit that builds and passes the ch
         },
       },
       files: new Map([['prompts/draft.md', 'Draft the note.']]),
+      deploymentFiles: [{ recipe: 'draft-v1', path: 'prompts/draft.md' }],
     },
   });
 });
@@ -82,6 +83,23 @@ test("it keeps each plug-in's settings in the manifest as the plug-in's schema p
   invariant(put.ok, 'the put was refused');
 
   expect(put.value.manifest.pluginSettings).toStrictEqual({ writing: { tone: 'plain' } });
+});
+
+test('it keeps the settings of each reporter binding in the manifest', async () => {
+  const ctx = setupTest();
+
+  const files = buildSourceFiles({
+    'deployment.js': buildNoteDeployment({ reports: true }),
+    'prompts/draft.md': 'Draft the note.',
+  });
+
+  const put = await ctx.versions.put({ commit: '4be1c0de', files });
+
+  invariant(put.ok, 'the put was refused');
+
+  expect(put.value.manifest.reporters).toStrictEqual([
+    { flow: 'write', report: 'status', reporter: 'notify', settings: {} },
+  ]);
 });
 
 test('it gives the same hash to the same files put twice', async () => {
