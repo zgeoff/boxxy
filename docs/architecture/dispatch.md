@@ -64,9 +64,9 @@ as one step. A match on an item field compares the bag's text with the match val
 
 A run sits in the first pool, in the policy's order, whose `takes` matches its bag. A run that no
 pool takes gets no pool and is never claimed. Its pool and sort key are computed with the rest of
-the item's wanted runs, from the pool's `order`, which is deployment code. Call that computation
-where the evaluation runs, never inside a store transaction, so the store's write lock is never held
-while deployment code runs.
+the item's wanted runs, from the pool's `order`, which is deployment code. The refresh loop computes
+them in the live version's evaluator, even for an item pinned to a draft, and never inside a store
+transaction, so the store's write lock is never held while deployment code runs.
 
 A sort key is computed again only when the item's evaluation is stored again. An edit of the item
 counts a change, which makes the item stale, so the claim skips its runs until the next stored
