@@ -36,9 +36,10 @@ place in a limit: a claimed attempt holds one in each limit that counts it. An i
 goes up by 1 for each cause that can change its evaluation: its filing, an edit, a message, a close,
 a filed item's end, a claim, settle or return under one of its keys, and, for an item on `live`, a
 new live version. A `cancel`, `retry` or `report` entry counts only when the stored evaluation read
-its key, when the item has no stored evaluation yet, or when the item is stale. A stale item may be
-in an evaluation that reads the key, so the count makes that evaluation's write wait. An item is
-stale while its change count has moved past the count its stored evaluation was computed at.
+its key, when the item has no stored evaluation yet, or when the item is stale. An item is stale
+while its change count has moved past the count its stored evaluation was computed at. A refresh may
+be evaluating a stale item over that key, so the entry counts, and that refresh writes nothing and
+reads the item again.
 
 A worker, such as an agent session host, runs an attempt for boxxy. Dispatch reaches it through the
 worker port, which the model lib declares with its start request, its readings and the promises each
@@ -124,11 +125,11 @@ The attempt tick moves one open attempt on by one call to its worker: it starts 
 attempt, and reads any other. Run one tick at a time for each attempt, and pass in what the store
 can't give: the start request built from the version the attempt was claimed under, the recipe's
 timeout, and the parse of a `done` value with that version's outcome schema. Also pass the name of
-the plug-in that declares the worker, and the plug-in settings in that version's manifest. The tick
-sets the start request's `pluginSettings` to that plug-in's settings, or to null when the deployment
-sets none. Each worker call happens outside any store transaction, and each write after it runs in
-its own transaction that reads the attempt again. So a slow worker never holds the store's write
-lock, and a tick never writes over an attempt that settled while it waited.
+the plug-in that declares the worker, and that version's manifest settings for every plug-in. The
+tick sets the start request's `pluginSettings` to that plug-in's settings, or to null when the
+deployment sets none. Each worker call happens outside any store transaction, and each write after
+it runs in its own transaction that reads the attempt again. So a slow worker never holds the
+store's write lock, and a tick never writes over an attempt that settled while it waited.
 
 An attempt is open while it is `starting`, `reconciling`, `running` or `closing`, and settles or
 returns only from an open state, so a settled attempt never writes a second history entry. Read each
@@ -196,7 +197,7 @@ still open. So an attempt gets at most one `attempt.started`, and one `attempt.r
 `attempt.settled` after its `attempt.claimed`, never both. An attempt gets no `attempt.started` when
 the worker refused its start, or when its start answer stayed unknown past the timeout. The SQLite
 adapter rolls back a transaction that writes a history entry whose fact isn't in its outbox, and
-matches each fact to one entry at most. A `filed-item-ended` entry is the exception: the filed item
+lets each fact back one entry at most. A `filed-item-ended` entry is the exception: the filed item
 must have ended, which wrote its `item.ended`.
 
 The store gives each fact its `sequence` as it writes it. The sequence rises by one per fact with no

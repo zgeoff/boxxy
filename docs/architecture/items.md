@@ -55,9 +55,9 @@ The loop writes in one transaction, and only while the item is still open and it
 holds the value it read. When the count moved, it writes nothing and reads the item again. When the
 item ended meanwhile, such as through a close or another refresh, it writes nothing, so the item
 gets one `item.ended`. When another refresh already wrote an evaluation at that count, it writes
-nothing, so a refresh under an older live version never replaces the newer one's runs. When an item
-was filed since the check under a filing key the check found free, it writes nothing and evaluates
-the item again, so the filing binds to that item or faults for its try. The transaction writes:
+nothing and keeps that refresh's runs. When another item took a filing key after the filing check
+found it free, the loop writes nothing and reads the item again, so the filing binds to the item
+that holds the key, or faults when that item runs outside the try. The transaction writes:
 
 - the stored evaluation and its wanted runs, through the evaluation write;
 - a `cancel` entry and `run.cancelled` for each cancel intent;
