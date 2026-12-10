@@ -29,6 +29,12 @@ test.each<{ name: string; stored: Usage | null; reported: Usage; picked: Usage }
     picked: buildMockUsage({ inputTokens: 10, outputTokens: 1 }),
   },
   {
+    name: 'unavailable over a reported zero',
+    stored: { kind: 'reported', models: [], cost: null },
+    reported: { kind: 'unavailable' },
+    picked: { kind: 'reported', models: [], cost: null },
+  },
+  {
     name: 'a reported usage over unavailable',
     stored: { kind: 'unavailable' },
     reported: buildMockUsage({ inputTokens: 10, outputTokens: 1 }),

@@ -16,8 +16,8 @@ export interface ReadingMoveInput {
 }
 
 // A committed cancel stops the attempt whatever the worker reports, and keeps only the reading's
-// usage. A `gone` reading starts again an attempt whose start may not have reached the worker, and
-// returns any other attempt as lost.
+// usage. A reconciling attempt that is going or gone gets its start again, whose answer carries
+// the session and what the worker recorded.
 export function pickReadingMove(input: ReadingMoveInput): AttemptMove {
   const attempt = input.attempt;
 
@@ -39,6 +39,10 @@ export function pickReadingMove(input: ReadingMoveInput): AttemptMove {
 
       if (isTimedOut(input)) {
         return { kind: 'stop', settled: { kind: 'timed-out' }, usage };
+      }
+
+      if (attempt.state === 'reconciling') {
+        return { kind: 'start-again' };
       }
 
       return { kind: 'keep-going', usage, lastActivityAt: going.lastActivityAt };
@@ -63,11 +67,15 @@ export function pickReadingMove(input: ReadingMoveInput): AttemptMove {
       backoff: true,
     }))
     .with({ kind: 'gone' }, () => {
-      if (attempt.state === 'starting' || attempt.state === 'reconciling') {
-        return { kind: 'start-again' };
+      if (attempt.state !== 'reconciling') {
+        return { kind: 'return', reason: 'lost', usage: attempt.usage, backoff: false };
       }
 
-      return { kind: 'return', reason: 'lost', usage: attempt.usage, backoff: false };
+      if (isTimedOut(input)) {
+        return { kind: 'stop', settled: { kind: 'timed-out' }, usage: attempt.usage };
+      }
+
+      return { kind: 'start-again' };
     })
     .exhaustive();
 }

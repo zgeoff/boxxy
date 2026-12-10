@@ -68,10 +68,22 @@ function buildTransaction(db: Kysely<StoreTables>): StoreTransaction {
         .where('item', '=', item)
         .execute();
 
+      // An attempt claimed before its key's latest retry gives the key no wanted time.
       const attempts = await db
         .selectFrom('attempts')
         .select(['key', 'wanted_at'])
         .where('item', '=', item)
+        .where((eb) => {
+          const laterRetry = eb
+            .selectFrom('history')
+            .select('sequence')
+            .whereRef('history.item', '=', 'attempts.item')
+            .whereRef('history.key', '=', 'attempts.key')
+            .where('history.kind', '=', 'retry')
+            .whereRef('history.sequence', '>', 'attempts.history_at_claim');
+
+          return eb.not(eb.exists(laterRetry));
+        })
         .orderBy('attempt')
         .execute();
 

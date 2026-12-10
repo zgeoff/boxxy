@@ -52,15 +52,11 @@ export interface AttemptTickInput {
 // write runs in its own store transaction, which reads the attempt again, so a cancel that
 // committed first settles the attempt as `cancelled`.
 export async function runAttemptTick(input: AttemptTickInput): Promise<AttemptState> {
+  // A cancelled attempt is stopped even before its start's answer is stored, since the start may
+  // have reached the worker.
   if (input.attempt.state === 'starting') {
     return input.attempt.cancelled
-      ? writeEnd(input, {
-          kind: 'settle',
-          settled: { kind: 'cancelled' },
-          value: null,
-          usage: null,
-          touched: [],
-        })
+      ? runMove(input, { kind: 'stop', settled: { kind: 'cancelled' }, usage: null })
       : runStart(input);
   }
 
@@ -77,137 +73,17 @@ export async function runAttemptTick(input: AttemptTickInput): Promise<AttemptSt
   );
 }
 
-type AttemptEnd =
-  | {
-      readonly kind: 'settle';
-      readonly settled: Settled;
-      readonly value: unknown;
-      readonly usage: Usage | null;
-      readonly touched: Touched;
-    }
-  | {
-      readonly kind: 'return';
-      readonly reason: ReturnReason;
-      readonly usage: Usage | null;
-      readonly backoff: boolean;
-    };
-
-// Settles or returns the attempt in one transaction, after reading it again. A cancel that
-// committed first settles it as `cancelled`, with the usage this end carries.
-function writeEnd(input: AttemptTickInput, end: AttemptEnd): Promise<AttemptState> {
-  return input.store.withTransaction(async (transaction) => {
-    const current = await readCurrent(transaction, input.attempt.attemptId);
-
-    if (!isOpen(current.state)) {
-      return current.state;
-    }
-
-    const final: AttemptEnd = current.cancelled
-      ? {
-          kind: 'settle',
-          settled: { kind: 'cancelled' },
-          value: null,
-          usage: end.usage,
-          touched: end.kind === 'settle' ? end.touched : [],
-        }
-      : end;
-
-    return match(final)
-      .returnType<Promise<AttemptState>>()
-      .with({ kind: 'settle' }, async (settle) => {
-        const state = getSettledState(settle.settled);
-
-        invariant(
-          isAttemptMove(current.state, state),
-          `an attempt never moves from ${current.state} to ${state}`,
-        );
-
-        await transaction.writeSettle({
-          attemptId: current.attemptId,
-          state,
-          settled: settle.settled,
-          value: settle.value,
-          usage: settle.usage,
-          touched: settle.touched,
-        });
-
-        return state;
-      })
-      .with({ kind: 'return' }, async (returned) => {
-        invariant(
-          isAttemptMove(current.state, 'returned'),
-          `an attempt never moves from ${current.state} to returned`,
-        );
-
-        await transaction.writeReturn({
-          attemptId: current.attemptId,
-          reason: returned.reason,
-          usage: returned.usage,
-        });
-
-        if (returned.backoff) {
-          const backoffs = await transaction.readPoolBackoffs();
-
-          await transaction.writePoolBackoff(
-            current.pool,
-            pickBackoff(backoffs.get(current.pool), input.now),
-          );
-        }
-
-        return 'returned';
-      })
-      .exhaustive();
-  });
-}
-
-async function readCurrent(
-  transaction: StoreTransaction,
-  attemptId: string,
-): Promise<StoredAttempt> {
-  const current = await transaction.readAttempt(attemptId);
-
-  invariant(current, `the attempt ${attemptId} is not in the store`);
-
-  return current;
-}
-
-function isOpen(state: AttemptState): boolean {
-  return (
-    state === 'starting' || state === 'reconciling' || state === 'running' || state === 'closing'
-  );
-}
-
-function getSettledState(settled: Settled): SettleWrite['state'] {
-  return match(settled.kind)
-    .returnType<SettleWrite['state']>()
-    .with('done', () => 'succeeded')
-    .with('failed', 'timed-out', () => 'failed')
-    .with('cancelled', () => 'cancelled')
-    .exhaustive();
-}
-
-// A second start under the same attempt id starts nothing, so a start the worker already took
-// answers with the first start's answer.
-async function runStart(input: AttemptTickInput): Promise<AttemptState> {
-  const request = await input.readStartRequest(input.attempt);
-  const outcome = await input.worker.start(request);
-
-  return runMove(input, pickStartMove(outcome));
-}
-
 function runMove(input: AttemptTickInput, move: AttemptMove): Promise<AttemptState> {
   return match(move)
     .returnType<Promise<AttemptState>>()
     .with({ kind: 'start' }, (started) =>
-      writeOpenState(input, 'running', async (transaction) => {
-        await transaction.writeAttemptState({
+      writeOpenState(input, 'running', (transaction) =>
+        transaction.writeAttemptState({
           attemptId: input.attempt.attemptId,
           state: 'running',
           started: { session: started.session, recorded: started.recorded, startedAt: input.now },
-        });
-
-        await transaction.removePoolBackoff(input.attempt.pool);
-      }),
+        }),
+      ),
     )
     .with({ kind: 'reconcile' }, () =>
       writeOpenState(input, 'reconciling', (transaction) =>
@@ -267,7 +143,7 @@ function writeOpenState(
   return input.store.withTransaction(async (transaction) => {
     const current = await readCurrent(transaction, input.attempt.attemptId);
 
-    if (!isOpen(current.state) || (state === 'closing' && current.cancelled)) {
+    if (!isOpen(current.state)) {
       return current.state;
     }
 
@@ -282,8 +158,131 @@ function writeOpenState(
   });
 }
 
+async function readCurrent(
+  transaction: StoreTransaction,
+  attemptId: string,
+): Promise<StoredAttempt> {
+  const current = await transaction.readAttempt(attemptId);
+
+  invariant(current, `the attempt ${attemptId} is not in the store`);
+
+  return current;
+}
+
+function isOpen(state: AttemptState): boolean {
+  return (
+    state === 'starting' || state === 'reconciling' || state === 'running' || state === 'closing'
+  );
+}
+
+// A second start under the same attempt id starts nothing, so a start the worker already took
+// answers with the first start's answer.
+async function runStart(input: AttemptTickInput): Promise<AttemptState> {
+  const request = await input.readStartRequest(input.attempt);
+  const outcome = await input.worker.start(request);
+
+  return runMove(input, pickStartMove(outcome));
+}
+
 function toHosted(attempt: StoredAttempt): HostedAttempt {
   return { attemptId: attempt.attemptId, session: attempt.session };
+}
+
+type AttemptEnd =
+  | {
+      readonly kind: 'settle';
+      readonly settled: Settled;
+      readonly value: unknown;
+      readonly usage: Usage | null;
+      readonly touched: Touched;
+    }
+  | {
+      readonly kind: 'return';
+      readonly reason: ReturnReason;
+      readonly usage: Usage | null;
+      readonly backoff: boolean;
+    };
+
+// Settles or returns the attempt in one transaction, after reading it again. A cancel that
+// committed first settles it as `cancelled`, with the usage this end carries.
+function writeEnd(input: AttemptTickInput, end: AttemptEnd): Promise<AttemptState> {
+  return input.store.withTransaction(async (transaction) => {
+    const current = await readCurrent(transaction, input.attempt.attemptId);
+
+    if (!isOpen(current.state)) {
+      return current.state;
+    }
+
+    const final: AttemptEnd = current.cancelled
+      ? {
+          kind: 'settle',
+          settled: { kind: 'cancelled' },
+          value: null,
+          usage: end.usage,
+          touched: end.kind === 'settle' ? end.touched : [],
+        }
+      : end;
+
+    return match(final)
+      .returnType<Promise<AttemptState>>()
+      .with({ kind: 'settle' }, async (settle) => {
+        const state = getSettledState(settle.settled);
+
+        invariant(
+          isAttemptMove(current.state, state),
+          `an attempt never moves from ${current.state} to ${state}`,
+        );
+
+        await transaction.writeSettle({
+          attemptId: current.attemptId,
+          state,
+          settled: settle.settled,
+          value: settle.value,
+          usage: settle.usage,
+          touched: settle.touched,
+        });
+
+        // An attempt that ran to its end ends the pool's returns in a row.
+        if (state !== 'cancelled') {
+          await transaction.removePoolBackoff(current.pool);
+        }
+
+        return state;
+      })
+      .with({ kind: 'return' }, async (returned) => {
+        invariant(
+          isAttemptMove(current.state, 'returned'),
+          `an attempt never moves from ${current.state} to returned`,
+        );
+
+        await transaction.writeReturn({
+          attemptId: current.attemptId,
+          reason: returned.reason,
+          usage: returned.usage,
+        });
+
+        if (returned.backoff) {
+          const backoffs = await transaction.readPoolBackoffs();
+
+          await transaction.writePoolBackoff(
+            current.pool,
+            pickBackoff(backoffs.get(current.pool), input.now),
+          );
+        }
+
+        return 'returned';
+      })
+      .exhaustive();
+  });
+}
+
+function getSettledState(settled: Settled): SettleWrite['state'] {
+  return match(settled.kind)
+    .returnType<SettleWrite['state']>()
+    .with('done', () => 'succeeded')
+    .with('failed', 'timed-out', () => 'failed')
+    .with('cancelled', () => 'cancelled')
+    .exhaustive();
 }
 
 // The worker reported a result: the attempt is `closing` while the outcome's value is parsed, outside

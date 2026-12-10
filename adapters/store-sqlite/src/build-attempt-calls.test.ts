@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { claimNext, runAttemptTick, writeCancel } from '@boxxy/dispatch';
-import type { WantedRun } from '@boxxy/dispatch';
+import type { StoredAttempt, WantedRun } from '@boxxy/dispatch';
 import { buildMockStartRequest } from '@boxxy/dispatch/test-utils/build-mock-start-request';
 import { buildMockStoredEvaluation } from '@boxxy/dispatch/test-utils/build-mock-stored-evaluation';
 import { buildMockUsage } from '@boxxy/dispatch/test-utils/build-mock-usage';
@@ -93,6 +93,26 @@ async function setupTest() {
     return attempt;
   };
 
+  const tickAttempt = (worker: ScriptedWorker, attempt: StoredAttempt, now: number) =>
+    runAttemptTick({
+      store,
+      worker,
+      attempt,
+      timeoutMinutes: buildV1.timeoutMinutes,
+      now,
+      readStartRequest: () =>
+        Promise.resolve(buildMockStartRequest({ attemptId: attempt.attemptId })),
+      parseOutcome: (_attempt, _outcome, value) => {
+        const parsed = builtSchema.safeParse(value);
+
+        const result = parsed.success
+          ? { ok: true as const, value: parsed.data }
+          : { ok: false as const, failure: parsed.error.issues.map((issue) => issue.message) };
+
+        return Promise.resolve(result);
+      },
+    });
+
   return {
     store,
     policy,
@@ -104,24 +124,11 @@ async function setupTest() {
     tick: async (worker: ScriptedWorker, attemptId: string, now: number) => {
       const attempt = await readAttempt(attemptId);
 
-      return runAttemptTick({
-        store,
-        worker,
-        attempt,
-        timeoutMinutes: buildV1.timeoutMinutes,
-        now,
-        readStartRequest: () => Promise.resolve(buildMockStartRequest({ attemptId })),
-        parseOutcome: (_attempt, _outcome, value) => {
-          const parsed = builtSchema.safeParse(value);
-
-          const result = parsed.success
-            ? { ok: true as const, value: parsed.data }
-            : { ok: false as const, failure: parsed.error.issues.map((issue) => issue.message) };
-
-          return Promise.resolve(result);
-        },
-      });
+      return tickAttempt(worker, attempt, now);
     },
+
+    // a tick over the attempt as it read it, before a later write
+    tickAttempt,
 
     readHistory: (item: string) =>
       store.withTransaction((transaction) => transaction.readHistory(item)),
@@ -475,7 +482,7 @@ test('it keeps a result that settled before the cancel', async () => {
   expect(attempt.state).toBe('succeeded');
 });
 
-test('it settles a starting attempt whose key was cancelled, with no start', async () => {
+test('it stops a starting attempt whose key was cancelled, since its start may have reached the worker', async () => {
   const ctx = await setupTest();
   const attemptId = await ctx.seed.claimedAttempt('bx-1', 1000);
 
@@ -485,7 +492,104 @@ test('it settles a starting attempt whose key was cancelled, with no start', asy
 
   const state = await ctx.tick(worker, attemptId, 2000);
 
-  expect({ state, calls: worker.calls }).toStrictEqual({ state: 'cancelled', calls: [] });
+  expect({ state, calls: worker.calls }).toStrictEqual({
+    state: 'cancelled',
+    calls: [`stop ${attemptId}`],
+  });
+});
+
+test('it settles as cancelled, with the reading usage, an attempt whose cancel committed while the worker reported done', async () => {
+  const ctx = await setupTest();
+  const attemptId = await ctx.seed.runningAttempt('bx-1', 1000);
+  const attempt = await ctx.readAttempt(attemptId);
+
+  const worker = createScriptedWorker({
+    starts: [],
+    readings: [{ kind: 'done', outcome: 'built', value: { sha: 'abc' }, usage: buildMockUsage() }],
+  });
+
+  await writeCancel({ store: ctx.store, item: 'bx-1', key: 'build/1', step: 'build' });
+
+  const state = await ctx.tickAttempt(worker, attempt, 2000);
+  const stored = await ctx.readAttempt(attemptId);
+
+  expect({ state, usage: stored.usage }).toStrictEqual({
+    state: 'cancelled',
+    usage: buildMockUsage(),
+  });
+});
+
+test('it stores the start answer of a reconciling attempt the worker reports going', async () => {
+  const ctx = await setupTest();
+  const attemptId = await ctx.seed.claimedAttempt('bx-1', 1000);
+
+  const worker = createScriptedWorker({
+    starts: [
+      { kind: 'unknown', reason: 'the call timed out' },
+      { kind: 'started', session: 'ses_2', recorded: { startCommit: '9f2c' } },
+    ],
+    readings: [{ kind: 'going', lastActivityAt: 2500, usage: buildMockUsage() }],
+  });
+
+  await ctx.tick(worker, attemptId, 2000);
+  await ctx.tick(worker, attemptId, 3000);
+
+  const attempt = await ctx.readAttempt(attemptId);
+
+  expect(attempt).toMatchObject({
+    state: 'running',
+    session: 'ses_2',
+    recorded: { startCommit: '9f2c' },
+    startedAt: 3000,
+  });
+});
+
+test('it times out a reconciling attempt whose start answer stays unknown', async () => {
+  const ctx = await setupTest();
+  const attemptId = await ctx.seed.claimedAttempt('bx-1', 1000);
+
+  const worker = createScriptedWorker({
+    starts: [{ kind: 'unknown', reason: 'the call timed out' }],
+    readings: [{ kind: 'gone' }],
+  });
+
+  await ctx.tick(worker, attemptId, 2000);
+
+  const state = await ctx.tick(worker, attemptId, 1000 + 30 * 60_000);
+
+  expect({ state, seats: await ctx.readSeatCounts() }).toStrictEqual({
+    state: 'failed',
+    seats: new Map(),
+  });
+});
+
+test('it doubles the back-off of a pool whose attempts reach the usage limit in a row', async () => {
+  const ctx = await setupTest();
+  const first = await ctx.seed.runningAttempt('bx-1', 1000);
+
+  await ctx.tick(
+    createScriptedWorker({
+      starts: [],
+      readings: [{ kind: 'usage-limit', usage: buildMockUsage() }],
+    }),
+    first,
+    2000,
+  );
+
+  const second = await ctx.seed.runningAttempt('bx-2', 70_000);
+
+  await ctx.tick(
+    createScriptedWorker({
+      starts: [],
+      readings: [{ kind: 'usage-limit', usage: buildMockUsage() }],
+    }),
+    second,
+    80_000,
+  );
+
+  const backoffs = await ctx.store.withTransaction((transaction) => transaction.readPoolBackoffs());
+
+  expect(backoffs).toStrictEqual(new Map([['all', { returns: 2, until: 80_000 + 120_000 }]]));
 });
 
 test('it removes the wanted run of a key cancelled before any claim', async () => {

@@ -143,6 +143,20 @@ test('it counts the returns claimed after the latest retry', async () => {
   expect(counts).toStrictEqual({ 'build/1': 1 });
 });
 
+test('it takes a new wanted time for a key wanted again after its retry', async () => {
+  const ctx = await setupTest();
+
+  await ctx.seed.settledAttempt('bx-1', 'build/1');
+
+  await writeRetry({ store: ctx.store, item: 'bx-1', key: 'build/1' });
+
+  const times = await ctx.store.withTransaction((transaction) =>
+    transaction.readWantedTimes('bx-1'),
+  );
+
+  expect(times).toStrictEqual([]);
+});
+
 test('it cuts the history at the first claim under a key', async () => {
   const ctx = await setupTest();
 

@@ -69,6 +69,36 @@ test('it starts again a reconciling attempt the worker has no trace of', () => {
   ).toStrictEqual({ kind: 'start-again' });
 });
 
+test('it starts again a reconciling attempt the worker reports going, to learn its start answer', () => {
+  expect(
+    pickReadingMove({
+      attempt: buildMockStoredAttempt({ state: 'reconciling', session: null }),
+      reading: { kind: 'going', lastActivityAt: 1500, usage: buildMockUsage() },
+      timeoutMinutes: null,
+      now: 2000,
+    }),
+  ).toStrictEqual({ kind: 'start-again' });
+});
+
+test.each<{ name: string; reading: Reading }>([
+  { name: 'gone', reading: { kind: 'gone' } },
+  { name: 'going', reading: { kind: 'going', lastActivityAt: 1500, usage: buildMockUsage() } },
+])('it stops a reconciling attempt past its timeout on a $name reading', (row) => {
+  const picked = pickReadingMove({
+    attempt: buildMockStoredAttempt({
+      state: 'reconciling',
+      session: null,
+      startedAt: null,
+      claimedAt: 1000,
+    }),
+    reading: row.reading,
+    timeoutMinutes: 1,
+    now: 61_000,
+  });
+
+  expect(picked).toMatchObject({ kind: 'stop', settled: { kind: 'timed-out' } });
+});
+
 test('it stops a cancelled attempt whatever the worker reports, keeping the reading usage', () => {
   expect(
     pickReadingMove({

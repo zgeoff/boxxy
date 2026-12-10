@@ -1,10 +1,14 @@
 import type { Usage } from '@boxxy/model';
 
-// A reading's usage replaces the stored usage, unless its token total is lower. `unavailable` has a
-// total of 0, so it never replaces a reported usage.
+// A reading's usage replaces the stored usage, unless it is `unavailable` or its token total is
+// lower, so a reading that can't see the usage never erases a known one, a known zero included.
 export function pickUsage(stored: Usage | null, reported: Usage): Usage {
   if (stored === null) {
     return reported;
+  }
+
+  if (reported.kind === 'unavailable') {
+    return stored;
   }
 
   return getTokenTotal(reported) < getTokenTotal(stored) ? stored : reported;
