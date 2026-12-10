@@ -1,0 +1,50 @@
+import { expect, test } from 'bun:test';
+import { buildMockStoredAttempt } from '../test-utils/build-mock-stored-attempt.ts';
+import { buildMockStoredItem } from '../test-utils/build-mock-stored-item.ts';
+import { buildMockVersion } from '../test-utils/build-mock-version.ts';
+import { buildStartRequest } from './build-start-request.ts';
+
+test("it builds the start from the claimed version's recipe, its files and the item", () => {
+  const files = new Map([
+    ['prompts/build.md', 'Build the fix.'],
+    ['prompts/review.md', 'Review the fix.'],
+  ]);
+
+  expect(
+    buildStartRequest({
+      attempt: buildMockStoredAttempt({ attemptId: 'at_4', recipe: 'build-v1', step: 'build' }),
+      item: buildMockStoredItem({
+        key: 'bx-1',
+        title: 'Fix the parser',
+        fields: { repo: 'acme/web', urgent: true, labels: ['parser'] },
+      }),
+      version: buildMockVersion({ files }),
+    }),
+  ).toStrictEqual({
+    attemptId: 'at_4',
+    step: 'build',
+    function: null,
+    settings: { prompt: 'prompts/build.md' },
+    files: { 'prompts/build.md': 'Build the fix.' },
+    input: { spec: 'Fix the parser' },
+    outcomes: expect.objectContaining({ required: ['result'] }),
+    context: {
+      item: 'bx-1',
+      title: 'Fix the parser',
+      fields: { repo: 'acme/web', urgent: 'true' },
+    },
+    continues: null,
+    try: null,
+    rerun: null,
+  });
+});
+
+test('it passes the try an item on a draft runs for', () => {
+  const request = buildStartRequest({
+    attempt: buildMockStoredAttempt(),
+    item: buildMockStoredItem({ try: 't_91c2' }),
+    version: buildMockVersion(),
+  });
+
+  expect(request.try).toStrictEqual({ id: 't_91c2' });
+});

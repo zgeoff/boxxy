@@ -1,5 +1,5 @@
-import type { EvaluationVerdict, FlowFault, GoingEffect } from '@boxxy/engine';
-import type { AnyLimit, AnyPool, SortKey } from '@boxxy/kit';
+import type { EvaluationVerdict, FlowFault, GoingEffect, ManifestMatch } from '@boxxy/engine';
+import type { Match, SortKey } from '@boxxy/kit';
 import type {
   Fact,
   HistoryEntry,
@@ -12,10 +12,17 @@ import type {
   Usage,
 } from '@boxxy/model';
 
-// the live version's limits and pools; the claim walks the pools in this order
+// The live version's limits and pools, as kit objects or as its manifest names them. The claim walks
+// the pools in this order.
 export interface Policy {
-  readonly limits: readonly AnyLimit[];
-  readonly pools: readonly AnyPool[];
+  readonly limits: readonly PolicyLimit[];
+  readonly pools: readonly { readonly name: string }[];
+}
+
+export interface PolicyLimit {
+  readonly name: string;
+  readonly max: number;
+  readonly counts: Match | ManifestMatch;
 }
 
 // The text fields a limit and a pool match a run on: the item's fields, the start's fields, then
@@ -86,6 +93,8 @@ export interface StoredEvaluation {
   readonly faults: readonly FlowFault[];
 }
 
+export type EvaluationRead = Omit<StoredEvaluation, 'filings' | 'faults'>;
+
 export interface ClaimWrite {
   readonly run: StoredWantedRun;
 
@@ -125,6 +134,9 @@ export interface StoreTransaction {
   // the change count the item's stored evaluation was computed at; 0 before its first, and null for
   // an item the store has never counted
   readonly readEvaluatedChanges: (item: string) => Promise<number | null>;
+
+  // the item's stored evaluation, without its filings and faults; null before its first
+  readonly readEvaluation: (item: string) => Promise<EvaluationRead | null>;
 
   // Adds 1 to the item's change count, which starts at 1 for an item the store has never counted.
   readonly addChange: (item: string) => Promise<void>;

@@ -45,3 +45,9 @@ export type AttemptMove =
       // true when the return starts or lengthens the pool's back-off
       readonly backoff: boolean;
     };
+
+// a wanted run or an attempt, by its item and its key
+export interface RunRef {
+  readonly item: string;
+  readonly key: string;
+}

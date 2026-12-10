@@ -201,3 +201,35 @@ test('it claims from a pool again once its back-off ends', () => {
     }),
   ).toStrictEqual({ kind: 'claim', run: review, pool: 'reviews', seats: [] });
 });
+
+test('it counts seats in the limits of a policy that a manifest names', () => {
+  const blocked = buildMockStoredWantedRun({
+    item: 'bx-1',
+    pool: 'all',
+    sortKey: [0],
+    fields: { worker: 'agent' },
+  });
+
+  const fits = buildMockStoredWantedRun({
+    item: 'bx-2',
+    pool: 'all',
+    sortKey: [1],
+    fields: { worker: 'script' },
+  });
+
+  expect(
+    pickClaim({
+      policy: {
+        limits: [
+          { name: 'agent-sessions', max: 1, counts: { worker: ['agent'] } },
+          { name: 'scripts', max: 2, counts: { worker: ['script'] } },
+        ],
+        pools: [{ name: 'all' }],
+      },
+      runs: [blocked, fits],
+      seatCounts: new Map([['agent-sessions', 1]]),
+      backoffs: new Map(),
+      now: 5000,
+    }),
+  ).toStrictEqual({ kind: 'claim', run: fits, pool: 'all', seats: ['scripts'] });
+});

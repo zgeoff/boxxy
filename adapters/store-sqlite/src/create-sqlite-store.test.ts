@@ -230,6 +230,51 @@ test('it stores the evaluation at the change count it was computed at', async ()
   ]);
 });
 
+test('it reads back the stored evaluation without its filings and faults', async () => {
+  const ctx = await setupTest();
+
+  await ctx.store.withTransaction(async (transaction) => {
+    await transaction.addChange('bx-1');
+
+    await transaction.writeEvaluation({
+      item: 'bx-1',
+      changes: 1,
+      evaluation: buildMockStoredEvaluation({
+        version: 'v-hash-2',
+        flow: 'triage',
+        trigger: 7,
+        verdict: { kind: 'hold', reason: 'attempts used up', key: 'build/1' },
+        reads: ['build/1'],
+        awaits: ['approval'],
+        filings: ['child/1'],
+        faults: [{ kind: 'foreign-await' }],
+      }),
+      wanted: [],
+    });
+  });
+
+  const read = await ctx.store.withTransaction((transaction) => transaction.readEvaluation('bx-1'));
+
+  expect(read).toStrictEqual({
+    version: 'v-hash-2',
+    flow: 'triage',
+    trigger: 7,
+    verdict: { kind: 'hold', reason: 'attempts used up', key: 'build/1' },
+    reads: ['build/1'],
+    awaits: ['approval'],
+  });
+});
+
+test('it reads no evaluation for an item counted but never evaluated', async () => {
+  const ctx = await setupTest();
+
+  await ctx.store.withTransaction((transaction) => transaction.addChange('bx-1'));
+
+  const read = await ctx.store.withTransaction((transaction) => transaction.readEvaluation('bx-1'));
+
+  expect(read).toBeNull();
+});
+
 test('it reads no change count for an item it never counted', async () => {
   const ctx = await setupTest();
   const changes = await ctx.store.withTransaction((transaction) => transaction.readChanges('bx-9'));
