@@ -20,7 +20,12 @@ export interface ProcessHostConfig {
 }
 
 interface Running {
-  readonly kill: () => void;
+  // the command's, which also names its process group
+  readonly pid: number;
+
+  // true once the worker has killed the group
+  killed: boolean;
+
   reading: Reading;
 }
 
@@ -75,18 +80,19 @@ export function createProcessHost(
       startCommit: request.rerun?.['startCommit'] ?? null,
     });
 
+    // its own process group, so one kill ends every process the command started
     const child = Bun.spawn([...argv], {
       cwd: folder,
       env: { ...body.run.env(request.try) },
       stdin: 'ignore',
       stdout: 'pipe',
       stderr: 'pipe',
+      detached: true,
     });
 
     const running: Running = {
-      kill: () => {
-        child.kill('SIGKILL');
-      },
+      pid: child.pid,
+      killed: false,
       reading: { kind: 'going', lastActivityAt: dependencies.clock.now(), usage: unavailable },
     };
 
@@ -130,8 +136,6 @@ export function createProcessHost(
 
     read: (attempt) => Promise.resolve(runs.get(attempt.attemptId)?.reading ?? { kind: 'gone' }),
 
-    // The reading turns `failed` at once, so a child of the command that keeps its output open
-    // can't hold the attempt `going`.
     stop: (attempt) => {
       const running = runs.get(attempt.attemptId);
 
@@ -139,8 +143,7 @@ export function createProcessHost(
         return Promise.resolve('absent');
       }
 
-      running.kill();
-
+      removeGroup(running);
       writeEnd(running, { kind: 'failed', reason: 'the attempt was stopped', usage: unavailable });
 
       return Promise.resolve('stopped');
@@ -152,7 +155,10 @@ export function createProcessHost(
 
       const hasFolder = await probeFolder(folder);
 
-      running?.kill();
+      if (running !== undefined) {
+        removeGroup(running);
+      }
+
       runs.delete(attempt.attemptId);
       starts.delete(attempt.attemptId);
 
@@ -172,11 +178,14 @@ async function readExit(
   running: Running,
 ): Promise<void> {
   try {
-    const [stdout, stderr] = await Promise.all([
-      child.stdout.text(),
-      child.stderr.text(),
-      child.exited,
-    ]);
+    const output = Promise.all([child.stdout.text(), child.stderr.text()]);
+
+    await child.exited;
+
+    // a process the command left behind would hold the output open
+    removeGroup(running);
+
+    const [stdout, stderr] = await output;
 
     if (running.reading.kind !== 'going') {
       return;
@@ -204,6 +213,24 @@ async function readExit(
     });
   } catch (error) {
     writeEnd(running, { kind: 'failed', reason: readMessage(error), usage: unavailable });
+  }
+}
+
+// Kills the command's process group once. A second kill could reach a new group that reused the
+// pid after the first one ended.
+function removeGroup(running: Running): void {
+  if (running.killed) {
+    return;
+  }
+
+  running.killed = true;
+
+  try {
+    process.kill(-running.pid, 'SIGKILL');
+  } catch (error) {
+    if (!(Error.isError(error) && 'code' in error && error.code === 'ESRCH')) {
+      throw error;
+    }
   }
 }
 

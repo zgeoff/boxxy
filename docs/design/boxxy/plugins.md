@@ -322,7 +322,6 @@ For these plug-ins that means:
 - **Try pull requests run the repo's CI and show in its list of pull requests while the try runs.**
   They are drafts labelled `try`, and `endTry` closes them.
 - **A server install that leaves a process body out of worker-process's `processes` fails at the put.** The put of a version that runs the process fails with `unknown-process`, which names the process, and the owner adds the body to the install's list. Start-up checks nothing here, because a tool plug-in declares the process and worker-process holds its body.
-- **`stop` kills only the command.** A process that the command started, such as a test runner's workers, runs on until it ends. The attempt reads `failed` at once, and the owner sees the leftover process on the host.
 - **A resume fails when the session's transcript is gone and its worktree is not.** The SDK worker resumes a continued session when it keeps the session's record and worktree, and never checks for the transcript. The failure reaches the owner as a failed attempt with the SDK's error.
 
 ## Builder decides

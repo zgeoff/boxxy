@@ -59,4 +59,4 @@ const plugin = workerProcess({ root: '/var/lib/boxxy/processes', processes: [lin
 - Each command gets the environment its `env` returns, and nothing of the server's.
 - Each attempt runs in a fresh worktree of the run's repo, and records the commit it started at.
 - `outcome` can report the models a command called, as the attempt's usage.
-- `stop` kills the command.
+- `stop` kills the command and every process it started.

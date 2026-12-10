@@ -27,12 +27,12 @@ Read [the kit](./kit.md#functions-and-processes) for `defineProcess` and `proc`,
 [the SDK worker](./worker-agent-sdk.md#the-workspace) for the mirrors and worktrees this worker
 shares code with, and [the facts](./facts.md#usage) for what an attempt's usage means.
 
-| Port call | What the worker does                                                             |
-| --------- | -------------------------------------------------------------------------------- |
-| `start`   | adds a worktree at the start commit and starts the command in it                 |
-| `read`    | `going` while the command runs; then `done` with the body's outcome, or `failed` |
-| `stop`    | kills the command, and reads `failed` from then on; the worktree stays           |
-| `forget`  | kills the command if it still runs, and removes the attempt's folder             |
+| Port call | What the worker does                                                                   |
+| --------- | -------------------------------------------------------------------------------------- |
+| `start`   | adds a worktree at the start commit and starts the command in it                       |
+| `read`    | `going` while the command runs; then `done` with the body's outcome, or `failed`       |
+| `stop`    | kills the command's process group, and reads `failed` from then on; the worktree stays |
+| `forget`  | kills the command's process group if it still runs, and removes the attempt's folder   |
 
 ## The server install
 
@@ -67,9 +67,11 @@ attempt with the signal's name, because it has no exit code to parse. An `outcom
 the attempt with its message. The worker reads the result that `outcome` returns as the attempt's
 outcome and value, and the step's outcome schema doesn't check it there.
 
-`stop` sends the command `SIGKILL`, and the attempt reads `failed` at once. A child process that the
-command started and that keeps the output open would otherwise hold the attempt `going`. The worker
-never calls `outcome` for a stopped command.
+The command runs in its own process group. `stop` sends the group `SIGKILL`, so every process the
+command started ends with it, and the attempt reads `failed` at once. The worker never calls
+`outcome` for a stopped command. When the command exits on its own, the worker kills what is left of
+its group before it reads the output, so a process the command left behind can't hold the attempt
+`going`.
 
 ## The worktree
 

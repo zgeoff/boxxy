@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { expect, onTestFinished, spyOn, test } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { defineProcess, defineStep } from '@boxxy/kit';
@@ -472,6 +472,115 @@ test('it kills the command on stop and reads the attempt as failed', async () =>
   await waitFor(() => {
     expect(() => process.kill(pid, 0)).toThrow();
   });
+});
+
+test('it kills the processes the command started on stop', async () => {
+  const ctx = setupTest();
+  const pidsPath = path.join(getWorktreePath(ctx.root, 'at_1'), 'pids');
+
+  const port = ctx.buildPort([
+    hostProcess(ctx.lint, {
+      command: () => [
+        process.execPath,
+        '-e',
+        [
+          'const worker = require("child_process").spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "inherit" });',
+          'require("fs").writeFileSync("pids", process.pid + " " + worker.pid);',
+          'setInterval(() => {}, 1000);',
+        ].join(' '),
+      ],
+      env: () => ({}),
+      outcome: () =>
+        Promise.resolve({ result: { outcome: 'read', value: { code: 0, stdout: '' } } }),
+    }),
+  ]);
+
+  await port.start(buildMockStartRequest());
+
+  const [command, worker] = await waitFor(() => {
+    const written = readFileSync(pidsPath, 'utf8').split(' ').map(Number);
+
+    invariant(written.length === 2, 'the command has not written its pids yet');
+
+    return written;
+  });
+
+  invariant(command !== undefined && worker !== undefined, 'the command wrote two pids');
+
+  await port.stop({ attemptId: 'at_1', session: 'at_1' });
+
+  await waitFor(() => {
+    expect(() => process.kill(command, 0)).toThrow();
+    expect(() => process.kill(worker, 0)).toThrow();
+  });
+});
+
+test('it reads the outcome of a command that exits while a process it started holds its output open', async () => {
+  const ctx = setupTest();
+  const pidsPath = path.join(getWorktreePath(ctx.root, 'at_1'), 'pids');
+
+  const port = ctx.buildPort([
+    hostProcess(ctx.lint, {
+      command: () => [
+        process.execPath,
+        '-e',
+        [
+          'const worker = require("child_process").spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "inherit" });',
+          'require("fs").writeFileSync("pids", String(worker.pid));',
+          'console.log("clean");',
+          'process.exit(0);',
+        ].join(' '),
+      ],
+      env: () => ({}),
+      outcome: (_folder, exit) =>
+        Promise.resolve({
+          result: { outcome: 'read', value: { code: exit.code, stdout: exit.stdout } },
+        }),
+    }),
+  ]);
+
+  await port.start(buildMockStartRequest());
+
+  const reading = await ctx.readEnd(port, { attemptId: 'at_1', session: 'at_1' });
+
+  const worker = Number(readFileSync(pidsPath, 'utf8'));
+
+  expect(reading).toStrictEqual({
+    kind: 'done',
+    outcome: 'read',
+    value: { code: 0, stdout: 'clean\n' },
+    usage: { kind: 'unavailable' },
+  });
+
+  await waitFor(() => {
+    expect(() => process.kill(worker, 0)).toThrow();
+  });
+});
+
+test('it sends no signal on forget after the command has ended', async () => {
+  const ctx = setupTest();
+
+  const port = ctx.buildPort([
+    hostProcess(ctx.lint, {
+      command: () => [process.execPath, '-e', 'console.log("clean")'],
+      env: () => ({}),
+      outcome: () =>
+        Promise.resolve({ result: { outcome: 'read', value: { code: 0, stdout: '' } } }),
+    }),
+  ]);
+
+  await port.start(buildMockStartRequest());
+  await ctx.readEnd(port, { attemptId: 'at_1', session: 'at_1' });
+
+  const kill = spyOn(process, 'kill');
+
+  onTestFinished(() => {
+    kill.mockRestore();
+  });
+
+  await port.forget({ attemptId: 'at_1', session: 'at_1' });
+
+  expect(kill).not.toHaveBeenCalled();
 });
 
 test('it fails the attempt when a signal ends the command', async () => {
