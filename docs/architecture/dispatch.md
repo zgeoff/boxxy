@@ -183,11 +183,12 @@ each fact type has one function that writes it. A tick writes `attempt.started`,
 or `attempt.settled` only after it reads the attempt again in that transaction and finds the move
 still open. So an attempt gets at most one `attempt.started`, and one `attempt.returned` or one
 `attempt.settled` after its `attempt.claimed`, never both. An attempt gets no `attempt.started` when
-the worker refused its start, or when its start answer stayed unknown past the timeout. The store
-gives each fact its `sequence` as it writes it. The sequence rises by one per fact with no gap,
-because a write that rolls back takes its number back with it, and the store never hands a number
-out twice, even once the outbox is empty. The store also turns the fact's time into text, since
-dispatch keeps times in milliseconds.
+the worker refused its start, or when its start answer stayed unknown past the timeout.
+
+The store gives each fact its `sequence` as it writes it. The sequence rises by one per fact with no
+gap, because a write that rolls back takes its number back with it, and the store never hands a
+number out twice, even once the outbox is empty. The store also turns the fact's time into text,
+since dispatch keeps times in milliseconds.
 
 The sender keeps one cursor per sink and one per reporter, under the reader's name, and calls each
 of them outside any store transaction, so a slow sink never holds the write lock. Run one sender at
@@ -206,13 +207,14 @@ server starts again.
 A reporter gets one delivery at a time: a `report.sent` fact that names it, or an `item.held` or
 `item.ended` fact that the item's flow binds to it. Pass every binding of the fact to that reporter,
 each with its settings and the item's type, from the version the item runs on. The reporter gets the
-fact once for each binding. A fact about a try reaches no reporter. The reporter's cursor passes
-each fact whose deliveries the reporter took, and each fact bound to no one. When the reporter
-answers `retry` to any delivery of a fact, the cursor stays before that fact, so the next call
-delivers the fact again under every binding, including the ones the reporter already took. A
-`refused` answer leaves the cursor before the fact, and the sender answers `stopped` with the fact's
-sequence and the reason. When the sender answers `stopped`, send that reporter nothing more until
-the server starts again.
+fact once for each binding. A fact about a try reaches no reporter.
+
+The reporter's cursor passes each fact whose deliveries the reporter took, and each fact bound to no
+one. When the reporter answers `retry` to any delivery of a fact, the cursor stays before that fact,
+so the next call delivers the fact again under every binding, including the ones the reporter
+already took. A `refused` answer leaves the cursor before the fact, and the sender answers `stopped`
+with the fact's sequence and the reason. When the sender answers `stopped`, send that reporter
+nothing more until the server starts again.
 
 ## The history
 
