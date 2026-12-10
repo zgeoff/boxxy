@@ -30,7 +30,7 @@ export async function createWorktree(
 
   return git.withRepoTurn(repo, async () => {
     const mirror = await resolveMirror(git, repo);
-    const head = await runGit(mirror, git.env, ['rev-parse', 'HEAD']);
+    const head = await runGit(mirror, git.env, ['rev-parse', 'refs/remotes/origin/HEAD']);
 
     const startCommit = request.startCommit ?? head;
 

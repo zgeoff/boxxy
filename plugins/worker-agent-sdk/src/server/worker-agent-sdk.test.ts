@@ -5,7 +5,7 @@ import type { HostedAttempt, Reading, WorkerPort } from '@boxxy/model';
 import { waitFor } from '@zgeoff/testing';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { createTempDir } from '@zgeoff/testing/fs';
-import { createGitRepo, readGitEnv, readGitHead } from '@zgeoff/testing/git';
+import { createGitRepo, readGitEnv, readGitHead, runGit } from '@zgeoff/testing/git';
 import invariant from 'tiny-invariant';
 import { buildMockSessionError } from '../test-utils/build-mock-session-error.ts';
 import { buildMockSessionResult } from '../test-utils/build-mock-session-result.ts';
@@ -304,6 +304,63 @@ test('it starts fresh, and records so, when the session the run continues is not
     newSession: true,
     recorded: { sessionId: started.session, modelUsage: '{}', fresh: 'true' },
   });
+});
+
+test("it starts each run at the head of the remote's current default branch", async () => {
+  const ctx = setupTest();
+
+  const widgets = await createGitRepo(ctx.gitEnv, [
+    { message: 'start', files: { 'README.md': 'widgets' } },
+    { message: 'later', files: { 'README.md': 'widgets, later' } },
+  ]);
+
+  const [trunkCommit, mainCommit] = widgets.commits;
+
+  invariant(trunkCommit !== undefined && mainCommit !== undefined, 'the repo has two commits');
+
+  ctx.remotes.set('acme/widgets', widgets.path);
+
+  const worker = ctx.buildWorker([
+    { messages: [buildMockSessionResult()] },
+    { messages: [buildMockSessionResult()] },
+  ]);
+
+  const first = await worker.port.start(buildMockStartRequest({ attemptId: 'at_1' }));
+
+  await runGit(widgets.path, ctx.gitEnv, ['branch', 'trunk', trunkCommit]);
+  await runGit(widgets.path, ctx.gitEnv, ['symbolic-ref', 'HEAD', 'refs/heads/trunk']);
+
+  const second = await worker.port.start(buildMockStartRequest({ attemptId: 'at_2' }));
+
+  expect({ first, second }).toMatchObject({
+    first: { recorded: { startCommit: mainCommit } },
+    second: { recorded: { startCommit: trunkCommit } },
+  });
+});
+
+test("it lets the agent push a branch from its worktree to the repo's remote", async () => {
+  const ctx = setupTest();
+
+  const widgets = await createGitRepo(ctx.gitEnv, [
+    { message: 'start', files: { 'README.md': 'widgets' } },
+  ]);
+
+  ctx.remotes.set('acme/widgets', widgets.path);
+
+  const worker = ctx.buildWorker([{ messages: [buildMockSessionResult()] }]);
+
+  await worker.port.start(buildMockStartRequest({ attemptId: 'at_1' }));
+
+  await runGit(getWorktreePath(ctx.root, 'at_1'), ctx.gitEnv, [
+    'push',
+    '--quiet',
+    'origin',
+    'HEAD:refs/heads/fix-parser',
+  ]);
+
+  const pushed = await runGit(widgets.path, ctx.gitEnv, ['rev-parse', 'refs/heads/fix-parser']);
+
+  expect(pushed.trim()).toBe(widgets.commits[0]);
 });
 
 test('it starts a rerun at the commit the past run recorded', async () => {
