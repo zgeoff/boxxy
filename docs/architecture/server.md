@@ -30,21 +30,20 @@ feeds and the end of a try.
 
 `startServer` throws before it listens when the middleware list is empty, when a worker, function,
 reporter or sink name is declared twice, by one plug-in or by two, or when a plug-in declares a
-worker, function or reporter it gives no code for. The error names every part that refused at once,
-so the owner fixes the install in one pass.
+worker, function or reporter it gives no code for. The error names every fault at once, so the owner
+fixes the install in one pass.
 
-The names the plug-ins host are what a version's check takes as installed, so a recipe on a worker
+A version's check takes the names the plug-ins host as the installed ones, so a recipe on a worker
 that no plug-in hosts fails the put with `unknown-worker`. When the server stops, it stops every
-evaluator child process it started, so a stopped server leaves no process behind.
+evaluator child process it started.
 
 ## The middleware chain
 
 Each call runs through the middleware in the install's order, and the procedure runs at the end of
-the chain. These rules hold the chain:
+the chain. The chain works by these rules:
 
 - The end of the chain refuses a call that no middleware named a caller for, with the reason
-  `no caller`, so a missing authentication middleware refuses every call instead of letting them
-  through.
+  `no caller`, so the server refuses every call when the install has no authentication middleware.
 - A middleware refuses only before it calls `next()`. Once `next()` ran, the call's answer is the
   one `next()` gave, whatever the middleware returns, so no middleware can turn a write that
   happened into a refusal. A middleware that answers anything but a refusal without calling `next()`
@@ -53,31 +52,34 @@ the chain. These rules hold the chain:
   runs at most once per call. A `next()` first called after its middleware answered gets a refusal,
   so work a middleware defers past its own answer never runs the procedure.
 - `call.boxxy` and `call.as(name)` call the same server in the process, and each such call runs
-  through the whole chain. The call keeps the caller its client gave, `call.caller` for `call.boxxy`
-  and the name for `call.as`, so an authentication middleware must leave a set caller as it is. A
-  call more than 4 deep is refused with the reason `too deep` before any middleware runs, so a
-  middleware that calls the procedure it guards can't loop.
+  through the whole chain. The call starts with the caller its client gave, `call.caller` for
+  `call.boxxy` and the name for `call.as`. Write an authentication middleware to leave a set caller
+  as it is, so the call keeps that caller. A call more than 4 deep is refused with the reason
+  `too deep` before any middleware runs, so a middleware that calls the procedure it guards can't
+  loop.
 
 ## Refusals in the record
 
 The server writes one `call.refused` fact for a refused call, in a transaction of its own, after the
 chain answers. The procedure never ran, so the refusal changes nothing else. When a call made
-through a client is refused, only that call writes the fact. Its error reaches the middleware that
-made it, and the outer call ends with the same error unless that middleware catches it.
+through a client is refused, the server writes the fact for that call alone. Its error reaches the
+middleware that made it, and the outer call ends with the same error unless that middleware catches
+it.
 
-The fact's `version` is the hash of the version the last passing put made live, and empty before the
-first put, because versions live only in the server's memory.
+The fact's `version` is the hash of the version the last passing put made live. Versions live only
+in the server's memory, so `version` is empty until the first passing put after the server starts.
 
 ## Puts
 
 `versions.put` answers a put's faults with the declared error `version_refused`. The contract's
 errors carry no list, so the error's message holds every fault as JSON, for an agent to read.
-`draft.put` answers every draft with `draft_refused`, because the put refuses every draft, as
-[versions](./versions.md#the-put) says.
+`draft.put` answers every draft with `draft_refused`. Read [the put](./versions.md#the-put) for why
+the put refuses every draft.
 
 ## Sinks
 
 The sink sender sends the outbox to every sink of every plug-in, one pass at a time, each pass one
 interval after the last ends. The outbox keeps no memory of a refusal, and sends a refused batch
-again on the next call. So the sender holds each sink that refused a batch or itself, and sends it
-nothing more until the server starts again. A restart sends the refused batch again.
+again on the next call. So the sender remembers each sink that answered `refused-batch` or
+`refused-sink`, and sends it nothing more until the server starts again. After a restart, the sender
+sends the refused batch again.

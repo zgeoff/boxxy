@@ -91,7 +91,7 @@ interface ServerPlugin {
   // what the plug-in's workers wrote for the try, and a second call for one try does nothing.
   endTry?(tryID: string): Promise<void>;
   // Called when a version is put, for each recipe whose worker, function or process this plug-in
-  // hosts; a reason fails the put with the kit's `recipe-refused` fault.
+  // hosts; returning a reason fails the put with the kit's `recipe-refused` fault.
   refuseRecipe?(recipe: { step: string; worker: string; settings: unknown }): string | null;
 }
 

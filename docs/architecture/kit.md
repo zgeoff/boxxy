@@ -219,8 +219,8 @@ calls them.
   judge it, and turns each reason into `recipe-refused`. It takes each recipe as a version's
   manifest holds it, because [the put](./versions.md#the-put) that calls it has no checked
   deployment, which stays in the evaluator.
-- `buildServerImportFaults` turns each module that the bundler names, a plug-in's server entry or an
-  adapter, into `imports-server-package`.
+- `buildServerImportFaults` turns each module the bundler names that is a plug-in's server entry or
+  an adapter into `imports-server-package`.
 
 ## Types read back from a declaration
 

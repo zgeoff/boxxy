@@ -19,8 +19,8 @@ Every command a person or an agent runs is one procedure in boxxy's API contract
 the errors a call can answer.
 
 The server serves the contract behind the server install's middleware, which names each caller. Read
-[the server](./server.md) for what refuses a call, what a refusal records, and what the server
-starts with its plug-ins.
+[the server](./server.md) for what refuses a call, what the server records for a refusal, and what
+the server starts with its plug-ins.
 
 The `boxxy` command is generated from that contract. It builds and checks a deployment's working
 tree without a server, and calls the server for every other command. Read [the CLI](./cli.md) for
