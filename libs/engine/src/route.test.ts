@@ -1,0 +1,136 @@
+import { expect, test } from 'bun:test';
+import { defineFlow, defineItemType } from '@boxxy/kit';
+import { z } from 'zod';
+import { route } from './route.ts';
+
+function setupTest() {
+  const quickFlow = defineFlow({
+    name: 'quick',
+    input: z.object({ repo: z.string() }),
+    steps: {},
+    recipes: {},
+    run() {},
+  });
+
+  const carefulFlow = defineFlow({
+    name: 'careful',
+    input: z.object({ repo: z.string(), owner: z.string() }),
+    steps: {},
+    recipes: {},
+    run() {},
+  });
+
+  return { quickFlow, carefulFlow };
+}
+
+test('it routes a valid item to the constant flow of its item type', () => {
+  const ctx = setupTest();
+
+  const bug = defineItemType({
+    name: 'bug',
+    schema: z.object({ repo: z.string() }),
+    flow: ctx.quickFlow,
+  });
+
+  const routed = route({
+    itemType: bug,
+    item: { key: 'bug-1', type: 'bug', title: 'A bug', body: '', fields: { repo: 'acme/web' } },
+  });
+
+  expect(routed).toStrictEqual({ ok: true, value: { flow: 'quick' } });
+});
+
+test('it routes an item to the flow its item type route picks from the parsed fields', () => {
+  const ctx = setupTest();
+
+  const bug = defineItemType({
+    name: 'bug',
+    schema: z.object({ repo: z.string(), owner: z.string().default('nobody') }),
+    route: (item) => (item.fields.owner === 'nobody' ? ctx.quickFlow : ctx.carefulFlow),
+  });
+
+  const routed = route({
+    itemType: bug,
+    item: {
+      key: 'bug-1',
+      type: 'bug',
+      title: 'A bug',
+      body: '',
+      fields: { repo: 'acme/web', owner: 'ops' },
+    },
+  });
+
+  expect(routed).toStrictEqual({ ok: true, value: { flow: 'careful' } });
+});
+
+test('it faults with fields-refused when the item type schema refuses the fields', () => {
+  const ctx = setupTest();
+
+  const bug = defineItemType({
+    name: 'bug',
+    schema: z.object({ repo: z.string() }),
+    flow: ctx.quickFlow,
+  });
+
+  const routed = route({
+    itemType: bug,
+    item: { key: 'bug-1', type: 'bug', title: 'A bug', body: '', fields: {} },
+  });
+
+  expect(routed).toStrictEqual({
+    ok: false,
+    failure: {
+      kind: 'fields-refused',
+      issues: ['fields.repo: Invalid input: expected string, received undefined'],
+    },
+  });
+});
+
+test('it faults with fields-refused when the picked flow input refuses the fields', () => {
+  const acmeFlow = defineFlow({
+    name: 'acme',
+    input: z.object({ repo: z.string().startsWith('acme/') }),
+    steps: {},
+    recipes: {},
+    run() {},
+  });
+
+  const bug = defineItemType({
+    name: 'bug',
+    schema: z.object({ repo: z.string() }),
+    route: () => acmeFlow,
+  });
+
+  const routed = route({
+    itemType: bug,
+    item: { key: 'bug-1', type: 'bug', title: 'A bug', body: '', fields: { repo: 'globex/web' } },
+  });
+
+  expect(routed).toStrictEqual({
+    ok: false,
+    failure: {
+      kind: 'fields-refused',
+      issues: ['fields.repo: Invalid string: must start with "acme/"'],
+    },
+  });
+});
+
+test('it faults with threw when the item type route throws', () => {
+  const bug = defineItemType({
+    name: 'bug',
+    schema: z.object({ repo: z.string() }),
+    route: () => {
+      throw new Error('no route for this repo');
+    },
+  });
+
+  const routed = route({
+    itemType: bug,
+    item: { key: 'bug-1', type: 'bug', title: 'A bug', body: '', fields: { repo: 'acme/web' } },
+  });
+
+  expect(routed).toStrictEqual({
+    ok: false,
+    failure: { kind: 'threw', message: 'no route for this repo' },
+  });
+});

@@ -19,10 +19,9 @@ described in [the facts](../../architecture/facts.md), and the history and fact 
 workers, recipes, functions, processes, flows, item types, sources, limits, pools, and the plug-in
 and deployment declarations, described in [the kit](../../architecture/kit.md); its check is still
 unbuilt. The contract lib holds the API's oRPC contract, described in
-[the API contract](../../architecture/contract.md). The engine lib evaluates a flow's steps,
-races and cancels, described in [the engine](../../architecture/engine.md); its filings, reports,
-messages, routing and explorer are still unbuilt. The other packages on `main` are the ones the
-rebuild keeps.
+[the API contract](../../architecture/contract.md). The engine lib evaluates a flow and routes an
+item, described in [the engine](../../architecture/engine.md); its explorer is still unbuilt. The
+other packages on `main` are the ones the rebuild keeps.
 
 A builder reads the terms below and [what lives where](#what-lives-where), then the doc for the
 part they build, and builds to that doc's Contracts and Constraints.

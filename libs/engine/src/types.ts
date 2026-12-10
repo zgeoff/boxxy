@@ -71,6 +71,8 @@ export type Intent =
 
   // only for a key with no cancel entry yet
   | { readonly kind: 'cancel'; readonly key: string }
+
+  // `filing.key` is the key the flow filed under; the refresh loop scopes a try item's key to its try
   | { readonly kind: 'file'; readonly key: string; readonly filing: Filing }
 
   // only for a key with no report entry yet; `value` parsed by the report's schema
@@ -80,6 +82,21 @@ export type Intent =
       readonly report: string;
       readonly value: unknown;
     };
+
+export type Result<Value, Failure> =
+  | { readonly ok: true; readonly value: Value }
+  | { readonly ok: false; readonly failure: Failure };
+
+export interface RouteInput {
+  readonly itemType: AnyItemType;
+
+  // `fields` as filed, which the item type's schema parses first
+  readonly item: ItemBase;
+}
+
+export interface Routed {
+  readonly flow: string;
+}
 
 export type EvaluationVerdict =
   | { readonly kind: 'waiting' }

@@ -1,11 +1,12 @@
 import type { AnyFlow, AnyItemType } from '@boxxy/kit';
 import type { FlowOutcome } from './build-replay.ts';
 import { buildReplay } from './build-replay.ts';
+import { describeThrown } from './describe-thrown.ts';
 import { formatIssues } from './format-issues.ts';
 import type { EvaluateInput, Evaluation } from './types.ts';
 
 // Replays the flow from the top against the item's history. Pure: it reads no store, clock or
-// environment, and awaits nothing but the flow's own promises and the drain.
+// environment, and awaits nothing but the flow's own promises, the drain and the report parses.
 export async function evaluate(input: EvaluateInput): Promise<Evaluation> {
   const close = input.history.find((entry) => entry.kind === 'close');
 
@@ -56,6 +57,7 @@ export async function evaluate(input: EvaluateInput): Promise<Evaluation> {
   })();
 
   await input.drain();
+  await Promise.all(replay.reportParses);
 
   return replay.collectEvaluation(settled.outcome);
 }
@@ -84,14 +86,4 @@ async function resolveFields(
   }
 
   return { ok: true, value: read.data };
-}
-
-// A thrown value with no string form, such as an object with no prototype or an error whose message
-// throws, still gives a message, so the flow settles as `threw` instead of staying pending.
-function describeThrown(error: unknown): string {
-  try {
-    return error instanceof Error ? error.message : String(error);
-  } catch {
-    return 'a thrown value with no string form';
-  }
 }
