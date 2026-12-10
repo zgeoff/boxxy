@@ -61,13 +61,15 @@ test('it evaluates a flow in a process other than the server, with an empty envi
 
   const reply = await evaluator.request(ctx.evaluateRequest);
 
+  const anotherProcess: unknown = expect.not.stringMatching(new RegExp(`^\\[${process.pid},`, 'u'));
+
   expect(reply).toStrictEqual({
     kind: 'evaluated',
     evaluation: {
       intents: [],
       verdict: {
         kind: 'hold',
-        reason: expect.not.stringMatching(new RegExp(`^\\[${process.pid},`, 'u')),
+        reason: anotherProcess,
         key: null,
       },
       reads: [],
@@ -209,7 +211,7 @@ test('it answers the next request from a new evaluator after one exits', async (
   });
 });
 
-test('it kills an evaluator stopped while it starts, and fails the request it was starting for', async () => {
+test('it fails a request whose evaluator is stopped while it starts', async () => {
   const ctx = setupTest();
   const evaluator = ctx.startEvaluator(buildNoteDeployment());
   const checking = evaluator.request({ kind: 'check', live: null });
