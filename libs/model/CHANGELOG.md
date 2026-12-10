@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.4](https://github.com/zgeoff/boxxy/compare/@boxxy/model@0.7.3...@boxxy/model@0.7.4) (2026-12-10)
+
+
+### Features
+
+* **dispatch:** run attempts through the worker port ([#472](https://github.com/zgeoff/boxxy/issues/472)) ([5b334dd](https://github.com/zgeoff/boxxy/commit/5b334dda0e9af204da725c091e680ff322dd6bbb))
+
 ## [0.7.3](https://github.com/zgeoff/boxxy/compare/@boxxy/model@0.7.2...@boxxy/model@0.7.3) (2026-12-10)
 
 ### Features
