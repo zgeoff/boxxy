@@ -101,6 +101,10 @@ export interface StartRequest {
   // the recipe's settings, parsed by the worker's schema
   readonly settings: unknown;
 
+  // the deployment's settings for the worker's own plug-in, parsed by that plug-in's schema; null
+  // when the deployment sets none
+  readonly pluginSettings: unknown;
+
   // each file the settings' `deploymentFile()` fields name, from the claimed version: path to text
   readonly files: Readonly<Record<string, string>>;
 

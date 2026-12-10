@@ -127,6 +127,9 @@ export interface DeploymentManifest {
     readonly counts: ManifestMatch;
   }[];
   readonly pools: readonly { readonly name: string; readonly takes: ManifestMatch }[];
+
+  // each plug-in's settings as its settings schema parsed them, by plug-in name
+  readonly pluginSettings: Readonly<Record<string, unknown>>;
   readonly contracts: Contracts;
 }
 

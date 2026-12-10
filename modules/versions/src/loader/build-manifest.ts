@@ -30,6 +30,7 @@ export function buildManifest(checked: CheckedDeployment): DeploymentManifest {
       counts: toManifestMatch(limit.counts),
     })),
     pools: checked.pools.map((pool) => ({ name: pool.name, takes: toManifestMatch(pool.takes) })),
+    pluginSettings: Object.fromEntries(checked.settings),
     contracts: checked.contracts,
   };
 }

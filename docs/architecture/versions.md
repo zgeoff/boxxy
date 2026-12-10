@@ -71,6 +71,10 @@ put reads each one from the source files: a file as itself, a folder as each fil
 the source lacks is a `missing-deployment-file` fault. A put with any fault stops its evaluator and
 keeps nothing, so the live version stays.
 
+The manifest keeps each plug-in's settings from the deployment, as the plug-in's settings schema
+parsed them, by plug-in name. A start hands a worker its own plug-in's settings from the version the
+attempt was claimed under, so a change to them reaches new claims only.
+
 The versions live only in the server's memory, so a restart loses every version and its evaluator.
 
 ## The evaluator

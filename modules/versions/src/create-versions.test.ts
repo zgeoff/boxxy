@@ -54,6 +54,7 @@ test('it returns the hash and manifest of a commit that builds and passes the ch
         reporters: [],
         limits: [{ name: 'drafts', max: 2, counts: { worker: ['writer'] } }],
         pools: [{ name: 'all', takes: { step: ['draft'] } }],
+        pluginSettings: {},
         contracts: {
           steps: {
             draft: { input: expect.any(Object), outcomes: { drafted: expect.any(Object) } },
@@ -64,6 +65,23 @@ test('it returns the hash and manifest of a commit that builds and passes the ch
       files: new Map([['prompts/draft.md', 'Draft the note.']]),
     },
   });
+});
+
+test("it keeps each plug-in's settings in the manifest as the plug-in's schema parsed them", async () => {
+  const ctx = setupTest();
+
+  const files = buildSourceFiles({
+    'deployment.js': buildNoteDeployment({
+      pluginSettings: "z.object({ tone: z.string().default('plain') })",
+    }),
+    'prompts/draft.md': 'Draft the note.',
+  });
+
+  const put = await ctx.versions.put({ commit: '4be1c0de', files });
+
+  invariant(put.ok, 'the put was refused');
+
+  expect(put.value.manifest.pluginSettings).toStrictEqual({ writing: { tone: 'plain' } });
 });
 
 test('it gives the same hash to the same files put twice', async () => {

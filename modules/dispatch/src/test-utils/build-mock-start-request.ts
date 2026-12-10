@@ -6,6 +6,7 @@ export function buildMockStartRequest(overrides: Partial<StartRequest> = {}): St
     step: 'build',
     function: null,
     settings: {},
+    pluginSettings: null,
     files: {},
     input: { spec: 'Fix the parser' },
     outcomes: {},
