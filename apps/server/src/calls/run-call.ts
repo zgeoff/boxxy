@@ -86,9 +86,7 @@ export async function runCall<Output>(run: CallRun<Output>): Promise<CallEnd<Out
 
     const next = (): Promise<Answer> => {
       if (nextAnswer === null && hasAnswered) {
-        return Promise.reject(
-          new Error(`a middleware called next() for ${run.name} after it answered`),
-        );
+        return Promise.resolve({ kind: 'refused', reason: 'next() after the middleware answered' });
       }
 
       nextAnswer ??= runFrom(index + 1);

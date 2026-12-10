@@ -50,8 +50,8 @@ the chain. These rules hold the chain:
   happened into a refusal. A middleware that answers anything but a refusal without calling `next()`
   throws, and the caller gets an undeclared error.
 - `next()` runs the rest of the chain once. A second call gets the first answer, so the procedure
-  runs at most once per call. A `next()` first called after its middleware answered rejects, so work
-  a middleware defers past a refusal never runs the procedure.
+  runs at most once per call. A `next()` first called after its middleware answered gets a refusal,
+  so work a middleware defers past its own answer never runs the procedure.
 - `call.boxxy` and `call.as(name)` call the same server in the process, and each such call runs
   through the whole chain. The call keeps the caller its client gave, `call.caller` for `call.boxxy`
   and the name for `call.as`, so an authentication middleware must leave a set caller as it is. A
