@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.9.1](https://github.com/zgeoff/boxxy/compare/@boxxy/dispatch@0.9.0...@boxxy/dispatch@0.9.1) (2026-12-10)
+
+### Miscellaneous Chores
+
+- **@boxxy/dispatch:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/engine bumped to 0.9.1
+    - @boxxy/kit bumped to 0.9.1
+    - @boxxy/model bumped to 0.9.1
+
 ## [0.9.0](https://github.com/zgeoff/boxxy/compare/@boxxy/dispatch@0.8.0...@boxxy/dispatch@0.9.0) (2026-12-10)
 
 ### ⚠ BREAKING CHANGES
