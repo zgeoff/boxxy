@@ -78,8 +78,8 @@ cursors           consumer (a sink or a reporter), sequence
 - Every claim takes the key's next display number, a returned one included. See [the
   facts](../../architecture/facts.md#the-attempt-number) for the number, and [the
   engine](./engine.md#constraints) for the budget of attempts.
-- The claim evaluates no flow and reads no history.
-- A seat is held from the claim until the attempt settles.
+- The claim evaluates no flow, and reads only the number of the item's newest history entry.
+- A seat is held from the claim until the attempt settles or returns.
 - A change of a limit applies to the next claim. An attempt keeps a seat it holds until it gives the
   seat up.
 - The claim's p99 is under 50 ms at 5,000 open items with 500 wanted runs. A benchmark in the
@@ -97,7 +97,8 @@ cursors           consumer (a sink or a reporter), sequence
   refuses, or an outcome the step lacks, settles the attempt as `failed`.
 - An attempt that passes its recipe's `timeoutMinutes` is stopped, and settles as `timed-out`.
 - A start that the worker refuses for `capacity` or `host-unavailable` ends the attempt as returned:
-  dispatch puts the wanted run back, writes a fact that records the return, and spends no attempt.
+  dispatch writes a fact that records the return and spends no attempt, and the next evaluation
+  wants the run again.
   Dispatch claims nothing from that pool for 1 minute, doubling per return in a row up to 15
   minutes.
 - An attempt whose reading is `usage-limit` is returned the same way, with the reason
@@ -115,9 +116,8 @@ cursors           consumer (a sink or a reporter), sequence
   continue any earlier session.
 - A worker whose `continues` names a session it no longer has starts the attempt fresh from its
   input, and sets `fresh: 'true'` in `recorded`, so the start's fact records the fresh start.
-- A start that answers `unknown` leaves the attempt `reconciling`. Dispatch reads it: a `gone`
-  reading sends the start again under the same `attemptId`, which a worker answers with the first
-  start's answer when that start reached it, and any other reading moves the attempt on from it.
+- A start that answers `unknown` is built: read
+  [dispatch](../../architecture/dispatch.md#attempts) for how a `reconciling` attempt recovers.
 - Usage on a reading replaces the attempt's stored usage. Dispatch ignores a total lower than the
   stored one.
 - A worker never asks a person anything mid-run. A step that needs a person ends with an outcome

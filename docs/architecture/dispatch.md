@@ -35,8 +35,8 @@ lost session: the attempt keeps its number, writes no history entry, and the run
 
 Read [the kit](./kit.md#limits-and-pools) for what a deployment writes for a limit and a pool, and
 [the engine](./engine.md#results-and-attempts) for how the history and the return counts spend a
-recipe's budgets. Dispatch writes no fact yet, and never asks a worker to forget an item's attempts,
-so read both in [the dispatch design](../design/boxxy/dispatch.md#constraints).
+recipe's budgets. Dispatch doesn't write facts or ask a worker to forget an item's attempts yet, so
+read both in [the dispatch design](../design/boxxy/dispatch.md#constraints).
 
 ## The field bag
 
