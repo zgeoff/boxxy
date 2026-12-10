@@ -1,6 +1,6 @@
 {
   "name": "@boxxy/kit",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "The declarations a boxxy deployment and a plug-in are written with, and the check of a deployment's declarations",
   "homepage": "https://github.com/zgeoff/boxxy/tree/main/libs/kit#readme",
   "bugs": "https://github.com/zgeoff/boxxy/issues",
