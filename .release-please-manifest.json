@@ -18,5 +18,6 @@
   "adapters/auth-token": "0.9.1",
   "plugins/sink-jsonl": "0.9.1",
   "plugins/reporter-jsonl": "0.9.1",
-  "plugins/github": "0.9.1"
+  "plugins/github": "0.9.1",
+  "plugins/worker-agent-sdk": "0.9.1"
 }

@@ -79,8 +79,9 @@ interface VersionSource {
 
 interface Version {
   readonly hash: string; // the content hash of the built bundle, plug-in code included, and `files`
-  // the checked deployment as data: item types, recipes, reporter bindings, limits, pools, and
-  // the contracts the check returns; the flows and schemas stay in the evaluator
+  // the checked deployment as data: item types, recipes, reporter bindings, limits, pools, each
+  // plug-in's parsed settings by plug-in name, and the contracts the check returns; the flows and
+  // schemas stay in the evaluator
   readonly manifest: DeploymentManifest;
   // each file a recipe's `deploymentFile()` settings name, a folder as each file under it: path to
   // text, read from the source at the put

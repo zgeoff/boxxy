@@ -46,7 +46,8 @@ boxxy/
 ├── plugins/               plug-ins, each for one outside system or one kind of work
 │   ├── github/            merges a pull request at the heads a flow approved, through a GitHub App
 │   ├── reporter-jsonl/    the built-in reporter, which appends each delivery to a JSON-lines file
-│   └── sink-jsonl/        the built-in fact sink, which appends each fact to a JSON-lines file
+│   ├── sink-jsonl/        the built-in fact sink, which appends each fact to a JSON-lines file
+│   └── worker-agent-sdk/  the agent worker, which runs each attempt through the Claude Agent SDK
 ├── examples/              deployments that the repo's tests drive
 ├── docs/
 └── scripts/               repo tooling; may do I/O
@@ -111,6 +112,7 @@ job needs it:
 - `bun:sqlite`, `kysely` and `@zgeoff/kysely-bun-sqlite` to the auth adapter, which opens its own
   auth database, and to the store adapter, which opens the store;
 - Liquid to the prompt-template lib, which parses and renders a launch prompt;
+- `@anthropic-ai/claude-agent-sdk` to the SDK worker plug-in, which runs each agent session;
 - `@orpc/contract` to the contract lib, which defines the API. Every other package in the repo
   imports the contract from `@boxxy/contract`;
 - `@orpc/server` to the apps, because only an app serves the API: the server, and the CLI's stand-in

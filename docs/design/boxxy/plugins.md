@@ -179,92 +179,10 @@ repeated event file nothing.
 
 ### worker-agent-sdk
 
-`worker-agent-sdk` runs each agent attempt through the Claude Agent SDK, which spawns the Claude
-Code binary as a child process in a fresh git worktree.
+The SDK worker is built. Read [the SDK worker](../../architecture/worker-agent-sdk.md) for its settings, the server install's configuration, an agent's scope, the workspace, the options of each query, sessions and usage. These two pieces of wiring around it are not built yet:
 
-```ts
-// @boxxy/worker-agent-sdk
-export const agentSession = defineWorker({
-  name: 'agent-session',
-  settings: z.object({
-    agent: z.string(), // an entry in the server install's configuration, which gives the environment
-    model: z.string(),
-    effort: z.enum(['low', 'medium', 'high', 'max']),
-    prompt: deploymentFile(), // its template reads the run's input
-    tools: z.array(z.string()), // the run's whole tool inventory, within the agent entry's
-    skills: z.array(z.string()), // skill names from the pinned skills source
-  }),
-  can: { continue: true },
-  effects: 'write',
-});
-
-// the deployment's settings for the plug-in, by plug-in name
-{ 'worker-agent-sdk': { skills: { source: 'acme/skills', ref: '<commit>' } } }
-```
-
-```ts
-// the server install's configuration for worker-agent-sdk
-{
-  root: '/var/lib/boxxy/work', // mirrors and worktrees live here
-  agents: {
-    // the whole environment of each agent's process
-    boxxy: {
-      env: { GITHUB_TOKEN: { secret: 'github-boxxy' }, ANTHROPIC_API_KEY: { secret: 'anthropic' } },
-      tools: ['Read', 'Edit', 'Write', 'Bash', 'Grep', 'Glob'], // the most a recipe may give it
-      permissionMode: 'dontAsk', // the default; atc's names
-    },
-    // an agent whose entry holds a credential lists the steps, and optionally the repos, it may run
-    'live-check': {
-      env: { PROD_TOKEN: { secret: 'prod-widgets' } },
-      tools: ['Read', 'Bash'],
-      steps: ['verify'],
-      repos: ['acme/widgets'],
-    },
-  },
-  requireListed: ['review'], // each recipe for these steps must name an agent listed for the step
-}
-```
-
-| Port call | What `worker-agent-sdk` does                                                              |
-| --------- | ----------------------------------------------------------------------------------------- |
-| `start`   | adds a worktree at the start commit and calls `query()` with the options below            |
-| `read`    | `going` while the query runs; on its result, `done` or `failed`                           |
-| `stop`    | aborts the query through its abort controller; the worktree stays                         |
-| `forget`  | removes the attempt's worktree                                                            |
-
-The options of each `query()`:
-
-- `cwd` is the worktree, and `model`, `effort` and the tools come from the recipe's settings.
-- `tools`, always passed, is the recipe's `tools`, so the agent has no other tool; the SDK's default
-  inventory is wide. `tools` means the agent's whole inventory, as atc's `tools` does, on both
-  agent workers. `allowedTools` is the same list, so each listed tool runs without a prompt.
-- `permissionMode` is the agent entry's, `dontAsk` by default, so a call that would still prompt is
-  refused. Calls that need no approval, such as file reads and read-only shell commands, still run,
-  so the agent's reach on disk is what its host allows: the host must keep each agent's process to
-  its worktree and the mirrors.
-- `plugins` holds one local plug-in folder that the worker builds beside the worktree. Its `skills`
-  folder holds each skill the recipe names, copied from the skills source at the deployment's pin,
-  which the worker keeps checked out under `root`, since a skill folder is not a Claude plug-in. The
-  prompt comes from the start's `files`.
-- `env` is the agent entry's environment and nothing else. The SDK's `env` replaces the child's
-  environment, so nothing of the server's reaches the agent.
-- `outputFormat: { type: 'json_schema', schema: outcomes }`, with the request's
-  [`outcomes`](./dispatch.md#constraints) unchanged. `read` takes `structured_output.result`,
-  and the SDK re-prompts on a value that misses the schema.
-- The tools never include the built-in `AskUserQuestion`, so the agent never waits on a person
-  mid-run. A step that needs a person declares an outcome for it.
-- `resume: <session id>` for `continues`.
-
-`read` maps the result's `modelUsage`, never `usage`, which leaves out subagents, to
-[the record's usage](../../architecture/facts.md#usage). A resumed session's totals cover every earlier
-query, an aborted one included, so `read` reports this result's totals less those the continued
-attempt recorded. The result's `total_cost_usd`, less the continued attempt's, is the usage's cost,
-with the basis `list-price`, since Claude Code prices tokens from its own table. A `success` result
-with `is_error: true` fails the attempt as an agent error, unless its message says the account hit
-its usage limit: then `read` answers the `usage-limit` reading, and the attempt is returned.
-`read` reports no `touched`: an agent's outcome names a pull request by repo and number, never by
-GitHub's id. The `recorded` bag holds `repo`, `startCommit`, `sessionId` and the `modelUsage`
-totals. `RanWith.inputs` names the prompt's content hash and the skills source at its pin. The repo comes from the run's field bag; a run with no `repo` runs in an empty folder.
+- Dispatch passes the deployment's settings for the plug-in as `StartRequest.pluginSettings`, from the version the attempt was claimed under, so a pin change affects new claims only.
+- The claim names the skills source at its pin in `RanWith.inputs`, beside the prompt's content hash, and reads the pin from the version.
 
 ### worker-process
 
@@ -368,11 +286,9 @@ For these plug-ins that means:
 - A value that fails the step's outcome schema fails the attempt, from any worker.
 - An agent process and a command get the environment their configuration names, and nothing from
   the server's own environment.
-- `worker-agent-sdk` refuses a recipe that names an agent with `steps` for a step outside them, a
-  recipe whose `tools` are not all in its agent's inventory, and a recipe for a step in
-  `requireListed` whose agent lists no such step, at the version's put. Before each start, it
-  checks the run's step and `repo` against the agent's `steps` and `repos` again, and a run outside them fails with the reason `agent out of scope`, so a
-  configuration change after the claim can't move a credential.
+- `worker-agent-sdk` keeps each run to its agent's scope at the version's put and again before each
+  start, as [the SDK worker](../../architecture/worker-agent-sdk.md#agents-and-their-scope) says,
+  so a configuration change after the claim can't move a credential.
   [0019](../../decisions/0019-credential-scope-in-server-config.md)
 - When the SDK's structured output retries run out (`error_max_structured_output_retries`), the
   attempt fails and spends an attempt.
@@ -412,7 +328,7 @@ For these plug-ins that means:
 - **A run's repo is checked against an agent's `repos` at start, not at put.** The repo comes from
   the item's input, which the put never sees, so the check before each start is the earliest. The
   option turned down is a repo declared on each recipe, which would tie a recipe to one repo.
-- **The SDK facts above come from the
+- **The SDK facts in [the SDK worker](../../architecture/worker-agent-sdk.md) come from the
   [agent session facts spike](https://github.com/zgeoff/atc/tree/spike/agent-session-facts/docs/design/headless-sessions/spikes/agent-session-facts),**
   run against a fake provider with no live model: the result fields, the draft-07 schema rule,
   cumulative usage on resume, and that an aborted query yields no result and then resumes. Before
@@ -442,6 +358,7 @@ For these plug-ins that means:
   right with a force-push back.
 - **Try pull requests run the repo's CI and show in its list of pull requests while the try runs.**
   They are drafts labelled `try`, and `endTry` closes them.
+- **A resume fails when the session's transcript is gone and its worktree is not.** The SDK worker resumes a continued session when it keeps the session's record and worktree, and never checks for the transcript. The failure reaches the owner as a failed attempt with the SDK's error.
 
 ## Builder decides
 

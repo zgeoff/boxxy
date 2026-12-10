@@ -210,7 +210,7 @@ adapters/  store-sqlite · git-subprocess
            evaluator-subprocess    built: runs each version's evaluator in a child process
            auth-oauth              built: the OAuth door for the MCP endpoint, and its middleware
            auth-token              built: middleware that names a caller from a plain token
-plugins/   worker-agent-sdk        runs each agent session through the Claude Agent SDK
+plugins/   worker-agent-sdk        built: runs each agent session through the Claude Agent SDK
            worker-process          runs a command in a worktree, for a plug-in that parses its output
            github                  built but for endTry: the merge step, the merge job, its port
            reporter-jsonl          built: the built-in reporter, a JSON-lines file

@@ -69,7 +69,8 @@
           "prompt-template": ["libs/prompt-template/**"],
           "contract": ["libs/contract/**"],
           "auth-oauth": ["adapters/auth-oauth/**"],
-          "store-sqlite": ["adapters/store-sqlite/**"]
+          "store-sqlite": ["adapters/store-sqlite/**"],
+          "worker-agent-sdk": ["plugins/worker-agent-sdk/**"]
         },
         "edges": [
           {
@@ -134,6 +135,12 @@
             "modules": ["@orpc/server", "@orpc/server/fetch"],
             "allow": ["apps"],
             "reason": "only an app serves boxxy's API: the server, and the CLI's stand-in server in its tests"
+          },
+          {
+            "name": "agent-sdk",
+            "modules": ["@anthropic-ai/claude-agent-sdk"],
+            "allow": ["worker-agent-sdk"],
+            "reason": "only plugins/worker-agent-sdk runs an agent session; host it as the agent-session worker"
           },
           {
             "name": "domain-io",

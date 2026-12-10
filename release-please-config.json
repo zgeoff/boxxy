@@ -36,7 +36,8 @@
         "@boxxy/sink-jsonl",
         "@boxxy/store-sqlite",
         "@boxxy/testing",
-        "@boxxy/versions"
+        "@boxxy/versions",
+        "@boxxy/worker-agent-sdk"
       ]
     }
   ],
@@ -119,6 +120,10 @@
     },
     "plugins/github": {
       "component": "@boxxy/github",
+      "initial-version": "0.1.0"
+    },
+    "plugins/worker-agent-sdk": {
+      "component": "@boxxy/worker-agent-sdk",
       "initial-version": "0.1.0"
     }
   }
