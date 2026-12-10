@@ -167,8 +167,8 @@ type Answer =
 ### Writing a plug-in
 
 Write a plug-in with [the kit](../../architecture/kit.md#functions-and-processes): its two entries, `defineFunction` and
-`hostFunction`. boxxy's own plug-ins follow the same rules, and `@boxxy/github` below is the worked
-example of a function.
+`hostFunction`. boxxy's own plug-ins follow the same rules, and
+[`@boxxy/github`](../../architecture/github-plugin.md) is the worked example of a function.
 
 A plug-in that delivers events from an outside feed to a
 [source](./kit.md#an-item-type-and-a-source) keeps a saved position in that feed, saves it only
@@ -311,70 +311,29 @@ install hosts is the check's `unknown-process` fault.
 
 ### github
 
-`@boxxy/github` is boxxy's reference plug-in: one step, `merge`, served by one function over a
-small GitHub port. It carries no rule about when to merge. The deployment's flow decides
-which checks and heads must hold. A flow that waits for a person's go-ahead sends a report, awaits
-the message that answers it, and puts the head the person saw in `heads`, as
-[reports and messages](./messages.md) shows.
+Read [the GitHub plug-in](../../architecture/github-plugin.md) for the `merge` step, the merge job
+and its GitHub port, which are built. The port lists and closes a try's pull requests, but the
+server entry returns no `endTry` yet.
 
-```ts
-// @boxxy/github
-const pullRequest = z.object({ repo: z.string(), number: z.number().int() });
-
-export const merge = defineStep({
-  name: 'merge',
-  input: z.object({
-    pullRequest,
-    heads: z.array(z.string()).min(1), // every head the flow requires; each must be the current one
-    checks: z.array(z.string()), // required beside the base branch's own required checks
-  }),
-  outcomes: {
-    merged: z.object({ commit: z.string() }),
-    repair: z.object({ cause: z.enum(['conflict', 'checks-red']), failed: z.array(z.string()) }),
-    stale: z.object({ head: z.string() }), // the current head is not every head in `heads`
-    closed: z.object({}),
-    stalled: z.object({ pending: z.array(z.string()) }), // a required check stayed pending
-    refused: z.object({ reason: z.string() }), // GitHub refused a clean, green head
-    blocked: z.object({ reason: z.string() }), // a repo the job may not write to
-  },
-});
-
-export const mergeJob = defineFunction({
-  name: 'merge-job',
-  step: merge,
-  settings: z.object({ method: z.enum(['merge', 'squash', 'rebase']) }),
-});
-```
+A flow that waits for a person's go-ahead sends a report, awaits the message that answers it, and
+puts the head the person saw in `heads`, as [reports and messages](./messages.md) shows.
 
 ```ts
 // @boxxy/github/server
 export function github(config: GithubConfig): ServerPlugin {
-  const port = githubPort(config.app); // the App's installation token
   return {
-    plugin: githubPlugin,
-    hosts: {},
-    functions: {
-      // on a try, the merge answers `blocked` and calls GitHub for nothing
-      'merge-job': hostFunction(mergeJob, (input, context) => mergeIfGreen(port, input, context)),
-    },
+    // …existing fields
     // closes the try's draft pull requests and deletes its `try/<try id>/` branches
     endTry: (tryID) => removeTryWork(port, tryID),
   };
 }
 
-// inside @boxxy/github. Adapters: GitHub, and an in-memory fake for its tests.
-interface GithubPort {
-  readPullRequest(ref: PullRequestRef): Promise<PullRequestReading | Unreadable>;
-  merge(request: MergeRequest): Promise<MergeAnswer>; // the ref, the head, the method, the title
-  // the try's open pull requests, labelled `try`, from branches under `try/<try id>/`
-  listTryWork(tryID: string): Promise<readonly TryWork[]>;
-  closeTryWork(work: TryWork): Promise<void>; // closes the pull request and deletes its branch
-}
-
-// the server install's configuration for @boxxy/github
+// the server install's configuration for @boxxy/github, with each secret resolved while the
+// server install parses it, so the plug-in gets plain values
 {
-  app: { id: 1234, key: { secret: 'github-app-key' } },
+  app: { id: 1234, privateKey: '-----BEGIN PRIVATE KEY-----\n…' },
   repos: ['acme/widgets'], // the repos the merge job may write to
+  fetch, // the server install's own; only an adapter or a package calls fetch
 }
 ```
 
@@ -391,7 +350,8 @@ For these plug-ins that means:
 - **A push by an agent** goes only to a branch under `try/<try id>/`, and the pull request it opens
   is a draft labelled `try`. The agent worker puts the try's id in the agent's environment as
   `BOXXY_TRY` and in its prompt's context.
-- **A merge** on a try answers `blocked` with the reason `try`, so a try never lands code.
+- **A merge** on a try answers `blocked` with the reason `try`, so a try never lands code, as
+  [the GitHub plug-in](../../architecture/github-plugin.md#where-the-job-refuses-to-write) says.
 - **The try's end** calls each plug-in's `endTry`. `@boxxy/github` closes the try's pull requests
   and deletes their branches.
 
@@ -401,12 +361,10 @@ For these plug-ins that means:
   or a forge.
 - Read [the server](../../architecture/server.md) for what stops `startServer` from starting, the
   middleware chain's rules and the `call.refused` fact, which are built.
-- The merge job reports `touched` as the pull request's entity id, `github:pull_request:` with
-  GitHub's own id, which its call to GitHub returns.
+- Read [the GitHub plug-in](../../architecture/github-plugin.md) for the merge rule, the job's
+  `touched`, its second run and where it refuses to write, which are built.
 - A recipe that names a worker no plug-in in the server install hosts is the check's
   `unknown-worker` fault, so a deployment that needs a plug-in fails to load where it is missing.
-- The merge job is safe to run twice for one attempt, as [the kit](./kit.md#a-function)
-  requires: a merge of a pull request already merged at the head answers `merged`.
 - A value that fails the step's outcome schema fails the attempt, from any worker.
 - An agent process and a command get the environment their configuration names, and nothing from
   the server's own environment.
@@ -419,11 +377,6 @@ For these plug-ins that means:
 - When the SDK's structured output retries run out (`error_max_structured_output_retries`), the
   attempt fails and spends an attempt.
 - A server restart ends every agent query and command; each attempt reads `gone` and is returned.
-- The merge job merges only when the pull request's head equals every head in `heads`, the pull
-  request has no conflict, and every required check is green at that head. A head that differs
-  ends the run `stale`. The required checks are the union of `checks` and the base branch's own.
-- The merge job refuses a pull request in a repo outside its configuration's `repos`, and every
-  pull request on a try, and the run ends `blocked`.
 - `endTry` closes only pull requests labelled `try` from branches under `try/<try id>/`, and a
   second call for the same try does nothing.
 
@@ -471,6 +424,9 @@ For these plug-ins that means:
   who may do what reaches every item at the server's restart, with no draft first. It reaches the
   owner, who sees each refusal as a `call.refused` fact and reverts the server install to put it
   right.
+- **A rotated secret takes effect only after a server restart.** The server install resolves each
+  secret once, at start-up. Until the restart, each call that uses the stale secret fails, and the
+  attempt shows the failure.
 
 - **An aborted query's tokens count on the next attempt of its session.** An aborted query yields no
   result, so its usage first shows in the next result's totals. It reaches the owner as one attempt

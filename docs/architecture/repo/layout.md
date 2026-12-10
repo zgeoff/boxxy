@@ -44,6 +44,7 @@ boxxy/
 ├── packages/              deployed packages, which another repo's deployment installs
 │   └── testing/           drives a deployment's flows through the engine with history fixtures
 ├── plugins/               plug-ins, each for one outside system or one kind of work
+│   ├── github/            merges a pull request at the heads a flow approved, through a GitHub App
 │   ├── reporter-jsonl/    the built-in reporter, which appends each delivery to a JSON-lines file
 │   └── sink-jsonl/        the built-in fact sink, which appends each fact to a JSON-lines file
 ├── examples/              deployments that the repo's tests drive

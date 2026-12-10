@@ -26,6 +26,10 @@ boxxy's own sink and reporter are plug-ins that append each fact and each report
 file. Read [the JSONL sink and reporter](./jsonl-plugins.md) for what each line holds and when a
 line repeats.
 
+The GitHub plug-in merges a pull request for a flow, only at the heads the flow names and only once
+every required check is green there. Read [the GitHub plug-in](./github-plugin.md) for the merge
+rule and where the job refuses to write.
+
 The `boxxy` command is generated from that contract. It builds and checks a deployment's working
 tree without a server, and calls the server for every other command. Read [the CLI](./cli.md) for
 what the local check skips, which files the CLI reads, and the exit code of each error family.
