@@ -97,6 +97,7 @@
       },
       "devDependencies": {
         "@boxxy/engine": "workspace:*",
+        "@boxxy/versions": "workspace:*",
         "@zgeoff/rig": "catalog:",
         "@zgeoff/testing": "catalog:",
       },

@@ -9,6 +9,8 @@ import type {
   Installed,
   PutFault,
   Result,
+  Routed,
+  RunPlace,
   Version,
   Versions,
 } from '@boxxy/engine';
@@ -153,6 +155,18 @@ export function createVersions(dependencies: VersionsDependencies): Versions & E
 
       return toParsed(reply);
     },
+
+    route: async (request) => {
+      const reply = await getStored(request.version).evaluator.request({ kind: 'route', request });
+
+      return toRouted(reply);
+    },
+
+    order: async (request) => {
+      const reply = await getStored(request.version).evaluator.request({ kind: 'order', request });
+
+      return toOrdered(reply);
+    },
   };
 }
 
@@ -176,7 +190,13 @@ function pickChecked(reply: EvaluatorReply): Result<Checked, readonly PutFault[]
         },
       ],
     }))
-    .with({ kind: 'evaluated' }, { kind: 'parsed' }, (other) => failOnReply('a check', other.kind))
+    .with(
+      { kind: 'evaluated' },
+      { kind: 'parsed' },
+      { kind: 'routed' },
+      { kind: 'ordered' },
+      (other) => failOnReply('a check', other.kind),
+    )
     .exhaustive();
 }
 
@@ -196,8 +216,13 @@ function toEvaluation(reply: EvaluatorReply): Evaluation {
     .with({ kind: 'load-failed' }, (failed) =>
       buildHeld({ kind: 'threw', message: failed.message }),
     )
-    .with({ kind: 'checked' }, { kind: 'refused' }, { kind: 'parsed' }, (other) =>
-      failOnReply('an evaluation', other.kind),
+    .with(
+      { kind: 'checked' },
+      { kind: 'refused' },
+      { kind: 'parsed' },
+      { kind: 'routed' },
+      { kind: 'ordered' },
+      (other) => failOnReply('an evaluation', other.kind),
     )
     .exhaustive();
 }
@@ -221,8 +246,60 @@ function toParsed(reply: EvaluatorReply): Result<unknown, readonly string[]> {
       failure: [`the parse passed the ${timedOut.limitMs} ms limit`],
     }))
     .with({ kind: 'load-failed' }, (failed) => ({ ok: false, failure: [failed.message] }))
-    .with({ kind: 'checked' }, { kind: 'refused' }, { kind: 'evaluated' }, (other) =>
-      failOnReply('a parse', other.kind),
+    .with(
+      { kind: 'checked' },
+      { kind: 'refused' },
+      { kind: 'evaluated' },
+      { kind: 'routed' },
+      { kind: 'ordered' },
+      (other) => failOnReply('a parse', other.kind),
+    )
+    .exhaustive();
+}
+
+// A killed route or order, and a version that no longer loads, fault as an evaluation does.
+function toRouted(reply: EvaluatorReply): Result<Routed, FlowFault> {
+  return match(reply)
+    .returnType<Result<Routed, FlowFault>>()
+    .with({ kind: 'routed' }, (routed) => routed.result)
+    .with({ kind: 'timed-out' }, (timedOut) => ({
+      ok: false,
+      failure: { kind: 'timed-out', limitMs: timedOut.limitMs },
+    }))
+    .with({ kind: 'load-failed' }, (failed) => ({
+      ok: false,
+      failure: { kind: 'threw', message: failed.message },
+    }))
+    .with(
+      { kind: 'checked' },
+      { kind: 'refused' },
+      { kind: 'evaluated' },
+      { kind: 'parsed' },
+      { kind: 'ordered' },
+      (other) => failOnReply('a route', other.kind),
+    )
+    .exhaustive();
+}
+
+function toOrdered(reply: EvaluatorReply): Result<readonly RunPlace[], FlowFault> {
+  return match(reply)
+    .returnType<Result<readonly RunPlace[], FlowFault>>()
+    .with({ kind: 'ordered' }, (ordered) => ordered.result)
+    .with({ kind: 'timed-out' }, (timedOut) => ({
+      ok: false,
+      failure: { kind: 'timed-out', limitMs: timedOut.limitMs },
+    }))
+    .with({ kind: 'load-failed' }, (failed) => ({
+      ok: false,
+      failure: { kind: 'threw', message: failed.message },
+    }))
+    .with(
+      { kind: 'checked' },
+      { kind: 'refused' },
+      { kind: 'evaluated' },
+      { kind: 'parsed' },
+      { kind: 'routed' },
+      (other) => failOnReply('an order', other.kind),
     )
     .exhaustive();
 }

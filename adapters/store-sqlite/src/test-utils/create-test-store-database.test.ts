@@ -20,6 +20,7 @@ test('it opens a store that holds the migrated tables', async () => {
     { name: 'pool_backoffs' },
     { name: 'outbox' },
     { name: 'outbox_cursors' },
+    { name: 'items' },
   ]);
 });
 

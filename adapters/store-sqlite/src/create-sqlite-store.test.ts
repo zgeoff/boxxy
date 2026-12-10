@@ -1,10 +1,12 @@
 import { expect, test } from 'bun:test';
 import { claimNext, collectWantedRuns, writeEvaluation } from '@boxxy/dispatch';
-import type { DispatchStore } from '@boxxy/dispatch';
+import type { DispatchStore, WantedRun } from '@boxxy/dispatch';
 import { buildMockStoredEvaluation } from '@boxxy/dispatch/test-utils/build-mock-stored-evaluation';
 import { buildMockStoredWantedRun } from '@boxxy/dispatch/test-utils/build-mock-stored-wanted-run';
 import { buildMockWantedRun } from '@boxxy/dispatch/test-utils/build-mock-wanted-run';
-import { defineLimit, definePool, defineRecipe, defineStep, defineWorker } from '@boxxy/kit';
+import { collectPlaces } from '@boxxy/engine';
+import { defineLimit, definePool, defineStep, defineWorker } from '@boxxy/kit';
+import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { createSQLiteStore } from './create-sqlite-store.ts';
 import { createTestStoreDatabase } from './test-utils/create-test-store-database.ts';
@@ -14,7 +16,6 @@ async function setupTest() {
 
   const store = createSQLiteStore(sqlite);
   const agent = defineWorker({ name: 'agent', settings: z.object({}) });
-  const script = defineWorker({ name: 'script', settings: z.object({}) });
 
   const build = defineStep({
     name: 'build',
@@ -27,30 +28,6 @@ async function setupTest() {
     input: z.object({}),
     outcomes: { passed: z.object({}) },
   });
-
-  const recipes = [
-    defineRecipe(build, {
-      name: 'build-agent',
-      worker: agent,
-      settings: {},
-      attempts: 2,
-      timeoutMinutes: null,
-    }),
-    defineRecipe(build, {
-      name: 'build-script',
-      worker: script,
-      settings: {},
-      attempts: 2,
-      timeoutMinutes: null,
-    }),
-    defineRecipe(review, {
-      name: 'review-agent',
-      worker: agent,
-      settings: {},
-      attempts: 2,
-      timeoutMinutes: null,
-    }),
-  ];
 
   const policy = {
     limits: [defineLimit({ name: 'agent-sessions', max: 1, counts: { worker: agent } })],
@@ -66,9 +43,9 @@ async function setupTest() {
 
   // what the refresh loop writes for an item that wants one run: its pool and sort key come from
   // the item's fields as `urgent` gives them
-  const collectRun = (input: RunInput) =>
-    collectWantedRuns({
-      item: { key: input.item, type: 'bug', fields: { urgent: input.urgent }, filedAt: 100 },
+  const collectRun = (input: RunInput): WantedRun[] => {
+    const runs = collectWantedRuns({
+      item: { type: 'bug', fields: { urgent: input.urgent } },
       runsOn: 'live',
       intents: [
         {
@@ -82,16 +59,44 @@ async function setupTest() {
           fields: {},
         },
       ],
-      recipes,
+      recipes: [
+        { name: 'build-agent', worker: 'agent' },
+        { name: 'build-script', worker: 'script' },
+        { name: 'review-agent', worker: 'agent' },
+      ],
       ranWith: {
         'build-agent': { recipeHash: 'rh-1', worker: 'agent', function: null, inputs: {} },
         'build-script': { recipeHash: 'rh-2', worker: 'script', function: null, inputs: {} },
         'review-agent': { recipeHash: 'rh-3', worker: 'agent', function: null, inputs: {} },
       },
-      pools: policy.pools,
       wantedTimes: input.wantedTimes,
       now: input.now,
     });
+
+    const places = collectPlaces(
+      policy.pools,
+      runs.map((run) => ({
+        fields: run.fields,
+        view: {
+          item: { urgent: input.urgent },
+          step: run.step,
+          recipe: run.recipe,
+          wantedAt: run.wantedAt,
+          filedAt: 100,
+        },
+      })),
+    );
+
+    invariant(places.ok, 'a pool order threw');
+
+    return runs.map((run, index) => {
+      const place = places.value[index];
+
+      invariant(place, `no place for ${run.key}`);
+
+      return Object.assign(run, place);
+    });
+  };
 
   return {
     store,
@@ -219,6 +224,8 @@ test('it stores the evaluation at the change count it was computed at', async ()
       awaits: '["approval"]',
       filings: '["child/1"]',
       faults: '[{"kind":"foreign-await"}]',
+      cause: null,
+      cause_pending: 0,
     },
   ]);
 });

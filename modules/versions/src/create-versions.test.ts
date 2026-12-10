@@ -631,3 +631,85 @@ test.each([
 
   expect(result).toStrictEqual(expected);
 });
+
+test.each([
+  [
+    'the flow of its item type',
+    'note',
+    { brief: 'Say hello' },
+    { ok: true, value: { flow: 'write' } },
+  ],
+  [
+    'fields-refused for fields its schema refuses',
+    'note',
+    { brief: 3 },
+    {
+      ok: false,
+      failure: {
+        kind: 'fields-refused',
+        issues: ['fields.brief: Invalid input: expected string, received number'],
+      },
+    },
+  ],
+  [
+    'threw for an item type the version lacks',
+    'bug',
+    { brief: 'Say hello' },
+    { ok: false, failure: { kind: 'threw', message: 'the version has no item type bug' } },
+  ],
+] as const)('it routes an item to %s', async (_name, type, fields, expected) => {
+  const ctx = setupTest();
+
+  const put = await ctx.versions.put({
+    commit: '4be1c0de',
+    files: buildSourceFiles({
+      'deployment.js': buildNoteDeployment(),
+      'prompts/draft.md': 'Draft the note.',
+    }),
+  });
+
+  invariant(put.ok, 'the put was refused');
+
+  const routed = await ctx.versions.route({
+    version: put.value.hash,
+    item: { key: 'note-1', type, title: 'A note', body: '', fields },
+  });
+
+  expect(routed).toStrictEqual(expected);
+});
+
+test('it orders each run with the pool of the version that takes it', async () => {
+  const ctx = setupTest();
+
+  const put = await ctx.versions.put({
+    commit: '4be1c0de',
+    files: buildSourceFiles({
+      'deployment.js': buildNoteDeployment(),
+      'prompts/draft.md': 'Draft the note.',
+    }),
+  });
+
+  invariant(put.ok, 'the put was refused');
+
+  const ordered = await ctx.versions.order({
+    version: put.value.hash,
+    runs: [
+      {
+        fields: { step: 'draft' },
+        view: { item: {}, step: 'draft', recipe: 'draft-v1', wantedAt: 2000, filedAt: 500 },
+      },
+      {
+        fields: { step: 'review' },
+        view: { item: {}, step: 'review', recipe: 'review-v1', wantedAt: 3000, filedAt: 500 },
+      },
+    ],
+  });
+
+  expect(ordered).toStrictEqual({
+    ok: true,
+    value: [
+      { pool: 'all', sortKey: [2000] },
+      { pool: null, sortKey: null },
+    ],
+  });
+});

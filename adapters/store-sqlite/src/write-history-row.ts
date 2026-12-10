@@ -2,7 +2,7 @@ import type { Insertable, Kysely } from 'kysely';
 import type { StoreTables } from './types.ts';
 import { writeChange } from './write-change.ts';
 
-type HistoryRow = Omit<Insertable<StoreTables['history']>, 'sequence'>;
+export type HistoryRow = Omit<Insertable<StoreTables['history']>, 'sequence'>;
 
 // Appends the row as the item's next history entry, counted from 1, and adds 1 to the item's change
 // count.

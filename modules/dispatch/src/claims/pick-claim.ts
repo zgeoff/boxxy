@@ -1,7 +1,7 @@
+import { isMatched } from '@boxxy/engine';
 import type { AnyLimit } from '@boxxy/kit';
 import type { Policy, PoolBackoff, StoredWantedRun } from '../types.ts';
 import { compareSortKeys } from '../utils/compare-sort-keys.ts';
-import { isMatched } from '../utils/is-matched.ts';
 
 export interface ClaimInput {
   readonly policy: Policy;

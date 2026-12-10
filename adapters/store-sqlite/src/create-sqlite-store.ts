@@ -14,6 +14,7 @@ import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { buildAttemptCalls } from './build-attempt-calls.ts';
 import { buildHistoryCalls } from './build-history-calls.ts';
+import { buildItemCalls } from './items/build-item-calls.ts';
 import { buildOutboxCalls } from './outbox/build-outbox-calls.ts';
 import { parseJSON } from './parse-json.ts';
 import { parseTextBag } from './parse-text-bag.ts';
@@ -32,7 +33,10 @@ export function createSQLiteStore(sqlite: Database): DispatchStore {
         await sql`BEGIN IMMEDIATE`.execute(connection);
 
         try {
+          const before = await readNewestSequence(connection);
           const result = await work(buildTransaction(connection));
+
+          await writeCauses(connection, before);
 
           await sql`COMMIT`.execute(connection);
 
@@ -44,6 +48,16 @@ export function createSQLiteStore(sqlite: Database): DispatchStore {
         }
       }),
   };
+}
+
+// 0 for an empty outbox
+async function readNewestSequence(db: Kysely<StoreTables>): Promise<number> {
+  const row = await db
+    .selectFrom('outbox')
+    .select((eb) => eb.fn.max('sequence').as('sequence'))
+    .executeTakeFirst();
+
+  return row?.sequence ?? 0;
 }
 
 function buildTransaction(db: Kysely<StoreTables>): StoreTransaction {
@@ -117,6 +131,16 @@ function buildTransaction(db: Kysely<StoreTables>): StoreTransaction {
       return row?.changes ?? null;
     },
 
+    readEvaluatedChanges: async (item) => {
+      const row = await db
+        .selectFrom('item_evaluations')
+        .select('evaluated_changes')
+        .where('item', '=', item)
+        .executeTakeFirst();
+
+      return row?.evaluated_changes ?? null;
+    },
+
     addChange: (item) => writeChange(db, item),
 
     writeClaim: (claim) => writeClaim(db, claim),
@@ -129,6 +153,7 @@ function buildTransaction(db: Kysely<StoreTables>): StoreTransaction {
 
     ...buildAttemptCalls(db),
     ...buildHistoryCalls(db),
+    ...buildItemCalls(db),
     ...buildOutboxCalls(db),
   };
 }
@@ -216,11 +241,7 @@ async function writeClaim(db: Kysely<StoreTables>, claim: ClaimWrite): Promise<s
     .where('key', '=', claim.run.key)
     .execute();
 
-  await db
-    .updateTable('item_evaluations')
-    .set({ changes: sql`changes + 1` })
-    .where('item', '=', claim.run.item)
-    .execute();
+  await writeChange(db, claim.run.item);
 
   return attemptId;
 }
@@ -272,4 +293,23 @@ async function writeEvaluation(db: Kysely<StoreTables>, write: EvaluationWrite):
       })
       .execute();
   }
+}
+
+// Each item whose change count the transaction moved takes the transaction's first fact as its
+// cause, and keeps its cause when the transaction wrote none.
+async function writeCauses(db: Kysely<StoreTables>, before: number): Promise<void> {
+  const first = await db
+    .selectFrom('outbox')
+    .select((eb) => eb.fn.min('sequence').as('sequence'))
+    .where('sequence', '>', before)
+    .executeTakeFirst();
+
+  await db
+    .updateTable('item_evaluations')
+    .set((eb) => ({
+      cause: first?.sequence ?? eb.ref('cause'),
+      cause_pending: 0,
+    }))
+    .where('cause_pending', '=', 1)
+    .execute();
 }

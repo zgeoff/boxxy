@@ -1,4 +1,4 @@
-import type { StoreTransaction } from '@boxxy/dispatch';
+import type { HistoryWrite, StoreTransaction } from '@boxxy/dispatch';
 import type { HistoryEntry } from '@boxxy/model';
 import { settledSchema } from '@boxxy/model';
 import type { Kysely } from 'kysely';
@@ -6,6 +6,7 @@ import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { parseJSON } from './parse-json.ts';
 import type { StoreTables } from './types.ts';
+import type { HistoryRow } from './write-history-row.ts';
 import { writeHistoryRow } from './write-history-row.ts';
 
 type HistoryCalls = Pick<
@@ -16,13 +17,7 @@ type HistoryCalls = Pick<
 // The store's calls on an item's history, inside one transaction.
 export function buildHistoryCalls(db: Kysely<StoreTables>): HistoryCalls {
   return {
-    writeHistoryEntry: (write) =>
-      writeHistoryRow(db, {
-        item: write.item,
-        kind: write.kind,
-        key: write.key,
-        step: write.kind === 'cancel' ? write.step : null,
-      }),
+    writeHistoryEntry: (write) => writeHistoryRow(db, toHistoryRow(write)),
 
     readHistory: (item) => readHistoryUpTo(db, item, Number.MAX_SAFE_INTEGER),
 
@@ -71,6 +66,46 @@ export function buildHistoryCalls(db: Kysely<StoreTables>): HistoryCalls {
   };
 }
 
+// Each kind fills its own columns: a message's and a report's name in `name`, a message's sender in
+// `sender`, and a close's or an ended item's reason in `reason`.
+function toHistoryRow(write: HistoryWrite): HistoryRow {
+  const empty = {
+    key: null,
+    step: null,
+    name: null,
+    sender: null,
+    reason: null,
+    value: null,
+  };
+
+  return match(write)
+    .returnType<HistoryRow>()
+    .with({ kind: 'cancel' }, (cancel) => ({ ...empty, ...cancel }))
+    .with({ kind: 'retry' }, (retry) => ({ ...empty, ...retry }))
+    .with({ kind: 'filed-item-ended' }, (ended) => ({
+      ...empty,
+      ...ended,
+      value: JSON.stringify(ended.value ?? null),
+    }))
+    .with({ kind: 'report' }, (report) => ({
+      ...empty,
+      item: report.item,
+      kind: report.kind,
+      key: report.key,
+      name: report.report,
+    }))
+    .with({ kind: 'message' }, (message) => ({
+      ...empty,
+      item: message.item,
+      kind: message.kind,
+      name: message.name,
+      sender: message.by,
+      value: JSON.stringify(message.value ?? null),
+    }))
+    .with({ kind: 'close' }, (close) => ({ ...empty, ...close }))
+    .exhaustive();
+}
+
 // oldest first
 async function readHistoryUpTo(
   db: Kysely<StoreTables>,
@@ -88,6 +123,9 @@ async function readHistoryUpTo(
       'history.attempt_id',
       'history.settled',
       'history.value',
+      'history.name',
+      'history.sender',
+      'history.reason',
       'attempts.recipe',
       'attempts.version',
       'attempts.attempt',
@@ -109,6 +147,9 @@ interface HistoryEntryRow {
   readonly attempt_id: string | null;
   readonly settled: string | null;
   readonly value: string | null;
+  readonly name: string | null;
+  readonly sender: string | null;
+  readonly reason: string | null;
   readonly recipe: string | null;
   readonly version: string | null;
   readonly attempt: number | null;
@@ -117,15 +158,12 @@ interface HistoryEntryRow {
 
 // The store writes only these kinds of entry, each with the columns its kind fills.
 function toHistoryEntry(row: HistoryEntryRow): HistoryEntry {
-  const key = row.key;
-
-  invariant(key !== null, `the history entry ${row.sequence} has no key`);
-
   return match(row.kind)
     .returnType<HistoryEntry>()
     .with('attempt', () => {
       invariant(
-        row.step !== null &&
+        row.key !== null &&
+          row.step !== null &&
           row.attempt_id !== null &&
           row.settled !== null &&
           row.value !== null &&
@@ -139,7 +177,7 @@ function toHistoryEntry(row: HistoryEntryRow): HistoryEntry {
       return {
         kind: 'attempt',
         sequence: row.sequence,
-        key,
+        key: row.key,
         step: row.step,
         recipe: row.recipe,
         version: row.version,
@@ -151,11 +189,59 @@ function toHistoryEntry(row: HistoryEntryRow): HistoryEntry {
       };
     })
     .with('cancel', () => {
-      invariant(row.step !== null, `the cancel entry ${row.sequence} has no step`);
+      invariant(
+        row.key !== null && row.step !== null,
+        `the cancel entry ${row.sequence} lacks a column`,
+      );
 
-      return { kind: 'cancel', sequence: row.sequence, key, step: row.step };
+      return { kind: 'cancel', sequence: row.sequence, key: row.key, step: row.step };
     })
-    .with('retry', () => ({ kind: 'retry', sequence: row.sequence, key }))
+    .with('retry', () => {
+      invariant(row.key !== null, `the retry entry ${row.sequence} has no key`);
+
+      return { kind: 'retry', sequence: row.sequence, key: row.key };
+    })
+    .with('filed-item-ended', () => {
+      invariant(
+        row.key !== null && row.reason !== null && row.value !== null,
+        `the filed-item-ended entry ${row.sequence} lacks a column`,
+      );
+
+      return {
+        kind: 'filed-item-ended',
+        sequence: row.sequence,
+        key: row.key,
+        reason: row.reason,
+        value: parseJSON(row.value),
+      };
+    })
+    .with('report', () => {
+      invariant(
+        row.key !== null && row.name !== null,
+        `the report entry ${row.sequence} lacks a column`,
+      );
+
+      return { kind: 'report', sequence: row.sequence, key: row.key, report: row.name };
+    })
+    .with('message', () => {
+      invariant(
+        row.name !== null && row.sender !== null && row.value !== null,
+        `the message entry ${row.sequence} lacks a column`,
+      );
+
+      return {
+        kind: 'message',
+        sequence: row.sequence,
+        name: row.name,
+        value: parseJSON(row.value),
+        by: row.sender,
+      };
+    })
+    .with('close', () => {
+      invariant(row.reason !== null, `the close entry ${row.sequence} has no reason`);
+
+      return { kind: 'close', sequence: row.sequence, reason: row.reason };
+    })
     .otherwise((kind) => {
       throw new Error(`the store never writes a history entry of kind ${kind}`);
     });

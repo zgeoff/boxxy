@@ -13,6 +13,8 @@ export interface StoreTables {
     readonly awaits: string | null;
     readonly filings: string | null;
     readonly faults: string | null;
+    readonly cause: number | null;
+    readonly cause_pending: number;
   };
   readonly wanted_runs: {
     readonly item: string;
@@ -69,6 +71,9 @@ export interface StoreTables {
     readonly attempt_id: string | null;
     readonly settled: string | null;
     readonly value: string | null;
+    readonly name: string | null;
+    readonly sender: string | null;
+    readonly reason: string | null;
   };
   readonly pool_backoffs: {
     readonly pool: string;
@@ -84,5 +89,20 @@ export interface StoreTables {
     readonly name: string;
     readonly sequence: number;
     readonly retry_through: number | null;
+  };
+  readonly items: {
+    readonly key: string;
+    readonly type: string;
+    readonly title: string;
+    readonly body: string | null;
+    readonly fields: string;
+    readonly version: string;
+    readonly flow: string;
+    readonly filed_by: string;
+    readonly try: string | null;
+    readonly filed_at: number;
+    readonly state: string;
+    readonly end_reason: string | null;
+    readonly end_value: string | null;
   };
 }

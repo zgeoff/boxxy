@@ -15,10 +15,15 @@ export function buildOutboxCalls(db: Kysely<StoreTables>): OutboxCalls {
     writeFact: async (write) => {
       const fact = { ...write.fact, at: new Date(write.at).toISOString() };
 
-      await db
+      const row = await db
         .insertInto('outbox')
         .values({ fact: JSON.stringify(fact) })
-        .execute();
+        .returning('sequence')
+        .executeTakeFirstOrThrow();
+
+      invariant(row.sequence !== null, 'the outbox gave the fact no sequence');
+
+      return row.sequence;
     },
 
     readFacts: async (read) => {

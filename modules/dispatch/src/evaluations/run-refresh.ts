@@ -1,0 +1,464 @@
+import type { Evaluation, Evaluator, FlowFault, Intent, Result, Version } from '@boxxy/engine';
+import type { Filing } from '@boxxy/kit';
+import type { HistoryEntry } from '@boxxy/model';
+import invariant from 'tiny-invariant';
+import { match } from 'ts-pattern';
+import type {
+  DispatchStore,
+  GoingKey,
+  RecipeRanWith,
+  StoreTransaction,
+  StoredItem,
+  WantedRun,
+  WantedTime,
+} from '../types.ts';
+import { writeCancelEntry } from '../utils/write-cancel-entry.ts';
+import { writeFiling } from '../utils/write-filing.ts';
+import { writeItemEnded } from '../utils/write-item-ended.ts';
+import type { UnplacedRun } from './collect-wanted-runs.ts';
+import { collectWantedRuns } from './collect-wanted-runs.ts';
+import { toScopedKey } from './to-scoped-key.ts';
+import { toUnscopedKey } from './to-unscoped-key.ts';
+import { writeReportEntry } from './write-report-entry.ts';
+
+export interface RefreshInput {
+  readonly store: DispatchStore;
+  readonly evaluator: Pick<Evaluator, 'evaluate' | 'route' | 'order'>;
+
+  // the live version: items on `live` run on it, and its pools place every run
+  readonly live: Version;
+
+  // a pinned item's version, or null once the server no longer keeps it
+  readonly findVersion: (hash: string) => Version | null;
+
+  // what each recipe of a version fixes for an attempt, by recipe name
+  readonly ranWith: (version: Version) => Readonly<Record<string, RecipeRanWith>>;
+
+  // ms since the epoch
+  readonly now: number;
+}
+
+// Evaluates each stale open item until it is fresh, and answers how many were stale. An item that
+// a flow files is stored stale, so the next call evaluates it.
+export async function runRefresh(input: RefreshInput): Promise<number> {
+  const stale = await input.store.withTransaction((transaction) => transaction.readStaleItems());
+
+  for (const key of stale) {
+    await runItemRefresh(input, key);
+  }
+
+  return stale.length;
+}
+
+// Evaluates the item again while it stays stale: when its change count moved during the
+// evaluation, or its own write added entries. A pinned item whose version is gone stays stale.
+async function runItemRefresh(input: RefreshInput, key: string): Promise<void> {
+  for (;;) {
+    const state = await input.store.withTransaction((transaction) =>
+      readRefreshState(transaction, key),
+    );
+
+    if (state === null) {
+      return;
+    }
+
+    const version =
+      state.item.version.kind === 'live'
+        ? input.live
+        : input.findVersion(state.item.version.version);
+
+    if (version === null) {
+      return;
+    }
+
+    const refresh = await runEvaluation(input, state, version);
+
+    await input.store.withTransaction((transaction) =>
+      writeRefresh(transaction, refresh, input.now),
+    );
+  }
+}
+
+interface RefreshState {
+  readonly item: StoredItem;
+
+  // the change count the evaluation is computed at
+  readonly changes: number;
+
+  // the record sequence of the fact that caused the evaluation
+  readonly cause: number;
+  readonly history: readonly HistoryEntry[];
+  readonly going: readonly GoingKey[];
+  readonly returned: Readonly<Record<string, number>>;
+  readonly wantedTimes: readonly WantedTime[];
+
+  // the keys of the item's stored evaluation's filings, as the store holds them
+  readonly filings: readonly string[];
+}
+
+// null for an item that is ended, fresh, or not in the store
+async function readRefreshState(
+  transaction: StoreTransaction,
+  key: string,
+): Promise<RefreshState | null> {
+  const item = await transaction.readItem(key);
+  const changes = await transaction.readChanges(key);
+  const evaluated = await transaction.readEvaluatedChanges(key);
+
+  if (item === null || item.ended !== null || changes === null || changes === evaluated) {
+    return null;
+  }
+
+  const cause = await transaction.readCause(key);
+
+  invariant(cause !== null, `the item ${key} counted a change with no fact`);
+
+  return {
+    item,
+    changes,
+    cause,
+    history: await transaction.readHistory(key),
+    going: await transaction.readGoing(key),
+    returned: await transaction.readReturnCounts(key),
+    wantedTimes: await transaction.readWantedTimes(key),
+    filings: await transaction.readFilings(key),
+  };
+}
+
+interface Refresh {
+  readonly state: RefreshState;
+  readonly version: Version;
+  readonly evaluation: Evaluation;
+  readonly wanted: readonly WantedRun[];
+
+  // the flow each filing new to the store routes to, by the key the store holds it under
+  readonly routes: ReadonlyMap<string, string>;
+}
+
+// The engine sees the keys the flow wrote, so a try item's scoped keys lose their scope on the way
+// in. A filing check or an order that fails holds the item, as a fault of the flow does.
+async function runEvaluation(
+  input: RefreshInput,
+  state: RefreshState,
+  version: Version,
+): Promise<Refresh> {
+  const evaluation = await input.evaluator.evaluate({
+    version: version.hash,
+    flow: state.item.flow,
+    item: {
+      key: state.item.key,
+      type: state.item.type,
+      title: state.item.title,
+      body: state.item.body ?? '',
+      fields: state.item.fields,
+    },
+    history: state.history.map((entry) => toUnscopedEntry(state.item.try, entry)),
+    going: state.going.map((going) => ({
+      key: toUnscopedKey(state.item.try, going.key),
+      effect: going.effect,
+    })),
+    returned: state.returned,
+  });
+
+  const unwritten = { state, version, wanted: [], routes: new Map<string, string>() };
+
+  if (evaluation.faults.length > 0) {
+    return { ...unwritten, evaluation };
+  }
+
+  const routes = await runFilingChecks(input.evaluator, state, version, evaluation.intents);
+
+  if (!routes.ok) {
+    return { ...unwritten, evaluation: buildHeld(evaluation, routes.failure) };
+  }
+
+  if (evaluation.verdict.kind === 'end') {
+    return { ...unwritten, evaluation, routes: routes.value };
+  }
+
+  const cancelled = new Set(
+    evaluation.intents.filter((intent) => intent.kind === 'cancel').map((intent) => intent.key),
+  );
+
+  const unplaced = collectWantedRuns({
+    item: state.item,
+    runsOn: state.item.version.kind === 'live' ? 'live' : 'draft',
+    intents: evaluation.intents.filter((intent) => !cancelled.has(intent.key)),
+    recipes: version.manifest.recipes,
+    ranWith: input.ranWith(version),
+    wantedTimes: state.wantedTimes,
+    now: input.now,
+  });
+
+  const wanted = await runPlacing(input, state.item, unplaced);
+
+  if (!wanted.ok) {
+    return { ...unwritten, evaluation: buildHeld(evaluation, wanted.failure) };
+  }
+
+  return { ...unwritten, evaluation, wanted: wanted.value, routes: routes.value };
+}
+
+function toUnscopedEntry(tryID: string | null, entry: HistoryEntry): HistoryEntry {
+  return 'key' in entry ? { ...entry, key: toUnscopedKey(tryID, entry.key) } : entry;
+}
+
+// Checks each filing the store doesn't hold yet: the version has its item type, and it routes to a
+// flow that accepts its fields. Answers each one's flow by its stored key, or the first fault.
+async function runFilingChecks(
+  evaluator: Pick<Evaluator, 'route'>,
+  state: RefreshState,
+  version: Version,
+  intents: readonly Intent[],
+): Promise<Result<Map<string, string>, FlowFault>> {
+  const routes = new Map<string, string>();
+
+  for (const intent of intents) {
+    const key = intent.kind === 'file' ? toScopedKey(state.item.try, intent.key) : null;
+
+    if (intent.kind !== 'file' || key === null || state.filings.includes(key)) {
+      continue;
+    }
+
+    if (!version.manifest.itemTypes.some((itemType) => itemType.name === intent.filing.type)) {
+      return {
+        ok: false,
+        failure: { kind: 'unknown-item-type', key: intent.key, filedType: intent.filing.type },
+      };
+    }
+
+    const routed = await evaluator.route({
+      version: version.hash,
+      item: { ...intent.filing, key, body: intent.filing.body ?? '' },
+    });
+
+    if (!routed.ok) {
+      return {
+        ok: false,
+        failure: { kind: 'filing-refused', key: intent.key, issues: collectIssues(routed.failure) },
+      };
+    }
+
+    routes.set(key, routed.value.flow);
+  }
+
+  return { ok: true, value: routes };
+}
+
+function collectIssues(fault: FlowFault): readonly string[] {
+  return match(fault)
+    .returnType<readonly string[]>()
+    .with({ kind: 'fields-refused' }, (refused) => refused.issues)
+    .with({ kind: 'threw' }, (threw) => [threw.message])
+    .with({ kind: 'timed-out' }, (timedOut) => [
+      `the route passed the ${timedOut.limitMs} ms limit`,
+    ])
+    .otherwise((other) => [other.kind]);
+}
+
+function buildHeld(evaluation: Evaluation, fault: FlowFault): Evaluation {
+  return {
+    intents: [],
+    verdict: { kind: 'hold', reason: 'flow fault', key: null },
+    reads: evaluation.reads,
+    awaits: evaluation.awaits,
+    faults: [fault],
+  };
+}
+
+// Places each run in the live version's evaluator.
+async function runPlacing(
+  input: RefreshInput,
+  item: StoredItem,
+  runs: readonly UnplacedRun[],
+): Promise<Result<WantedRun[], FlowFault>> {
+  if (runs.length === 0) {
+    return { ok: true, value: [] };
+  }
+
+  const places = await input.evaluator.order({
+    version: input.live.hash,
+    runs: runs.map((run) => ({
+      fields: run.fields,
+      view: {
+        item: item.fields,
+        step: run.step,
+        recipe: run.recipe,
+        wantedAt: run.wantedAt,
+        filedAt: item.filedAt,
+      },
+    })),
+  });
+
+  if (!places.ok) {
+    return places;
+  }
+
+  return {
+    ok: true,
+    value: runs.map((run, index) => {
+      const place = places.value[index];
+
+      invariant(place !== undefined, `the evaluator placed no run ${run.key}`);
+
+      return { ...run, pool: place.pool, sortKey: place.sortKey };
+    }),
+  };
+}
+
+// One store transaction, written only while the item's change count holds the value read before
+// the evaluation. Each entry it writes counts a change, which leaves the item stale for the next
+// evaluation.
+async function writeRefresh(
+  transaction: StoreTransaction,
+  refresh: Refresh,
+  now: number,
+): Promise<void> {
+  const item = refresh.state.item;
+
+  if ((await transaction.readChanges(item.key)) !== refresh.state.changes) {
+    return;
+  }
+
+  for (const intent of refresh.evaluation.intents) {
+    await writeIntent(transaction, refresh, intent, now);
+  }
+
+  const verdict = refresh.evaluation.verdict;
+
+  if (verdict.kind === 'end') {
+    await writeItemEnded(transaction, {
+      item,
+      reason: verdict.reason,
+      value: verdict.value ?? null,
+      version: refresh.version.hash,
+      now,
+    });
+  }
+
+  await transaction.writeEvaluation({
+    item: item.key,
+    changes: refresh.state.changes,
+    evaluation: {
+      version: refresh.version.hash,
+      flow: item.flow,
+      trigger: refresh.state.cause,
+      verdict,
+      reads: refresh.evaluation.reads,
+      awaits: refresh.evaluation.awaits,
+      filings: refresh.evaluation.intents.flatMap((intent) =>
+        intent.kind === 'file' ? [toScopedKey(item.try, intent.key)] : [],
+      ),
+      faults: refresh.evaluation.faults,
+    },
+    wanted: refresh.wanted,
+  });
+}
+
+function writeIntent(
+  transaction: StoreTransaction,
+  refresh: Refresh,
+  intent: Intent,
+  now: number,
+): Promise<void> {
+  const item = refresh.state.item;
+
+  return match(intent)
+    .returnType<Promise<void>>()
+    .with({ kind: 'start' }, () => Promise.resolve())
+    .with({ kind: 'cancel' }, (cancel) => {
+      const start = refresh.evaluation.intents.find(
+        (candidate) => candidate.kind === 'start' && candidate.key === cancel.key,
+      );
+
+      invariant(
+        start?.kind === 'start',
+        `the flow cancelled ${cancel.key}, which it never started`,
+      );
+
+      return writeCancelEntry(transaction, {
+        item: item.key,
+        itemType: item.type,
+        flow: item.flow,
+        key: cancel.key,
+        step: start.step,
+        version: refresh.version.hash,
+        try: item.try !== null,
+        by: 'flow',
+        now,
+      });
+    })
+    .with({ kind: 'report' }, (report) => {
+      const binding = refresh.version.manifest.reporters.find(
+        (candidate) => candidate.flow === item.flow && candidate.report === report.report,
+      );
+
+      invariant(binding, `the flow ${item.flow} binds its report ${report.report} to no reporter`);
+
+      return writeReportEntry(transaction, {
+        item: item.key,
+        key: report.key,
+        report: report.report,
+        value: report.value,
+        reporter: binding.reporter,
+        version: refresh.version.hash,
+        try: item.try !== null,
+        now,
+      });
+    })
+    .with({ kind: 'file' }, (file) => writeFiled(transaction, refresh, file, now))
+    .exhaustive();
+}
+
+interface FileIntent {
+  readonly key: string;
+  readonly filing: Filing;
+}
+
+// A filing under a key the store holds files nothing, and binds to the item that holds the key. A
+// filing that binds to an item that has ended gets its `filed-item-ended` entry at once.
+async function writeFiled(
+  transaction: StoreTransaction,
+  refresh: Refresh,
+  file: FileIntent,
+  now: number,
+): Promise<void> {
+  const parent = refresh.state.item;
+  const key = toScopedKey(parent.try, file.key);
+
+  const held = await transaction.readItem(key);
+
+  if (held === null) {
+    const flow = refresh.routes.get(key);
+
+    invariant(flow !== undefined, `the filing ${key} was never routed`);
+
+    await writeFiling(transaction, {
+      item: {
+        key,
+        type: file.filing.type,
+        title: file.filing.title,
+        body: file.filing.body ?? null,
+        fields: file.filing.fields,
+        version: parent.version,
+        flow,
+        filedBy: { by: 'flow', parent: parent.key, trigger: refresh.state.cause },
+        try: parent.try,
+        filedAt: now,
+      },
+      version: refresh.version.hash,
+    });
+
+    return;
+  }
+
+  if (held.ended !== null) {
+    await transaction.writeHistoryEntry({
+      kind: 'filed-item-ended',
+      item: parent.key,
+      key,
+      reason: held.ended.reason,
+      value: held.ended.value,
+    });
+  }
+}

@@ -228,7 +228,17 @@ test('it cuts the history at the first claim under a key', async () => {
 
   await ctx.seed.settledAttempt('bx-1', 'build/1');
 
-  await writeCancel({ store: ctx.store, item: 'bx-1', key: 'review/1', step: 'review' });
+  await writeCancel({
+    store: ctx.store,
+    item: 'bx-1',
+    itemType: 'bug',
+    flow: 'fix',
+    key: 'review/1',
+    step: 'review',
+    version: 'v-1',
+    try: false,
+    now: 1500,
+  });
 
   const history = await ctx.readHistoryAtClaim('bx-1', 'build/1');
 
@@ -256,7 +266,17 @@ test('it answers null for the history at the claim of a key with no claim', asyn
 test('it reads the history oldest first', async () => {
   const ctx = await setupTest();
 
-  await writeCancel({ store: ctx.store, item: 'bx-1', key: 'build/1', step: 'build' });
+  await writeCancel({
+    store: ctx.store,
+    item: 'bx-1',
+    itemType: 'bug',
+    flow: 'fix',
+    key: 'build/1',
+    step: 'build',
+    version: 'v-1',
+    try: false,
+    now: 1500,
+  });
 
   await writeRetry({
     store: ctx.store,

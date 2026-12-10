@@ -49,6 +49,12 @@ export type HistoryEntry =
     }
   | { readonly kind: 'close'; readonly sequence: number; readonly reason: string };
 
+// What an item runs on, set when it is filed and never changed: whichever version is live, or one
+// pinned version, a draft's hash.
+export type ItemVersion =
+  | { readonly kind: 'live' }
+  | { readonly kind: 'pinned'; readonly version: string };
+
 export interface FactSink {
   // unique in the server's configuration; the sender stores one cursor under it
   readonly name: string;

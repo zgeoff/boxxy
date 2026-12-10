@@ -13,8 +13,8 @@ export interface CallRefusedWrite {
 
 // The one write of `call.refused`, in a transaction of its own: a refused call changes nothing else.
 export function writeCallRefused(write: CallRefusedWrite): Promise<void> {
-  return write.store.withTransaction((transaction) =>
-    transaction.writeFact({
+  return write.store.withTransaction(async (transaction) => {
+    await transaction.writeFact({
       fact: {
         type: 'call.refused',
         item: write.refused.target.item ?? null,
@@ -23,6 +23,6 @@ export function writeCallRefused(write: CallRefusedWrite): Promise<void> {
         ...write.refused,
       },
       at: write.clock.now(),
-    }),
-  );
+    });
+  });
 }

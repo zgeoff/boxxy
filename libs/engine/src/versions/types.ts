@@ -1,6 +1,14 @@
 import type { Contracts, Fault, ItemBase, JsonSchema } from '@boxxy/kit';
 import type { HistoryEntry } from '@boxxy/model';
-import type { Evaluation, GoingEffect, Result } from '../types.ts';
+import type {
+  Evaluation,
+  FlowFault,
+  GoingEffect,
+  OrderedRun,
+  Result,
+  Routed,
+  RunPlace,
+} from '../types.ts';
 
 export interface Built {
   readonly bundle: Uint8Array;
@@ -51,6 +59,27 @@ export interface Evaluator {
 
   // parses a value with the version's schema
   readonly parse: (request: ParseRequest) => Promise<Result<unknown, readonly string[]>>;
+
+  // calls the engine's `route` for the item in that version's process
+  readonly route: (request: RouteRequest) => Promise<Result<Routed, FlowFault>>;
+
+  // puts each run in the version's first pool that takes it, with that pool's `order` for it, in
+  // the live version's process
+  readonly order: (request: OrderRequest) => Promise<Result<readonly RunPlace[], FlowFault>>;
+}
+
+export interface RouteRequest {
+  // the version the item runs on
+  readonly version: string;
+
+  // `fields` as filed
+  readonly item: ItemBase;
+}
+
+export interface OrderRequest {
+  // the live version, whose pools take every run
+  readonly version: string;
+  readonly runs: readonly OrderedRun[];
 }
 
 export interface EvaluateRequest {
@@ -171,7 +200,9 @@ export interface EvaluatorProcess {
 export type EvaluatorRequest =
   | { readonly kind: 'check'; readonly live: Contracts | null }
   | { readonly kind: 'evaluate'; readonly request: EvaluateRequest }
-  | { readonly kind: 'parse'; readonly request: ParseRequest };
+  | { readonly kind: 'parse'; readonly request: ParseRequest }
+  | { readonly kind: 'route'; readonly request: RouteRequest }
+  | { readonly kind: 'order'; readonly request: OrderRequest };
 
 export type EvaluatorReply =
   | {
@@ -184,6 +215,8 @@ export type EvaluatorReply =
   | { readonly kind: 'refused'; readonly faults: readonly Fault[] }
   | { readonly kind: 'evaluated'; readonly evaluation: Evaluation }
   | { readonly kind: 'parsed'; readonly result: Result<unknown, readonly string[]> }
+  | { readonly kind: 'routed'; readonly result: Result<Routed, FlowFault> }
+  | { readonly kind: 'ordered'; readonly result: Result<readonly RunPlace[], FlowFault> }
 
   // the bundle threw while it loaded, or gave no deployment
   | { readonly kind: 'load-failed'; readonly message: string }
