@@ -17,8 +17,9 @@ export interface CallRun<Output> {
   // a client whose calls carry the context given
   readonly makeClient: (context: CallContext) => Client;
 
-  // The procedure's own work. It throws a declared error as the contract's error.
-  readonly answer: () => Promise<Output>;
+  // The procedure's own work, as the caller a middleware named. It throws a declared error as the
+  // contract's error.
+  readonly answer: (caller: string) => Promise<Output>;
 }
 
 // `refused`: the chain refused the call, and the procedure never ran.
@@ -56,7 +57,7 @@ export async function runCall<Output>(run: CallRun<Output>): Promise<CallEnd<Out
     }
 
     try {
-      const value = await run.answer();
+      const value = await run.answer(call.caller);
 
       ended.output = { value };
 

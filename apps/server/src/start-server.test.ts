@@ -1,7 +1,16 @@
 import { expect, onTestFinished, spyOn, test } from 'bun:test';
 import { createScriptedSink } from '@boxxy/dispatch/test-utils/create-scripted-sink';
 import { createScriptedWorker } from '@boxxy/dispatch/test-utils/create-scripted-worker';
-import { definePlugin, defineProcess, defineStep, defineWorker } from '@boxxy/kit';
+import {
+  defineFunction,
+  definePlugin,
+  defineProcess,
+  defineReporter,
+  defineStep,
+  defineWorker,
+} from '@boxxy/kit';
+import { hostFunction, hostReporter } from '@boxxy/kit/server';
+import type { Delivery } from '@boxxy/kit/server';
 import { createSQLiteStore } from '@boxxy/store-sqlite';
 import { createTestStoreDatabase } from '@boxxy/store-sqlite/test-utils/create-test-store-database';
 import { buildNoteDeployment } from '@boxxy/versions/test-utils/build-note-deployment';
@@ -9,8 +18,10 @@ import { buildSourceBundler } from '@boxxy/versions/test-utils/build-source-bund
 import { createORPCClient } from '@orpc/client';
 import { RPCLink } from '@orpc/client/fetch';
 import { waitFor } from '@zgeoff/testing';
+import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { startServer } from './start-server.ts';
+import { buildStampDeployment } from './test-utils/build-stamp-deployment.ts';
 import type { Client, Middleware, ServerParts, ServerPlugin } from './types.ts';
 
 async function setupTest() {
@@ -19,6 +30,25 @@ async function setupTest() {
   const store = createSQLiteStore(sqlite);
   const sink = createScriptedSink('jsonl-file', []);
   const writer = defineWorker({ name: 'writer', settings: z.object({ prompt: z.string() }) });
+
+  const stamp = defineStep({
+    name: 'stamp',
+    input: z.object({ text: z.string() }),
+    outcomes: { stamped: z.object({ text: z.string() }) },
+  });
+
+  const stampFunction = defineFunction({
+    name: 'stamp',
+    step: stamp,
+    settings: z.object({ mark: z.string() }),
+  });
+
+  const notify = defineReporter({ name: 'notify', settings: z.object({}) });
+
+  // The stamp function runs each queued run in turn, then stamps the text with the mark once the
+  // queue runs out.
+  const stampRuns: ((signal: AbortSignal) => Promise<never>)[] = [];
+  const deliveries: Delivery[] = [];
 
   const buildParts = (
     middleware: readonly Middleware[],
@@ -37,6 +67,35 @@ async function setupTest() {
         sinks,
       },
       ...more,
+      {
+        plugin: definePlugin({
+          name: 'stamping',
+          steps: [stamp],
+          functions: [stampFunction],
+          reporters: [notify],
+        }),
+        hosts: {},
+        functions: {
+          stamp: hostFunction(stampFunction, (input, context) => {
+            const queued = stampRuns.shift();
+
+            return (
+              queued?.(context.signal) ??
+              Promise.resolve({
+                outcome: 'stamped',
+                value: { text: `${input.text}${context.settings.mark}` },
+              })
+            );
+          }),
+        },
+        reporters: {
+          notify: hostReporter(notify, (delivery) => {
+            deliveries.push(delivery);
+
+            return Promise.resolve({ kind: 'delivered' });
+          }),
+        },
+      },
     ],
   });
 
@@ -77,6 +136,8 @@ async function setupTest() {
 
   return {
     sink,
+    stampRuns,
+    deliveries,
     buildParts,
     start,
     readFacts: () =>
@@ -478,4 +539,467 @@ test('it refuses to start with no middleware', async () => {
   expect(startServer(ctx.buildParts([]))).rejects.toThrow(
     "the server can't start: middleware is empty: list at least one middleware",
   );
+});
+
+test('it runs an item filed through item.file through a hosted function to its end', async () => {
+  const ctx = await setupTest();
+  const server = await ctx.start([]);
+
+  const owner = server.client('owner');
+
+  await owner.versions.put({
+    commit: '4be1c0de',
+    files: { 'deployment.js': buildStampDeployment() },
+  });
+
+  const filed = await owner.item.file({
+    type: 'memo',
+    key: 'memo/1',
+    title: 'Stamp the memo',
+    fields: { text: 'hello' },
+  });
+
+  await waitFor(async () => {
+    const item = await owner.item.get({ item: 'memo/1' });
+
+    invariant(!item.live, 'the memo is still open');
+  });
+
+  const pulled = await owner.history.pull({ item: 'memo/1' });
+  const facts = await ctx.readFacts();
+
+  expect({ filed, pulled, facts: facts.map((fact) => fact.type) }).toStrictEqual({
+    filed: { item: 'memo/1', filed: true },
+    pulled: {
+      item: {
+        key: 'memo/1',
+        type: 'memo',
+        title: 'Stamp the memo',
+        body: '',
+        fields: { text: 'hello' },
+      },
+      entries: [
+        {
+          kind: 'attempt',
+          sequence: 1,
+          key: 'stamp/1',
+          step: 'stamp',
+          recipe: 'stamp-v1',
+          version: expect.any(String),
+          attemptId: expect.any(String),
+          attempt: 1,
+          input: { text: 'hello' },
+          settled: { kind: 'done', outcome: 'stamped' },
+          value: { text: 'hello!' },
+        },
+      ],
+    },
+    facts: ['item.filed', 'attempt.claimed', 'attempt.started', 'attempt.settled', 'item.ended'],
+  });
+});
+
+test('it files nothing under a key already filed, and says so', async () => {
+  const ctx = await setupTest();
+  const server = await ctx.start([]);
+
+  const owner = server.client('owner');
+
+  await owner.versions.put({
+    commit: '4be1c0de',
+    files: { 'deployment.js': buildStampDeployment() },
+  });
+
+  await owner.item.file({ type: 'memo', key: 'memo/1', title: 'Stamp', fields: { text: 'hi' } });
+
+  const again = await owner.item.file({
+    type: 'memo',
+    key: 'memo/1',
+    title: 'Stamp again',
+    fields: { text: 'hi' },
+  });
+
+  expect(again).toStrictEqual({ item: 'memo/1', filed: false });
+});
+
+test('it refuses a filing whose fields the item type refuses', async () => {
+  const ctx = await setupTest();
+  const server = await ctx.start([]);
+
+  const owner = server.client('owner');
+
+  await owner.versions.put({
+    commit: '4be1c0de',
+    files: { 'deployment.js': buildStampDeployment() },
+  });
+
+  const filed = owner.item.file({
+    type: 'memo',
+    key: 'memo/1',
+    title: 'Stamp',
+    fields: { text: 4 },
+  });
+
+  expect(filed).rejects.toMatchObject({
+    code: 'fields_refused',
+    message: expect.stringMatching(/^The item type memo refuses the fields: fields\.text: /u),
+  });
+});
+
+test('it refuses a filing before any version is live', async () => {
+  const ctx = await setupTest();
+  const server = await ctx.start([]);
+
+  const filed = server
+    .client('owner')
+    .item.file({ type: 'memo', key: 'memo/1', title: 'Stamp', fields: { text: 'hi' } });
+
+  expect(filed).rejects.toMatchObject({ code: 'SERVICE_UNAVAILABLE' });
+});
+
+test('it delivers a message sent through item.send to the flow that awaits it', async () => {
+  const ctx = await setupTest();
+  const server = await ctx.start([]);
+
+  const owner = server.client('owner');
+
+  await owner.versions.put({
+    commit: '4be1c0de',
+    files: {
+      'deployment.js': buildStampDeployment({
+        run: "async (item, steps, tools) => { const answer = await tools.messages.next('goAhead'); return kit.end(answer.value.choice, { by: answer.by }); }",
+      }),
+    },
+  });
+
+  await owner.item.file({ type: 'memo', key: 'memo/1', title: 'Stamp', fields: { text: 'hi' } });
+
+  await waitFor(async () => {
+    const why = await owner.item.why({ item: 'memo/1' });
+
+    expect(why.awaits).toStrictEqual(['goAhead']);
+  });
+
+  const sent = await owner.item.send({
+    item: 'memo/1',
+    message: 'goAhead',
+    value: { choice: 'skip' },
+  });
+
+  const ended = await waitFor(async () => {
+    const facts = await ctx.readFacts();
+
+    const end = facts.find((fact) => fact.type === 'item.ended');
+
+    invariant(end, 'the memo has not ended');
+
+    return end;
+  });
+
+  expect({ sent, ended }).toStrictEqual({
+    sent: { item: 'memo/1', message: 'goAhead', sequence: expect.any(Number) },
+    ended: expect.objectContaining({ reason: 'skip', value: { by: 'owner' } }),
+  });
+});
+
+test.each([
+  ['message_unknown', 'stop', { choice: 'skip' }],
+  ['message_refused', 'goAhead', { choice: 'later' }],
+])('it refuses a message with %s and writes nothing', async (code, message, value) => {
+  const ctx = await setupTest();
+  const server = await ctx.start([]);
+
+  const owner = server.client('owner');
+
+  await owner.versions.put({
+    commit: '4be1c0de',
+    files: {
+      'deployment.js': buildStampDeployment({
+        run: "async (item, steps, tools) => { await tools.messages.next('goAhead'); return kit.end('done'); }",
+      }),
+    },
+  });
+
+  await owner.item.file({ type: 'memo', key: 'memo/1', title: 'Stamp', fields: { text: 'hi' } });
+
+  const sent = await owner.item
+    .send({ item: 'memo/1', message, value })
+    .catch((error: unknown) => error);
+
+  const facts = await ctx.readFacts();
+
+  expect({
+    sent,
+    received: facts.filter((fact) => fact.type === 'message.received'),
+  }).toStrictEqual({
+    sent: expect.objectContaining({ code }),
+    received: [],
+  });
+});
+
+test('it delivers a report to the hosted reporter the flow binds it to, once its fact commits', async () => {
+  const ctx = await setupTest();
+  const server = await ctx.start([]);
+
+  const owner = server.client('owner');
+
+  await owner.versions.put({
+    commit: '4be1c0de',
+    files: {
+      'deployment.js': buildStampDeployment({
+        run: "async (item, steps, tools) => { tools.reports.status.send('status/1', { text: item.fields.text }); await tools.messages.next('goAhead'); return kit.end('done'); }",
+      }),
+    },
+  });
+
+  await owner.item.file({ type: 'memo', key: 'memo/1', title: 'Stamp', fields: { text: 'hi' } });
+
+  await waitFor(() => {
+    expect(ctx.deliveries).toHaveLength(1);
+  });
+
+  expect(ctx.deliveries).toStrictEqual([
+    {
+      kind: 'report',
+      sequence: expect.any(Number),
+      item: 'memo/1',
+      itemType: 'memo',
+      key: 'status/1',
+      report: 'status',
+      value: { text: 'hi' },
+    },
+  ]);
+});
+
+test('it explains an item held on a key whose attempts ran out', async () => {
+  const ctx = await setupTest();
+  const server = await ctx.start([]);
+
+  const owner = server.client('owner');
+
+  ctx.stampRuns.push(() => Promise.reject(new Error('the ink ran dry')));
+
+  await owner.versions.put({
+    commit: '4be1c0de',
+    files: { 'deployment.js': buildStampDeployment() },
+  });
+
+  await owner.item.file({ type: 'memo', key: 'memo/1', title: 'Stamp', fields: { text: 'hi' } });
+
+  const why = await waitFor(async () => {
+    const read = await owner.item.why({ item: 'memo/1' });
+
+    expect(read.verdict.kind).toBe('hold');
+
+    return read;
+  });
+
+  expect(why).toStrictEqual({
+    version: expect.any(String),
+    flow: 'stamp',
+    trigger: expect.any(Number),
+    reads: ['stamp/1'],
+    verdict: { kind: 'hold', reason: expect.any(String), key: 'stamp/1' },
+    awaits: [],
+    wanted: [{ key: 'stamp/1', state: 'used-up', pool: null, ahead: null, limits: [] }],
+  });
+});
+
+test('it runs a used-up key again after a retry, and records who retried it', async () => {
+  const ctx = await setupTest();
+  const server = await ctx.start([]);
+
+  const owner = server.client('owner');
+
+  ctx.stampRuns.push(() => Promise.reject(new Error('the ink ran dry')));
+
+  await owner.versions.put({
+    commit: '4be1c0de',
+    files: { 'deployment.js': buildStampDeployment() },
+  });
+
+  await owner.item.file({ type: 'memo', key: 'memo/1', title: 'Stamp', fields: { text: 'hi' } });
+
+  await waitFor(async () => {
+    const why = await owner.item.why({ item: 'memo/1' });
+
+    expect(why.verdict.kind).toBe('hold');
+  });
+
+  const retried = await owner.run.retry({ item: 'memo/1', key: 'stamp/1' });
+
+  await waitFor(async () => {
+    const item = await owner.item.get({ item: 'memo/1' });
+
+    invariant(!item.live, 'the memo is still open');
+  });
+
+  const pulled = await owner.history.pull({ item: 'memo/1' });
+  const facts = await ctx.readFacts();
+
+  expect({
+    retried,
+    entries: pulled.entries.map((entry) => [entry.kind, entry['settled']]),
+    retriedBy: facts.find((fact) => fact.type === 'run.retried'),
+  }).toStrictEqual({
+    retried: { item: 'memo/1', key: 'stamp/1' },
+    entries: [
+      ['attempt', { kind: 'failed', cause: 'the ink ran dry' }],
+      ['retry', undefined],
+      ['attempt', { kind: 'done', outcome: 'stamped' }],
+    ],
+    retriedBy: expect.objectContaining({ key: 'stamp/1', by: 'owner' }),
+  });
+});
+
+test('it refuses a retry of a key that has attempts left', async () => {
+  const ctx = await setupTest();
+  const server = await ctx.start([]);
+
+  const owner = server.client('owner');
+
+  ctx.stampRuns.push(
+    (signal) =>
+      new Promise((_resolve, reject) => {
+        signal.addEventListener('abort', () => reject(new Error('stopped')));
+      }),
+  );
+
+  await owner.versions.put({
+    commit: '4be1c0de',
+    files: { 'deployment.js': buildStampDeployment() },
+  });
+
+  await owner.item.file({ type: 'memo', key: 'memo/1', title: 'Stamp', fields: { text: 'hi' } });
+
+  await waitFor(async () => {
+    const why = await owner.item.why({ item: 'memo/1' });
+
+    expect(why.wanted).toStrictEqual([expect.objectContaining({ key: 'stamp/1', state: 'going' })]);
+  });
+
+  const retried = owner.run.retry({ item: 'memo/1', key: 'stamp/1' });
+
+  expect(retried).rejects.toMatchObject({ code: 'key_not_used_up' });
+});
+
+test('it stops an attempt going under a cancelled key, and settles it as cancelled', async () => {
+  const ctx = await setupTest();
+  const server = await ctx.start([]);
+
+  const owner = server.client('owner');
+
+  ctx.stampRuns.push(
+    (signal) =>
+      new Promise((_resolve, reject) => {
+        signal.addEventListener('abort', () => reject(new Error('stopped')));
+      }),
+  );
+
+  await owner.versions.put({
+    commit: '4be1c0de',
+    files: { 'deployment.js': buildStampDeployment() },
+  });
+
+  await owner.item.file({ type: 'memo', key: 'memo/1', title: 'Stamp', fields: { text: 'hi' } });
+
+  await waitFor(async () => {
+    const why = await owner.item.why({ item: 'memo/1' });
+
+    expect(why.wanted).toStrictEqual([expect.objectContaining({ key: 'stamp/1', state: 'going' })]);
+  });
+
+  const cancelled = await owner.run.cancel({ item: 'memo/1', key: 'stamp/1' });
+
+  const settled = await waitFor(async () => {
+    const pulled = await owner.history.pull({ item: 'memo/1' });
+
+    const attempt = pulled.entries.find((entry) => entry.kind === 'attempt');
+
+    invariant(attempt, 'the attempt has not settled');
+
+    return attempt['settled'];
+  });
+
+  expect({ cancelled, settled }).toStrictEqual({
+    cancelled: { item: 'memo/1', key: 'stamp/1' },
+    settled: { kind: 'cancelled' },
+  });
+});
+
+test.each([
+  ['item_not_found', 'memo/9', 'stamp/1'],
+  ['run_not_found', 'memo/1', 'stamp/9'],
+])('it refuses a cancel with %s', async (code, item, key) => {
+  const ctx = await setupTest();
+  const server = await ctx.start([]);
+
+  const owner = server.client('owner');
+
+  await owner.versions.put({
+    commit: '4be1c0de',
+    files: {
+      'deployment.js': buildStampDeployment({
+        run: "async (item, steps, tools) => { await tools.messages.next('goAhead'); return kit.end('done'); }",
+      }),
+    },
+  });
+
+  await owner.item.file({ type: 'memo', key: 'memo/1', title: 'Stamp', fields: { text: 'hi' } });
+
+  expect(owner.run.cancel({ item, key })).rejects.toMatchObject({ code });
+});
+
+test('it edits and closes an item, then refuses a call on the ended item', async () => {
+  const ctx = await setupTest();
+  const server = await ctx.start([]);
+
+  const owner = server.client('owner');
+
+  await owner.versions.put({
+    commit: '4be1c0de',
+    files: {
+      'deployment.js': buildStampDeployment({
+        run: "async (item, steps, tools) => { await tools.messages.next('goAhead'); return kit.end('done'); }",
+      }),
+    },
+  });
+
+  await owner.item.file({ type: 'memo', key: 'memo/1', title: 'Stamp', fields: { text: 'hi' } });
+
+  const edited = await owner.item.edit({ item: 'memo/1', title: 'Stamp twice' });
+  const closed = await owner.item.close({ item: 'memo/1', reason: 'Nobody needs the memo.' });
+  const listed = await owner.item.list({});
+
+  const afterEnd = owner.item.edit({ item: 'memo/1', title: 'Stamp thrice' });
+
+  expect({ edited, closed, listed }).toStrictEqual({
+    edited: { item: 'memo/1', changed: ['title'] },
+    closed: { item: 'memo/1' },
+    listed: { items: [{ item: 'memo/1', type: 'memo', title: 'Stamp twice', live: false }] },
+  });
+
+  expect(afterEnd).rejects.toMatchObject({ code: 'item_ended' });
+});
+
+test('it refuses a plan and a try while the server loads no unreviewed code, and lists no draft', async () => {
+  const ctx = await setupTest();
+  const server = await ctx.start([]);
+
+  const owner = server.client('owner');
+
+  const plan = await owner.deployment
+    .plan({ files: { 'deployment.js': buildStampDeployment() }, sample: 0 })
+    .catch((error: unknown) => error);
+
+  const tried = await owner.try
+    .file({ draft: 'd_7c1e', from: 'memo/1', at: 'stamp/1' })
+    .catch((error: unknown) => error);
+
+  const drafts = await owner.draft.list({});
+
+  expect({ plan, tried, drafts }).toStrictEqual({
+    plan: expect.objectContaining({ code: 'build_failed' }),
+    tried: expect.objectContaining({ code: 'draft_not_found' }),
+    drafts: { drafts: [] },
+  });
 });
