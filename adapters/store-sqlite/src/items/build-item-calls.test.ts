@@ -5,6 +5,7 @@ import {
   editItem,
   fileItem,
   runRefresh,
+  writeCancel,
   writeMessage,
   writeRetry,
 } from '@boxxy/dispatch';
@@ -710,6 +711,45 @@ test('#runRefresh writes one item.ended when a second refresh ends the item duri
   const facts = await ctx.readFacts();
 
   expect(facts.map((fact) => fact.type)).toStrictEqual(['item.filed', 'item.ended']);
+});
+
+test('#runRefresh wants no run under a key a person cancelled during the evaluation', async () => {
+  const ctx = await setupTest();
+
+  const live = await ctx.putLive({
+    run: "async (item, steps, tools) => { const nudge = await tools.messages.next('nudge'); await steps.draft.start('draft/1', { brief: nudge.value.note }); }",
+  });
+
+  await ctx.file(live, { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 });
+  await ctx.refreshAll(live, 2000);
+
+  await writeMessage({
+    store: ctx.store,
+    item: 'note-1',
+    name: 'nudge',
+    value: { note: 'Shorter.' },
+    by: 'tester',
+    live: live.hash,
+    now: 3000,
+  });
+
+  await ctx.refreshWhile(live, 4000, () =>
+    writeCancel({
+      store: ctx.store,
+      item: 'note-1',
+      itemType: 'note',
+      flow: 'write',
+      key: 'draft/1',
+      step: 'draft',
+      version: live.hash,
+      try: false,
+      now: 3500,
+    }),
+  );
+
+  const wanted = await ctx.readWantedRuns();
+
+  expect(wanted).toStrictEqual([]);
 });
 
 test('#runRefresh writes nothing over a newer refresh that evaluated the item at the same change count', async () => {

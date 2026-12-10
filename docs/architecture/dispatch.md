@@ -36,8 +36,9 @@ place in a limit: a claimed attempt holds one in each limit that counts it. An i
 goes up by 1 for each cause that can change its evaluation: its filing, an edit, a message, a close,
 a filed item's end, a claim, settle or return under one of its keys, and, for an item on `live`, a
 new live version. A `cancel`, `retry` or `report` entry counts only when the stored evaluation read
-its key, or when the item has no stored evaluation yet. An item is stale while its change count has
-moved past the count its stored evaluation was computed at.
+its key, when the item has no stored evaluation yet, or when the item is stale. A stale item may be
+in an evaluation that reads the key, so the count makes that evaluation's write wait. An item is
+stale while its change count has moved past the count its stored evaluation was computed at.
 
 A worker, such as an agent session host, runs an attempt for boxxy. Dispatch reaches it through the
 worker port, which the model lib declares with its start request, its readings and the promises each

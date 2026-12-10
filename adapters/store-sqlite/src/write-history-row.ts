@@ -10,8 +10,8 @@ export type HistoryRow = Omit<Insertable<StoreTables['history']>, 'sequence'>;
 const readKinds = new Set(['cancel', 'retry', 'report']);
 
 // Appends the row as the item's next history entry, counted from 1. A `cancel`, `retry` or `report`
-// entry adds 1 to the item's change count when the item's stored evaluation read its key, or when it
-// has none, and every other entry adds 1 always.
+// entry adds 1 to the change count of a stale item, or of one whose stored evaluation read its key
+// or that has none; every other entry adds 1 always.
 export async function writeHistoryRow(db: Kysely<StoreTables>, row: HistoryRow): Promise<void> {
   const newest = await db
     .selectFrom('history')
@@ -24,7 +24,7 @@ export async function writeHistoryRow(db: Kysely<StoreTables>, row: HistoryRow):
     .values({ ...row, sequence: (newest?.sequence ?? 0) + 1 })
     .execute();
 
-  const reads = readKinds.has(row.kind) ? await readStoredReads(db, row.item) : null;
+  const reads = readKinds.has(row.kind) ? await readFreshReads(db, row.item) : null;
 
   if (reads === null || (row.key !== null && row.key !== undefined && reads.includes(row.key))) {
     await writeChange(db, row.item);
@@ -33,15 +33,15 @@ export async function writeHistoryRow(db: Kysely<StoreTables>, row: HistoryRow):
 
 const readsSchema = z.array(z.string());
 
-// null for an item with no stored evaluation
-async function readStoredReads(db: Kysely<StoreTables>, item: string): Promise<string[] | null> {
+// null for an item with no stored evaluation, or a stale one
+async function readFreshReads(db: Kysely<StoreTables>, item: string): Promise<string[] | null> {
   const row = await db
     .selectFrom('item_evaluations')
-    .select('reads')
+    .select(['reads', 'changes', 'evaluated_changes'])
     .where('item', '=', item)
     .executeTakeFirst();
 
-  return row?.reads === null || row?.reads === undefined
+  return row?.reads === null || row?.reads === undefined || row.changes !== row.evaluated_changes
     ? null
     : readsSchema.parse(parseJSON(row.reads));
 }
