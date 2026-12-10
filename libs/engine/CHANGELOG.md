@@ -2,17 +2,21 @@
 
 ## [0.7.2](https://github.com/zgeoff/boxxy/compare/@boxxy/engine@0.7.1...@boxxy/engine@0.7.2) (2026-12-10)
 
-
 ### Features
 
-* **engine:** evaluate a flow over an item's history ([#464](https://github.com/zgeoff/boxxy/issues/464)) ([529bb2f](https://github.com/zgeoff/boxxy/commit/529bb2fb5e771198deb5ccdb7b4e12bf8a9ae56e))
-* **engine:** file items, send reports, await messages and route ([#466](https://github.com/zgeoff/boxxy/issues/466)) ([30548b5](https://github.com/zgeoff/boxxy/commit/30548b5ef0d4ae821a11a86685d71f0cb83b7869))
-* **testing:** drive a deployment's flows with history fixtures ([#468](https://github.com/zgeoff/boxxy/issues/468)) ([fbadb5d](https://github.com/zgeoff/boxxy/commit/fbadb5dc9259e292a0157736167c74f19def416a))
-
+- **engine:** evaluate a flow over an item's history
+  ([#464](https://github.com/zgeoff/boxxy/issues/464))
+  ([529bb2f](https://github.com/zgeoff/boxxy/commit/529bb2fb5e771198deb5ccdb7b4e12bf8a9ae56e))
+- **engine:** file items, send reports, await messages and route
+  ([#466](https://github.com/zgeoff/boxxy/issues/466))
+  ([30548b5](https://github.com/zgeoff/boxxy/commit/30548b5ef0d4ae821a11a86685d71f0cb83b7869))
+- **testing:** drive a deployment's flows with history fixtures
+  ([#468](https://github.com/zgeoff/boxxy/issues/468))
+  ([fbadb5d](https://github.com/zgeoff/boxxy/commit/fbadb5dc9259e292a0157736167c74f19def416a))
 
 ### Dependencies
 
-* The following workspace dependencies were updated
-  * dependencies
-    * @boxxy/kit bumped to 0.7.2
-    * @boxxy/model bumped to 0.7.2
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/kit bumped to 0.7.2
+    - @boxxy/model bumped to 0.7.2

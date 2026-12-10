@@ -2,17 +2,17 @@
 
 ## [0.7.2](https://github.com/zgeoff/boxxy/compare/@boxxy/kit@0.7.1...@boxxy/kit@0.7.2) (2026-12-10)
 
-
 ### Features
 
-* **testing:** drive a deployment's flows with history fixtures ([#468](https://github.com/zgeoff/boxxy/issues/468)) ([fbadb5d](https://github.com/zgeoff/boxxy/commit/fbadb5dc9259e292a0157736167c74f19def416a))
-
+- **testing:** drive a deployment's flows with history fixtures
+  ([#468](https://github.com/zgeoff/boxxy/issues/468))
+  ([fbadb5d](https://github.com/zgeoff/boxxy/commit/fbadb5dc9259e292a0157736167c74f19def416a))
 
 ### Dependencies
 
-* The following workspace dependencies were updated
-  * dependencies
-    * @boxxy/model bumped to 0.7.2
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/model bumped to 0.7.2
 
 ## [0.7.1](https://github.com/zgeoff/boxxy/compare/@boxxy/kit@0.7.0...@boxxy/kit@0.7.1) (2026-12-10)
 
