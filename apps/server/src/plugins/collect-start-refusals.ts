@@ -44,8 +44,8 @@ function collectDuplicates(
   const owners = new Map<string, string[]>();
 
   for (const [plugin, parts] of declared) {
-    for (const name of new Set(parts.map((named) => named.name))) {
-      owners.set(name, [...(owners.get(name) ?? []), plugin.plugin.name]);
+    for (const named of parts) {
+      owners.set(named.name, [...(owners.get(named.name) ?? []), plugin.plugin.name]);
     }
   }
 

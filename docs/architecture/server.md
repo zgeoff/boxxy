@@ -28,10 +28,10 @@ feeds and the end of a try.
 
 ## Start-up
 
-`startServer` throws before it listens when the middleware list is empty, when two plug-ins declare
-one worker, function, reporter or sink name, or when a plug-in declares a worker, function or
-reporter it gives no code for. The error names every part that refused at once, so the owner fixes
-the install in one pass.
+`startServer` throws before it listens when the middleware list is empty, when a worker, function,
+reporter or sink name is declared twice, by one plug-in or by two, or when a plug-in declares a
+worker, function or reporter it gives no code for. The error names every part that refused at once,
+so the owner fixes the install in one pass.
 
 The names the plug-ins host are what a version's check takes as installed, so a recipe on a worker
 that no plug-in hosts fails the put with `unknown-worker`. When the server stops, it stops every

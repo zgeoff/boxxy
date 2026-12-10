@@ -79,3 +79,21 @@ test('it refuses a name that two plug-ins declare, and a declared name with no h
     'the plug-in drafting declares the worker writer and hosts none',
   ]);
 });
+
+test('it refuses a sink name that one plug-in declares twice', () => {
+  const refusals = collectStartRefusals(
+    [
+      {
+        plugin: definePlugin({ name: 'warehouse' }),
+        hosts: {},
+        functions: {},
+        sinks: [createScriptedSink('warehouse', []), createScriptedSink('warehouse', [])],
+      },
+    ],
+    [(_call, next) => next()],
+  );
+
+  expect(refusals).toStrictEqual([
+    'the sink warehouse is declared by the plug-ins warehouse, warehouse',
+  ]);
+});
