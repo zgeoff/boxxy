@@ -132,6 +132,61 @@ test.each(['../../etc/hostname', '/etc/hostname'])(
   },
 );
 
+test.each([
+  { specifier: './policy.ts', file: 'policy.ts' },
+  { specifier: './policy', file: 'policy.ts' },
+  { specifier: './policy', file: 'policy/index.ts' },
+])(
+  'it bundles an import of $specifier from $file into a module the evaluator checks',
+  async (row) => {
+    const ctx = setupTest();
+
+    const bundled = await ctx.bundler.bundle(
+      buildSourceFiles({
+        'deployment.ts': `import { policy } from '${row.specifier}';\nexport default policy;`,
+        [row.file]: 'export const policy = { plugins: [], limits: [], pools: [] };',
+      }),
+    );
+
+    invariant(bundled.ok, 'the bundler refused the files');
+
+    const checked = await ctx.checkBundle(bundled.value);
+
+    expect(checked).toMatchObject({ kind: 'checked' });
+  },
+);
+
+test('it bundles a deployment.ts that starts with a hashbang into a module the evaluator checks', async () => {
+  const ctx = setupTest();
+
+  const bundled = await ctx.bundler.bundle(
+    buildSourceFiles({
+      'deployment.ts': '#!/usr/bin/env bun\nexport default { plugins: [], limits: [], pools: [] };',
+    }),
+  );
+
+  invariant(bundled.ok, 'the bundler refused the files');
+
+  const checked = await ctx.checkBundle(bundled.value);
+
+  expect(checked).toMatchObject({ kind: 'checked' });
+});
+
+test.each(['zod', '@boxxy/kit'])('it refuses a dynamic import of %s', async (module) => {
+  const ctx = setupTest();
+
+  const bundled = await ctx.bundler.bundle(
+    buildSourceFiles({
+      'deployment.ts': `export default { plugins: [], limits: [], pools: [], load: () => import('${module}') };`,
+    }),
+  );
+
+  expect(bundled).toStrictEqual({
+    ok: false,
+    failure: [`deployment.ts imports ${module} dynamically, which the evaluator can't load`],
+  });
+});
+
 test('it returns the build errors of source that does not parse', async () => {
   const ctx = setupTest();
 

@@ -29,9 +29,12 @@ The bundler on Bun builds the file `deployment.ts`, at the root of the source fi
 CommonJS module, and the deployment is that file's default export. A deployment may import the kit,
 zod, its own files and the declaration entry of each plug-in the server install names. The bundle
 holds the plug-ins' code. The kit and zod stay imports, which the evaluator answers with its own
-copies. The bundler refuses every other import, with one message for each, so a deployment can't
-reach a plug-in's `/server` entry, Node's modules, or a file outside its source. That refusal is a
-`build-failed` fault, and the kit's `imports-server-package` fault never arises.
+copies, so a deployment imports them statically: the bundler refuses a dynamic import of either,
+because the evaluator's context can't load one. The bundler refuses every other import, with one
+message for each, so a deployment can't reach a plug-in's `/server` entry, Node's modules, or a file
+outside its source. That refusal is a `build-failed` fault, and the kit's `imports-server-package`
+fault never arises. An import of a deployment's own file resolves as Bun resolves one on disk, with
+or without its extension, or to the folder's index file.
 
 The same files give the same bundle bytes in any folder, because the bundler drops the path comments
 that would hold the folder it built in. Keep it that way: the CLI, CI and the server each build the

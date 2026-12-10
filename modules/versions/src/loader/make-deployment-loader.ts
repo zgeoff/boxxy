@@ -10,14 +10,14 @@ export type DeploymentLoad = () => Promise<Result<unknown, string>>;
 const removalScript = 'delete globalThis.Date; delete Math.random;';
 
 export function makeDeploymentLoader(bundle: Uint8Array): DeploymentLoad {
-  const script = new vm.Script(
-    `(function (require, module) {${new TextDecoder().decode(bundle)}\n})`,
-    { filename: 'deployment.js' },
-  );
-
+  const script = buildScript(bundle);
   const shared = readSharedModules();
 
   return async () => {
+    if (!script.ok) {
+      return script;
+    }
+
     const modules = await shared;
 
     try {
@@ -26,7 +26,7 @@ export function makeDeploymentLoader(bundle: Uint8Array): DeploymentLoad {
       vm.runInContext(removalScript, context);
 
       const exported: { exports: unknown } = { exports: {} };
-      const run: unknown = script.runInContext(context);
+      const run: unknown = script.value.runInContext(context);
 
       if (typeof run !== 'function') {
         return { ok: false, failure: 'the bundle is not one module' };
@@ -41,6 +41,24 @@ export function makeDeploymentLoader(bundle: Uint8Array): DeploymentLoad {
       return { ok: false, failure: describeError(error) };
     }
   };
+}
+
+// A bundle that doesn't compile fails each load with its error, so a check answers at once.
+function buildScript(bundle: Uint8Array): Result<vm.Script, string> {
+  try {
+    const script = new vm.Script(
+      `(function (require, module) {${new TextDecoder().decode(bundle)}\n})`,
+      { filename: 'deployment.js' },
+    );
+
+    return { ok: true, value: script };
+  } catch (error) {
+    return { ok: false, failure: describeError(error) };
+  }
+}
+
+function describeError(error: unknown): string {
+  return Error.isError(error) ? error.message : String(error);
 }
 
 // The bundle holds every import but the kit and zod, which resolve to the evaluator's own copies.
@@ -65,8 +83,4 @@ function makeSharedRequire(modules: ReadonlyMap<string, unknown>): (name: string
 
 function isDefaultExport(value: unknown): value is { readonly default: unknown } {
   return typeof value === 'object' && value !== null && 'default' in value;
-}
-
-function describeError(error: unknown): string {
-  return Error.isError(error) ? error.message : String(error);
 }

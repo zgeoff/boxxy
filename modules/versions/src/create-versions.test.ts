@@ -196,6 +196,20 @@ test('it returns a build failure for a bundle that throws while it loads', async
   });
 });
 
+test('it returns a build failure for a bundle that does not compile', async () => {
+  const ctx = setupTest();
+
+  const put = await ctx.versions.put({
+    commit: '4be1c0de',
+    files: buildSourceFiles({ 'deployment.js': 'module.exports = {' }),
+  });
+
+  expect(put).toStrictEqual({
+    ok: false,
+    failure: [{ kind: 'build-failed', messages: [expect.any(String)] }],
+  });
+});
+
 test('it gives the message alone of a plug-in settings schema that throws in the bundle', async () => {
   const ctx = setupTest();
 

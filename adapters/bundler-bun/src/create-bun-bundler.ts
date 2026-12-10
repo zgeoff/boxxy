@@ -24,10 +24,15 @@ export function createBunBundler(options: BunBundlerOptions): Bundler {
 
       const refused: string[] = [];
 
+      const sourcePaths = new Set([...files.keys()].map((file) => path.join(sourceRoot, file)));
+
       const built = await Bun.build({
         entrypoints: [path.join(sourceRoot, deploymentEntry)],
         files: Object.fromEntries(
-          [...files].map(([file, bytes]) => [path.join(sourceRoot, file), bytes]),
+          [...files].map(([file, bytes]) => [
+            path.join(sourceRoot, file),
+            file === deploymentEntry ? toCommentedHashbang(bytes) : bytes,
+          ]),
         ),
         format: 'cjs',
 
@@ -44,6 +49,14 @@ export function createBunBundler(options: BunBundlerOptions): Bundler {
             setup: (build) => {
               build.onResolve({ filter: /^[^./]/u }, (args) => {
                 if (sharedModules.has(args.path)) {
+                  // A dynamic import of the kit or zod stays an import in the bundle, which the
+                  // evaluator's context can't load.
+                  if (args.kind === 'dynamic-import') {
+                    refused.push(
+                      `${formatImporter(args.importer)} imports ${args.path} dynamically, which the evaluator can't load`,
+                    );
+                  }
+
                   return { path: args.path, external: true };
                 }
 
@@ -70,7 +83,7 @@ export function createBunBundler(options: BunBundlerOptions): Bundler {
                 const resolved = path.resolve(path.dirname(args.importer), args.path);
 
                 if (isInSource(resolved)) {
-                  return { path: resolved };
+                  return { path: pickSourceFile(resolved, sourcePaths) };
                 }
 
                 refused.push(
@@ -101,10 +114,32 @@ export function createBunBundler(options: BunBundlerOptions): Bundler {
   };
 }
 
+// A hashbang makes Bun write a bundle for its own runtime, wrapped in a function the evaluator never
+// calls, so the bundler turns it into a comment, which keeps the line numbers.
+function toCommentedHashbang(bytes: Uint8Array): Uint8Array {
+  const text = new TextDecoder().decode(bytes);
+
+  return text.startsWith('#!') ? new TextEncoder().encode(`//${text.slice(2)}`) : bytes;
+}
+
 function formatImporter(importer: string): string {
   return isInSource(importer) ? path.relative(sourceRoot, importer) : importer;
 }
 
 function isInSource(file: string): boolean {
   return file.startsWith(`${sourceRoot}/`);
+}
+
+// Bun resolves no extension or index file among in-memory files, so the bundler picks the source
+// file that Bun would pick on disk.
+const resolveExtensions = ['.tsx', '.ts', '.jsx', '.js', '.mjs', '.cjs', '.mts', '.cts', '.json'];
+
+function pickSourceFile(resolved: string, sourcePaths: ReadonlySet<string>): string {
+  const candidates = [
+    resolved,
+    ...resolveExtensions.map((extension) => `${resolved}${extension}`),
+    ...resolveExtensions.map((extension) => `${resolved}/index${extension}`),
+  ];
+
+  return candidates.find((candidate) => sourcePaths.has(candidate)) ?? resolved;
 }
