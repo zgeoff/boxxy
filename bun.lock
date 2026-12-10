@@ -146,11 +146,11 @@
         "@zgeoff/std": "catalog:",
         "tiny-invariant": "catalog:",
         "ts-pattern": "catalog:",
-        "zod": "catalog:",
       },
       "devDependencies": {
         "@orpc/client": "catalog:",
         "@zgeoff/testing": "catalog:",
+        "zod": "catalog:",
       },
     },
     "libs/content-hash": {

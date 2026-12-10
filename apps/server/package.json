@@ -47,12 +47,12 @@
     "@orpc/server": "catalog:",
     "@zgeoff/std": "catalog:",
     "tiny-invariant": "catalog:",
-    "ts-pattern": "catalog:",
-    "zod": "catalog:"
+    "ts-pattern": "catalog:"
   },
   "devDependencies": {
     "@orpc/client": "catalog:",
-    "@zgeoff/testing": "catalog:"
+    "@zgeoff/testing": "catalog:",
+    "zod": "catalog:"
   },
   "engines": {
     "bun": ">=1.3",
