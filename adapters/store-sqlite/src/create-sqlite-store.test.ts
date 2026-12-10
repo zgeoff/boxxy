@@ -308,6 +308,7 @@ test('it writes a claim as a starting attempt with its seats, and removes the wa
         wanted_at: run.wantedAt,
         claimed_at: 3000,
         history_at_claim: 0,
+        history_at_return: null,
         started_at: null,
         last_activity_at: null,
       },

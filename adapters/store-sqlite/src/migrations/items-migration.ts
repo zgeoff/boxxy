@@ -3,7 +3,8 @@ import type { Kysely } from 'kysely';
 import type { Migration } from 'kysely/migration';
 
 // `version` holds the item's version as JSON, and `state` is `open` or `ended`. `cause_pending` is 1
-// from a change until the end of the transaction that counted it, which then sets `cause`.
+// from a change until the end of the transaction that counted it, which then sets `cause`. A returned
+// attempt keeps the item's newest history sequence at its return in `history_at_return`.
 const statements = [
   sql`CREATE TABLE items (
     key text NOT NULL PRIMARY KEY,
@@ -25,6 +26,8 @@ const statements = [
 
   sql`ALTER TABLE item_evaluations ADD COLUMN cause integer`,
   sql`ALTER TABLE item_evaluations ADD COLUMN cause_pending integer NOT NULL DEFAULT 0`,
+
+  sql`ALTER TABLE attempts ADD COLUMN history_at_return integer`,
 
   sql`ALTER TABLE history ADD COLUMN name text`,
   sql`ALTER TABLE history ADD COLUMN sender text`,

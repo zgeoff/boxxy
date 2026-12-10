@@ -157,7 +157,7 @@ from a running attempt each return the attempt. A return frees the seats, adds 1
 change count and writes `attempt.returned`, and writes no history entry. So the next evaluation
 wants the run again, unless the key's return count reached the recipe's `returnedMax`, and spends
 none of the recipe's `attempts` on it. Pass the evaluation the store's return counts, which count
-each key's returned attempts claimed since its latest `retry` entry.
+each key's attempts returned since its latest `retry` entry, whenever the attempt was claimed.
 
 A return for `capacity`, `host-unavailable` or `usage-limit` backs the attempt's pool off: the claim
 takes nothing from it for a time that doubles with each return in a row, up to the cap in

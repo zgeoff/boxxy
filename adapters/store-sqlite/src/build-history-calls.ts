@@ -33,8 +33,8 @@ export function buildHistoryCalls(db: Kysely<StoreTables>): HistoryCalls {
       return first === undefined ? null : readHistoryUpTo(db, item, first.history_at_claim);
     },
 
-    // A returned attempt claimed after the key's latest retry has a history sequence at its claim no
-    // lower than the retry entry's.
+    // An attempt returned after the key's latest retry has a history sequence at its return no lower
+    // than the retry entry's.
     readReturnCounts: async (item) => {
       const retries = await db
         .selectFrom('history')
@@ -46,7 +46,7 @@ export function buildHistoryCalls(db: Kysely<StoreTables>): HistoryCalls {
 
       const returned = await db
         .selectFrom('attempts')
-        .select(['key', 'history_at_claim'])
+        .select(['key', 'history_at_return'])
         .where('item', '=', item)
         .where('state', '=', 'returned')
         .execute();
@@ -56,7 +56,12 @@ export function buildHistoryCalls(db: Kysely<StoreTables>): HistoryCalls {
       for (const attempt of returned) {
         const retry = retries.find((row) => row.key === attempt.key)?.sequence ?? 0;
 
-        if (attempt.history_at_claim >= retry) {
+        invariant(
+          attempt.history_at_return !== null,
+          `the returned attempt under ${attempt.key} has no history sequence at its return`,
+        );
+
+        if (attempt.history_at_return >= retry) {
           counts.set(attempt.key, (counts.get(attempt.key) ?? 0) + 1);
         }
       }

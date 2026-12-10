@@ -172,7 +172,7 @@ export interface StoreTransaction {
     key: string,
   ) => Promise<readonly HistoryEntry[] | null>;
 
-  // Each key's count of returned attempts claimed since its latest `retry` entry. A key with none is
+  // Each key's count of attempts returned since its latest `retry` entry. A key with none is
   // left out.
   readonly readReturnCounts: (item: string) => Promise<Readonly<Record<string, number>>>;
 

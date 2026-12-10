@@ -57,6 +57,7 @@ export interface StoreTables {
     readonly history_at_claim: number;
     readonly started_at: number | null;
     readonly last_activity_at: number | null;
+    readonly history_at_return: number | null;
   };
   readonly seats: {
     readonly limit: string;

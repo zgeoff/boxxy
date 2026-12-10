@@ -78,6 +78,10 @@ async function setupTest() {
       store.withTransaction((transaction) => transaction.readHistoryAtClaim(item, key)),
     readReturnCounts: (item: string) =>
       store.withTransaction((transaction) => transaction.readReturnCounts(item)),
+
+    // the worker lost the attempt, so its tick returns it
+    runLostTick: (attemptId: string) =>
+      runTick(createScriptedWorker({ starts: [], readings: [{ kind: 'gone' }] }), attemptId),
     readFacts: () =>
       store.withTransaction((transaction) =>
         transaction.readFacts({ after: 0, through: null, limit: 100 }),
@@ -95,6 +99,9 @@ async function setupTest() {
           attemptId,
         );
       },
+
+      // an attempt the worker runs; answers its attempt ID
+      runningAttempt: claimKey,
 
       // an attempt that settled with an outcome
       settledAttempt: async (item: string, key: string) => {
@@ -146,7 +153,7 @@ test('it resets the return count of a key at its retry', async () => {
   expect(counts).toStrictEqual({});
 });
 
-test('it counts the returns claimed after the latest retry', async () => {
+test('it counts the returns of attempts claimed after the latest retry', async () => {
   const ctx = await setupTest();
 
   await ctx.seed.returnedAttempt('bx-1', 'build/1');
@@ -162,6 +169,27 @@ test('it counts the returns claimed after the latest retry', async () => {
   });
 
   await ctx.seed.returnedAttempt('bx-1', 'build/1');
+
+  const counts = await ctx.readReturnCounts('bx-1');
+
+  expect(counts).toStrictEqual({ 'build/1': 1 });
+});
+
+test('it counts a return after the latest retry of an attempt claimed before it', async () => {
+  const ctx = await setupTest();
+  const attemptId = await ctx.seed.runningAttempt('bx-1', 'build/1');
+
+  await writeRetry({
+    store: ctx.store,
+    item: 'bx-1',
+    key: 'build/1',
+    by: 'owner',
+    version: 'v-hash-1',
+    try: false,
+    now: 5000,
+  });
+
+  await ctx.runLostTick(attemptId);
 
   const counts = await ctx.readReturnCounts('bx-1');
 
