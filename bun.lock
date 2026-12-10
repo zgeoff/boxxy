@@ -75,7 +75,7 @@
     },
     "libs/engine": {
       "name": "@boxxy/engine",
-      "version": "0.7.0",
+      "version": "0.7.1",
       "dependencies": {
         "@boxxy/kit": "workspace:*",
         "@boxxy/model": "workspace:*",
@@ -111,7 +111,7 @@
     },
     "packages/testing": {
       "name": "@boxxy/testing",
-      "version": "0.7.0",
+      "version": "0.7.1",
       "dependencies": {
         "@boxxy/engine": "workspace:*",
         "@boxxy/kit": "workspace:*",
