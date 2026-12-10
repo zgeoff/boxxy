@@ -10,6 +10,10 @@ export interface NoteDeploymentOptions {
 
   // JavaScript source run at the top of the module, such as a throw
   readonly preamble?: string;
+
+  // the `writing` plug-in's settings schema, as JavaScript source with `z` in scope; the deployment
+  // then sets the plug-in's settings to `{}`
+  readonly pluginSettings?: string;
 }
 
 // The source of one CommonJS deployment for the fake bundler: a `writing` plug-in with a `draft`
@@ -26,7 +30,7 @@ const draft = kit.defineStep({
   outcomes: ${options.outcomes ?? '{ drafted: z.object({ text: z.string() }) }'},
 });
 const writer = kit.defineWorker({ name: 'writer', settings: z.object({ prompt: kit.deploymentFile() }) });
-const writing = kit.definePlugin({ name: 'writing', steps: [draft], workers: [writer] });
+const writing = kit.definePlugin({ name: 'writing', steps: [draft], workers: [writer]${options.pluginSettings === undefined ? '' : `, settings: ${options.pluginSettings}`} });
 const draftV1 = kit.defineRecipe(draft, {
   name: 'draft-v1',
   worker: writer,
@@ -48,7 +52,7 @@ module.exports = {
     plugins: [writing],
     itemTypes: [note],
     limits: [kit.defineLimit({ name: 'drafts', max: 2, counts: { worker: writer } })],
-    pools: [kit.definePool({ name: 'all', takes: { step: draft }, order: (run) => [run.wantedAt] })],
+    pools: [kit.definePool({ name: 'all', takes: { step: draft }, order: (run) => [run.wantedAt] })],${options.pluginSettings === undefined ? '' : '\n    settings: { writing: {} },'}
   }),
 };
 `;

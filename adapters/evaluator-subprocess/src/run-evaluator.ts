@@ -45,9 +45,17 @@ async function writeReply(
   id: number,
   request: EvaluatorRequest,
 ): Promise<void> {
-  const reply = await answerRequest(request);
+  // A reply that throws, or holds a value structured cloning refuses, still answers the server, so
+  // the request fails with its reason instead of waiting out the time limit.
+  try {
+    const reply = await answerRequest(request);
 
-  writeToParent({ kind: 'reply', id, reply });
+    writeToParent({ kind: 'reply', id, reply });
+  } catch (error) {
+    const message = Error.isError(error) ? error.message : String(error);
+
+    writeToParent({ kind: 'reply', id, reply: { kind: 'load-failed', message } });
+  }
 }
 
 function writeToParent(message: ChildMessage): void {

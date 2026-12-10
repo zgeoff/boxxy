@@ -167,3 +167,44 @@ test('it keeps answering after a rejection escapes a flow during the drain', asy
     evaluation: { verdict: { kind: 'hold', reason: 'started' } },
   });
 });
+
+test('it fails a request whose reply holds a value the channel cannot send', async () => {
+  const ctx = setupTest();
+
+  const evaluator = ctx.startEvaluator(
+    buildNoteDeployment({ run: "async () => kit.end('drafted', () => 'a function')" }),
+  );
+
+  const reply = await evaluator.request(ctx.evaluateRequest);
+
+  expect(reply).toStrictEqual({ kind: 'load-failed', message: expect.any(String) });
+});
+
+test('it answers the next request from a new evaluator after one exits', async () => {
+  const ctx = setupTest();
+
+  const evaluator = ctx.startEvaluator(
+    buildNoteDeployment({
+      run: "async (item) => { if (item.fields.brief === 'exit') { kit.hold.constructor('process.exit(3)')(); } return kit.hold('answered'); }",
+    }),
+  );
+
+  const exited = await evaluator.request({
+    kind: 'evaluate',
+    request: {
+      version: 'b3c1',
+      flow: 'write',
+      item: { key: 'note-1', type: 'note', title: 'A note', body: '', fields: { brief: 'exit' } },
+      history: [],
+      going: [],
+      returned: {},
+    },
+  });
+
+  const next = await evaluator.request(ctx.evaluateRequest);
+
+  expect({ exited, next }).toMatchObject({
+    exited: { kind: 'load-failed', message: 'the evaluator exited with code 3' },
+    next: { kind: 'evaluated', evaluation: { verdict: { kind: 'hold', reason: 'answered' } } },
+  });
+});

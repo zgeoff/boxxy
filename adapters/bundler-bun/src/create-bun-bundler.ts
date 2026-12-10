@@ -60,10 +60,11 @@ export function createBunBundler(options: BunBundlerOptions): Bundler {
                 return { path: args.path, external: true };
               });
 
-              build.onResolve({ filter: /^\./u }, (args) => {
-                // a plug-in's own relative imports, on disk, resolve as Bun resolves them
+              build.onResolve({ filter: /^[./]/u }, (args) => {
+                // A plug-in's own imports, on disk, resolve as Bun resolves them. The entry point
+                // has no importer, and its absolute path is in the source.
                 if (!isInSource(args.importer)) {
-                  return null;
+                  return isInSource(args.path) ? { path: args.path } : null;
                 }
 
                 const resolved = path.resolve(path.dirname(args.importer), args.path);

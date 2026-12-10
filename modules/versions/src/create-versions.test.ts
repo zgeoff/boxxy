@@ -196,6 +196,25 @@ test('it returns a build failure for a bundle that throws while it loads', async
   });
 });
 
+test('it gives the message alone of a plug-in settings schema that throws in the bundle', async () => {
+  const ctx = setupTest();
+
+  const put = await ctx.versions.put({
+    commit: '4be1c0de',
+    files: buildSourceFiles({
+      'deployment.js': buildNoteDeployment({
+        pluginSettings: "z.object({}).refine(() => { throw new Error('no tone'); })",
+      }),
+      'prompts/draft.md': 'Draft the note.',
+    }),
+  });
+
+  expect(put).toStrictEqual({
+    ok: false,
+    failure: [{ kind: 'invalid-settings', plugin: 'writing', issues: ['no tone'] }],
+  });
+});
+
 test('it faults each deployment file the source lacks', async () => {
   const ctx = setupTest();
 

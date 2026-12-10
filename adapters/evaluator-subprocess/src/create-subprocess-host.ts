@@ -28,6 +28,7 @@ interface ChildEvaluator {
   readonly ready: Promise<boolean>;
   readonly ask: (request: EvaluatorRequest, limitMs: number) => Promise<EvaluatorReply>;
   readonly kill: () => void;
+  readonly hasExited: () => boolean;
 }
 
 function createEvaluatorProcess(load: EvaluatorLoad, clock: Clock): EvaluatorProcess {
@@ -35,7 +36,8 @@ function createEvaluatorProcess(load: EvaluatorLoad, clock: Clock): EvaluatorPro
   let queue: Promise<void> = Promise.resolve();
 
   const send = async (request: EvaluatorRequest): Promise<EvaluatorReply> => {
-    if (child === null) {
+    // An evaluator that crashed is replaced as one that timed out is.
+    if (child === null || child.hasExited()) {
       const started = createChildEvaluator(load, clock);
 
       const isReady = await started.ready;
@@ -164,5 +166,6 @@ function createChildEvaluator(load: EvaluatorLoad, clock: Clock): ChildEvaluator
     kill: () => {
       subprocess.kill();
     },
+    hasExited: () => subprocess.exitCode !== null || subprocess.signalCode !== null,
   };
 }

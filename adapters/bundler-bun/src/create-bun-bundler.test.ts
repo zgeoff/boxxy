@@ -114,20 +114,23 @@ test.each(['node:fs', 'bun', 'ts-pattern', 'zod/v4', '@boxxy/kit/server'])(
   },
 );
 
-test('it refuses an import of a file outside the deployment', async () => {
-  const ctx = setupTest();
+test.each(['../../etc/hostname', '/etc/hostname'])(
+  'it refuses an import of %s, a file outside the deployment',
+  async (file) => {
+    const ctx = setupTest();
 
-  const bundled = await ctx.bundler.bundle(
-    buildSourceFiles({
-      'deployment.ts': "import secret from '../../etc/hostname';\nexport default { secret };",
-    }),
-  );
+    const bundled = await ctx.bundler.bundle(
+      buildSourceFiles({
+        'deployment.ts': `import secret from '${file}';\nexport default { secret };`,
+      }),
+    );
 
-  expect(bundled).toStrictEqual({
-    ok: false,
-    failure: ["deployment.ts imports ../../etc/hostname, which is outside the deployment's files"],
-  });
-});
+    expect(bundled).toStrictEqual({
+      ok: false,
+      failure: [`deployment.ts imports ${file}, which is outside the deployment's files`],
+    });
+  },
+);
 
 test('it returns the build errors of source that does not parse', async () => {
   const ctx = setupTest();

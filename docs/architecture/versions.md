@@ -87,4 +87,5 @@ The server kills an evaluator that passes the load limit while it starts or answ
 shorter request limit while it answers an evaluation or a parse.
 [The versions design](../design/boxxy/versions.md#constraints) sets both limits. A killed evaluation
 holds its item with the `timed-out` fault, and a killed parse fails with a message. The next request
-starts a new evaluator, so a flow that loops forever costs its own item and no other.
+starts a new evaluator, so a flow that loops forever costs its own item and no other. An evaluator
+that exits on its own fails the request it was answering, and the next request starts a new one too.
