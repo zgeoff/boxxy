@@ -34,10 +34,9 @@ async function setupTest() {
     });
   };
 
-  // The item's evaluation wants the key again, and the claim takes it, so the store holds a
-  // `starting` attempt under the key.
-  const claimKey = async (item: string, key: string) => {
-    await store.withTransaction(async (transaction) => {
+  // The item's evaluation wants the key again, so the store holds a wanted run under it.
+  const wantKey = (item: string, key: string) =>
+    store.withTransaction(async (transaction) => {
       await transaction.addChange(item);
 
       const changes = await transaction.readChanges(item);
@@ -51,6 +50,10 @@ async function setupTest() {
         wanted: [buildMockWantedRun({ key, pool: 'all' })],
       });
     });
+
+  // The claim takes the wanted key, so the store holds a `starting` attempt under it.
+  const claimKey = async (item: string, key: string) => {
+    await wantKey(item, key);
 
     const claimed = await claimNext({ store, policy, now: 1000 });
 
@@ -77,6 +80,8 @@ async function setupTest() {
       store.withTransaction((transaction) => transaction.readReturnCounts(item)),
 
     seed: {
+      wantedRun: wantKey,
+
       // an attempt the worker lost, so it returned
       returnedAttempt: async (item: string, key: string) => {
         const attemptId = await claimKey(item, key);
@@ -147,6 +152,21 @@ test('it takes a new wanted time for a key wanted again after its retry', async 
   const ctx = await setupTest();
 
   await ctx.seed.settledAttempt('bx-1', 'build/1');
+
+  await writeRetry({ store: ctx.store, item: 'bx-1', key: 'build/1' });
+
+  const times = await ctx.store.withTransaction((transaction) =>
+    transaction.readWantedTimes('bx-1'),
+  );
+
+  expect(times).toStrictEqual([]);
+});
+
+test('it takes a new wanted time for a key already wanted again at its retry', async () => {
+  const ctx = await setupTest();
+
+  await ctx.seed.returnedAttempt('bx-1', 'build/1');
+  await ctx.seed.wantedRun('bx-1', 'build/1');
 
   await writeRetry({ store: ctx.store, item: 'bx-1', key: 'build/1' });
 

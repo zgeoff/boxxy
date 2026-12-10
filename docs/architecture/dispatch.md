@@ -153,8 +153,10 @@ stands, and once the `cancel` entry commits, the attempt settles as `cancelled` 
 reports next. A `starting` attempt whose key was cancelled is stopped through the worker too,
 because its start may have reached the worker before the store recorded the answer.
 
-A person's retry writes one `retry` entry. The engine counts a key's attempts from that entry, and
-the store counts the key's returns from it too, so a retry gives the key a fresh budget of both.
+A person's retry writes one `retry` entry and removes the key's wanted run, in one transaction. The
+engine counts a key's attempts from that entry, and the store counts the key's returns from it too,
+so a retry gives the key a fresh budget of both. A key wanted again after the retry takes a new
+wanted time, even when it was queued at the retry.
 
 ## The history
 
