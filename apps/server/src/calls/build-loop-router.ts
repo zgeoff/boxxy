@@ -76,6 +76,16 @@ export function buildLoopRouter(
           context: options.context,
           refuse: options.errors.call_refused,
           answer: async (caller) => {
+            const limitReached = () =>
+              options.errors.draft_limit_reached({
+                message: `The server already holds ${maxDrafts} drafts that have not expired.`,
+              });
+
+            // the server loads each draft's version for good, so it checks the limit before the load
+            if (dependencies.drafts.isFull(dependencies.clock.now())) {
+              throw limitReached();
+            }
+
             const put = await dependencies.versions.put({
               commit: null,
               files: toSourceFiles(options.input.files),
@@ -90,9 +100,7 @@ export function buildLoopRouter(
             const draft = dependencies.drafts.put(caller, put.value.hash, dependencies.clock.now());
 
             if (draft === null) {
-              throw options.errors.draft_limit_reached({
-                message: `The server already holds ${maxDrafts} drafts that have not expired.`,
-              });
+              throw limitReached();
             }
 
             return toDraftOutput(draft);

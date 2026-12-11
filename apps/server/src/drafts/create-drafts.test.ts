@@ -53,6 +53,21 @@ test("it finds no draft under another owner's id, or once the draft has expired"
   }).toStrictEqual({ own: draft, other: null, expired: null });
 });
 
+test('it is full at 20 drafts that have not expired, and not once one expires', () => {
+  const ctx = setupTest();
+
+  ctx.drafts.put('owner', 'v0', 0);
+
+  for (const index of Array.from({ length: 19 }, (_, offset) => offset + 1)) {
+    ctx.drafts.put('agent-7', `v${index}`, 1000);
+  }
+
+  expect({
+    full: ctx.drafts.isFull(2000),
+    afterExpiry: ctx.drafts.isFull(86_400_000),
+  }).toStrictEqual({ full: true, afterExpiry: false });
+});
+
 test('it puts no draft past 20 that have not expired, and puts one again once one expires', () => {
   const ctx = setupTest();
 

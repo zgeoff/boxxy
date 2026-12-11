@@ -126,10 +126,11 @@ Once the configuration accepts drafts:
   contracts, and never makes it live. It answers the caller's own draft of that version when the
   caller holds one that has not expired, so a second put of the same files makes no second draft.
   When the server already holds the most drafts that have not expired, `draft.put` answers
-  `draft_limit_reached`. A draft's lifetime and the most drafts are in
-  [`constants.ts`](../../apps/server/src/constants.ts). An expired draft stops counting, but its
-  version and evaluator stay loaded until the server restarts, and each try item filed on it runs on
-  to its end.
+  `draft_limit_reached` before it builds the files, so it loads no version. It answers so even for
+  files of a draft the caller holds: find that draft with `draft.list`. A draft's lifetime and the
+  most drafts are in [`constants.ts`](../../apps/server/src/constants.ts). An expired draft stops
+  counting, but its version and evaluator stay loaded until the server restarts, and each try item
+  filed on it runs on to its end.
 - `draft.list` answers the caller's own drafts that have not expired.
 - `try.file` files a new item of the type on the caller's own draft, under the key `try/<try id>`,
   with a new try id, and the item runs on the draft's version. Each attempt of a try item passes the

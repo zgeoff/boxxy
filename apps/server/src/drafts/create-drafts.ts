@@ -18,6 +18,9 @@ export interface Drafts {
   // already holds the most drafts.
   readonly put: (owner: string, version: string, nowMs: number) => Draft | null;
 
+  // true when the server holds the most drafts that have not expired, so a put loads nothing
+  readonly isFull: (nowMs: number) => boolean;
+
   // the owner's drafts that have not expired, oldest first
   readonly list: (owner: string, nowMs: number) => readonly Draft[];
 
@@ -60,6 +63,8 @@ export function createDrafts(): Drafts {
 
       return draft;
     },
+
+    isFull: (nowMs) => collectUnexpired(nowMs).length >= maxDrafts,
 
     list: (owner, nowMs) => collectUnexpired(nowMs).filter((draft) => draft.owner === owner),
 

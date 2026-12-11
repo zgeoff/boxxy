@@ -1208,6 +1208,27 @@ test("it lists each caller's own drafts once its configuration accepts drafts", 
   });
 });
 
+test('it refuses a draft past the most drafts before it builds the files', async () => {
+  const ctx = await setupTest();
+  const server = await ctx.start([], undefined, [], 'accepted');
+
+  const owner = server.client('owner');
+
+  for (const index of Array.from({ length: 20 }, (_, offset) => offset)) {
+    await owner.draft.put({
+      files: { 'deployment.js': `${buildStampDeployment()}\n// draft ${index}\n` },
+      baseCommit: '4be1c0de',
+    });
+  }
+
+  const put = owner.draft.put({
+    files: { 'deployment.js': 'module.exports = (' },
+    baseCommit: '4be1c0de',
+  });
+
+  expect(put).rejects.toMatchObject({ code: 'draft_limit_reached' });
+});
+
 test("it refuses a try on another caller's draft", async () => {
   const ctx = await setupTest();
   const server = await ctx.start([], undefined, [], 'accepted');
