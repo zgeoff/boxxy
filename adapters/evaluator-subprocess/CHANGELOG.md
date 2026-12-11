@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.9.9](https://github.com/zgeoff/boxxy/compare/@boxxy/evaluator-subprocess@0.9.8...@boxxy/evaluator-subprocess@0.9.9) (2026-12-11)
+
+
+### Miscellaneous Chores
+
+* **@boxxy/evaluator-subprocess:** Synchronize boxxy versions
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @boxxy/engine bumped to 0.9.9
+    * @boxxy/versions bumped to 0.9.9
+
 ## [0.9.8](https://github.com/zgeoff/boxxy/compare/@boxxy/evaluator-subprocess@0.9.7...@boxxy/evaluator-subprocess@0.9.8) (2026-12-11)
 
 ### Miscellaneous Chores
