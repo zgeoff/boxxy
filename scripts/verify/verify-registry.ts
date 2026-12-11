@@ -2,6 +2,7 @@ import path from 'node:path';
 import { WringerError, createWringer, findOwnValue, local } from '@wringer/core';
 import type { Endpoints, Wringer } from '@wringer/core';
 import { z } from 'zod';
+import { exampleFolder } from './harness/constants.ts';
 import { runBoxxy, spawnCommand } from './harness/run-boxxy.ts';
 import type { Exec } from './harness/run-boxxy.ts';
 
@@ -33,9 +34,26 @@ export const verifyRegistry: Wringer = createWringer({ name: 'boxxy-verify' })
       'Run the real `boxxy` CLI with the words after `--`, as the owner of the local server, and print what it printed',
     effect: 'write',
     positionals: ['words'],
-    args: z.strictObject({ words: wordsSchema }),
+    args: z.strictObject({
+      words: wordsSchema,
+      example: z
+        .boolean()
+        .optional()
+        .describe(
+          "Run the CLI in the example deployment's folder, as its author does for `draft put`",
+        ),
+    }),
     data: z.unknown(),
-    run: (args, ctx) => runBoxxyChecked(ctx.exec, readEndpoint(ctx.endpoints, 'boxxy'), args.words),
+    run: (args, ctx) => {
+      const workingTree = args.example === true ? exampleFolder : undefined;
+
+      return runBoxxyChecked(
+        ctx.exec,
+        readEndpoint(ctx.endpoints, 'boxxy'),
+        args.words,
+        workingTree,
+      );
+    },
   })
   .command({
     path: ['boxxy', 'wait'],
@@ -98,6 +116,12 @@ export const verifyRegistry: Wringer = createWringer({ name: 'boxxy-verify' })
       area: 'Items',
     },
     {
+      name: 'try-copy',
+      summary:
+        'The owner puts the example as a draft, tries it on a copy of a past essay from one of its steps, and reads each run beside the past one',
+      area: 'Drafts and tries',
+    },
+    {
       name: 'record',
       summary: 'Every fact lands in the record file, and each report in the reports file',
       area: 'Record',
@@ -110,8 +134,9 @@ async function runBoxxyChecked(
   exec: Exec,
   url: string,
   words: readonly string[],
+  workingTree?: string,
 ): Promise<unknown> {
-  const result = await runBoxxy(exec, url, words);
+  const result = await runBoxxy(exec, url, words, workingTree);
 
   if (result.exitCode !== 0) {
     const printed = [result.stderr.trim(), result.stdout.trim()].filter((text) => text !== '');
