@@ -167,11 +167,12 @@ the copied history. It files nothing and refuses the copy in these cases:
 | The run under `at` continues another run's session.                                           | `try_key_continues`  |
 
 A kept session holds files that no record carries, so a copy can't start a second run from the same
-place. The `next` of `try_key_continues` names the first key of the chain. The server finds it by
-evaluating the flow over the history before each continued key, and stops at a key it meets twice. A
-later run of the copy can continue a run that the copy holds only from the past item's history. The
-refresh then holds the try item, with a reason that names both keys, and starts no run, not even the
-run under `at` when the same evaluation wants it.
+place. The `next` of `try_key_continues` names the first key of the chain, such as
+`boxxy try --draft d_7c1e --from item-412 --at build/1`. The server finds it by evaluating the flow
+over the history before each continued key, and stops at a key it meets twice. A later run of the
+copy can continue a run that the copy holds only from the past item's history. The refresh then
+holds the try item, with a reason that names both keys, and starts no run, not even the run under
+`at` when the same evaluation wants it.
 
 The store keeps the copy on the item's row, so a restart keeps it. The run under `at` gets the bag
 that the past item's attempt under `at` recorded as its `rerun`, such as the agent worker's start

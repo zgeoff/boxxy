@@ -182,7 +182,9 @@ the end of a try.
   an item type, a copy of a past item, a try's comparison and a draft's expiry, and
   [items](../../architecture/items.md) for a try item's filings.
 - A copy at a key whose run continues another run's session is refused with `try_key_continues`:
-  the copy can't carry the session's files. Copy at the first key of the chain.
+  the copy can't carry the session's files. Copy at the first key of the chain. The error's `next`
+  names it, such as `boxxy try --draft d_7c1e --from item-412 --at build/1`.
+- When a run the copy's flow wants later continues a session that the copy holds only from the past history, the try item holds and names both keys, and no run under `at` starts.
 
 **Why**
 
