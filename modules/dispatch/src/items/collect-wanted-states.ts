@@ -1,6 +1,6 @@
 import type { EvaluationVerdict } from '@boxxy/engine';
-import { isMatched } from '@boxxy/engine';
 import type { Policy, StoredAttempt, StoredWantedRun } from '../types.ts';
+import { collectFullLimits } from '../utils/collect-full-limits.ts';
 import { compareWantedRuns } from '../utils/compare-wanted-runs.ts';
 
 export interface WantedStatesInput {
@@ -66,17 +66,17 @@ function buildWaiting(input: WantedStatesInput, run: StoredWantedRun): WantedSta
             other !== run &&
             !other.stale &&
             other.pool === run.pool &&
-            compareWantedRuns(other, run) < 0,
+            compareWantedRuns(other, run) < 0 &&
+            collectFullLimits(input.policy.limits, input.seatCounts, other.fields).length === 0,
         ).length;
 
-  const limits = input.policy.limits
-    .filter((limit) => isMatched(limit.counts, run.fields))
-    .map((limit) => ({
+  const limits = collectFullLimits(input.policy.limits, input.seatCounts, run.fields).map(
+    (limit) => ({
       name: limit.name,
       max: limit.max,
       held: input.seatCounts.get(limit.name) ?? 0,
-    }))
-    .filter((limit) => limit.held >= limit.max);
+    }),
+  );
 
   return { key: run.key, state: 'wanted', pool: run.pool, ahead, limits };
 }

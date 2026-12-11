@@ -26,6 +26,33 @@ test('it counts the fresh runs of its pool that the claim takes first', () => {
   ]);
 });
 
+test('it leaves out of the count ahead a run that a full limit keeps the claim from taking', () => {
+  const run = buildMockStoredWantedRun({
+    item: 'bx-2',
+    sortKey: [5],
+    fields: { worker: 'script' },
+  });
+
+  const states = collectWantedStates({
+    item: 'bx-2',
+    verdict: { kind: 'waiting' },
+    runs: [
+      run,
+      buildMockStoredWantedRun({ item: 'bx-1', sortKey: [1], fields: { worker: 'agent' } }),
+    ],
+    attempts: [],
+    seatCounts: new Map([['agent-sessions', 1]]),
+    policy: {
+      limits: [{ name: 'agent-sessions', max: 1, counts: { worker: ['agent'] } }],
+      pools: [{ name: 'all' }],
+    },
+  });
+
+  expect(states).toStrictEqual([
+    { key: 'build/1', state: 'wanted', pool: 'all', ahead: 0, limits: [] },
+  ]);
+});
+
 test('it names each full limit that counts a waiting run', () => {
   const states = collectWantedStates({
     item: 'bx-1',

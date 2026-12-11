@@ -1,5 +1,6 @@
 import { isMatched } from '@boxxy/engine';
-import type { Policy, PolicyLimit, PoolBackoff, StoredWantedRun } from '../types.ts';
+import type { Policy, PoolBackoff, StoredWantedRun } from '../types.ts';
+import { collectFullLimits } from '../utils/collect-full-limits.ts';
 import { compareWantedRuns } from '../utils/compare-wanted-runs.ts';
 
 export interface ClaimInput {
@@ -48,7 +49,7 @@ export function pickClaim(input: ClaimInput): ClaimPick {
 
     for (const run of queue) {
       const counting = input.policy.limits.filter((limit) => isMatched(limit.counts, run.fields));
-      const full = counting.filter((limit) => !hasFreeSeat(limit, input.seatCounts));
+      const full = collectFullLimits(input.policy.limits, input.seatCounts, run.fields);
 
       if (full.length === 0) {
         return { kind: 'claim', run, pool: pool.name, seats: counting.map((limit) => limit.name) };
@@ -65,8 +66,4 @@ export function pickClaim(input: ClaimInput): ClaimPick {
     waiting: input.runs.length,
     blocked: [...blocked].map(([limit, waiting]) => ({ limit, waiting })),
   };
-}
-
-function hasFreeSeat(limit: PolicyLimit, seatCounts: ReadonlyMap<string, number>): boolean {
-  return (seatCounts.get(limit.name) ?? 0) < limit.max;
 }
