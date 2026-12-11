@@ -5,7 +5,7 @@ export interface StampDeploymentOptions {
 
 // One CommonJS deployment for the fake bundler: the `memo` item type runs the `stamp` flow, whose one
 // attempt at the `stamping` plug-in's `stamp` function ends it, and which sends `status` reports to
-// `notify` and receives `goAhead` messages.
+// `notify` and receives `goAhead` messages, whose choice is `stamp` when the sender gives none.
 export function buildStampDeployment(options: StampDeploymentOptions = {}): string {
   return `
 const { z } = require('zod');
@@ -30,7 +30,7 @@ const flow = kit.defineFlow({
   input: z.object({ text: z.string() }),
   steps: { stamp },
   recipes: { stamp: stampV1 },
-  receives: { goAhead: z.object({ choice: z.enum(['stamp', 'skip']) }) },
+  receives: { goAhead: z.object({ choice: z.enum(['stamp', 'skip']).default('stamp') }) },
   reports: { status: z.object({ text: z.string() }) },
   reporters: { status: { via: notify, settings: {} } },
   run: ${options.run ?? "async (item, steps) => { const stamped = await steps.stamp.start('stamp/1', { text: item.fields.text }); return kit.end('stamped', stamped.value); }"},

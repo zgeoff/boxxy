@@ -128,7 +128,8 @@ its [cancels and retries](./dispatch.md#cancels-and-retries). The caller the mid
   already holds. A route that refuses the fields answers `fields_refused`.
 - `item.send` answers `message_unknown` when the contracts of the item's version hold no such
   message for the item's flow, and `message_refused` when that version's schema refuses the value.
-  Either refusal writes nothing.
+  Either refusal writes nothing. The history keeps the value as the schema parsed it, defaults
+  filled, because the flow reads the message from the history unparsed.
 - `item.edit` parses new fields with the item type's schema in the item's version before it writes,
   and answers `fields_refused` for fields the schema refuses.
 - `item.why` reads the item's stored evaluation, and each of its runs: a wanted run with its pool,

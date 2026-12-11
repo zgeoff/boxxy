@@ -727,8 +727,40 @@ test('it delivers a message sent through item.send to the flow that awaits it', 
   });
 });
 
+test('it hands the flow a sent message as the schema parsed it', async () => {
+  const ctx = await setupTest();
+  const server = await ctx.start([]);
+
+  const owner = server.client('owner');
+
+  await owner.versions.put({
+    commit: '4be1c0de',
+    files: {
+      'deployment.js': buildStampDeployment({
+        run: "async (item, steps, tools) => { const answer = await tools.messages.next('goAhead'); return kit.end(answer.value.choice); }",
+      }),
+    },
+  });
+
+  await owner.item.file({ type: 'memo', key: 'memo/1', title: 'Stamp', fields: { text: 'hi' } });
+  await owner.item.send({ item: 'memo/1', message: 'goAhead', value: {} });
+
+  const ended = await waitFor(async () => {
+    const facts = await ctx.readFacts();
+
+    const end = facts.find((fact) => fact.type === 'item.ended');
+
+    invariant(end, 'the memo has not ended');
+
+    return end;
+  });
+
+  expect(ended).toMatchObject({ reason: 'stamp' });
+});
+
 test.each([
   ['message_unknown', 'stop', { choice: 'skip' }],
+  ['message_unknown', 'toString', { choice: 'skip' }],
   ['message_refused', 'goAhead', { choice: 'later' }],
 ])('it refuses a message with %s and writes nothing', async (code, message, value) => {
   const ctx = await setupTest();
