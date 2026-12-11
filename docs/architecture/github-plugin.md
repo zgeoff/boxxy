@@ -25,7 +25,7 @@ and their values are in [`merge.ts`](../../plugins/github/src/merge.ts).
 The job answers from its latest reading of the pull request. When the head is not every head in
 `heads`, the job reads no checks and answers `stale`, so a failed check read never hides a stale
 head. While a required check is pending, or has no run at the head, the job reads the pull request
-again every half minute, until one minute before the recipe's timeout. When a check is still pending
+again every 30 seconds, until one minute before the recipe's timeout. When a check is still pending
 at that deadline, or ended neither green nor red, the job answers `stalled` with the check names. To
 run the merge again, list `stalled` in the recipe's `again`; each run spends one of the recipe's
 `attempts`.

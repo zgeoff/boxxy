@@ -172,68 +172,75 @@ test('it answers repair and merges nothing when a required check of the base bra
   });
 });
 
-test('it merges once a pending required check turns green during the wait', async () => {
-  const ctx = setupTest();
+test.each([30, null])(
+  'it merges once a pending required check turns green during the wait, under a timeout of %p minutes',
+  async (timeoutMinutes) => {
+    const ctx = setupTest();
 
-  const github = ctx.createGithub({
-    pullRequests: {
-      'acme/widgets#412': {
-        kind: 'read',
-        githubID: 7001,
-        title: 'Add the widget polish',
-        head: '9f2c1ab',
-        state: 'open',
-        mergeable: 'clean',
-        checks: { build: 'pending' },
-        baseRequired: [],
+    const github = ctx.createGithub({
+      pullRequests: {
+        'acme/widgets#412': {
+          kind: 'read',
+          githubID: 7001,
+          title: 'Add the widget polish',
+          head: '9f2c1ab',
+          state: 'open',
+          mergeable: 'clean',
+          checks: { build: 'pending' },
+          baseRequired: [],
+        },
       },
-    },
-    laterReadings: {
-      'acme/widgets#412': [
-        {
-          kind: 'read',
-          githubID: 7001,
-          title: 'Add the widget polish',
-          head: '9f2c1ab',
-          state: 'open',
-          mergeable: 'clean',
-          checks: {},
-          baseRequired: [],
-        },
-        {
-          kind: 'read',
-          githubID: 7001,
-          title: 'Add the widget polish',
-          head: '9f2c1ab',
-          state: 'open',
-          mergeable: 'clean',
-          checks: { build: 'success' },
-          baseRequired: [],
-        },
-      ],
-    },
-    refusal: null,
-    tryWork: [],
-  });
+      laterReadings: {
+        'acme/widgets#412': [
+          {
+            kind: 'read',
+            githubID: 7001,
+            title: 'Add the widget polish',
+            head: '9f2c1ab',
+            state: 'open',
+            mergeable: 'clean',
+            checks: {},
+            baseRequired: [],
+          },
+          {
+            kind: 'read',
+            githubID: 7001,
+            title: 'Add the widget polish',
+            head: '9f2c1ab',
+            state: 'open',
+            mergeable: 'clean',
+            checks: { build: 'success' },
+            baseRequired: [],
+          },
+        ],
+      },
+      refusal: null,
+      tryWork: [],
+    });
 
-  const result = await ctx.runClockToEnd(
-    ctx.runMergeJob(
-      github,
-      { pullRequest: { repo: 'acme/widgets', number: 412 }, heads: ['9f2c1ab'], checks: ['build'] },
-      { settings: { method: 'merge' }, try: null, timeoutMinutes: 30 },
-    ),
-  );
+    const result = await ctx.runClockToEnd(
+      ctx.runMergeJob(
+        github,
+        {
+          pullRequest: { repo: 'acme/widgets', number: 412 },
+          heads: ['9f2c1ab'],
+          checks: ['build'],
+        },
+        { settings: { method: 'merge' }, try: null, timeoutMinutes },
+      ),
+    );
 
-  expect({ result, calls: github.calls, nowMs: ctx.clock.now() }).toStrictEqual({
-    result: {
-      outcome: 'merged',
-      value: { commit: 'merge-of-9f2c1ab' },
-      touched: ['github:pull_request:7001'],
-    },
-    calls: ['readPullRequest', 'readPullRequest', 'readPullRequest', 'merge'],
-    nowMs: 1_060_000,
-  });
-});
+    expect({ result, calls: github.calls, nowMs: ctx.clock.now() }).toStrictEqual({
+      result: {
+        outcome: 'merged',
+        value: { commit: 'merge-of-9f2c1ab' },
+        touched: ['github:pull_request:7001'],
+      },
+      calls: ['readPullRequest', 'readPullRequest', 'readPullRequest', 'merge'],
+      nowMs: 1_060_000,
+    });
+  },
+);
 
 test('it answers stalled with the check still pending a minute before the timeout, and merges nothing', async () => {
   const ctx = setupTest();
