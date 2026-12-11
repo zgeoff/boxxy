@@ -85,8 +85,9 @@ versions          hash, role (live, draft), bundle, manifest, put_by, expires_at
 **Attempts and the worker**
 
 - A start's `outcomes` is a JSON Schema draft-07 object whose one required property, `result`, is
-  the union of the step's outcomes, each `{ outcome, value }`. Dispatch builds it once with zod's
-  `draft-7` target, because an agent host refuses a top-level union. The worker passes it
+  the union of the step's outcomes, each `{ outcome, value }`. The put writes each outcome's schema
+  with zod's `draft-7` target, and dispatch wraps them in `result`, because an agent host refuses a
+  top-level union. The worker passes it
   unchanged, and reports the `result` it gets back as its `done` reading. Dispatch parses that with
   the step's own schema, whatever the worker asked for.
 - Dispatch parses a `done` reading through [the evaluator](./versions.md),

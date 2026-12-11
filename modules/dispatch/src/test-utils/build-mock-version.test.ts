@@ -36,6 +36,15 @@ test('it builds a version with the overrides given, the manifest merged part by 
         },
         receives: {},
       },
+      startOutcomes: {
+        build: {
+          built: {
+            $schema: 'http://json-schema.org/draft-07/schema#',
+            type: 'object',
+            properties: { head: { type: 'string' } },
+          },
+        },
+      },
     },
   });
 });

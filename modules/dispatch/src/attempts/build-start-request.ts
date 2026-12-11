@@ -19,10 +19,10 @@ export function buildStartRequest(input: StartRequestInput): Omit<StartRequest, 
   const attempt = input.attempt;
   const manifest = input.version.manifest;
   const recipe = manifest.recipes.find((candidate) => candidate.name === attempt.recipe);
-  const step = manifest.contracts.steps[attempt.step];
+  const outcomes = manifest.startOutcomes[attempt.step];
 
   invariant(recipe, `the version ${input.version.hash} has no recipe ${attempt.recipe}`);
-  invariant(step, `the version ${input.version.hash} has no step ${attempt.step}`);
+  invariant(outcomes, `the version ${input.version.hash} has no step ${attempt.step}`);
 
   return {
     attemptId: attempt.attemptId,
@@ -31,7 +31,7 @@ export function buildStartRequest(input: StartRequestInput): Omit<StartRequest, 
     settings: recipe.settings,
     files: collectRecipeFiles(input.version, recipe.name),
     input: attempt.input,
-    outcomes: buildStartOutcomes(step.outcomes),
+    outcomes: buildStartOutcomes(outcomes),
     context: {
       item: input.item.key,
       title: input.item.title,

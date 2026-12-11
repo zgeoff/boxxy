@@ -32,6 +32,17 @@ export function buildManifest(checked: CheckedDeployment): DeploymentManifest {
     pools: checked.pools.map((pool) => ({ name: pool.name, takes: toManifestMatch(pool.takes) })),
     pluginSettings: Object.fromEntries(checked.settings),
     contracts: checked.contracts,
+    startOutcomes: Object.fromEntries(
+      [...checked.steps.values()].map((step) => [
+        step.name,
+        Object.fromEntries(
+          Object.entries(step.outcomes).map(([outcome, schema]) => [
+            outcome,
+            z.toJSONSchema(schema, { target: 'draft-7', io: 'input', unrepresentable: 'any' }),
+          ]),
+        ),
+      ]),
+    ),
   };
 }
 

@@ -159,10 +159,9 @@ Dispatch's loop runs one pass at a time, each pass a short interval after the la
 refresh, claim or tick is logged to stderr, and the pass goes on, so one item holds up no other.
 
 The pass builds each start request from the version the attempt was claimed under, with
-`buildStartRequest` from dispatch. Its `outcomes` wraps the step's outcome schemas from the
-version's contracts in a draft-07 object whose one required property is `result`. Those schemas come
-from zod's default JSON Schema target, so a keyword that draft-07 lacks reaches the worker
-unchanged.
+`buildStartRequest` from dispatch. Its `outcomes` wraps the step's draft-07 outcome schemas from the
+version's [manifest](./versions.md#the-put) in a draft-07 object whose one required property is
+`result`.
 
 The worker of a recipe that runs a function on `fn` is the server's `fn` worker, and its plug-in is
 the plug-in that hosts the recipe's function. Every other worker's plug-in is the plug-in that hosts

@@ -165,6 +165,10 @@ export interface DeploymentManifest {
   // each plug-in's settings as its settings schema parsed them, by plug-in name
   readonly pluginSettings: Readonly<Record<string, unknown>>;
   readonly contracts: Contracts;
+
+  // each step's outcome schemas in JSON Schema draft-07, by step and outcome, for a start's
+  // `outcomes`; the input side, which a worker's value fills
+  readonly startOutcomes: Readonly<Record<string, Readonly<Record<string, JsonSchema>>>>;
 }
 
 // a limit's or a pool's match, with each kit object named by its name

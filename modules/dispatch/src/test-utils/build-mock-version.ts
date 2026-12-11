@@ -40,6 +40,15 @@ export function buildMockVersion(overrides: MockVersionOverrides = {}): Version 
         },
         receives: {},
       },
+      startOutcomes: {
+        build: {
+          built: {
+            $schema: 'http://json-schema.org/draft-07/schema#',
+            type: 'object',
+            properties: { head: { type: 'string' } },
+          },
+        },
+      },
       ...overrides.manifest,
     },
   };

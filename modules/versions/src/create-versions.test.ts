@@ -61,6 +61,7 @@ test('it returns the hash and manifest of a commit that builds and passes the ch
           },
           receives: { write: { nudge: expect.any(Object) } },
         },
+        startOutcomes: { draft: { drafted: expect.any(Object) } },
       },
       files: new Map([['prompts/draft.md', 'Draft the note.']]),
       deploymentFiles: [{ recipe: 'draft-v1', path: 'prompts/draft.md' }],
@@ -83,6 +84,40 @@ test("it keeps each plug-in's settings in the manifest as the plug-in's schema p
   invariant(put.ok, 'the put was refused');
 
   expect(put.value.manifest.pluginSettings).toStrictEqual({ writing: { tone: 'plain' } });
+});
+
+test("it keeps each step's outcome schemas for a start in JSON Schema draft-07", async () => {
+  const ctx = setupTest();
+
+  const files = buildSourceFiles({
+    'deployment.js': buildNoteDeployment({
+      outcomes: '{ paired: z.object({ pair: z.tuple([z.string(), z.number()]) }) }',
+    }),
+    'prompts/draft.md': 'Draft the note.',
+  });
+
+  const put = await ctx.versions.put({ commit: '4be1c0de', files });
+
+  invariant(put.ok, 'the put was refused');
+
+  expect(put.value.manifest.startOutcomes).toStrictEqual({
+    draft: {
+      paired: {
+        $schema: 'http://json-schema.org/draft-07/schema#',
+        type: 'object',
+        properties: {
+          pair: {
+            type: 'array',
+            items: [{ type: 'string' }, { type: 'number' }],
+            additionalItems: false,
+            minItems: 2,
+            maxItems: 2,
+          },
+        },
+        required: ['pair'],
+      },
+    },
+  });
 });
 
 test('it keeps the settings of each reporter binding in the manifest', async () => {

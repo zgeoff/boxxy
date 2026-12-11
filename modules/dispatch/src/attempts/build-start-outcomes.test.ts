@@ -5,7 +5,7 @@ test("it wraps each outcome's schema in one required result, without its $schema
   expect(
     buildStartOutcomes({
       built: {
-        $schema: 'https://json-schema.org/draft/2020-12/schema',
+        $schema: 'http://json-schema.org/draft-07/schema#',
         type: 'object',
         properties: { head: { type: 'string' } },
       },
