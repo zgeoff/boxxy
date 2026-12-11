@@ -423,7 +423,7 @@ test('it refuses every draft with a declared error while its configuration refus
   expect(put).rejects.toMatchObject({
     code: 'draft_refused',
     message:
-      'The server refuses every draft until its host denies an evaluator the network and the filesystem.',
+      'The server refuses every draft until its configuration accepts drafts, once its host denies an evaluator the network and the filesystem.',
   });
 });
 

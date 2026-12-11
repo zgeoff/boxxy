@@ -127,16 +127,20 @@ Once the configuration accepts drafts:
   caller holds one that has not expired, so a second put of the same files makes no second draft.
   When the server already holds the most drafts that have not expired, `draft.put` answers
   `draft_limit_reached`. A draft's lifetime and the most drafts are in
-  [`constants.ts`](../../apps/server/src/constants.ts).
+  [`constants.ts`](../../apps/server/src/constants.ts). An expired draft stops counting, but its
+  version and evaluator stay loaded until the server restarts, and each try item filed on it runs on
+  to its end.
 - `draft.list` answers the caller's own drafts that have not expired.
 - `try.file` files a new item of the type on the caller's own draft, under the key `try/<try id>`,
   with a new try id, and the item runs on the draft's version. Each attempt of a try item passes the
   try's id to its worker, which keeps its writes to the try, as each plug-in's doc says. A
   `try.file` that copies a past item answers `try_key_not_wanted`, because the server files no copy.
 
-When a try's item ends, by its flow or by `item.close`, the server calls each plug-in's `endTry`
-with the try's id, so each plug-in removes what its workers wrote for the try. A plug-in whose
-`endTry` throws is called again on the next pass, and holds up no other plug-in.
+When the item that `try.file` filed ends, by its flow or by `item.close`, the server calls each
+plug-in's `endTry` with the try's id, so each plug-in removes what its workers wrote for the try. A
+`run.cancel` that leaves the item open ends no try, and an item that the try item's flow filed can
+still write after the call. A plug-in whose `endTry` throws is called again on the next pass, and
+holds up no other plug-in.
 
 The server keeps its drafts and the tries it ends in memory, as it keeps its versions. After a
 restart it holds no draft, and calls no `endTry` for a try filed before the restart. Close that

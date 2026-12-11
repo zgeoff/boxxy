@@ -284,7 +284,7 @@ the adapter is removed.
   for each kind of part an owner fills with their own tools, so the core is proven before any
   owner's deployment runs on it. The example deployment's flows await `build.start(...)`, race runs
   with `first`, and file and await child items. Sources and the explorer come after: the first
-  version exercises a flow through fixtures, the plan and tries. Drafts and tries wait on the open question in
+  version exercises a flow through fixtures, the plan and tries. A server install accepts drafts, and so tries, only once the owner settles the open question in
   [versions](./versions.md#open-questions) about the evaluator's network.
 - **Trying a change costs the owner next to no effort.** One draft put and one try run a changed
   flow, recipe or prompt on real work beside the live version. Running many trials at once is not a
