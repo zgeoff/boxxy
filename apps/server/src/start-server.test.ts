@@ -960,7 +960,9 @@ test('it refuses a retry of a key that has attempts left', async () => {
   ctx.stampRuns.push(
     (signal) =>
       new Promise((_resolve, reject) => {
-        signal.addEventListener('abort', () => reject(new Error('stopped')));
+        signal.addEventListener('abort', () => {
+          reject(new Error('stopped'));
+        });
       }),
   );
 
@@ -991,7 +993,9 @@ test('it stops an attempt going under a cancelled key, and settles it as cancell
   ctx.stampRuns.push(
     (signal) =>
       new Promise((_resolve, reject) => {
-        signal.addEventListener('abort', () => reject(new Error('stopped')));
+        signal.addEventListener('abort', () => {
+          reject(new Error('stopped'));
+        });
       }),
   );
 
@@ -1035,7 +1039,9 @@ test('it refuses a cancel under a key that only another item has a run under', a
   ctx.stampRuns.push(
     (signal) =>
       new Promise((_resolve, reject) => {
-        signal.addEventListener('abort', () => reject(new Error('stopped')));
+        signal.addEventListener('abort', () => {
+          reject(new Error('stopped'));
+        });
       }),
   );
 
