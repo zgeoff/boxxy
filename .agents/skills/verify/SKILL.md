@@ -83,7 +83,8 @@ These hold for every feature, so keep them here and out of each map. The help ma
   store. The example's invented writing steps run on the `fn` worker and the process worker, so no
   check needs a model key or the network. That server accepts drafts.
 - Act as the owner with `bun verify boxxy run -- <words>`, which runs the real `boxxy` CLI with the
-  owner's token. Put `--` before the CLI's words, and each `bun verify` flag before the `--`.
+  owner's token. Put `--` before the CLI's words, and each `bun verify` flag before the `--`. Add
+  `--example` to run the CLI in the example's folder, as `draft put` needs.
 - boxxy moves an item on its own, within a second or two of a change. To read where an item settled,
   run `bun verify boxxy wait <item>`, never a sleep.
 - Items stay for the whole run. File each item under a key no earlier check used, or run
