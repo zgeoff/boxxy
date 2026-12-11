@@ -26,11 +26,14 @@ export function runBoxxy(
   ]);
 }
 
-// The signal kills the process, and then the call throws its reason.
+// The signal kills the process, and then the call throws its reason. Bun.spawn throws a bare
+// AbortError on a signal that has already ended, so the call checks the signal first.
 export async function spawnCommand(
   argv: readonly string[],
   signal?: AbortSignal,
 ): Promise<CommandResult> {
+  signal?.throwIfAborted();
+
   const command = Bun.spawn([...argv], {
     stdout: 'pipe',
     stderr: 'pipe',
