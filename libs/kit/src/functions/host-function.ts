@@ -10,6 +10,9 @@ export interface FunctionContext<SettingsSchema extends z.ZodObject> {
   readonly signal: AbortSignal;
   readonly attemptId: string;
 
+  // the recipe's timeout, counted from the attempt's start; null for no time limit
+  readonly timeoutMinutes: number | null;
+
   // The try this attempt runs for, null for an item that is not on a draft. A function that writes
   // confines its writes to it, as its plug-in defines.
   readonly try: { readonly id: string } | null;

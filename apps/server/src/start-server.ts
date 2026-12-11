@@ -2,6 +2,7 @@ import { createSubprocessHost } from '@boxxy/evaluator-subprocess';
 import { createVersions } from '@boxxy/versions';
 import { RPCHandler } from '@orpc/server/fetch';
 import { systemClock } from '@zgeoff/std';
+import invariant from 'tiny-invariant';
 import { buildServedRouter } from './calls/build-served-router.ts';
 import { dispatchIntervalMs, outboxBatchSize, rpcPrefix, sendIntervalMs } from './constants.ts';
 import { createDispatcher } from './dispatch/create-dispatcher.ts';
@@ -69,9 +70,25 @@ export function startServer(parts: ServerParts): Promise<RunningServer> {
     },
   });
 
+  const findVersion = versions.find;
+
   const functionWorker = createFunctionWorker({
     functions: new Map(parts.plugins.flatMap((plugin) => Object.entries(plugin.functions))),
     clock,
+    readTimeoutMinutes: async (attemptId) => {
+      const attempt = await parts.store.withTransaction((transaction) =>
+        transaction.readAttempt(attemptId),
+      );
+
+      invariant(attempt, `the store holds no attempt ${attemptId}`);
+
+      const version = findVersion(attempt.version);
+      const recipe = version?.manifest.recipes.find((each) => each.name === attempt.recipe);
+
+      invariant(recipe, `the server keeps no recipe ${attempt.recipe} of ${attempt.version}`);
+
+      return recipe.timeoutMinutes;
+    },
   });
 
   const dispatcher = createDispatcher({
