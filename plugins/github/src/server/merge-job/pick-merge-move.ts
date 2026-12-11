@@ -7,6 +7,9 @@ export type MergeResult = FunctionResult<typeof merge>;
 
 export type MergeMove =
   | { readonly kind: 'answer'; readonly result: MergeResult }
+
+  // a required check is pending or has no run; `result` is the answer once the wait ends
+  | { readonly kind: 'wait'; readonly result: MergeResult }
   | {
       readonly kind: 'merge';
       readonly head: string;
@@ -60,9 +63,12 @@ export function pickMergeMove(
 
   // a check with no run, one still going, or one that ended neither green nor red
   const pending = required.filter((name) => reading.checks[name] !== 'success');
+  const isRunning = required.some((name) => (reading.checks[name] ?? 'pending') === 'pending');
 
   if (pending.length > 0) {
-    return toAnswer({ outcome: 'stalled', value: { pending } });
+    const stalled: MergeResult = { outcome: 'stalled', value: { pending }, touched };
+
+    return isRunning ? { kind: 'wait', result: stalled } : { kind: 'answer', result: stalled };
   }
 
   return { kind: 'merge', head: reading.head, title: reading.title, touched };

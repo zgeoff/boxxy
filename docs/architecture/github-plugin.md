@@ -22,13 +22,18 @@ and their values are in [`merge.ts`](../../plugins/github/src/merge.ts).
 
 ## The merge rule
 
-The job answers on one reading of the pull request. When the head is not every head in `heads`, the
-job reads no checks and answers `stale`, so a failed check read never hides a stale head. The job
-never waits for a check. When a required check is pending, has no run at the head, or ended neither
-green nor red, the job answers `stalled` with the check names. To run the merge again, list
-`stalled` in the recipe's `again`, and each run spends one of the recipe's `attempts`. A wait inside
-the job would run past the recipe's timeout, and dispatch settles a timed-out attempt with no
-outcome.
+The job answers from its latest reading of the pull request. When the head is not every head in
+`heads`, the job reads no checks and answers `stale`, so a failed check read never hides a stale
+head. While a required check is pending, or has no run at the head, the job reads the pull request
+again every half minute, until one minute before the recipe's timeout. When a check is still pending
+at that deadline, or ended neither green nor red, the job answers `stalled` with the check names. To
+run the merge again, list `stalled` in the recipe's `again`; each run spends one of the recipe's
+`attempts`.
+
+Each reading answers `stale` for a new head and `repair` for a red check at once, so neither waits
+for the deadline. A recipe with no timeout gives the job no deadline: it waits until no required
+check is pending, or until `stop`. The job counts the timeout from its own start, which is the
+attempt's start.
 
 The required checks are the input's `checks` together with the checks the base branch requires, from
 its rulesets and its classic protection. The job reads a `neutral` or `skipped` run as green, as

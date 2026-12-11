@@ -1,4 +1,5 @@
 import type { Input, Settings } from '@boxxy/kit';
+import type { Clock } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import type { mergeJob } from '../../merge-job.ts';
 import type { merge } from '../../merge.ts';
@@ -11,17 +12,26 @@ export interface MergeJobDependencies {
 
   // the repos the merge job may write to, as `owner/name`
   readonly repos: readonly string[];
+  readonly clock: Pick<Clock, 'now' | 'sleep'>;
 }
 
 export interface MergeJobContext {
   readonly settings: Settings<typeof mergeJob>;
   readonly signal: AbortSignal;
   readonly try: { readonly id: string } | null;
+
+  // null for no time limit
+  readonly timeoutMinutes: number | null;
 }
 
-// Reads the pull request and merges it when the merge rule allows. A try, or a repo outside
-// `repos`, answers `blocked` before any call to GitHub. GitHub merges only at the head the merge
-// names, so a second run for one attempt is safe.
+const pollMs = 30_000;
+
+// the wait ends this long before the recipe's timeout, so the last reading and the merge call land
+// before dispatch stops the attempt
+const marginMs = 60_000;
+
+// Reads the pull request, again while a required check is pending and the deadline allows, and
+// merges it when the merge rule allows. GitHub merges only at the head the merge names, so a second run for one attempt is safe.
 export async function runMergeJob(
   dependencies: MergeJobDependencies,
   input: Input<typeof merge>,
@@ -40,11 +50,29 @@ export async function runMergeJob(
     };
   }
 
-  const reading = await dependencies.port.readPullRequest(ref, input.heads);
+  const clock = dependencies.clock;
 
-  const move = pickMergeMove(input, reading);
+  const deadlineMs =
+    context.timeoutMinutes === null
+      ? Number.POSITIVE_INFINITY
+      : clock.now() + context.timeoutMinutes * 60_000 - marginMs;
 
-  if (move.kind === 'answer') {
+  const firstReading = await dependencies.port.readPullRequest(ref, input.heads);
+
+  let move = pickMergeMove(input, firstReading);
+
+  while (move.kind === 'wait' && clock.now() < deadlineMs) {
+    // the sleep ends early on `stop`, and never throws
+    await clock.sleep(Math.min(pollMs, deadlineMs - clock.now()), context.signal);
+
+    context.signal.throwIfAborted();
+
+    const reading = await dependencies.port.readPullRequest(ref, input.heads);
+
+    move = pickMergeMove(input, reading);
+  }
+
+  if (move.kind !== 'merge') {
     return move.result;
   }
 
@@ -80,8 +108,8 @@ export async function runMergeJob(
 }
 
 // A refusal can come from a conflict that GitHub works out only at the merge, or from another
-// merge or push that landed after the read. So the second read answers, and `refused` stands only
-// when it still allows a merge.
+// merge or push that landed after the read. So the second read answers, with no wait, and `refused`
+// stands only when it still allows a merge.
 async function readRefusal(
   port: GithubPort,
   input: Input<typeof merge>,
@@ -91,7 +119,7 @@ async function readRefusal(
 
   const after = pickMergeMove(input, reading);
 
-  return after.kind === 'answer' && after.result.outcome !== 'blocked' ? after.result : refused;
+  return after.kind !== 'merge' && after.result.outcome !== 'blocked' ? after.result : refused;
 }
 
 // A push landed between the read and the merge, so the answer comes from a second read.
@@ -100,7 +128,7 @@ async function readMovedHead(port: GithubPort, input: Input<typeof merge>): Prom
 
   const after = pickMergeMove(input, reading);
 
-  return after.kind === 'answer'
-    ? after.result
-    : { outcome: 'stale', value: { head: after.head }, touched: after.touched };
+  return after.kind === 'merge'
+    ? { outcome: 'stale', value: { head: after.head }, touched: after.touched }
+    : after.result;
 }

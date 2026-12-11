@@ -130,7 +130,7 @@ test('it answers repair with each red required check, from the input and the bas
   });
 });
 
-test('it answers stalled with each required check that is pending, has no run or ended otherwise', () => {
+test('it waits with each required check that is pending, has no run or ended otherwise', () => {
   const move = pickMergeMove(
     { pullRequest: { repo: 'acme/widgets', number: 412 }, heads: ['9f2c1ab'], checks: ['build'] },
     {
@@ -146,10 +146,60 @@ test('it answers stalled with each required check that is pending, has no run or
   );
 
   expect(move).toStrictEqual({
-    kind: 'answer',
+    kind: 'wait',
     result: {
       outcome: 'stalled',
       value: { pending: ['build', 'lint', 'preview'] },
+      touched: ['github:pull_request:7001'],
+    },
+  });
+});
+
+test('it waits when a required check has no run at the head', () => {
+  const move = pickMergeMove(
+    { pullRequest: { repo: 'acme/widgets', number: 412 }, heads: ['9f2c1ab'], checks: ['build'] },
+    {
+      kind: 'read',
+      githubID: 7001,
+      title: 'Add the widget polish',
+      head: '9f2c1ab',
+      state: 'open',
+      mergeable: 'clean',
+      checks: {},
+      baseRequired: [],
+    },
+  );
+
+  expect(move).toStrictEqual({
+    kind: 'wait',
+    result: {
+      outcome: 'stalled',
+      value: { pending: ['build'] },
+      touched: ['github:pull_request:7001'],
+    },
+  });
+});
+
+test('it answers stalled at once when no required check is pending and one ended neither green nor red', () => {
+  const move = pickMergeMove(
+    { pullRequest: { repo: 'acme/widgets', number: 412 }, heads: ['9f2c1ab'], checks: ['build'] },
+    {
+      kind: 'read',
+      githubID: 7001,
+      title: 'Add the widget polish',
+      head: '9f2c1ab',
+      state: 'open',
+      mergeable: 'clean',
+      checks: { build: 'other', lint: 'success' },
+      baseRequired: ['lint'],
+    },
+  );
+
+  expect(move).toStrictEqual({
+    kind: 'answer',
+    result: {
+      outcome: 'stalled',
+      value: { pending: ['build'] },
       touched: ['github:pull_request:7001'],
     },
   });
