@@ -204,6 +204,39 @@ test('it starts the run under at from the past attempt under at, and every other
   ]);
 });
 
+test('it starts the run under at when the flow races it against another run', async () => {
+  const ctx = await setupTest();
+
+  const run =
+    "async (item, steps) => { const quick = steps.draft.start('draft/quick', { brief: 'quick' }); const careful = steps.draft.start('draft/careful', { brief: 'careful' }); const winner = await kit.first([quick, careful]); quick.cancel(); careful.cancel(); return kit.end('drafted', winner.result.value); }";
+
+  await ctx.seed.pastItem(run);
+
+  const draft = await ctx.putDraft(run);
+
+  const filed = await ctx.owner.try.file({
+    draft: draft.draft,
+    from: 'note-1',
+    at: 'draft/careful',
+  });
+
+  await waitFor(async () => {
+    const item = await ctx.owner.item.get({ item: filed.item });
+
+    invariant(!item.live, 'the try item has not ended');
+  });
+
+  const tried = ctx.requests
+    .filter((request) => request.try !== null)
+    .map((request) => [request.input, request.rerun === null ? null : 'rerun'])
+    .toSorted(([left], [right]) => JSON.stringify(left).localeCompare(JSON.stringify(right)));
+
+  expect(tried).toStrictEqual([
+    [{ brief: 'careful' }, 'rerun'],
+    [{ brief: 'quick' }, null],
+  ]);
+});
+
 test('it compares each run the try settled with the past run under its key', async () => {
   const ctx = await setupTest();
 

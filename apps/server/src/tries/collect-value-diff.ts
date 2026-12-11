@@ -1,7 +1,7 @@
 import { isRecord } from '@zgeoff/std';
 
 // The paths where the two JSON values differ, such as `pullRequest.head`, `sections.1` or `["a.b"]`
-// for a name with a dot. Two objects or two arrays differ at each child path that differs, and any
+// for a name with a dot, or `[""]` for the empty name. Two objects or two arrays differ at each child path that differs, and any
 // other two values at their own path, where the empty path is the whole value.
 export function collectValueDiff(left: unknown, right: unknown, path = ''): string[] {
   const children = collectChildren(left, right);
@@ -35,7 +35,7 @@ function collectChildren(left: unknown, right: unknown): Child[] | null {
 }
 
 function toChildPath(path: string, name: string): string {
-  if (/[.[\]"]/u.test(name)) {
+  if (name === '' || /[.[\]"]/u.test(name)) {
     return `${path}[${JSON.stringify(name)}]`;
   }
 

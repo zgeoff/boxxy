@@ -40,6 +40,12 @@ test.each<{ case: string; left: unknown; right: unknown; paths: string[] }>([
     right: { pullRequest: { 'head.sha': 'b2' } },
     paths: ['pullRequest["head.sha"]'],
   },
+  {
+    case: 'an empty name beside a field of the same name inside it',
+    left: { '': { tide: 1 }, tide: 1 },
+    right: { '': { tide: 2 }, tide: 2 },
+    paths: ['[""].tide', 'tide'],
+  },
   { case: 'an object and null', left: { count: 1 }, right: null, paths: [''] },
 ])('it gives the paths of $case', (row) => {
   expect(collectValueDiff(row.left, row.right)).toStrictEqual(row.paths);
