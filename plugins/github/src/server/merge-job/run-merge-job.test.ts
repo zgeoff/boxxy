@@ -287,6 +287,60 @@ test('it answers stalled with the check still pending a minute before the timeou
   });
 });
 
+test('it starts a reading every 30 seconds from its start when each read takes 5 seconds', async () => {
+  const ctx = setupTest();
+
+  const github = ctx.createGithub({
+    pullRequests: {
+      'acme/widgets#412': {
+        kind: 'read',
+        githubID: 7001,
+        title: 'Add the widget polish',
+        head: '9f2c1ab',
+        state: 'open',
+        mergeable: 'clean',
+        checks: { build: 'pending' },
+        baseRequired: [],
+      },
+    },
+    refusal: null,
+    tryWork: [],
+  });
+
+  const readingStartsMs: number[] = [];
+
+  const slow: FakeGithubPort = {
+    ...github,
+    port: {
+      ...github.port,
+      readPullRequest: async (ref, heads) => {
+        readingStartsMs.push(ctx.clock.now());
+
+        await ctx.clock.sleep(5000);
+
+        return github.port.readPullRequest(ref, heads);
+      },
+    },
+  };
+
+  const result = await ctx.runClockToEnd(
+    ctx.runMergeJob(
+      slow,
+      { pullRequest: { repo: 'acme/widgets', number: 412 }, heads: ['9f2c1ab'], checks: ['build'] },
+      { settings: { method: 'merge' }, try: null, timeoutMinutes: 2 },
+    ),
+  );
+
+  expect({ result, readingStartsMs }).toStrictEqual({
+    result: {
+      outcome: 'stalled',
+      value: { pending: ['build'] },
+      touched: ['github:pull_request:7001'],
+    },
+    readingStartsMs: [1_000_000, 1_030_000, 1_060_000],
+  });
+});
+
 test('it answers stale at the first reading of a new head during the wait', async () => {
   const ctx = setupTest();
 

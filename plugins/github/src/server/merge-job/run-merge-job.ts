@@ -51,19 +51,25 @@ export async function runMergeJob(
   }
 
   const clock = dependencies.clock;
+  const startMs = clock.now();
 
   const deadlineMs =
     context.timeoutMinutes === null
       ? Number.POSITIVE_INFINITY
-      : clock.now() + context.timeoutMinutes * 60_000 - marginMs;
+      : startMs + context.timeoutMinutes * 60_000 - marginMs;
 
   const firstReading = await dependencies.port.readPullRequest(ref, input.heads);
 
   let move = pickMergeMove(input, firstReading);
+  let nextReadingMs = startMs;
 
   while (move.kind === 'wait' && clock.now() < deadlineMs) {
+    // timing each reading from the start, not from the last read's end, keeps a slow read from
+    // pushing every later reading back
+    nextReadingMs = Math.min(nextReadingMs + pollMs, deadlineMs);
+
     // the sleep ends early on `stop`, and never throws
-    await clock.sleep(Math.min(pollMs, deadlineMs - clock.now()), context.signal);
+    await clock.sleep(Math.max(0, nextReadingMs - clock.now()), context.signal);
 
     context.signal.throwIfAborted();
 
