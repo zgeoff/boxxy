@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.9.11](https://github.com/zgeoff/boxxy/compare/@boxxy/reporter-jsonl@0.9.10...@boxxy/reporter-jsonl@0.9.11) (2026-12-11)
+
+
+### Miscellaneous Chores
+
+* **@boxxy/reporter-jsonl:** Synchronize boxxy versions
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @boxxy/kit bumped to 0.9.11
+    * @boxxy/model bumped to 0.9.11
+
 ## [0.9.10](https://github.com/zgeoff/boxxy/compare/@boxxy/reporter-jsonl@0.9.9...@boxxy/reporter-jsonl@0.9.10) (2026-12-11)
 
 ### Miscellaneous Chores

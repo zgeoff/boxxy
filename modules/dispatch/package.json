@@ -1,6 +1,6 @@
 {
   "name": "@boxxy/dispatch",
-  "version": "0.9.10",
+  "version": "0.9.11",
   "description": "Claims boxxy's wanted runs under the deployment's limits and pools, runs each attempt through its worker, and stores each item's evaluation",
   "homepage": "https://github.com/zgeoff/boxxy/tree/main/modules/dispatch#readme",
   "bugs": "https://github.com/zgeoff/boxxy/issues",
