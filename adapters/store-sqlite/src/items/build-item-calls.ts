@@ -219,6 +219,7 @@ const filedBySchema = itemFiledSchema.unwrap().shape.filedBy;
 const copySchema = z.object({
   from: z.string(),
   at: z.string(),
+  through: z.number().int(),
   rerun: z.record(z.string(), z.string()).nullable(),
 });
 

@@ -18,7 +18,9 @@ import { writeFiling } from '../utils/write-filing.ts';
 import { writeItemEnded } from '../utils/write-item-ended.ts';
 import type { UnplacedRun } from './collect-wanted-runs.ts';
 import { collectWantedRuns } from './collect-wanted-runs.ts';
+import { findSessionHold } from './find-session-hold.ts';
 import { toScopedKey } from './to-scoped-key.ts';
+import { toUnscopedEntry } from './to-unscoped-entry.ts';
 import { toUnscopedKey } from './to-unscoped-key.ts';
 import { writeReportEntry } from './write-report-entry.ts';
 
@@ -203,10 +205,17 @@ async function runEvaluation(
     evaluation.intents.filter((intent) => intent.kind === 'cancel').map((intent) => intent.key),
   );
 
+  const intents = evaluation.intents.filter((intent) => !cancelled.has(intent.key));
+  const held = findSessionHold({ ...state, copy: state.item.copy, intents });
+
+  if (held !== null) {
+    return { ...unwritten, evaluation: { ...evaluation, intents: [], verdict: held } };
+  }
+
   const unplaced = collectWantedRuns({
     item: state.item,
     runsOn: state.item.version.kind === 'live' ? 'live' : 'draft',
-    intents: evaluation.intents.filter((intent) => !cancelled.has(intent.key)),
+    intents,
     recipes: version.manifest.recipes,
     ranWith: input.ranWith(version),
     wantedTimes: state.wantedTimes,
@@ -220,14 +229,6 @@ async function runEvaluation(
   }
 
   return { ...unwritten, evaluation, wanted: wanted.value, routes: routes.value };
-}
-
-// Only a filing key is scoped: a step's, a report's and a retry's keys are stored as the flow wrote
-// them, even when they start with the try id.
-function toUnscopedEntry(tryID: string | null, entry: HistoryEntry): HistoryEntry {
-  return entry.kind === 'filed-item-ended'
-    ? { ...entry, key: toUnscopedKey(tryID, entry.key) }
-    : entry;
 }
 
 interface FilingChecks {

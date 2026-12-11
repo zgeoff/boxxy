@@ -150,21 +150,26 @@ A copy holds the past item's history up to the first claim under `at`, and nothi
 attempt's history entry lands when the attempt settles, so the store keeps each attempt's history
 sequence at its claim, and the copy cuts there. The store copies those entries into the try item and
 marks each one copied. A copied entry keeps the past entry's facts, so the server writes no second
-fact for it, and the try's usage counts only the try's own runs.
+fact for it, and the try's usage counts only the try's own runs. When the past item is itself a try
+item, each copied filing key drops that try's scope, so the draft's flow reads an item it filed
+before `at` as ended.
 
-Before it files the copy, the server evaluates the draft's flow over the copied history. It files
-nothing and refuses the copy in these cases:
+Like a fresh try, a copy needs the live version, so after a restart the server refuses it until the
+deployment commit is put again. Before it files the copy, the server evaluates the draft's flow over
+the copied history. It files nothing and refuses the copy in these cases:
 
-| Case                                                         | Error                |
-| ------------------------------------------------------------ | -------------------- |
-| The store holds no item `from`.                              | `item_not_found`     |
-| `from` never ran `at`.                                       | `try_key_not_wanted` |
-| The draft's flow starts no run under `at` after the history. | `try_key_not_wanted` |
-| The run under `at` continues another run's session.          | `try_key_continues`  |
+| Case                                                                                          | Error                |
+| --------------------------------------------------------------------------------------------- | -------------------- |
+| The store holds no item `from`.                                                               | `item_not_found`     |
+| `from` never ran `at`.                                                                        | `try_key_not_wanted` |
+| The draft's flow starts no run under `at` after the history, or cancels it, or ends the item. | `try_key_not_wanted` |
+| The run under `at` continues another run's session.                                           | `try_key_continues`  |
 
 A kept session holds files that no record carries, so a copy can't start a second run from the same
 place. The `next` of `try_key_continues` names the first key of the chain. The server finds it by
-evaluating the flow over the history before each continued key.
+evaluating the flow over the history before each continued key, and stops at a key it meets twice. A
+later run of the copy can continue a run that the copy holds only from the past item's history. The
+refresh then holds the try item, with a reason that names both keys, and starts no run.
 
 The store keeps the copy on the item's row, so a restart keeps it. The run under `at` gets the bag
 that the past item's attempt under `at` recorded as its `rerun`, such as the agent worker's start

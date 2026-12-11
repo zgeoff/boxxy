@@ -44,6 +44,7 @@ bun verify boxxy run --example -- draft put --base-commit example
 ## Gotchas
 
 - The example's runs take well under a minute, so each `minutes` reads 0.
-- The draft holds the same files as the live version, so each `compared` line shows the same outcome
-  and no differing path. Either draft can land first, so `draft/quick` can read `cancelled`.
+- The draft holds the same files as the live version, but `draft/quick` and `draft/careful` race, in
+  the try and in the essay. Either one can land first in each, so a `compared` line under either key
+  can show `cancelled` on one side and an outcome on the other.
 - A draft expires 24 hours after its put, and the server forgets it on a restart.

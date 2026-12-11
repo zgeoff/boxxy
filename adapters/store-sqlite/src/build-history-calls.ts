@@ -1,6 +1,7 @@
 import type { HistoryWrite, StoreTransaction } from '@boxxy/dispatch';
 import type { HistoryEntry } from '@boxxy/model';
 import { settledSchema } from '@boxxy/model';
+import { sql } from 'kysely';
 import type { Kysely } from 'kysely';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
@@ -67,7 +68,7 @@ export function buildHistoryCalls(db: Kysely<StoreTables>): HistoryCalls {
               eb.val(write.item).as('item'),
               'sequence',
               'kind',
-              'key',
+              toCopiedKey(write.unscope).as('key'),
               'step',
               'attempt_id',
               'settled',
@@ -300,4 +301,13 @@ function toHistoryEntry(row: HistoryEntryRow): HistoryEntry {
     .otherwise((kind) => {
       throw new Error(`the store never writes a history entry of kind ${kind}`);
     });
+}
+
+// A filed item's key loses the past item's try scope, as the flow wrote it. Every other key stays.
+function toCopiedKey(unscope: string | null) {
+  const scope = `${unscope}/`;
+
+  return unscope === null
+    ? sql`key`
+    : sql`CASE WHEN kind = 'filed-item-ended' AND substr(key, 1, ${scope.length}) = ${scope} THEN substr(key, ${scope.length + 1}) ELSE key END`;
 }

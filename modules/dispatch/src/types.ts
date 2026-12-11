@@ -420,6 +420,9 @@ export interface ItemCopy {
   readonly from: string;
   readonly at: string;
 
+  // the newest history sequence the copy holds from the past item
+  readonly through: number;
+
   // what the past item's first attempt under `at` recorded at its start, passed to each start under
   // `at`; null when that attempt never started
   readonly rerun: Readonly<Record<string, string>> | null;
@@ -441,6 +444,9 @@ export interface CopiedHistoryWrite {
   readonly item: string;
   readonly from: string;
   readonly through: number;
+
+  // the past item's try, whose scope each copied filing key drops; null for an item of no try
+  readonly unscope: string | null;
 }
 
 // each part the edit leaves out stays as it was

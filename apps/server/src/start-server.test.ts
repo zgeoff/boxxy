@@ -1281,6 +1281,11 @@ test('it refuses a try that copies an item the store does not hold', async () =>
 
   const owner = server.client('owner');
 
+  await owner.versions.put({
+    commit: '4be1c0de',
+    files: { 'deployment.js': buildStampDeployment() },
+  });
+
   const draft = await owner.draft.put({
     files: { 'deployment.js': buildStampDeployment() },
     baseCommit: '4be1c0de',

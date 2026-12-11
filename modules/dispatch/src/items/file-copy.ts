@@ -1,5 +1,6 @@
 import type { Evaluation, Evaluator, FlowFault } from '@boxxy/engine';
 import type { HistoryEntry } from '@boxxy/model';
+import { toUnscopedEntry } from '../evaluations/to-unscoped-entry.ts';
 import type { DispatchStore, FiledBy, StoredItem } from '../types.ts';
 import { writeFiling } from '../utils/write-filing.ts';
 import { findWantedStart } from './find-wanted-start.ts';
@@ -70,12 +71,13 @@ export async function fileCopy(input: FileCopyInput): Promise<Copied> {
 
   const flow = routed.value.flow;
 
+  // A past try's filing keys carry its scope, which the copy drops, as the refresh drops its own.
   const evaluateAt = (history: readonly HistoryEntry[]) =>
     input.evaluator.evaluate({
       version: input.version,
       flow,
       item: toItemBase(input.key, past),
-      history,
+      history: history.map((entry) => toUnscopedEntry(past.try, entry)),
       going: [],
       returned: {},
     });
@@ -107,7 +109,7 @@ export async function fileCopy(input: FileCopyInput): Promise<Copied> {
         filedBy: input.filedBy,
         try: input.try,
         filedAt: input.now,
-        copy: { from: input.from, at: input.at, rerun: cut.recorded },
+        copy: { from: input.from, at: input.at, through: cut.through, rerun: cut.recorded },
       },
       version: input.version,
     });
@@ -116,6 +118,7 @@ export async function fileCopy(input: FileCopyInput): Promise<Copied> {
       item: input.key,
       from: input.from,
       through: cut.through,
+      unscope: past.try,
     });
   });
 
@@ -126,16 +129,20 @@ function toItemBase(key: string, past: StoredItem) {
   return { key, type: past.type, title: past.title, body: past.body ?? '', fields: past.fields };
 }
 
-// The first key of the chain of sessions that ends at the key: each run's `continues`, as the
-// draft's flow asks for it over the history up to the past item's first claim under that run's key.
+// The first key of the chain of sessions that ends at the key, each run's `continues` read over the
+// history up to its first claim. A flow can order two runs both ways, so the walk stops at a repeat.
 async function readChainStart(
   input: FileCopyInput,
   key: string,
   evaluateAt: (history: readonly HistoryEntry[]) => Promise<Evaluation>,
 ): Promise<string> {
+  const seen = new Set<string>();
+
   let first = key;
 
-  for (;;) {
+  while (!seen.has(first)) {
+    seen.add(first);
+
     const current = first;
 
     const cut = await input.store.withTransaction((transaction) =>
@@ -156,4 +163,6 @@ async function readChainStart(
 
     first = continues;
   }
+
+  return first;
 }

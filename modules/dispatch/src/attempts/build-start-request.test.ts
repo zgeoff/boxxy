@@ -102,7 +102,7 @@ test.each([
       attempt: buildMockStoredAttempt({ key: row.key }),
       item: buildMockStoredItem({
         try: 't_91c2',
-        copy: { from: 'bx-1', at: 'build/2', rerun: { startCommit: '9f3a1c7' } },
+        copy: { from: 'bx-1', at: 'build/2', through: 3, rerun: { startCommit: '9f3a1c7' } },
       }),
       version: buildMockVersion(),
     });

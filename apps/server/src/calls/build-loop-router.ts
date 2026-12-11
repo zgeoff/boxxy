@@ -148,6 +148,9 @@ export function buildLoopRouter(
             const tryID = `t_${crypto.randomUUID().replaceAll('-', '').slice(0, 12)}`;
             const key = `try/${tryID}`;
 
+            // dispatch refreshes and claims nothing until the server keeps a live version again
+            const live = getCallVersion(dependencies, { kind: 'live' });
+
             if (!('type' in input)) {
               const copied = await fileCopy({
                 store: dependencies.store,
@@ -205,8 +208,6 @@ export function buildLoopRouter(
 
               return { try: tryID, item: key };
             }
-
-            const live = getCallVersion(dependencies, { kind: 'live' });
 
             const filed = await fileItem({
               store: dependencies.store,

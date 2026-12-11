@@ -51,3 +51,38 @@ test.each([
 
   expect(findWantedStart(evaluation, 'build/1')).toBeNull();
 });
+
+test.each([
+  {
+    name: 'an evaluation that ends the item',
+    verdict: { kind: 'end', reason: 'skipped' },
+    cancels: [],
+  },
+  {
+    name: 'an evaluation that cancels the key',
+    verdict: { kind: 'waiting' },
+    cancels: [{ kind: 'cancel', key: 'build/1' }],
+  },
+] as const)('it finds nothing for a wanted start in $name', (row) => {
+  const evaluation = {
+    intents: [
+      {
+        kind: 'start',
+        key: 'build/1',
+        step: 'build',
+        recipe: 'build-v1',
+        state: 'wanted',
+        input: { spec: 'Fix the parser' },
+        continues: null,
+        fields: {},
+      },
+      ...row.cancels,
+    ],
+    verdict: row.verdict,
+    reads: [],
+    awaits: [],
+    faults: [],
+  } as const;
+
+  expect(findWantedStart(evaluation, 'build/1')).toBeNull();
+});

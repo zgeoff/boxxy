@@ -85,7 +85,7 @@ async function setupTest() {
       store.withTransaction((transaction) => transaction.readClaimCut(item, key)),
     writeCopiedHistory: (item: string, from: string, through: number) =>
       store.withTransaction((transaction) =>
-        transaction.writeCopiedHistory({ item, from, through }),
+        transaction.writeCopiedHistory({ item, from, through, unscope: null }),
       ),
     readReturnCounts: (item: string) =>
       store.withTransaction((transaction) => transaction.readReturnCounts(item)),

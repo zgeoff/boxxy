@@ -70,33 +70,51 @@ async function setupTest() {
     },
   };
 
-  const server = await startServer({
-    config: { hostname: '127.0.0.1', port: 0, drafts: 'accepted' },
-    store,
-    bundler: buildSourceBundler(),
-    middleware: [
-      (call, next) => {
-        call.caller ??= 'owner';
+  const start = async () => {
+    const server = await startServer({
+      config: { hostname: '127.0.0.1', port: 0, drafts: 'accepted' },
+      store,
+      bundler: buildSourceBundler(),
+      middleware: [
+        (call, next) => {
+          call.caller ??= 'owner';
 
-        return next();
-      },
-    ],
-    plugins: [
-      {
-        plugin: definePlugin({ name: 'writing', steps: [draft], workers: [writer] }),
-        hosts: { writer: host },
-        functions: {},
-      },
-    ],
-  });
+          return next();
+        },
+      ],
+      plugins: [
+        {
+          plugin: definePlugin({ name: 'writing', steps: [draft], workers: [writer] }),
+          hosts: { writer: host },
+          functions: {},
+        },
+      ],
+    });
 
-  onTestFinished(() => server.stop());
+    onTestFinished(() => server.stop());
 
-  const owner: Client = createORPCClient(new RPCLink({ url: '/rpc', origin: server.url }));
+    const client: Client = createORPCClient(new RPCLink({ url: '/rpc', origin: server.url }));
+
+    return { server, client };
+  };
+
+  const first = await start();
+
+  const owner = first.client;
 
   return {
     owner,
     requests: worker.requests,
+
+    // The server stops and starts again on the same store, so it keeps no version from before.
+    // Answers the new server's client.
+    restart: async () => {
+      await first.server.stop();
+
+      const second = await start();
+
+      return second.client;
+    },
 
     // a draft whose `write` flow runs `run`, on a writer that can continue a session
     putDraft: (run: string) =>
@@ -321,4 +339,169 @@ test('it files a copy at the first key of a chain of sessions', async () => {
   const filed = await ctx.owner.try.file({ draft: draft.draft, from: 'note-1', at: 'draft/1' });
 
   expect(filed).toStrictEqual({ try: expect.stringMatching(/^t_/u), item: `try/${filed.try}` });
+});
+
+test.each([
+  {
+    name: 'ends the item',
+    run: "async (item, steps) => { const one = await steps.draft.start('draft/1', { brief: item.fields.brief }); steps.draft.start('draft/2', { brief: one.value.text }); return kit.end('skipped'); }",
+  },
+  {
+    name: 'cancels the run',
+    run: "async (item, steps) => { const one = await steps.draft.start('draft/1', { brief: item.fields.brief }); const two = steps.draft.start('draft/2', { brief: one.value.text }); two.cancel(); return kit.hold('waiting for a person'); }",
+  },
+])(
+  "it refuses a copy at a key the draft's flow starts and then $name, and files nothing",
+  async (row) => {
+    const ctx = await setupTest();
+
+    await ctx.seed.pastItem(
+      "async (item, steps) => { const one = await steps.draft.start('draft/1', { brief: item.fields.brief }); const two = await steps.draft.start('draft/2', { brief: one.value.text }); return kit.end('drafted', two.value); }",
+    );
+
+    const draft = await ctx.putDraft(row.run);
+
+    const refusal = await ctx.owner.try
+      .file({ draft: draft.draft, from: 'note-1', at: 'draft/2' })
+      .catch((error: unknown) => error);
+
+    const tries = await ctx.readTryItems();
+
+    expect({ refusal, tries }).toStrictEqual({
+      refusal: expect.objectContaining({ code: 'try_key_not_wanted' }),
+      tries: [],
+    });
+  },
+);
+
+test('it refuses a copy whose chain of sessions loops back on itself, and files nothing', async () => {
+  const ctx = await setupTest();
+
+  await ctx.seed.pastItem(
+    "async (item, steps) => { for (const key of ['draft/1', 'draft/a', 'draft/x', 'draft/b', 'draft/c']) { await steps.draft.start(key, { brief: key }); } return kit.end('drafted'); }",
+  );
+
+  // Before draft/x lands, draft/a continues draft/b; after it lands, draft/b continues draft/a.
+  const draft = await ctx.putDraft(
+    "async (item, steps) => { await steps.draft.start('draft/1', { brief: 'one' }); const x = steps.draft.start('draft/x', { brief: 'x' }); let landed = false; x.then(() => { landed = true; }); await Promise.resolve(); await Promise.resolve(); if (!landed) { const b = steps.draft.start('draft/b', { brief: 'b' }); const a = steps.draft.start('draft/a', { brief: 'a' }, { continues: 'draft/b' }); await a; await b; await x; return kit.end('drafted'); } const a = steps.draft.start('draft/a', { brief: 'a' }); const b = steps.draft.start('draft/b', { brief: 'b' }, { continues: 'draft/a' }); const c = steps.draft.start('draft/c', { brief: 'c' }, { continues: 'draft/b' }); await a; await b; await c; return kit.end('drafted'); }",
+  );
+
+  const refusal = await ctx.owner.try
+    .file({ draft: draft.draft, from: 'note-1', at: 'draft/c' })
+    .catch((error: unknown) => error);
+
+  const tries = await ctx.readTryItems();
+
+  expect({ refusal, tries }).toStrictEqual({
+    refusal: expect.objectContaining({ code: 'try_key_continues' }),
+    tries: [],
+  });
+});
+
+test('it copies a past try whose flow waited on a filed item, and files that item no second time', async () => {
+  const ctx = await setupTest();
+
+  const run =
+    "async (item, steps, tools) => { const one = await steps.draft.start('draft/1', { brief: item.fields.brief }); if (item.title === 'A child') { return kit.end('drafted', one.value); } await tools.items.file('note', 'child', { title: 'A child', fields: { brief: one.value.text } }); const two = await steps.draft.start('draft/2', { brief: one.value.text }); return kit.end('drafted', two.value); }";
+
+  await ctx.owner.versions.put({
+    commit: '4be1c0de',
+    files: {
+      'deployment.js': buildNoteDeployment({ run, canContinue: true }),
+      'prompts/draft.md': 'Draft the note.',
+    },
+  });
+
+  const draft = await ctx.putDraft(run);
+
+  const first = await ctx.owner.try.file({
+    draft: draft.draft,
+    type: 'note',
+    title: 'A note',
+    fields: { brief: 'tides' },
+  });
+
+  await waitFor(async () => {
+    const item = await ctx.owner.item.get({ item: first.item });
+
+    invariant(!item.live, 'the first try item has not ended');
+  });
+
+  const copy = await ctx.owner.try.file({ draft: draft.draft, from: first.item, at: 'draft/2' });
+
+  await waitFor(async () => {
+    const item = await ctx.owner.item.get({ item: copy.item });
+
+    invariant(!item.live, 'the copy has not ended');
+  });
+
+  const tries = await ctx.readTryItems();
+
+  expect(tries.map((item) => item.key).toSorted()).toStrictEqual(
+    [first.item, `${first.try}/child`, copy.item].toSorted(),
+  );
+});
+
+test("it holds a copy whose later run continues a session that only the past item's history holds", async () => {
+  const ctx = await setupTest();
+
+  const run =
+    "async (item, steps) => { const one = await steps.draft.start('draft/1', { brief: item.fields.brief }); await steps.draft.start('draft/x', { brief: 'x' }); const two = await steps.draft.start('draft/2', { brief: one.value.text }, { continues: 'draft/1' }); return kit.end('drafted', two.value); }";
+
+  await ctx.seed.pastItem(run);
+
+  const draft = await ctx.putDraft(run);
+  const filed = await ctx.owner.try.file({ draft: draft.draft, from: 'note-1', at: 'draft/x' });
+
+  await waitFor(async () => {
+    const got = await ctx.owner.try.get({ try: filed.try });
+
+    invariant(got.state.verdict?.kind === 'hold', 'the try item does not hold');
+  });
+
+  const why = await ctx.owner.item.why({ item: filed.item });
+
+  const tried = ctx.requests
+    .filter((request) => request.try !== null)
+    .map((request) => request.input);
+
+  expect({ verdict: why.verdict, wanted: why.wanted, tried }).toStrictEqual({
+    verdict: {
+      kind: 'hold',
+      reason: "draft/2 continues draft/1's session, which the copy can't carry",
+      key: null,
+    },
+    wanted: [],
+    tried: [{ brief: 'x' }],
+  });
+});
+
+test('it refuses a copy before the server keeps a live version again after a restart, and files nothing', async () => {
+  const ctx = await setupTest();
+
+  const run =
+    "async (item, steps) => { const one = await steps.draft.start('draft/1', { brief: item.fields.brief }); const two = await steps.draft.start('draft/2', { brief: one.value.text }); return kit.end('drafted', two.value); }";
+
+  await ctx.seed.pastItem(run);
+
+  const owner = await ctx.restart();
+
+  const draft = await owner.draft.put({
+    files: {
+      'deployment.js': buildNoteDeployment({ run, canContinue: true }),
+      'prompts/draft.md': 'Draft the note.',
+    },
+    baseCommit: '4be1c0de',
+  });
+
+  const refusal = await owner.try
+    .file({ draft: draft.draft, from: 'note-1', at: 'draft/2' })
+    .catch((error: unknown) => error);
+
+  const tries = await ctx.readTryItems();
+
+  expect({ refusal, tries }).toStrictEqual({
+    refusal: expect.objectContaining({ code: 'SERVICE_UNAVAILABLE' }),
+    tries: [],
+  });
 });
