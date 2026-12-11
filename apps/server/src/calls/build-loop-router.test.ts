@@ -310,7 +310,7 @@ test("it refuses a copy at a key the draft's flow does not ask for, and files no
     refusal: expect.objectContaining({
       code: 'try_key_not_wanted',
       message: "The draft's flow does not ask for draft/2 after the copied history.",
-      data: expect.objectContaining({ next: 'boxxy plan' }),
+      data: expect.objectContaining({ next: 'boxxy history pull note-1' }),
     }),
     tries: [],
   });

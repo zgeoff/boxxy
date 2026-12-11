@@ -186,7 +186,7 @@ export function buildLoopRouter(
                 .with({ kind: 'not-wanted' }, () =>
                   options.errors.try_key_not_wanted({
                     message: `The draft's flow does not ask for ${input.at} after the copied history.`,
-                    data: { next: 'boxxy plan' },
+                    data: { next: `boxxy history pull ${input.from}` },
                   }),
                 )
                 .with({ kind: 'continues' }, (continues) =>

@@ -2489,7 +2489,7 @@
           "type": "object",
           "properties": {
             "next": {
-              "default": "boxxy plan",
+              "default": "boxxy history pull --help",
               "type": "string"
             },
             "family": {
