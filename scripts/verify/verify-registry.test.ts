@@ -1,7 +1,7 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
-import { waitFor } from '@zgeoff/testing';
+import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { z } from 'zod';
 import { spawnCommand } from './harness/run-boxxy.ts';
@@ -13,7 +13,8 @@ async function setupTest() {
 
   const server = await startExampleServer(folder);
 
-  onTestFinished(() => server.stop());
+  // on the temp folder's registry, which runs last first, so the server stops before its folder goes
+  registerTestCleanup(() => server.stop());
 
   const endpoints = { boxxy: server.url, folder };
 

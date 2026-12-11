@@ -1,5 +1,5 @@
-import { expect, onTestFinished, test } from 'bun:test';
-import { waitFor } from '@zgeoff/testing';
+import { expect, test } from 'bun:test';
+import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { z } from 'zod';
 import { runBoxxy, spawnCommand } from './run-boxxy.ts';
@@ -8,7 +8,8 @@ import { startExampleServer } from './start-example-server.ts';
 async function setupTest() {
   const server = await startExampleServer(createTempDir('boxxy-verify').path);
 
-  onTestFinished(() => server.stop());
+  // on the temp folder's registry, which runs last first, so the server stops before its folder goes
+  registerTestCleanup(() => server.stop());
 
   const boxxy = async (words: readonly string[]): Promise<unknown> => {
     const result = await runBoxxy(spawnCommand, server.url, words);
