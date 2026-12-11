@@ -16,10 +16,10 @@ check needs no model key and no network. A verdict on `local` proves boxxy's own
 invented steps, and proves nothing about a live model or GitHub.
 
 The local server lives in `scripts/verify/harness/`, outside every package, because it wires an app
-to plug-ins, and the [layout](./layout.md) lets no package import both. Its test,
+to plug-ins, and no package may import both, as the [layout](./layout.md) says. Its test,
 `start-example-server.test.ts`, carries one essay to its end and one to a hold through the real
-server and the real CLI, so `bun run test` checks both journeys on every pull request.
+server and the real CLI, so `bun run test` checks both essays on every pull request.
 
 `bun verify lint` checks each command in the skill and its maps against the registry, the feature
 index against the registry, and the skill against the installed wringer template. CI runs it when
-`verify:lint` is in the `BUN_CHECK_SCRIPTS` list that the [tech stack](./tech-stack.md) gives.
+`verify:lint` is in the `BUN_CHECK_SCRIPTS` list in the [tech stack](./tech-stack.md).

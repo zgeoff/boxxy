@@ -10,8 +10,8 @@ owner closes the held essay, and it ends with the reason the owner gave.
 - close: `item close` ends the held essay, and the record gains its `item.ended` fact with the
   owner's reason.
 - retry: `run retry` on the outline's key answers `key_not_used_up`, because the flow holds on its
-  own and the outline used none of its budget. Can't be driven to a new outline: the outline's rule
-  refuses the same essay again.
+  own and the outline used none of its budget. You can't drive it to a new outline, because the
+  outline's rule refuses the same essay again.
 
 ## How a user reaches it
 

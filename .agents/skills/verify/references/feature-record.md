@@ -2,7 +2,7 @@
 
 boxxy writes every fact it records to the record file through the JSONL sink, and each report and
 bound fact of the example's flows to the reports file through the JSONL reporter. An agent reads the
-record from those files, one JSON line each.
+record from those files, one JSON line per fact or report.
 
 ## Sub-features
 
