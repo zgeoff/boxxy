@@ -1,3 +1,4 @@
+import { describeThrown } from '@boxxy/engine';
 import type { FunctionBody } from '@boxxy/kit/server';
 import type { Reading, StartRequest, Usage, WorkerPort } from '@boxxy/model';
 import type { Clock } from '@zgeoff/std';
@@ -97,7 +98,7 @@ async function runFunction(
   } catch (error) {
     running.reading = {
       kind: 'failed',
-      reason: Error.isError(error) ? error.message : String(error),
+      reason: describeThrown(error),
       usage,
     };
   }

@@ -1,3 +1,4 @@
+import { describeThrown } from '@boxxy/engine';
 import type { Clock } from '@zgeoff/std';
 
 export interface Loop {
@@ -24,7 +25,7 @@ export function startLoop(
     try {
       await loop.runPass();
     } catch (error) {
-      log(`a pass of the ${loop.name} failed: ${String(error)}`);
+      log(`a pass of the ${loop.name} failed: ${describeThrown(error)}`);
     }
 
     if (!stopping) {

@@ -6,6 +6,7 @@ import {
   runRefresh,
 } from '@boxxy/dispatch';
 import type { DispatchStore, StoredAttempt } from '@boxxy/dispatch';
+import { describeThrown } from '@boxxy/engine';
 import type { Evaluator, Version, Versions } from '@boxxy/engine';
 import type { Clock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
@@ -108,7 +109,7 @@ export function createDispatcher(dependencies: DispatcherDependencies): Dispatch
     try {
       await work();
     } catch (error) {
-      dependencies.log(`${what} failed: ${String(error)}`);
+      dependencies.log(`${what} failed: ${describeThrown(error)}`);
     }
   };
 

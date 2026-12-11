@@ -41,8 +41,18 @@ async function setupTest() {
     });
   });
 
+  const crash = defineFunction({ name: 'crash', step: build, settings: z.object({}) });
+
+  // throws a value with no string form
+  const crashBody: FunctionBody = hostFunction(crash, () => {
+    throw Object.create(null);
+  });
+
   const worker = createFunctionWorker({
-    functions: new Map([['measure', body]]),
+    functions: new Map([
+      ['measure', body],
+      ['crash', crashBody],
+    ]),
     clock: createFakeClock(),
   });
 
@@ -167,6 +177,26 @@ test('it fails an attempt whose settings the function schema refuses, and runs n
   expect({ reading, ran: ctx.ran }).toStrictEqual({
     reading: { kind: 'failed', reason: expect.any(String), usage: { kind: 'unavailable' } },
     ran: [],
+  });
+});
+
+test('it fails an attempt whose function throws a value with no string form', async () => {
+  const ctx = await setupTest();
+
+  await ctx.worker.start(buildMockStartRequest({ attemptId: 'at_9', function: 'crash' }));
+
+  const reading = await waitFor(async () => {
+    const read = await ctx.worker.read({ attemptId: 'at_9', session: 'at_9' });
+
+    invariant(read.kind !== 'going', 'the function is still going');
+
+    return read;
+  });
+
+  expect(reading).toStrictEqual({
+    kind: 'failed',
+    reason: 'a thrown value with no string form',
+    usage: { kind: 'unavailable' },
   });
 });
 
