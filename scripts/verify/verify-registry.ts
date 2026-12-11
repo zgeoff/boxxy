@@ -1,0 +1,182 @@
+import path from 'node:path';
+import { WringerError, createWringer, findOwnValue, local } from '@wringer/core';
+import type { Endpoints, Wringer } from '@wringer/core';
+import { z } from 'zod';
+import { runBoxxy, spawnCommand } from './harness/run-boxxy.ts';
+import type { Exec } from './harness/run-boxxy.ts';
+
+const wordsSchema = z.array(z.string()).min(1);
+const linesArgs = z.strictObject({ item: z.string().min(1).optional() });
+
+// The registry's name is not `boxxy`: gunshi reads a command group named like the program as the
+// program itself, so `boxxy run` would lose its flags.
+export const verifyRegistry: Wringer = createWringer({ name: 'boxxy-verify' })
+  .target('local', {
+    mode: 'launch',
+    access: 'read-write',
+    host: local(),
+    launch: (ctx) => ({
+      command: ['bun', path.join(import.meta.dir, 'harness', 'main.ts')],
+
+      // the store, the record, the reports and the process worker's folders go under the run
+      // folder, so each `up` starts from nothing
+      env: { BOXXY_VERIFY_DIR: ctx.runDirectory },
+      ready: (line) =>
+        line['event'] === 'listening'
+          ? { boxxy: String(line['boxxy']), folder: String(line['folder']) }
+          : null,
+    }),
+  })
+  .command({
+    path: ['boxxy', 'run'],
+    summary:
+      'Run the real `boxxy` CLI with the words after `--`, as the owner of the local server, and print what it printed',
+    effect: 'write',
+    positionals: ['words'],
+    args: z.strictObject({ words: wordsSchema }),
+    data: z.unknown(),
+    run: (args, ctx) => runBoxxyChecked(ctx.exec, readEndpoint(ctx.endpoints, 'boxxy'), args.words),
+  })
+  .command({
+    path: ['boxxy', 'wait'],
+    summary:
+      "Wait until the item's flow stops waiting on work it started, then show what `boxxy why` shows for it: its verdict, the keys it read and the runs it wants",
+    effect: 'read',
+    positionals: ['item'],
+    args: z.strictObject({ item: z.string().min(1) }),
+    data: z.unknown(),
+    timeoutMs: 30_000,
+    run: (args, ctx) => waitForVerdict(ctx, args.item),
+  })
+  .command({
+    path: ['boxxy', 'record'],
+    summary:
+      'Show the facts the JSONL sink wrote to the record file in this run, oldest first; --item keeps only the facts about one item',
+    effect: 'read',
+    args: linesArgs,
+    data: z.array(z.unknown()),
+    run: (args, ctx) =>
+      readLines(path.join(readEndpoint(ctx.endpoints, 'folder'), 'record.jsonl'), args.item),
+  })
+  .command({
+    path: ['boxxy', 'reports'],
+    summary:
+      'Show what the JSONL reporter wrote in this run, oldest first: each report a flow sent and each fact a flow binds; --item keeps only one item',
+    effect: 'read',
+    args: linesArgs,
+    data: z.array(z.unknown()),
+    run: (args, ctx) =>
+      readLines(path.join(readEndpoint(ctx.endpoints, 'folder'), 'reports.jsonl'), args.item),
+  })
+
+  // the server answers the CLI as the owner, with the example deployment live
+  .check({
+    name: 'boxxy',
+    input: z.strictObject({}),
+    data: z.null(),
+    timeoutMs: 10_000,
+    run: async (_input, ctx) => {
+      await runBoxxyChecked(spawnCommand, readEndpoint(ctx.endpoints, 'boxxy'), ['item', 'list']);
+
+      return null;
+    },
+  })
+  .feature(
+    {
+      name: 'carry-item',
+      summary:
+        'The owner files an essay, and boxxy carries it through its steps and a child item to its end',
+      area: 'Items',
+    },
+    {
+      name: 'hold-item',
+      summary: 'An essay whose outline is refused holds, and the owner closes it',
+      area: 'Items',
+    },
+    {
+      name: 'record',
+      summary: 'Every fact lands in the record file, and each report in the reports file',
+      area: 'Record',
+    },
+  )
+  .build();
+
+// fails the command when the CLI exits non-zero, with what the CLI printed
+async function runBoxxyChecked(
+  exec: Exec,
+  url: string,
+  words: readonly string[],
+): Promise<unknown> {
+  const result = await runBoxxy(exec, url, words);
+
+  if (result.exitCode !== 0) {
+    const printed = [result.stderr.trim(), result.stdout.trim()].filter((text) => text !== '');
+
+    throw new WringerError('check-failed', {
+      message: `boxxy ${words.join(' ')} exited ${result.exitCode}: ${printed.join('\n')}`,
+    });
+  }
+
+  return result.stdout.trim() === '' ? null : JSON.parse(result.stdout);
+}
+
+function readEndpoint(endpoints: Endpoints, name: string): string {
+  const value = findOwnValue(endpoints, name);
+
+  if (value === undefined) {
+    throw new WringerError('environment', { message: `the local server has no ${name} endpoint` });
+  }
+
+  return value;
+}
+
+const whySchema = z.looseObject({ verdict: z.looseObject({ kind: z.string() }) });
+const waitIntervalMs = 200;
+
+interface WaitContext {
+  readonly endpoints: Endpoints;
+  readonly signal: AbortSignal;
+}
+
+// Dispatch's loop moves an item on its own a short interval after each change, so the wait asks
+// again until the stored verdict leaves `waiting`, or the command's signal ends it. wringer refuses
+// its exec to a read, so the read runs the CLI itself.
+async function waitForVerdict(ctx: WaitContext, item: string): Promise<unknown> {
+  const url = readEndpoint(ctx.endpoints, 'boxxy');
+
+  for (;;) {
+    const answer = await runBoxxyChecked(spawnCommand, url, ['why', item]);
+
+    const why = whySchema.parse(answer);
+
+    if (why.verdict.kind !== 'waiting') {
+      return why;
+    }
+
+    ctx.signal.throwIfAborted();
+
+    await Bun.sleep(waitIntervalMs);
+  }
+}
+
+// A fact names its item, and so does a report; the reporter writes a bound fact under `fact`.
+const lineSchema = z.looseObject({
+  item: z.string().optional(),
+  fact: z.looseObject({ item: z.string().optional() }).optional(),
+});
+
+// each line of a JSON-lines file, or only those about the item; a file not written yet holds none
+async function readLines(file: string, item: string | undefined): Promise<unknown[]> {
+  const text = await Bun.file(file)
+    .text()
+    .catch(() => '');
+
+  const lines = text
+    .split('\n')
+    .filter((line) => line !== '')
+    .map((line) => lineSchema.parse(JSON.parse(line)));
+
+  return item === undefined
+    ? lines
+    : lines.filter((line) => (line.fact?.item ?? line.item) === item);
+}
