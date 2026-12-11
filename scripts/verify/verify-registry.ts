@@ -172,9 +172,10 @@ async function waitForVerdict(ctx: WaitContext, item: string): Promise<unknown> 
   }
 }
 
-// A fact names its item, and so does a report; the reporter writes a bound fact under `fact`.
+// A fact names its item, or null when it is about none, such as a refused `item list`; a report
+// names its item, and the reporter writes a bound fact under `fact`.
 const lineSchema = z.looseObject({
-  item: z.string().optional(),
+  item: z.string().nullable().optional(),
   fact: z.looseObject({ item: z.string().optional() }).optional(),
 });
 

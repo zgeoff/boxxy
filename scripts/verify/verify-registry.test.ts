@@ -235,6 +235,40 @@ test('#boxxy record shows no facts before the sink writes its file', async () =>
   expect(facts).toStrictEqual([]);
 });
 
+test('#boxxy record keeps the facts of the item given past a fact about no item', async () => {
+  const ctx = await setupTest();
+
+  const folder = createTempDir('boxxy-verify-no-item').path;
+
+  const refused = {
+    sequence: 1,
+    type: 'call.refused',
+    item: null,
+    at: '2026-01-02T03:04:05.000Z',
+    version: '',
+    try: false,
+    name: 'item.list',
+    caller: null,
+    target: {},
+    reason: 'no token',
+  };
+
+  const filed = { sequence: 2, type: 'item.filed', item: 'essay-reefs' };
+
+  await Bun.write(
+    path.join(folder, 'record.jsonl'),
+    `${JSON.stringify(refused)}\n${JSON.stringify(filed)}\n`,
+  );
+
+  const facts = await ctx.runCommand(
+    'boxxy record',
+    { item: 'essay-reefs' },
+    { ...ctx.endpoints, folder },
+  );
+
+  expect(facts).toStrictEqual([filed]);
+});
+
 test('#boxxy record fails when the record file cannot be read', async () => {
   const ctx = await setupTest();
 
