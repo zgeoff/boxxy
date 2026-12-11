@@ -195,7 +195,10 @@ export const loopContract = {
 
   deployment: {
     plan: buildProcedure('deployment.plan')
-      .errors({ build_failed: declaredErrors.build_failed })
+      .errors({
+        build_failed: declaredErrors.build_failed,
+        draft_refused: declaredErrors.draft_refused,
+      })
       .input(planInputSchema)
       .output(planOutputSchema),
   },

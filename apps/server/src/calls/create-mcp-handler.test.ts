@@ -119,7 +119,7 @@ async function setupTest() {
   };
 }
 
-test('it lists a tool for each procedure the server serves, and nothing else', async () => {
+test('it lists a tool for each served procedure but the plan, and nothing else', async () => {
   const ctx = await setupTest();
   const owner = await ctx.signIn(['read']);
   const listed = await ctx.sendMCP(owner.token, 'tools/list', {});
@@ -129,7 +129,6 @@ test('it lists a tool for each procedure the server serves, and nothing else', a
   const names = toolList.parse(listed).tools.map((tool) => tool.name);
 
   expect(names.toSorted()).toStrictEqual([
-    'boxxy_deployment_plan',
     'boxxy_draft_list',
     'boxxy_draft_put',
     'boxxy_history_pull',

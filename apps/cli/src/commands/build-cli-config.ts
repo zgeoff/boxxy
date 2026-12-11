@@ -23,7 +23,8 @@ export function buildCLIConfig(local: LocalCommands) {
   };
 
   const plan: Extra = {
-    description: getDescription(contract.deployment.plan),
+    description:
+      "Sends the working tree's files to the server's plan, and prints the items the change would move. The server refuses every plan.",
     args: {
       sample: {
         type: 'number',

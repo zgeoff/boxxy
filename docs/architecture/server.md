@@ -101,11 +101,12 @@ scopes. It answers null for a token the door never issued, or one that expired o
 
 ## MCP tools
 
-The server serves one MCP tool for each procedure it serves, such as `boxxy_item_file`, with the
-name and description from the contract's tool metadata. Give the public door the running server's
-`serveMCP` as its `serveMCP` option. Read [`@boxxy/auth-oauth`](../../adapters/auth-oauth/README.md)
-for the door's other options and its scopes. Build the door before the server, because the server's
-middleware list holds `door.middleware`, and hand the door a function that waits for the server:
+The server serves one MCP tool for each procedure it serves that has tool metadata in the contract,
+such as `boxxy_item_file`, with the name and description from that metadata. `deployment.plan` has
+none, so a model never sees it. Give the public door the running server's `serveMCP` as its
+`serveMCP` option. Read [`@boxxy/auth-oauth`](../../adapters/auth-oauth/README.md) for the door's
+other options and its scopes. Build the door before the server, because the server's middleware list
+holds `door.middleware`, and hand the door a function that waits for the server:
 
 ```ts
 const started = Promise.withResolvers<RunningServer>();
@@ -147,8 +148,9 @@ in the server's memory, so `version` is empty until the first passing put after 
 answers them with `draft_refused`. The contract's errors carry no list, so the error's message holds
 every fault as JSON, for an agent to read.
 
-`deployment.plan` answers `build_failed`, whose `next` is `boxxy item list`, because the server
-plans no working tree.
+`deployment.plan` refuses every call with `draft_refused`, whatever the configuration says about
+drafts, because the server evaluates no working tree's flows. The message names the plan, and the
+`next` is `boxxy draft put --help`.
 
 ## Drafts and tries
 

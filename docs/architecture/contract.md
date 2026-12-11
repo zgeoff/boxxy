@@ -53,9 +53,11 @@ Each procedure's metadata holds its MCP tool's name, such as `boxxy_item_file`, 
 written for the model that calls it. The MCP tools and the generated CLI's help both show that
 description. Write each description in the table of tool descriptions, `toolDescriptions`, by the
 [tool description rules](https://github.com/zgeoff/skills/blob/main/skills/code-style/references/tool-descriptions.md).
-The contract writes the metadata under the key `@orpc/mcp` reads, without importing `@orpc/mcp`, so
-a caller of the contract never installs the MCP server SDK. A test reads each procedure's tool
-through `@orpc/mcp`, and fails when the key moves.
+Write `null` for a procedure that the server refuses on every call, such as `deployment.plan`: the
+procedure then gets no tool metadata, and the server serves no MCP tool for it. The contract writes
+the metadata under the key `@orpc/mcp` reads, without importing `@orpc/mcp`, so a caller of the
+contract never installs the MCP server SDK. A test reads each tool through `@orpc/mcp`, and fails
+when the key moves.
 
 ## The snapshot
 
