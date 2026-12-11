@@ -111,7 +111,7 @@ errors carry no list, so the error's message holds every fault as JSON, for an a
 the put refuses every draft.
 
 The server loads no code that nobody reviewed, so the calls that need a draft or a working tree
-refuse too:
+answer with nothing to work on:
 
 - `deployment.plan` answers `build_failed`, whose `next` is `boxxy item list`;
 - `try.file` answers `draft_not_found`;
@@ -120,12 +120,13 @@ refuse too:
 ## Items and runs
 
 The item and run calls go through [dispatch's item calls](./items.md#filing-editing-and-ending) and
-its [cancels and retries](./dispatch.md#cancels-and-retries). The caller the middleware named is
-`filedBy.who` on `item.filed`, `by` on `message.received` and `by` on `run.retried`.
+its [cancels and retries](./dispatch.md#cancels-and-retries). The server records the caller that the
+middleware named as `filedBy.who` on `item.filed`, `by` on `message.received` and `by` on
+`run.retried`.
 
 - `item.file` takes the same filing that a source returns, and routes the item in the live version.
-  The item's key is the caller's key, so `item.file` answers `filed: false` under a key the store
-  already holds. A route that refuses the fields answers `fields_refused`.
+  The caller picks the item's key, and `item.file` answers `filed: false` under a key the store
+  already holds. When the route refuses the fields, `item.file` answers `fields_refused`.
 - `item.send` answers `message_unknown` when the contracts of the item's version hold no such
   message for the item's flow, and `message_refused` when that version's schema refuses the value or
   turns it into a value that isn't JSON, such as a `Map` or a `BigInt`. Either refusal writes
@@ -135,8 +136,9 @@ its [cancels and retries](./dispatch.md#cancels-and-retries). The caller the mid
   and answers `fields_refused` for fields the schema refuses.
 - `item.why` reads the item's stored evaluation, and each of its runs: a wanted run with its pool,
   the fresh runs that pool's claim takes first and each full limit that counts it; a key with an
-  attempt going; and the used-up key the stored verdict holds on. It evaluates nothing. An item with
-  no stored evaluation yet answers an empty `version`, its cause as `trigger`, and `waiting`.
+  attempt going; and the used-up key the stored verdict holds on. It evaluates nothing. For an item
+  with no stored evaluation yet, `item.why` answers an empty `version`, the item's cause as
+  `trigger`, and `waiting`.
 - `history.pull` answers the item as a flow reads it, with an empty body for an item filed with
   none, and its history entries in order.
 
@@ -149,21 +151,21 @@ so a pinned item finds its version again too.
 
 `run.retry` answers `key_not_used_up` unless the item's stored verdict holds on the key, and for a
 key that an earlier retry reopened since that verdict. The verdict names only the first used-up key
-in the flow's order, so the owner retries a second used-up key after the first. A second
-`run.cancel` of an attempt that is stopping answers as the first did, and writes nothing.
+in the flow's order, so retry a second used-up key after the first. A second `run.cancel` of an
+attempt that is stopping answers as the first did, and writes nothing.
 
 ## Dispatch's loop
 
 Dispatch's loop runs one pass at a time, each pass a short interval after the last ends. A pass runs
 [the refresh](./items.md#the-refresh-loop) with the live version, claims runs until
 [the claim](./dispatch.md#the-claim) takes none, then gives each open attempt one
-[tick](./dispatch.md#attempts). The claim reads the live version's limits and pools. A failed
-refresh, claim or tick is logged to stderr, and the pass goes on, so one item holds up no other.
+[tick](./dispatch.md#attempts). The claim reads the live version's limits and pools. The server logs
+a failed refresh, claim or tick to stderr, and the pass goes on, so one item holds up no other.
 
 The pass builds each start request from the version the attempt was claimed under, with
-`buildStartRequest` from dispatch. Its `outcomes` wraps the step's draft-07 outcome schemas from the
-version's [manifest](./versions.md#the-put) in a draft-07 object whose one required property is
-`result`.
+`buildStartRequest` from dispatch. The request's `outcomes` wraps the step's draft-07 outcome
+schemas from the version's [manifest](./versions.md#the-put) in a draft-07 object whose one required
+property is `result`.
 
 The worker of a recipe that runs a function on `fn` is the server's `fn` worker, and its plug-in is
 the plug-in that hosts the recipe's function. Every other worker's plug-in is the plug-in that hosts
@@ -191,5 +193,5 @@ longer keeps that version, the reporter's cursor stays before the fact, and the 
 again.
 
 The server logs each refusal to stderr. It also logs the reason a sink or a reporter can't take its
-facts, and logs it again only after the reason changes or the reader takes them, so a reader stuck
-on one fact shows in the log without a line for every pass.
+facts, and logs it again only after the reason changes or the sink or reporter takes them, so a sink
+or a reporter stuck on one fact shows in the log without a line for every pass.
