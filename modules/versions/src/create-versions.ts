@@ -30,6 +30,10 @@ export interface VersionsDependencies {
   // the server install's plug-ins, which judge each recipe their workers, functions and processes
   // run once the check passes
   readonly judges: readonly RecipeJudge[];
+
+  // true once the server install says its host denies each evaluator the network and every file but
+  // its bundle; until then a put refuses every draft, which is code nobody reviewed
+  readonly acceptsDrafts: boolean;
 }
 
 interface StoredVersion {
@@ -37,7 +41,8 @@ interface StoredVersion {
   readonly evaluator: EvaluatorProcess;
 }
 
-// Keeps each version in memory with its evaluator. A commit that passes becomes the live version.
+// Keeps each version in memory with its evaluator. A commit that passes becomes the live version. A
+// draft that passes is kept beside it, and never goes live.
 export function createVersions(dependencies: VersionsDependencies): Versions & Evaluator {
   const stored = new Map<string, StoredVersion>();
 
@@ -71,9 +76,7 @@ export function createVersions(dependencies: VersionsDependencies): Versions & E
   };
 
   const putVersion: Versions['put'] = async (source) => {
-    // No host yet denies an evaluator the network and the filesystem, so a draft, which is code
-    // nobody reviewed, never loads.
-    if (source.commit === null) {
+    if (source.commit === null && !dependencies.acceptsDrafts) {
       return { ok: false, failure: [{ kind: 'drafts-unavailable' }] };
     }
 
@@ -136,9 +139,13 @@ export function createVersions(dependencies: VersionsDependencies): Versions & E
       });
     }
 
-    live = getStored(hash).version;
+    const version = getStored(hash).version;
 
-    return { ok: true, value: live };
+    if (source.commit !== null) {
+      live = version;
+    }
+
+    return { ok: true, value: version };
   };
 
   return {

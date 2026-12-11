@@ -152,6 +152,83 @@ test('it closes the pull request and deletes its branch, and a second close chan
   }).toStrictEqual({ state: 'closed', deleted: ['acme/widgets:try/try_3/polish'] });
 });
 
+test('it lists each branch of the try, with or without a pull request, in each installed repo', () => {
+  const ctx = setupTest();
+
+  ctx.startGithub({
+    installations: { 'acme/widgets': 55 },
+    pullRequests: [ctx.toTryPullRequest('try/try_3/polish')],
+    checkRuns: [],
+    statuses: [],
+    branches: [
+      { repo: 'acme/widgets', name: 'try/try_3/upload', ruleChecks: [], classicChecks: null },
+      { repo: 'acme/widgets', name: 'try/try_30/upload', ruleChecks: [], classicChecks: null },
+      { repo: 'acme/widgets', name: 'main', ruleChecks: [], classicChecks: null },
+    ],
+    mintStatus: 201,
+    mergeRefusal: null,
+    deletedBranches: [],
+  });
+
+  expect(ctx.port.listTryBranches('try_3')).resolves.toStrictEqual([
+    { repo: 'acme/widgets', branch: 'try/try_3/upload' },
+    { repo: 'acme/widgets', branch: 'try/try_3/polish' },
+  ]);
+});
+
+test('it lists the branches of the try in each repo when another installed repo has no commits', () => {
+  const ctx = setupTest();
+
+  ctx.startGithub({
+    installations: { 'acme/widgets': 55, 'acme/gadgets': 56 },
+    pullRequests: [],
+    checkRuns: [],
+    statuses: [],
+    branches: [
+      { repo: 'acme/widgets', name: 'try/try_3/upload', ruleChecks: [], classicChecks: null },
+    ],
+    mintStatus: 201,
+    mergeRefusal: null,
+    deletedBranches: [],
+  });
+
+  mockNetwork.use(
+    http.get('https://api.github.com/repos/acme/gadgets/git/matching-refs/heads/*', () =>
+      HttpResponse.json({ message: 'Git Repository is empty.' }, { status: 409 }),
+    ),
+  );
+
+  expect(ctx.port.listTryBranches('try_3')).resolves.toStrictEqual([
+    { repo: 'acme/widgets', branch: 'try/try_3/upload' },
+  ]);
+});
+
+test('it deletes a branch of the try, and a second delete of it changes nothing', async () => {
+  const ctx = setupTest();
+
+  const github: Omit<FakeGithubState, 'publicKey'> = {
+    installations: { 'acme/widgets': 55 },
+    pullRequests: [],
+    checkRuns: [],
+    statuses: [],
+    branches: [
+      { repo: 'acme/widgets', name: 'try/try_3/upload', ruleChecks: [], classicChecks: null },
+    ],
+    mintStatus: 201,
+    mergeRefusal: null,
+    deletedBranches: [],
+  };
+
+  ctx.startGithub(github);
+
+  const branch = { repo: 'acme/widgets', branch: 'try/try_3/upload' };
+
+  await ctx.port.removeTryBranch(branch);
+  await ctx.port.removeTryBranch(branch);
+
+  expect(github.deletedBranches).toStrictEqual(['acme/widgets:try/try_3/upload']);
+});
+
 test('it lists no pull request whose head branch lives in a fork', () => {
   const ctx = setupTest();
 

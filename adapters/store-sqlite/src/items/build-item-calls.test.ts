@@ -33,6 +33,7 @@ async function setupTest() {
     host: createInProcessHost(),
     installed: { workers: ['writer'], functions: [], processes: [], reporters: ['notify'] },
     judges: [],
+    acceptsDrafts: false,
   });
 
   const read = <T>(work: (transaction: StoreTransaction) => Promise<T>) =>

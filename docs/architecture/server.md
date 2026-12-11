@@ -24,10 +24,10 @@ flowchart LR
 
 A server install is the owner's entry that calls `startServer`. A plug-in's `/server` entry gives
 the server the code behind the plug-in's declaration: a host for each worker, a body for each
-function, a port for each reporter, and its sinks. The server's `fn` worker runs each function in
-the server's process, and copies the outcome, the value and the `touched` ids the function returns
-into the attempt's reading. It keeps each reading in memory, so a restart loses every running
-function, and its attempt reads `gone`.
+function, a port for each reporter, its sinks, and an `endTry` that removes what its workers wrote
+for a try. The server's `fn` worker runs each function in the server's process, and copies the
+outcome, the value and the `touched` ids the function returns into the attempt's reading. It keeps
+each reading in memory, so a restart loses every running function, and its attempt reads `gone`.
 
 List each process body by name in the process worker plug-in's `processes`, whichever plug-in
 declares the process, because that plug-in's `proc` worker runs every body. Read
@@ -35,8 +35,7 @@ declares the process, because that plug-in's `proc` worker runs every body. Read
 
 Read [the contract](./contract.md) for the procedures and their declared errors,
 [versions](./versions.md) for the put, [dispatch](./dispatch.md#the-outbox) for the outbox, and
-[the plug-ins design](../design/boxxy/plugins.md) for the parts not built yet, such as feeds and the
-end of a try.
+[the plug-ins design](../design/boxxy/plugins.md) for the parts not built yet, such as feeds.
 
 ## Start-up
 
@@ -105,17 +104,54 @@ in the server's memory, so `version` is empty until the first passing put after 
 
 ## Puts
 
-`versions.put` answers a put's faults with the declared error `version_refused`. The contract's
-errors carry no list, so the error's message holds every fault as JSON, for an agent to read.
-`draft.put` answers every draft with `draft_refused`. Read [the put](./versions.md#the-put) for why
-the put refuses every draft.
+`versions.put` answers a put's faults with the declared error `version_refused`, and `draft.put`
+answers them with `draft_refused`. The contract's errors carry no list, so the error's message holds
+every fault as JSON, for an agent to read.
 
-The server loads no code that nobody reviewed, so the calls that need a draft or a working tree
-answer with nothing to work on:
+`deployment.plan` answers `build_failed`, whose `next` is `boxxy item list`, because the server
+plans no working tree.
 
-- `deployment.plan` answers `build_failed`, whose `next` is `boxxy item list`;
-- `try.file` answers `draft_not_found`;
-- `draft.list` answers an empty list.
+## Drafts and tries
+
+A draft is code nobody reviewed, so the server refuses every draft until you set
+`drafts: 'accepted'` in the server install's configuration. Set it only once the host denies each
+evaluator the network and every file but its bundle: the server adds no such sandbox itself, and
+[the versions design](../design/boxxy/versions.md#open-questions) holds the open question of how a
+host does it. While the configuration refuses drafts, `draft.put` answers `draft_refused`, and
+`try.file` answers `draft_not_found`, because the server holds no draft.
+
+Once the configuration accepts drafts:
+
+- `draft.put` puts the files as a version beside the live one, checked against the live version's
+  contracts, and never makes it live. It answers the caller's own draft of that version when the
+  caller holds one that has not expired, so a second put of the same files makes no second draft.
+  When the server already holds its limit of drafts that have not expired, `draft.put` answers
+  `draft_limit_reached` before it builds the files, so it loads no version. It refuses even files
+  that the caller already holds a draft of, so find that draft with `draft.list`. A draft's lifetime
+  and the draft limit are in [`constants.ts`](../../apps/server/src/constants.ts). An expired draft
+  stops counting, but its version and evaluator stay loaded until the server restarts, and each try
+  item filed on it runs on to its end.
+- `draft.list` answers the caller's own drafts that have not expired.
+- `try.file` files a new item of the type on the caller's own draft, under the key `try/<try id>`,
+  with a new try id, and the item runs on the draft's version. Each attempt of a try item passes the
+  try's id to its worker. Read each plug-in's doc for how its worker keeps its writes to the try. A
+  `try.file` that copies a past item answers `try_key_not_wanted`, because the server files no copy.
+- A try item stays on its draft's version, because no call moves an item to another version. It
+  takes real seats and counts in the live version's limits, as every item does, and each fact about
+  it is marked as about a try, as [the envelope](./facts.md#the-envelope) says.
+
+When the item that `try.file` filed ends, by its flow or by `item.close`, the server waits until
+dispatch has stopped each of the item's attempts through its worker. Then it calls each plug-in's
+`endTry` with the try's id, so each plug-in removes what its workers wrote for the try. A worker's
+stop returns once it asks the run to stop, so a write that the run already started, such as a push,
+can land after the call. A `run.cancel` that leaves the item open ends no try, and an item that the
+try item's flow filed can still write after the call. Close a pull request or delete a branch that
+lands after the call by hand. A plug-in whose `endTry` throws is called again on the next pass, and
+holds up no other plug-in.
+
+The server keeps its drafts and the tries it ends in memory, as it keeps its versions. After a
+restart it holds no draft, and calls no `endTry` for a try filed before the restart. Close that
+try's pull requests and delete its branches by hand.
 
 ## Items and runs
 

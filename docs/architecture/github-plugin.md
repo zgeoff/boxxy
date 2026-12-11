@@ -18,9 +18,7 @@ flowchart LR
 
 Read [the kit](./kit.md#functions-and-processes) for how a plug-in declares and hosts a function,
 and [the server](./server.md) for how the server takes a plug-in's server entry. The step's outcomes
-and their values are in [`merge.ts`](../../plugins/github/src/merge.ts). Read
-[the plug-ins design](../design/boxxy/plugins.md#github) for the end of a try, which is not built
-yet.
+and their values are in [`merge.ts`](../../plugins/github/src/merge.ts).
 
 ## The merge rule
 
@@ -35,8 +33,8 @@ outcome.
 The required checks are the input's `checks` together with the checks the base branch requires, from
 its rulesets and its classic protection. The job reads a `neutral` or `skipped` run as green, as
 GitHub does. When more than one source reports a check's name, such as two Apps, or a check run and
-a commit status, the worst state counts, so a green result never hides a red or pending one. A red
-For a red check, the job answers `repair` with the check's name.
+a commit status, the worst state counts, so a green result never hides a red or pending one. For a
+red check, the job answers `repair` with the check's name.
 
 The job also answers `repair` for a conflict. GitHub reports the mergeable state as unknown until it
 works out whether the head merges, and it works that out again after each push to the base branch.
@@ -71,10 +69,12 @@ pull request's number, because a number repeats across repos.
 ## The GitHub port
 
 The job reaches GitHub through a port with two adapters: one on GitHub's REST API, and an in-memory
-fake for the job's tests. The port also lists and closes a try's pull requests, which the end of a
-try will call. It lists only pull requests from branches of the repo itself, never from a fork. It
-deletes each branch before it closes the pull request, so after a failed delete the pull request
-stays open and the next list finds it again.
+fake for the job's tests. The port also lists and closes a try's pull requests: the open pull
+requests labelled `try` from branches under `try/<try id>/`. It lists only pull requests from
+branches of the repo itself, never from a fork. It deletes each branch before it closes the pull
+request, so after a failed delete the pull request stays open and the next list finds it again. It
+also lists and deletes each branch under `try/<try id>/`, with or without a pull request, through
+GitHub's matching-refs call.
 
 The adapter acts as a GitHub App. For each call it signs a JWT with the App's private key, looks up
 the App's installation on the call's repo, and mints that installation's token. It holds no token
@@ -89,6 +89,12 @@ the status.
 A plug-in imports only libs and other plug-ins, so the server entry declares the shape it returns
 from lib types, as [the JSONL sink and reporter](./jsonl-plugins.md#the-server-entry) do. When you
 change the server's plug-in type, change this shape in the same pull request.
+
+The server entry's `endTry` closes each of the try's pull requests and deletes its branch, then
+deletes each branch of the try that has no pull request open, such as one whose pull request the
+worker never opened. It works through the port. A close or a delete that fails stops the call, and
+the try's remaining pull requests and branches stay until the server calls `endTry` again on its
+next pass.
 
 The plug-in's tests answer GitHub's REST calls from MSW handlers. The root test preload starts the
 one MSW network of the test process, so a test anywhere in the repo that calls an outside host

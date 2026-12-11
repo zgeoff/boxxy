@@ -212,7 +212,7 @@ adapters/  store-sqlite · git-subprocess
            auth-token              built: middleware that names a caller from a plain token
 plugins/   worker-agent-sdk        built: runs each agent session through the Claude Agent SDK
            worker-process          built: runs a command in a worktree, for a plug-in that parses its output
-           github                  built but for endTry: the merge step, the merge job, its port
+           github                  built: the merge step, the merge job, its port and its endTry
            reporter-jsonl          built: the built-in reporter, a JSON-lines file
            sink-jsonl              built: the built-in fact sink, a JSON-lines file
 packages/  testing                 history fixtures, and the engine's evaluate
@@ -284,7 +284,7 @@ the adapter is removed.
   for each kind of part an owner fills with their own tools, so the core is proven before any
   owner's deployment runs on it. The example deployment's flows await `build.start(...)`, race runs
   with `first`, and file and await child items. Sources and the explorer come after: the first
-  version exercises a flow through fixtures, the plan and tries. Drafts and tries wait on the open question in
+  version exercises a flow through fixtures, the plan and tries. A server install accepts drafts, and so tries, only once the owner settles the open question in
   [versions](./versions.md#open-questions) about the evaluator's network.
 - **Trying a change costs the owner next to no effort.** One draft put and one try run a changed
   flow, recipe or prompt on real work beside the live version. Running many trials at once is not a

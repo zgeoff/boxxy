@@ -5,14 +5,16 @@ import type { GithubClient } from './create-github-client.ts';
 import { GithubError } from './github-error.ts';
 import { readInstallationToken } from './read-installation-token.ts';
 import { readPullRequest } from './read-pull-request.ts';
+import { readTryBranches } from './read-try-branches.ts';
 import { readTryWork } from './read-try-work.ts';
+import { removeBranch } from './remove-branch.ts';
 import { removeTryWork } from './remove-try-work.ts';
 import { writeMerge } from './write-merge.ts';
 
 export interface GithubPortOptions {
   readonly app: { readonly id: number; readonly privateKey: string };
 
-  // the repos whose pull requests of a try the port lists
+  // the repos whose pull requests and branches of a try the port lists
   readonly repos: readonly string[];
   readonly fetch: typeof globalThis.fetch;
   readonly nowMs: () => number;
@@ -71,6 +73,22 @@ export function createGithubPort(options: GithubPortOptions): GithubPort {
       const client = await openInstalledRepo(work.ref.repo);
 
       await removeTryWork(client, work);
+    },
+    listTryBranches: async (tryID) => {
+      const found = await Promise.all(
+        options.repos.map(async (repo) => {
+          const client = await openRepo(repo);
+
+          return client === null ? [] : readTryBranches(client, repo, tryID);
+        }),
+      );
+
+      return found.flat();
+    },
+    removeTryBranch: async (branch) => {
+      const client = await openInstalledRepo(branch.repo);
+
+      await removeBranch(client, branch.repo, branch.branch);
     },
   };
 }

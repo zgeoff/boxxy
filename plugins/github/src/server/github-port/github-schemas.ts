@@ -54,6 +54,9 @@ export const githubSchemas = {
     base: baseRef,
   }),
   pullRequestPage: z.array(listedPullRequest),
+
+  // each ref that starts with the asked prefix, such as `refs/heads/try/t_91c2/polish`
+  matchingRefs: z.array(z.object({ ref: z.string().startsWith('refs/heads/') })),
   checkRunPage: z.object({ total_count: runCount, check_runs: z.array(checkRun) }),
   combinedStatus: z.object({ total_count: runCount, statuses: z.array(commitStatus) }),
   merged: z.object({ sha, merged: z.literal(true) }),

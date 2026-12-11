@@ -61,6 +61,8 @@ export interface FakeGithubState {
   readonly pullRequests: FakePullRequest[];
   readonly checkRuns: readonly FakeCheckRun[];
   readonly statuses: readonly FakeCommitStatus[];
+
+  // the repo's branches; the head branch of each pull request from the repo itself exists too
   readonly branches: readonly FakeBranch[];
 
   // the status of every token mint, 201 for a mint that works
@@ -261,6 +263,32 @@ export function createFakeGithub(state: FakeGithubState): FakeGithub {
       }
 
       return new HttpResponse(null, { status: 204 });
+    }),
+    http.get(`${repos}/git/matching-refs/heads/*`, (info) => {
+      writeRequest(info.request);
+
+      const repo = toRepo(info.params);
+      const path = `/repos/${repo}/git/matching-refs/heads/`;
+      const prefix = decodeURIComponent(new URL(info.request.url).pathname.slice(path.length));
+
+      if (!isInstalled(info.request, repo)) {
+        return HttpResponse.json(badCredentials, { status: 401 });
+      }
+
+      const names = new Set([
+        ...state.branches.filter((branch) => branch.repo === repo).map((branch) => branch.name),
+        ...state.pullRequests
+          .filter((pullRequest) => pullRequest.repo === repo && pullRequest.fork === undefined)
+          .map((pullRequest) => pullRequest.branch),
+      ]);
+
+      const refs = [...names]
+        .filter(
+          (name) => name.startsWith(prefix) && !state.deletedBranches.includes(`${repo}:${name}`),
+        )
+        .map((name) => ({ ref: `refs/heads/${name}` }));
+
+      return HttpResponse.json(refs);
     }),
     http.get(`${repos}/commits/:head/check-runs`, (info) => {
       writeRequest(info.request);

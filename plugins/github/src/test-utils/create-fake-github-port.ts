@@ -3,6 +3,7 @@ import type {
   MergeRequest,
   PullRequestReading,
   PullRequestRef,
+  TryBranch,
   TryWork,
 } from '../server/types.ts';
 
@@ -17,6 +18,9 @@ export interface FakeGithubPort {
 
   // the work each close took
   readonly closed: readonly TryWork[];
+
+  // each branch a delete took
+  readonly removed: readonly TryBranch[];
 }
 
 export interface FakeGithubPortState {
@@ -26,6 +30,9 @@ export interface FakeGithubPortState {
   // the answer to every merge of a head that matches, when GitHub refuses it
   readonly refusal: string | null;
   readonly tryWork: readonly TryWork[];
+
+  // every branch under `try/`, each pull request's in `tryWork` too; a close or a delete removes it
+  readonly tryBranches?: readonly TryBranch[];
 
   // the readings that replace those in `pullRequests` once a merge was asked, as GitHub works out
   // a head's mergeable state when a merge asks for it
@@ -39,6 +46,12 @@ export function createFakeGithubPort(state: FakeGithubPortState): FakeGithubPort
   const calls: string[] = [];
   const merges: MergeRequest[] = [];
   const closed: TryWork[] = [];
+  const removed: TryBranch[] = [];
+
+  const isGone = (branch: TryBranch) =>
+    [...closed.map((work) => ({ repo: work.ref.repo, branch: work.branch })), ...removed].some(
+      (gone) => gone.repo === branch.repo && gone.branch === branch.branch,
+    );
 
   const findReading = (ref: PullRequestRef) => {
     const key = `${ref.repo}#${ref.number}`;
@@ -102,7 +115,22 @@ export function createFakeGithubPort(state: FakeGithubPortState): FakeGithubPort
 
       return Promise.resolve();
     },
+    listTryBranches: (tryID) => {
+      calls.push('listTryBranches');
+
+      return Promise.resolve(
+        (state.tryBranches ?? []).filter(
+          (branch) => branch.branch.startsWith(`try/${tryID}/`) && !isGone(branch),
+        ),
+      );
+    },
+    removeTryBranch: (branch) => {
+      calls.push('removeTryBranch');
+      removed.push(branch);
+
+      return Promise.resolve();
+    },
   };
 
-  return { port, calls, merges, closed };
+  return { port, calls, merges, closed, removed };
 }
