@@ -44,7 +44,7 @@ export const essayFlow = defineFlow({
   recipes: { outline: outlineV1, quick: quickDraftV1, careful: carefulDraftV1 },
   reports: { published: z.object({ text: z.string(), proofread: z.string() }) },
   reporters: { published: toFile },
-  facts: { 'item.held': [toFile], 'item.ended': [toFile] },
+  facts: { 'item.ended': [toFile] },
   run: async (item, steps, tools) => {
     const topic = item.fields.topic;
 

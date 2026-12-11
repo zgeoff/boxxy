@@ -18,12 +18,6 @@ import { runBoxxy, spawnCommand } from './run-boxxy.ts';
 
 export interface ExampleServer {
   readonly url: string;
-
-  // the record, one fact per line, which the JSONL sink writes
-  readonly recordPath: string;
-
-  // each report and bound fact, one per line, which the JSONL reporter writes
-  readonly reportsPath: string;
   readonly stop: () => Promise<void>;
 }
 
@@ -69,7 +63,7 @@ export async function startExampleServer(folder: string): Promise<ExampleServer>
     throw new Error(`the put of the example deployment failed: ${put.stderr}`);
   }
 
-  return { url: server.url, recordPath, reportsPath, stop: server.stop };
+  return { url: server.url, stop: server.stop };
 }
 
 // the deployment's source files, path to text, without its tests
