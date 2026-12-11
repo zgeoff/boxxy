@@ -49,7 +49,7 @@ The CLI generator, `@zgeoff/orpc-cli`, reads no family: it exits with 1 for ever
 
 ## Tool names and descriptions
 
-Each procedure's metadata holds its MCP tool's name, such as `boxxy_item_file`, and a description
+A procedure's metadata holds its MCP tool's name, such as `boxxy_item_file`, and a description
 written for the model that calls it. The MCP tools and the generated CLI's help both show that
 description. Write each description in the table of tool descriptions, `toolDescriptions`, by the
 [tool description rules](https://github.com/zgeoff/skills/blob/main/skills/code-style/references/tool-descriptions.md).

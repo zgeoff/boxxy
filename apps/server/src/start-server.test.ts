@@ -1192,22 +1192,21 @@ test.each([
   },
 );
 
-test('it refuses a try while its configuration refuses drafts, and lists no draft', async () => {
+test('it refuses a try while its configuration refuses drafts', async () => {
   const ctx = await setupTest();
   const server = await ctx.start([], undefined, [], 'refused');
 
-  const owner = server.client('owner');
+  const tried = server.client('owner').try.file({ draft: 'd_7c1e', from: 'memo/1', at: 'stamp/1' });
 
-  const tried = await owner.try
-    .file({ draft: 'd_7c1e', from: 'memo/1', at: 'stamp/1' })
-    .catch((error: unknown) => error);
+  expect(tried).rejects.toMatchObject({ code: 'draft_not_found' });
+});
 
-  const drafts = await owner.draft.list({});
+test('it lists no draft while its configuration refuses drafts', async () => {
+  const ctx = await setupTest();
+  const server = await ctx.start([], undefined, [], 'refused');
+  const drafts = await server.client('owner').draft.list({});
 
-  expect({ tried, drafts }).toStrictEqual({
-    tried: expect.objectContaining({ code: 'draft_not_found' }),
-    drafts: { drafts: [] },
-  });
+  expect(drafts).toStrictEqual({ drafts: [] });
 });
 
 test.each(['refused', 'accepted'] as const)(

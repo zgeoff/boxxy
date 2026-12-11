@@ -399,6 +399,18 @@ test('it prints help in a working tree whose package.json is not JSON', async ()
   });
 });
 
+test('it says in the help of plan that the server refuses every plan', async () => {
+  const ctx = setupTest();
+
+  const result = await ctx.run(['plan', '--help'], null);
+
+  expect(result).toStrictEqual({
+    exitCode: 0,
+    stdout: expect.stringContaining('The server refuses every plan'),
+    stderr: '',
+  });
+});
+
 test('it calls the server in a working tree whose package.json is not JSON', async () => {
   const ctx = setupTest();
 
