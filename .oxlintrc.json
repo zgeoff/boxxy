@@ -69,6 +69,7 @@
           "prompt-template": ["libs/prompt-template/**"],
           "contract": ["libs/contract/**"],
           "auth-oauth": ["adapters/auth-oauth/**"],
+          "server": ["apps/server/**"],
           "store-sqlite": ["adapters/store-sqlite/**"],
           "worker-agent-sdk": ["plugins/worker-agent-sdk/**"]
         },
@@ -135,6 +136,12 @@
             "modules": ["@orpc/server", "@orpc/server/fetch"],
             "allow": ["apps"],
             "reason": "only an app serves boxxy's API: the server, and the CLI's stand-in server in its tests"
+          },
+          {
+            "name": "mcp-server",
+            "modules": ["@modelcontextprotocol/server"],
+            "allow": ["server"],
+            "reason": "only apps/server serves boxxy's MCP tools; pass its serveMCP to the public door"
           },
           {
             "name": "agent-sdk",

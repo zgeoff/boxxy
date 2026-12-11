@@ -48,21 +48,21 @@ const door = await createPublicDoor({
 
 - `createPublicDoor(options)` opens and migrates the auth database and returns the door:
   `answerRequest` for each request, `addLocalPort` for the loopback address, `admin` for the owner's
-  commands, `middleware` for the server's chain, `auth` for the test helpers, and `stop`.
+  commands, `middleware` and `verifyToken` for the chain, `auth` for the test helpers, and `stop`.
 - `middleware` names the caller of a server call whose token the door issued, and refuses a `write`
-  call made with a token that holds only `read`.
+  call made with a token that holds only `read`. For middleware of your own, `verifyToken(token)`
+  answers whether the owner's passkey sign-in or a service client holds a token the door issued.
 - The door serves MCP at `/mcp` and at `/`, the OAuth routes, the two `.well-known` documents and
-  the sign-in pages, and answers 404 on any other path.
-- It checks the `Host` and `Origin` headers, verifies each bearer token, and passes the verified
-  token to the `serveMCP` callback that the app gives it.
+  the sign-in pages, and answers 404 on any other path. It checks the `Host` and `Origin` headers,
+  verifies each bearer token, and passes the verified token to the app's `serveMCP` callback. To
+  give it boxxy's tools, read [the server's MCP tools](../../docs/architecture/server.md#mcp-tools).
 - It writes each sign-in outcome and each refused token to `writeSecurityLine` as a JSON line.
 - `admin` enrolls a passkey, adds and removes clients, and lists and revokes grants.
 - With `serviceTokens`, the door signs in the service clients of a service-token file with the
   `client_credentials` grant. It reads the file again on SIGHUP, and passes each outcome to
   `onReload`: the clients replaced, or the old clients kept with the reason.
 - `mintServiceSecret()` draws a service client's secret and its digest, for the file.
-- `./test-utils/authorize-test-client` signs a client in through `door.auth` with a stub passkey,
-  for tests.
+- In tests, `./test-utils/authorize-test-client` signs a client in through `door.auth`.
 
 ## Documentation
 

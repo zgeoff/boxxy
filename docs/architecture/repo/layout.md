@@ -123,6 +123,8 @@ job needs it:
   imports the contract from `@boxxy/contract`;
 - `@orpc/server` to the apps, because only an app serves the API: the server, and the CLI's stand-in
   server in its tests;
+- `@modelcontextprotocol/server`, the MCP server, to the server app, which serves the contract's
+  tools for the public door;
 - `@wringer/core` and `@wringer/gunshi` to no package, because only `bun verify` in
   `scripts/verify/` uses them.
 

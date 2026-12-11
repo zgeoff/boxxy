@@ -119,8 +119,8 @@ interface RunningServer {
 
 Read [the server](../../architecture/server.md#the-middleware-chain) for the chain, `call.boxxy`,
 `call.as`, `call.refused` and [the authentication middleware](../../architecture/server.md#authentication),
-which are built. The public door serves MCP, but no app passes it the server's MCP tools yet. A
-call through those tools will run through the same chain as every other call.
+which are built. The public door serves [the server's MCP tools](../../architecture/server.md#mcp-tools),
+and each tool call runs through the same chain as every other call.
 
 A middleware names the caller, refuses a call, or acts on the answer. boxxy has no idea of a person
 or a permission of its own: the middleware decides who a caller is and what it may do.

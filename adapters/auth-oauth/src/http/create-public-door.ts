@@ -2,7 +2,7 @@ import type { Database } from 'bun:sqlite';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DEFAULT_PATHS, openMCPAuth } from '@zgeoff/mcp-auth';
-import type { MCPAuth, Requester, ServiceTokenFile } from '@zgeoff/mcp-auth';
+import type { Access, MCPAuth, Requester, ServiceTokenFile } from '@zgeoff/mcp-auth';
 import { createMCPHTTPApp } from '@zgeoff/mcp-auth/elysia';
 import { systemClock } from '@zgeoff/std';
 import { createAuthAdmin } from '../auth/create-auth-admin.ts';
@@ -21,7 +21,7 @@ import { pickBearerToken } from '../utils/pick-bearer-token.ts';
 import type { AuthClock, GrantScope } from '../utils/types.ts';
 import { isLoopbackHost } from './is-loopback-host.ts';
 import { normalizePublicURL } from './normalize-public-url.ts';
-import type { McpServe } from './types.ts';
+import type { DoorAccess, McpServe } from './types.ts';
 
 export interface ServiceTokensOptions {
   readonly file: string;
@@ -69,6 +69,10 @@ export interface PublicDoor {
 
   // Middleware for the server's chain: it names the caller of a call whose token the door issued.
   readonly middleware: OAuthMiddleware;
+
+  // Checks a bearer token, and answers who holds it, or null for a token the door never issued
+  // or one that expired or was revoked.
+  readonly verifyToken: (token: string) => Promise<DoorAccess | null>;
 
   // The OAuth server itself, for the test helpers that sign a client in.
   readonly auth: MCPAuth<GrantScope>;
@@ -180,6 +184,11 @@ export async function createPublicDoor(options: PublicDoorOptions): Promise<Publ
     },
     admin: createAuthAdmin({ auth, origin }),
     middleware: makeOAuthMiddleware(auth.verify),
+    verifyToken: async (token) => {
+      const access = await auth.verify(token);
+
+      return access === null ? null : toDoorAccess(access);
+    },
     auth,
     stop: async () => {
       sweep.stop();
@@ -276,5 +285,14 @@ function startSweep(
       isStopped = true;
       cancel?.();
     },
+  };
+}
+
+// The door's grant route approves each OAuth grant through the owner's passkey sign-in.
+function toDoorAccess(access: Access<GrantScope, null>): DoorAccess {
+  return {
+    kind: access.kind === 'oauth' ? 'passkey' : 'service',
+    clientName: access.clientName,
+    scopes: access.scopes,
   };
 }
