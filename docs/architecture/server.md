@@ -162,6 +162,7 @@ the copied history. It files nothing and refuses the copy in these cases:
 | --------------------------------------------------------------------------------------------- | -------------------- |
 | The store holds no item `from`.                                                               | `item_not_found`     |
 | `from` never ran `at`.                                                                        | `try_key_not_wanted` |
+| The draft's item type refuses the past item's fields.                                         | `fields_refused`     |
 | The draft's flow starts no run under `at` after the history, or cancels it, or ends the item. | `try_key_not_wanted` |
 | The run under `at` continues another run's session.                                           | `try_key_continues`  |
 

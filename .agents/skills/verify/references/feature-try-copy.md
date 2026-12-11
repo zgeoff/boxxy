@@ -11,7 +11,8 @@ again from that step. `try get` then shows each run beside the essay's own run u
 - copy: `try` with `--from` and `--at` files a try item whose history holds the essay's entries up
   to the first claim under `--at`, and nothing after it.
 - comparison: `try get` prints a `filed` line, then a `settled` line for each run the try settled,
-  each followed by a `compared` line with the essay's own run under the key, then a `state` line.
+  then a `state` line. A `compared` line follows each `settled` line whose key the essay settled
+  too, with the essay's own run under that key.
 - refusal: a copy at a key the essay never ran, or that the draft's flow doesn't ask for, is refused
   with `try_key_not_wanted`, and files nothing.
 - continued session: a copy at a key whose run continues another run's session is refused with
@@ -43,7 +44,7 @@ bun verify boxxy run --example -- draft put --base-commit example
 
 ## Gotchas
 
-- The example's runs take well under a minute, so each `minutes` reads 0.
+- The example's runs take well under a minute, so each `minutes` reads 0 or a tenth or two.
 - The draft holds the same files as the live version, but `draft/quick` and `draft/careful` race, in
   the try and in the essay. Either one can land first in each, so a `compared` line under either key
   can show `cancelled` on one side and an outcome on the other.

@@ -141,8 +141,7 @@ are built.
   working tree in the CLI, and send its files to a procedure on the server.
 - The MCP tools come from the same contract, with the same inputs, outputs and errors.
 - Every command prints one line of JSON on stdout, or JSON lines for a command that streams and for
-  `try get`. A
-  declared error goes to stderr in the declared shape.
+  `try get`. A declared error goes to stderr in the declared shape.
 - The CLI never prompts. A command that needs a choice fails, with the choices in `next`.
 - Every declared error has a `code`, a `message` and a `next`. A test walks the contract and
   fails on a declared error with no default `next`.
