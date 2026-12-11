@@ -1,5 +1,5 @@
 {
-  "name": "@boxxy/example-deployment",
+  "name": "@boxxy/deployment",
   "private": true,
   "description": "An unpublished deployment of invented steps, which boxxy's tests and verify journeys drive",
   "license": "MIT",

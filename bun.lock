@@ -164,7 +164,7 @@
       },
     },
     "examples/deployment": {
-      "name": "@boxxy/example-deployment",
+      "name": "@boxxy/deployment",
       "dependencies": {
         "@boxxy/kit": "workspace:*",
         "@boxxy/reporter-jsonl": "workspace:*",
@@ -467,13 +467,13 @@
 
     "@boxxy/contract": ["@boxxy/contract@workspace:libs/contract"],
 
+    "@boxxy/deployment": ["@boxxy/deployment@workspace:examples/deployment"],
+
     "@boxxy/dispatch": ["@boxxy/dispatch@workspace:modules/dispatch"],
 
     "@boxxy/engine": ["@boxxy/engine@workspace:libs/engine"],
 
     "@boxxy/evaluator-subprocess": ["@boxxy/evaluator-subprocess@workspace:adapters/evaluator-subprocess"],
-
-    "@boxxy/example-deployment": ["@boxxy/example-deployment@workspace:examples/deployment"],
 
     "@boxxy/git-subprocess": ["@boxxy/git-subprocess@workspace:adapters/git-subprocess"],
 
