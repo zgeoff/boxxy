@@ -2,9 +2,10 @@
 
 `boxxy` is the command a person or an agent runs in a deployment's repo. Each command is one
 procedure of boxxy's API contract, so the CLI, the MCP tools and the server share every input,
-output and error. The CLI adds only what the server can't do: it reads the deployment's working
-tree. `boxxy build` and `boxxy check` run on that tree without a server. Every other command calls
-the server through the contract's client.
+output and error. The server serves no MCP tool for a procedure whose tool description is `null`, as
+[the API contract](./contract.md#tool-names-and-descriptions) says. The CLI adds only what the
+server can't do: it reads the deployment's working tree. `boxxy build` and `boxxy check` run on that
+tree without a server. Every other command calls the server through the contract's client.
 
 The working tree is the folder the command runs in, which holds the deployment's source files.
 

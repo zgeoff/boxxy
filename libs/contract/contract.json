@@ -205,10 +205,6 @@
         "name": "deployment.plan",
         "effect": "read",
         "localOnly": false
-      },
-      "~mcp/tool": {
-        "name": "boxxy_deployment_plan",
-        "description": "Evaluates the working tree's flows over every open item and a sample of ended items, and returns the items whose wanted runs, verdicts or run inputs would change, the runs the changed flows never read, and each evaluation that faulted. Use it before you merge a deployment change, to see which open items it would move. To run a change on one item, put a draft with boxxy_draft_put and file a try with boxxy_try_file. It writes nothing and starts no run."
       }
     },
     "input": [
@@ -430,6 +426,34 @@
           "properties": {
             "next": {
               "default": "boxxy --help",
+              "type": "string"
+            },
+            "family": {
+              "default": "refused",
+              "type": "string",
+              "const": "refused"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        }
+      },
+      "draft_refused": {
+        "message": "The draft fails the build or the check.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy check",
               "type": "string"
             },
             "family": {
@@ -2235,7 +2259,7 @@
       },
       "~mcp/tool": {
         "name": "boxxy_try_file",
-        "description": "Files a try item on a draft, and returns the try's id and the try item's key. Pass type, title and fields to file a new item that runs from its first step, or pass from and at to copy a past item's history up to its first attempt under at, so the draft's flow runs that step again. Use it to try a deployment change on real work beside the live version. To see what a change would do without running it, use boxxy_deployment_plan, and to compare the try's runs with the past ones, use boxxy_try_get. A copy refuses a key the draft's flow doesn't ask for after the copied history, and a key whose run continues another run's session. A try item never becomes real work."
+        "description": "Files a try item on a draft, and returns the try's id and the try item's key. Pass type, title and fields to file a new item that runs from its first step, or pass from and at to copy a past item's history up to its first attempt under at, so the draft's flow runs that step again. Use it to try a deployment change on real work beside the live version. To compare the try's runs with the past ones, use boxxy_try_get. A copy refuses a key the draft's flow doesn't ask for after the copied history, and a key whose run continues another run's session. A try item never becomes real work."
       }
     },
     "input": [
@@ -2465,7 +2489,7 @@
           "type": "object",
           "properties": {
             "next": {
-              "default": "boxxy plan",
+              "default": "boxxy history pull --help",
               "type": "string"
             },
             "family": {

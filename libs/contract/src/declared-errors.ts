@@ -51,7 +51,7 @@ export const declaredErrors = {
   try_key_not_wanted: buildErrorMapItem(
     'refused',
     "The draft's flow does not ask for a run under that key after the copied history.",
-    'boxxy plan',
+    'boxxy history pull --help',
   ),
   try_key_continues: buildErrorMapItem(
     'refused',

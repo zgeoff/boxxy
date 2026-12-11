@@ -37,7 +37,7 @@ test.each([
   },
 );
 
-test.each(Object.keys(procedures))(
+test.each(Object.keys(procedures).filter((name) => name !== 'deployment.plan'))(
   'it gives the procedure %s an MCP tool name and description',
   (name) => {
     const procedure = getProcedureContractOrThrow(contract, name.split('.'));
@@ -48,6 +48,10 @@ test.each(Object.keys(procedures))(
     });
   },
 );
+
+test('it gives the plan no MCP tool, because the server refuses every plan', () => {
+  expect(getMcpToolMeta(contract.deployment.plan)).toBeUndefined();
+});
 
 test('it names every procedure in the table that middleware reads by name', () => {
   expect(Object.keys(procedures).toSorted()).toStrictEqual([

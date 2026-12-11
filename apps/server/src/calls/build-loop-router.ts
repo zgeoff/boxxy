@@ -61,10 +61,10 @@ export function buildLoopRouter(
           context: options.context,
           refuse: options.errors.call_refused,
           answer: () => {
-            throw options.errors.build_failed({
+            throw options.errors.draft_refused({
               message:
-                'The server plans no working tree. To see what a change does to a real item, put a draft and file a try on it.',
-              data: { next: 'boxxy item list' },
+                "The server refuses every plan: it doesn't evaluate a working tree's flows over the items yet. To see what a change does to a real item, put a draft and file a try on it.",
+              data: { next: 'boxxy draft put --help' },
             });
           },
         }),
@@ -186,7 +186,7 @@ export function buildLoopRouter(
                 .with({ kind: 'not-wanted' }, () =>
                   options.errors.try_key_not_wanted({
                     message: `The draft's flow does not ask for ${input.at} after the copied history.`,
-                    data: { next: 'boxxy plan' },
+                    data: { next: `boxxy history pull ${input.from}` },
                   }),
                 )
                 .with({ kind: 'continues' }, (continues) =>

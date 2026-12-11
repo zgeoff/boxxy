@@ -1192,28 +1192,40 @@ test.each([
   },
 );
 
-test('it refuses a plan and a try while its configuration refuses drafts, and lists no draft', async () => {
+test('it refuses a try while its configuration refuses drafts', async () => {
   const ctx = await setupTest();
   const server = await ctx.start([], undefined, [], 'refused');
 
-  const owner = server.client('owner');
+  const tried = server.client('owner').try.file({ draft: 'd_7c1e', from: 'memo/1', at: 'stamp/1' });
 
-  const plan = await owner.deployment
-    .plan({ files: { 'deployment.js': buildStampDeployment() }, sample: 0 })
-    .catch((error: unknown) => error);
-
-  const tried = await owner.try
-    .file({ draft: 'd_7c1e', from: 'memo/1', at: 'stamp/1' })
-    .catch((error: unknown) => error);
-
-  const drafts = await owner.draft.list({});
-
-  expect({ plan, tried, drafts }).toStrictEqual({
-    plan: expect.objectContaining({ code: 'build_failed' }),
-    tried: expect.objectContaining({ code: 'draft_not_found' }),
-    drafts: { drafts: [] },
-  });
+  expect(tried).rejects.toMatchObject({ code: 'draft_not_found' });
 });
+
+test('it lists no draft while its configuration refuses drafts', async () => {
+  const ctx = await setupTest();
+  const server = await ctx.start([], undefined, [], 'refused');
+  const drafts = await server.client('owner').draft.list({});
+
+  expect(drafts).toStrictEqual({ drafts: [] });
+});
+
+test.each(['refused', 'accepted'] as const)(
+  'it refuses every plan as a refused draft, with its configuration %s drafts',
+  async (drafts) => {
+    const ctx = await setupTest();
+    const server = await ctx.start([], undefined, [], drafts);
+
+    const plan = server
+      .client('owner')
+      .deployment.plan({ files: { 'deployment.js': buildStampDeployment() }, sample: 0 });
+
+    expect(plan).rejects.toMatchObject({
+      code: 'draft_refused',
+      message: expect.stringContaining('The server refuses every plan'),
+      data: { next: 'boxxy draft put --help' },
+    });
+  },
+);
 
 test("it lists each caller's own drafts once its configuration accepts drafts", async () => {
   const ctx = await setupTest();
