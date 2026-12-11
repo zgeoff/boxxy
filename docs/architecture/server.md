@@ -129,8 +129,7 @@ Once the configuration accepts drafts:
   `draft_limit_reached` before it builds the files, so it loads no version. It refuses even files
   that the caller already holds a draft of, so find that draft with `draft.list`. A draft's lifetime
   and the draft limit are in [`constants.ts`](../../apps/server/src/constants.ts). An expired draft
-  stops counting, but its version and evaluator stay loaded until the server restarts, and each try
-  item filed on it runs on to its end.
+  stops counting, but its version and evaluator stay loaded until the server restarts.
 - `draft.list` answers the caller's own drafts that have not expired.
 - `try.file` files a new item of the type on the caller's own draft, under the key `try/<try id>`,
   with a new try id, and the item runs on the draft's version. Each attempt of a try item passes the
@@ -139,6 +138,18 @@ Once the configuration accepts drafts:
 - A try item stays on its draft's version, because no call moves an item to another version. It
   takes real seats and counts in the live version's limits, as every item does, and each fact about
   it is marked as about a try, as [the envelope](./facts.md#the-envelope) says.
+
+When a draft expires, the server's draft expiry loop writes the expiry of each try filed on the
+draft, in one store transaction, at the loop's next pass. The loop runs on dispatch's interval. A
+try filed as its draft expires gets its expiry at the pass after its filing. The loop leaves an item
+on another draft, or on `live`, as it is.
+
+Each open item of the try, including each item that a try item's flow filed, holds with the reason
+`draft expired`, and each of its runs still going is cancelled, with `by: 'draft-expired'`. The item
+stays open and wants no run. [The refresh](./items.md#the-refresh-loop) never evaluates it again,
+even after a restart, so a message or an edit moves nothing. Dispatch stops each cancelled attempt
+through its worker at the attempt's next tick. The server calls no `endTry` when the item holds, so
+close the item to end its try.
 
 When the item that `try.file` filed ends, by its flow or by `item.close`, the server waits until
 dispatch has stopped each of the item's attempts through its worker. Then it calls each plug-in's
@@ -150,8 +161,9 @@ lands after the call by hand. A plug-in whose `endTry` throws is called again on
 holds up no other plug-in.
 
 The server keeps its drafts and the tries it ends in memory, as it keeps its versions. After a
-restart it holds no draft, and calls no `endTry` for a try filed before the restart. Close that
-try's pull requests and delete its branches by hand.
+restart it holds no draft, writes no expiry for a draft put before the restart, and calls no
+`endTry` for a try filed before the restart. Close that try's pull requests and delete its branches
+by hand.
 
 ## Items and runs
 

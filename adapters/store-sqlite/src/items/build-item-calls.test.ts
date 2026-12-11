@@ -6,6 +6,7 @@ import {
   fileItem,
   runRefresh,
   writeCancel,
+  writeDraftExpiry,
   writeMessage,
   writeRetry,
 } from '@boxxy/dispatch';
@@ -38,6 +39,8 @@ async function setupTest() {
 
   const read = <T>(work: (transaction: StoreTransaction) => Promise<T>) =>
     store.withTransaction(work);
+
+  let transactions = 0;
 
   const buildRefresh = (live: Version, now: number) => ({
     store,
@@ -179,6 +182,28 @@ async function setupTest() {
         }),
     } satisfies DispatchStore,
 
+    // the store, counting each transaction it opens
+    countingStore: {
+      withTransaction: (work) => {
+        transactions += 1;
+
+        return store.withTransaction(work);
+      },
+    } satisfies DispatchStore,
+
+    readTransactionCount: () => transactions,
+
+    // takes the first wanted run into a `starting` attempt
+    claim: (now: number) =>
+      claimNext({
+        store,
+        policy: { limits: [], pools: [definePool({ name: 'all', takes: {}, order: () => [] })] },
+        readWorkerPlugin: () => ({ plugin: 'writing', settings: {} }),
+        now,
+      }),
+
+    readEvaluation: (item: string) => read((transaction) => transaction.readEvaluation(item)),
+    readOpenAttempts: () => read((transaction) => transaction.readOpenAttempts()),
     readItem: (key: string) => read((transaction) => transaction.readItem(key)),
     readItems: () => read((transaction) => transaction.readItems({})),
     readHistory: (item: string) => read((transaction) => transaction.readHistory(item)),
@@ -1053,3 +1078,214 @@ test.each([
     });
   },
 );
+
+test('#writeDraftExpiry holds an open item of the expired try, and cancels its attempt going', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.putLive();
+
+  await ctx.file(live, {
+    key: 'try/t_1',
+    fields: { brief: 'Say hello' },
+    version: { kind: 'pinned', version: live.hash },
+    try: 't_1',
+    now: 1000,
+  });
+
+  await ctx.refreshAll(live, 2000);
+  await ctx.claim(3000);
+
+  await writeDraftExpiry({ store: ctx.store, tries: ['t_1'], now: 4000 });
+
+  const facts = await ctx.readFacts();
+  const evaluation = await ctx.readEvaluation('try/t_1');
+  const wanted = await ctx.readWantedRuns();
+  const attempts = await ctx.readOpenAttempts();
+
+  expect(facts.at(-1)).toStrictEqual({
+    sequence: expect.any(Number),
+    type: 'run.cancelled',
+    item: 'try/t_1',
+    at: '1970-01-01T00:00:04.000Z',
+    version: live.hash,
+    try: true,
+    run: { itemType: 'note', flow: 'write', step: 'draft', key: 'draft/1' },
+    by: 'draft-expired',
+  });
+
+  expect({
+    verdict: evaluation?.verdict,
+    wanted,
+    cancelled: attempts.map((attempt) => attempt.cancelled),
+  }).toStrictEqual({
+    verdict: { kind: 'hold', reason: 'draft expired', key: null },
+    wanted: [],
+    cancelled: [true],
+  });
+});
+
+test('#writeDraftExpiry writes neither the cancel nor the hold when its transaction rolls back', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.putLive();
+
+  await ctx.file(live, {
+    key: 'try/t_1',
+    fields: { brief: 'Say hello' },
+    version: { kind: 'pinned', version: live.hash },
+    try: 't_1',
+    now: 1000,
+  });
+
+  await ctx.refreshAll(live, 2000);
+  await ctx.claim(3000);
+
+  const write = writeDraftExpiry({ store: ctx.rollingBackStore, tries: ['t_1'], now: 4000 });
+
+  await write.catch(() => {});
+
+  expect(write).rejects.toThrow('the transaction rolled back');
+
+  const facts = await ctx.readFacts();
+  const evaluation = await ctx.readEvaluation('try/t_1');
+  const attempts = await ctx.readOpenAttempts();
+
+  expect({
+    cancels: facts.filter((fact) => fact.type === 'run.cancelled'),
+    verdict: evaluation?.verdict,
+    cancelled: attempts.map((attempt) => attempt.cancelled),
+  }).toStrictEqual({ cancels: [], verdict: { kind: 'waiting' }, cancelled: [false] });
+});
+
+test('#writeDraftExpiry writes the cancel and the hold in one store transaction', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.putLive();
+
+  await ctx.file(live, {
+    key: 'try/t_1',
+    fields: { brief: 'Say hello' },
+    version: { kind: 'pinned', version: live.hash },
+    try: 't_1',
+    now: 1000,
+  });
+
+  await ctx.refreshAll(live, 2000);
+  await ctx.claim(3000);
+
+  await writeDraftExpiry({ store: ctx.countingStore, tries: ['t_1'], now: 4000 });
+
+  expect(ctx.readTransactionCount()).toBe(1);
+});
+
+test('#writeDraftExpiry leaves an item of another try and a live item as they were', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.putLive();
+
+  await ctx.file(live, {
+    key: 'try/t_1',
+    fields: { brief: 'Say hello' },
+    version: { kind: 'pinned', version: live.hash },
+    try: 't_1',
+    now: 1000,
+  });
+
+  await ctx.file(live, {
+    key: 'try/t_2',
+    fields: { brief: 'Say hello' },
+    version: { kind: 'pinned', version: live.hash },
+    try: 't_2',
+    now: 1000,
+  });
+
+  await ctx.file(live, { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 });
+  await ctx.refreshAll(live, 2000);
+  await ctx.claim(3000);
+  await ctx.claim(3000);
+  await ctx.claim(3000);
+
+  await writeDraftExpiry({ store: ctx.store, tries: ['t_1'], now: 4000 });
+
+  const other = await ctx.readEvaluation('try/t_2');
+  const liveItem = await ctx.readEvaluation('note-1');
+  const attempts = await ctx.readOpenAttempts();
+
+  expect({
+    other: other?.verdict,
+    live: liveItem?.verdict,
+    cancelled: Object.fromEntries(attempts.map((attempt) => [attempt.item, attempt.cancelled])),
+  }).toStrictEqual({
+    other: { kind: 'waiting' },
+    live: { kind: 'waiting' },
+    cancelled: { 'try/t_1': true, 'try/t_2': false, 'note-1': false },
+  });
+});
+
+test('#runRefresh keeps the draft-expired hold of a try item that a message makes stale', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.putLive();
+
+  await ctx.file(live, {
+    key: 'try/t_1',
+    fields: { brief: 'Say hello' },
+    version: { kind: 'pinned', version: live.hash },
+    try: 't_1',
+    now: 1000,
+  });
+
+  await ctx.refreshAll(live, 2000);
+
+  await writeDraftExpiry({ store: ctx.store, tries: ['t_1'], now: 3000 });
+
+  await writeMessage({
+    store: ctx.store,
+    item: 'try/t_1',
+    name: 'nudge',
+    value: { note: 'Shorter.' },
+    by: 'tester',
+    live: live.hash,
+    now: 4000,
+  });
+
+  await ctx.refresh(live, 5000);
+
+  const evaluation = await ctx.readEvaluation('try/t_1');
+  const wanted = await ctx.readWantedRuns();
+
+  expect({ verdict: evaluation?.verdict, wanted }).toStrictEqual({
+    verdict: { kind: 'hold', reason: 'draft expired', key: null },
+    wanted: [],
+  });
+});
+
+test('#runRefresh keeps a try item held when its draft expires and a message lands during its evaluation', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.putLive();
+
+  await ctx.file(live, {
+    key: 'try/t_1',
+    fields: { brief: 'Say hello' },
+    version: { kind: 'pinned', version: live.hash },
+    try: 't_1',
+    now: 1000,
+  });
+
+  await ctx.refreshWhile(live, 2000, async () => {
+    await writeDraftExpiry({ store: ctx.store, tries: ['t_1'], now: 2000 });
+
+    await writeMessage({
+      store: ctx.store,
+      item: 'try/t_1',
+      name: 'nudge',
+      value: { note: 'Shorter.' },
+      by: 'tester',
+      live: live.hash,
+      now: 2000,
+    });
+  });
+
+  const evaluation = await ctx.readEvaluation('try/t_1');
+  const wanted = await ctx.readWantedRuns();
+
+  expect({ verdict: evaluation?.verdict, wanted }).toStrictEqual({
+    verdict: { kind: 'hold', reason: 'draft expired', key: null },
+    wanted: [],
+  });
+});

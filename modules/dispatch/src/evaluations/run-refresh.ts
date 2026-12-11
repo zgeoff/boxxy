@@ -3,6 +3,7 @@ import type { Filing } from '@boxxy/kit';
 import type { HistoryEntry } from '@boxxy/model';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
+import { draftExpiredReason } from '../constants.ts';
 import type {
   DispatchStore,
   GoingKey,
@@ -56,7 +57,8 @@ export async function runRefresh(input: RefreshInput): Promise<number> {
 }
 
 // Evaluates the item again while it stays stale: when its change count moved during the
-// evaluation, or its own write added entries. A pinned item whose version is gone stays stale.
+// evaluation, or its own write added entries. A pinned item whose version is gone, or a try item
+// held by its draft's expiry, stays stale.
 async function runItemRefresh(input: RefreshInput, key: string): Promise<void> {
   for (;;) {
     const state = await input.store.withTransaction((transaction) =>
@@ -111,6 +113,15 @@ async function readRefreshState(
   const evaluated = await transaction.readEvaluatedChanges(key);
 
   if (item === null || item.ended !== null || changes === null || changes === evaluated) {
+    return null;
+  }
+
+  // The stored hold outlasts the server's memory of the draft, a restart included.
+  const stored = await transaction.readEvaluation(key);
+
+  const verdict = stored?.verdict;
+
+  if (item.try !== null && verdict?.kind === 'hold' && verdict.reason === draftExpiredReason) {
     return null;
   }
 

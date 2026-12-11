@@ -82,3 +82,26 @@ test('it puts no draft past 20 that have not expired, and puts one again once on
     afterExpiry: ctx.drafts.put('owner', 'v20', 86_400_000),
   }).toStrictEqual({ full: null, afterExpiry: expect.objectContaining({ version: 'v20' }) });
 });
+
+test('it collects each try whose draft has expired, after a list and a put, until it is removed', () => {
+  const ctx = setupTest();
+  const old = ctx.drafts.put('owner', 'b3a9', 0);
+  const fresh = ctx.drafts.put('owner', 'c4d1', 50_000_000);
+
+  invariant(old && fresh, 'the put found the server full');
+
+  ctx.drafts.addTry(old, 't_1');
+  ctx.drafts.addTry(fresh, 't_2');
+  ctx.drafts.addTry(old, 't_3');
+  ctx.drafts.list('owner', 90_000_000);
+  ctx.drafts.put('owner', 'e5f2', 90_000_000);
+
+  const expired = ctx.drafts.collectExpiredTries(90_000_000);
+
+  ctx.drafts.removeTries(['t_1', 't_3']);
+
+  expect({ expired, afterRemove: ctx.drafts.collectExpiredTries(90_000_000) }).toStrictEqual({
+    expired: ['t_1', 't_3'],
+    afterRemove: [],
+  });
+});

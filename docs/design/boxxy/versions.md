@@ -115,10 +115,7 @@ The `Evaluator` port and the model lib's `ItemVersion` are built: read
   that version's schema. The server keeps a version's bundle stored while an open item is pinned to
   it or an attempt claimed under it is unsettled, and loads it again after a restart.
 - The server holds at most 20 drafts that have not expired, and refuses a put past that. A draft
-  expires 24 hours after it is put. Read [the server](../../architecture/server.md#drafts-and-tries) for the built drafts.
-- An item pinned to a draft that has expired holds with the reason `draft expired`, and gets no
-  further evaluation. This hold is not built yet. Until it is, the item runs on to its end, as
-  [the server](../../architecture/server.md#drafts-and-tries) says.
+  expires 24 hours after it is put. Read [the server](../../architecture/server.md#drafts-and-tries) for the built drafts, and for the hold of an item on a draft that has expired.
 - Read [the put](../../architecture/versions.md#the-put) for what a put of a commit stores and each fault that fails it.
 - A stored value is never parsed again, so a flow reads a field that a later version added as absent
   from an older result or message. [The check](../../architecture/kit.md#the-check) lets a live step's outcome, and a message a

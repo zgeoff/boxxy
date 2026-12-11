@@ -1,5 +1,5 @@
 import type { StoreTransaction, StoredItem } from '../types.ts';
-import { writeCancelEntry } from './write-cancel-entry.ts';
+import { writeGoingCancels } from './write-going-cancels.ts';
 
 export interface ItemEndedWrite {
   readonly item: StoredItem;
@@ -38,25 +38,10 @@ export async function writeItemEnded(
 
   await transaction.writeItemEnd({ key: item.key, reason: write.reason, value: write.value });
 
-  const open = await transaction.readOpenAttempts();
-
-  const going = new Map(
-    open
-      .filter((attempt) => attempt.item === item.key && !attempt.cancelled)
-      .map((attempt) => [attempt.key, attempt.step]),
-  );
-
-  for (const [key, step] of going) {
-    await writeCancelEntry(transaction, {
-      item: item.key,
-      itemType: item.type,
-      flow: item.flow,
-      key,
-      step,
-      version: write.version,
-      try: item.try !== null,
-      by: 'item-ended',
-      now: write.now,
-    });
-  }
+  await writeGoingCancels(transaction, {
+    item,
+    version: write.version,
+    by: 'item-ended',
+    now: write.now,
+  });
 }
