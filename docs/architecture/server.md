@@ -141,12 +141,14 @@ Once the configuration accepts drafts:
 
 When a draft expires, the server's draft expiry loop writes the expiry of each try filed on the
 draft, in one store transaction, at the loop's next pass. The loop runs on dispatch's interval. A
-try filed as its draft expires gets its expiry at the pass after its filing. An item on another
-draft, or on `live`, is left as it is. Each open item of the try, including each item that a try
-item's flow filed, holds with the reason `draft expired`, and each of its runs still going is
-cancelled, with `by: 'draft-expired'`. The item stays open and wants no run. The refresh evaluates
-it no more, even after a restart, so a message or an edit moves nothing. Dispatch stops each
-cancelled attempt through its worker at the attempt's next tick. The hold calls no `endTry`, so
+try filed as its draft expires gets its expiry at the pass after its filing. The loop leaves an item
+on another draft, or on `live`, as it is.
+
+Each open item of the try, including each item that a try item's flow filed, holds with the reason
+`draft expired`, and each of its runs still going is cancelled, with `by: 'draft-expired'`. The item
+stays open and wants no run. [The refresh](./items.md#the-refresh-loop) never evaluates it again,
+even after a restart, so a message or an edit moves nothing. Dispatch stops each cancelled attempt
+through its worker at the attempt's next tick. The server calls no `endTry` when the item holds, so
 close the item to end its try.
 
 When the item that `try.file` filed ends, by its flow or by `item.close`, the server waits until

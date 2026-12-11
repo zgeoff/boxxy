@@ -41,7 +41,7 @@ the item, its change count, its history, its going keys, its return counts, its 
 stored filings in one transaction. Then it evaluates the item in the evaluator of the item's
 version: the live version for an item on `live`, else the version the item is pinned to.
 
-The loop skips these stale items, and each stays stale:
+The loop never evaluates these stale items again, so each stays stale:
 
 - a pinned item whose version the server no longer keeps;
 - a try item whose stored evaluation holds with `draft expired`, so the hold that
