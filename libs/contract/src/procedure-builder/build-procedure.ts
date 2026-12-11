@@ -6,8 +6,7 @@ import { buildProcedureMeta } from '../find-procedure-meta.ts';
 import { buildToolMeta } from './build-tool-meta.ts';
 import { toolDescriptions } from './tool-descriptions.ts';
 
-// The start of every procedure: its name, effect and local-only mark, its tool's name and
-// description when it has a tool, and `call_refused`, which middleware can answer on any call.
+// Every procedure declares `call_refused`, because middleware can answer it on any call.
 export function buildProcedure(name: ProcedureName) {
   const procedure = oc
     .meta(buildProcedureMeta({ name, ...procedures[name] }))
