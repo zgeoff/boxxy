@@ -19,10 +19,10 @@ designed in [developing a deployment](../design/boxxy/dev-loop.md#commands).
 schema. The CLI's config hides four generated commands, and a hand-written command replaces each
 one, because each one reads the working tree: `build`, `check`, `plan` and `draft put`.
 
-The config also gives two commands shorter names than their procedures: `boxxy plan` and
-`boxxy why`. `@zgeoff/orpc-cli` refuses a word that is both a command and a group of commands, so
-`try.file` keeps its generated name, `boxxy try file`. The CLI runs `boxxy try` with any words but
-`get` or `file` after it as `boxxy try file`.
+The config also renames `boxxy plan` and `boxxy why` to words shorter than their procedures' paths.
+`@zgeoff/orpc-cli` refuses a word that is both a command and a group of commands, so `try.file`
+keeps its generated name, `boxxy try file`. The CLI runs `boxxy try` with any words but `get` or
+`file` after it as `boxxy try file`.
 
 `apps/cli/cli.json` holds the command tree, so a pull request that changes a command shows the
 change in its diff. It holds each generated command's usage line, flags and output schema. For the
@@ -43,8 +43,8 @@ threw.
 ### The try comparison
 
 `boxxy try` prints the filed try as one line of JSON. `boxxy try get <try>` is the generated command
-of `try.get`, so it takes `--input` as every generated command does. The CLI keeps what `try.get`
-answers, and prints one JSON line per part of it in place of the generated line, each with a `kind`:
+of `try.get`, so it takes `--input` as every generated command does. In place of the generated line,
+the CLI prints one JSON line per part of what `try.get` answers, each with a `kind`:
 
 1. `filed`: what `try.file` filed;
 2. `settled`: one line per run the try item settled, each followed by a `compared` line with the

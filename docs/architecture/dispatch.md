@@ -220,7 +220,7 @@ still open. So an attempt gets at most one `attempt.started`, and one `attempt.r
 `attempt.settled` after its `attempt.claimed`, never both. An attempt gets no `attempt.started` when
 the worker refused its start, or when its start answer stayed unknown past the timeout. The SQLite
 adapter rolls back a transaction that writes a history entry whose fact isn't in its outbox, and
-lets each fact back one entry at most. It makes two exceptions:
+lets each fact back one entry at most. It makes these exceptions:
 
 - A `filed-item-ended` entry needs no fact of its own, only a filed item that has ended.
 - A [copy](./server.md#copies) writes no fact for an entry it copies. The copied entry shares the

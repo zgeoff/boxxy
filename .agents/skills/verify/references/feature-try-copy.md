@@ -16,8 +16,8 @@ again from that step. `try get` then shows each run beside the essay's own run u
 - refusal: a copy at a key the essay never ran, or that the draft's flow doesn't ask for, is refused
   with `try_key_not_wanted`, and files nothing.
 - continued session: a copy at a key whose run continues another run's session is refused with
-  `try_key_continues`. Can't be driven: the example's steps run on the `fn` worker and the process
-  worker, which continue no session.
+  `try_key_continues`. You can't drive it, because the example's steps run on the `fn` worker and
+  the process worker, which continue no session.
 
 ## How a user reaches it
 

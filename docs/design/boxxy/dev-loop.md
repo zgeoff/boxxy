@@ -124,9 +124,9 @@ interface Plan {
 
 ### Drafts and tries
 
-Read [the server](../../architecture/server.md#drafts-and-tries) for `draft.put`, `draft.list`,
-`try.file`, both its fresh form and its copy of a past item, `try.get`, and the end of a try, which
-are built.
+These are built: read [the server](../../architecture/server.md#drafts-and-tries) for
+`draft.put`, `draft.list`, `try.file` in its fresh form and as a copy of a past item, `try.get`, and
+the end of a try.
 
 ### Why
 
@@ -178,9 +178,9 @@ are built.
 
 **Tries**
 
-- Read [the server](../../architecture/server.md#drafts-and-tries) for a try of an item type, a
-  copy of a past item, a try's comparison and a draft's expiry, and
-  [items](../../architecture/items.md) for a try item's filings, which are built.
+- These are built: read [the server](../../architecture/server.md#drafts-and-tries) for a try of
+  an item type, a copy of a past item, a try's comparison and a draft's expiry, and
+  [items](../../architecture/items.md) for a try item's filings.
 - A copy at a key whose run continues another run's session is refused with `try_key_continues`:
   the copy can't carry the session's files. Copy at the first key of the chain.
 
