@@ -32,7 +32,9 @@ flowchart LR
 Read [the server](../../architecture/server.md) for the start-up refusals, dispatch's loop and the
 outbox's sender, which are built. `@boxxy/server/adapters` exports `tokenAuth` as the sketch below
 imports it. In place of the sketch's `sqliteStore` and `bunBundler`, it exports
-`openSQLiteStore(path)` and `createBunBundler`. Feeds and `endTry` are not built yet.
+`openSQLiteStore(path)` and `createBunBundler`. Read
+[the server](../../architecture/server.md#drafts-and-tries) for `endTry`, which the server calls
+when a try's item ends. Feeds, and a call to `endTry` at a draft's expiry, are not built yet.
 
 `@boxxy/server` is a library. A server install calls its start function once, with every part it
 picks. The default entry in boxxy's repo passes only boxxy's own parts. In the server install,
@@ -191,31 +193,11 @@ The process worker is built. Read [the process worker](../../architecture/worker
 
 ### github
 
-Read [the GitHub plug-in](../../architecture/github-plugin.md) for the `merge` step, the merge job
-and its GitHub port, which are built. The port lists and closes a try's pull requests, but the
-server entry returns no `endTry` yet.
+Read [the GitHub plug-in](../../architecture/github-plugin.md) for the `merge` step, the merge job,
+its GitHub port, its configuration and its `endTry`, which are built.
 
 A flow that waits for a person's go-ahead sends a report, awaits the message that answers it, and
 puts the head the person saw in `heads`, as [reports and messages](./messages.md) shows.
-
-```ts
-// @boxxy/github/server
-export function github(config: GithubConfig): ServerPlugin {
-  return {
-    // …existing fields
-    // closes the try's draft pull requests and deletes its `try/<try id>/` branches
-    endTry: (tryID) => removeTryWork(port, tryID),
-  };
-}
-
-// the server install's configuration for @boxxy/github, with each secret resolved while the
-// server install parses it, so the plug-in gets plain values
-{
-  app: { id: 1234, privateKey: '-----BEGIN PRIVATE KEY-----\n…' },
-  repos: ['acme/widgets'], // the repos the merge job may write to
-  fetch, // the server install's own; only an adapter or a package calls fetch
-}
-```
 
 ### sink-jsonl and reporter-jsonl
 
@@ -223,17 +205,11 @@ Read [the JSONL sink and reporter](../../architecture/jsonl-plugins.md), which a
 
 ### The try boundary
 
-A try writes to the real repo, inside a space that can never land and that boxxy clears when the
-try ends. Dispatch passes each attempt its try, and each write worker confines its writes to it.
-For these plug-ins that means:
-
-- **A push by an agent** goes only to a branch under `try/<try id>/`, and the pull request it opens
-  is a draft labelled `try`. The agent worker puts the try's id in the agent's environment as
-  `BOXXY_TRY` and in its prompt's context.
-- **A merge** on a try answers `blocked` with the reason `try`, so a try never lands code, as
-  [the GitHub plug-in](../../architecture/github-plugin.md#where-the-job-refuses-to-write) says.
-- **The try's end** calls each plug-in's `endTry`. `@boxxy/github` closes the try's pull requests
-  and deletes their branches.
+The try boundary is built. Read [the server](../../architecture/server.md#drafts-and-tries) for
+the try's id that each attempt passes its worker and the call to each plug-in's `endTry`,
+[the SDK worker](../../architecture/worker-agent-sdk.md) for the agent's pushes to `try/<try id>/`
+branches, and [the GitHub plug-in](../../architecture/github-plugin.md) for the merge that a try
+never runs and the pull requests that `endTry` closes.
 
 ## Constraints
 
@@ -255,8 +231,6 @@ For these plug-ins that means:
 - When the SDK's structured output retries run out (`error_max_structured_output_retries`), the
   attempt fails and spends an attempt.
 - A server restart ends every agent query and command; each attempt reads `gone` and is returned. The host ends every command because it ends the server's whole process tree: a systemd stop kills the service's cgroup, and the hosted server runs in a container, whose stop kills every process in it. A server killed outside both, such as in a dev terminal, is the accepted risk below.
-- `endTry` closes only pull requests labelled `try` from branches under `try/<try id>/`, and a
-  second call for the same try does nothing.
 
 ## Decisions
 

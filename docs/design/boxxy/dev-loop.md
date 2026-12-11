@@ -122,36 +122,16 @@ interface Plan {
 
 ### Drafts and tries
 
-```ts
-const draft = await client.draft.put({ files, baseCommit });
-// → { draft: 'd_7c1e', version: 'b3a9…', expiresAt: '2026-03-03T10:15:00Z' }
-//   or error { code: 'draft_refused', message: 'The draft has 2 faults.', next: 'boxxy check' }
+Read [the server](../../architecture/server.md#drafts-and-tries) for `draft.put`, `draft.list`, a
+`try.file` of an item type, and the end of a try, which are built. A `try.file` that copies a past
+item is not built yet. The copy holds the past item's history before the first attempt under `at`,
+so the draft's flow asks for that run first:
 
-const fresh = await client.try.file({ draft: 'd_7c1e', type: 'bug', title: 'Retry the upload', fields });
+```ts
 const copy = await client.try.file({ draft: 'd_7c1e', from: 'item-412', at: 'build/1' });
 // → { try: 't_91c2', item: 'try/t_91c2' }
 //   or error { code: 'try_key_not_wanted', message: 'The draft's flow does not ask for build/1 after the copied history.', next: 'boxxy plan' }
 ```
-
-```ts
-// @boxxy/contract
-type TryFiling =
-  // an item of a type, filed on the draft; it runs from its first step to its end on try branches
-  | { readonly draft: string; readonly type: string; readonly title: string; readonly body?: string; readonly fields: Readonly<Record<string, unknown>> }
-  // A copy of a past item. The copy holds the past item's history before the first attempt under
-  // `at`, so the draft's flow asks for that run first.
-  | { readonly draft: string; readonly from: string; readonly at: string };
-
-interface TryFiled {
-  readonly try: string; // unique per try, so one draft can try one item twice
-  readonly item: string; // the try item's key, which holds the try's id
-}
-```
-
-A try writes to the real repo, on branches under `try/<try id>/`, and its pull requests are drafts
-labelled `try` that never merge. [Dispatch](./dispatch.md) passes each attempt its try, and
-[plug-ins](./plugins.md#the-try-boundary) says how GitHub's workers confine their writes to it and
-clear them when the try ends.
 
 ### Why
 
@@ -198,23 +178,14 @@ clear them when the try ends.
 
 **Drafts**
 
-- A draft is write-once: a second put of a changed tree makes a second draft.
-- A draft belongs to the caller who put it, and expires 24 hours after the put.
-- The server refuses a draft that fails the build or `checkDeployment`.
-- A draft loads as a version beside the live one. No item moves to it, and no source files on it.
-- The server holds at most 20 loaded drafts. It refuses a put past that with `draft_limit_reached`,
-  whose `next`, `boxxy draft list`, lists the caller's drafts.
+- Read [the server](../../architecture/server.md#drafts-and-tries) for the drafts, which are built.
 
 **Tries**
 
-- A try item's version is its draft, pinned at filing and never changed.
-- A try item never becomes real work. No command moves it to the live version.
-- A try item has `try: true` on every fact about it, takes real seats, and counts in real limits.
-- An item that a try item's flow files is a try item on the same draft. A try item's filing keys
-  are scoped to its try id, so a try's filing never binds to a live item or another try's.
-- When a draft expires, each open try item on it holds with the reason `draft expired`, and each
-  of its runs still going is cancelled.
-- Each `try.file` makes a new try id and a new item, whatever the draft and the past item.
+- Read [the server](../../architecture/server.md#drafts-and-tries) for a try of an item type, and
+  [items](../../architecture/items.md) for a try item's filings, which are built.
+- When a draft expires, each open try item on it holds with the reason `draft expired`, each of its
+  runs still going is cancelled, and the server calls each plug-in's `endTry` for its try.
 - A copy holds the past item's history up to the first claim under `at`, and nothing after it. An
   attempt's entry lands at its settle, so the store keeps each attempt's history sequence at its
   claim, and the copy cuts there.

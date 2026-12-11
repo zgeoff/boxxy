@@ -21,8 +21,8 @@ live, so the live version can lag the deployment repo's main branch. The next co
 compares against the live version's contracts.
 
 Read [the kit](./kit.md#the-check) for the check and its faults, and [the engine](./engine.md) for
-`evaluate` and `route`. Read [the versions design](../design/boxxy/versions.md) for drafts and
-keeping bundles across a restart, which are not built yet.
+`evaluate` and `route`. Read [the versions design](../design/boxxy/versions.md) for keeping bundles
+across a restart, which is not built yet.
 
 ## The bundle
 
@@ -53,10 +53,13 @@ returns that version, and stops the evaluator it started for the put.
 
 ## The put
 
-A put refuses every draft with `drafts-unavailable` before it builds anything. A draft is code
-nobody reviewed, and the child-process host still gives its evaluator the network and the
-filesystem. Read [the versions design](../design/boxxy/versions.md#constraints) for why an evaluator
-gets neither.
+Unless the server install's configuration accepts drafts, a put refuses every draft with
+`drafts-unavailable` before it builds anything. A draft is code nobody reviewed, and the
+child-process host gives its evaluator the network and the filesystem. Read
+[the server](./server.md#drafts-and-tries) for the setting, and
+[the versions design](../design/boxxy/versions.md#constraints) for why an evaluator gets neither. A
+draft's put runs the same steps as a commit's, and keeps the draft's version beside the live one
+without making it live.
 
 The puts run one at a time, so each commit is checked against the version that the put before it
 made live.

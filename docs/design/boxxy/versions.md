@@ -9,8 +9,8 @@ records the version it runs on when it is filed. [The engine](./engine.md) sends
 items to evaluate.
 
 Read [versions and the evaluator](../../architecture/versions.md) for the build, the put of a
-commit and the evaluator process, which are built. Drafts and keeping a bundle across a restart are
-not built yet.
+commit and the evaluator process, and [the server](../../architecture/server.md#drafts-and-tries)
+for drafts, which are built. Keeping a bundle across a restart is not built yet.
 
 ## Shape
 
@@ -115,7 +115,7 @@ The `Evaluator` port and the model lib's `ItemVersion` are built: read
   that version's schema. The server keeps a version's bundle stored while an open item is pinned to
   it or an attempt claimed under it is unsettled, and loads it again after a restart.
 - The server holds 20 drafts at most, and refuses a put past that. A draft expires 24 hours after it
-  is put.
+  is put. Read [the server](../../architecture/server.md#drafts-and-tries) for the built drafts.
 - An item pinned to a draft that has expired holds with the reason `draft expired`, and gets no
   further evaluation.
 - Read [the put](../../architecture/versions.md#the-put) for what a put of a commit stores and each fault that fails it.
@@ -131,7 +131,9 @@ The `Evaluator` port and the model lib's `ItemVersion` are built: read
 - The server starts every evaluator with no network access and no filesystem beyond its bundle. On
   a host that can't give both, the server loads the live version, which is reviewed code, and
   refuses every draft put with a declared error. Until the [open question](#open-questions) is
-  settled, `Versions.put` returns `drafts-unavailable` for every draft.
+  settled, a server install leaves drafts refused in its configuration, and `Versions.put` returns
+  `drafts-unavailable` for every draft, as [the server](../../architecture/server.md#drafts-and-tries)
+  says.
 - Read [the evaluator](../../architecture/versions.md#the-evaluator) for the globals it removes and the fresh
   context each request gets.
 - One evaluator runs per loaded version. The server kills an evaluator that passes 100 ms on one

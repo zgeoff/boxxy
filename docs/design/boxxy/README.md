@@ -212,7 +212,7 @@ adapters/  store-sqlite · git-subprocess
            auth-token              built: middleware that names a caller from a plain token
 plugins/   worker-agent-sdk        built: runs each agent session through the Claude Agent SDK
            worker-process          built: runs a command in a worktree, for a plug-in that parses its output
-           github                  built but for endTry: the merge step, the merge job, its port
+           github                  built: the merge step, the merge job, its port and its endTry
            reporter-jsonl          built: the built-in reporter, a JSON-lines file
            sink-jsonl              built: the built-in fact sink, a JSON-lines file
 packages/  testing                 history fixtures, and the engine's evaluate
