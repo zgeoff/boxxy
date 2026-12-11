@@ -23,6 +23,7 @@ async function setupTest() {
     commandPath: string,
     raw: unknown,
     commandEndpoints: Readonly<Record<string, string>>,
+    signal: AbortSignal = AbortSignal.timeout(30_000),
   ): Promise<unknown> => {
     const command = verifyRegistry.commands.get(commandPath);
 
@@ -42,13 +43,13 @@ async function setupTest() {
       feature: null,
       endpoints: commandEndpoints,
       drivers: {},
-      exec: spawnCommand,
+      exec: (argv) => spawnCommand(argv),
       evidence: {
         directory: path.join(folder, 'evidence'),
         writeFile: () => Promise.reject(new Error('these commands write no evidence')),
         addFile: () => Promise.reject(new Error('these commands write no evidence')),
       },
-      signal: AbortSignal.timeout(30_000),
+      signal,
       emit: () => {},
     });
   };
@@ -111,6 +112,27 @@ test('#boxxy wait shows the verdict of a filed essay once its flow settles', asy
       proofread: 'clean',
     },
   });
+});
+
+test('#boxxy wait stops at its deadline when the server never answers', async () => {
+  const ctx = await setupTest();
+
+  const silent = Bun.listen({
+    hostname: '127.0.0.1',
+    port: 0,
+    socket: { data: () => {} },
+  });
+
+  registerTestCleanup(() => silent.stop(true));
+
+  const waiting = ctx.runCommand(
+    'boxxy wait',
+    { item: 'essay-tides' },
+    { ...ctx.endpoints, boxxy: `http://127.0.0.1:${silent.port}` },
+    AbortSignal.timeout(200),
+  );
+
+  expect(waiting).rejects.toThrow();
 });
 
 test("#boxxy run passes the CLI's plain text through as text", async () => {

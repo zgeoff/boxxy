@@ -76,7 +76,11 @@ export const verifyRegistry: Wringer = createWringer({ name: 'boxxy-verify' })
     data: z.null(),
     timeoutMs: 10_000,
     run: async (_input, ctx) => {
-      await runBoxxyChecked(spawnCommand, readEndpoint(ctx.endpoints, 'boxxy'), ['item', 'list']);
+      await runBoxxyChecked(
+        (argv) => spawnCommand(argv, ctx.signal),
+        readEndpoint(ctx.endpoints, 'boxxy'),
+        ['item', 'list'],
+      );
 
       return null;
     },
@@ -153,12 +157,13 @@ interface WaitContext {
 
 // Dispatch's loop moves an item on its own a short interval after each change, so the wait asks
 // again until the stored verdict leaves `waiting`, or the command's signal ends it. wringer refuses
-// its exec to a read, so the read runs the CLI itself.
+// its exec to a read, so the read runs the CLI itself, and the signal kills a stalled CLI.
 async function waitForVerdict(ctx: WaitContext, item: string): Promise<unknown> {
   const url = readEndpoint(ctx.endpoints, 'boxxy');
+  const exec: Exec = (argv) => spawnCommand(argv, ctx.signal);
 
   for (;;) {
-    const answer = await runBoxxyChecked(spawnCommand, url, ['why', item]);
+    const answer = await runBoxxyChecked(exec, url, ['why', item]);
 
     const why = whySchema.parse(answer);
 

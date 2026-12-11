@@ -26,14 +26,24 @@ export function runBoxxy(
   ]);
 }
 
-export async function spawnCommand(argv: readonly string[]): Promise<CommandResult> {
-  const command = Bun.spawn([...argv], { stdout: 'pipe', stderr: 'pipe' });
+// The signal kills the process, and then the call throws its reason.
+export async function spawnCommand(
+  argv: readonly string[],
+  signal?: AbortSignal,
+): Promise<CommandResult> {
+  const command = Bun.spawn([...argv], {
+    stdout: 'pipe',
+    stderr: 'pipe',
+    ...(signal === undefined ? {} : { signal }),
+  });
 
   const [exitCode, stdout, stderr] = await Promise.all([
     command.exited,
     new Response(command.stdout).text(),
     new Response(command.stderr).text(),
   ]);
+
+  signal?.throwIfAborted();
 
   return { exitCode, stdout, stderr };
 }
