@@ -66,7 +66,8 @@ export const essayFlow = defineFlow({
 
     const text = winner.result.value.text;
 
-    // a filing's key is the new item's own key, so it names the essay to stay unique in the store
+    // A filing binds to any item the store already holds under its key, so the key names the essay,
+    // and no other essay's filing binds to this proofread.
     const proofread = await tools.items.file('proofread', `${item.key}/proofread`, {
       title: `Proofread: ${item.title}`,
       fields: { text },
