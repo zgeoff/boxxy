@@ -72,7 +72,9 @@ The job reaches GitHub through a port with two adapters: one on GitHub's REST AP
 fake for the job's tests. The port also lists and closes a try's pull requests: the open pull
 requests labelled `try` from branches under `try/<try id>/`. It lists only pull requests from
 branches of the repo itself, never from a fork. It deletes each branch before it closes the pull
-request, so after a failed delete the pull request stays open and the next list finds it again.
+request, so after a failed delete the pull request stays open and the next list finds it again. It
+also lists and deletes each branch under `try/<try id>/`, with or without a pull request, through
+GitHub's matching-refs call.
 
 The adapter acts as a GitHub App. For each call it signs a JWT with the App's private key, looks up
 the App's installation on the call's repo, and mints that installation's token. It holds no token
@@ -88,9 +90,11 @@ A plug-in imports only libs and other plug-ins, so the server entry declares the
 from lib types, as [the JSONL sink and reporter](./jsonl-plugins.md#the-server-entry) do. When you
 change the server's plug-in type, change this shape in the same pull request.
 
-The server entry's `endTry` closes each of the try's pull requests and deletes its branch, through
-the port. When the server calls it after a try's item ends, a close that fails leaves the rest open,
-and the server calls `endTry` again on its next pass.
+The server entry's `endTry` closes each of the try's pull requests and deletes its branch, then
+deletes each branch of the try that has no pull request open, such as one whose pull request the
+worker never opened. It works through the port. When the server calls it after a try's item ends, a
+close or a delete that fails leaves the rest in place, and the server calls `endTry` again on its
+next pass.
 
 The plug-in's tests answer GitHub's REST calls from MSW handlers. The root test preload starts the
 one MSW network of the test process, so a test anywhere in the repo that calls an outside host

@@ -64,6 +64,31 @@ test('it lists only the work of the try asked for, and records each close', asyn
   });
 });
 
+test('it lists the branches of the try that no close or delete took', async () => {
+  const fake = createFakeGithubPort({
+    pullRequests: {},
+    refusal: null,
+    tryWork: [{ ref: { repo: 'acme/widgets', number: 413 }, branch: 'try/try_3/polish' }],
+    tryBranches: [
+      { repo: 'acme/widgets', branch: 'try/try_3/polish' },
+      { repo: 'acme/widgets', branch: 'try/try_3/upload' },
+      { repo: 'acme/widgets', branch: 'try/try_3/notes' },
+      { repo: 'acme/widgets', branch: 'try/try_4/polish' },
+    ],
+  });
+
+  await fake.port.closeTryWork({
+    ref: { repo: 'acme/widgets', number: 413 },
+    branch: 'try/try_3/polish',
+  });
+
+  await fake.port.removeTryBranch({ repo: 'acme/widgets', branch: 'try/try_3/notes' });
+
+  expect(fake.port.listTryBranches('try_3')).resolves.toStrictEqual([
+    { repo: 'acme/widgets', branch: 'try/try_3/upload' },
+  ]);
+});
+
 test('it reads moved, with no checks, for an open pull request at a head other than every head', () => {
   const ctx = setupTest();
   const reading = ctx.port.readPullRequest({ repo: 'acme/widgets', number: 412 }, ['1e0d3f4']);

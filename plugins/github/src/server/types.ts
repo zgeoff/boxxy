@@ -67,6 +67,12 @@ export interface TryWork {
   readonly branch: string;
 }
 
+// A branch of a repo the port lists, under `try/<try id>/`, with or without a pull request.
+export interface TryBranch {
+  readonly repo: string;
+  readonly branch: string;
+}
+
 export interface GithubPort {
   // reads the checks only when the head is every head in `heads`
   readonly readPullRequest: (
@@ -78,4 +84,8 @@ export interface GithubPort {
 
   // deletes the pull request's branch, then closes it
   readonly closeTryWork: (work: TryWork) => Promise<void>;
+  readonly listTryBranches: (tryID: string) => Promise<readonly TryBranch[]>;
+
+  // a branch already gone counts as deleted
+  readonly removeTryBranch: (branch: TryBranch) => Promise<void>;
 }
