@@ -181,13 +181,14 @@ sends a batch to every sink of every plug-in, then offers every reporter of ever
 after its cursor. The outbox keeps no memory of a refusal, and sends a refused batch or fact again
 on the next call. So the sender remembers each sink that answered `refused-batch` or `refused-sink`,
 and each reporter that answered `refused`, and sends it nothing more until the server starts again.
-After a restart, the sender sends the refused batch or fact again. A sink that throws counts as one
-that answered `retry`, so it holds up no other sink and no reporter, whatever value it throws. A
-throw marks no batch for a retry, so unless an earlier `retry` answer marked one, the next pass
-sends the facts after the sink's cursor, with any fact written since added.
+After a restart, the sender sends the refused batch or fact again. A sink that throws holds up no
+other sink and no reporter, whatever value it throws, and its cursor stays where it was. Unlike a
+`retry` answer, a throw marks no batch, so the next pass sends the facts after the sink's cursor,
+with any fact written since added.
 
-The sender reads a fact's bindings from the version the fact names. When the server no longer keeps
-that version, the reporter's cursor stays before the fact, and the next pass offers it again.
+The sender reads a fact's bindings from the version the fact's item runs on. When the server no
+longer keeps that version, the reporter's cursor stays before the fact, and the next pass offers it
+again.
 
 The server logs each refusal to stderr. It also logs the reason a sink or a reporter can't take its
 facts, and logs it again only after the reason changes or the reader takes them, so a reader stuck
