@@ -176,6 +176,33 @@ test('it lists each branch of the try, with or without a pull request, in each i
   ]);
 });
 
+test('it lists the branches of the try in each repo when another installed repo has no commits', () => {
+  const ctx = setupTest();
+
+  ctx.startGithub({
+    installations: { 'acme/widgets': 55, 'acme/gadgets': 56 },
+    pullRequests: [],
+    checkRuns: [],
+    statuses: [],
+    branches: [
+      { repo: 'acme/widgets', name: 'try/try_3/upload', ruleChecks: [], classicChecks: null },
+    ],
+    mintStatus: 201,
+    mergeRefusal: null,
+    deletedBranches: [],
+  });
+
+  mockNetwork.use(
+    http.get('https://api.github.com/repos/acme/gadgets/git/matching-refs/heads/*', () =>
+      HttpResponse.json({ message: 'Git Repository is empty.' }, { status: 409 }),
+    ),
+  );
+
+  expect(ctx.port.listTryBranches('try_3')).resolves.toStrictEqual([
+    { repo: 'acme/widgets', branch: 'try/try_3/upload' },
+  ]);
+});
+
 test('it deletes a branch of the try, and a second delete of it changes nothing', async () => {
   const ctx = setupTest();
 
