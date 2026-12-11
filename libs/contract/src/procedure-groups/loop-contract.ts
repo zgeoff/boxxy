@@ -127,7 +127,7 @@ const comparedRunSchema = z.object({
   key: runKeySchema,
   past: runResultSchema.describe("The past item's newest settled attempt under the key."),
   valueDiff: keysSchema.describe(
-    'The paths where the two outcomes\' values differ, such as `pullRequest.head`, with a name that holds a dot, a bracket or a quote as `["a.b"]`; an empty path is the whole value.',
+    'The paths where the two outcomes\' values differ, such as `pullRequest.head`, with the empty name or a name that holds a dot, a bracket or a quote in brackets, such as `["a.b"]`; an empty path is the whole value.',
   ),
 });
 

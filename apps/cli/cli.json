@@ -793,7 +793,7 @@
                   "type": "object"
                 },
                 "valueDiff": {
-                  "description": "The paths where the two outcomes' values differ, such as `pullRequest.head`, with a name that holds a dot, a bracket or a quote as `[\"a.b\"]`; an empty path is the whole value.",
+                  "description": "The paths where the two outcomes' values differ, such as `pullRequest.head`, with the empty name or a name that holds a dot, a bracket or a quote in brackets, such as `[\"a.b\"]`; an empty path is the whole value.",
                   "items": {
                     "type": "string"
                   },
