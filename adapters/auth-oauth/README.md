@@ -62,8 +62,7 @@ const door = await createPublicDoor({
   `client_credentials` grant. It reads the file again on SIGHUP, and passes each outcome to
   `onReload`: the clients replaced, or the old clients kept with the reason.
 - `mintServiceSecret()` draws a service client's secret and its digest, for the file.
-- `./test-utils/authorize-test-client` signs a client in through `door.auth` with a stub passkey,
-  for tests.
+- In tests, `./test-utils/authorize-test-client` signs a client in through `door.auth`.
 
 ## Documentation
 
