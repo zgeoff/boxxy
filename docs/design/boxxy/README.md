@@ -216,7 +216,7 @@ plugins/   worker-agent-sdk        built: runs each agent session through the Cl
            reporter-jsonl          built: the built-in reporter, a JSON-lines file
            sink-jsonl              built: the built-in fact sink, a JSON-lines file
 packages/  testing                 history fixtures, and the engine's evaluate
-examples/  deployment              an unpublished deployment of invented steps
+examples/  deployment              built: an unpublished deployment of invented steps
 ```
 
 These packages are removed: `modules/closeout`, `modules/planning`, `modules/train`, `adapters/review-noslop`,

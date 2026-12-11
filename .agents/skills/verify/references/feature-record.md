@@ -20,7 +20,7 @@ record from those files, one JSON line each.
 ## How to drive it
 
 Carry an essay to its end as [carry-item](feature-carry-item.md) says, then read what boxxy wrote
-about it.
+about it. The commands below name `essay-tides`. Give them the key you carried instead.
 
 ```wringer
 bun verify boxxy record --item essay-tides

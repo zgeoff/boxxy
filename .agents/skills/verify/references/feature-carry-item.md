@@ -18,7 +18,8 @@ and ends as `published` once that item ends.
 ## How a user reaches it
 
 - The owner runs `boxxy item file` with the type `essay`, a key, a title, and fields with a `topic`
-  and a `words` count up to 2000.
+  and a `words` count up to 2000. An essay of more words holds, as [hold-item](feature-hold-item.md)
+  says.
 
 ## How to drive it
 

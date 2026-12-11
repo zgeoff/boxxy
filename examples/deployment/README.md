@@ -1,8 +1,9 @@
 # Example deployment
 
-An unpublished deployment of invented writing steps. The repo's tests and `bun verify` drive it. It
-imports only what a deployment in another repo imports: the kit, zod, and the plug-ins' declaration
-entries.
+An unpublished deployment of invented writing steps. The repo's tests and `bun verify` drive it. Its
+declarations import only what a deployment in another repo imports: the kit, zod, and the plug-ins'
+declaration entries. The code in `src/writing/server/` also imports the kit's and the process
+worker's server entries.
 
 - An `essay` item outlines its topic, races a quick draft on the `fn` worker against a careful draft
   on the process worker, files a `proofread` item for the draft that landed first, and ends

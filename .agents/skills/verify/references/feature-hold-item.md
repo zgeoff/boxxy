@@ -9,8 +9,9 @@ owner closes the held essay, and it ends with the reason the owner gave.
   reason `outline refused: …`. It wants no run.
 - close: `item close` ends the held essay, and the record gains its `item.ended` fact with the
   owner's reason.
-- retry: `run retry` refuses the refused outline's key, because the outline settled and its key has
-  attempts left. Can't be driven to a new outline: the outline's rule refuses the same essay again.
+- retry: `run retry` on the outline's key answers `key_not_used_up`, because the flow holds on its
+  own and the outline used none of its budget. Can't be driven to a new outline: the outline's rule
+  refuses the same essay again.
 
 ## How a user reaches it
 
@@ -34,6 +35,8 @@ bun verify boxxy record --item essay-rivers
 
 ## Gotchas
 
+- Each check files a new item, so replace `essay-rivers` with a key no earlier check in the run
+  used.
 - `boxxy why` shows the stored evaluation, which keeps the hold after the close. Read the end in the
   record, or in `item list`, where the essay is no longer live.
 - boxxy writes no `item.held` fact, so a hold adds no line to the record or the reports. Read the
