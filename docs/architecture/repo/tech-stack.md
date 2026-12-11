@@ -86,10 +86,10 @@ Return an expected failure as one variant of a union type, so boxxy needs no res
 
 CI runs the shared checks in the `pr / checks` job of `pr.yml`, which repo-sync delivers. The
 `BUN_CHECK_SCRIPTS` repo variable, set in GitHub, lists the root scripts the job runs:
-`audit deadcode format:check lint:full typecheck boundaries check:test-layout prose test`. The job
-also runs each docs check that `check:docs` lists, as a separate step. The type-aware lint and the
-dead-code check run only in CI, which keeps them off an agent's host, where memory may be short.
-Locally, run `typecheck`, `lint` and `test`.
+`audit deadcode format:check lint:full typecheck boundaries check:test-layout prose test verify:lint`.
+The job also runs each docs check that `check:docs` lists, as a separate step. The type-aware lint
+and the dead-code check run only in CI, which keeps them off an agent's host, where memory may be
+short. Locally, run `typecheck`, `lint` and `test`.
 
 ### What repo-sync delivers
 
