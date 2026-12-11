@@ -977,6 +977,55 @@ test('it faults with input-refused when the step refuses the input', async () =>
   });
 });
 
+test("it starts a run with the input as the step's input schema parsed it", async () => {
+  const ctx = setupTest();
+
+  const shout = defineStep({
+    name: 'shout',
+    input: z.object({ text: z.string().transform((text) => `${text}!`) }),
+    outcomes: { shouted: z.object({}) },
+  });
+
+  const shoutV1 = defineRecipe(shout, {
+    name: 'shout-v1',
+    worker: defineWorker({ name: 'shouter', settings: z.object({}) }),
+    settings: {},
+    attempts: 1,
+    timeoutMinutes: null,
+  });
+
+  const flow = defineFlow({
+    name: 'write',
+    input: z.object({ brief: z.string() }),
+    steps: { shout },
+    recipes: { shout: shoutV1 },
+    run(_item, steps) {
+      void steps.shout.start('shout/1', { text: 'hi' });
+    },
+  });
+
+  const evaluation = await ctx.evaluateFlow({ flow, history: [] });
+
+  expect(evaluation).toStrictEqual({
+    intents: [
+      {
+        kind: 'start',
+        key: 'shout/1',
+        step: 'shout',
+        recipe: 'shout-v1',
+        state: 'wanted',
+        input: { text: 'hi!' },
+        continues: null,
+        fields: {},
+      },
+    ],
+    verdict: { kind: 'waiting' },
+    reads: ['shout/1'],
+    awaits: [],
+    faults: [],
+  });
+});
+
 test('it faults with fields-refused when the item type refuses the item fields', async () => {
   const ctx = setupTest();
 

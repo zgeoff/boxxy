@@ -48,10 +48,25 @@ async function setupTest() {
     throw Object.create(null);
   });
 
+  const announce = defineStep({
+    name: 'announce',
+    input: z.object({ text: z.string().transform((text) => `${text}!`) }),
+    outcomes: { announced: z.object({ text: z.string() }) },
+  });
+
+  const shout = defineFunction({ name: 'shout', step: announce, settings: z.object({}) });
+
+  const shoutBody: FunctionBody = hostFunction(shout, (input) => {
+    ran.push({ input });
+
+    return Promise.resolve({ outcome: 'announced', value: { text: input.text } });
+  });
+
   const worker = createFunctionWorker({
     functions: new Map([
       ['measure', body],
       ['crash', crashBody],
+      ['shout', shoutBody],
     ]),
     clock: createFakeClock(),
   });
@@ -177,6 +192,38 @@ test('it fails an attempt whose settings the function schema refuses, and runs n
   expect({ reading, ran: ctx.ran }).toStrictEqual({
     reading: { kind: 'failed', reason: expect.any(String), usage: { kind: 'unavailable' } },
     ran: [],
+  });
+});
+
+test('it hands the function the input the start request holds, with no second parse', async () => {
+  const ctx = await setupTest();
+
+  await ctx.worker.start(
+    buildMockStartRequest({
+      attemptId: 'at_9',
+      step: 'announce',
+      function: 'shout',
+      input: { text: 'hi!' },
+    }),
+  );
+
+  const reading = await waitFor(async () => {
+    const read = await ctx.worker.read({ attemptId: 'at_9', session: 'at_9' });
+
+    invariant(read.kind !== 'going', 'the function is still going');
+
+    return read;
+  });
+
+  expect({ reading, ran: ctx.ran }).toStrictEqual({
+    reading: {
+      kind: 'done',
+      outcome: 'announced',
+      value: { text: 'hi!' },
+      usage: { kind: 'unavailable' },
+      touched: [],
+    },
+    ran: [{ input: { text: 'hi!' } }],
   });
 });
 

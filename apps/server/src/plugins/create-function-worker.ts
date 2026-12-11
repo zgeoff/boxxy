@@ -70,18 +70,18 @@ export function createFunctionWorker(dependencies: FunctionWorkerDependencies): 
   };
 }
 
-// Parses the input and the settings with the function's schemas, then runs it. A throw fails the
-// attempt with its message.
+// Parses the settings with the function's schema, then runs it. The input comes already parsed by
+// the step's input schema, and a second parse would run a transform or a default again. A throw
+// fails the attempt with its message.
 async function runFunction(
   body: FunctionBody,
   request: StartRequest,
   running: Running,
 ): Promise<void> {
   try {
-    const input = await body.function.step.input.parseAsync(request.input);
     const settings = await body.function.settings.parseAsync(request.settings);
 
-    const result = await body.run(input, {
+    const result = await body.run(request.input, {
       settings,
       signal: running.controller.signal,
       attemptId: request.attemptId,
