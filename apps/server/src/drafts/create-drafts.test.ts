@@ -89,7 +89,7 @@ test("it marks a try expired once its draft expires, and keeps it so after the d
 
   invariant(draft, 'the put found the server full');
 
-  ctx.drafts.addTry(draft.id, 't_1');
+  ctx.drafts.addTry(draft, 't_1');
 
   const before = ctx.drafts.isTryExpired('t_1', 1000);
   const expired = ctx.drafts.isTryExpired('t_1', 86_400_000);
@@ -111,9 +111,9 @@ test('it collects each expired draft with its tries, after a list and a put, unt
 
   invariant(old && fresh, 'the put found the server full');
 
-  ctx.drafts.addTry(old.id, 't_1');
-  ctx.drafts.addTry(fresh.id, 't_2');
-  ctx.drafts.addTry(old.id, 't_3');
+  ctx.drafts.addTry(old, 't_1');
+  ctx.drafts.addTry(fresh, 't_2');
+  ctx.drafts.addTry(old, 't_3');
   ctx.drafts.list('owner', 90_000_000);
   ctx.drafts.put('owner', 'e5f2', 90_000_000);
 

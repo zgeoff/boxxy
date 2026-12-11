@@ -1,4 +1,3 @@
-import invariant from 'tiny-invariant';
 import { draftLifetimeMs, maxDrafts } from '../constants.ts';
 
 export interface Draft {
@@ -36,7 +35,7 @@ export interface Drafts {
   readonly find: (id: string, owner: string, nowMs: number) => Draft | null;
 
   // keeps the try filed on the draft, for as long as the server runs
-  readonly addTry: (id: string, tryID: string) => void;
+  readonly addTry: (draft: Draft, tryID: string) => void;
 
   // true once the draft the try was filed on has expired; false for a try filed on no draft
   readonly isTryExpired: (tryID: string, nowMs: number) => boolean;
@@ -91,11 +90,7 @@ export function createDrafts(): Drafts {
     find: (id, owner, nowMs) =>
       collectUnexpired(nowMs).find((draft) => draft.id === id && draft.owner === owner) ?? null,
 
-    addTry: (id, tryID) => {
-      const draft = held.find((candidate) => candidate.id === id);
-
-      invariant(draft, `the try ${tryID} was filed on no draft ${id}`);
-
+    addTry: (draft, tryID) => {
       tries.set(tryID, draft);
     },
 

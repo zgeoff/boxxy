@@ -177,7 +177,7 @@ export function buildLoopRouter(
 
             invariant(filed.kind === 'filed', `the new try item ${key} was already filed`);
 
-            dependencies.drafts.addTry(draft.id, tryID);
+            dependencies.drafts.addTry(draft, tryID);
             dependencies.tries.add(tryID, key);
 
             return { try: tryID, item: key };

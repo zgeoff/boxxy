@@ -65,7 +65,7 @@ test("it holds the items of an expired draft's tries, and then forgets the draft
 
   invariant(draft, 'the put found the server full');
 
-  ctx.drafts.addTry(draft.id, 't_1');
+  ctx.drafts.addTry(draft, 't_1');
 
   await ctx.seed.tryItem('try/t_1', 't_1', 'b3a9');
 
@@ -88,7 +88,7 @@ test('it holds nothing of a draft that has not expired', async () => {
 
   invariant(draft, 'the put found the server full');
 
-  ctx.drafts.addTry(draft.id, 't_1');
+  ctx.drafts.addTry(draft, 't_1');
 
   await ctx.seed.tryItem('try/t_1', 't_1', 'b3a9');
 
@@ -108,7 +108,7 @@ test('it keeps an expired draft whose expiry write fails, so the next pass write
 
   invariant(draft, 'the put found the server full');
 
-  ctx.drafts.addTry(draft.id, 't_1');
+  ctx.drafts.addTry(draft, 't_1');
   ctx.clock.advance(86_400_000);
 
   const pass = ctx.runFailingPass();
