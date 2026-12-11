@@ -1,5 +1,6 @@
 import { McpServer, createMcpHandler as createSDKHandler } from '@modelcontextprotocol/server';
 import { McpRegistrar, getMcpToolMeta } from '@orpc/mcp';
+import { ORPCError } from '@orpc/server';
 import invariant from 'tiny-invariant';
 import packageJSON from '../../package.json' with { type: 'json' };
 import type { RunningServer } from '../types.ts';
@@ -9,16 +10,22 @@ interface MCPHandler extends Pick<RunningServer, 'serveMCP'> {
   readonly close: () => Promise<void>;
 }
 
-// Serves one MCP tool for each served procedure that carries tool metadata, through the same router
-// as `/rpc`, so the chain reads the MCP request's own `Authorization` header. Its close waits for
-// each tool call in flight, because the SDK's close doesn't.
+// Serves each served procedure with tool metadata through the same router as `/rpc`. The SDK's close
+// neither waits for a tool call in flight nor stops an accepted request from starting one, so close
+// refuses each tool call that starts after it begins, and waits for the rest.
 export function createMCPHandler(router: ServedRouter): MCPHandler {
   const calls = new Set<Promise<unknown>>();
+
+  let closing = false;
 
   const registrar = new McpRegistrar(router, {
     filter: (contract) => getMcpToolMeta(contract) !== undefined,
     interceptors: [
       async (options) => {
+        if (closing) {
+          throw new ORPCError('SERVICE_UNAVAILABLE', { message: 'The server is stopping.' });
+        }
+
         const call = options.next();
 
         calls.add(call);
@@ -47,6 +54,8 @@ export function createMCPHandler(router: ServedRouter): MCPHandler {
   return {
     serveMCP: (request, authInfo) => handler.fetch(request, { authInfo }),
     close: async () => {
+      closing = true;
+
       await handler.close();
       await Promise.allSettled(calls);
     },

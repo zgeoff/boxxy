@@ -297,3 +297,62 @@ test('it waits for a tool call in flight before it stops', async () => {
 
   expect(events).toStrictEqual(['answered', 'stopped']);
 });
+
+test('it refuses a tool call that starts after it begins to stop', async () => {
+  const ctx = await setupTest();
+  const reader = await ctx.signIn(['read']);
+
+  const reached: string[] = [];
+
+  ctx.setLaterMiddleware((call, next) => {
+    reached.push(call.name);
+
+    return next();
+  });
+
+  const body = new TransformStream<Uint8Array, Uint8Array>();
+
+  const answered = ctx.server.serveMCP(
+    new Request('https://boxxy.example/mcp', {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${reader.token}`,
+        accept: 'application/json, text/event-stream',
+        'content-type': 'application/json',
+      },
+      body: body.readable,
+      duplex: 'half',
+    }),
+    {
+      token: reader.token,
+      clientId: reader.clientName,
+      scopes: ['read'],
+      resourceMetadataUrl: 'https://boxxy.example/.well-known/oauth-protected-resource',
+    },
+  );
+
+  await ctx.server.stop();
+
+  const writer = body.writable.getWriter();
+
+  await writer.write(
+    new TextEncoder().encode(
+      JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: { name: 'boxxy_item_list', arguments: {} },
+      }),
+    ),
+  );
+
+  await writer.close();
+
+  const response = await answered;
+  const text = await response.text();
+
+  const data = text.split('\n').findLast((line) => line.startsWith('data: ')) ?? text;
+
+  expect(JSON.parse(data.replace(/^data: /u, ''))).toMatchObject({ result: { isError: true } });
+  expect(reached).toStrictEqual([]);
+});

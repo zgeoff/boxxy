@@ -125,7 +125,9 @@ A tool call runs the procedure through the same middleware chain as a call to `/
 request's own `Authorization` header, so `door.middleware` names the caller and refuses a call whose
 effect the token holds no scope for. A refused tool call writes `call.refused` and answers an MCP
 tool error that holds the reason. A declared error answers a tool error too, with its code and
-message. The server serves MCP only through `serveMCP`: its own listener serves `/rpc` alone.
+message. The server serves MCP only through `serveMCP`: its own listener serves `/rpc` alone. When
+the server stops, it waits for each tool call already running, and refuses a tool call that starts
+later with `SERVICE_UNAVAILABLE`, even one whose request arrived before the stop.
 
 ## Refusals in the record
 
