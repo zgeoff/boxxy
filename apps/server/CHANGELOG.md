@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.9.11](https://github.com/zgeoff/boxxy/compare/@boxxy/server@0.9.10...@boxxy/server@0.9.11) (2026-12-11)
+
+### Bug Fixes
+
+- **server:** refuse the unbuilt plan truthfully and hide its tool
+  ([#508](https://github.com/zgeoff/boxxy/issues/508))
+  ([db61fc5](https://github.com/zgeoff/boxxy/commit/db61fc51267cd445ab0ece452d936d99f4c4ec48))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/auth-token bumped to 0.9.11
+    - @boxxy/bundler-bun bumped to 0.9.11
+    - @boxxy/contract bumped to 0.9.11
+    - @boxxy/dispatch bumped to 0.9.11
+    - @boxxy/engine bumped to 0.9.11
+    - @boxxy/evaluator-subprocess bumped to 0.9.11
+    - @boxxy/kit bumped to 0.9.11
+    - @boxxy/model bumped to 0.9.11
+    - @boxxy/store-sqlite bumped to 0.9.11
+    - @boxxy/versions bumped to 0.9.11
+  - devDependencies
+    - @boxxy/auth-oauth bumped to 0.9.11
+
 ## [0.9.10](https://github.com/zgeoff/boxxy/compare/@boxxy/server@0.9.9...@boxxy/server@0.9.10) (2026-12-11)
 
 ### Features
