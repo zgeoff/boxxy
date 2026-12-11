@@ -2,21 +2,19 @@
 
 ## [0.9.7](https://github.com/zgeoff/boxxy/compare/@boxxy/cli@0.9.6...@boxxy/cli@0.9.7) (2026-12-11)
 
-
 ### Miscellaneous Chores
 
-* **@boxxy/cli:** Synchronize boxxy versions
-
+- **@boxxy/cli:** Synchronize boxxy versions
 
 ### Dependencies
 
-* The following workspace dependencies were updated
-  * dependencies
-    * @boxxy/bundler-bun bumped to 0.9.7
-    * @boxxy/contract bumped to 0.9.7
-    * @boxxy/engine bumped to 0.9.7
-    * @boxxy/model bumped to 0.9.7
-    * @boxxy/versions bumped to 0.9.7
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/bundler-bun bumped to 0.9.7
+    - @boxxy/contract bumped to 0.9.7
+    - @boxxy/engine bumped to 0.9.7
+    - @boxxy/model bumped to 0.9.7
+    - @boxxy/versions bumped to 0.9.7
 
 ## [0.9.6](https://github.com/zgeoff/boxxy/compare/@boxxy/cli@0.9.5...@boxxy/cli@0.9.6) (2026-12-11)
 

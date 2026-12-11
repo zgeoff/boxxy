@@ -2,28 +2,28 @@
 
 ## [0.9.7](https://github.com/zgeoff/boxxy/compare/@boxxy/server@0.9.6...@boxxy/server@0.9.7) (2026-12-11)
 
-
 ### Features
 
-* **server:** hold a try's items when its draft expires ([#498](https://github.com/zgeoff/boxxy/issues/498)) ([e8fad02](https://github.com/zgeoff/boxxy/commit/e8fad02178ba2c69c72ea09ade0f480de8bc5650))
-
+- **server:** hold a try's items when its draft expires
+  ([#498](https://github.com/zgeoff/boxxy/issues/498))
+  ([e8fad02](https://github.com/zgeoff/boxxy/commit/e8fad02178ba2c69c72ea09ade0f480de8bc5650))
 
 ### Dependencies
 
-* The following workspace dependencies were updated
-  * dependencies
-    * @boxxy/auth-token bumped to 0.9.7
-    * @boxxy/bundler-bun bumped to 0.9.7
-    * @boxxy/contract bumped to 0.9.7
-    * @boxxy/dispatch bumped to 0.9.7
-    * @boxxy/engine bumped to 0.9.7
-    * @boxxy/evaluator-subprocess bumped to 0.9.7
-    * @boxxy/kit bumped to 0.9.7
-    * @boxxy/model bumped to 0.9.7
-    * @boxxy/store-sqlite bumped to 0.9.7
-    * @boxxy/versions bumped to 0.9.7
-  * devDependencies
-    * @boxxy/auth-oauth bumped to 0.9.7
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/auth-token bumped to 0.9.7
+    - @boxxy/bundler-bun bumped to 0.9.7
+    - @boxxy/contract bumped to 0.9.7
+    - @boxxy/dispatch bumped to 0.9.7
+    - @boxxy/engine bumped to 0.9.7
+    - @boxxy/evaluator-subprocess bumped to 0.9.7
+    - @boxxy/kit bumped to 0.9.7
+    - @boxxy/model bumped to 0.9.7
+    - @boxxy/store-sqlite bumped to 0.9.7
+    - @boxxy/versions bumped to 0.9.7
+  - devDependencies
+    - @boxxy/auth-oauth bumped to 0.9.7
 
 ## [0.9.6](https://github.com/zgeoff/boxxy/compare/@boxxy/server@0.9.5...@boxxy/server@0.9.6) (2026-12-11)
 
