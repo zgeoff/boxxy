@@ -1,0 +1,245 @@
+import { expect, onTestFinished, test } from 'bun:test';
+import { mkdir } from 'node:fs/promises';
+import path from 'node:path';
+import { waitFor } from '@zgeoff/testing';
+import { createTempDir } from '@zgeoff/testing/fs';
+import { z } from 'zod';
+import { spawnCommand } from './harness/run-boxxy.ts';
+import { startExampleServer } from './harness/start-example-server.ts';
+import { verifyRegistry } from './verify-registry.ts';
+
+async function setupTest() {
+  const folder = createTempDir('boxxy-verify-registry').path;
+
+  const server = await startExampleServer(folder);
+
+  onTestFinished(() => server.stop());
+
+  const endpoints = { boxxy: server.url, folder };
+
+  // runs one of the registry's own commands against the endpoints given, as `bun verify` does
+  const runCommand = (
+    commandPath: string,
+    raw: unknown,
+    commandEndpoints: Readonly<Record<string, string>>,
+  ): Promise<unknown> => {
+    const command = verifyRegistry.commands.get(commandPath);
+
+    if (command?.kind !== 'repo') {
+      throw new Error(`the registry has no command ${commandPath}`);
+    }
+
+    const prepared = command.prepare(raw);
+
+    if (!prepared.ok) {
+      throw new Error(prepared.message);
+    }
+
+    return prepared.prepared.run({
+      target: 'local',
+      access: 'read-write',
+      feature: null,
+      endpoints: commandEndpoints,
+      drivers: {},
+      exec: spawnCommand,
+      evidence: {
+        directory: path.join(folder, 'evidence'),
+        writeFile: () => Promise.reject(new Error('these commands write no evidence')),
+        addFile: () => Promise.reject(new Error('these commands write no evidence')),
+      },
+      signal: AbortSignal.timeout(30_000),
+      emit: () => null,
+    });
+  };
+
+  const lineSchema = z.looseObject({
+    type: z.string().optional(),
+    fact: z.looseObject({ type: z.string() }).optional(),
+  });
+
+  // The outbox writes the record and the reports after the item ends, so the read asks again until
+  // the item's end is in the file.
+  const readLinesOnceEnded = (commandPath: string, item: string) =>
+    waitFor(
+      async () => {
+        const read = await runCommand(commandPath, { item }, endpoints);
+
+        const lines = z.array(lineSchema).parse(read);
+
+        if (!lines.some((line) => (line.fact?.type ?? line.type) === 'item.ended')) {
+          throw new Error(`${commandPath} shows no end of ${item} yet`);
+        }
+
+        return lines;
+      },
+      { intervalMs: 100, label: `${commandPath} to show the end of ${item}` },
+    );
+
+  return { endpoints, runCommand, readLinesOnceEnded };
+}
+
+test('#boxxy wait shows the verdict of a filed essay once its flow settles', async () => {
+  const ctx = await setupTest();
+
+  await ctx.runCommand(
+    'boxxy run',
+    {
+      words: [
+        'item',
+        'file',
+        '--type',
+        'essay',
+        '--key',
+        'essay-tides',
+        '--title',
+        'Tides',
+        '--fields',
+        '{"topic":"Tides","words":800}',
+      ],
+    },
+    ctx.endpoints,
+  );
+
+  const answer = await ctx.runCommand('boxxy wait', { item: 'essay-tides' }, ctx.endpoints);
+
+  expect(z.looseObject({ verdict: z.unknown() }).parse(answer).verdict).toStrictEqual({
+    kind: 'end',
+    reason: 'published',
+    value: {
+      text: 'Tides\n\nOpening: Tides\n\nMiddle: Tides\n\nClose: Tides',
+      proofread: 'clean',
+    },
+  });
+});
+
+test("#boxxy run passes the CLI's plain text through as text", async () => {
+  const ctx = await setupTest();
+  const printed = await ctx.runCommand('boxxy run', { words: ['--help'] }, ctx.endpoints);
+
+  expect(printed).toBeString();
+});
+
+test('#boxxy reports shows the published report and the bound end fact of the essay given', async () => {
+  const ctx = await setupTest();
+
+  await ctx.runCommand(
+    'boxxy run',
+    {
+      words: [
+        'item',
+        'file',
+        '--type',
+        'essay',
+        '--key',
+        'essay-tides',
+        '--title',
+        'Tides',
+        '--fields',
+        '{"topic":"Tides","words":800}',
+      ],
+    },
+    ctx.endpoints,
+  );
+
+  const lines = await ctx.readLinesOnceEnded('boxxy reports', 'essay-tides');
+
+  expect(lines).toStrictEqual([
+    {
+      kind: 'report',
+      sequence: expect.any(Number),
+      item: 'essay-tides',
+      itemType: 'essay',
+      key: 'published/1',
+      report: 'published',
+      value: {
+        text: 'Tides\n\nOpening: Tides\n\nMiddle: Tides\n\nClose: Tides',
+        proofread: 'clean',
+      },
+    },
+    {
+      kind: 'fact',
+      fact: {
+        sequence: expect.any(Number),
+        type: 'item.ended',
+        item: 'essay-tides',
+        at: expect.any(String),
+        version: expect.any(String),
+        try: false,
+        reason: 'published',
+        value: {
+          text: 'Tides\n\nOpening: Tides\n\nMiddle: Tides\n\nClose: Tides',
+          proofread: 'clean',
+        },
+      },
+    },
+  ]);
+});
+
+test('#boxxy record keeps only the facts about the item given, its end among them', async () => {
+  const ctx = await setupTest();
+
+  await ctx.runCommand(
+    'boxxy run',
+    {
+      words: [
+        'item',
+        'file',
+        '--type',
+        'essay',
+        '--key',
+        'essay-tides',
+        '--title',
+        'Tides',
+        '--fields',
+        '{"topic":"Tides","words":800}',
+      ],
+    },
+    ctx.endpoints,
+  );
+
+  const lines = await ctx.readLinesOnceEnded('boxxy record', 'essay-tides');
+
+  const facts = z.array(z.looseObject({ type: z.string(), item: z.string() })).parse(lines);
+
+  expect({
+    items: new Set(facts.map((fact) => fact.item)),
+    ends: facts.filter((fact) => fact.type === 'item.ended'),
+  }).toStrictEqual({
+    items: new Set(['essay-tides']),
+    ends: [
+      {
+        sequence: expect.any(Number),
+        type: 'item.ended',
+        item: 'essay-tides',
+        at: expect.any(String),
+        version: expect.any(String),
+        try: false,
+        reason: 'published',
+        value: {
+          text: 'Tides\n\nOpening: Tides\n\nMiddle: Tides\n\nClose: Tides',
+          proofread: 'clean',
+        },
+      },
+    ],
+  });
+});
+
+test('#boxxy record shows no facts before the sink writes its file', async () => {
+  const ctx = await setupTest();
+
+  const folder = createTempDir('boxxy-verify-unwritten').path;
+
+  const facts = await ctx.runCommand('boxxy record', {}, { ...ctx.endpoints, folder });
+
+  expect(facts).toStrictEqual([]);
+});
+
+test('#boxxy record fails when the record file cannot be read', async () => {
+  const ctx = await setupTest();
+
+  const folder = createTempDir('boxxy-verify-unreadable').path;
+
+  await mkdir(path.join(folder, 'record.jsonl'));
+
+  expect(ctx.runCommand('boxxy record', {}, { ...ctx.endpoints, folder })).rejects.toThrow();
+});

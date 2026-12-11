@@ -182,7 +182,13 @@ const lineSchema = z.looseObject({
 async function readLines(file: string, item: string | undefined): Promise<unknown[]> {
   const text = await Bun.file(file)
     .text()
-    .catch(() => '');
+    .catch((error: unknown) => {
+      if (isMissingFileError(error)) {
+        return '';
+      }
+
+      throw error;
+    });
 
   const lines = text
     .split('\n')
@@ -192,4 +198,8 @@ async function readLines(file: string, item: string | undefined): Promise<unknow
   return item === undefined
     ? lines
     : lines.filter((line) => (line.fact?.item ?? line.item) === item);
+}
+
+function isMissingFileError(error: unknown): boolean {
+  return error instanceof Error && 'code' in error && error.code === 'ENOENT';
 }
