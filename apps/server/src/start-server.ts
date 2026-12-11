@@ -6,6 +6,7 @@ import { buildServedRouter } from './calls/build-served-router.ts';
 import { dispatchIntervalMs, outboxBatchSize, rpcPrefix, sendIntervalMs } from './constants.ts';
 import { createDispatcher } from './dispatch/create-dispatcher.ts';
 import { createDrafts } from './drafts/create-drafts.ts';
+import { makeExpiryPass } from './drafts/make-expiry-pass.ts';
 import { createTrackedHost } from './evaluators/create-tracked-host.ts';
 import { startLoop } from './loops/start-loop.ts';
 import { makeBindingsReader } from './outbox/make-bindings-reader.ts';
@@ -41,6 +42,7 @@ export function startServer(parts: ServerParts): Promise<RunningServer> {
   });
 
   const tries = createTryEnds({ store: parts.store, plugins: parts.plugins, log });
+  const drafts = createDrafts();
 
   const router = buildServedRouter({
     versions,
@@ -48,7 +50,7 @@ export function startServer(parts: ServerParts): Promise<RunningServer> {
     middleware: parts.middleware,
     store: parts.store,
     clock,
-    drafts: createDrafts(),
+    drafts,
     tries,
   });
 
@@ -77,6 +79,7 @@ export function startServer(parts: ServerParts): Promise<RunningServer> {
     versions,
     live,
     workers: buildHostedWorkers(parts.plugins, functionWorker),
+    isTryExpired: drafts.isTryExpired,
     clock,
     log,
   });
@@ -103,6 +106,15 @@ export function startServer(parts: ServerParts): Promise<RunningServer> {
     ),
     startLoop(
       { name: 'try ends', runPass: tries.runPass, intervalMs: dispatchIntervalMs },
+      clock,
+      log,
+    ),
+    startLoop(
+      {
+        name: 'draft expiry',
+        runPass: makeExpiryPass({ store: parts.store, drafts, clock }),
+        intervalMs: dispatchIntervalMs,
+      },
       clock,
       log,
     ),

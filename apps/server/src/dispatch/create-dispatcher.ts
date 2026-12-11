@@ -18,6 +18,9 @@ export interface DispatcherDependencies {
   readonly versions: Versions & Evaluator;
   readonly live: LiveVersion;
   readonly workers: HostedWorkers;
+
+  // true once the draft the try was filed on has expired, so the refresh evaluates its items no more
+  readonly isTryExpired: (tryID: string, nowMs: number) => boolean;
   readonly clock: Clock;
 
   // one line, for a failure the pass carries on past
@@ -119,13 +122,16 @@ export function createDispatcher(dependencies: DispatcherDependencies): Dispatch
 
       if (live !== null) {
         await runLogged('the refresh', async () => {
+          const now = dependencies.clock.now();
+
           await runRefresh({
             store: dependencies.store,
             evaluator: versions,
             live,
-            findVersion,
+            findVersion: (hash, tryID) =>
+              tryID !== null && dependencies.isTryExpired(tryID, now) ? null : findVersion(hash),
             ranWith: collectRecipeRanWith,
-            now: dependencies.clock.now(),
+            now,
           });
         });
 

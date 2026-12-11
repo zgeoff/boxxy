@@ -127,8 +127,10 @@ export const runCancelledSchema = buildEnvelopeSchema('run.cancelled')
   .extend({
     run: runRefSchema.describe('The run that was cancelled.'),
     by: z
-      .enum(['flow', 'item-ended', 'person'])
-      .describe("Who cancelled the run: the item's flow, the item's end, or a person."),
+      .enum(['flow', 'item-ended', 'person', 'draft-expired'])
+      .describe(
+        "Who cancelled the run: the item's flow, the item's end, a person, or the expiry of the draft a try item runs on.",
+      ),
   })
   .readonly()
   .describe('A run was cancelled.');
