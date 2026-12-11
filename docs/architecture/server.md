@@ -10,6 +10,7 @@ local-only `build` and `check`, and runs dispatch's loop and the outbox's sender
 ```mermaid
 flowchart LR
   request[HTTP request] --> chain[the install's middleware, in order]
+  tool[MCP tool call, through the public door] --> chain
   chain -->|"a caller named"| procedure[the procedure]
   chain -->|"refused"| fact["call.refused fact"]
   procedure --> versions[versions and their evaluators]
@@ -92,6 +93,39 @@ Each passes on a call whose token it doesn't know, so a later middleware can nam
 leaves a call whose caller is already set as it is, so a call made through `call.boxxy` or
 `call.as(name)` keeps its caller, and the door's scopes never gate it. Neither package depends on
 `@boxxy/server`: each declares only the part of the call it reads.
+
+To write a middleware of your own that trusts the door's tokens, call `door.verifyToken(token)`. It
+answers who holds a token the door issued: `passkey` for a grant the owner approved with a passkey,
+or `service` for a service client of the service-token file, with the client's name and the token's
+scopes. It answers null for a token the door never issued, or one that expired or was revoked.
+
+## MCP tools
+
+The server serves one MCP tool for each procedure it serves, named and described by the contract's
+tool metadata, such as `boxxy_item_file`. Give the public door the running server's `serveMCP` as
+its `serveMCP` option. The door builds before the server, because the server's middleware list holds
+`door.middleware`, so hand the door a function that waits for the server:
+
+```ts
+const started = Promise.withResolvers<RunningServer>();
+
+const door = await createPublicDoor({
+  ...doorOptions,
+  serveMCP: async (request, authInfo) => {
+    const server = await started.promise;
+
+    return server.serveMCP(request, authInfo);
+  },
+});
+
+started.resolve(await startServer({ ...parts, middleware: [door.middleware] }));
+```
+
+A tool call runs the procedure through the same middleware chain as a call to `/rpc`, with the MCP
+request's own `Authorization` header, so `door.middleware` names the caller and refuses a call whose
+effect the token holds no scope for. A refused tool call writes `call.refused` and answers an MCP
+tool error that holds the reason. A declared error answers a tool error too, with its code and
+message. The server serves MCP only through `serveMCP`: its own listener serves `/rpc` alone.
 
 ## Refusals in the record
 

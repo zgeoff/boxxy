@@ -44,11 +44,14 @@ const server = await startServer({
 
 - `startServer` serves the contract's calls under `/rpc`, behind the install's middleware, and
   refuses every call that no middleware names a caller for.
+- `server.serveMCP` serves the same calls as MCP tools, for the public door of `@boxxy/auth-oauth`,
+  and each tool call runs through the same middleware.
 - The server writes one `call.refused` fact to the record for each refused call.
 - `versions.put` checks a deployment commit and makes it live, or answers its faults.
 - The server files items, refreshes them, claims their runs and moves each attempt through the
   worker the plug-ins host, functions included.
 - The outbox's sender sends the record to every sink and each report to its reporter.
 
-Read [the server](../../docs/architecture/server.md) for the middleware's rules and what the server
-records for a refusal.
+Read [the server](../../docs/architecture/server.md) for the middleware's rules, what the server
+records for a refusal, and
+[how to give the public door its MCP tools](../../docs/architecture/server.md#mcp-tools).
