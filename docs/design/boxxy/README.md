@@ -196,7 +196,7 @@ The packages below sit in the folders [the layout](../../architecture/repo/layou
 `plugins/` and `examples/` among them.
 
 ```text
-apps/      server                  published as a library; its default entry wires boxxy's parts
+apps/      server                  published as a library; a server install calls its start function with the parts it picks
            cli                     built: generated from the contract
 libs/      kit                     the define* functions (built in part) and the check
            engine                  evaluates a flow over a history; the explorer
@@ -237,8 +237,8 @@ the adapter is removed.
   connects to, and a worker for the work it runs.
 - The example deployment imports what a deployment in another repo imports, and nothing more. The
   tests and the verify journeys drive it. It binds every report to `@boxxy/reporter-jsonl`'s
-  `jsonl-file` reporter, and runs on the default entry, whose `@boxxy/sink-jsonl` plug-in is the
-  record's one sink.
+  `jsonl-file` reporter, and runs on the server install that the verify harness assembles: boxxy's
+  own parts, the example's own plug-in, and `@boxxy/sink-jsonl` as the record's one sink.
 
 ## Build order
 

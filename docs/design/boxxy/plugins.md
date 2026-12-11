@@ -38,8 +38,8 @@ when a try's item ends. A `run.cancel` that leaves the item open ends no try, un
 sketch below names. Feeds, and a call to `endTry` at a draft's expiry, are not built yet.
 
 `@boxxy/server` is a library. A server install calls its start function once, with every part it
-picks. The default entry in boxxy's repo passes only boxxy's own parts. In the server install,
-pass each process body from each tool plug-in's `/server` entry to `workerProcess` in `processes`.
+picks. In the server install, pass each process body from each tool plug-in's `/server` entry to
+`workerProcess` in `processes`.
 
 ```ts
 // the owner's server install
