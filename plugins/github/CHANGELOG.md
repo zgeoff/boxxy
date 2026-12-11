@@ -2,18 +2,18 @@
 
 ## [0.9.6](https://github.com/zgeoff/boxxy/compare/@boxxy/github@0.9.5...@boxxy/github@0.9.6) (2026-12-11)
 
-
 ### Features
 
-* **server:** run tries of a draft on try branches ([#496](https://github.com/zgeoff/boxxy/issues/496)) ([ea3df58](https://github.com/zgeoff/boxxy/commit/ea3df58568f82740536bff5bb3c90f970b376876))
-
+- **server:** run tries of a draft on try branches
+  ([#496](https://github.com/zgeoff/boxxy/issues/496))
+  ([ea3df58](https://github.com/zgeoff/boxxy/commit/ea3df58568f82740536bff5bb3c90f970b376876))
 
 ### Dependencies
 
-* The following workspace dependencies were updated
-  * dependencies
-    * @boxxy/kit bumped to 0.9.6
-    * @boxxy/model bumped to 0.9.6
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/kit bumped to 0.9.6
+    - @boxxy/model bumped to 0.9.6
 
 ## [0.9.5](https://github.com/zgeoff/boxxy/compare/@boxxy/github@0.9.4...@boxxy/github@0.9.5) (2026-12-11)
 
