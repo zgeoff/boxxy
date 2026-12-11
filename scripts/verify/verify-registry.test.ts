@@ -123,7 +123,9 @@ test('#boxxy wait stops at its deadline when the server never answers', async ()
     socket: { data: () => {} },
   });
 
-  registerTestCleanup(() => silent.stop(true));
+  registerTestCleanup(() => {
+    silent.stop(true);
+  });
 
   const waiting = ctx.runCommand(
     'boxxy wait',

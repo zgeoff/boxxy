@@ -7,7 +7,13 @@ import { writingProcesses, writingServer } from './writing-server.ts';
 
 function setupTest() {
   const server = writingServer();
-  const context = { signal: new AbortController().signal, attemptId: 'attempt-1', try: null };
+
+  const context = {
+    signal: new AbortController().signal,
+    attemptId: 'attempt-1',
+    try: null,
+    timeoutMinutes: null,
+  };
 
   return {
     outline: (input: unknown, maxWords: number) =>
