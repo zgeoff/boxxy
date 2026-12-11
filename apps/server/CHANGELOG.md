@@ -2,28 +2,28 @@
 
 ## [0.9.10](https://github.com/zgeoff/boxxy/compare/@boxxy/server@0.9.9...@boxxy/server@0.9.10) (2026-12-11)
 
-
 ### Features
 
-* **server:** serve the contract's tools over mcp through the door ([#506](https://github.com/zgeoff/boxxy/issues/506)) ([2356eb6](https://github.com/zgeoff/boxxy/commit/2356eb60cd109060f32b4b1455511e9d0cd8c4e5))
-
+- **server:** serve the contract's tools over mcp through the door
+  ([#506](https://github.com/zgeoff/boxxy/issues/506))
+  ([2356eb6](https://github.com/zgeoff/boxxy/commit/2356eb60cd109060f32b4b1455511e9d0cd8c4e5))
 
 ### Dependencies
 
-* The following workspace dependencies were updated
-  * dependencies
-    * @boxxy/auth-token bumped to 0.9.10
-    * @boxxy/bundler-bun bumped to 0.9.10
-    * @boxxy/contract bumped to 0.9.10
-    * @boxxy/dispatch bumped to 0.9.10
-    * @boxxy/engine bumped to 0.9.10
-    * @boxxy/evaluator-subprocess bumped to 0.9.10
-    * @boxxy/kit bumped to 0.9.10
-    * @boxxy/model bumped to 0.9.10
-    * @boxxy/store-sqlite bumped to 0.9.10
-    * @boxxy/versions bumped to 0.9.10
-  * devDependencies
-    * @boxxy/auth-oauth bumped to 0.9.10
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/auth-token bumped to 0.9.10
+    - @boxxy/bundler-bun bumped to 0.9.10
+    - @boxxy/contract bumped to 0.9.10
+    - @boxxy/dispatch bumped to 0.9.10
+    - @boxxy/engine bumped to 0.9.10
+    - @boxxy/evaluator-subprocess bumped to 0.9.10
+    - @boxxy/kit bumped to 0.9.10
+    - @boxxy/model bumped to 0.9.10
+    - @boxxy/store-sqlite bumped to 0.9.10
+    - @boxxy/versions bumped to 0.9.10
+  - devDependencies
+    - @boxxy/auth-oauth bumped to 0.9.10
 
 ## [0.9.9](https://github.com/zgeoff/boxxy/compare/@boxxy/server@0.9.8...@boxxy/server@0.9.9) (2026-12-11)
 

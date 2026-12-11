@@ -2,10 +2,11 @@
 
 ## [0.9.10](https://github.com/zgeoff/boxxy/compare/@boxxy/auth-oauth@0.9.9...@boxxy/auth-oauth@0.9.10) (2026-12-11)
 
-
 ### Features
 
-* **server:** serve the contract's tools over mcp through the door ([#506](https://github.com/zgeoff/boxxy/issues/506)) ([2356eb6](https://github.com/zgeoff/boxxy/commit/2356eb60cd109060f32b4b1455511e9d0cd8c4e5))
+- **server:** serve the contract's tools over mcp through the door
+  ([#506](https://github.com/zgeoff/boxxy/issues/506))
+  ([2356eb6](https://github.com/zgeoff/boxxy/commit/2356eb60cd109060f32b4b1455511e9d0cd8c4e5))
 
 ## [0.9.9](https://github.com/zgeoff/boxxy/compare/@boxxy/auth-oauth@0.9.8...@boxxy/auth-oauth@0.9.9) (2026-12-11)
 
