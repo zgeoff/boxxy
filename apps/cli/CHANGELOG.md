@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.9.10](https://github.com/zgeoff/boxxy/compare/@boxxy/cli@0.9.9...@boxxy/cli@0.9.10) (2026-12-11)
+
+### Miscellaneous Chores
+
+- **@boxxy/cli:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/bundler-bun bumped to 0.9.10
+    - @boxxy/contract bumped to 0.9.10
+    - @boxxy/engine bumped to 0.9.10
+    - @boxxy/model bumped to 0.9.10
+    - @boxxy/versions bumped to 0.9.10
+
 ## [0.9.9](https://github.com/zgeoff/boxxy/compare/@boxxy/cli@0.9.8...@boxxy/cli@0.9.9) (2026-12-11)
 
 ### Features

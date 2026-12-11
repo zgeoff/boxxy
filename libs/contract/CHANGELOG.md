@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.9.10](https://github.com/zgeoff/boxxy/compare/@boxxy/contract@0.9.9...@boxxy/contract@0.9.10) (2026-12-11)
+
+### Miscellaneous Chores
+
+- **@boxxy/contract:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/model bumped to 0.9.10
+
 ## [0.9.9](https://github.com/zgeoff/boxxy/compare/@boxxy/contract@0.9.8...@boxxy/contract@0.9.9) (2026-12-11)
 
 ### Features
