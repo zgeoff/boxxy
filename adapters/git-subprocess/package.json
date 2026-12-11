@@ -1,6 +1,6 @@
 {
   "name": "@boxxy/git-subprocess",
-  "version": "0.9.5",
+  "version": "0.9.6",
   "description": "boxxy's git subprocess: runs git and gives its exit code and output",
   "homepage": "https://github.com/zgeoff/boxxy/tree/main/adapters/git-subprocess#readme",
   "bugs": "https://github.com/zgeoff/boxxy/issues",

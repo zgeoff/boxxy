@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.9.6](https://github.com/zgeoff/boxxy/compare/@boxxy/engine@0.9.5...@boxxy/engine@0.9.6) (2026-12-11)
+
+
+### Miscellaneous Chores
+
+* **@boxxy/engine:** Synchronize boxxy versions
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @boxxy/content-hash bumped to 0.9.6
+    * @boxxy/kit bumped to 0.9.6
+    * @boxxy/model bumped to 0.9.6
+
 ## [0.9.5](https://github.com/zgeoff/boxxy/compare/@boxxy/engine@0.9.4...@boxxy/engine@0.9.5) (2026-12-11)
 
 ### Features
