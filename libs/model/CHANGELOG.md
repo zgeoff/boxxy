@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.9.7](https://github.com/zgeoff/boxxy/compare/@boxxy/model@0.9.6...@boxxy/model@0.9.7) (2026-12-11)
+
+### Features
+
+- **server:** hold a try's items when its draft expires
+  ([#498](https://github.com/zgeoff/boxxy/issues/498))
+  ([e8fad02](https://github.com/zgeoff/boxxy/commit/e8fad02178ba2c69c72ea09ade0f480de8bc5650))
+
 ## [0.9.6](https://github.com/zgeoff/boxxy/compare/@boxxy/model@0.9.5...@boxxy/model@0.9.6) (2026-12-11)
 
 ### Miscellaneous Chores

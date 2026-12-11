@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.9.7](https://github.com/zgeoff/boxxy/compare/@boxxy/dispatch@0.9.6...@boxxy/dispatch@0.9.7) (2026-12-11)
+
+### Features
+
+- **server:** hold a try's items when its draft expires
+  ([#498](https://github.com/zgeoff/boxxy/issues/498))
+  ([e8fad02](https://github.com/zgeoff/boxxy/commit/e8fad02178ba2c69c72ea09ade0f480de8bc5650))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/content-hash bumped to 0.9.7
+    - @boxxy/engine bumped to 0.9.7
+    - @boxxy/kit bumped to 0.9.7
+    - @boxxy/model bumped to 0.9.7
+
 ## [0.9.6](https://github.com/zgeoff/boxxy/compare/@boxxy/dispatch@0.9.5...@boxxy/dispatch@0.9.6) (2026-12-11)
 
 ### Miscellaneous Chores

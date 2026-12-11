@@ -1,6 +1,6 @@
 {
   "name": "@boxxy/worker-process",
-  "version": "0.9.6",
+  "version": "0.9.7",
   "description": "A boxxy worker plug-in that runs a hosted command in a fresh git worktree and turns what it left into the step's outcome",
   "homepage": "https://github.com/zgeoff/boxxy/tree/main/plugins/worker-process#readme",
   "bugs": "https://github.com/zgeoff/boxxy/issues",
