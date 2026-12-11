@@ -289,7 +289,9 @@ test('it waits for a tool call in flight before it stops', async () => {
     events.push('stopped');
   })();
 
-  await waitFor(() => expect(ctx.sendMCP(reader.token, 'tools/list', {})).rejects.toThrow());
+  await waitFor(async () => {
+    await expect(ctx.sendMCP(reader.token, 'tools/list', {})).toReject();
+  });
 
   held.resolve();
 
