@@ -2,17 +2,17 @@
 
 ## [0.9.8](https://github.com/zgeoff/boxxy/compare/@boxxy/kit@0.9.7...@boxxy/kit@0.9.8) (2026-12-11)
 
-
 ### Features
 
-* **plugins:** wait for pending checks before a merge ([#500](https://github.com/zgeoff/boxxy/issues/500)) ([a37edaf](https://github.com/zgeoff/boxxy/commit/a37edaf8e98745a221e0c5558ebc6720bbb9360d))
-
+- **plugins:** wait for pending checks before a merge
+  ([#500](https://github.com/zgeoff/boxxy/issues/500))
+  ([a37edaf](https://github.com/zgeoff/boxxy/commit/a37edaf8e98745a221e0c5558ebc6720bbb9360d))
 
 ### Dependencies
 
-* The following workspace dependencies were updated
-  * dependencies
-    * @boxxy/model bumped to 0.9.8
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/model bumped to 0.9.8
 
 ## [0.9.7](https://github.com/zgeoff/boxxy/compare/@boxxy/kit@0.9.6...@boxxy/kit@0.9.7) (2026-12-11)
 
