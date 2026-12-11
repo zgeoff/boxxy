@@ -1,6 +1,7 @@
 import { cancelRun, retryRun } from '@boxxy/dispatch';
 import { match } from 'ts-pattern';
 import type { ServedImplementer } from './build-served-implementer.ts';
+import { getCallVersion } from './get-call-version.ts';
 import type { CallDependencies, Serve } from './types.ts';
 
 // a person's retry and cancel of a run, each behind the middleware chain
@@ -9,8 +10,9 @@ export function buildRunRouter(
   serve: Serve,
   dependencies: CallDependencies,
 ) {
-  // the live version's hash; empty before the first put, as on `call.refused`
-  const readLiveHash = (): string => dependencies.live.find()?.hash ?? '';
+  // The live version's hash, which each item fact names. Before the first put the call fails, so no
+  // fact names a version that no put can load.
+  const getLiveHash = (): string => getCallVersion(dependencies, { kind: 'live' }).hash;
 
   return {
     retry: implementer.run.retry.handler((options) =>
@@ -25,7 +27,7 @@ export function buildRunRouter(
             item: options.input.item,
             key: options.input.key,
             by: caller,
-            live: readLiveHash(),
+            live: getLiveHash(),
             now: dependencies.clock.now(),
           });
 
@@ -59,7 +61,7 @@ export function buildRunRouter(
             store: dependencies.store,
             item: options.input.item,
             key: options.input.key,
-            live: readLiveHash(),
+            live: getLiveHash(),
             now: dependencies.clock.now(),
           });
 

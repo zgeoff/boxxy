@@ -22,8 +22,9 @@ export function buildItemRouter(
 ) {
   const store = dependencies.store;
 
-  // the live version's hash; empty before the first put, as on `call.refused`
-  const readLiveHash = (): string => dependencies.live.find()?.hash ?? '';
+  // The live version's hash, which each item fact names. Before the first put the call fails, so no
+  // fact names a version that no put can load.
+  const getLiveHash = (): string => getCallVersion(dependencies, { kind: 'live' }).hash;
 
   const readOpenItem = async (key: string, errors: OpenItemErrors): Promise<StoredItem> => {
     const item = await store.withTransaction((transaction) => transaction.readItem(key));
@@ -48,6 +49,16 @@ export function buildItemRouter(
         refuse: options.errors.call_refused,
         answer: async (caller) => {
           const input = options.input;
+
+          // a key already filed answers before the route, which needs a live version
+          const held = await store.withTransaction((transaction) =>
+            transaction.readItem(input.key),
+          );
+
+          if (held !== null) {
+            return { item: input.key, filed: false };
+          }
+
           const live = getCallVersion(dependencies, { kind: 'live' });
 
           const filed = await fileItem({
@@ -121,7 +132,7 @@ export function buildItemRouter(
             name: input.message,
             value: input.value,
             by: caller,
-            live: readLiveHash(),
+            live: getLiveHash(),
             now: dependencies.clock.now(),
           });
 
@@ -230,7 +241,7 @@ export function buildItemRouter(
               body: input.body,
               fields: input.fields,
             }),
-            live: readLiveHash(),
+            live: getLiveHash(),
             now: dependencies.clock.now(),
           });
 
@@ -258,7 +269,7 @@ export function buildItemRouter(
             store,
             key: options.input.item,
             reason: options.input.reason,
-            live: readLiveHash(),
+            live: getLiveHash(),
             now: dependencies.clock.now(),
           });
 

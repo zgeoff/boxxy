@@ -139,9 +139,11 @@ its [cancels and retries](./dispatch.md#cancels-and-retries). The caller the mid
   none, and its history entries in order.
 
 A call that needs a version the server doesn't keep fails with `SERVICE_UNAVAILABLE`, an error the
-contract doesn't declare. Versions live only in the server's memory, so after a restart `item.file`,
-and `item.send` or `item.edit` with fields, fail until a put loads the version again. A put of the
-same files gives the same hash, so a pinned item finds its version again too.
+contract doesn't declare. Versions live only in the server's memory, so after a restart `item.file`
+under a new key, `item.send`, `item.edit`, `item.close`, `run.retry` and `run.cancel` fail until a
+put makes a version live. Each fact they write names the live version, and a fact that named none
+would hold every reporter's cursor before it for good. A put of the same files gives the same hash,
+so a pinned item finds its version again too.
 
 `run.retry` answers `key_not_used_up` unless the item's stored verdict holds on the key. The verdict
 names only the first used-up key in the flow's order, so the owner retries a second used-up key

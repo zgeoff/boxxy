@@ -621,6 +621,32 @@ test('it files nothing under a key already filed, and says so', async () => {
   expect(again).toStrictEqual({ item: 'memo/1', filed: false });
 });
 
+test('it files nothing under a key already filed before a put after a restart, and says so', async () => {
+  const ctx = await setupTest();
+  const first = await ctx.start([]);
+
+  const owner = first.client('owner');
+
+  await owner.versions.put({
+    commit: '4be1c0de',
+    files: {
+      'deployment.js': buildStampDeployment({
+        run: "async (item, steps, tools) => { await tools.messages.next('goAhead'); return kit.end('done'); }",
+      }),
+    },
+  });
+
+  await owner.item.file({ type: 'memo', key: 'memo/1', title: 'Stamp', fields: { text: 'hi' } });
+
+  const restarted = await ctx.start([]);
+
+  const again = await restarted
+    .client('owner')
+    .item.file({ type: 'memo', key: 'memo/1', title: 'Stamp again', fields: { text: 'hi' } });
+
+  expect(again).toStrictEqual({ item: 'memo/1', filed: false });
+});
+
 test('it refuses a filing whose fields the item type refuses', async () => {
   const ctx = await setupTest();
   const server = await ctx.start([]);
@@ -980,6 +1006,37 @@ test('it edits and closes an item, then refuses a call on the ended item', async
 
   expect(afterEnd).rejects.toMatchObject({ code: 'item_ended' });
 });
+
+test.each([
+  ['item.close', (client: Client) => client.item.close({ item: 'memo/1', reason: 'Not needed.' })],
+  ['item.edit', (client: Client) => client.item.edit({ item: 'memo/1', title: 'Stamp twice' })],
+])(
+  'it refuses %s on a live item before a put after a restart, and writes no fact',
+  async (_call, call) => {
+    const ctx = await setupTest();
+    const first = await ctx.start([]);
+
+    const owner = first.client('owner');
+
+    await owner.versions.put({
+      commit: '4be1c0de',
+      files: {
+        'deployment.js': buildStampDeployment({
+          run: "async (item, steps, tools) => { await tools.messages.next('goAhead'); return kit.end('done'); }",
+        }),
+      },
+    });
+
+    await owner.item.file({ type: 'memo', key: 'memo/1', title: 'Stamp', fields: { text: 'hi' } });
+
+    const restarted = await ctx.start([]);
+    const refusal = await call(restarted.client('owner')).catch((error: unknown) => error);
+    const facts = await ctx.readFacts();
+
+    expect(refusal).toMatchObject({ code: 'SERVICE_UNAVAILABLE' });
+    expect(facts.map((fact) => fact.type)).toStrictEqual(['item.filed']);
+  },
+);
 
 test('it refuses a plan and a try while the server loads no unreviewed code, and lists no draft', async () => {
   const ctx = await setupTest();
