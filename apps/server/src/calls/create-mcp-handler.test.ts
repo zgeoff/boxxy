@@ -10,14 +10,16 @@ import { buildNoteDeployment } from '@boxxy/versions/test-utils/build-note-deplo
 import { buildSourceBundler } from '@boxxy/versions/test-utils/build-source-bundler';
 import { createORPCClient } from '@orpc/client';
 import { RPCLink } from '@orpc/client/fetch';
+import { waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { startServer } from '../start-server.ts';
-import type { Client, RunningServer } from '../types.ts';
+import type { Client, Middleware, RunningServer } from '../types.ts';
 
-// A server behind a public door at https://boxxy.example, with the door's middleware as its only
-// middleware. The door hands each MCP request to the server once the server has started.
+// A server behind a public door at https://boxxy.example, with the door's middleware first and a
+// middleware the test sets second. The door hands each MCP request to the server once the server
+// has started.
 async function setupTest() {
   const folder = createTempDir('boxxy-server-mcp');
 
@@ -26,6 +28,7 @@ async function setupTest() {
   const store = createSQLiteStore(sqlite);
   const writer = defineWorker({ name: 'writer', settings: z.object({ prompt: z.string() }) });
   const started = Promise.withResolvers<RunningServer>();
+  let later: Middleware | undefined;
 
   const door = await createPublicDoor({
     publicURL: 'https://boxxy.example',
@@ -50,7 +53,7 @@ async function setupTest() {
     config: { hostname: '127.0.0.1', port: 0 },
     store,
     bundler: buildSourceBundler(),
-    middleware: [door.middleware],
+    middleware: [door.middleware, (call, next) => later?.(call, next) ?? next()],
     plugins: [
       {
         plugin: definePlugin({ name: 'writing', workers: [writer] }),
@@ -65,6 +68,10 @@ async function setupTest() {
   started.resolve(server);
 
   return {
+    server,
+    setLaterMiddleware: (middleware: Middleware) => {
+      later = middleware;
+    },
     signIn: async (scopes: readonly ('read' | 'write')[]) => {
       const grant = await authorizeTestClient(door.auth, { scopes });
       const [client] = await door.admin.listClients();
@@ -162,10 +169,21 @@ test('it runs a tool call with an owner token through the chain, and its fact na
     structuredContent: { item: 'note/1', filed: true },
   });
 
-  expect(facts.find((fact) => fact.type === 'item.filed')).toMatchObject({
-    item: 'note/1',
-    filedBy: { who: owner.clientName },
-  });
+  expect(facts).toStrictEqual([
+    {
+      sequence: 1,
+      type: 'item.filed',
+      item: 'note/1',
+      at: expect.any(String),
+      version: expect.any(String),
+      try: false,
+      itemType: 'note',
+      flow: 'write',
+      runsOn: 'live',
+      copyOf: null,
+      filedBy: { by: 'person', who: owner.clientName },
+    },
+  ]);
 });
 
 test('it refuses a write tool call with a token that holds only read, and records the refusal', async () => {
@@ -198,4 +216,84 @@ test('it refuses a write tool call with a token that holds only read, and record
       reason: 'the token holds no write scope',
     },
   ]);
+});
+
+test('it records a refusal by a middleware after the door for a tool call with a write token', async () => {
+  const ctx = await setupTest();
+  const writer = await ctx.signIn(['read', 'write']);
+
+  ctx.setLaterMiddleware((call, next) =>
+    call.name === 'item.file'
+      ? Promise.resolve({ kind: 'refused', reason: 'no new notes today' })
+      : next(),
+  );
+
+  const called = await ctx.sendMCP(writer.token, 'tools/call', {
+    name: 'boxxy_item_file',
+    arguments: { type: 'note', key: 'note/1', title: 'Draft a note', fields: { brief: 'tea' } },
+  });
+
+  const facts = await ctx.readFacts();
+
+  expect(called).toStrictEqual({
+    content: [{ type: 'text', text: expect.stringContaining('no new notes today') }],
+    isError: true,
+  });
+
+  expect(facts).toStrictEqual([
+    {
+      sequence: 1,
+      type: 'call.refused',
+      item: null,
+      at: expect.any(String),
+      version: '',
+      try: false,
+      name: 'item.file',
+      caller: writer.clientName,
+      target: { itemType: 'note' },
+      reason: 'no new notes today',
+    },
+  ]);
+});
+
+test('it waits for a tool call in flight before it stops', async () => {
+  const ctx = await setupTest();
+  const reader = await ctx.signIn(['read']);
+
+  const entered = Promise.withResolvers<void>();
+  const held = Promise.withResolvers<void>();
+  const events: string[] = [];
+
+  ctx.setLaterMiddleware(async (_call, next) => {
+    entered.resolve();
+
+    await held.promise;
+
+    const answer = await next();
+
+    events.push('answered');
+
+    return answer;
+  });
+
+  const listed = ctx.sendMCP(reader.token, 'tools/call', {
+    name: 'boxxy_item_list',
+    arguments: {},
+  });
+
+  await entered.promise;
+
+  const stopped = (async () => {
+    await ctx.server.stop();
+
+    events.push('stopped');
+  })();
+
+  await waitFor(() => expect(ctx.sendMCP(reader.token, 'tools/list', {})).rejects.toThrow());
+
+  held.resolve();
+
+  await Promise.all([listed, stopped]);
+
+  expect(events).toStrictEqual(['answered', 'stopped']);
 });

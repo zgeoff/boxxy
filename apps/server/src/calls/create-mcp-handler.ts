@@ -9,12 +9,27 @@ interface MCPHandler extends Pick<RunningServer, 'serveMCP'> {
   readonly close: () => Promise<void>;
 }
 
-// Serves one MCP tool for each served procedure that carries tool metadata. A tool call runs the
-// procedure through the same router as `/rpc`, so the middleware chain reads the MCP request's own
-// `Authorization` header.
+// Serves one MCP tool for each served procedure that carries tool metadata, through the same router
+// as `/rpc`, so the chain reads the MCP request's own `Authorization` header. Its close waits for
+// each tool call in flight, because the SDK's close doesn't.
 export function createMCPHandler(router: ServedRouter): MCPHandler {
+  const calls = new Set<Promise<unknown>>();
+
   const registrar = new McpRegistrar(router, {
     filter: (contract) => getMcpToolMeta(contract) !== undefined,
+    interceptors: [
+      async (options) => {
+        const call = options.next();
+
+        calls.add(call);
+
+        try {
+          return await call;
+        } finally {
+          calls.delete(call);
+        }
+      },
+    ],
   });
 
   const handler = createSDKHandler(async (served) => {
@@ -31,6 +46,9 @@ export function createMCPHandler(router: ServedRouter): MCPHandler {
 
   return {
     serveMCP: (request, authInfo) => handler.fetch(request, { authInfo }),
-    close: handler.close,
+    close: async () => {
+      await handler.close();
+      await Promise.allSettled(calls);
+    },
   };
 }
