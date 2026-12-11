@@ -39,10 +39,13 @@ stale, and the loop evaluates it again under that version and places its runs ag
 `runRefresh`, the claim still offers the runs the old version placed. For each item, the loop reads
 the item, its change count, its history, its going keys, its return counts, its wanted times and its
 stored filings in one transaction. Then it evaluates the item in the evaluator of the item's
-version: the live version for an item on `live`, else the version the item is pinned to. A pinned
-item whose version the server no longer keeps stays stale, and the loop skips it. The loop also
-skips a try item whose stored evaluation holds with `draft expired`, so the hold that
-[a draft's expiry](./server.md#drafts-and-tries) writes stays, even after a restart.
+version: the live version for an item on `live`, else the version the item is pinned to.
+
+The loop skips these stale items, and each stays stale:
+
+- a pinned item whose version the server no longer keeps;
+- a try item whose stored evaluation holds with `draft expired`, so the hold that
+  [a draft's expiry](./server.md#drafts-and-tries) writes stays, even after a restart.
 
 Outside any transaction, the loop then checks each filing under a key the store holds no item under.
 The filing is an `unknown-item-type` fault when the item's version lacks its item type, and a
