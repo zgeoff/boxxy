@@ -1,11 +1,10 @@
 import { closeItem, editItem, fileItem, readWhy, writeMessage } from '@boxxy/dispatch';
 import type { Policy, StoredItem } from '@boxxy/dispatch';
-import type { FlowFault } from '@boxxy/engine';
-import { ORPCError } from '@orpc/server';
 import type { AnyORPCError } from '@orpc/server';
 import { toExactOptional } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
+import { buildFilingRefusal } from './build-filing-refusal.ts';
 import type { ServedImplementer } from './build-served-implementer.ts';
 import { getCallVersion } from './get-call-version.ts';
 import type { CallDependencies, Serve } from './types.ts';
@@ -83,11 +82,7 @@ export function buildItemRouter(
             .with({ kind: 'filed' }, () => ({ item: input.key, filed: true }))
             .with({ kind: 'exists' }, () => ({ item: input.key, filed: false }))
             .with({ kind: 'refused' }, (refused) => {
-              throw refused.fault.kind === 'fields-refused'
-                ? options.errors.fields_refused({
-                    message: `The item type ${input.type} refuses the fields: ${refused.fault.issues.join('; ')}`,
-                  })
-                : buildRouteError(input.type, refused.fault);
+              throw buildFilingRefusal(input.type, refused.fault, options.errors.fields_refused);
             })
             .exhaustive();
         },
@@ -329,12 +324,4 @@ export function buildItemRouter(
       }),
     ),
   };
-}
-
-// A route that fails for any cause but the fields is no fault of the filing: the deployment's code
-// threw or ran past its limit, or the version lacks the item type.
-function buildRouteError(itemType: string, fault: FlowFault): AnyORPCError {
-  return new ORPCError('BAD_REQUEST', {
-    message: `The item type ${itemType} routes no item: ${JSON.stringify(fault)}`,
-  });
 }

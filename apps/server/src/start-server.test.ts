@@ -48,14 +48,16 @@ async function setupTest() {
   // The stamp function runs each queued run in turn, then stamps the text with the mark once the
   // queue runs out.
   const stampRuns: ((signal: AbortSignal) => Promise<never>)[] = [];
+  const stampTries: ({ readonly id: string } | null)[] = [];
   const deliveries: Delivery[] = [];
 
   const buildParts = (
     middleware: readonly Middleware[],
     sinks = [sink],
     more: readonly ServerPlugin[] = [],
+    drafts: 'refused' | 'accepted' = 'refused',
   ): ServerParts => ({
-    config: { hostname: '127.0.0.1', port: 0 },
+    config: { hostname: '127.0.0.1', port: 0, drafts },
     store,
     bundler: buildSourceBundler(),
     middleware,
@@ -77,6 +79,8 @@ async function setupTest() {
         hosts: {},
         functions: {
           stamp: hostFunction(stampFunction, (input, context) => {
+            stampTries.push(context.try);
+
             const queued = stampRuns.shift();
 
             return (
@@ -117,8 +121,11 @@ async function setupTest() {
     middleware: readonly Middleware[],
     sinks = [sink],
     more: readonly ServerPlugin[] = [],
+    drafts: 'refused' | 'accepted' = 'refused',
   ) => {
-    const server = await startServer(buildParts([nameFromHeader, ...middleware], sinks, more));
+    const server = await startServer(
+      buildParts([nameFromHeader, ...middleware], sinks, more, drafts),
+    );
 
     onTestFinished(() => server.stop());
 
@@ -137,6 +144,7 @@ async function setupTest() {
   return {
     sink,
     stampRuns,
+    stampTries,
     deliveries,
     buildParts,
     start,
@@ -403,9 +411,9 @@ module.exports = { default: kit.defineDeployment({ plugins: [tools], itemTypes: 
   });
 });
 
-test('it refuses every draft with a declared error', async () => {
+test('it refuses every draft with a declared error while its configuration refuses drafts', async () => {
   const ctx = await setupTest();
-  const server = await ctx.start([]);
+  const server = await ctx.start([], undefined, [], 'refused');
 
   const put = server.client('owner').draft.put({
     files: { 'deployment.js': buildNoteDeployment(), 'prompts/draft.md': 'Draft the note.' },
@@ -1154,9 +1162,9 @@ test.each([
   },
 );
 
-test('it refuses a plan and a try while the server loads no unreviewed code, and lists no draft', async () => {
+test('it refuses a plan and a try while its configuration refuses drafts, and lists no draft', async () => {
   const ctx = await setupTest();
-  const server = await ctx.start([]);
+  const server = await ctx.start([], undefined, [], 'refused');
 
   const owner = server.client('owner');
 
@@ -1175,4 +1183,169 @@ test('it refuses a plan and a try while the server loads no unreviewed code, and
     tried: expect.objectContaining({ code: 'draft_not_found' }),
     drafts: { drafts: [] },
   });
+});
+
+test("it lists each caller's own drafts once its configuration accepts drafts", async () => {
+  const ctx = await setupTest();
+  const server = await ctx.start([], undefined, [], 'accepted');
+
+  const put = await server.client('owner').draft.put({
+    files: { 'deployment.js': buildStampDeployment() },
+    baseCommit: '4be1c0de',
+  });
+
+  const own = await server.client('owner').draft.list({});
+  const other = await server.client('agent-7').draft.list({});
+
+  expect({ put, own, other }).toStrictEqual({
+    put: {
+      draft: expect.stringMatching(/^d_/u),
+      version: expect.stringMatching(/^[0-9a-f]{64}$/u),
+      expiresAt: expect.any(String),
+    },
+    own: { drafts: [put] },
+    other: { drafts: [] },
+  });
+});
+
+test("it refuses a try on another caller's draft", async () => {
+  const ctx = await setupTest();
+  const server = await ctx.start([], undefined, [], 'accepted');
+
+  const draft = await server.client('owner').draft.put({
+    files: { 'deployment.js': buildStampDeployment() },
+    baseCommit: '4be1c0de',
+  });
+
+  const tried = server
+    .client('agent-7')
+    .try.file({ draft: draft.draft, type: 'memo', title: 'Stamp', fields: { text: 'hi' } });
+
+  expect(tried).rejects.toMatchObject({ code: 'draft_not_found' });
+});
+
+test('it refuses a try that copies a past item', async () => {
+  const ctx = await setupTest();
+  const server = await ctx.start([], undefined, [], 'accepted');
+
+  const owner = server.client('owner');
+
+  const draft = await owner.draft.put({
+    files: { 'deployment.js': buildStampDeployment() },
+    baseCommit: '4be1c0de',
+  });
+
+  const tried = owner.try.file({ draft: draft.draft, from: 'memo/1', at: 'stamp/1' });
+
+  expect(tried).rejects.toMatchObject({ code: 'try_key_not_wanted' });
+});
+
+test("it runs a try item on its draft's code with the try's id, then ends the try in each plug-in", async () => {
+  const ctx = await setupTest();
+
+  const ended: string[] = [];
+
+  const ending: ServerPlugin = {
+    plugin: definePlugin({ name: 'ending' }),
+    hosts: {},
+    functions: {},
+    endTry: (tryID) => {
+      ended.push(tryID);
+
+      return Promise.resolve();
+    },
+  };
+
+  const server = await ctx.start([], undefined, [ending], 'accepted');
+
+  const owner = server.client('owner');
+
+  await owner.versions.put({
+    commit: '4be1c0de',
+    files: { 'deployment.js': buildStampDeployment() },
+  });
+
+  const draft = await owner.draft.put({
+    files: {
+      'deployment.js': buildStampDeployment({
+        run: "async (item, steps) => { const stamped = await steps.stamp.start('stamp/1', { text: item.fields.text + '?' }); return kit.end('stamped', stamped.value); }",
+      }),
+    },
+    baseCommit: '4be1c0de',
+  });
+
+  const filed = await owner.try.file({
+    draft: draft.draft,
+    type: 'memo',
+    title: 'Stamp the memo',
+    fields: { text: 'hi' },
+  });
+
+  await waitFor(() => {
+    invariant(ended.length > 0, 'the try has not ended');
+  });
+
+  const pulled = await owner.history.pull({ item: filed.item });
+
+  expect({ filed, tries: ctx.stampTries, value: pulled.entries[0], ended }).toStrictEqual({
+    filed: { try: expect.stringMatching(/^t_/u), item: `try/${filed.try}` },
+    tries: [{ id: filed.try }],
+    value: expect.objectContaining({ version: draft.version, value: { text: 'hi?!' } }),
+    ended: [filed.try],
+  });
+});
+
+test('it calls an endTry that threw again on a later pass, and holds up no other plug-in', async () => {
+  const ctx = await setupTest();
+
+  const calls: string[] = [];
+
+  const buildEnding = (name: string, failures: number): ServerPlugin => {
+    let left = failures;
+
+    return {
+      plugin: definePlugin({ name }),
+      hosts: {},
+      functions: {},
+      endTry: (tryID) => {
+        calls.push(`${name} ${tryID}`);
+
+        left -= 1;
+
+        return left >= 0 ? Promise.reject(new Error('GitHub answered 502')) : Promise.resolve();
+      },
+    };
+  };
+
+  const server = await ctx.start(
+    [],
+    undefined,
+    [buildEnding('flaky', 1), buildEnding('steady', 0)],
+    'accepted',
+  );
+
+  const owner = server.client('owner');
+
+  await owner.versions.put({
+    commit: '4be1c0de',
+    files: { 'deployment.js': buildStampDeployment() },
+  });
+
+  const draft = await owner.draft.put({
+    files: { 'deployment.js': buildStampDeployment() },
+    baseCommit: '4be1c0de',
+  });
+
+  const filed = await owner.try.file({
+    draft: draft.draft,
+    type: 'memo',
+    title: 'Stamp the memo',
+    fields: { text: 'hi' },
+  });
+
+  await waitFor(() => {
+    invariant(calls.length === 3, 'the try has not ended in each plug-in');
+  });
+
+  expect(calls).toStrictEqual([`flaky ${filed.try}`, `steady ${filed.try}`, `flaky ${filed.try}`]);
 });

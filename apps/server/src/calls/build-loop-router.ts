@@ -1,11 +1,12 @@
+import { fileItem } from '@boxxy/dispatch';
 import invariant from 'tiny-invariant';
+import { maxDrafts } from '../constants.ts';
+import type { Draft } from '../drafts/create-drafts.ts';
+import { buildFilingRefusal } from './build-filing-refusal.ts';
 import type { ServedImplementer } from './build-served-implementer.ts';
 import { formatPutRefusal } from './format-put-refusal.ts';
+import { getCallVersion } from './get-call-version.ts';
 import type { CallDependencies, Serve } from './types.ts';
-
-// No host yet denies an evaluator the network and the filesystem, so the server loads no code that
-// nobody reviewed: no draft, and no working tree for a plan.
-const unreviewedRefusal = 'until its host denies an evaluator the network and the filesystem';
 
 // the calls of the deployment loop and the versions put, each behind the middleware chain
 export function buildLoopRouter(
@@ -58,7 +59,8 @@ export function buildLoopRouter(
           refuse: options.errors.call_refused,
           answer: () => {
             throw options.errors.build_failed({
-              message: `The server plans no working tree ${unreviewedRefusal}.`,
+              message:
+                'The server plans no working tree. To see what a change does to a real item, put a draft and file a try on it.',
               data: { next: 'boxxy item list' },
             });
           },
@@ -73,26 +75,43 @@ export function buildLoopRouter(
           input: options.input,
           context: options.context,
           refuse: options.errors.call_refused,
-          answer: async () => {
+          answer: async (caller) => {
             const put = await dependencies.versions.put({
               commit: null,
               files: toSourceFiles(options.input.files),
             });
 
-            invariant(!put.ok, 'the versions module loads no draft');
-            throw options.errors.draft_refused({ message: formatPutRefusal('draft', put.failure) });
+            if (!put.ok) {
+              throw options.errors.draft_refused({
+                message: formatPutRefusal('draft', put.failure),
+              });
+            }
+
+            const draft = dependencies.drafts.put(caller, put.value.hash, dependencies.clock.now());
+
+            if (draft === null) {
+              throw options.errors.draft_limit_reached({
+                message: `The server already holds ${maxDrafts} drafts that have not expired.`,
+              });
+            }
+
+            return toDraftOutput(draft);
           },
         }),
       ),
 
-      // the server keeps no draft, so every caller has none
       list: implementer.draft.list.handler((options) =>
         serve({
           name: 'draft.list',
           input: options.input,
           context: options.context,
           refuse: options.errors.call_refused,
-          answer: () => Promise.resolve({ drafts: [] }),
+          answer: (caller) =>
+            Promise.resolve({
+              drafts: dependencies.drafts
+                .list(caller, dependencies.clock.now())
+                .map((draft) => toDraftOutput(draft)),
+            }),
         }),
       ),
     },
@@ -104,10 +123,55 @@ export function buildLoopRouter(
           input: options.input,
           context: options.context,
           refuse: options.errors.call_refused,
-          answer: () => {
-            throw options.errors.draft_not_found({
-              message: `No draft has that id: the server keeps no draft ${unreviewedRefusal}.`,
+          answer: async (caller) => {
+            const input = options.input;
+            const now = dependencies.clock.now();
+            const draft = dependencies.drafts.find(input.draft, caller, now);
+
+            if (draft === null) {
+              throw options.errors.draft_not_found({
+                message: `You hold no draft ${input.draft} that has not expired.`,
+              });
+            }
+
+            if (!('type' in input)) {
+              throw options.errors.try_key_not_wanted({
+                message:
+                  'The server files no copy of a past item: file a fresh try of an item type.',
+                data: { next: 'boxxy try file --help' },
+              });
+            }
+
+            const live = getCallVersion(dependencies, { kind: 'live' });
+            const tryID = `t_${crypto.randomUUID().replaceAll('-', '').slice(0, 12)}`;
+            const key = `try/${tryID}`;
+
+            const filed = await fileItem({
+              store: dependencies.store,
+              evaluator: dependencies.versions,
+              item: {
+                key,
+                type: input.type,
+                title: input.title,
+                body: input.body ?? null,
+                fields: input.fields,
+              },
+              version: { kind: 'pinned', version: draft.version },
+              live: live.hash,
+              filedBy: { by: 'person', who: caller },
+              try: tryID,
+              now,
             });
+
+            if (filed.kind === 'refused') {
+              throw buildFilingRefusal(input.type, filed.fault, options.errors.fields_refused);
+            }
+
+            invariant(filed.kind === 'filed', `the new try item ${key} was already filed`);
+
+            dependencies.tries.add(tryID, key);
+
+            return { try: tryID, item: key };
           },
         }),
       ),
@@ -146,4 +210,12 @@ function toSourceFiles(files: Readonly<Record<string, string>>): ReadonlyMap<str
   const encoder = new TextEncoder();
 
   return new Map(Object.entries(files).map(([path, text]) => [path, encoder.encode(text)]));
+}
+
+function toDraftOutput(draft: Draft) {
+  return {
+    draft: draft.id,
+    version: draft.version,
+    expiresAt: new Date(draft.expiresAt).toISOString(),
+  };
 }

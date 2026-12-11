@@ -17,9 +17,19 @@ function setupTest() {
     host,
     installed: { workers: ['writer'], functions: [], processes: [], reporters: ['notify'] },
     judges: [],
+    acceptsDrafts: false,
   });
 
-  return { host, versions };
+  // the same, on a server whose configuration accepts drafts
+  const accepting = createVersions({
+    bundler: buildSourceBundler(),
+    host,
+    installed: { workers: ['writer'], functions: [], processes: [], reporters: ['notify'] },
+    judges: [],
+    acceptsDrafts: true,
+  });
+
+  return { host, versions, accepting };
 }
 
 test('it returns the hash and manifest of a commit that builds and passes the check', async () => {
@@ -208,6 +218,7 @@ test('it returns the kit faults of a deployment that fails the check, and stops 
     host: ctx.host,
     installed: { workers: [], functions: [], processes: [], reporters: [] },
     judges: [],
+    acceptsDrafts: false,
   });
 
   const put = await versions.put({
@@ -238,6 +249,7 @@ test('it returns the refusal of the plug-in that hosts a recipe worker, and keep
         refuseRecipe: (recipe) => `${recipe.worker} writes no ${recipe.step}`,
       },
     ],
+    acceptsDrafts: false,
   });
 
   const put = await versions.put({
@@ -271,6 +283,64 @@ test('it refuses a draft before it builds anything', async () => {
   expect({ put, loads: ctx.host.loads }).toStrictEqual({
     put: { ok: false, failure: [{ kind: 'drafts-unavailable' }] },
     loads: [],
+  });
+});
+
+test('it keeps a draft once drafts are accepted, and never makes it live', async () => {
+  const ctx = setupTest();
+
+  const draft = await ctx.accepting.put({
+    commit: null,
+    files: buildSourceFiles({
+      'deployment.js': buildNoteDeployment({
+        outcomes: '{ drafted: z.object({ text: z.number() }) }',
+      }),
+      'prompts/draft.md': 'Draft the note.',
+    }),
+  });
+
+  invariant(draft.ok, 'the draft put failed');
+
+  const commit = await ctx.accepting.put({
+    commit: '4be1c0de',
+    files: buildSourceFiles({
+      'deployment.js': buildNoteDeployment(),
+      'prompts/draft.md': 'Draft the note.',
+    }),
+  });
+
+  expect({ found: ctx.accepting.find(draft.value.hash), commit: commit.ok }).toStrictEqual({
+    found: draft.value,
+    commit: true,
+  });
+});
+
+test('it checks a draft against the contracts of the live version', async () => {
+  const ctx = setupTest();
+
+  await ctx.accepting.put({
+    commit: '4be1c0de',
+    files: buildSourceFiles({
+      'deployment.js': buildNoteDeployment(),
+      'prompts/draft.md': 'Draft the note.',
+    }),
+  });
+
+  const draft = await ctx.accepting.put({
+    commit: null,
+    files: buildSourceFiles({
+      'deployment.js': buildNoteDeployment({
+        outcomes: '{ drafted: z.object({ text: z.number() }) }',
+      }),
+      'prompts/draft.md': 'Draft the note.',
+    }),
+  });
+
+  expect(draft).toStrictEqual({
+    ok: false,
+    failure: [
+      { kind: 'outcome-narrowed', step: 'draft', outcome: 'drafted', path: expect.any(String) },
+    ],
   });
 });
 

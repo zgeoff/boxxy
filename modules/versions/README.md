@@ -30,7 +30,13 @@ The package runs on [Bun](https://bun.sh) 1.3 or newer.
 ```ts
 import { createVersions } from '@boxxy/versions';
 
-const versions = createVersions({ bundler, host, installed, judges: plugins });
+const versions = createVersions({
+  bundler,
+  host,
+  installed,
+  judges: plugins,
+  acceptsDrafts: false,
+});
 const put = await versions.put({ commit: '4be1c0de', files });
 ```
 

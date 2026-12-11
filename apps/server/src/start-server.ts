@@ -5,6 +5,7 @@ import { systemClock } from '@zgeoff/std';
 import { buildServedRouter } from './calls/build-served-router.ts';
 import { dispatchIntervalMs, outboxBatchSize, rpcPrefix, sendIntervalMs } from './constants.ts';
 import { createDispatcher } from './dispatch/create-dispatcher.ts';
+import { createDrafts } from './drafts/create-drafts.ts';
 import { createTrackedHost } from './evaluators/create-tracked-host.ts';
 import { startLoop } from './loops/start-loop.ts';
 import { makeBindingsReader } from './outbox/make-bindings-reader.ts';
@@ -13,6 +14,7 @@ import { buildHostedWorkers } from './plugins/build-hosted-workers.ts';
 import { collectInstalled } from './plugins/collect-installed.ts';
 import { collectStartRefusals } from './plugins/collect-start-refusals.ts';
 import { createFunctionWorker } from './plugins/create-function-worker.ts';
+import { createTryEnds } from './tries/create-try-ends.ts';
 import type { RunningServer, ServerParts } from './types.ts';
 import { createLiveVersion } from './versions/create-live-version.ts';
 
@@ -35,7 +37,10 @@ export function startServer(parts: ServerParts): Promise<RunningServer> {
     host: evaluators.host,
     installed: collectInstalled(parts.plugins),
     judges: parts.plugins,
+    acceptsDrafts: parts.config.drafts === 'accepted',
   });
+
+  const tries = createTryEnds({ store: parts.store, plugins: parts.plugins, log });
 
   const router = buildServedRouter({
     versions,
@@ -43,6 +48,8 @@ export function startServer(parts: ServerParts): Promise<RunningServer> {
     middleware: parts.middleware,
     store: parts.store,
     clock,
+    drafts: createDrafts(),
+    tries,
   });
 
   const handler = new RPCHandler(router);
@@ -91,6 +98,11 @@ export function startServer(parts: ServerParts): Promise<RunningServer> {
     ),
     startLoop(
       { name: 'outbox sender', runPass: sendOutbox, intervalMs: sendIntervalMs },
+      clock,
+      log,
+    ),
+    startLoop(
+      { name: 'try ends', runPass: tries.runPass, intervalMs: dispatchIntervalMs },
       clock,
       log,
     ),

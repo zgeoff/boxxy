@@ -12,6 +12,10 @@ export interface ServerConfig {
 
   // 0 takes a free port
   readonly port: number;
+
+  // `accepted` once the host denies each evaluator the network and every file but its bundle; the
+  // server adds no such sandbox itself. Left out, the server refuses every draft.
+  readonly drafts?: 'refused' | 'accepted';
 }
 
 export interface ServerParts {
@@ -50,6 +54,10 @@ export interface ServerPlugin {
   // Called for each recipe that names one of this plug-in's workers, functions or processes when a
   // version is put. A reason fails the put with the kit's `recipe-refused` fault.
   readonly refuseRecipe?: (recipe: JudgedRecipe) => string | null;
+
+  // Called once the try's item ends. It removes what the plug-in's workers wrote for the try, and a
+  // second call for one try changes nothing. A throw makes the server call it again on a later pass.
+  readonly endTry?: (tryID: string) => Promise<void>;
 }
 
 export interface RunningServer {

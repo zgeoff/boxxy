@@ -9,3 +9,9 @@ export const outboxBatchSize = 100;
 
 // the path the contract's procedures are served under, which the CLI calls
 export const rpcPrefix = '/rpc';
+
+// how long a draft lasts after its put
+export const draftLifetimeMs = 24 * 60 * 60 * 1000;
+
+// the most drafts the server holds that have not expired
+export const maxDrafts = 20;
