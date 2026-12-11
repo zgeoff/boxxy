@@ -984,6 +984,42 @@ test('it stops an attempt going under a cancelled key, and settles it as cancell
   });
 });
 
+test('it refuses a cancel under a key that only another item has a run under', async () => {
+  const ctx = await setupTest();
+  const server = await ctx.start([]);
+
+  const owner = server.client('owner');
+
+  ctx.stampRuns.push(
+    (signal) =>
+      new Promise((_resolve, reject) => {
+        signal.addEventListener('abort', () => reject(new Error('stopped')));
+      }),
+  );
+
+  await owner.versions.put({
+    commit: '4be1c0de',
+    files: {
+      'deployment.js': buildStampDeployment({
+        run: "async (item, steps, tools) => { if (item.fields.text === 'wait') { await tools.messages.next('goAhead'); return kit.end('done'); } const stamped = await steps.stamp.start('stamp/1', { text: item.fields.text }); return kit.end('stamped', stamped.value); }",
+      }),
+    },
+  });
+
+  await owner.item.file({ type: 'memo', key: 'memo/1', title: 'Stamp', fields: { text: 'hi' } });
+  await owner.item.file({ type: 'memo', key: 'memo/2', title: 'Wait', fields: { text: 'wait' } });
+
+  await waitFor(async () => {
+    const why = await owner.item.why({ item: 'memo/1' });
+
+    expect(why.wanted).toStrictEqual([expect.objectContaining({ key: 'stamp/1', state: 'going' })]);
+  });
+
+  const cancelled = owner.run.cancel({ item: 'memo/2', key: 'stamp/1' });
+
+  expect(cancelled).rejects.toMatchObject({ code: 'run_not_found' });
+});
+
 test.each([
   ['item_not_found', 'memo/9', 'stamp/1'],
   ['run_not_found', 'memo/1', 'stamp/9'],
