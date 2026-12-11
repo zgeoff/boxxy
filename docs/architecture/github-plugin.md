@@ -31,9 +31,12 @@ run the merge again, list `stalled` in the recipe's `again`; each run spends one
 `attempts`.
 
 Each reading answers `stale` for a new head and `repair` for a red check at once, so neither waits
-for the deadline. A recipe with no timeout gives the job no deadline: it waits until no required
-check is pending, or until `stop`. The job counts the timeout from its own start, a moment after
-dispatch starts the attempt, and the minute before the timeout covers that gap.
+for the deadline. A check that ended neither green nor red answers `stalled` at once only when no
+other required check is pending or without a run. At the deadline, `stalled` names every required
+check that isn't green, including a check with no run. A recipe with no timeout gives the job no
+deadline: it reads again while a required check is pending or has no run, and only `stop` ends the
+wait sooner. The job counts the timeout from its own start, a moment after dispatch starts the
+attempt, and the minute before the timeout covers that gap.
 
 The required checks are the input's `checks` together with the checks the base branch requires, from
 its rulesets and its classic protection. The job reads a `neutral` or `skipped` run as green, as
