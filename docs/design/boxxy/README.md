@@ -228,7 +228,7 @@ the adapter is removed.
 - `@boxxy/kit` and `@boxxy/engine` are pure libs: neither reads a file, a clock or the store.
 - A plug-in imports libs, its own outside libraries, and the two entries of a worker plug-in it
   builds on, such as `@boxxy/worker-process`. It imports no module, no adapter and no app.
-- No module, lib or adapter imports a plug-in. Only a server entry names a plug-in.
+- No module, lib or adapter imports a plug-in. Only a server install imports a plug-in's `/server` entry.
 - `@boxxy/testing` imports libs only. The repo's own in-memory store and scripted worker are test
   helpers, and are not published.
 - `@boxxy/kit`, `@boxxy/testing`, `@boxxy/server`, `@boxxy/worker-agent-sdk`,
@@ -278,9 +278,7 @@ the adapter is removed.
   [0019](../../decisions/0019-credential-scope-in-server-config.md)
 - **Prompts, skills, memory and decision records live outside boxxy.** boxxy passes them to a run
   by version, and records which versions each attempt ran with.
-- **The first version carries one item of the example deployment from filed to merged, on boxxy's
-  own parts alone:** the three workers, `@boxxy/github`, `@boxxy/sink-jsonl` for the record and `@boxxy/reporter-jsonl` for the
-  reports. The record is complete, with drafts, the plan and the try. boxxy ships a built-in
+- **The first version carries one item of the example deployment from filed to its end, on boxxy's built-ins and the example's own plug-in:** `worker-process`, `@boxxy/sink-jsonl` for the record and `@boxxy/reporter-jsonl` for the reports. `@boxxy/github`'s merge is proven on the owner's first real item, which the deployment's own build runs. The record is complete, with drafts, the plan and the try. boxxy ships a built-in
   for each kind of part an owner fills with their own tools, so the core is proven before any
   owner's deployment runs on it. The example deployment's flows await `build.start(...)`, race runs
   with `first`, and file and await child items. Sources and the explorer come after: the first
