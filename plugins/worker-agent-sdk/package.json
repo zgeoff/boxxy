@@ -1,6 +1,6 @@
 {
   "name": "@boxxy/worker-agent-sdk",
-  "version": "0.9.4",
+  "version": "0.9.5",
   "description": "A boxxy worker plug-in that runs each agent attempt through the Claude Agent SDK in a fresh git worktree",
   "homepage": "https://github.com/zgeoff/boxxy/tree/main/plugins/worker-agent-sdk#readme",
   "bugs": "https://github.com/zgeoff/boxxy/issues",
