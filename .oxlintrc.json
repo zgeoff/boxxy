@@ -143,6 +143,13 @@
             "reason": "only plugins/worker-agent-sdk runs an agent session; host it as the agent-session worker"
           },
           {
+            "name": "wringer",
+            "modules": ["@wringer/core", "@wringer/gunshi"],
+            "from": ["packages"],
+            "allow": [],
+            "reason": "only the verify CLI imports wringer, and it lives in scripts/verify/, outside every package"
+          },
+          {
             "name": "domain-io",
             "modules": ["node:fs", "node:child_process", "node:net", "node:http", "node:https"],
             "from": ["domain"],
