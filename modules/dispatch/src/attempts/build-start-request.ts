@@ -14,9 +14,11 @@ export interface StartRequestInput {
 }
 
 // The start request for the attempt, from the version it was claimed under. The attempt tick adds
-// the worker's plug-in settings. No run starts again from a past run's record.
+// the worker's plug-in settings. An attempt under the key a try item's copy cuts at starts from what
+// the past item's attempt recorded.
 export function buildStartRequest(input: StartRequestInput): Omit<StartRequest, 'pluginSettings'> {
   const attempt = input.attempt;
+  const copy = input.item.copy;
   const manifest = input.version.manifest;
   const recipe = manifest.recipes.find((candidate) => candidate.name === attempt.recipe);
   const outcomes = manifest.startOutcomes[attempt.step];
@@ -39,7 +41,7 @@ export function buildStartRequest(input: StartRequestInput): Omit<StartRequest, 
     },
     continues: attempt.continues,
     try: input.item.try === null ? null : { id: input.item.try },
-    rerun: null,
+    rerun: copy !== null && copy.at === attempt.key ? copy.rerun : null,
   };
 }
 

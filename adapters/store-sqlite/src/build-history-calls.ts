@@ -5,13 +5,14 @@ import type { Kysely } from 'kysely';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { parseJSON } from './parse-json.ts';
+import { parseTextBag } from './parse-text-bag.ts';
 import type { StoreTables } from './types.ts';
 import type { HistoryRow } from './write-history-row.ts';
 import { writeHistoryRow } from './write-history-row.ts';
 
 type HistoryCalls = Pick<
   StoreTransaction,
-  'writeHistoryEntry' | 'readHistory' | 'readHistoryAtClaim' | 'readReturnCounts'
+  'writeHistoryEntry' | 'readHistory' | 'readClaimCut' | 'writeCopiedHistory' | 'readReturnCounts'
 >;
 
 // The store's calls on an item's history, inside one transaction.
@@ -21,16 +22,65 @@ export function buildHistoryCalls(db: Kysely<StoreTables>): HistoryCalls {
 
     readHistory: (item) => readHistoryUpTo(db, item, Number.MAX_SAFE_INTEGER),
 
-    readHistoryAtClaim: async (item, key) => {
+    readClaimCut: async (item, key) => {
       const first = await db
         .selectFrom('attempts')
-        .select('history_at_claim')
+        .select(['history_at_claim', 'recorded'])
         .where('item', '=', item)
         .where('key', '=', key)
         .orderBy('attempt')
         .executeTakeFirst();
 
-      return first === undefined ? null : readHistoryUpTo(db, item, first.history_at_claim);
+      if (first === undefined) {
+        return null;
+      }
+
+      return {
+        through: first.history_at_claim,
+        history: await readHistoryUpTo(db, item, first.history_at_claim),
+        recorded: first.recorded === null ? null : parseTextBag(first.recorded),
+      };
+    },
+
+    // An attempt entry keeps naming the past item's attempt, so it reads its run's fields from it.
+    writeCopiedHistory: async (write) => {
+      await db
+        .insertInto('history')
+        .columns([
+          'item',
+          'sequence',
+          'kind',
+          'key',
+          'step',
+          'attempt_id',
+          'settled',
+          'value',
+          'name',
+          'sender',
+          'reason',
+          'copied',
+        ])
+        .expression((eb) =>
+          eb
+            .selectFrom('history')
+            .select([
+              eb.val(write.item).as('item'),
+              'sequence',
+              'kind',
+              'key',
+              'step',
+              'attempt_id',
+              'settled',
+              'value',
+              'name',
+              'sender',
+              'reason',
+              eb.val(1).as('copied'),
+            ])
+            .where('item', '=', write.from)
+            .where('sequence', '<=', write.through),
+        )
+        .execute();
     },
 
     // An attempt returned after the key's latest retry has a history sequence at its return no lower

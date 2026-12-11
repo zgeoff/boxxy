@@ -18,6 +18,9 @@ export interface NoteDeploymentOptions {
   // true: the `writing` plug-in declares a `notify` reporter, and the `write` flow sends a `status`
   // report of `{ text }` through it
   readonly reports?: boolean;
+
+  // true: the `writer` worker can continue an earlier run's session
+  readonly canContinue?: boolean;
 }
 
 // The source of one CommonJS deployment for the fake bundler: a `writing` plug-in with a `draft`
@@ -33,7 +36,7 @@ const draft = kit.defineStep({
   input: z.object({ brief: z.string() }),
   outcomes: ${options.outcomes ?? '{ drafted: z.object({ text: z.string() }) }'},
 });
-const writer = kit.defineWorker({ name: 'writer', settings: z.object({ prompt: kit.deploymentFile() }) });
+const writer = kit.defineWorker({ name: 'writer', settings: z.object({ prompt: kit.deploymentFile() })${options.canContinue === true ? ', can: { continue: true }' : ''} });
 const notify = kit.defineReporter({ name: 'notify', settings: z.object({}) });
 const writing = kit.definePlugin({ name: 'writing', steps: [draft], workers: [writer]${options.reports === true ? ', reporters: [notify]' : ''}${options.pluginSettings === undefined ? '' : `, settings: ${options.pluginSettings}`} });
 const draftV1 = kit.defineRecipe(draft, {

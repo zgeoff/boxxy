@@ -17,6 +17,7 @@ test.each([
   ['draft.put', 'write', false],
   ['draft.list', 'read', false],
   ['try.file', 'write', false],
+  ['try.get', 'read', false],
   ['item.file', 'write', false],
   ['item.send', 'write', false],
   ['item.get', 'read', false],
@@ -66,6 +67,7 @@ test('it names every procedure in the table that middleware reads by name', () =
     'run.cancel',
     'run.retry',
     'try.file',
+    'try.get',
     'versions.put',
   ]);
 });
@@ -98,6 +100,7 @@ test('it generates one CLI command per procedure, and skips none', () => {
       'run cancel': { path: 'run.cancel' },
       'run retry': { path: 'run.retry' },
       'try file': { path: 'try.file' },
+      'try get': { path: 'try.get' },
       'versions put': { path: 'versions.put' },
     },
     skipped: [],

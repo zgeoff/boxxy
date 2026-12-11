@@ -178,12 +178,13 @@ export interface StoreTransaction {
   // oldest first
   readonly readHistory: (item: string) => Promise<readonly HistoryEntry[]>;
 
-  // The item's history up to the first claim under the key: the entries written before that claim.
-  // Null when no attempt was ever claimed under the key.
-  readonly readHistoryAtClaim: (
-    item: string,
-    key: string,
-  ) => Promise<readonly HistoryEntry[] | null>;
+  // The item's history up to the first claim under the key, and what that claim's attempt recorded
+  // at its start. Null when no attempt was ever claimed under the key.
+  readonly readClaimCut: (item: string, key: string) => Promise<ClaimCut | null>;
+
+  // Copies the `from` item's history entries up to `through` into the item, under the same
+  // sequences, as entries that need no fact of their own. Counts no change.
+  readonly writeCopiedHistory: (write: CopiedHistoryWrite) => Promise<void>;
 
   // Each key's count of attempts returned since its latest `retry` entry. A key with none is
   // left out.
@@ -232,6 +233,9 @@ export interface StoreTransaction {
 
   // the facts after `after` and up to `through`, oldest first, at most `limit` of them
   readonly readFacts: (read: FactsRead) => Promise<readonly Fact[]>;
+
+  // every fact about the item, oldest first
+  readonly readItemFacts: (item: string) => Promise<readonly Fact[]>;
 
   // null for a reader with no stored cursor
   readonly readCursor: (reader: OutboxReader) => Promise<OutboxCursor | null>;
@@ -403,11 +407,41 @@ export interface StoredItem {
   // ms since the epoch
   readonly filedAt: number;
 
+  // the past item a try item copies; null for every other item
+  readonly copy: ItemCopy | null;
+
   // null while the item is open
   readonly ended: { readonly reason: string; readonly value: unknown } | null;
 }
 
+// A try item that copies a past item's history up to the first claim under `at`, so its flow asks
+// for that run first.
+export interface ItemCopy {
+  readonly from: string;
+  readonly at: string;
+
+  // what the past item's first attempt under `at` recorded at its start, passed to each start under
+  // `at`; null when that attempt never started
+  readonly rerun: Readonly<Record<string, string>> | null;
+}
+
 export type ItemWrite = Omit<StoredItem, 'ended'>;
+
+// the history up to the first claim under a key
+export interface ClaimCut {
+  // the newest history sequence at the claim; 0 for an empty history
+  readonly through: number;
+  readonly history: readonly HistoryEntry[];
+
+  // what the claim's attempt recorded at its start; null when it never started
+  readonly recorded: Readonly<Record<string, string>> | null;
+}
+
+export interface CopiedHistoryWrite {
+  readonly item: string;
+  readonly from: string;
+  readonly through: number;
+}
 
 // each part the edit leaves out stays as it was
 export interface ItemEdit {

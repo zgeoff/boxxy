@@ -578,6 +578,7 @@ async function writeFiled(
         filedBy: { by: 'flow', parent: parent.key, trigger: refresh.state.cause },
         try: parent.try,
         filedAt: now,
+        copy: null,
       },
       version: refresh.version.hash,
     });

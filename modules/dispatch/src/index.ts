@@ -11,6 +11,7 @@ export { runRefresh } from './evaluations/run-refresh.ts';
 export { writeEvaluation } from './evaluations/write-evaluation.ts';
 export { closeItem } from './items/close-item.ts';
 export { editItem } from './items/edit-item.ts';
+export { fileCopy } from './items/file-copy.ts';
 export { fileItem } from './items/file-item.ts';
 export { writeDraftExpiry } from './items/write-draft-expiry.ts';
 export { readWhy } from './items/read-why.ts';
@@ -32,6 +33,7 @@ export type { CloseItemInput, Closed } from './items/close-item.ts';
 export type { WantedState } from './items/collect-wanted-states.ts';
 export type { Why, WhyInput } from './items/read-why.ts';
 export type { EditItemInput, Edited } from './items/edit-item.ts';
+export type { Copied, FileCopyInput } from './items/file-copy.ts';
 export type { Filed, FileItemInput } from './items/file-item.ts';
 export type { DraftExpiryInput } from './items/write-draft-expiry.ts';
 export type { MessageInput, MessageWritten } from './items/write-message.ts';
@@ -44,8 +46,10 @@ export type {
   AttemptReadingWrite,
   AttemptState,
   AttemptStateWrite,
+  ClaimCut,
   Claimed,
   ClaimWrite,
+  CopiedHistoryWrite,
   DispatchStore,
   EvaluationRead,
   EvaluationWrite,
@@ -56,6 +60,7 @@ export type {
   FiledBy,
   GoingKey,
   HistoryWrite,
+  ItemCopy,
   ItemEdit,
   ItemEnd,
   ItemsRead,

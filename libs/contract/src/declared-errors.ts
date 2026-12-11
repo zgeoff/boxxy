@@ -53,6 +53,11 @@ export const declaredErrors = {
     "The draft's flow does not ask for a run under that key after the copied history.",
     'boxxy plan',
   ),
+  try_key_continues: buildErrorMapItem(
+    'refused',
+    "The run at that key continues another run's session, which a copy can't carry.",
+    'boxxy try --help',
+  ),
   version_refused: buildErrorMapItem(
     'refused',
     'The commit fails the build or the check.',

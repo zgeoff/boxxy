@@ -785,6 +785,82 @@ test.each([
   });
 });
 
+test('it prints a try as its filed, settled, compared and state lines', async () => {
+  const ctx = setupTest();
+
+  const server = startStandInServer({
+    try: {
+      get: implement(contract).try.get.handler((options) => ({
+        filed: {
+          try: options.input.try,
+          item: `try/${options.input.try}`,
+          version: 'b3a9',
+          from: 'item-412',
+          at: 'build/1',
+        },
+        state: { live: true, verdict: { kind: 'waiting' } },
+        settled: [
+          { key: 'build/1', outcome: 'built', usage: { kind: 'unavailable' }, minutes: 41 },
+        ],
+        compared: [
+          {
+            key: 'build/1',
+            past: { outcome: 'built', usage: { kind: 'unavailable' }, minutes: 63 },
+            valueDiff: ['pullRequest.head'],
+          },
+        ],
+      })),
+    },
+  });
+
+  const result = await ctx.run(['try', 'get', 't_91c2'], server.url);
+
+  expect({ ...result, stdout: result.stdout.split('\n') }).toStrictEqual({
+    exitCode: 0,
+    stdout: [
+      '{"kind":"filed","try":"t_91c2","item":"try/t_91c2","version":"b3a9","from":"item-412","at":"build/1"}',
+      '{"kind":"settled","key":"build/1","outcome":"built","usage":{"kind":"unavailable"},"minutes":41}',
+      '{"kind":"compared","key":"build/1","past":{"outcome":"built","usage":{"kind":"unavailable"},"minutes":63},"valueDiff":["pullRequest.head"]}',
+      '{"kind":"state","live":true,"verdict":{"kind":"waiting"}}',
+      '',
+    ],
+    stderr: '',
+  });
+});
+
+test('it prints a refused copy with the first key of the chain as the next command', async () => {
+  const ctx = setupTest();
+
+  const server = startStandInServer({
+    try: {
+      file: implement(contract).try.file.handler((options) => {
+        throw options.errors.try_key_continues({
+          message: "The run at build/2 continues build/1's session, which a copy can't carry.",
+          data: { next: 'boxxy try --draft d_7c1e --from item-412 --at build/1' },
+        });
+      }),
+    },
+  });
+
+  const result = await ctx.run(
+    ['try', '--draft', 'd_7c1e', '--from', 'item-412', '--at', 'build/2'],
+    server.url,
+  );
+
+  expect(result).toStrictEqual({
+    exitCode: 1,
+    stdout: '',
+    stderr: `${JSON.stringify({
+      error: {
+        code: 'try_key_continues',
+        message: "The run at build/2 continues build/1's session, which a copy can't carry.",
+        next: 'boxxy try --draft d_7c1e --from item-412 --at build/1',
+        family: 'refused',
+      },
+    })}\n`,
+  });
+});
+
 test('it exits with the usage code when the server refuses the plan with build_failed', async () => {
   const ctx = setupTest();
 

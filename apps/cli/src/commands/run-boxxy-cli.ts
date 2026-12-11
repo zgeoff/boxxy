@@ -31,6 +31,7 @@ const familyExitCodes = {
 export async function runBoxxyCLI(dependencies: CLIDependencies): Promise<ExitCode> {
   let family: ErrorFamily | null = null;
   let hasFaults = false;
+  let tryLines: string | null = null;
 
   const local: LocalCommands = {
     runBuild: async () => {
@@ -55,6 +56,15 @@ export async function runBoxxyCLI(dependencies: CLIDependencies): Promise<ExitCo
 
       return Object.fromEntries([...files].map(([path, bytes]) => [path, decoder.decode(bytes)]));
     },
+    keepTryLines: (lines) => {
+      tryLines = lines;
+    },
+  };
+
+  const writeStdout = (text: string): void => {
+    const printed = tryLines === null ? text : `${tryLines}\n`;
+
+    dependencies.io.writeStdout(printed);
   };
 
   const writeStderr = (text: string): void => {
@@ -69,9 +79,9 @@ export async function runBoxxyCLI(dependencies: CLIDependencies): Promise<ExitCo
   const exitCode = await runContractCLI({
     ...buildCLIConfig(local),
     version: dependencies.version,
-    argv: dependencies.argv,
+    argv: toCommandArgv(dependencies.argv),
     client: dependencies.client,
-    io: { ...dependencies.io, writeStderr },
+    io: { ...dependencies.io, writeStdout, writeStderr },
   });
 
   if (family !== null) {
@@ -79,4 +89,14 @@ export async function runBoxxyCLI(dependencies: CLIDependencies): Promise<ExitCo
   }
 
   return hasFaults ? 1 : exitCode;
+}
+
+// `boxxy try` files a try. The generator refuses a word that is both a command and a group, so
+// `try.file` keeps its generated `try file`, and `boxxy try` runs it.
+function toCommandArgv(argv: readonly string[]): readonly string[] {
+  const [first, second] = argv;
+
+  return first === 'try' && second !== 'get' && second !== 'file'
+    ? ['try', 'file', ...argv.slice(1)]
+    : argv;
 }

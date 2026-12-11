@@ -70,6 +70,7 @@ export async function fileItem(input: FileItemInput): Promise<Filed> {
         filedBy: input.filedBy,
         try: input.try,
         filedAt: input.now,
+        copy: null,
       },
       version,
     });

@@ -554,7 +554,7 @@
       "path": "run.retry",
       "usage": "boxxy run retry --item <string> --key <string>"
     },
-    "try": {
+    "try file": {
       "flags": [
         {
           "description": "The draft's id, as `draft put` gave it.",
@@ -642,7 +642,10 @@
         "type": "object"
       },
       "path": "try.file",
-      "usage": "boxxy try --draft <string> [--type <string>] [--title <string>] [--body <string>] [--fields <json>] [--from <string>] [--at <string>]"
+      "usage": "boxxy try file --draft <string> [--type <string>] [--title <string>] [--body <string>] [--fields <json>] [--from <string>] [--at <string>]"
+    },
+    "try get": {
+      "usage": "boxxy try get <try>"
     },
     "versions put": {
       "flags": [
@@ -818,6 +821,10 @@
     },
     {
       "path": "draft.put",
+      "reason": "hidden"
+    },
+    {
+      "path": "try.get",
       "reason": "hidden"
     }
   ]

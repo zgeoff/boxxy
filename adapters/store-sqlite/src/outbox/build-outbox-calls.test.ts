@@ -24,6 +24,9 @@ async function setupTest() {
         transaction.readFacts({ after: 0, through: null, limit: 100 }),
       ),
 
+    readItemFacts: (item: string) =>
+      store.withTransaction((transaction) => transaction.readItemFacts(item)),
+
     readCursor: (name: string) =>
       store.withTransaction((transaction) => transaction.readCursor({ kind: 'sink', name })),
 
@@ -89,6 +92,33 @@ async function setupTest() {
     },
   };
 }
+
+test("it reads an item's own facts, oldest first", async () => {
+  const ctx = await setupTest();
+
+  await ctx.seed.retries(['build/1', 'review/1'], 1000);
+
+  await ctx.store.withTransaction((transaction) =>
+    transaction.writeFact({
+      fact: {
+        type: 'run.retried',
+        item: 'bx-2',
+        version: 'v-hash-1',
+        try: false,
+        key: 'build/1',
+        by: 'owner',
+      },
+      at: 1000,
+    }),
+  );
+
+  const facts = await ctx.readItemFacts('bx-1');
+
+  expect(facts.map((fact) => [fact.sequence, fact.item])).toStrictEqual([
+    [1, 'bx-1'],
+    [2, 'bx-1'],
+  ]);
+});
 
 test('it reads back each fact with its sequence and its time as text', async () => {
   const ctx = await setupTest();
