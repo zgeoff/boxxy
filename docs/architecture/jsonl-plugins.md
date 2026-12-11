@@ -11,8 +11,7 @@ The sink is `@boxxy/sink-jsonl`, and its one sink is named `jsonl-file`. The rep
 deployment's reports to that reporter through the plug-in's declaration entry. The server install
 passes each plug-in's server entry the path of its file, so name neither path in a deployment.
 
-Read [the server](./server.md) for how the server takes a plug-in's sinks and reporters. The server
-sends the outbox to its sinks only, so in a running server no delivery reaches the reporter. Read
+Read [the server](./server.md) for how the server takes a plug-in's sinks and reporters. Read
 [the outbox](./dispatch.md#the-outbox) for the batches, the reporter's deliveries, and what the
 sender does with each answer. Read [the kit](./kit.md#reporters) for how a flow binds a report to a
 reporter.

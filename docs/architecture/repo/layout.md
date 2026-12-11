@@ -50,15 +50,20 @@ boxxy/
 │   ├── worker-agent-sdk/  the agent worker, which runs each attempt through the Claude Agent SDK
 │   └── worker-process/    the process worker, which runs a tool's command in a fresh worktree
 ├── examples/              deployments that the repo's tests drive
+│   └── deployment/        an unpublished deployment of invented writing steps
 ├── docs/
 └── scripts/               repo tooling; may do I/O
+    └── verify/            `bun verify`: its registry, and the local server that runs the example
 ```
 
-`examples/` holds no package yet, and git keeps no empty folder, so create the folder with its first
-package. Name each package for its folder, under `@boxxy/`: `libs/content-hash` is
-`@boxxy/content-hash`. Add a package in the same pull request as the first code that needs it. Put a
-type that two or more packages share in a lib, so two modules that share a type both import the lib
-and neither imports the other.
+`scripts/` is no package, so the [layout checks](#dependency-rules) don't reach it. The local server
+in `scripts/verify/` imports the server app and the plug-ins it installs by relative path, because
+no package may import both an app and a plug-in.
+
+Name each package for its folder, under `@boxxy/`: `libs/content-hash` is `@boxxy/content-hash`. Add
+a package in the same pull request as the first code that needs it. Put a type that two or more
+packages share in a lib, so two modules that share a type both import the lib and neither imports
+the other.
 
 ## Dependency rules
 
@@ -117,7 +122,9 @@ job needs it:
 - `@orpc/contract` to the contract lib, which defines the API. Every other package in the repo
   imports the contract from `@boxxy/contract`;
 - `@orpc/server` to the apps, because only an app serves the API: the server, and the CLI's stand-in
-  server in its tests.
+  server in its tests;
+- `@wringer/core` and `@wringer/gunshi` to no package, because only `bun verify` in
+  `scripts/verify/` uses them.
 
 The auth adapter lists `elysia` as a dependency because the Elysia adapter of `@zgeoff/mcp-auth`
 needs it as a peer.
