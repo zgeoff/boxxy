@@ -20,12 +20,24 @@ async function setupTest() {
     withTransaction: () => Promise.reject(new Error('the store is locked')),
   };
 
+  let transactions = 0;
+
+  const countingStore: DispatchStore = {
+    withTransaction: (work) => {
+      transactions += 1;
+
+      return store.withTransaction(work);
+    },
+  };
+
   return {
     store,
     drafts,
     clock,
     runPass: makeExpiryPass({ store, drafts, clock }),
     runFailingPass: makeExpiryPass({ store: failingStore, drafts, clock }),
+    runCountingPass: makeExpiryPass({ store: countingStore, drafts, clock }),
+    readTransactionCount: () => transactions,
 
     seed: {
       // an open item of the try, pinned to the version, with a stored evaluation
@@ -58,7 +70,7 @@ async function setupTest() {
   };
 }
 
-test("it holds the items of an expired draft's tries, and then forgets the draft", async () => {
+test("it holds the items of an expired draft's tries, and then forgets the tries", async () => {
   const ctx = await setupTest();
 
   const draft = ctx.drafts.put('owner', 'b3a9', 0);
@@ -75,9 +87,9 @@ test("it holds the items of an expired draft's tries, and then forgets the draft
 
   const verdict = await ctx.readVerdict('try/t_1');
 
-  expect({ verdict, held: ctx.drafts.collectExpired(ctx.clock.now()) }).toStrictEqual({
+  expect({ verdict, unwritten: ctx.drafts.collectExpiredTries(ctx.clock.now()) }).toStrictEqual({
     verdict: { kind: 'hold', reason: 'draft expired', key: null },
-    held: [],
+    unwritten: [],
   });
 });
 
@@ -101,7 +113,7 @@ test('it holds nothing of a draft that has not expired', async () => {
   expect(verdict).toStrictEqual({ kind: 'waiting' });
 });
 
-test('it keeps an expired draft whose expiry write fails, so the next pass writes it again', async () => {
+test('it keeps the tries whose expiry write fails, so the next pass writes it again', async () => {
   const ctx = await setupTest();
 
   const draft = ctx.drafts.put('owner', 'b3a9', 0);
@@ -116,5 +128,37 @@ test('it keeps an expired draft whose expiry write fails, so the next pass write
   await pass.catch(() => {});
 
   expect(pass).rejects.toThrow('the store is locked');
-  expect(ctx.drafts.collectExpired(ctx.clock.now())).toStrictEqual([{ draft, tries: ['t_1'] }]);
+  expect(ctx.drafts.collectExpiredTries(ctx.clock.now())).toStrictEqual(['t_1']);
+});
+
+test('it holds a try filed on a draft after an earlier pass ran past its expiry', async () => {
+  const ctx = await setupTest();
+
+  const draft = ctx.drafts.put('owner', 'b3a9', 0);
+
+  invariant(draft, 'the put found the server full');
+
+  ctx.clock.advance(86_400_000);
+
+  await ctx.runPass();
+
+  ctx.drafts.addTry(draft, 't_1');
+
+  await ctx.seed.tryItem('try/t_1', 't_1', 'b3a9');
+  await ctx.runPass();
+
+  const verdict = await ctx.readVerdict('try/t_1');
+
+  expect(verdict).toStrictEqual({ kind: 'hold', reason: 'draft expired', key: null });
+});
+
+test('it opens no store transaction for an expired draft with no try', async () => {
+  const ctx = await setupTest();
+
+  ctx.drafts.put('owner', 'b3a9', 0);
+  ctx.clock.advance(86_400_000);
+
+  await ctx.runCountingPass();
+
+  expect(ctx.readTransactionCount()).toBe(0);
 });

@@ -9,16 +9,19 @@ export interface ExpiryPassDependencies {
   readonly clock: Clock;
 }
 
-// Writes the expiry of each draft that has expired, then forgets the draft. A draft whose write
-// throws stays held, so the next pass writes its expiry again.
+// Writes the expiry of each try whose draft has expired, then forgets the tries. When the write
+// throws, the tries stay held, so the next pass writes their expiry again.
 export function makeExpiryPass(dependencies: ExpiryPassDependencies): () => Promise<void> {
   return async () => {
     const now = dependencies.clock.now();
+    const tries = dependencies.drafts.collectExpiredTries(now);
 
-    for (const expired of dependencies.drafts.collectExpired(now)) {
-      await writeDraftExpiry({ store: dependencies.store, tries: expired.tries, now });
-
-      dependencies.drafts.remove(expired.draft.id);
+    if (tries.length === 0) {
+      return;
     }
+
+    await writeDraftExpiry({ store: dependencies.store, tries, now });
+
+    dependencies.drafts.removeTries(tries);
   };
 }

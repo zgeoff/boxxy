@@ -13,13 +13,6 @@ export interface Draft {
   readonly expiresAt: number;
 }
 
-export interface ExpiredDraft {
-  readonly draft: Draft;
-
-  // the ids of the tries filed on it
-  readonly tries: readonly string[];
-}
-
 export interface Drafts {
   // The owner's draft of the version that has not expired, or else a new draft. Null when the server
   // already holds the most drafts.
@@ -34,29 +27,30 @@ export interface Drafts {
   // null for an id no draft of the owner's has, or a draft that has expired
   readonly find: (id: string, owner: string, nowMs: number) => Draft | null;
 
-  // keeps the try filed on the draft, for as long as the server runs
+  // keeps the try filed on the draft until its expiry is written
   readonly addTry: (draft: Draft, tryID: string) => void;
 
-  // true once the draft the try was filed on has expired; false for a try filed on no draft
-  readonly isTryExpired: (tryID: string, nowMs: number) => boolean;
+  // the tries whose draft has expired and whose expiry is not written yet
+  readonly collectExpiredTries: (nowMs: number) => readonly string[];
 
-  // the drafts that have expired and that no expiry has removed yet, each with its tries
-  readonly collectExpired: (nowMs: number) => readonly ExpiredDraft[];
-
-  // Forgets the draft once its expiry is written. Its tries stay expired.
-  readonly remove: (id: string) => void;
+  // forgets the tries once their expiry is written
+  readonly removeTries: (tryIDs: readonly string[]) => void;
 }
 
 // The drafts the server holds, in its memory. A restart loses every draft, as it loses every
-// version. An expired draft stops counting at once, and stays held until its expiry is written.
+// version. A try stays held after its draft expires, until its expiry is written, so a try filed
+// as its draft expires is still written.
 export function createDrafts(): Drafts {
   let held: readonly Draft[] = [];
 
-  // the draft each try was filed on, by try id
-  const tries = new Map<string, Draft>();
+  // the expiry time of the draft each try was filed on, by try id
+  const tries = new Map<string, number>();
 
-  const collectUnexpired = (nowMs: number): readonly Draft[] =>
-    held.filter((draft) => draft.expiresAt > nowMs);
+  const collectUnexpired = (nowMs: number): readonly Draft[] => {
+    held = held.filter((draft) => draft.expiresAt > nowMs);
+
+    return held;
+  };
 
   return {
     put: (owner, version, nowMs) => {
@@ -78,7 +72,7 @@ export function createDrafts(): Drafts {
         expiresAt: nowMs + draftLifetimeMs,
       };
 
-      held = [...held, draft];
+      held = [...unexpired, draft];
 
       return draft;
     },
@@ -91,21 +85,16 @@ export function createDrafts(): Drafts {
       collectUnexpired(nowMs).find((draft) => draft.id === id && draft.owner === owner) ?? null,
 
     addTry: (draft, tryID) => {
-      tries.set(tryID, draft);
+      tries.set(tryID, draft.expiresAt);
     },
 
-    isTryExpired: (tryID, nowMs) => (tries.get(tryID)?.expiresAt ?? Infinity) <= nowMs,
+    collectExpiredTries: (nowMs) =>
+      [...tries].flatMap(([tryID, expiresAt]) => (expiresAt <= nowMs ? [tryID] : [])),
 
-    collectExpired: (nowMs) =>
-      held
-        .filter((draft) => draft.expiresAt <= nowMs)
-        .map((draft) => ({
-          draft,
-          tries: [...tries].flatMap(([tryID, filedOn]) => (filedOn === draft ? [tryID] : [])),
-        })),
-
-    remove: (id) => {
-      held = held.filter((draft) => draft.id !== id);
+    removeTries: (tryIDs) => {
+      for (const tryID of tryIDs) {
+        tries.delete(tryID);
+      }
     },
   };
 }

@@ -37,16 +37,16 @@ async function setupTest() {
     acceptsDrafts: false,
   });
 
-  const findVersion = versions.find;
-
   const read = <T>(work: (transaction: StoreTransaction) => Promise<T>) =>
     store.withTransaction(work);
+
+  let transactions = 0;
 
   const buildRefresh = (live: Version, now: number) => ({
     store,
     evaluator: versions,
     live,
-    findVersion,
+    findVersion: versions.find,
     ranWith: () => ({
       'draft-v1': { recipeHash: 'rh-draft-1', worker: 'writer', function: null, inputs: {} },
     }),
@@ -106,14 +106,6 @@ async function setupTest() {
       }),
 
     refresh: (live: Version, now: number) => runRefresh(buildRefresh(live, now)),
-
-    // one refresh, which finds no version for an item of the try
-    refreshWithoutTry: (live: Version, now: number, tryID: string) =>
-      runRefresh({
-        ...buildRefresh(live, now),
-        findVersion: (hash: string, itemTry: string | null) =>
-          itemTry === tryID ? null : findVersion(hash),
-      }),
 
     // the refresh loop until no item is stale, as the server's loop runs it
     refreshAll: async (live: Version, now: number) => {
@@ -189,6 +181,17 @@ async function setupTest() {
           throw new Error('the transaction rolled back');
         }),
     } satisfies DispatchStore,
+
+    // the store, counting each transaction it opens
+    countingStore: {
+      withTransaction: (work) => {
+        transactions += 1;
+
+        return store.withTransaction(work);
+      },
+    } satisfies DispatchStore,
+
+    readTransactionCount: () => transactions,
 
     // takes the first wanted run into a `starting` attempt
     claim: (now: number) =>
@@ -1152,6 +1155,26 @@ test('#writeDraftExpiry writes neither the cancel nor the hold when its transact
   }).toStrictEqual({ cancels: [], verdict: { kind: 'waiting' }, cancelled: [false] });
 });
 
+test('#writeDraftExpiry writes the cancel and the hold in one store transaction', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.putLive();
+
+  await ctx.file(live, {
+    key: 'try/t_1',
+    fields: { brief: 'Say hello' },
+    version: { kind: 'pinned', version: live.hash },
+    try: 't_1',
+    now: 1000,
+  });
+
+  await ctx.refreshAll(live, 2000);
+  await ctx.claim(3000);
+
+  await writeDraftExpiry({ store: ctx.countingStore, tries: ['t_1'], now: 4000 });
+
+  expect(ctx.readTransactionCount()).toBe(1);
+});
+
 test('#writeDraftExpiry leaves an item of another try and a live item as they were', async () => {
   const ctx = await setupTest();
   const live = await ctx.putLive();
@@ -1195,7 +1218,7 @@ test('#writeDraftExpiry leaves an item of another try and a live item as they we
   });
 });
 
-test('#runRefresh keeps the hold of an item whose try it finds no version for', async () => {
+test('#runRefresh keeps the draft-expired hold of a try item that a message makes stale', async () => {
   const ctx = await setupTest();
   const live = await ctx.putLive();
 
@@ -1221,7 +1244,42 @@ test('#runRefresh keeps the hold of an item whose try it finds no version for', 
     now: 4000,
   });
 
-  await ctx.refreshWithoutTry(live, 5000, 't_1');
+  await ctx.refresh(live, 5000);
+
+  const evaluation = await ctx.readEvaluation('try/t_1');
+  const wanted = await ctx.readWantedRuns();
+
+  expect({ verdict: evaluation?.verdict, wanted }).toStrictEqual({
+    verdict: { kind: 'hold', reason: 'draft expired', key: null },
+    wanted: [],
+  });
+});
+
+test('#runRefresh keeps a try item held when its draft expires and a message lands during its evaluation', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.putLive();
+
+  await ctx.file(live, {
+    key: 'try/t_1',
+    fields: { brief: 'Say hello' },
+    version: { kind: 'pinned', version: live.hash },
+    try: 't_1',
+    now: 1000,
+  });
+
+  await ctx.refreshWhile(live, 2000, async () => {
+    await writeDraftExpiry({ store: ctx.store, tries: ['t_1'], now: 2000 });
+
+    await writeMessage({
+      store: ctx.store,
+      item: 'try/t_1',
+      name: 'nudge',
+      value: { note: 'Shorter.' },
+      by: 'tester',
+      live: live.hash,
+      now: 2000,
+    });
+  });
 
   const evaluation = await ctx.readEvaluation('try/t_1');
   const wanted = await ctx.readWantedRuns();

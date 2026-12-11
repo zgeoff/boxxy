@@ -139,13 +139,14 @@ Once the configuration accepts drafts:
   takes real seats and counts in the live version's limits, as every item does, and each fact about
   it is marked as about a try, as [the envelope](./facts.md#the-envelope) says.
 
-When a draft expires, the server's draft expiry loop writes the expiry in one store transaction.
-Each open item of each try filed on the draft, including each item that a try item's flow filed,
-holds with the reason `draft expired`, and each of its runs still going is cancelled, with
-`by: 'draft-expired'`. The item stays open and wants no run, and the refresh evaluates it no more,
-so a message or an edit moves nothing. Dispatch stops each cancelled attempt through its worker at
-the attempt's next tick. The hold calls no `endTry`, so close the item to end its try. A try filed
-just as its draft expires can miss the hold and sit with no evaluation. Close that item by hand.
+When a draft expires, the server's draft expiry loop writes the expiry of each try filed on the
+draft, in one store transaction, at the loop's next pass. A try filed as its draft expires gets its
+expiry at the pass after its filing. Each open item of the try, including each item that a try
+item's flow filed, holds with the reason `draft expired`, and each of its runs still going is
+cancelled, with `by: 'draft-expired'`. The item stays open and wants no run. The refresh evaluates
+it no more, even after a restart, so a message or an edit moves nothing. Dispatch stops each
+cancelled attempt through its worker at the attempt's next tick. The hold calls no `endTry`, so
+close the item to end its try.
 
 When the item that `try.file` filed ends, by its flow or by `item.close`, the server waits until
 dispatch has stopped each of the item's attempts through its worker. Then it calls each plug-in's

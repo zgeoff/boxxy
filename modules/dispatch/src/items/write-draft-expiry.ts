@@ -1,4 +1,5 @@
 import invariant from 'tiny-invariant';
+import { draftExpiredReason } from '../constants.ts';
 import type { DispatchStore, StoreTransaction, StoredItem } from '../types.ts';
 import { writeGoingCancels } from '../utils/write-going-cancels.ts';
 
@@ -55,7 +56,7 @@ async function writeItemHold(
       version: stored?.version ?? version,
       flow: item.flow,
       trigger,
-      verdict: { kind: 'hold', reason: 'draft expired', key: null },
+      verdict: { kind: 'hold', reason: draftExpiredReason, key: null },
       reads: stored?.reads ?? [],
       awaits: stored?.awaits ?? [],
       filings: await transaction.readFilings(item.key),

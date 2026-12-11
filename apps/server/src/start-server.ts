@@ -79,7 +79,6 @@ export function startServer(parts: ServerParts): Promise<RunningServer> {
     versions,
     live,
     workers: buildHostedWorkers(parts.plugins, functionWorker),
-    isTryExpired: drafts.isTryExpired,
     clock,
     log,
   });

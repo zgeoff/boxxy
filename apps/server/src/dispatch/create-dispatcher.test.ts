@@ -47,7 +47,6 @@ async function setupTest() {
       [{ plugin: definePlugin({ name: 'writing' }), hosts: { writer: worker }, functions: {} }],
       worker,
     ),
-    isTryExpired: drafts.isTryExpired,
     clock,
     log: () => {},
   });
