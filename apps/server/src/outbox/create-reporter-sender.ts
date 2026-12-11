@@ -19,7 +19,7 @@ export interface ReporterSenderDependencies {
 }
 
 // `failed`: the bindings couldn't be read, so the reporter's cursor stays before the fact
-export type ReporterPassed = ReporterSent | { readonly kind: 'failed'; readonly reason: string };
+type ReporterPassed = ReporterSent | { readonly kind: 'failed'; readonly reason: string };
 
 export interface ReporterSender {
   // Offers each reporter that hasn't refused the facts after its cursor, and returns each reporter's

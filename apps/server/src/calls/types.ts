@@ -17,7 +17,7 @@ interface RefusalOptions {
   readonly message: string;
 }
 
-export interface Served<Output> {
+interface Served<Output> {
   readonly name: ProcedureName;
   readonly input: unknown;
   readonly context: CallContext;

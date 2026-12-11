@@ -1,7 +1,7 @@
 import type { WorkerPort } from '@boxxy/model';
 import type { ServerPlugin } from '../types.ts';
 
-export interface HostedWorker {
+interface HostedWorker {
   readonly port: WorkerPort;
 
   // the name of the plug-in that declares the worker, or the function the `fn` worker runs
