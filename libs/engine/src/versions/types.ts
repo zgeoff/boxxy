@@ -167,7 +167,7 @@ export interface DeploymentManifest {
   readonly contracts: Contracts;
 
   // each step's outcome schemas in JSON Schema draft-07, by step and outcome, for a start's
-  // `outcomes`; the input side, which a worker's value fills
+  // `outcomes`
   readonly startOutcomes: Readonly<Record<string, Readonly<Record<string, JsonSchema>>>>;
 }
 

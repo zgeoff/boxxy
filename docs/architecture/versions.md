@@ -84,7 +84,7 @@ a delivery to that reporter carries.
 
 The manifest keeps each step's outcome schemas twice. The contracts hold them in zod's default JSON
 Schema target, for the check against the live version. `startOutcomes` holds them in zod's draft-07
-target, on the input side, for a start's `outcomes`, because an agent host reads draft-07.
+target, for a start's `outcomes`, because an agent host reads draft-07.
 
 The versions live only in the server's memory, so a restart loses every version and its evaluator.
 

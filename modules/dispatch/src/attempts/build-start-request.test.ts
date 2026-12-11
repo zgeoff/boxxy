@@ -39,6 +39,49 @@ test("it builds the start from the claimed version's recipe, its files and the i
   });
 });
 
+test("it wraps the step's draft-07 start outcomes, not its contract schemas", () => {
+  const request = buildStartRequest({
+    attempt: buildMockStoredAttempt({ step: 'build' }),
+    item: buildMockStoredItem(),
+    version: buildMockVersion({
+      manifest: {
+        contracts: {
+          steps: {
+            build: {
+              input: { type: 'object' },
+              outcomes: { built: { type: 'array', prefixItems: [{ type: 'string' }] } },
+            },
+          },
+          receives: {},
+        },
+        startOutcomes: { build: { built: { type: 'array', items: [{ type: 'string' }] } } },
+      },
+    }),
+  });
+
+  expect(request.outcomes).toStrictEqual({
+    $schema: 'http://json-schema.org/draft-07/schema#',
+    type: 'object',
+    properties: {
+      result: {
+        anyOf: [
+          {
+            type: 'object',
+            properties: {
+              outcome: { type: 'string', const: 'built' },
+              value: { type: 'array', items: [{ type: 'string' }] },
+            },
+            required: ['outcome', 'value'],
+            additionalProperties: false,
+          },
+        ],
+      },
+    },
+    required: ['result'],
+    additionalProperties: false,
+  });
+});
+
 test('it passes the try an item on a draft runs for', () => {
   const request = buildStartRequest({
     attempt: buildMockStoredAttempt(),

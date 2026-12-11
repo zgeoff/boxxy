@@ -38,7 +38,7 @@ export function buildManifest(checked: CheckedDeployment): DeploymentManifest {
         Object.fromEntries(
           Object.entries(step.outcomes).map(([outcome, schema]) => [
             outcome,
-            z.toJSONSchema(schema, { target: 'draft-7', io: 'input', unrepresentable: 'any' }),
+            z.toJSONSchema(schema, { target: 'draft-7', io: 'output', unrepresentable: 'any' }),
           ]),
         ),
       ]),

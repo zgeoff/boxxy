@@ -115,6 +115,7 @@ test("it keeps each step's outcome schemas for a start in JSON Schema draft-07",
           },
         },
         required: ['pair'],
+        additionalProperties: false,
       },
     },
   });
