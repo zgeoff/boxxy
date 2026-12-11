@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.9.6](https://github.com/zgeoff/boxxy/compare/@boxxy/server@0.9.5...@boxxy/server@0.9.6) (2026-12-11)
+
+### Features
+
+- **server:** run tries of a draft on try branches
+  ([#496](https://github.com/zgeoff/boxxy/issues/496))
+  ([ea3df58](https://github.com/zgeoff/boxxy/commit/ea3df58568f82740536bff5bb3c90f970b376876))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/auth-token bumped to 0.9.6
+    - @boxxy/bundler-bun bumped to 0.9.6
+    - @boxxy/contract bumped to 0.9.6
+    - @boxxy/dispatch bumped to 0.9.6
+    - @boxxy/engine bumped to 0.9.6
+    - @boxxy/evaluator-subprocess bumped to 0.9.6
+    - @boxxy/kit bumped to 0.9.6
+    - @boxxy/model bumped to 0.9.6
+    - @boxxy/store-sqlite bumped to 0.9.6
+    - @boxxy/versions bumped to 0.9.6
+  - devDependencies
+    - @boxxy/auth-oauth bumped to 0.9.6
+
 ## [0.9.5](https://github.com/zgeoff/boxxy/compare/@boxxy/server@0.9.4...@boxxy/server@0.9.5) (2026-12-11)
 
 ### Features
