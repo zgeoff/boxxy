@@ -168,6 +168,32 @@ test('it reads back the wanted runs an evaluation wrote', async () => {
   ]);
 });
 
+test("it reads only the item's wanted runs when the read names an item", async () => {
+  const ctx = await setupTest();
+
+  await ctx.seed.wantedRun({
+    item: 'bx-1',
+    key: 'build/1',
+    step: 'build',
+    recipe: 'build-agent',
+    urgent: false,
+    now: 1000,
+  });
+
+  await ctx.seed.wantedRun({
+    item: 'bx-2',
+    key: 'build/1',
+    step: 'build',
+    recipe: 'build-agent',
+    urgent: false,
+    now: 2000,
+  });
+
+  const runs = await ctx.store.withTransaction((transaction) => transaction.readWantedRuns('bx-2'));
+
+  expect(runs.map((run) => [run.item, run.key])).toStrictEqual([['bx-2', 'build/1']]);
+});
+
 test('it reads back a field named like an object property', async () => {
   const ctx = await setupTest();
 

@@ -195,10 +195,14 @@ one transaction. The engine counts a key's attempts from that entry, and the sto
 returns from it too, so a retry gives the key a fresh budget of both. A key wanted again after the
 retry takes a new wanted time, even when it was queued at the retry.
 
-`cancelRun` and `retryRun` check a person's call in the transaction that writes it. A cancel needs a
-wanted run or an attempt going under the key. A retry needs a key the item ran, wanted or cancelled,
-which the item's stored verdict holds on as used up. Each answers `not-found` or `ended` for an item
-the store doesn't hold or that has ended.
+`cancelRun` and `retryRun` check a person's call in the transaction that writes it, from the item's
+own runs and attempts. A cancel needs a wanted run or an attempt going under the key. A cancel of an
+attempt that an earlier cancel stops answers `cancelled` and writes nothing. A retry needs a key
+that the item's stored verdict holds on as used up. The verdict stays until the next refresh, so a
+retry of a key whose newest attempt or retry entry is a `retry`, with no attempt returned since,
+answers `not-used-up`. A retry answers `run-not-found` for a key the item never ran, wanted,
+cancelled or returned. Each answers `not-found` or `ended` for an item the store doesn't hold or
+that has ended.
 
 ## The outbox
 

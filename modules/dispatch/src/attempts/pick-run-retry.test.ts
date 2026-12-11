@@ -36,6 +36,7 @@ test('it retries a key the stored verdict holds on as used up', () => {
       },
       runs: [],
       attempts: [],
+      returnCounts: {},
     }),
   ).toStrictEqual({ kind: 'retry', item });
 });
@@ -56,6 +57,7 @@ test('it refuses a retry of a key that still waits for a claim', () => {
       },
       runs: [buildMockStoredWantedRun({ item: 'bx-1', key: 'build/1' })],
       attempts: [],
+      returnCounts: {},
     }),
   ).toStrictEqual({ kind: 'not-used-up' });
 });
@@ -69,6 +71,7 @@ test('it refuses a retry of a key with an attempt going', () => {
       evaluation: null,
       runs: [],
       attempts: [buildMockStoredAttempt({ item: 'bx-1', key: 'build/1' })],
+      returnCounts: {},
     }),
   ).toStrictEqual({ kind: 'not-used-up' });
 });
@@ -80,8 +83,9 @@ test('it finds no run under a key the item never ran, wanted or cancelled', () =
       key: 'build/9',
       history: [{ kind: 'report', sequence: 1, key: 'build/9', report: 'status' }],
       evaluation: null,
-      runs: [buildMockStoredWantedRun({ item: 'bx-2', key: 'build/9' })],
+      runs: [buildMockStoredWantedRun({ item: 'bx-1', key: 'build/8' })],
       attempts: [],
+      returnCounts: {},
     }),
   ).toStrictEqual({ kind: 'run-not-found' });
 });
@@ -95,6 +99,7 @@ test('it refuses a retry for an item the store lacks', () => {
       evaluation: null,
       runs: [],
       attempts: [],
+      returnCounts: {},
     }),
   ).toStrictEqual({ kind: 'not-found' });
 });
@@ -108,6 +113,88 @@ test('it refuses a retry for an item that has ended', () => {
       evaluation: null,
       runs: [],
       attempts: [],
+      returnCounts: {},
     }),
   ).toStrictEqual({ kind: 'ended' });
+});
+
+test('it retries a key the stored verdict holds on whose returns alone ran out', () => {
+  const item = buildMockStoredItem({ key: 'bx-1' });
+
+  expect(
+    pickRunRetry({
+      item,
+      key: 'build/1',
+      history: [],
+      evaluation: {
+        version: 'v-hash-1',
+        flow: 'fix',
+        trigger: 4,
+        verdict: { kind: 'hold', reason: 'returns used up', key: 'build/1' },
+        reads: ['build/1'],
+        awaits: [],
+      },
+      runs: [],
+      attempts: [],
+      returnCounts: { 'build/1': 3 },
+    }),
+  ).toStrictEqual({ kind: 'retry', item });
+});
+
+test('it refuses a second retry of a key before the verdict that held on it is replaced', () => {
+  expect(
+    pickRunRetry({
+      item: buildMockStoredItem({ key: 'bx-1' }),
+      key: 'build/1',
+      history: [{ kind: 'retry', sequence: 1, key: 'build/1' }],
+      evaluation: {
+        version: 'v-hash-1',
+        flow: 'fix',
+        trigger: 4,
+        verdict: { kind: 'hold', reason: 'returns used up', key: 'build/1' },
+        reads: ['build/1'],
+        awaits: [],
+      },
+      runs: [],
+      attempts: [],
+      returnCounts: {},
+    }),
+  ).toStrictEqual({ kind: 'not-used-up' });
+});
+
+test('it refuses a retry of a key whose attempts only returned, before a verdict holds on it', () => {
+  expect(
+    pickRunRetry({
+      item: buildMockStoredItem({ key: 'bx-1' }),
+      key: 'build/1',
+      history: [],
+      evaluation: null,
+      runs: [],
+      attempts: [],
+      returnCounts: { 'build/1': 1 },
+    }),
+  ).toStrictEqual({ kind: 'not-used-up' });
+});
+
+test('it retries a key again once its returns ran out after the last retry', () => {
+  const item = buildMockStoredItem({ key: 'bx-1' });
+
+  expect(
+    pickRunRetry({
+      item,
+      key: 'build/1',
+      history: [{ kind: 'retry', sequence: 1, key: 'build/1' }],
+      evaluation: {
+        version: 'v-hash-1',
+        flow: 'fix',
+        trigger: 9,
+        verdict: { kind: 'hold', reason: 'returns used up', key: 'build/1' },
+        reads: ['build/1'],
+        awaits: [],
+      },
+      runs: [],
+      attempts: [],
+      returnCounts: { 'build/1': 3 },
+    }),
+  ).toStrictEqual({ kind: 'retry', item });
 });

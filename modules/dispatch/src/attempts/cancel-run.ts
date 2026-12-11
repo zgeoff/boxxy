@@ -30,8 +30,8 @@ export function cancelRun(input: RunCancelInput): Promise<Cancelled> {
     const pick = pickRunCancel({
       item: await transaction.readItem(input.item),
       key: input.key,
-      runs: await transaction.readWantedRuns(),
-      attempts: await transaction.readOpenAttempts(),
+      runs: await transaction.readWantedRuns(input.item),
+      attempts: await transaction.readOpenAttempts(input.item),
     });
 
     return match(pick)
@@ -51,8 +51,12 @@ export function cancelRun(input: RunCancelInput): Promise<Cancelled> {
 
         return { kind: 'cancelled' };
       })
-      .with({ kind: 'not-found' }, { kind: 'ended' }, { kind: 'run-not-found' }, (refused) =>
-        Promise.resolve(refused),
+      .with(
+        { kind: 'cancelled' },
+        { kind: 'not-found' },
+        { kind: 'ended' },
+        { kind: 'run-not-found' },
+        (answer) => Promise.resolve(answer),
       )
       .exhaustive();
   });

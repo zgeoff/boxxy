@@ -1,6 +1,5 @@
 import type { HistoryEntry } from '@boxxy/model';
 import type { EvaluationRead, StoredAttempt, StoredItem, StoredWantedRun } from '../types.ts';
-import type { RunRef } from './types.ts';
 
 export interface RunRetryState {
   // null for a key the store holds no item under
@@ -11,11 +10,14 @@ export interface RunRetryState {
   // the item's stored evaluation; null before its first
   readonly evaluation: EvaluationRead | null;
 
-  // every wanted run of every item
+  // the item's wanted runs
   readonly runs: readonly StoredWantedRun[];
 
-  // every open attempt of every item
+  // the item's open attempts
   readonly attempts: readonly StoredAttempt[];
+
+  // each of the item's keys with its count of attempts returned since its latest `retry` entry
+  readonly returnCounts: Readonly<Record<string, number>>;
 }
 
 export type RunRetryPick =
@@ -25,8 +27,9 @@ export type RunRetryPick =
   | { readonly kind: 'run-not-found' }
   | { readonly kind: 'not-used-up' };
 
-// A person retries a key that the item's stored verdict holds on because its budget ran out. A key
-// the item never ran, wanted or cancelled is no run of the item.
+// A person retries a key that the item's stored verdict holds on because its budget ran out. The
+// verdict stays until the next refresh, so a key whose newest attempt or retry entry is a `retry`,
+// with no attempt returned since, is retried already.
 export function pickRunRetry(state: RunRetryState): RunRetryPick {
   const item = state.item;
 
@@ -38,23 +41,29 @@ export function pickRunRetry(state: RunRetryState): RunRetryPick {
     return { kind: 'ended' };
   }
 
-  const isKey = (run: RunRef) => run.item === item.key && run.key === state.key;
+  const verdict = state.evaluation?.verdict;
+  const isHeld = verdict?.kind === 'hold' && verdict.key === state.key;
+
+  const newest = state.history.findLast(
+    (entry) => (entry.kind === 'attempt' || entry.kind === 'retry') && entry.key === state.key,
+  );
+
+  const isRetried = newest?.kind === 'retry' && (state.returnCounts[state.key] ?? 0) === 0;
+
+  if (isHeld && !isRetried) {
+    return { kind: 'retry', item };
+  }
 
   const isKnown =
+    isHeld ||
     state.history.some(
       (entry) =>
         (entry.kind === 'attempt' || entry.kind === 'cancel' || entry.kind === 'retry') &&
         entry.key === state.key,
     ) ||
-    state.runs.some(isKey) ||
-    state.attempts.some(isKey);
+    state.runs.some((run) => run.key === state.key) ||
+    state.attempts.some((attempt) => attempt.key === state.key) ||
+    (state.returnCounts[state.key] ?? 0) > 0;
 
-  if (!isKnown) {
-    return { kind: 'run-not-found' };
-  }
-
-  const verdict = state.evaluation?.verdict;
-  const isUsedUp = verdict?.kind === 'hold' && verdict.key === state.key;
-
-  return isUsedUp ? { kind: 'retry', item } : { kind: 'not-used-up' };
+  return isKnown ? { kind: 'not-used-up' } : { kind: 'run-not-found' };
 }

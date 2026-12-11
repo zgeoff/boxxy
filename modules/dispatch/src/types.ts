@@ -118,8 +118,8 @@ export interface EvaluationWrite {
 
 // One store transaction. Every call inside it commits together, or none does.
 export interface StoreTransaction {
-  // every wanted run of every item
-  readonly readWantedRuns: () => Promise<readonly StoredWantedRun[]>;
+  // every wanted run of every item, or of the item when the call names one
+  readonly readWantedRuns: (item?: string) => Promise<readonly StoredWantedRun[]>;
 
   // The first wanted time of each of the item's keys that has a wanted run or an attempt: the
   // wanted run's, or else the newest attempt's.
@@ -152,8 +152,9 @@ export interface StoreTransaction {
   // the attempt, or null for an id no claim wrote
   readonly readAttempt: (attemptId: string) => Promise<StoredAttempt | null>;
 
-  // every attempt that has not settled or returned, oldest claim first
-  readonly readOpenAttempts: () => Promise<readonly StoredAttempt[]>;
+  // every attempt that has not settled or returned, of every item or of the item when the call names
+  // one, oldest claim first
+  readonly readOpenAttempts: (item?: string) => Promise<readonly StoredAttempt[]>;
 
   // Writes the attempt's new state, with what the worker recorded when the move is a start.
   readonly writeAttemptState: (write: AttemptStateWrite) => Promise<void>;

@@ -30,15 +30,26 @@ test('it cancels an attempt going under the key', () => {
   ).toStrictEqual({ kind: 'cancel', item, step: 'build' });
 });
 
-test("it finds no run under a key that only another item's runs hold", () => {
+test('it finds no run under a key whose runs are under other keys', () => {
   expect(
     pickRunCancel({
       item: buildMockStoredItem({ key: 'bx-1' }),
       key: 'build/1',
-      runs: [buildMockStoredWantedRun({ item: 'bx-2', key: 'build/1' })],
-      attempts: [buildMockStoredAttempt({ item: 'bx-3', key: 'build/1' })],
+      runs: [buildMockStoredWantedRun({ item: 'bx-1', key: 'review/1' })],
+      attempts: [buildMockStoredAttempt({ item: 'bx-1', key: 'build/2' })],
     }),
   ).toStrictEqual({ kind: 'run-not-found' });
+});
+
+test('it writes no second cancel of an attempt an earlier cancel already stops', () => {
+  expect(
+    pickRunCancel({
+      item: buildMockStoredItem({ key: 'bx-1' }),
+      key: 'build/1',
+      runs: [],
+      attempts: [buildMockStoredAttempt({ item: 'bx-1', key: 'build/1', cancelled: true })],
+    }),
+  ).toStrictEqual({ kind: 'cancelled' });
 });
 
 test('it refuses a cancel for an item the store lacks', () => {

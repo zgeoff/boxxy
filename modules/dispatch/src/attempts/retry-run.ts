@@ -27,8 +27,8 @@ export type Retried =
   | { readonly kind: 'not-used-up' };
 
 // A person's retry of a used-up key, in one store transaction: it reads the item, its history, its
-// stored evaluation and its runs, and writes the `retry` entry and `run.retried` only for a key the
-// item's stored verdict holds on.
+// stored evaluation, its runs and its returns, and writes the `retry` entry and `run.retried` only
+// for a key the item's stored verdict holds on that no retry has reopened since.
 export function retryRun(input: RunRetryInput): Promise<Retried> {
   return input.store.withTransaction(async (transaction) => {
     const pick = pickRunRetry({
@@ -36,8 +36,9 @@ export function retryRun(input: RunRetryInput): Promise<Retried> {
       key: input.key,
       history: await transaction.readHistory(input.item),
       evaluation: await transaction.readEvaluation(input.item),
-      runs: await transaction.readWantedRuns(),
-      attempts: await transaction.readOpenAttempts(),
+      runs: await transaction.readWantedRuns(input.item),
+      attempts: await transaction.readOpenAttempts(input.item),
+      returnCounts: await transaction.readReturnCounts(input.item),
     });
 
     return match(pick)

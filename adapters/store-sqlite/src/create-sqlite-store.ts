@@ -106,8 +106,8 @@ const evaluationReadSchema = z.object({
 
 function buildTransaction(db: Kysely<StoreTables>): StoreTransaction {
   return {
-    readWantedRuns: async () => {
-      const rows = await db
+    readWantedRuns: async (item) => {
+      const every = db
         .selectFrom('wanted_runs')
         .innerJoin('item_evaluations', 'item_evaluations.item', 'wanted_runs.item')
         .selectAll('wanted_runs')
@@ -116,8 +116,11 @@ function buildTransaction(db: Kysely<StoreTables>): StoreTransaction {
           'item_evaluations.evaluated_changes',
           'item_evaluations.version',
           'item_evaluations.flow',
-        ])
-        .execute();
+        ]);
+
+      const rows = await (
+        item === undefined ? every : every.where('wanted_runs.item', '=', item)
+      ).execute();
 
       return rows.map((row) => toStoredWantedRun(row));
     },
