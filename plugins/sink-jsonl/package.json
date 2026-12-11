@@ -1,6 +1,6 @@
 {
   "name": "@boxxy/sink-jsonl",
-  "version": "0.9.6",
+  "version": "0.9.7",
   "description": "boxxy's built-in fact sink, which appends each fact as one line of a JSON-lines file",
   "homepage": "https://github.com/zgeoff/boxxy/tree/main/plugins/sink-jsonl#readme",
   "bugs": "https://github.com/zgeoff/boxxy/issues",
