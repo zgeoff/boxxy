@@ -1,6 +1,6 @@
 {
   "name": "@boxxy/store-sqlite",
-  "version": "0.9.7",
+  "version": "0.9.8",
   "description": "boxxy's store in one SQLite file: the tables of dispatch and the stored evaluations",
   "homepage": "https://github.com/zgeoff/boxxy/tree/main/adapters/store-sqlite#readme",
   "bugs": "https://github.com/zgeoff/boxxy/issues",
