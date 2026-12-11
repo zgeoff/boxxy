@@ -49,6 +49,7 @@ async function setupTest() {
   // queue runs out.
   const stampRuns: ((signal: AbortSignal) => Promise<never>)[] = [];
   const stampTries: ({ readonly id: string } | null)[] = [];
+  const stampTimeouts: (number | null)[] = [];
   const deliveries: Delivery[] = [];
 
   const buildParts = (
@@ -80,6 +81,7 @@ async function setupTest() {
         functions: {
           stamp: hostFunction(stampFunction, (input, context) => {
             stampTries.push(context.try);
+            stampTimeouts.push(context.timeoutMinutes);
 
             const queued = stampRuns.shift();
 
@@ -145,6 +147,7 @@ async function setupTest() {
     sink,
     stampRuns,
     stampTries,
+    stampTimeouts,
     deliveries,
     buildParts,
     start,
@@ -604,6 +607,33 @@ test('it runs an item filed through item.file through a hosted function to its e
     },
     facts: ['item.filed', 'attempt.claimed', 'attempt.started', 'attempt.settled', 'item.ended'],
   });
+});
+
+test('it hands a hosted function the timeout of the recipe its attempt runs', async () => {
+  const ctx = await setupTest();
+  const server = await ctx.start([]);
+
+  const owner = server.client('owner');
+
+  await owner.versions.put({
+    commit: '4be1c0de',
+    files: { 'deployment.js': buildStampDeployment() },
+  });
+
+  await owner.item.file({
+    type: 'memo',
+    key: 'memo/1',
+    title: 'Stamp the memo',
+    fields: { text: 'hello' },
+  });
+
+  await waitFor(async () => {
+    const item = await owner.item.get({ item: 'memo/1' });
+
+    invariant(!item.live, 'the memo is still open');
+  });
+
+  expect(ctx.stampTimeouts).toStrictEqual([20]);
 });
 
 test('it files nothing under a key already filed, and says so', async () => {

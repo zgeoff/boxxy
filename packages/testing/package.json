@@ -1,6 +1,6 @@
 {
   "name": "@boxxy/testing",
-  "version": "0.9.6",
+  "version": "0.9.8",
   "description": "Drives a boxxy deployment's flows through the engine with history fixtures, in the deployment's own tests",
   "homepage": "https://github.com/zgeoff/boxxy/tree/main/packages/testing#readme",
   "bugs": "https://github.com/zgeoff/boxxy/issues",

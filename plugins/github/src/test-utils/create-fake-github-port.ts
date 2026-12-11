@@ -37,6 +37,10 @@ export interface FakeGithubPortState {
   // the readings that replace those in `pullRequests` once a merge was asked, as GitHub works out
   // a head's mergeable state when a merge asks for it
   readonly readingsAfterMerge?: Readonly<Record<string, PullRequestReading>>;
+
+  // the readings that each later read takes in turn, after the first read took the one in
+  // `pullRequests`; the last one stays
+  readonly laterReadings?: Readonly<Record<string, readonly PullRequestReading[]>>;
 }
 
 // The GitHub port in memory, over the readings given. An open reading at a head other than every
@@ -53,16 +57,26 @@ export function createFakeGithubPort(state: FakeGithubPortState): FakeGithubPort
       (gone) => gone.repo === branch.repo && gone.branch === branch.branch,
     );
 
+  const readCounts = new Map<string, number>();
+
   const findReading = (ref: PullRequestRef) => {
     const key = `${ref.repo}#${ref.number}`;
     const after = calls.includes('merge') ? state.readingsAfterMerge?.[key] : undefined;
+    const later = state.laterReadings?.[key] ?? [];
 
-    return after ?? state.pullRequests[key];
+    // -1 before the second read, which reads `pullRequests`
+    const laterIndex = Math.min((readCounts.get(key) ?? 0) - 2, later.length - 1);
+
+    return after ?? later[laterIndex] ?? state.pullRequests[key];
   };
 
   const port: GithubPort = {
     readPullRequest: (ref, heads) => {
       calls.push('readPullRequest');
+
+      const key = `${ref.repo}#${ref.number}`;
+
+      readCounts.set(key, (readCounts.get(key) ?? 0) + 1);
 
       const reading = findReading(ref);
 

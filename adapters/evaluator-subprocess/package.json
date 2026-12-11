@@ -1,6 +1,6 @@
 {
   "name": "@boxxy/evaluator-subprocess",
-  "version": "0.9.6",
+  "version": "0.9.8",
   "description": "Runs each boxxy version's evaluator in a child process on Bun",
   "homepage": "https://github.com/zgeoff/boxxy/tree/main/adapters/evaluator-subprocess#readme",
   "bugs": "https://github.com/zgeoff/boxxy/issues",
