@@ -19,7 +19,7 @@ export const verifyRegistry: Wringer = createWringer({ name: 'boxxy-verify' })
       command: ['bun', path.join(import.meta.dir, 'harness', 'main.ts')],
 
       // the store, the record, the reports and the process worker's folders go under the run
-      // folder, so each `up` starts from nothing
+      // folder, so each new run starts from nothing
       env: { BOXXY_VERIFY_DIR: ctx.runDirectory },
       ready: (line) =>
         line['event'] === 'listening'

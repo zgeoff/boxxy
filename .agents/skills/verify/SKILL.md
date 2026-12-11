@@ -77,10 +77,11 @@ These hold for every feature, so keep them here and out of each map. The help ma
 
 <!-- repo: conventions -->
 
-- Check a change on `local`: run `bun verify use --target local`, then `bun verify up`. Each `up`
-  starts boxxy's server from your worktree on localhost, on an empty store, with the example
-  deployment in `examples/deployment` live. The example's invented writing steps run on the `fn`
-  worker and the process worker, so no check needs a model key or the network.
+- Check a change on `local`: run `bun verify use --target local`, then `bun verify up`. The first
+  `up` starts boxxy's server from your worktree on localhost, on an empty store, with the example
+  deployment in `examples/deployment` live. A later `up` reuses that server and its store. The
+  example's invented writing steps run on the `fn` worker and the process worker, so no check needs
+  a model key or the network.
 - Act as the owner with `bun verify boxxy run -- <words>`, which runs the real `boxxy` CLI with the
   owner's token. Put `--` before the CLI's words, and each `bun verify` flag before the `--`.
 - boxxy moves an item on its own, within a second or two of a change. To read where an item settled,
