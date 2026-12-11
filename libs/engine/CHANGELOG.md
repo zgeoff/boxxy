@@ -2,19 +2,19 @@
 
 ## [0.9.5](https://github.com/zgeoff/boxxy/compare/@boxxy/engine@0.9.4...@boxxy/engine@0.9.5) (2026-12-11)
 
-
 ### Features
 
-* **server:** serve every contract call and run the dispatch loops ([#492](https://github.com/zgeoff/boxxy/issues/492)) ([174404b](https://github.com/zgeoff/boxxy/commit/174404b047a126dd39888a7257ec437ec2743993))
-
+- **server:** serve every contract call and run the dispatch loops
+  ([#492](https://github.com/zgeoff/boxxy/issues/492))
+  ([174404b](https://github.com/zgeoff/boxxy/commit/174404b047a126dd39888a7257ec437ec2743993))
 
 ### Dependencies
 
-* The following workspace dependencies were updated
-  * dependencies
-    * @boxxy/content-hash bumped to 0.9.5
-    * @boxxy/kit bumped to 0.9.5
-    * @boxxy/model bumped to 0.9.5
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/content-hash bumped to 0.9.5
+    - @boxxy/kit bumped to 0.9.5
+    - @boxxy/model bumped to 0.9.5
 
 ## [0.9.4](https://github.com/zgeoff/boxxy/compare/@boxxy/engine@0.9.3...@boxxy/engine@0.9.4) (2026-12-10)
 
