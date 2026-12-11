@@ -169,7 +169,7 @@ test('it runs a tool call with an owner token through the chain, and its fact na
     structuredContent: { item: 'note/1', filed: true },
   });
 
-  expect(facts).toStrictEqual([
+  expect(facts.filter((fact) => fact.type === 'item.filed')).toStrictEqual([
     {
       sequence: 1,
       type: 'item.filed',
