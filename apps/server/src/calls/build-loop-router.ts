@@ -1,7 +1,10 @@
-import { fileItem } from '@boxxy/dispatch';
+import { fileCopy, fileItem } from '@boxxy/dispatch';
+import type { AnyORPCError } from '@orpc/server';
 import invariant from 'tiny-invariant';
+import { match } from 'ts-pattern';
 import { maxDrafts } from '../constants.ts';
 import type { Draft } from '../drafts/create-drafts.ts';
+import { buildTryComparison } from '../tries/build-try-comparison.ts';
 import { buildFilingRefusal } from './build-filing-refusal.ts';
 import type { ServedImplementer } from './build-served-implementer.ts';
 import { formatPutRefusal } from './format-put-refusal.ts';
@@ -142,17 +145,69 @@ export function buildLoopRouter(
               });
             }
 
-            if (!('type' in input)) {
-              throw options.errors.try_key_not_wanted({
-                message:
-                  'The server files no copy of a past item: file a fresh try of an item type.',
-                data: { next: 'boxxy try file --help' },
-              });
-            }
-
-            const live = getCallVersion(dependencies, { kind: 'live' });
             const tryID = `t_${crypto.randomUUID().replaceAll('-', '').slice(0, 12)}`;
             const key = `try/${tryID}`;
+
+            // dispatch refreshes and claims nothing until the server keeps a live version again
+            const live = getCallVersion(dependencies, { kind: 'live' });
+
+            if (!('type' in input)) {
+              const copied = await fileCopy({
+                store: dependencies.store,
+                evaluator: dependencies.versions,
+                key,
+                from: input.from,
+                at: input.at,
+                version: draft.version,
+                filedBy: { by: 'person', who: caller },
+                try: tryID,
+                now,
+              });
+
+              const refusal = match(copied)
+                .returnType<AnyORPCError | null>()
+                .with({ kind: 'filed' }, () => null)
+                .with({ kind: 'not-found' }, () =>
+                  options.errors.item_not_found({ message: `No item has the key ${input.from}.` }),
+                )
+                .with({ kind: 'not-run' }, () =>
+                  options.errors.try_key_not_wanted({
+                    message: `${input.from} never ran ${input.at}, so no copy cuts there.`,
+                    data: { next: `boxxy history pull ${input.from}` },
+                  }),
+                )
+                .with({ kind: 'refused' }, (refused) =>
+                  buildFilingRefusal(
+                    refused.itemType,
+                    refused.fault,
+                    options.errors.fields_refused,
+                  ),
+                )
+                .with({ kind: 'not-wanted' }, () =>
+                  options.errors.try_key_not_wanted({
+                    message: `The draft's flow does not ask for ${input.at} after the copied history.`,
+                    data: { next: 'boxxy plan' },
+                  }),
+                )
+                .with({ kind: 'continues' }, (continues) =>
+                  options.errors.try_key_continues({
+                    message: `The run at ${input.at} continues ${continues.continues}'s session, which a copy can't carry.`,
+                    data: {
+                      next: `boxxy try --draft ${input.draft} --from ${input.from} --at ${continues.first}`,
+                    },
+                  }),
+                )
+                .exhaustive();
+
+              if (refusal !== null) {
+                throw refusal;
+              }
+
+              dependencies.drafts.addTry(draft, tryID);
+              dependencies.tries.add(tryID, key);
+
+              return { try: tryID, item: key };
+            }
 
             const filed = await fileItem({
               store: dependencies.store,
@@ -181,6 +236,57 @@ export function buildLoopRouter(
             dependencies.tries.add(tryID, key);
 
             return { try: tryID, item: key };
+          },
+        }),
+      ),
+
+      get: implementer.try.get.handler((options) =>
+        serve({
+          name: 'try.get',
+          input: options.input,
+          context: options.context,
+          refuse: options.errors.call_refused,
+          answer: async () => {
+            const key = `try/${options.input.try}`;
+
+            const read = await dependencies.store.withTransaction(async (transaction) => {
+              const item = await transaction.readItem(key);
+
+              if (item === null || item.try !== options.input.try) {
+                return null;
+              }
+
+              return {
+                item,
+                evaluation: await transaction.readEvaluation(key),
+                tryFacts: await transaction.readItemFacts(key),
+                pastFacts:
+                  item.copy === null ? [] : await transaction.readItemFacts(item.copy.from),
+              };
+            });
+
+            if (read === null) {
+              throw options.errors.item_not_found({
+                message: `No try has the id ${options.input.try}. A try item's key is try/<try id>.`,
+                data: { next: 'boxxy item list' },
+              });
+            }
+
+            const item = read.item;
+
+            invariant(item.version.kind === 'pinned', `the try item ${key} runs on live`);
+
+            return {
+              filed: {
+                try: options.input.try,
+                item: key,
+                version: item.version.version,
+                from: item.copy?.from ?? null,
+                at: item.copy?.at ?? null,
+              },
+              state: { live: item.ended === null, verdict: read.evaluation?.verdict ?? null },
+              ...buildTryComparison(read.tryFacts, read.pastFacts),
+            };
           },
         }),
       ),

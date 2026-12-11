@@ -242,6 +242,7 @@ test('#fileItem stores the item with the flow its route picked, and writes item.
     filedBy: { by: 'person', who: 'tester' },
     try: null,
     filedAt: 1000,
+    copy: null,
     ended: null,
   });
 

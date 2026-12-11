@@ -68,7 +68,7 @@ async function setupTest() {
 
     await runTick(
       createScriptedWorker({
-        starts: [{ kind: 'started', session: null, recorded: {} }],
+        starts: [{ kind: 'started', session: null, recorded: { startCommit: '9f3a1c7' } }],
         readings: [],
       }),
       claimed.attemptId,
@@ -81,8 +81,12 @@ async function setupTest() {
     store,
     readHistory: (item: string) =>
       store.withTransaction((transaction) => transaction.readHistory(item)),
-    readHistoryAtClaim: (item: string, key: string) =>
-      store.withTransaction((transaction) => transaction.readHistoryAtClaim(item, key)),
+    readClaimCut: (item: string, key: string) =>
+      store.withTransaction((transaction) => transaction.readClaimCut(item, key)),
+    writeCopiedHistory: (item: string, from: string, through: number) =>
+      store.withTransaction((transaction) =>
+        transaction.writeCopiedHistory({ item, from, through, unscope: null }),
+      ),
     readReturnCounts: (item: string) =>
       store.withTransaction((transaction) => transaction.readReturnCounts(item)),
 
@@ -275,9 +279,60 @@ test('it cuts the history at the first claim under a key', async () => {
     now: 1500,
   });
 
-  const history = await ctx.readHistoryAtClaim('bx-1', 'build/1');
+  const cut = await ctx.readClaimCut('bx-1', 'build/1');
 
-  expect(history).toStrictEqual([{ kind: 'retry', sequence: 1, key: 'build/1' }]);
+  expect(cut).toStrictEqual({
+    through: 1,
+    history: [{ kind: 'retry', sequence: 1, key: 'build/1' }],
+    recorded: { startCommit: '9f3a1c7' },
+  });
+});
+
+test('it copies the history up to the cut into another item, and nothing after it', async () => {
+  const ctx = await setupTest();
+
+  await writeRetry({
+    store: ctx.store,
+    item: 'bx-1',
+    key: 'review/1',
+    by: 'owner',
+    version: 'v-hash-1',
+    try: false,
+    now: 1200,
+  });
+
+  await ctx.seed.settledAttempt('bx-1', 'build/1');
+
+  await writeRetry({
+    store: ctx.store,
+    item: 'bx-1',
+    key: 'review/2',
+    by: 'owner',
+    version: 'v-hash-1',
+    try: false,
+    now: 5000,
+  });
+
+  await ctx.writeCopiedHistory('try/t_91c2', 'bx-1', 2);
+
+  const copied = await ctx.readHistory('try/t_91c2');
+
+  expect(copied).toStrictEqual([
+    { kind: 'retry', sequence: 1, key: 'review/1' },
+    {
+      kind: 'attempt',
+      sequence: 2,
+      key: 'build/1',
+      step: 'build',
+      recipe: 'build-v1',
+      version: 'v-hash-1',
+      attemptId: expect.any(String),
+      attempt: 1,
+      input: { spec: 'Fix the parser' },
+      settled: { kind: 'done', outcome: 'built' },
+      value: {},
+    },
+  ]);
 });
 
 test('it answers null for the history at the claim of a key with no claim', async () => {
@@ -293,9 +348,9 @@ test('it answers null for the history at the claim of a key with no claim', asyn
     now: 5000,
   });
 
-  const history = await ctx.readHistoryAtClaim('bx-1', 'build/1');
+  const cut = await ctx.readClaimCut('bx-1', 'build/1');
 
-  expect(history).toBeNull();
+  expect(cut).toBeNull();
 });
 
 test('it reads the history oldest first', async () => {

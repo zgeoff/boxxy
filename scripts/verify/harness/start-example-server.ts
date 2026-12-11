@@ -34,7 +34,8 @@ export async function startExampleServer(folder: string): Promise<ExampleServer>
   ]);
 
   const server = await startServer({
-    config: { hostname: '127.0.0.1', port: 0 },
+    // The example's code is the repo's own, so the local server accepts its drafts.
+    config: { hostname: '127.0.0.1', port: 0, drafts: 'accepted' },
     store: await openSQLiteStore(path.join(folder, 'boxxy.db')),
     bundler: createBunBundler({ plugins: declarations }),
     middleware: [tokenAuth({ tokens: { owner: ownerToken } })],

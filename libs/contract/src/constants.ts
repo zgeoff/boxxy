@@ -9,6 +9,7 @@ export const procedures = {
   'draft.put': { effect: 'write', localOnly: false },
   'draft.list': { effect: 'read', localOnly: false },
   'try.file': { effect: 'write', localOnly: false },
+  'try.get': { effect: 'read', localOnly: false },
   'item.file': { effect: 'write', localOnly: false },
   'item.send': { effect: 'write', localOnly: false },
   'item.get': { effect: 'read', localOnly: false },

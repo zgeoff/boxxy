@@ -75,6 +75,7 @@ export interface StoreTables {
     readonly name: string | null;
     readonly sender: string | null;
     readonly reason: string | null;
+    readonly copied: number;
   };
   readonly pool_backoffs: {
     readonly pool: string;
@@ -105,5 +106,6 @@ export interface StoreTables {
     readonly state: string;
     readonly end_reason: string | null;
     readonly end_value: string | null;
+    readonly copy: string | null;
   };
 }

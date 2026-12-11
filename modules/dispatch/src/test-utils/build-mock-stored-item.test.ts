@@ -13,6 +13,7 @@ test('it builds an open live item with the overrides given', () => {
     filedBy: { by: 'person', who: 'owner' },
     try: 't_1',
     filedAt: 1000,
+    copy: null,
     ended: null,
   });
 });

@@ -4,7 +4,7 @@ import { parseJSON } from './parse-json.ts';
 import type { StoreTables } from './types.ts';
 import { writeChange } from './write-change.ts';
 
-export type HistoryRow = Omit<Insertable<StoreTables['history']>, 'sequence'>;
+export type HistoryRow = Omit<Insertable<StoreTables['history']>, 'sequence' | 'copied'>;
 
 // the kinds of entry that change an evaluation only when it read their key
 const readKinds = new Set(['cancel', 'retry', 'report']);
@@ -21,7 +21,7 @@ export async function writeHistoryRow(db: Kysely<StoreTables>, row: HistoryRow):
 
   await db
     .insertInto('history')
-    .values({ ...row, sequence: (newest?.sequence ?? 0) + 1 })
+    .values({ ...row, sequence: (newest?.sequence ?? 0) + 1, copied: 0 })
     .execute();
 
   const reads = readKinds.has(row.kind) ? await readFreshReads(db, row.item) : null;

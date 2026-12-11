@@ -91,3 +91,22 @@ test('it passes the try an item on a draft runs for', () => {
 
   expect(request.try).toStrictEqual({ id: 't_91c2' });
 });
+
+test.each([
+  { key: 'build/2', rerun: { startCommit: '9f3a1c7' } },
+  { key: 'review/1', rerun: null },
+])(
+  "it passes a copy's recorded bag to an attempt under $key only when the copy cuts at that key",
+  (row) => {
+    const request = buildStartRequest({
+      attempt: buildMockStoredAttempt({ key: row.key }),
+      item: buildMockStoredItem({
+        try: 't_91c2',
+        copy: { from: 'bx-1', at: 'build/2', through: 3, rerun: { startCommit: '9f3a1c7' } },
+      }),
+      version: buildMockVersion(),
+    });
+
+    expect(request.rerun).toStrictEqual(row.rerun);
+  },
+);

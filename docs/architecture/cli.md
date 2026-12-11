@@ -17,9 +17,12 @@ designed in [developing a deployment](../design/boxxy/dev-loop.md#commands).
 
 `@zgeoff/orpc-cli` generates one command per procedure from the contract, with flags from the input
 schema. The CLI's config hides four generated commands, and a hand-written command replaces each
-one, because each one reads the working tree: `build`, `check`, `plan` and `draft put`. The config
-also gives three commands shorter names than their procedures: `boxxy plan`, `boxxy why` and
-`boxxy try`.
+one, because each one reads the working tree: `build`, `check`, `plan` and `draft put`.
+
+The config also renames `boxxy plan` and `boxxy why` to words shorter than their procedures' paths.
+`@zgeoff/orpc-cli` refuses a word that is both a command and a group of commands, so `try.file`
+keeps its generated name, `boxxy try file`. The CLI runs `boxxy try` with any words but `get` or
+`file` after it as `boxxy try file`.
 
 `apps/cli/cli.json` holds the command tree, so a pull request that changes a command shows the
 change in its diff. It holds each generated command's usage line, flags and output schema. For the
@@ -37,9 +40,18 @@ threw.
 `loadHistory` reads. Redirect it into the fixture file, such as
 `boxxy history pull item-412 > fixtures/item-412.json`.
 
-`boxxy try` prints the filed try. `try.file` returns no stream, so the CLI prints neither the
-settled run nor the comparison with the past run that
-[developing a deployment](../design/boxxy/dev-loop.md#commands) designs.
+### The try comparison
+
+`boxxy try` prints the filed try as one line of JSON. `boxxy try get <try>` is the generated command
+of `try.get`, so it takes `--input` as every generated command does. In place of the generated line,
+the CLI prints one JSON line per part of what `try.get` answers, each with a `kind`:
+
+1. `filed`: what `try.file` filed;
+2. `settled`: one line per run the try item settled, each followed by a `compared` line with the
+   past run under the same key, when the past item settled that key;
+3. `state`: whether the try item is live, and its verdict.
+
+`--human` prints the whole answer for a person to read instead.
 
 ## The working tree
 

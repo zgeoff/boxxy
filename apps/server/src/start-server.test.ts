@@ -1275,11 +1275,16 @@ test("it refuses a try on another caller's draft", async () => {
   expect(tried).rejects.toMatchObject({ code: 'draft_not_found' });
 });
 
-test('it refuses a try that copies a past item', async () => {
+test('it refuses a try that copies an item the store does not hold', async () => {
   const ctx = await setupTest();
   const server = await ctx.start([], undefined, [], 'accepted');
 
   const owner = server.client('owner');
+
+  await owner.versions.put({
+    commit: '4be1c0de',
+    files: { 'deployment.js': buildStampDeployment() },
+  });
 
   const draft = await owner.draft.put({
     files: { 'deployment.js': buildStampDeployment() },
@@ -1288,7 +1293,7 @@ test('it refuses a try that copies a past item', async () => {
 
   const tried = owner.try.file({ draft: draft.draft, from: 'memo/1', at: 'stamp/1' });
 
-  expect(tried).rejects.toMatchObject({ code: 'try_key_not_wanted' });
+  expect(tried).rejects.toMatchObject({ code: 'item_not_found' });
 });
 
 test("it runs a try item on its draft's code with the try's id, then ends the try in each plug-in", async () => {

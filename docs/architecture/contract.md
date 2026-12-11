@@ -19,10 +19,10 @@ server install matches on these names, so renaming a procedure silently stops a 
 Add a procedure under a new name instead, and give it its own row in the procedure table,
 `procedures`, which middleware reads by name.
 
-Three commands are shorter than their procedure's path: `boxxy plan` runs `deployment.plan`,
-`boxxy why` runs `item.why`, and `boxxy try` runs `try.file`. The generator names them
-`boxxy deployment plan`, `boxxy item why` and `boxxy try file`, so
-[the CLI](./cli.md#the-command-tree) names those three commands itself.
+`boxxy plan`, `boxxy why` and `boxxy try` are shorter than the paths of their procedures,
+`deployment.plan`, `item.why` and `try.file`. The generator names them `boxxy deployment plan`,
+`boxxy item why` and `boxxy try file`, so [the CLI](./cli.md#the-command-tree) names the first two
+itself, and runs `boxxy try` as `boxxy try file`.
 
 ## Effects
 

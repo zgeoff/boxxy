@@ -10,17 +10,19 @@ export interface CommandResult {
 export type Exec = (argv: readonly string[]) => Promise<CommandResult>;
 
 // Runs the real `boxxy` CLI as a process with the words given, as the owner of the local server at
-// the URL.
+// the URL, in the working tree given, or else in the current folder.
 export function runBoxxy(
   exec: Exec,
   url: string,
   words: readonly string[],
+  workingTree?: string,
 ): Promise<CommandResult> {
   return exec([
     'env',
     `BOXXY_URL=${url}`,
     `BOXXY_TOKEN=${ownerToken}`,
     process.execPath,
+    ...(workingTree === undefined ? [] : ['--cwd', workingTree]),
     cliPath,
     ...words,
   ]);

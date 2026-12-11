@@ -44,6 +44,7 @@ export function buildItemCalls(db: Kysely<StoreTables>): ItemCalls {
           try: item.try,
           filed_at: item.filedAt,
           state: 'open',
+          copy: item.copy === null ? null : JSON.stringify(item.copy),
         })
         .execute();
 
@@ -215,6 +216,13 @@ const itemVersionSchema = z.discriminatedUnion('kind', [
 
 const filedBySchema = itemFiledSchema.unwrap().shape.filedBy;
 
+const copySchema = z.object({
+  from: z.string(),
+  at: z.string(),
+  through: z.number().int(),
+  rerun: z.record(z.string(), z.string()).nullable(),
+});
+
 function toStoredItem(row: Selectable<StoreTables['items']>): StoredItem {
   const fields = parseJSON(row.fields);
 
@@ -233,6 +241,7 @@ function toStoredItem(row: Selectable<StoreTables['items']>): StoredItem {
     filedBy: filedBySchema.parse(parseJSON(row.filed_by)),
     try: row.try,
     filedAt: row.filed_at,
+    copy: row.copy === null ? null : copySchema.parse(parseJSON(row.copy)),
     ended: toItemEnd(row),
   };
 }

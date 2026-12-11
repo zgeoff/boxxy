@@ -75,7 +75,7 @@ export function buildCLIConfig(local: LocalCommands) {
       'history.pull': { positionals: ['item'] },
       'item.get': { positionals: ['item'] },
       'item.why': { command: ['why'], positionals: ['item'] },
-      'try.file': { command: ['try'] },
+      'try.get': { positionals: ['try'] },
     },
     extra: { build, check, plan, 'draft put': draftPut },
   } satisfies CLIConfig<typeof contract>;

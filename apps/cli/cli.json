@@ -554,7 +554,7 @@
       "path": "run.retry",
       "usage": "boxxy run retry --item <string> --key <string>"
     },
-    "try": {
+    "try file": {
       "flags": [
         {
           "description": "The draft's id, as `draft put` gave it.",
@@ -642,7 +642,369 @@
         "type": "object"
       },
       "path": "try.file",
-      "usage": "boxxy try --draft <string> [--type <string>] [--title <string>] [--body <string>] [--fields <json>] [--from <string>] [--at <string>]"
+      "usage": "boxxy try file --draft <string> [--type <string>] [--title <string>] [--body <string>] [--fields <json>] [--from <string>] [--at <string>]"
+    },
+    "try get": {
+      "flags": [
+        {
+          "description": "The try's id, as `try` gave it.",
+          "field": "try",
+          "flag": "try",
+          "fromFile": false,
+          "positional": true,
+          "repeated": false,
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "output": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "compared": {
+            "description": "For each settled key that the past item settled too, the past run beside it.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "key": {
+                  "description": "The key of a run the try item settled.",
+                  "type": "string"
+                },
+                "past": {
+                  "additionalProperties": false,
+                  "description": "The past item's newest settled attempt under the key.",
+                  "properties": {
+                    "input": {
+                      "description": "The step input the flow passed the attempt. A step that reads live data can get another input in a try than in the past run."
+                    },
+                    "minutes": {
+                      "description": "The minutes from the start to the settle, or from the claim for an attempt that never started.",
+                      "type": "number"
+                    },
+                    "outcome": {
+                      "description": "The outcome the attempt settled with, or how it ended without one: failed, timed-out or cancelled.",
+                      "type": "string"
+                    },
+                    "usage": {
+                      "description": "What one attempt spent on model calls.",
+                      "oneOf": [
+                        {
+                          "additionalProperties": false,
+                          "description": "The worker read this attempt's usage.",
+                          "properties": {
+                            "cost": {
+                              "anyOf": [
+                                {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "basis": {
+                                      "description": "`charged` when the host reports what the provider billed; `list-price` when the host prices the tokens from a catalog, such as for a subscription.",
+                                      "enum": ["charged", "list-price"],
+                                      "type": "string"
+                                    },
+                                    "usd": {
+                                      "description": "The price in US dollars.",
+                                      "type": "number"
+                                    }
+                                  },
+                                  "readOnly": true,
+                                  "required": ["usd", "basis"],
+                                  "type": "object"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "What the agent's host priced these tokens at, with what the price means; null when the host gives no price."
+                            },
+                            "kind": {
+                              "const": "reported",
+                              "description": "The worker read this attempt's usage.",
+                              "type": "string"
+                            },
+                            "models": {
+                              "description": "One entry per model the attempt called, for this attempt alone; empty when it called none.",
+                              "items": {
+                                "additionalProperties": false,
+                                "description": "One model's token use in one attempt. The token names follow OpenTelemetry's model usage conventions.",
+                                "properties": {
+                                  "cacheReadInputTokens": {
+                                    "description": "Input tokens read from the cache, as OpenTelemetry `gen_ai.usage.cache_read.input_tokens`.",
+                                    "type": "number"
+                                  },
+                                  "cacheWriteInputTokens": {
+                                    "description": "Input tokens written to the cache, as OpenTelemetry `gen_ai.usage.cache_write.input_tokens`.",
+                                    "type": "number"
+                                  },
+                                  "inputTokens": {
+                                    "description": "Input tokens, as OpenTelemetry `gen_ai.usage.input_tokens`. The count includes the cache read and cache write counts.",
+                                    "type": "number"
+                                  },
+                                  "model": {
+                                    "description": "The model that answered, as OpenTelemetry `gen_ai.response.model`.",
+                                    "type": "string"
+                                  },
+                                  "outputTokens": {
+                                    "description": "Output tokens, as OpenTelemetry `gen_ai.usage.output_tokens`.",
+                                    "type": "number"
+                                  },
+                                  "provider": {
+                                    "description": "The model provider, as OpenTelemetry `gen_ai.provider.name`.",
+                                    "type": "string"
+                                  }
+                                },
+                                "readOnly": true,
+                                "required": [
+                                  "provider",
+                                  "model",
+                                  "inputTokens",
+                                  "outputTokens",
+                                  "cacheReadInputTokens",
+                                  "cacheWriteInputTokens"
+                                ],
+                                "type": "object"
+                              },
+                              "readOnly": true,
+                              "type": "array"
+                            }
+                          },
+                          "readOnly": true,
+                          "required": ["kind", "models", "cost"],
+                          "type": "object"
+                        },
+                        {
+                          "additionalProperties": false,
+                          "description": "The worker could not read this attempt's usage, or could not tell it from an earlier attempt's.",
+                          "properties": {
+                            "kind": {
+                              "const": "unavailable",
+                              "description": "The worker could not read this attempt's usage.",
+                              "type": "string"
+                            }
+                          },
+                          "readOnly": true,
+                          "required": ["kind"],
+                          "type": "object"
+                        }
+                      ]
+                    }
+                  },
+                  "required": ["input", "outcome", "usage", "minutes"],
+                  "type": "object"
+                },
+                "valueDiff": {
+                  "description": "The paths where the two outcomes' values differ, such as `pullRequest.head`, with the empty name or a name that holds a dot, a bracket or a quote in brackets, such as `[\"a.b\"]`; an empty path is the whole value.",
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": ["key", "past", "valueDiff"],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "filed": {
+            "additionalProperties": false,
+            "properties": {
+              "at": {
+                "description": "The key whose first claim the copy cuts at, or null.",
+                "type": ["string", "null"]
+              },
+              "from": {
+                "anyOf": [
+                  {
+                    "description": "The item's key, such as item-412.",
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The past item the try copies, or null."
+              },
+              "item": {
+                "description": "The try item's key.",
+                "minLength": 1,
+                "type": "string"
+              },
+              "try": {
+                "type": "string"
+              },
+              "version": {
+                "description": "The hash of the draft's version the try item runs on.",
+                "type": "string"
+              }
+            },
+            "required": ["try", "item", "version", "from", "at"],
+            "type": "object"
+          },
+          "settled": {
+            "description": "The try item's newest settled attempt under each key, in the order they settled.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "input": {
+                  "description": "The step input the flow passed the attempt. A step that reads live data can get another input in a try than in the past run."
+                },
+                "key": {
+                  "description": "The key of a run the try item settled.",
+                  "type": "string"
+                },
+                "minutes": {
+                  "description": "The minutes from the start to the settle, or from the claim for an attempt that never started.",
+                  "type": "number"
+                },
+                "outcome": {
+                  "description": "The outcome the attempt settled with, or how it ended without one: failed, timed-out or cancelled.",
+                  "type": "string"
+                },
+                "usage": {
+                  "description": "What one attempt spent on model calls.",
+                  "oneOf": [
+                    {
+                      "additionalProperties": false,
+                      "description": "The worker read this attempt's usage.",
+                      "properties": {
+                        "cost": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "basis": {
+                                  "description": "`charged` when the host reports what the provider billed; `list-price` when the host prices the tokens from a catalog, such as for a subscription.",
+                                  "enum": ["charged", "list-price"],
+                                  "type": "string"
+                                },
+                                "usd": {
+                                  "description": "The price in US dollars.",
+                                  "type": "number"
+                                }
+                              },
+                              "readOnly": true,
+                              "required": ["usd", "basis"],
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "What the agent's host priced these tokens at, with what the price means; null when the host gives no price."
+                        },
+                        "kind": {
+                          "const": "reported",
+                          "description": "The worker read this attempt's usage.",
+                          "type": "string"
+                        },
+                        "models": {
+                          "description": "One entry per model the attempt called, for this attempt alone; empty when it called none.",
+                          "items": {
+                            "additionalProperties": false,
+                            "description": "One model's token use in one attempt. The token names follow OpenTelemetry's model usage conventions.",
+                            "properties": {
+                              "cacheReadInputTokens": {
+                                "description": "Input tokens read from the cache, as OpenTelemetry `gen_ai.usage.cache_read.input_tokens`.",
+                                "type": "number"
+                              },
+                              "cacheWriteInputTokens": {
+                                "description": "Input tokens written to the cache, as OpenTelemetry `gen_ai.usage.cache_write.input_tokens`.",
+                                "type": "number"
+                              },
+                              "inputTokens": {
+                                "description": "Input tokens, as OpenTelemetry `gen_ai.usage.input_tokens`. The count includes the cache read and cache write counts.",
+                                "type": "number"
+                              },
+                              "model": {
+                                "description": "The model that answered, as OpenTelemetry `gen_ai.response.model`.",
+                                "type": "string"
+                              },
+                              "outputTokens": {
+                                "description": "Output tokens, as OpenTelemetry `gen_ai.usage.output_tokens`.",
+                                "type": "number"
+                              },
+                              "provider": {
+                                "description": "The model provider, as OpenTelemetry `gen_ai.provider.name`.",
+                                "type": "string"
+                              }
+                            },
+                            "readOnly": true,
+                            "required": [
+                              "provider",
+                              "model",
+                              "inputTokens",
+                              "outputTokens",
+                              "cacheReadInputTokens",
+                              "cacheWriteInputTokens"
+                            ],
+                            "type": "object"
+                          },
+                          "readOnly": true,
+                          "type": "array"
+                        }
+                      },
+                      "readOnly": true,
+                      "required": ["kind", "models", "cost"],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "description": "The worker could not read this attempt's usage, or could not tell it from an earlier attempt's.",
+                      "properties": {
+                        "kind": {
+                          "const": "unavailable",
+                          "description": "The worker could not read this attempt's usage.",
+                          "type": "string"
+                        }
+                      },
+                      "readOnly": true,
+                      "required": ["kind"],
+                      "type": "object"
+                    }
+                  ]
+                }
+              },
+              "required": ["key", "input", "outcome", "usage", "minutes"],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "state": {
+            "additionalProperties": false,
+            "properties": {
+              "live": {
+                "description": "True until the try item ends.",
+                "type": "boolean"
+              },
+              "verdict": {
+                "anyOf": [
+                  {
+                    "additionalProperties": {},
+                    "properties": {
+                      "kind": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["kind"],
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The try item's stored verdict; null before it."
+              }
+            },
+            "required": ["live", "verdict"],
+            "type": "object"
+          }
+        },
+        "required": ["filed", "state", "settled", "compared"],
+        "type": "object"
+      },
+      "path": "try.get",
+      "usage": "boxxy try get <try>"
     },
     "versions put": {
       "flags": [

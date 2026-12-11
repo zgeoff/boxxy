@@ -1,3 +1,4 @@
+import { usageSchema } from '@boxxy/model';
 import { z } from 'zod';
 import { declaredErrors } from '../declared-errors.ts';
 import { buildProcedure } from '../procedure-builder/build-procedure.ts';
@@ -101,6 +102,55 @@ const tryFiledSchema = z.object({
   item: itemKeySchema.describe("The try item's key, which holds the try's id."),
 });
 
+const runResultSchema = z.object({
+  input: z
+    .unknown()
+    .describe(
+      'The step input the flow passed the attempt. A step that reads live data can get another input in a try than in the past run.',
+    ),
+  outcome: z
+    .string()
+    .describe(
+      'The outcome the attempt settled with, or how it ended without one: failed, timed-out or cancelled.',
+    ),
+  usage: usageSchema,
+  minutes: z
+    .number()
+    .describe(
+      'The minutes from the start to the settle, or from the claim for an attempt that never started.',
+    ),
+});
+
+const runKeySchema = z.string().describe('The key of a run the try item settled.');
+
+const comparedRunSchema = z.object({
+  key: runKeySchema,
+  past: runResultSchema.describe("The past item's newest settled attempt under the key."),
+  valueDiff: keysSchema.describe(
+    'The paths where the two outcomes\' values differ, such as `pullRequest.head`, with the empty name or a name that holds a dot, a bracket or a quote in brackets, such as `["a.b"]`; an empty path is the whole value.',
+  ),
+});
+
+const tryGetOutputSchema = z.object({
+  filed: z.object({
+    try: z.string(),
+    item: itemKeySchema.describe("The try item's key."),
+    version: versionSchema.describe("The hash of the draft's version the try item runs on."),
+    from: itemKeySchema.nullable().describe('The past item the try copies, or null.'),
+    at: z.string().nullable().describe('The key whose first claim the copy cuts at, or null.'),
+  }),
+  state: z.object({
+    live: z.boolean().describe('True until the try item ends.'),
+    verdict: verdictSchema.nullable().describe("The try item's stored verdict; null before it."),
+  }),
+  settled: z
+    .array(z.object({ key: runKeySchema, ...runResultSchema.shape }))
+    .describe("The try item's newest settled attempt under each key, in the order they settled."),
+  compared: z
+    .array(comparedRunSchema)
+    .describe('For each settled key that the past item settled too, the past run beside it.'),
+});
+
 const versionsPutInputSchema = z.object({
   commit: z.string().min(1).describe('The deployment commit the files come from.'),
   files: filesSchema,
@@ -169,9 +219,15 @@ export const loopContract = {
         item_not_found: declaredErrors.item_not_found,
         fields_refused: declaredErrors.fields_refused,
         try_key_not_wanted: declaredErrors.try_key_not_wanted,
+        try_key_continues: declaredErrors.try_key_continues,
       })
       .input(z.union([tryFreshSchema, tryCopySchema]))
       .output(tryFiledSchema),
+
+    get: buildProcedure('try.get')
+      .errors({ item_not_found: declaredErrors.item_not_found })
+      .input(z.object({ try: z.string().min(1).describe("The try's id, as `try` gave it.") }))
+      .output(tryGetOutputSchema),
   },
 
   versions: {

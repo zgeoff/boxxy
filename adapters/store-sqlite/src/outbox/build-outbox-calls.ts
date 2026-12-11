@@ -1,12 +1,17 @@
 import type { StoreTransaction } from '@boxxy/dispatch';
 import { factSchema } from '@boxxy/model';
+import type { Fact } from '@boxxy/model';
 import { isRecord } from '@zgeoff/std';
-import type { Kysely } from 'kysely';
+import { sql } from 'kysely';
+import type { Kysely, Selectable } from 'kysely';
 import invariant from 'tiny-invariant';
 import { parseJSON } from '../parse-json.ts';
 import type { StoreTables } from '../types.ts';
 
-type OutboxCalls = Pick<StoreTransaction, 'writeFact' | 'readFacts' | 'readCursor' | 'writeCursor'>;
+type OutboxCalls = Pick<
+  StoreTransaction,
+  'writeFact' | 'readFacts' | 'readItemFacts' | 'readCursor' | 'writeCursor'
+>;
 
 // The store's calls on the outbox and the cursors of its readers, inside one transaction. A fact is
 // stored as JSON text with its time, and takes its sequence from the outbox row.
@@ -40,15 +45,18 @@ export function buildOutboxCalls(db: Kysely<StoreTables>): OutboxCalls {
 
       const rows = await query.execute();
 
-      return rows.map((row) => {
-        invariant(row.sequence !== null, 'an outbox row has no sequence');
+      return rows.map((row) => toFact(row));
+    },
 
-        const fact = parseJSON(row.fact);
+    readItemFacts: async (item) => {
+      const rows = await db
+        .selectFrom('outbox')
+        .selectAll()
+        .where((eb) => eb.fn('json_extract', ['fact', sql.lit('$.item')]), '=', item)
+        .orderBy('sequence')
+        .execute();
 
-        invariant(isRecord(fact), `the fact ${row.sequence} is no JSON object`);
-
-        return factSchema.parse({ ...fact, sequence: row.sequence });
-      });
+      return rows.map((row) => toFact(row));
     },
 
     readCursor: async (reader) => {
@@ -72,4 +80,14 @@ export function buildOutboxCalls(db: Kysely<StoreTables>): OutboxCalls {
         .execute();
     },
   };
+}
+
+function toFact(row: Selectable<StoreTables['outbox']>): Fact {
+  invariant(row.sequence !== null, 'an outbox row has no sequence');
+
+  const fact = parseJSON(row.fact);
+
+  invariant(isRecord(fact), `the fact ${row.sequence} is no JSON object`);
+
+  return factSchema.parse({ ...fact, sequence: row.sequence });
 }

@@ -26,7 +26,7 @@ flowchart LR
 
 Each command is one procedure. `@zgeoff/orpc-cli` generates the CLI from the contract, with one
 command per procedure, flags from the input schema, one line of JSON on stdout, and shared exit
-codes. `--human` prints the same result for a person to read. The repo commits the generated
+codes. `try get` prints JSON lines instead, as the example below shows. `--human` prints the same result for a person to read. The repo commits the generated
 command tree as `cli.json`, so a pull request that changes a command shows the change in its diff.
 The table lists the commands of the loop; [reports and messages](./messages.md) adds
 `boxxy item file` and `boxxy item send`.
@@ -39,7 +39,8 @@ The table lists the commands of the loop; [reports and messages](./messages.md) 
 | `boxxy plan`                | on server | returns what the working tree's flows would change for existing items  |
 | `boxxy draft put`           | on server | sends the working tree's files, which the server builds into a draft   |
 | `boxxy draft list`          | on server | lists the caller's own drafts that have not expired                    |
-| `boxxy try`                 | on server | files a try item on a draft, and compares its runs with the past ones  |
+| `boxxy try`                 | on server | files a try item on a draft, and prints its id; `try get` compares its runs with the past ones |
+| `boxxy try get <try>`       | on server | prints the try and each run it settled beside the past run             |
 | `boxxy why <item>`          | on server | says why the item is where it is                                       |
 
 The contract has one procedure for each command of the loop, and one for each other call a person
@@ -47,17 +48,18 @@ or an agent makes. [The API contract](../../architecture/contract.md) describes 
 Its procedures, by name, are these:
 
 - the loop: `build` and `check`, which are local-only, `history.pull`, `deployment.plan`,
-  `draft.put`, `draft.list`, `try.file` and `item.why`;
+  `draft.put`, `draft.list`, `try.file`, `try.get` and `item.why`;
 - the items: `item.file`, `item.send`, `item.get`, `item.list`, `item.edit` and `item.close`;
 - the runs: `run.retry` and `run.cancel`;
 - the versions: `versions.put`.
 
-`boxxy try --draft d_7c1e --from item-412 --at build/1` prints:
+`boxxy try get t_91c2` prints:
 
 ```jsonl
-{"kind":"filed","try":"t_91c2","item":"try/t_91c2","draft":"d_7c1e","from":"item-412","at":"build/1"}
-{"kind":"settled","key":"build/1","outcome":"built","usage":{"input":412000,"output":18300},"minutes":41}
-{"kind":"compared","key":"build/1","past":{"outcome":"built","usage":{"input":655000,"output":24100},"minutes":63},"valueDiff":["pullRequest.head"]}
+{"kind":"filed","try":"t_91c2","item":"try/t_91c2","version":"b3a9…","from":"item-412","at":"build/1"}
+{"kind":"settled","key":"build/1","input":{"spec":"Fix the parser"},"outcome":"built","usage":{"kind":"reported","models":[{"provider":"anthropic","model":"model-a","inputTokens":412000,"outputTokens":18300,"cacheReadInputTokens":0,"cacheWriteInputTokens":0}],"cost":null},"minutes":41}
+{"kind":"compared","key":"build/1","past":{"input":{"spec":"Fix the parser"},"outcome":"built","usage":{"kind":"unavailable"},"minutes":63},"valueDiff":["pullRequest.head"]}
+{"kind":"state","live":false,"verdict":{"kind":"end","reason":"merged"}}
 ```
 
 ### Errors
@@ -122,16 +124,9 @@ interface Plan {
 
 ### Drafts and tries
 
-Read [the server](../../architecture/server.md#drafts-and-tries) for `draft.put`, `draft.list`, a
-`try.file` of an item type, and the end of a try, which are built. A `try.file` that copies a past
-item is not built yet. The copy holds the past item's history before the first attempt under `at`,
-so the draft's flow asks for that run first:
-
-```ts
-const copy = await client.try.file({ draft: 'd_7c1e', from: 'item-412', at: 'build/1' });
-// → { try: 't_91c2', item: 'try/t_91c2' }
-//   or error { code: 'try_key_not_wanted', message: 'The draft's flow does not ask for build/1 after the copied history.', next: 'boxxy plan' }
-```
+These are built: read [the server](../../architecture/server.md#drafts-and-tries) for
+`draft.put`, `draft.list`, `try.file` in its fresh form and as a copy of a past item, `try.get`, and
+the end of a try.
 
 ### Why
 
@@ -145,8 +140,8 @@ const copy = await client.try.file({ draft: 'd_7c1e', from: 'item-412', at: 'bui
   local-only mark, and the server serves no procedure for it. `plan` and `draft put` read the
   working tree in the CLI, and send its files to a procedure on the server.
 - The MCP tools come from the same contract, with the same inputs, outputs and errors.
-- Every command prints one line of JSON on stdout, or JSON lines for a command that streams. A
-  declared error goes to stderr in the declared shape.
+- Every command prints one line of JSON on stdout, or JSON lines for a command that streams and for
+  `try get`. A declared error goes to stderr in the declared shape.
 - The CLI never prompts. A command that needs a choice fails, with the choices in `next`.
 - Every declared error has a `code`, a `message` and a `next`. A test walks the contract and
   fails on a declared error with no default `next`.
@@ -183,22 +178,13 @@ const copy = await client.try.file({ draft: 'd_7c1e', from: 'item-412', at: 'bui
 
 **Tries**
 
-- Read [the server](../../architecture/server.md#drafts-and-tries) for a try of an item type, and
-  [items](../../architecture/items.md) for a try item's filings, which are built.
-- Read [the server](../../architecture/server.md#drafts-and-tries) for a draft's expiry, which is
-  built: each open try item on it holds with the reason `draft expired`, and each of its runs still
-  going is cancelled, with `by: 'draft-expired'`.
-- A copy holds the past item's history up to the first claim under `at`, and nothing after it. An
-  attempt's entry lands at its settle, so the store keeps each attempt's history sequence at its
-  claim, and the copy cuts there.
-- Before it files a copy, the server evaluates the draft's flow over the copied history. When the
-  evaluation starts no run under `at`, the server refuses with `try_key_not_wanted` and files
-  nothing.
-- The run under `at` gets, through the worker's start, the bag the past item's attempt under `at`
-  recorded, such as the agent worker's start commit. Every other run starts with no `rerun`.
-- For each run under a key the past item ran too, the comparison of a try shows both outcomes,
-  the paths where the two values differ, both usages and both run times. A usage that the record
-  holds as unavailable is given as unavailable.
+- These are built: read [the server](../../architecture/server.md#drafts-and-tries) for a try of
+  an item type, a copy of a past item, a try's comparison and a draft's expiry, and
+  [items](../../architecture/items.md) for a try item's filings.
+- A copy at a key whose run continues another run's session is refused with `try_key_continues`:
+  the copy can't carry the session's files. Copy at the first key of the chain. The error's `next`
+  names it, such as `boxxy try --draft d_7c1e --from item-412 --at build/1`.
+- When a run the copy's flow wants later continues a session that the copy holds only from the past history, the try item holds and names both keys, and no run under `at` starts.
 
 **Why**
 
@@ -244,11 +230,9 @@ const copy = await client.try.file({ draft: 'd_7c1e', from: 'item-412', at: 'bui
 - **`@zgeoff/orpc-cli` can't run a procedure locally in place of a call to the server.** So
   [the CLI](../../architecture/cli.md#the-command-tree) hides the generated `build` and `check`
   commands, and writes its own that call the same functions.
-- **Assumes a kept session's uncommitted work is not needed to rerun a step.** A run that
-  continues an earlier session starts, in a try, from the head that run's outcome names. Before
-  building the copy form, the builder checks that the example deployment's agent steps push their
-  work before they settle.
-  When one does not, a try from that key is refused with a declared error.
+- **A copy at a key whose run continues another run's session is refused.** A kept session holds
+  files that no record carries, so a copy can't start a second run from the same place. A copy at
+  the first key of the chain starts a fresh session.
 
 ## Accepted risks
 

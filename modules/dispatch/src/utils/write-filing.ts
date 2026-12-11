@@ -25,7 +25,7 @@ export async function writeFiling(
       flow: item.flow,
       filedBy: item.filedBy,
       runsOn: item.version.kind === 'live' ? 'live' : 'draft',
-      copyOf: null,
+      copyOf: item.copy?.from ?? null,
     },
     at: item.filedAt,
   });
