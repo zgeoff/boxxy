@@ -20,7 +20,8 @@ These mistakes cost the most here:
   task builds, and load the skills your work needs.
 - [Layout](#layout): follow the layout doc. Code under `modules/` and `libs/` does no I/O.
 - [Docs and decisions](#docs-and-decisions): change a doc in the same PR as the code.
-- [Verify before you hand off](#verify-before-you-hand-off): boxxy has no feature to verify yet.
+- [Verify before you hand off](#verify-before-you-hand-off): check each feature your change
+  touches with `bun verify`, and publish the report.
 - [Packages](#packages): one exact version per dependency, in the root catalog.
 - [Checks](#checks): run the local checks before you push. The type-aware lint runs in CI only.
 - [Commits and pull requests](#commits-and-pull-requests): Conventional Commits, one PR per
@@ -116,7 +117,10 @@ the checks keep the domain logic free of I/O, and
 
 ## Verify before you hand off
 
-boxxy has no `bun verify` command and no feature to verify until the example deployment brings them back. Say in your reply that you verified no feature, and why. Read [Verify maps](docs/architecture/repo/verify-maps.md) for what a verdict proves.
+Before you hand off a change to boxxy's code, load the `verify` skill, check each feature the change
+touches with `bun verify`, and publish the report to the pull request. When your change touches no
+feature, such as a docs change, say so in your reply. Read
+[Verify maps](docs/architecture/repo/verify-maps.md) for what a verdict proves.
 
 ## Packages
 
@@ -181,5 +185,5 @@ Everything pushed here is public, including commit messages and PR descriptions.
   Remove each match. Search your PR description for the same strings before you open the PR. When a
   match is already in a commit on your branch, rewrite that commit before you push.
 
-**Reply:** the pull request link, its CI state, and that you verified no feature, and why; or, when
-unmerged work blocked you, that pull request or issue.
+**Reply:** the pull request link, its CI state, and each feature you could not verify, and why; or,
+when unmerged work blocked you, that pull request or issue.

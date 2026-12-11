@@ -1,0 +1,43 @@
+# hold-item
+
+An essay whose outline is refused holds for its owner, with the refusal as the hold's reason. The
+owner closes the held essay, and it ends with the reason the owner gave.
+
+## Sub-features
+
+- hold: an essay of more than 2000 words gets a `refused` outline, and its flow holds with the
+  reason `outline refused: …`. It wants no run.
+- close: `item close` ends the held essay, and the record gains its `item.ended` fact with the
+  owner's reason.
+- retry: `run retry` on the outline's key answers `key_not_used_up`, because the flow holds on its
+  own and the outline used none of its budget. You can't drive it to a new outline, because the
+  outline's rule refuses the same essay again.
+
+## How a user reaches it
+
+- The owner files an essay with a `words` count over 2000, as in
+  [carry-item](feature-carry-item.md), and reads why it holds with `boxxy why`.
+- The owner closes it with `boxxy item close`.
+
+## How to drive it
+
+```wringer
+bun verify boxxy run -- item file --type essay --key essay-rivers --title 'Every river' --fields '{"topic":"Every river","words":9000}'
+bun verify boxxy wait essay-rivers
+bun verify boxxy run -- item close --item essay-rivers --reason 'too long to outline'
+bun verify boxxy record --item essay-rivers
+```
+
+- `wait` shows the hold and its reason.
+- `item close` ends the essay as the owner.
+- `record` shows the essay's facts, which end with `item.ended` and the owner's reason. The sender
+  writes the record a second or so after the close, so read it again when the fact is missing.
+
+## Gotchas
+
+- Each check files a new item, so replace `essay-rivers` with a key no earlier check in the run
+  used.
+- `boxxy why` shows the stored evaluation, which keeps the hold after the close. Read the end in the
+  record, or in `item list`, where the essay is no longer live.
+- boxxy writes no `item.held` fact, so a hold adds no line to the record or the reports. Read the
+  hold with `wait`.

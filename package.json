@@ -28,6 +28,8 @@
       "@stylistic/eslint-plugin": "5.10.0",
       "@tsconfig/strictest": "2.0.9",
       "@types/bun": "1.4.5",
+      "@wringer/core": "0.7.4",
+      "@wringer/gunshi": "0.7.5",
       "@zgeoff/agent-hooks": "0.3.19",
       "@zgeoff/bun-test-extended": "0.2.4",
       "@zgeoff/chex": "0.10.0",
@@ -89,13 +91,17 @@
     "ci:pack-packages": "bun scripts/pack/write-package-tarballs.ts",
     "render:cli": "bun scripts/cli/write-cli-snapshot.ts && oxfmt apps/cli/cli.json",
     "render:contract": "bun scripts/contract/write-contract-snapshot.ts && oxfmt libs/contract/contract.json",
-    "test:e2e": "rig e2e"
+    "test:e2e": "rig e2e",
+    "verify": "bun scripts/verify/verify.ts",
+    "verify:lint": "bun scripts/verify/verify.ts lint"
   },
   "devDependencies": {
     "@commitlint/cli": "catalog:",
     "@stylistic/eslint-plugin": "catalog:",
     "@tsconfig/strictest": "catalog:",
     "@types/bun": "catalog:",
+    "@wringer/core": "catalog:",
+    "@wringer/gunshi": "catalog:",
     "@zgeoff/agent-hooks": "catalog:",
     "@zgeoff/bun-test-extended": "catalog:",
     "@zgeoff/chex": "catalog:",
@@ -113,7 +119,8 @@
     "ts-pattern": "catalog:",
     "tsrs": "catalog:",
     "turbo": "catalog:",
-    "typescript": "catalog:"
+    "typescript": "catalog:",
+    "zod": "catalog:"
   },
   "engines": {
     "node": ">=24"

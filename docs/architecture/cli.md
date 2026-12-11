@@ -11,8 +11,7 @@ The working tree is the folder the command runs in, which holds the deployment's
 Read [the API contract](./contract.md) for the procedures, their effects and their declared errors,
 [versions and the evaluator](./versions.md) for the build, the bundle and the hashes, and
 [the kit](./kit.md#the-check) for the check and its faults. The commands that call the server are
-designed in [developing a deployment](../design/boxxy/dev-loop.md#commands), and no server serves
-them yet.
+designed in [developing a deployment](../design/boxxy/dev-loop.md#commands).
 
 ## The command tree
 

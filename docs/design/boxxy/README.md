@@ -196,7 +196,7 @@ The packages below sit in the folders [the layout](../../architecture/repo/layou
 `plugins/` and `examples/` among them.
 
 ```text
-apps/      server                  published as a library; its default entry wires boxxy's parts
+apps/      server                  published as a library; a server install calls its start function with the parts it picks
            cli                     built: generated from the contract
 libs/      kit                     the define* functions (built in part) and the check
            engine                  evaluates a flow over a history; the explorer
@@ -216,7 +216,7 @@ plugins/   worker-agent-sdk        built: runs each agent session through the Cl
            reporter-jsonl          built: the built-in reporter, a JSON-lines file
            sink-jsonl              built: the built-in fact sink, a JSON-lines file
 packages/  testing                 history fixtures, and the engine's evaluate
-examples/  deployment              an unpublished deployment of invented steps
+examples/  deployment              built: an unpublished deployment of invented steps
 ```
 
 These packages are removed: `modules/closeout`, `modules/planning`, `modules/train`, `adapters/review-noslop`,
@@ -237,8 +237,8 @@ the adapter is removed.
   connects to, and a worker for the work it runs.
 - The example deployment imports what a deployment in another repo imports, and nothing more. The
   tests and the verify journeys drive it. It binds every report to `@boxxy/reporter-jsonl`'s
-  `jsonl-file` reporter, and runs on the default entry, whose `@boxxy/sink-jsonl` plug-in is the
-  record's one sink.
+  `jsonl-file` reporter, and runs on the server install that the verify harness assembles: boxxy's
+  own parts, the example's own plug-in, and `@boxxy/sink-jsonl` as the record's one sink.
 
 ## Build order
 
