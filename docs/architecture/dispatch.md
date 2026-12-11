@@ -183,12 +183,19 @@ the host is full.
 ## Cancels and retries
 
 A cancel writes the `cancel` entry, removes the key's wanted run and writes `run.cancelled`, in one
-transaction. The fact names who cancelled: a person, the flow, or the item's end. At its next tick,
-an attempt going under the key is stopped through the worker and settled as `cancelled`. When a
-cancel and a result race, the first to commit stands: once the `cancel` entry commits, the attempt
-settles as `cancelled` whatever the worker reports next. A `starting` attempt whose key was
-cancelled is stopped through the worker too, because its start may have reached the worker before
-the store recorded the answer.
+transaction. The fact's `by` names who cancelled:
+
+- `person`: a person's `run.cancel`;
+- `flow`: the item's flow;
+- `item-ended`: the item's end;
+- `draft-expired`: the draft that a try item runs on expired; the item stays open and holds with
+  `draft expired`.
+
+At its next tick, an attempt going under the key is stopped through the worker and settled as
+`cancelled`. When a cancel and a result race, the first to commit stands: once the `cancel` entry
+commits, the attempt settles as `cancelled` whatever the worker reports next. A `starting` attempt
+whose key was cancelled is stopped through the worker too, because its start may have reached the
+worker before the store recorded the answer.
 
 A person's retry writes one `retry` entry, removes the key's wanted run and writes `run.retried`, in
 one transaction. The engine counts a key's attempts from that entry, and the store counts the key's
