@@ -27,8 +27,8 @@ the server the code behind the plug-in's declaration: a host for each worker, a 
 function, a port for each reporter, its sinks, and an `endTry` that removes what its workers wrote
 for a try. The server's `fn` worker runs each function in the server's process, and copies the
 outcome, the value and the `touched` ids the function returns into the attempt's reading. It hands
-each function the `timeoutMinutes` of the recipe its attempt runs, from the version the attempt was
-claimed under. It keeps each reading in memory, so a restart loses every running function, and its
+each function the `timeoutMinutes` of its attempt's recipe, as the version the attempt was claimed
+under sets it. It keeps each reading in memory, so a restart loses every running function, and its
 attempt reads `gone`.
 
 List each process body by name in the process worker plug-in's `processes`, whichever plug-in
