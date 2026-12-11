@@ -1,6 +1,6 @@
 {
   "name": "@boxxy/versions",
-  "version": "0.9.8",
+  "version": "0.9.9",
   "description": "Builds a boxxy deployment into a version, and loads and evaluates each version in an evaluator",
   "homepage": "https://github.com/zgeoff/boxxy/tree/main/modules/versions#readme",
   "bugs": "https://github.com/zgeoff/boxxy/issues",

@@ -1,6 +1,6 @@
 {
   "name": "@boxxy/engine",
-  "version": "0.9.8",
+  "version": "0.9.9",
   "description": "Evaluates a boxxy flow over an item's history into the runs the item wants and its verdict",
   "homepage": "https://github.com/zgeoff/boxxy/tree/main/libs/engine#readme",
   "bugs": "https://github.com/zgeoff/boxxy/issues",

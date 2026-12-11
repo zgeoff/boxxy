@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.9.9](https://github.com/zgeoff/boxxy/compare/@boxxy/dispatch@0.9.8...@boxxy/dispatch@0.9.9) (2026-12-11)
+
+### Features
+
+- **server:** file a try as a copy of a past item
+  ([#503](https://github.com/zgeoff/boxxy/issues/503))
+  ([a0d6e69](https://github.com/zgeoff/boxxy/commit/a0d6e69bbc92bb6bac29121c68fee95af42ee2ba))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/content-hash bumped to 0.9.9
+    - @boxxy/engine bumped to 0.9.9
+    - @boxxy/kit bumped to 0.9.9
+    - @boxxy/model bumped to 0.9.9
+
 ## [0.9.8](https://github.com/zgeoff/boxxy/compare/@boxxy/dispatch@0.9.7...@boxxy/dispatch@0.9.8) (2026-12-11)
 
 ### Miscellaneous Chores
