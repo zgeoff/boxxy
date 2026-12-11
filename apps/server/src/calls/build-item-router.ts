@@ -105,9 +105,10 @@ export function buildItemRouter(
           const item = await readOpenItem(input.item, options.errors);
 
           const version = getCallVersion(dependencies, item.version);
-          const receives = version.manifest.contracts.receives[item.flow] ?? {};
+          const contracts = version.manifest.contracts.receives;
+          const receives = Object.hasOwn(contracts, item.flow) ? contracts[item.flow] : undefined;
 
-          if (!Object.hasOwn(receives, input.message)) {
+          if (receives === undefined || !Object.hasOwn(receives, input.message)) {
             throw options.errors.message_unknown({
               message: `The flow ${item.flow} receives no message ${input.message}.`,
             });

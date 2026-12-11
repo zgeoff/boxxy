@@ -48,7 +48,12 @@ export function pickRunRetry(state: RunRetryState): RunRetryPick {
     (entry) => (entry.kind === 'attempt' || entry.kind === 'retry') && entry.key === state.key,
   );
 
-  const isRetried = newest?.kind === 'retry' && (state.returnCounts[state.key] ?? 0) === 0;
+  // A key is a name the flow chooses, so it may name an inherited property, such as `toString`.
+  const returned = Object.hasOwn(state.returnCounts, state.key)
+    ? (state.returnCounts[state.key] ?? 0)
+    : 0;
+
+  const isRetried = newest?.kind === 'retry' && returned === 0;
 
   if (isHeld && !isRetried) {
     return { kind: 'retry', item };
@@ -63,7 +68,7 @@ export function pickRunRetry(state: RunRetryState): RunRetryPick {
     ) ||
     state.runs.some((run) => run.key === state.key) ||
     state.attempts.some((attempt) => attempt.key === state.key) ||
-    (state.returnCounts[state.key] ?? 0) > 0;
+    returned > 0;
 
   return isKnown ? { kind: 'not-used-up' } : { kind: 'run-not-found' };
 }

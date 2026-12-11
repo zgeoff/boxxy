@@ -141,26 +141,29 @@ test('it retries a key the stored verdict holds on whose returns alone ran out',
   ).toStrictEqual({ kind: 'retry', item });
 });
 
-test('it refuses a second retry of a key before the verdict that held on it is replaced', () => {
-  expect(
-    pickRunRetry({
-      item: buildMockStoredItem({ key: 'bx-1' }),
-      key: 'build/1',
-      history: [{ kind: 'retry', sequence: 1, key: 'build/1' }],
-      evaluation: {
-        version: 'v-hash-1',
-        flow: 'fix',
-        trigger: 4,
-        verdict: { kind: 'hold', reason: 'returns used up', key: 'build/1' },
-        reads: ['build/1'],
-        awaits: [],
-      },
-      runs: [],
-      attempts: [],
-      returnCounts: {},
-    }),
-  ).toStrictEqual({ kind: 'not-used-up' });
-});
+test.each(['build/1', 'toString'])(
+  'it refuses a second retry of the key %s before the verdict that held on it is replaced',
+  (key) => {
+    expect(
+      pickRunRetry({
+        item: buildMockStoredItem({ key: 'bx-1' }),
+        key,
+        history: [{ kind: 'retry', sequence: 1, key }],
+        evaluation: {
+          version: 'v-hash-1',
+          flow: 'fix',
+          trigger: 4,
+          verdict: { kind: 'hold', reason: 'returns used up', key },
+          reads: [key],
+          awaits: [],
+        },
+        runs: [],
+        attempts: [],
+        returnCounts: {},
+      }),
+    ).toStrictEqual({ kind: 'not-used-up' });
+  },
+);
 
 test('it refuses a retry of a key whose attempts only returned, before a verdict holds on it', () => {
   expect(
