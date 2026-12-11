@@ -221,7 +221,8 @@ still open. So an attempt gets at most one `attempt.started`, and one `attempt.r
 the worker refused its start, or when its start answer stayed unknown past the timeout. The SQLite
 adapter rolls back a transaction that writes a history entry whose fact isn't in its outbox, and
 lets each fact back one entry at most. A `filed-item-ended` entry needs no fact of its own, only a
-filed item that has ended.
+filed item that has ended. An entry that a [copy](./server.md#copies) copied keeps the past entry's
+fact, and needs none of its own.
 
 The store gives each fact its `sequence` as it writes it. The sequence rises by one per fact with no
 gap, because a write that rolls back takes its number back with it, and the store never hands a

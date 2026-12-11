@@ -135,11 +135,50 @@ Once the configuration accepts drafts:
 - `draft.list` answers the caller's own drafts that have not expired.
 - `try.file` files a new item of the type on the caller's own draft, under the key `try/<try id>`,
   with a new try id, and the item runs on the draft's version. Each attempt of a try item passes the
-  try's id to its worker. Read each plug-in's doc for how its worker keeps its writes to the try. A
-  `try.file` that copies a past item answers `try_key_not_wanted`, because the server files no copy.
+  try's id to its worker. Read each plug-in's doc for how its worker keeps its writes to the try.
+- `try.file` with `from` and `at` files a copy of the past item `from` in the same way. Read
+  [Copies](#copies) for what the copy holds and when the server refuses it.
+- `try.get` answers what `try.file` filed, the try item's state, and each run the try item settled.
+  For each key the past item settled too, it adds the past run beside it.
 - A try item stays on its draft's version, because no call moves an item to another version. It
   takes real seats and counts in the live version's limits, as every item does, and each fact about
   it is marked as about a try, as [the envelope](./facts.md#the-envelope) says.
+
+### Copies
+
+A copy holds the past item's history up to the first claim under `at`, and nothing after it. An
+attempt's history entry lands when the attempt settles, so the store keeps each attempt's history
+sequence at its claim, and the copy cuts there. The store copies those entries into the try item and
+marks each one copied. A copied entry keeps the past entry's facts, so the server writes no second
+fact for it, and the try's usage counts only the try's own runs.
+
+Before it files the copy, the server evaluates the draft's flow over the copied history. It files
+nothing and refuses the copy in these cases:
+
+| Case                                                         | Error                |
+| ------------------------------------------------------------ | -------------------- |
+| The store holds no item `from`.                              | `item_not_found`     |
+| `from` never ran `at`.                                       | `try_key_not_wanted` |
+| The draft's flow starts no run under `at` after the history. | `try_key_not_wanted` |
+| The run under `at` continues another run's session.          | `try_key_continues`  |
+
+A kept session holds files that no record carries, so a copy can't start a second run from the same
+place. The `next` of `try_key_continues` names the first key of the chain. The server finds it by
+evaluating the flow over the history before each continued key.
+
+The store keeps the copy on the item's row, so a restart keeps it. The run under `at` gets the bag
+that the past item's attempt under `at` recorded as its `rerun`, such as the agent worker's start
+commit. Every other run starts with no `rerun`.
+
+`try.get` takes each key's newest settled attempt, in the order the attempts settled:
+
+- A run's outcome is the attempt's outcome when it ended done, and the kind of its end otherwise,
+  such as `cancelled`.
+- Its minutes run from its start, or from its claim when no start was recorded, to its settle, to a
+  tenth of a minute.
+- Its usage is the usage its settle recorded, `unavailable` included.
+- A compared run lists the paths where the two values differ, with `''` for a whole value that
+  differs.
 
 When a draft expires, the server's draft expiry loop writes the expiry of each try filed on the
 draft, in one store transaction, at the loop's next pass. The loop runs on dispatch's interval. A
