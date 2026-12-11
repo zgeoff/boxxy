@@ -1,7 +1,7 @@
 import type { Fact, Usage } from '@boxxy/model';
 import { collectValueDiff } from './collect-value-diff.ts';
 
-export interface RunResult {
+interface RunResult {
   readonly outcome: string;
   readonly usage: Usage;
   readonly minutes: number;
