@@ -1,6 +1,6 @@
 import type { GrantScope } from '../utils/types.ts';
 
-// Who holds a token the door issued: the owner's passkey sign-in, which holds each grant he
+// Who holds a token the door issued: the owner's passkey sign-in, which holds each grant the owner
 // approved, or a service client of the service-token file.
 export interface DoorAccess {
   readonly kind: 'passkey' | 'service';

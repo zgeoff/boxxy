@@ -54,7 +54,8 @@ const door = await createPublicDoor({
   passkey sign-in or a service client holds a token the door issued, for middleware of your own.
 - The door serves MCP at `/mcp` and at `/`, the OAuth routes, the two `.well-known` documents and
   the sign-in pages, and answers 404 on any other path. It checks the `Host` and `Origin` headers,
-  verifies each bearer token, and passes the verified token to the app's `serveMCP` callback.
+  verifies each bearer token, and passes the verified token to the app's `serveMCP` callback. Read
+  [the server's MCP tools](../../docs/architecture/server.md#mcp-tools) to pass it boxxy's tools.
 - It writes each sign-in outcome and each refused token to `writeSecurityLine` as a JSON line.
 - `admin` enrolls a passkey, adds and removes clients, and lists and revokes grants.
 - With `serviceTokens`, the door signs in the service clients of a service-token file with the

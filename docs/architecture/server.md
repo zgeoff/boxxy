@@ -103,8 +103,9 @@ scopes. It answers null for a token the door never issued, or one that expired o
 
 The server serves one MCP tool for each procedure it serves, named and described by the contract's
 tool metadata, such as `boxxy_item_file`. Give the public door the running server's `serveMCP` as
-its `serveMCP` option. The door builds before the server, because the server's middleware list holds
-`door.middleware`, so hand the door a function that waits for the server:
+its `serveMCP` option. Read [`@boxxy/auth-oauth`](../../adapters/auth-oauth/README.md) for the
+door's other options and its scopes. The door builds before the server, because the server's
+middleware list holds `door.middleware`, so hand the door a function that waits for the server:
 
 ```ts
 const started = Promise.withResolvers<RunningServer>();
