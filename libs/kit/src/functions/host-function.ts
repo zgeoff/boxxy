@@ -18,7 +18,8 @@ export interface FunctionContext<SettingsSchema extends z.ZodObject> {
 // An outcome with its value, and the outside things the function touched, when it can tell.
 export type FunctionResult<S extends AnyStep> = StepResult<S> & { readonly touched?: Touched };
 
-// The server's `fn` worker parses the input with the step's input schema before it calls `run`.
+// The engine parses the input with the step's input schema before the start, and the server's `fn`
+// worker hands `run` that parsed input, and parses the settings with the function's schema.
 export interface FunctionBody {
   readonly function: AnyFunctionHandle;
   readonly run: (

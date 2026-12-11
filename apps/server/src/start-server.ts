@@ -1,16 +1,20 @@
 import { createSubprocessHost } from '@boxxy/evaluator-subprocess';
-import type { FactSink } from '@boxxy/model';
 import { createVersions } from '@boxxy/versions';
 import { RPCHandler } from '@orpc/server/fetch';
 import { systemClock } from '@zgeoff/std';
-import { match } from 'ts-pattern';
 import { buildServedRouter } from './calls/build-served-router.ts';
-import { rpcPrefix, sendIntervalMs, sinkBatchSize } from './constants.ts';
+import { dispatchIntervalMs, outboxBatchSize, rpcPrefix, sendIntervalMs } from './constants.ts';
+import { createDispatcher } from './dispatch/create-dispatcher.ts';
 import { createTrackedHost } from './evaluators/create-tracked-host.ts';
-import { createSinkSender } from './outbox/create-sink-sender.ts';
+import { startLoop } from './loops/start-loop.ts';
+import { makeBindingsReader } from './outbox/make-bindings-reader.ts';
+import { makeOutboxPass } from './outbox/make-outbox-pass.ts';
+import { buildHostedWorkers } from './plugins/build-hosted-workers.ts';
 import { collectInstalled } from './plugins/collect-installed.ts';
 import { collectStartRefusals } from './plugins/collect-start-refusals.ts';
+import { createFunctionWorker } from './plugins/create-function-worker.ts';
 import type { RunningServer, ServerParts } from './types.ts';
+import { createLiveVersion } from './versions/create-live-version.ts';
 
 // Starts the server with the parts the server install picks, or throws at start-up with each part
 // that can't start.
@@ -22,7 +26,9 @@ export function startServer(parts: ServerParts): Promise<RunningServer> {
   }
 
   const clock = systemClock;
+  const log = writeLogLine;
   const evaluators = createTrackedHost(createSubprocessHost({ clock }));
+  const live = createLiveVersion();
 
   const versions = createVersions({
     bundler: parts.bundler,
@@ -33,6 +39,7 @@ export function startServer(parts: ServerParts): Promise<RunningServer> {
 
   const router = buildServedRouter({
     versions,
+    live,
     middleware: parts.middleware,
     store: parts.store,
     clock,
@@ -53,78 +60,53 @@ export function startServer(parts: ServerParts): Promise<RunningServer> {
     },
   });
 
-  const stopSending = startSinkSending(
-    parts,
-    parts.plugins.flatMap((plugin) => plugin.sinks ?? []),
-  );
+  const functionWorker = createFunctionWorker({
+    functions: new Map(parts.plugins.flatMap((plugin) => Object.entries(plugin.functions))),
+    clock,
+  });
+
+  const dispatcher = createDispatcher({
+    store: parts.store,
+    versions,
+    live,
+    workers: buildHostedWorkers(parts.plugins, functionWorker),
+    clock,
+    log,
+  });
+
+  const sendOutbox = makeOutboxPass({
+    store: parts.store,
+    sinks: parts.plugins.flatMap((plugin) => plugin.sinks ?? []),
+    reporters: parts.plugins.flatMap((plugin) => Object.values(plugin.reporters ?? {})),
+    readBindings: makeBindingsReader(parts.store, versions.find),
+    batchSize: outboxBatchSize,
+    log,
+  });
+
+  const stops = [
+    startLoop(
+      { name: 'dispatch', runPass: dispatcher.runPass, intervalMs: dispatchIntervalMs },
+      clock,
+      log,
+    ),
+    startLoop(
+      { name: 'outbox sender', runPass: sendOutbox, intervalMs: sendIntervalMs },
+      clock,
+      log,
+    ),
+  ];
 
   return Promise.resolve({
     url: listener.url.origin,
     stop: async () => {
       await listener.stop();
-
-      await stopSending();
+      await Promise.all(stops.map((stop) => stop()));
 
       evaluators.stopAll();
     },
   });
 }
 
-// Sends the outbox to the sinks, one pass at a time, each pass one interval after the last ends.
-// Returns a stop that waits for the pass in flight.
-function startSinkSending(parts: ServerParts, sinks: readonly FactSink[]): () => Promise<void> {
-  const sender = createSinkSender({ store: parts.store, sinks, batchSize: sinkBatchSize });
-  let stopping = false;
-  let inFlight: Promise<void> = Promise.resolve();
-
-  // the reason each sink last answered `retry` with, so a sink stuck on one batch logs its reason once
-  const retryReasons = new Map<string, string>();
-
-  const runPass = async (): Promise<void> => {
-    try {
-      const sent = await sender.runPass();
-
-      for (const [name, answer] of sent) {
-        match(answer)
-          .with({ kind: 'stopped' }, (stopped) => {
-            process.stderr.write(
-              `the sink ${name} refused the batch from ${stopped.sequence} (${stopped.status}): ${stopped.reason}; it gets nothing more until the server starts again\n`,
-            );
-          })
-          .with({ kind: 'retry' }, (retry) => {
-            if (retryReasons.get(name) !== retry.reason) {
-              process.stderr.write(
-                `the sink ${name} couldn't take its next batch: ${retry.reason}; the server sends it again each pass\n`,
-              );
-            }
-
-            retryReasons.set(name, retry.reason);
-          })
-          .with({ kind: 'stored' }, { kind: 'idle' }, () => {
-            retryReasons.delete(name);
-          })
-          .exhaustive();
-      }
-    } catch (error) {
-      process.stderr.write(`a pass of the sink sender failed: ${String(error)}\n`);
-    }
-
-    if (!stopping) {
-      cancel = systemClock.schedule(startPass, sendIntervalMs);
-    }
-  };
-
-  const startPass = (): void => {
-    inFlight = runPass();
-  };
-
-  let cancel = systemClock.schedule(startPass, 0);
-
-  return async () => {
-    stopping = true;
-
-    cancel();
-
-    await inFlight;
-  };
+function writeLogLine(line: string): void {
+  process.stderr.write(`${line}\n`);
 }

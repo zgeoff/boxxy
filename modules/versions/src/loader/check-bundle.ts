@@ -12,7 +12,7 @@ export type BundleCheck =
 
       // empty when the check passes
       readonly faults: readonly Fault[];
-      readonly bindings: DeploymentManifest['reporters'];
+      readonly bindings: readonly Omit<DeploymentManifest['reporters'][number], 'settings'>[];
     };
 
 // Loads the bundle once and checks it with no live version, as if a server install hosted each
@@ -41,7 +41,11 @@ export async function checkBundle(bundle: Uint8Array): Promise<BundleCheck> {
     return {
       kind: 'checked',
       faults: checked.ok ? [] : checked.failure,
-      bindings: collectBindings(collectFlows(deployment)),
+      bindings: collectBindings(collectFlows(deployment)).map((binding) => ({
+        flow: binding.flow,
+        report: binding.report,
+        reporter: binding.reporter,
+      })),
     };
   } catch (error) {
     return { kind: 'load-failed', message: Error.isError(error) ? error.message : String(error) };

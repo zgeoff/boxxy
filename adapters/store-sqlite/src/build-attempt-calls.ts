@@ -36,14 +36,15 @@ export function buildAttemptCalls(db: Kysely<StoreTables>): AttemptCalls {
       return row === undefined ? null : readStoredAttempt(db, row);
     },
 
-    readOpenAttempts: async () => {
-      const rows = await db
+    readOpenAttempts: async (item) => {
+      const every = db
         .selectFrom('attempts')
         .selectAll()
         .where('state', 'in', openStates)
         .orderBy('claimed_at')
-        .orderBy('attempt_id')
-        .execute();
+        .orderBy('attempt_id');
+
+      const rows = await (item === undefined ? every : every.where('item', '=', item)).execute();
 
       return Promise.all(rows.map((row) => readStoredAttempt(db, row)));
     },

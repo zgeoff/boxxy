@@ -42,11 +42,13 @@ const server = await startServer({
 
 ## Features
 
-- `startServer` serves `versions.put` and `draft.put` under `/rpc`, behind the install's middleware,
-  and refuses every call that no middleware names a caller for.
+- `startServer` serves the contract's calls under `/rpc`, behind the install's middleware, and
+  refuses every call that no middleware names a caller for.
 - The server writes one `call.refused` fact to the record for each refused call.
 - `versions.put` checks a deployment commit and makes it live, or answers its faults.
-- The sink sender sends the record to every sink the plug-ins bring.
+- The server files items, refreshes them, claims their runs and moves each attempt through the
+  worker the plug-ins host, functions included.
+- The outbox's sender sends the record to every sink and each report to its reporter.
 
 Read [the server](../../docs/architecture/server.md) for the middleware's rules and what the server
 records for a refusal.

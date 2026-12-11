@@ -845,6 +845,20 @@ test('it reads the open attempts oldest claim first, and leaves out the ended on
   expect(open.map((attempt) => attempt.attemptId)).toStrictEqual([older, newer]);
 });
 
+test("it reads only the item's open attempts when the read names an item", async () => {
+  const ctx = await setupTest();
+
+  await ctx.seed.claimedAttempt('bx-1', 1000);
+
+  const named = await ctx.seed.claimedAttempt('bx-2', 2000);
+
+  const open = await ctx.store.withTransaction((transaction) =>
+    transaction.readOpenAttempts('bx-2'),
+  );
+
+  expect(open.map((attempt) => attempt.attemptId)).toStrictEqual([named]);
+});
+
 test('it gives an attempt the newest attempt under the key its run continues', async () => {
   const ctx = await setupTest();
   const first = await ctx.seed.runningAttempt('bx-1', 1000);

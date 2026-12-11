@@ -126,7 +126,12 @@ export function createVersions(dependencies: VersionsDependencies): Versions & E
       evaluator.stop();
     } else {
       stored.set(hash, {
-        version: { hash, manifest: checked.value.manifest, files: files.value },
+        version: {
+          hash,
+          manifest: checked.value.manifest,
+          files: files.value,
+          deploymentFiles: checked.value.deploymentFiles,
+        },
         evaluator,
       });
     }

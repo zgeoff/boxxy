@@ -81,10 +81,33 @@ async function readNewestHistoryRow(db: Kysely<StoreTables>): Promise<number> {
   return newestRowSchema.parse(row).row ?? 0;
 }
 
+const waitingSchema = z.object({ kind: z.literal('waiting') });
+
+const holdSchema = z.object({
+  kind: z.literal('hold'),
+  reason: z.string(),
+  key: z.string().nullable(),
+});
+
+const endSchema = z.object({
+  kind: z.literal('end'),
+  reason: z.string(),
+  value: z.unknown().optional(),
+});
+
+const evaluationReadSchema = z.object({
+  version: z.string(),
+  flow: z.string(),
+  trigger: z.number(),
+  verdict: z.discriminatedUnion('kind', [waitingSchema, holdSchema, endSchema]),
+  reads: z.array(z.string()),
+  awaits: z.array(z.string()),
+});
+
 function buildTransaction(db: Kysely<StoreTables>): StoreTransaction {
   return {
-    readWantedRuns: async () => {
-      const rows = await db
+    readWantedRuns: async (item) => {
+      const every = db
         .selectFrom('wanted_runs')
         .innerJoin('item_evaluations', 'item_evaluations.item', 'wanted_runs.item')
         .selectAll('wanted_runs')
@@ -93,8 +116,11 @@ function buildTransaction(db: Kysely<StoreTables>): StoreTransaction {
           'item_evaluations.evaluated_changes',
           'item_evaluations.version',
           'item_evaluations.flow',
-        ])
-        .execute();
+        ]);
+
+      const rows = await (
+        item === undefined ? every : every.where('wanted_runs.item', '=', item)
+      ).execute();
 
       return rows.map((row) => toStoredWantedRun(row));
     },
@@ -160,6 +186,27 @@ function buildTransaction(db: Kysely<StoreTables>): StoreTransaction {
         .executeTakeFirst();
 
       return row?.evaluated_changes ?? null;
+    },
+
+    readEvaluation: async (item) => {
+      const row = await db
+        .selectFrom('item_evaluations')
+        .select(['version', 'flow', 'trigger', 'verdict', 'reads', 'awaits'])
+        .where('item', '=', item)
+        .executeTakeFirst();
+
+      if (row === undefined || row.version === null) {
+        return null;
+      }
+
+      return evaluationReadSchema.parse({
+        version: row.version,
+        flow: row.flow,
+        trigger: row.trigger,
+        verdict: parseJSON(row.verdict ?? 'null'),
+        reads: parseJSON(row.reads ?? 'null'),
+        awaits: parseJSON(row.awaits ?? 'null'),
+      });
     },
 
     addChange: (item) => writeChange(db, item),

@@ -1,0 +1,340 @@
+import { closeItem, editItem, fileItem, readWhy, writeMessage } from '@boxxy/dispatch';
+import type { Policy, StoredItem } from '@boxxy/dispatch';
+import type { FlowFault } from '@boxxy/engine';
+import { ORPCError } from '@orpc/server';
+import type { AnyORPCError } from '@orpc/server';
+import { toExactOptional } from '@zgeoff/std';
+import { match } from 'ts-pattern';
+import { z } from 'zod';
+import type { ServedImplementer } from './build-served-implementer.ts';
+import { getCallVersion } from './get-call-version.ts';
+import type { CallDependencies, Serve } from './types.ts';
+
+interface OpenItemErrors {
+  readonly item_not_found: () => AnyORPCError;
+  readonly item_ended: () => AnyORPCError;
+}
+
+// the item calls, each behind the middleware chain
+export function buildItemRouter(
+  implementer: ServedImplementer,
+  serve: Serve,
+  dependencies: CallDependencies,
+) {
+  const store = dependencies.store;
+
+  // The live version's hash, which each item fact names. Before the first put the call fails, so no
+  // fact names a version that no put can load.
+  const getLiveHash = (): string => getCallVersion(dependencies, { kind: 'live' }).hash;
+
+  const readOpenItem = async (key: string, errors: OpenItemErrors): Promise<StoredItem> => {
+    const item = await store.withTransaction((transaction) => transaction.readItem(key));
+
+    if (item === null) {
+      throw errors.item_not_found();
+    }
+
+    if (item.ended !== null) {
+      throw errors.item_ended();
+    }
+
+    return item;
+  };
+
+  return {
+    file: implementer.item.file.handler((options) =>
+      serve({
+        name: 'item.file',
+        input: options.input,
+        context: options.context,
+        refuse: options.errors.call_refused,
+        answer: async (caller) => {
+          const input = options.input;
+
+          // a key already filed answers before the route, which needs a live version
+          const held = await store.withTransaction((transaction) =>
+            transaction.readItem(input.key),
+          );
+
+          if (held !== null) {
+            return { item: input.key, filed: false };
+          }
+
+          const live = getCallVersion(dependencies, { kind: 'live' });
+
+          const filed = await fileItem({
+            store,
+            evaluator: dependencies.versions,
+            item: {
+              key: input.key,
+              type: input.type,
+              title: input.title,
+              body: input.body ?? null,
+              fields: input.fields,
+            },
+            version: { kind: 'live' },
+            live: live.hash,
+            filedBy: { by: 'person', who: caller },
+            try: null,
+            now: dependencies.clock.now(),
+          });
+
+          return match(filed)
+            .with({ kind: 'filed' }, () => ({ item: input.key, filed: true }))
+            .with({ kind: 'exists' }, () => ({ item: input.key, filed: false }))
+            .with({ kind: 'refused' }, (refused) => {
+              throw refused.fault.kind === 'fields-refused'
+                ? options.errors.fields_refused({
+                    message: `The item type ${input.type} refuses the fields: ${refused.fault.issues.join('; ')}`,
+                  })
+                : buildRouteError(input.type, refused.fault);
+            })
+            .exhaustive();
+        },
+      }),
+    ),
+
+    send: implementer.item.send.handler((options) =>
+      serve({
+        name: 'item.send',
+        input: options.input,
+        context: options.context,
+        refuse: options.errors.call_refused,
+        answer: async (caller) => {
+          const input = options.input;
+
+          const item = await readOpenItem(input.item, options.errors);
+
+          const version = getCallVersion(dependencies, item.version);
+          const contracts = version.manifest.contracts.receives;
+          const receives = Object.hasOwn(contracts, item.flow) ? contracts[item.flow] : undefined;
+
+          if (receives === undefined || !Object.hasOwn(receives, input.message)) {
+            throw options.errors.message_unknown({
+              message: `The flow ${item.flow} receives no message ${input.message}.`,
+            });
+          }
+
+          const parsed = await dependencies.versions.parse({
+            version: version.hash,
+            kind: 'message',
+            flow: item.flow,
+            message: input.message,
+            value: input.value,
+          });
+
+          if (!parsed.ok) {
+            throw options.errors.message_refused({
+              message: `The flow ${item.flow} refuses the message ${input.message}: ${parsed.failure.join('; ')}`,
+            });
+          }
+
+          // The history stores the message as JSON, which would empty a Map and throw on a BigInt.
+          const stored = z.json().safeParse(parsed.value);
+
+          if (!stored.success) {
+            throw options.errors.message_refused({
+              message: `The flow ${item.flow} refuses the message ${input.message}: its schema turns the value into one that is not JSON.`,
+            });
+          }
+
+          const written = await writeMessage({
+            store,
+            item: item.key,
+            name: input.message,
+            value: stored.data,
+            by: caller,
+            live: getLiveHash(),
+            now: dependencies.clock.now(),
+          });
+
+          return match(written)
+            .with({ kind: 'received' }, (received) => ({
+              item: item.key,
+              message: input.message,
+              sequence: received.sequence,
+            }))
+            .with({ kind: 'not-found' }, () => {
+              throw options.errors.item_not_found();
+            })
+            .with({ kind: 'ended' }, () => {
+              throw options.errors.item_ended();
+            })
+            .exhaustive();
+        },
+      }),
+    ),
+
+    get: implementer.item.get.handler((options) =>
+      serve({
+        name: 'item.get',
+        input: options.input,
+        context: options.context,
+        refuse: options.errors.call_refused,
+        answer: async () => {
+          const item = await store.withTransaction((transaction) =>
+            transaction.readItem(options.input.item),
+          );
+
+          if (item === null) {
+            throw options.errors.item_not_found();
+          }
+
+          return {
+            item: item.key,
+            type: item.type,
+            title: item.title,
+            body: item.body,
+            fields: { ...item.fields },
+            live: item.ended === null,
+          };
+        },
+      }),
+    ),
+
+    list: implementer.item.list.handler((options) =>
+      serve({
+        name: 'item.list',
+        input: options.input,
+        context: options.context,
+        refuse: options.errors.call_refused,
+        answer: async () => {
+          const items = await store.withTransaction((transaction) =>
+            transaction.readItems(
+              toExactOptional({ type: options.input.type, live: options.input.live }),
+            ),
+          );
+
+          return {
+            items: items.map((item) => ({
+              item: item.key,
+              type: item.type,
+              title: item.title,
+              live: item.ended === null,
+            })),
+          };
+        },
+      }),
+    ),
+
+    edit: implementer.item.edit.handler((options) =>
+      serve({
+        name: 'item.edit',
+        input: options.input,
+        context: options.context,
+        refuse: options.errors.call_refused,
+        answer: async () => {
+          const input = options.input;
+
+          const item = await readOpenItem(input.item, options.errors);
+
+          if (input.fields !== undefined) {
+            const version = getCallVersion(dependencies, item.version);
+
+            const parsed = await dependencies.versions.parse({
+              version: version.hash,
+              kind: 'fields',
+              itemType: item.type,
+              value: input.fields,
+            });
+
+            if (!parsed.ok) {
+              throw options.errors.fields_refused({
+                message: `The item type ${item.type} refuses the fields: ${parsed.failure.join('; ')}`,
+              });
+            }
+          }
+
+          const edited = await editItem({
+            store,
+            ...toExactOptional({
+              key: item.key,
+              title: input.title,
+              body: input.body,
+              fields: input.fields,
+            }),
+            live: getLiveHash(),
+            now: dependencies.clock.now(),
+          });
+
+          return match(edited)
+            .with({ kind: 'edited' }, (done) => ({ item: item.key, changed: [...done.changed] }))
+            .with({ kind: 'not-found' }, () => {
+              throw options.errors.item_not_found();
+            })
+            .with({ kind: 'ended' }, () => {
+              throw options.errors.item_ended();
+            })
+            .exhaustive();
+        },
+      }),
+    ),
+
+    close: implementer.item.close.handler((options) =>
+      serve({
+        name: 'item.close',
+        input: options.input,
+        context: options.context,
+        refuse: options.errors.call_refused,
+        answer: async () => {
+          const closed = await closeItem({
+            store,
+            key: options.input.item,
+            reason: options.input.reason,
+            live: getLiveHash(),
+            now: dependencies.clock.now(),
+          });
+
+          return match(closed)
+            .with({ kind: 'closed' }, () => ({ item: options.input.item }))
+            .with({ kind: 'not-found' }, () => {
+              throw options.errors.item_not_found();
+            })
+            .with({ kind: 'ended' }, () => {
+              throw options.errors.item_ended();
+            })
+            .exhaustive();
+        },
+      }),
+    ),
+
+    why: implementer.item.why.handler((options) =>
+      serve({
+        name: 'item.why',
+        input: options.input,
+        context: options.context,
+        refuse: options.errors.call_refused,
+        answer: async () => {
+          const live = dependencies.live.find();
+
+          const policy: Policy =
+            live === null
+              ? { limits: [], pools: [] }
+              : { limits: live.manifest.limits, pools: live.manifest.pools };
+
+          const why = await readWhy({ store, key: options.input.item, policy });
+
+          return match(why)
+            .with({ kind: 'why' }, (found) => ({
+              ...found.evaluation,
+              reads: [...found.evaluation.reads],
+              awaits: [...found.evaluation.awaits],
+              wanted: found.wanted.map((state) => ({ ...state, limits: [...state.limits] })),
+            }))
+            .with({ kind: 'not-found' }, () => {
+              throw options.errors.item_not_found();
+            })
+            .exhaustive();
+        },
+      }),
+    ),
+  };
+}
+
+// A route that fails for any cause but the fields is no fault of the filing: the deployment's code
+// threw or ran past its limit, or the version lacks the item type.
+function buildRouteError(itemType: string, fault: FlowFault): AnyORPCError {
+  return new ORPCError('BAD_REQUEST', {
+    message: `The item type ${itemType} routes no item: ${JSON.stringify(fault)}`,
+  });
+}

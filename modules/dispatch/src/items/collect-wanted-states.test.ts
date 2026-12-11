@@ -1,0 +1,133 @@
+import { expect, test } from 'bun:test';
+import { buildMockStoredAttempt } from '../test-utils/build-mock-stored-attempt.ts';
+import { buildMockStoredWantedRun } from '../test-utils/build-mock-stored-wanted-run.ts';
+import { collectWantedStates } from './collect-wanted-states.ts';
+
+test('it counts the fresh runs of its pool that the claim takes first', () => {
+  const run = buildMockStoredWantedRun({ item: 'bx-2', key: 'review/1', sortKey: [5] });
+
+  const states = collectWantedStates({
+    item: 'bx-2',
+    verdict: { kind: 'waiting' },
+    runs: [
+      run,
+      buildMockStoredWantedRun({ item: 'bx-1', sortKey: [1] }),
+      buildMockStoredWantedRun({ item: 'bx-3', sortKey: [3], stale: true }),
+      buildMockStoredWantedRun({ item: 'bx-4', sortKey: [2], pool: 'reviews' }),
+      buildMockStoredWantedRun({ item: 'bx-5', sortKey: [9] }),
+    ],
+    attempts: [],
+    seatCounts: new Map(),
+    policy: { limits: [], pools: [{ name: 'all' }] },
+  });
+
+  expect(states).toStrictEqual([
+    { key: 'review/1', state: 'wanted', pool: 'all', ahead: 1, limits: [] },
+  ]);
+});
+
+test('it leaves out of the count ahead a run that a full limit keeps the claim from taking', () => {
+  const run = buildMockStoredWantedRun({
+    item: 'bx-2',
+    sortKey: [5],
+    fields: { worker: 'script' },
+  });
+
+  const states = collectWantedStates({
+    item: 'bx-2',
+    verdict: { kind: 'waiting' },
+    runs: [
+      run,
+      buildMockStoredWantedRun({ item: 'bx-1', sortKey: [1], fields: { worker: 'agent' } }),
+    ],
+    attempts: [],
+    seatCounts: new Map([['agent-sessions', 1]]),
+    policy: {
+      limits: [{ name: 'agent-sessions', max: 1, counts: { worker: ['agent'] } }],
+      pools: [{ name: 'all' }],
+    },
+  });
+
+  expect(states).toStrictEqual([
+    { key: 'build/1', state: 'wanted', pool: 'all', ahead: 0, limits: [] },
+  ]);
+});
+
+test('it names each full limit that counts a waiting run', () => {
+  const states = collectWantedStates({
+    item: 'bx-1',
+    verdict: { kind: 'waiting' },
+    runs: [buildMockStoredWantedRun({ item: 'bx-1', fields: { worker: 'agent' } })],
+    attempts: [],
+    seatCounts: new Map([
+      ['agent-sessions', 7],
+      ['agents-left', 1],
+    ]),
+    policy: {
+      limits: [
+        { name: 'agent-sessions', max: 7, counts: { worker: ['agent'] } },
+        { name: 'agents-left', max: 3, counts: { worker: ['agent'] } },
+        { name: 'scripts', max: 0, counts: { worker: ['script'] } },
+      ],
+      pools: [{ name: 'all' }],
+    },
+  });
+
+  expect(states).toStrictEqual([
+    {
+      key: 'build/1',
+      state: 'wanted',
+      pool: 'all',
+      ahead: 0,
+      limits: [{ name: 'agent-sessions', max: 7, held: 7 }],
+    },
+  ]);
+});
+
+test('it gives a run that no pool takes no count ahead', () => {
+  const states = collectWantedStates({
+    item: 'bx-1',
+    verdict: { kind: 'waiting' },
+    runs: [buildMockStoredWantedRun({ item: 'bx-1', pool: null, sortKey: null })],
+    attempts: [],
+    seatCounts: new Map(),
+    policy: { limits: [], pools: [] },
+  });
+
+  expect(states).toStrictEqual([
+    { key: 'build/1', state: 'wanted', pool: null, ahead: null, limits: [] },
+  ]);
+});
+
+test('it lists each key of the item with an attempt open as going', () => {
+  const states = collectWantedStates({
+    item: 'bx-1',
+    verdict: { kind: 'waiting' },
+    runs: [],
+    attempts: [
+      buildMockStoredAttempt({ item: 'bx-1', key: 'build/1', pool: 'builds' }),
+      buildMockStoredAttempt({ item: 'bx-2', key: 'build/1' }),
+    ],
+    seatCounts: new Map(),
+    policy: { limits: [], pools: [] },
+  });
+
+  expect(states).toStrictEqual([
+    { key: 'build/1', state: 'going', pool: 'builds', ahead: null, limits: [] },
+  ]);
+});
+
+test('it lists the key a hold verdict names as used up', () => {
+  const states = collectWantedStates({
+    item: 'bx-1',
+    verdict: { kind: 'hold', reason: 'attempts used up', key: 'build/1' },
+    runs: [],
+    attempts: [],
+    seatCounts: new Map(),
+    policy: { limits: [], pools: [] },
+  });
+
+  expect(states).toStrictEqual([
+    { key: 'build/1', state: 'used-up', pool: null, ahead: null, limits: [] },
+  ]);
+});

@@ -1,7 +1,7 @@
 import { isMatched } from '@boxxy/engine';
-import type { AnyLimit } from '@boxxy/kit';
 import type { Policy, PoolBackoff, StoredWantedRun } from '../types.ts';
-import { compareSortKeys } from '../utils/compare-sort-keys.ts';
+import { collectFullLimits } from '../utils/collect-full-limits.ts';
+import { compareWantedRuns } from '../utils/compare-wanted-runs.ts';
 
 export interface ClaimInput {
   readonly policy: Policy;
@@ -45,11 +45,11 @@ export function pickClaim(input: ClaimInput): ClaimPick {
 
     const queue = input.runs
       .filter((run) => !run.stale && run.pool === pool.name)
-      .toSorted(compareRuns);
+      .toSorted(compareWantedRuns);
 
     for (const run of queue) {
       const counting = input.policy.limits.filter((limit) => isMatched(limit.counts, run.fields));
-      const full = counting.filter((limit) => !hasFreeSeat(limit, input.seatCounts));
+      const full = collectFullLimits(input.policy.limits, input.seatCounts, run.fields);
 
       if (full.length === 0) {
         return { kind: 'claim', run, pool: pool.name, seats: counting.map((limit) => limit.name) };
@@ -66,27 +66,4 @@ export function pickClaim(input: ClaimInput): ClaimPick {
     waiting: input.runs.length,
     blocked: [...blocked].map(([limit, waiting]) => ({ limit, waiting })),
   };
-}
-
-// Runs with equal sort keys go oldest wanted first, then by item and key, so two claims over the
-// same rows pick the same run.
-function compareRuns(left: StoredWantedRun, right: StoredWantedRun): number {
-  return (
-    compareSortKeys(left.sortKey ?? [], right.sortKey ?? []) ||
-    left.wantedAt - right.wantedAt ||
-    compareText(left.item, right.item) ||
-    compareText(left.key, right.key)
-  );
-}
-
-function compareText(left: string, right: string): number {
-  if (left === right) {
-    return 0;
-  }
-
-  return left < right ? -1 : 1;
-}
-
-function hasFreeSeat(limit: AnyLimit, seatCounts: ReadonlyMap<string, number>): boolean {
-  return (seatCounts.get(limit.name) ?? 0) < limit.max;
 }

@@ -58,7 +58,8 @@ then the fields the flow passed to the start, then `type`, `step`, `recipe`, `wo
 A later field wins over an earlier one, so an item field named `step` never changes which pool takes
 the run. A match names kit objects, and the bag holds their names, so two steps with one name match
 as one step. A match on an item field compares the bag's text with the match value as text, so
-`urgent: true` matches the text `true`.
+`urgent: true` matches the text `true`. The claim also takes a version's manifest, whose matches
+name each kit object by its name.
 
 ## Pools and sort keys
 
@@ -119,19 +120,25 @@ again after a claim never reuses a number.
 
 Each wanted run also keeps the item's type, whether the item is a try, and the hash, worker,
 function and inputs of the run's recipe, which the caller passes by recipe name, because
-`attempt.claimed` holds them beside the run. The claim takes the flow from the stored evaluation.
+`attempt.claimed` holds them beside the run.
+
+`collectRecipeRanWith` gives them for a version: the recipe's hash covers its worker, function,
+settings and rules, and each input is the content hash of a deployment file the recipe's settings
+name. The claim takes the flow from the stored evaluation.
 
 ## Attempts
 
 The attempt tick moves one open attempt on by one call to its worker: it starts a `starting`
 attempt, and reads any other. Run one tick at a time for each attempt, and pass in what the store
 can't give: the start request built from the version the attempt was claimed under, the recipe's
-timeout, and the parse of a `done` value with that version's outcome schema. Also pass the worker's
-plug-in and that version's plug-in settings, as for [the claim](#the-claim), and the tick sets the
-start request's `pluginSettings` from them, or to null. Each worker call happens outside any store
-transaction, and each write after it runs in its own transaction that reads the attempt again. So a
-slow worker never holds the store's write lock, and a tick never writes over an attempt that settled
-while it waited.
+timeout, and the parse of a `done` value with that version's outcome schema. `buildStartRequest`
+builds the start request from that version's recipe, its deployment files and the item. Also pass
+the worker's plug-in and that version's plug-in settings, as for [the claim](#the-claim), and the
+tick sets the start request's `pluginSettings` from them, or to null.
+
+Each worker call happens outside any store transaction, and each write after it runs in its own
+transaction that reads the attempt again. So a slow worker never holds the store's write lock, and a
+tick never writes over an attempt that settled while it waited.
 
 An attempt is open while it is `starting`, `reconciling`, `running` or `closing`, and settles or
 returns only from an open state, so a settled attempt never writes a second history entry. Read each
@@ -184,11 +191,18 @@ cancelled is stopped through the worker too, because its start may have reached 
 the store recorded the answer.
 
 A person's retry writes one `retry` entry, removes the key's wanted run and writes `run.retried`, in
-one transaction. Pass the person, the version the item runs on and whether the item is a try,
-because the store keeps none of them for an item. The engine counts a key's attempts from that
-entry, and the store counts the key's returns from it too, so a retry gives the key a fresh budget
-of both. A key wanted again after the retry takes a new wanted time, even when it was queued at the
-retry.
+one transaction. The engine counts a key's attempts from that entry, and the store counts the key's
+returns from it too, so a retry gives the key a fresh budget of both. A key wanted again after the
+retry takes a new wanted time, even when it was queued at the retry.
+
+`cancelRun` and `retryRun` check a person's call in the transaction that writes it, from the item's
+own runs and attempts. A cancel needs a wanted run or an attempt going under the key. A cancel of an
+attempt that an earlier cancel stops answers `cancelled` and writes nothing. A retry needs a key
+that the item's stored verdict holds on as used up. The verdict stays until the next refresh, so a
+retry of a key whose newest attempt or retry entry is a `retry`, with no attempt returned since,
+answers `not-used-up`. A retry answers `run-not-found` for a key the item never ran, wanted,
+cancelled or returned. Each answers `not-found` or `ended` for an item the store doesn't hold or
+that has ended.
 
 ## The outbox
 
@@ -223,8 +237,9 @@ server starts again.
 
 A reporter gets one delivery at a time: a `report.sent` fact that names it, or an `item.held` or
 `item.ended` fact that the item's flow binds to it. Pass every binding of the fact to that reporter,
-each with its settings and the item's type, from the version the item runs on. The reporter gets the
-fact once for each binding. A fact about a try reaches no reporter.
+each with its settings and the item's type, from the version the item runs on.
+`collectDeliveryBindings` reads them from that version's manifest. The reporter gets the fact once
+for each binding. A fact about a try reaches no reporter.
 
 The reporter's cursor passes each fact whose deliveries the reporter took, and each fact bound to no
 one. When the reporter answers `retry` to any delivery of a fact, the cursor stays before that fact,

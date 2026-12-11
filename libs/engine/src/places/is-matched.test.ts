@@ -88,3 +88,15 @@ test('it refuses a run whose bag lacks the item field', () => {
 
   expect(isMatched({ item: { severity: 1 } }, ctx.bag)).toBeFalse();
 });
+
+test('it matches a run by the names a manifest match lists', () => {
+  const ctx = setupTest();
+
+  expect(isMatched({ step: ['review', 'build'], worker: ['agent'] }, ctx.bag)).toBeTrue();
+});
+
+test('it refuses a run whose step a manifest match leaves out', () => {
+  const ctx = setupTest();
+
+  expect(isMatched({ step: ['review'] }, ctx.bag)).toBeFalse();
+});

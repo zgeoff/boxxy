@@ -20,8 +20,8 @@ function setupTest() {
       makeClient: () => {
         throw new Error('the test makes no client');
       },
-      answer: () => {
-        answered.push('versions.put');
+      answer: (caller) => {
+        answered.push(`versions.put as ${caller}`);
 
         return Promise.resolve({ hash: 'b3c1' });
       },
@@ -54,7 +54,7 @@ test('it answers with the procedure once a middleware names the caller', async (
 
   expect({ end, answered: ctx.answered }).toStrictEqual({
     end: { kind: 'ok', value: { hash: 'b3c1' } },
-    answered: ['versions.put'],
+    answered: ['versions.put as owner'],
   });
 });
 
@@ -102,7 +102,7 @@ test('it keeps the answer of next when a middleware returns another after it', a
 
   expect({ end, answered: ctx.answered }).toStrictEqual({
     end: { kind: 'ok', value: { hash: 'b3c1' } },
-    answered: ['versions.put'],
+    answered: ['versions.put as owner'],
   });
 });
 
@@ -128,7 +128,7 @@ test('it gives a middleware that calls next twice the first answer, and runs the
       { kind: 'ok', value: { hash: 'b3c1' } },
       { kind: 'ok', value: { hash: 'b3c1' } },
     ],
-    answered: ['versions.put'],
+    answered: ['versions.put as owner'],
   });
 });
 
