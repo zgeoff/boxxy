@@ -14,8 +14,9 @@ export interface TryEnds {
   // follows the try until its item ends
   readonly add: (tryID: string, item: string) => void;
 
-  // Calls each plug-in's `endTry` for each try whose item has ended. A plug-in whose `endTry`
-  // throws is called again on the next pass, and holds up no other plug-in.
+  // Calls each plug-in's `endTry` for each try whose item has ended with no attempt still open, so
+  // dispatch has stopped each of the item's attempts through its worker first. A plug-in whose
+  // `endTry` throws is called again on the next pass, and holds up no other plug-in.
   readonly runPass: () => Promise<void>;
 }
 
@@ -58,11 +59,14 @@ export function createTryEnds(dependencies: TryEndsDependencies): TryEnds {
 
     runPass: async () => {
       for (const [tryID, followedTry] of followed) {
-        const item = await dependencies.store.withTransaction((transaction) =>
-          transaction.readItem(followedTry.item),
-        );
+        const stopped = await dependencies.store.withTransaction(async (transaction) => {
+          const item = await transaction.readItem(followedTry.item);
+          const open = await transaction.readOpenAttempts(followedTry.item);
 
-        if (item?.ended !== null) {
+          return item?.ended !== null && open.length === 0;
+        });
+
+        if (stopped) {
           await runTryEnd(tryID, followedTry);
         }
       }

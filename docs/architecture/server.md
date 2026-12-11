@@ -140,10 +140,13 @@ Once the configuration accepts drafts:
   takes real seats and counts in the live version's limits, as every item does, and each fact about
   it is marked as about a try, as [the envelope](./facts.md#the-envelope) says.
 
-When the item that `try.file` filed ends, by its flow or by `item.close`, the server calls each
-plug-in's `endTry` with the try's id, so each plug-in removes what its workers wrote for the try. A
-`run.cancel` that leaves the item open ends no try, and an item that the try item's flow filed can
-still write after the call. A plug-in whose `endTry` throws is called again on the next pass, and
+When the item that `try.file` filed ends, by its flow or by `item.close`, the server waits until
+dispatch has stopped each of the item's attempts through its worker. Then it calls each plug-in's
+`endTry` with the try's id, so each plug-in removes what its workers wrote for the try. A worker's
+stop returns once it asks the run to stop, so a write that the run already started, such as a push,
+can land after the call. A `run.cancel` that leaves the item open ends no try, and an item that the
+try item's flow filed can still write after the call. Close a pull request or delete a branch that
+lands after the call by hand. A plug-in whose `endTry` throws is called again on the next pass, and
 holds up no other plug-in.
 
 The server keeps its drafts and the tries it ends in memory, as it keeps its versions. After a
