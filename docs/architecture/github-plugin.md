@@ -33,8 +33,8 @@ outcome.
 The required checks are the input's `checks` together with the checks the base branch requires, from
 its rulesets and its classic protection. The job reads a `neutral` or `skipped` run as green, as
 GitHub does. When more than one source reports a check's name, such as two Apps, or a check run and
-a commit status, the worst state counts, so a green result never hides a red or pending one. A red
-For a red check, the job answers `repair` with the check's name.
+a commit status, the worst state counts, so a green result never hides a red or pending one. For a
+red check, the job answers `repair` with the check's name.
 
 The job also answers `repair` for a conflict. GitHub reports the mergeable state as unknown until it
 works out whether the head merges, and it works that out again after each push to the base branch.
@@ -92,8 +92,8 @@ change the server's plug-in type, change this shape in the same pull request.
 
 The server entry's `endTry` closes each of the try's pull requests and deletes its branch, then
 deletes each branch of the try that has no pull request open, such as one whose pull request the
-worker never opened. It works through the port. When the server calls it after a try's item ends, a
-close or a delete that fails leaves the rest in place, and the server calls `endTry` again on its
+worker never opened. It works through the port. A close or a delete that fails stops the call, and
+the try's remaining pull requests and branches stay until the server calls `endTry` again on its
 next pass.
 
 The plug-in's tests answer GitHub's REST calls from MSW handlers. The root test preload starts the

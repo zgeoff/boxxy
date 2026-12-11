@@ -113,9 +113,9 @@ plans no working tree.
 
 ## Drafts and tries
 
-A draft is code nobody reviewed, so the server refuses every draft until the server install sets
-`drafts: 'accepted'` in its configuration. Set it only once the host denies each evaluator the
-network and every file but its bundle: the server adds no such sandbox itself, and
+A draft is code nobody reviewed, so the server refuses every draft until you set
+`drafts: 'accepted'` in the server install's configuration. Set it only once the host denies each
+evaluator the network and every file but its bundle: the server adds no such sandbox itself, and
 [the versions design](../design/boxxy/versions.md#open-questions) holds the open question of how a
 host does it. While the configuration refuses drafts, `draft.put` answers `draft_refused`, and
 `try.file` answers `draft_not_found`, because the server holds no draft.
@@ -125,16 +125,16 @@ Once the configuration accepts drafts:
 - `draft.put` puts the files as a version beside the live one, checked against the live version's
   contracts, and never makes it live. It answers the caller's own draft of that version when the
   caller holds one that has not expired, so a second put of the same files makes no second draft.
-  When the server already holds the most drafts that have not expired, `draft.put` answers
-  `draft_limit_reached` before it builds the files, so it loads no version. It answers so even for
-  files of a draft the caller holds: find that draft with `draft.list`. A draft's lifetime and the
-  most drafts are in [`constants.ts`](../../apps/server/src/constants.ts). An expired draft stops
-  counting, but its version and evaluator stay loaded until the server restarts, and each try item
-  filed on it runs on to its end.
+  When the server already holds its limit of drafts that have not expired, `draft.put` answers
+  `draft_limit_reached` before it builds the files, so it loads no version. It refuses even files
+  that the caller already holds a draft of, so find that draft with `draft.list`. A draft's lifetime
+  and the draft limit are in [`constants.ts`](../../apps/server/src/constants.ts). An expired draft
+  stops counting, but its version and evaluator stay loaded until the server restarts, and each try
+  item filed on it runs on to its end.
 - `draft.list` answers the caller's own drafts that have not expired.
 - `try.file` files a new item of the type on the caller's own draft, under the key `try/<try id>`,
   with a new try id, and the item runs on the draft's version. Each attempt of a try item passes the
-  try's id to its worker, which keeps its writes to the try, as each plug-in's doc says. A
+  try's id to its worker. Read each plug-in's doc for how its worker keeps its writes to the try. A
   `try.file` that copies a past item answers `try_key_not_wanted`, because the server files no copy.
 - A try item stays on its draft's version, because no call moves an item to another version. It
   takes real seats and counts in the live version's limits, as every item does, and each fact about
