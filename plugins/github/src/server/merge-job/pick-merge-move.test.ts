@@ -180,6 +180,35 @@ test('it waits when a required check has no run at the head', () => {
   });
 });
 
+test('it waits for a required check named like an object property when it has no run', () => {
+  const move = pickMergeMove(
+    {
+      pullRequest: { repo: 'acme/widgets', number: 412 },
+      heads: ['9f2c1ab'],
+      checks: ['constructor'],
+    },
+    {
+      kind: 'read',
+      githubID: 7001,
+      title: 'Add the widget polish',
+      head: '9f2c1ab',
+      state: 'open',
+      mergeable: 'clean',
+      checks: { build: 'success' },
+      baseRequired: [],
+    },
+  );
+
+  expect(move).toStrictEqual({
+    kind: 'wait',
+    result: {
+      outcome: 'stalled',
+      value: { pending: ['constructor'] },
+      touched: ['github:pull_request:7001'],
+    },
+  });
+});
+
 test('it answers stalled at once when no required check is pending and one ended neither green nor red', () => {
   const move = pickMergeMove(
     { pullRequest: { repo: 'acme/widgets', number: 412 }, heads: ['9f2c1ab'], checks: ['build'] },

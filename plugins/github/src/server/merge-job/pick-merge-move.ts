@@ -63,7 +63,7 @@ export function pickMergeMove(
 
   // a check with no run, one still going, or one that ended neither green nor red
   const pending = required.filter((name) => reading.checks[name] !== 'success');
-  const isRunning = required.some((name) => (reading.checks[name] ?? 'pending') === 'pending');
+  const isRunning = pending.some((name) => reading.checks[name] !== 'other');
 
   if (pending.length > 0) {
     const stalled: MergeResult = { outcome: 'stalled', value: { pending }, touched };
