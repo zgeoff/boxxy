@@ -4,6 +4,7 @@ import type { FunctionBody } from '@boxxy/kit/server';
 import type { WorkerPort } from '@boxxy/model';
 import { githubPlugin } from '../github-plugin.ts';
 import { mergeJob } from '../merge-job.ts';
+import { removeTryPullRequests } from './end-try/remove-try-pull-requests.ts';
 import { createGithubPort } from './github-port/create-github-port.ts';
 import { runMergeJob } from './merge-job/run-merge-job.ts';
 
@@ -27,6 +28,7 @@ export interface GithubServerPlugin {
   readonly plugin: Plugin;
   readonly hosts: Readonly<Record<string, WorkerPort>>;
   readonly functions: Readonly<Record<string, FunctionBody>>;
+  readonly endTry: (tryID: string) => Promise<void>;
 }
 
 export function github(config: GithubConfig): GithubServerPlugin {
@@ -45,5 +47,6 @@ export function github(config: GithubConfig): GithubServerPlugin {
         runMergeJob({ port, repos: config.repos }, input, context),
       ),
     },
+    endTry: (tryID) => removeTryPullRequests(port, tryID),
   };
 }
