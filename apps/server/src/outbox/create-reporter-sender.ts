@@ -1,5 +1,6 @@
 import { writeReporterDeliveries } from '@boxxy/dispatch';
 import type { BindableFact, DeliveryBinding, DispatchStore, ReporterSent } from '@boxxy/dispatch';
+import { describeThrown } from '@boxxy/engine';
 import type { ReporterPort } from '@boxxy/kit/server';
 
 export interface ReporterSenderDependencies {
@@ -39,7 +40,7 @@ export function createReporterSender(dependencies: ReporterSenderDependencies): 
         batchSize: dependencies.batchSize,
       });
     } catch (error) {
-      return { kind: 'failed', reason: Error.isError(error) ? error.message : String(error) };
+      return { kind: 'failed', reason: describeThrown(error) };
     }
   };
 

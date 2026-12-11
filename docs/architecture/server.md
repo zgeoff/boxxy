@@ -181,7 +181,9 @@ after its cursor. The outbox keeps no memory of a refusal, and sends a refused b
 on the next call. So the sender remembers each sink that answered `refused-batch` or `refused-sink`,
 and each reporter that answered `refused`, and sends it nothing more until the server starts again.
 After a restart, the sender sends the refused batch or fact again. A sink that throws counts as one
-that answered `retry`, so it holds up no other sink and no reporter.
+that answered `retry`, so it holds up no other sink and no reporter, whatever value it throws. A
+throw marks no batch for a retry, so unless an earlier `retry` answer marked one, the next pass
+sends the facts after the sink's cursor, with any fact written since added.
 
 The sender reads a fact's bindings from the version the fact names. When the server no longer keeps
 that version, the reporter's cursor stays before the fact, and the next pass offers it again.

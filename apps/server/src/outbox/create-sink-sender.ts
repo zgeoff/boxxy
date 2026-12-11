@@ -1,5 +1,6 @@
 import { writeSinkBatch } from '@boxxy/dispatch';
 import type { DispatchStore, SinkSent } from '@boxxy/dispatch';
+import { describeThrown } from '@boxxy/engine';
 import type { FactSink } from '@boxxy/model';
 
 export interface SinkSenderDependencies {
@@ -29,7 +30,7 @@ export function createSinkSender(dependencies: SinkSenderDependencies): SinkSend
         batchSize: dependencies.batchSize,
       });
     } catch (error) {
-      return { kind: 'retry', reason: Error.isError(error) ? error.message : String(error) };
+      return { kind: 'retry', reason: describeThrown(error) };
     }
   };
 

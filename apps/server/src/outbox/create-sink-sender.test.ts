@@ -83,3 +83,33 @@ test('it sends a refused sink nothing more, and the other sinks go on', async ()
     stored: [[1], [2]],
   });
 });
+
+test('it answers retry for a sink that throws a value with no string form, and the other sinks go on', async () => {
+  const ctx = await setupTest();
+
+  const throwing = {
+    name: 'warehouse',
+    send: () => {
+      throw Object.create(null);
+    },
+  };
+
+  const storing = createScriptedSink('jsonl-file', []);
+
+  const sender = createSinkSender({
+    store: ctx.store,
+    sinks: [throwing, storing],
+    batchSize: 10,
+  });
+
+  await ctx.writeRefusedCall();
+
+  const sent = await sender.runPass();
+
+  expect(sent).toStrictEqual(
+    new Map([
+      ['warehouse', { kind: 'retry', reason: 'a thrown value with no string form' }],
+      ['jsonl-file', { kind: 'stored', through: 1 }],
+    ]),
+  );
+});

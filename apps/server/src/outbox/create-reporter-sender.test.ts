@@ -85,3 +85,26 @@ test("it answers failed when it can't read the bindings, and offers the fact aga
     second: new Map([['chat-message', { kind: 'passed', through: 1 }]]),
   });
 });
+
+test('it answers failed when reading the bindings throws a value with no string form', async () => {
+  const ctx = await setupTest();
+
+  const reporter = createScriptedReporter([]);
+
+  const sender = createReporterSender({
+    store: ctx.store,
+    reporters: [reporter],
+    readBindings: () => {
+      throw Object.create(null);
+    },
+    batchSize: 10,
+  });
+
+  await ctx.writeReportSent();
+
+  const sent = await sender.runPass();
+
+  expect(sent).toStrictEqual(
+    new Map([['chat-message', { kind: 'failed', reason: 'a thrown value with no string form' }]]),
+  );
+});
