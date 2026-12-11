@@ -7,6 +7,9 @@ export interface FunctionWorkerDependencies {
   // every function the plug-ins host, by name
   readonly functions: ReadonlyMap<string, FunctionBody>;
   readonly clock: Clock;
+
+  // the timeout of the attempt's recipe, null for no time limit
+  readonly readTimeoutMinutes: (attemptId: string) => Promise<number | null>;
 }
 
 // A function reports no model calls, so the worker can't read an attempt's usage.
@@ -45,7 +48,7 @@ export function createFunctionWorker(dependencies: FunctionWorkerDependencies): 
       };
 
       attempts.set(request.attemptId, running);
-      void runFunction(body, request, running);
+      void runFunction(dependencies, body, request, running);
 
       return Promise.resolve({ kind: 'started', session: request.attemptId, recorded: {} });
     },
@@ -74,17 +77,20 @@ export function createFunctionWorker(dependencies: FunctionWorkerDependencies): 
 // the step's input schema, and a second parse would run a transform or a default again. A throw
 // fails the attempt with its message.
 async function runFunction(
+  dependencies: FunctionWorkerDependencies,
   body: FunctionBody,
   request: StartRequest,
   running: Running,
 ): Promise<void> {
   try {
     const settings = await body.function.settings.parseAsync(request.settings);
+    const timeoutMinutes = await dependencies.readTimeoutMinutes(request.attemptId);
 
     const result = await body.run(request.input, {
       settings,
       signal: running.controller.signal,
       attemptId: request.attemptId,
+      timeoutMinutes,
       try: request.try,
     });
 

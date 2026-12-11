@@ -101,3 +101,60 @@ test('it reads moved, with no checks, for an open pull request at a head other t
     state: 'moved',
   });
 });
+
+test('it reads each later reading in turn after the first, and keeps the last', async () => {
+  const fake = createFakeGithubPort({
+    pullRequests: {
+      'acme/widgets#412': {
+        kind: 'read',
+        githubID: 7001,
+        title: 'Add the widget polish',
+        head: '9f2c1ab',
+        state: 'open',
+        mergeable: 'clean',
+        checks: { build: 'pending' },
+        baseRequired: [],
+      },
+    },
+    laterReadings: {
+      'acme/widgets#412': [
+        {
+          kind: 'read',
+          githubID: 7001,
+          title: 'Add the widget polish',
+          head: '9f2c1ab',
+          state: 'open',
+          mergeable: 'clean',
+          checks: { build: 'failure' },
+          baseRequired: [],
+        },
+        {
+          kind: 'read',
+          githubID: 7001,
+          title: 'Add the widget polish',
+          head: '9f2c1ab',
+          state: 'open',
+          mergeable: 'clean',
+          checks: { build: 'success' },
+          baseRequired: [],
+        },
+      ],
+    },
+    refusal: null,
+    tryWork: [],
+  });
+
+  const ref = { repo: 'acme/widgets', number: 412 };
+
+  const first = await fake.port.readPullRequest(ref, ['9f2c1ab']);
+  const second = await fake.port.readPullRequest(ref, ['9f2c1ab']);
+  const third = await fake.port.readPullRequest(ref, ['9f2c1ab']);
+  const fourth = await fake.port.readPullRequest(ref, ['9f2c1ab']);
+
+  expect([first, second, third, fourth]).toStrictEqual([
+    expect.objectContaining({ checks: { build: 'pending' } }),
+    expect.objectContaining({ checks: { build: 'failure' } }),
+    expect.objectContaining({ checks: { build: 'success' } }),
+    expect.objectContaining({ checks: { build: 'success' } }),
+  ]);
+});

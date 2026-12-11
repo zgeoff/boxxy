@@ -22,13 +22,21 @@ and their values are in [`merge.ts`](../../plugins/github/src/merge.ts).
 
 ## The merge rule
 
-The job answers on one reading of the pull request. When the head is not every head in `heads`, the
-job reads no checks and answers `stale`, so a failed check read never hides a stale head. The job
-never waits for a check. When a required check is pending, has no run at the head, or ended neither
-green nor red, the job answers `stalled` with the check names. To run the merge again, list
-`stalled` in the recipe's `again`, and each run spends one of the recipe's `attempts`. A wait inside
-the job would run past the recipe's timeout, and dispatch settles a timed-out attempt with no
-outcome.
+The job answers from its latest reading of the pull request. When the head is not every head in
+`heads`, the job reads no checks and answers `stale`, so a failed check read never hides a stale
+head. While a required check is pending, or has no run at the head, the job reads the pull request
+again every half minute, until one minute before the recipe's timeout. When a check is still pending
+at that deadline, or ended neither green nor red, the job answers `stalled` with the check names. To
+run the merge again, list `stalled` in the recipe's `again`; each run spends one of the recipe's
+`attempts`.
+
+At any reading, the job answers `stale` for a new head and `repair` for a red check at once. For a
+check that ended neither green nor red, the job answers `stalled` at once only when no other
+required check is pending or without a run. At the deadline, the job answers `stalled` with every
+required check that isn't green, including a check with no run. When the recipe has no timeout, the
+job has no deadline. It reads again for as long as a required check is pending or has no run, and
+only `stop` ends the wait before then. The job counts the timeout from its own start, a moment after
+dispatch starts the attempt, and the minute it leaves before the timeout covers that gap.
 
 The required checks are the input's `checks` together with the checks the base branch requires, from
 its rulesets and its classic protection. The job reads a `neutral` or `skipped` run as green, as

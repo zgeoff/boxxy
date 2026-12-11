@@ -37,6 +37,7 @@
   "dependencies": {
     "@boxxy/kit": "workspace:*",
     "@boxxy/model": "workspace:*",
+    "@zgeoff/std": "catalog:",
     "ts-pattern": "catalog:",
     "zod": "catalog:"
   },
