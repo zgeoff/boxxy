@@ -20,6 +20,19 @@ export interface SinkSender {
 export function createSinkSender(dependencies: SinkSenderDependencies): SinkSender {
   const refused = new Set<string>();
 
+  // A sink that throws answers `retry`, so it holds up no other sink and no reporter.
+  const runSink = async (sink: FactSink): Promise<SinkSent> => {
+    try {
+      return await writeSinkBatch({
+        store: dependencies.store,
+        sink,
+        batchSize: dependencies.batchSize,
+      });
+    } catch (error) {
+      return { kind: 'retry', reason: Error.isError(error) ? error.message : String(error) };
+    }
+  };
+
   return {
     runPass: async () => {
       const sent = new Map<string, SinkSent>();
@@ -29,11 +42,7 @@ export function createSinkSender(dependencies: SinkSenderDependencies): SinkSend
           continue;
         }
 
-        const answer = await writeSinkBatch({
-          store: dependencies.store,
-          sink,
-          batchSize: dependencies.batchSize,
-        });
+        const answer = await runSink(sink);
 
         if (answer.kind === 'stopped') {
           refused.add(sink.name);
