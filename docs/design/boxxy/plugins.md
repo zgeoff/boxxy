@@ -34,7 +34,8 @@ outbox's sender, which are built. `@boxxy/server/adapters` exports `tokenAuth` a
 imports it. In place of the sketch's `sqliteStore` and `bunBundler`, it exports
 `openSQLiteStore(path)` and `createBunBundler`. Read
 [the server](../../architecture/server.md#drafts-and-tries) for `endTry`, which the server calls
-when a try's item ends. Feeds, and a call to `endTry` at a draft's expiry, are not built yet.
+when a try's item ends. A `run.cancel` that leaves the item open ends no try, unlike the cancel the
+sketch below names. Feeds, and a call to `endTry` at a draft's expiry, are not built yet.
 
 `@boxxy/server` is a library. A server install calls its start function once, with every part it
 picks. The default entry in boxxy's repo passes only boxxy's own parts. In the server install,

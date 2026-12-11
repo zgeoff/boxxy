@@ -186,7 +186,8 @@ const copy = await client.try.file({ draft: 'd_7c1e', from: 'item-412', at: 'bui
 - Read [the server](../../architecture/server.md#drafts-and-tries) for a try of an item type, and
   [items](../../architecture/items.md) for a try item's filings, which are built.
 - When a draft expires, each open try item on it holds with the reason `draft expired`, each of its
-  runs still going is cancelled, and the server calls each plug-in's `endTry` for its try.
+  runs still going is cancelled, and the server calls each plug-in's `endTry` for its try. This is
+  not built yet: an expiry only drops the draft from `draft.list` and refuses a new try on it.
 - A copy holds the past item's history up to the first claim under `at`, and nothing after it. An
   attempt's entry lands at its settle, so the store keeps each attempt's history sequence at its
   claim, and the copy cuts there.
