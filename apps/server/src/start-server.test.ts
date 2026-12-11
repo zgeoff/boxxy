@@ -794,6 +794,48 @@ test.each([
   });
 });
 
+test.each([
+  ['a Map', 'z.string().transform((choice) => new Map([["choice", choice]]))'],
+  ['a BigInt', 'z.string().transform((count) => BigInt(count))'],
+])(
+  'it refuses with message_refused a message its schema turns into %s, and writes nothing',
+  async (_kind, goAhead) => {
+    const ctx = await setupTest();
+    const server = await ctx.start([]);
+
+    const owner = server.client('owner');
+
+    await owner.versions.put({
+      commit: '4be1c0de',
+      files: {
+        'deployment.js': buildStampDeployment({
+          goAhead,
+          run: "async (item, steps, tools) => { await tools.messages.next('goAhead'); return kit.end('done'); }",
+        }),
+      },
+    });
+
+    await owner.item.file({ type: 'memo', key: 'memo/1', title: 'Stamp', fields: { text: 'hi' } });
+
+    const sent = await owner.item
+      .send({ item: 'memo/1', message: 'goAhead', value: '42' })
+      .catch((error: unknown) => error);
+
+    const facts = await ctx.readFacts();
+
+    expect({
+      sent,
+      received: facts.filter((fact) => fact.type === 'message.received'),
+    }).toStrictEqual({
+      sent: expect.objectContaining({
+        code: 'message_refused',
+        message: expect.stringMatching(/not JSON/u),
+      }),
+      received: [],
+    });
+  },
+);
+
 test('it delivers a report to the hosted reporter the flow binds it to, once its fact commits', async () => {
   const ctx = await setupTest();
   const server = await ctx.start([]);

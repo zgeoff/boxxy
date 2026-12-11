@@ -5,6 +5,7 @@ import { ORPCError } from '@orpc/server';
 import type { AnyORPCError } from '@orpc/server';
 import { toExactOptional } from '@zgeoff/std';
 import { match } from 'ts-pattern';
+import { z } from 'zod';
 import type { ServedImplementer } from './build-served-implementer.ts';
 import { getCallVersion } from './get-call-version.ts';
 import type { CallDependencies, Serve } from './types.ts';
@@ -128,11 +129,20 @@ export function buildItemRouter(
             });
           }
 
+          // The history stores the message as JSON, which would empty a Map and throw on a BigInt.
+          const stored = z.json().safeParse(parsed.value);
+
+          if (!stored.success) {
+            throw options.errors.message_refused({
+              message: `The flow ${item.flow} refuses the message ${input.message}: its schema turns the value into one that is not JSON.`,
+            });
+          }
+
           const written = await writeMessage({
             store,
             item: item.key,
             name: input.message,
-            value: parsed.value,
+            value: stored.data,
             by: caller,
             live: getLiveHash(),
             now: dependencies.clock.now(),
