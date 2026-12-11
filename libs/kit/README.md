@@ -10,61 +10,61 @@
   </p>
 </div>
 
-Write a boxxy deployment and a plug-in with these declarations: steps, workers, recipes, functions,
-processes, flows, item types, sources, limits, pools, plug-ins and deployments. The types refuse a
-recipe that a deployment could never run, and the check of a deployment finds the faults the types
-can't see, except the two that need a server install.
+Write a boxxy deployment and its plug-ins as typed declarations. The types refuse a recipe that a
+deployment could never run, and `checkDeployment` finds the faults that need no server install.
 
 ## Install
 
-Install the package and zod from [npm](https://www.npmjs.com/package/@boxxy/kit) with Bun:
+Install the package and zod from [npm](https://www.npmjs.com/package/@boxxy/kit) with
+[Bun](https://bun.sh) 1.3 or newer:
 
 ```bash
 bun add @boxxy/kit zod
 ```
 
-The package runs on [Bun](https://bun.sh) 1.3 or newer.
-
 ## Usage
 
+This flow runs a check step, then ends its item, or holds it with the check's findings:
+
 ```ts
-import { defineFunction, defineRecipe, defineStep, fn } from '@boxxy/kit';
+import { defineFlow, defineRecipe, defineStep, defineWorker, end, hold } from '@boxxy/kit';
 import { z } from 'zod';
 
 const check = defineStep({
   name: 'check',
   input: z.object({ text: z.string() }),
-  outcomes: {
-    passed: z.object({}),
-    'changes-requested': z.object({ findings: z.string().array() }),
-  },
+  outcomes: { passed: z.object({}), failed: z.object({ findings: z.string().array() }) },
 });
 
-const lengthCheck = defineFunction({
-  name: 'length-check',
-  step: check,
-  settings: z.object({ maxWords: z.number() }),
-});
-
-export const checkV1 = defineRecipe(check, {
+const checkV1 = defineRecipe(check, {
   name: 'check-v1',
-  worker: fn(lengthCheck),
-  settings: { maxWords: 200 },
+  worker: defineWorker({ name: 'checker', settings: z.object({}) }),
+  settings: {},
   attempts: 1,
   timeoutMinutes: 5,
+});
+
+export const reviewFlow = defineFlow({
+  name: 'review',
+  input: z.object({ text: z.string() }),
+  steps: { check },
+  recipes: { check: checkV1 },
+  async run(item, steps) {
+    const checked = await steps.check.start('check/1', { text: item.fields.text });
+
+    return checked.outcome === 'passed' ? end('passed') : hold(checked.value.findings.join('; '));
+  },
 });
 ```
 
 ## Features
 
-- `defineStep` and `extendStep`, which adds optional fields and outcomes to a step under its name.
-- `defineWorker` and `deploymentFile`, which marks a setting that names a file in the deployment.
-- `defineRecipe`, which binds a step to a worker with its settings, attempts and timeout.
+- `defineStep`, `extendStep`, `defineWorker` and `defineRecipe`, which bind a step to a worker.
 - `defineFunction`, `fn`, `defineProcess` and `proc`, which run a function or a process as a worker.
-- `defineFlow`, `defineItemType`, `defineSource`, `defineLimit` and `definePool`, which declare
-  flows, route items to them, file items, and cap and queue runs.
-- `definePlugin` and `defineDeployment`, which gather declarations under a name.
-- `checkDeployment`, which returns every fault in a deployment at once, or the checked deployment.
-- `defineReporter`, which declares a reporter that delivers a flow's reports.
-- `hostFunction` and `hostReporter`, from `@boxxy/kit/server`, which host a function or a reporter.
+- `defineFlow`, with `end`, `hold` and `first`, which orders an item's work and races its runs.
+- `defineItemType`, `defineSource`, `defineLimit` and `definePool`, which file, cap and queue work.
+- `definePlugin`, `defineDeployment` and `checkDeployment`, which gather declarations under a name
+  and return every fault in a deployment at once.
+- `defineReporter`, `hostFunction` and `hostReporter`, which deliver a flow's reports and host a
+  function or a reporter from `@boxxy/kit/server`.
 - `Input`, `Outcome`, `Settings`, `Item`, `Message` and `Report`, which read back a type.
