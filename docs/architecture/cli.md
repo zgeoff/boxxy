@@ -16,11 +16,8 @@ designed in [developing a deployment](../design/boxxy/dev-loop.md#commands).
 ## The command tree
 
 `@zgeoff/orpc-cli` generates one command per procedure from the contract, with flags from the input
-schema. The CLI's config hides five generated commands, and a hand-written command replaces each
-one:
-
-- `build`, `check`, `plan` and `draft put` read the working tree;
-- `try get` prints a try as JSON lines, as [the try comparison](#the-try-comparison) says.
+schema. The CLI's config hides four generated commands, and a hand-written command replaces each
+one, because each one reads the working tree: `build`, `check`, `plan` and `draft put`.
 
 The config also gives two commands shorter names than their procedures: `boxxy plan` and
 `boxxy why`. `@zgeoff/orpc-cli` refuses a word that is both a command and a group of commands, so
@@ -29,7 +26,7 @@ The config also gives two commands shorter names than their procedures: `boxxy p
 
 `apps/cli/cli.json` holds the command tree, so a pull request that changes a command shows the
 change in its diff. It holds each generated command's usage line, flags and output schema. For the
-five hand-written commands, `@zgeoff/orpc-cli` records only the usage line, so a change to their
+four hand-written commands, `@zgeoff/orpc-cli` records only the usage line, so a change to their
 output shows in [the contract's snapshot](./contract.md#the-snapshot). After you change the contract
 or the CLI's config, run `bun run render:cli` to write the file again.
 `scripts/cli/write-cli-snapshot.test.ts` fails when the committed file differs from the tree.
@@ -45,8 +42,9 @@ threw.
 
 ### The try comparison
 
-`boxxy try` prints the filed try as one line of JSON. `boxxy try get <try>` prints one JSON line per
-part of what `try.get` answers, each with a `kind`:
+`boxxy try` prints the filed try as one line of JSON. `boxxy try get <try>` is the generated command
+of `try.get`, so it takes `--input` as every generated command does. The CLI keeps what `try.get`
+answers, and prints one JSON line per part of it in place of the generated line, each with a `kind`:
 
 1. `filed`: what `try.file` filed;
 2. `settled`: one line per run the try item settled, each followed by a `compared` line with the

@@ -1,9 +1,17 @@
 import { expect, test } from 'bun:test';
 import { buildTryComparison } from './build-try-comparison.ts';
 
-test('it shows both outcomes, the paths that differ, both usages and both run times', () => {
+test('it shows both inputs, both outcomes, the paths that differ, both usages and both run times', () => {
   const attempt = { itemType: 'essay', flow: 'essay', step: 'draft', key: 'draft/1', attempt: 1 };
   const envelope = { version: 'v-1', sequence: 1 } as const;
+
+  const ranWith = {
+    recipe: 'draft-v1',
+    recipeHash: 'r-hash-1',
+    worker: 'writer',
+    function: null,
+    inputs: {},
+  };
 
   const reported = {
     kind: 'reported',
@@ -22,6 +30,17 @@ test('it shows both outcomes, the paths that differ, both usages and both run ti
 
   const comparison = buildTryComparison(
     [
+      {
+        ...envelope,
+        type: 'attempt.claimed',
+        item: 'try/t_91c2',
+        try: true,
+        at: '2026-12-08T09:00:00.000Z',
+        attempt: { ...attempt, attemptId: 'at_try' },
+        with: { ...ranWith, input: { topic: 'Tides at dusk' } },
+        seats: [],
+        pool: 'all',
+      },
       {
         ...envelope,
         type: 'attempt.started',
@@ -47,6 +66,17 @@ test('it shows both outcomes, the paths that differ, both usages and both run ti
     [
       {
         ...envelope,
+        type: 'attempt.claimed',
+        item: 'essay-1',
+        try: false,
+        at: '2026-12-01T09:00:00.000Z',
+        attempt: { ...attempt, attemptId: 'at_past' },
+        with: { ...ranWith, input: { topic: 'Tides' } },
+        seats: [],
+        pool: 'all',
+      },
+      {
+        ...envelope,
         type: 'attempt.started',
         item: 'essay-1',
         try: false,
@@ -70,11 +100,24 @@ test('it shows both outcomes, the paths that differ, both usages and both run ti
   );
 
   expect(comparison).toStrictEqual({
-    settled: [{ key: 'draft/1', outcome: 'drafted', usage: reported, minutes: 41 }],
+    settled: [
+      {
+        key: 'draft/1',
+        input: { topic: 'Tides at dusk' },
+        outcome: 'drafted',
+        usage: reported,
+        minutes: 41,
+      },
+    ],
     compared: [
       {
         key: 'draft/1',
-        past: { outcome: 'drafted', usage: { kind: 'unavailable' }, minutes: 63 },
+        past: {
+          input: { topic: 'Tides' },
+          outcome: 'drafted',
+          usage: { kind: 'unavailable' },
+          minutes: 63,
+        },
         valueDiff: ['text'],
       },
     ],
@@ -110,7 +153,15 @@ test('it gives a failed run its end as its outcome, and compares no key the past
   );
 
   expect(comparison).toStrictEqual({
-    settled: [{ key: 'outline/1', outcome: 'failed', usage: { kind: 'unavailable' }, minutes: 0 }],
+    settled: [
+      {
+        key: 'outline/1',
+        input: null,
+        outcome: 'failed',
+        usage: { kind: 'unavailable' },
+        minutes: 0,
+      },
+    ],
     compared: [],
   });
 });

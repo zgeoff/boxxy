@@ -234,6 +234,7 @@ test('it compares each run the try settled with the past run under its key', asy
     state: { live: false, verdict: expect.objectContaining({ kind: 'end', reason: 'drafted' }) },
     settled: [
       {
+        input: { brief: 'tides+1' },
         key: 'draft/2',
         outcome: 'drafted',
         usage: { kind: 'unavailable' },
@@ -243,7 +244,12 @@ test('it compares each run the try settled with the past run under its key', asy
     compared: [
       {
         key: 'draft/2',
-        past: { outcome: 'drafted', usage: { kind: 'unavailable' }, minutes: expect.any(Number) },
+        past: {
+          input: { brief: 'tides+1' },
+          outcome: 'drafted',
+          usage: { kind: 'unavailable' },
+          minutes: expect.any(Number),
+        },
         valueDiff: ['text'],
       },
     ],
@@ -503,5 +509,15 @@ test('it refuses a copy before the server keeps a live version again after a res
   expect({ refusal, tries }).toStrictEqual({
     refusal: expect.objectContaining({ code: 'SERVICE_UNAVAILABLE' }),
     tries: [],
+  });
+});
+
+test('it refuses an unknown try, and names the list that shows each try item', async () => {
+  const ctx = await setupTest();
+  const refusal = await ctx.owner.try.get({ try: 't_unknown' }).catch((error: unknown) => error);
+
+  expect(refusal).toMatchObject({
+    code: 'item_not_found',
+    data: expect.objectContaining({ next: 'boxxy item list' }),
   });
 });

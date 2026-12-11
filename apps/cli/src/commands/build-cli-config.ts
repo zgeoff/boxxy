@@ -3,13 +3,12 @@ import { getMcpToolMeta } from '@orpc/mcp';
 import type { CLIConfig, ExtraCommand } from '@zgeoff/orpc-cli';
 import type { LocalCommands } from '../types.ts';
 import { formatPlan } from './format-plan.ts';
-import { formatTryLines } from './format-try-lines.ts';
 
 type Extra = ExtraCommand<typeof contract>;
 
-// The CLI's shape: one command per procedure. `build` and `check` run on the working tree, `plan`
-// and `draft put` send its files, and `try get` prints JSON lines, so each is written by hand in
-// place of its generated command.
+// The CLI's shape: one command per procedure. `build` and `check` run on the working tree, and
+// `plan` and `draft put` send its files, so each is written by hand in place of its generated
+// command.
 export function buildCLIConfig(local: LocalCommands) {
   const build: Extra = {
     description: getDescription(contract.build),
@@ -65,22 +64,6 @@ export function buildCLIConfig(local: LocalCommands) {
     },
   };
 
-  const tryGet: Extra = {
-    description: getDescription(contract.try.get),
-    args: {
-      try: { type: 'positional', required: true, description: "The try's id, as try gave it" },
-    },
-    run: async (context) => {
-      const output = await context.client.try.get({ try: String(context.values['try']) });
-
-      if (context.values['human'] !== true) {
-        local.keepTryLines(formatTryLines(output));
-      }
-
-      return { kind: 'ok', output };
-    },
-  };
-
   return {
     name: 'boxxy',
     contract,
@@ -92,9 +75,9 @@ export function buildCLIConfig(local: LocalCommands) {
       'history.pull': { positionals: ['item'] },
       'item.get': { positionals: ['item'] },
       'item.why': { command: ['why'], positionals: ['item'] },
-      'try.get': { hidden: true },
+      'try.get': { positionals: ['try'] },
     },
-    extra: { build, check, plan, 'draft put': draftPut, 'try get': tryGet },
+    extra: { build, check, plan, 'draft put': draftPut },
   } satisfies CLIConfig<typeof contract>;
 }
 

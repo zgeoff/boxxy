@@ -14,7 +14,4 @@ export interface LocalCommands {
 
   // the working tree's files as text, path to text, as `plan` and `draft put` send them
   readonly readFiles: () => Promise<Readonly<Record<string, string>>>;
-
-  // prints these JSON lines in place of the command's one line of JSON
-  readonly keepTryLines: (lines: string) => void;
 }

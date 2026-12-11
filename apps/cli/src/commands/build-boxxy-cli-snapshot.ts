@@ -5,14 +5,7 @@ import { buildCLIConfig } from './build-cli-config.ts';
 // and output schema.
 export function buildBoxxyCLISnapshot(): string {
   return buildCLISnapshot(
-    buildCLIConfig({
-      runBuild: rejectRun,
-      runCheck: rejectRun,
-      readFiles: rejectRun,
-      keepTryLines: () => {
-        throw new Error('the CLI snapshot runs no command');
-      },
-    }),
+    buildCLIConfig({ runBuild: rejectRun, runCheck: rejectRun, readFiles: rejectRun }),
   );
 }
 

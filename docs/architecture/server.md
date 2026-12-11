@@ -182,8 +182,9 @@ commit. Every other run starts with no `rerun`.
 - Its minutes run from its start, or from its claim when no start was recorded, to its settle, to a
   tenth of a minute.
 - Its usage is the usage its settle recorded, `unavailable` included.
+- Its input is the step input its claim recorded.
 - A compared run lists the paths where the two values differ, with `''` for a whole value that
-  differs.
+  differs. A name that holds a dot, a bracket or a quote is written as `["a.b"]`.
 
 When a draft expires, the server's draft expiry loop writes the expiry of each try filed on the
 draft, in one store transaction, at the loop's next pass. The loop runs on dispatch's interval. A

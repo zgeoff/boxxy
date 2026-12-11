@@ -28,6 +28,18 @@ test.each<{ case: string; left: unknown; right: unknown; paths: string[] }>([
   },
   { case: 'a longer array', left: ['intro'], right: ['intro', 'moon'], paths: ['1'] },
   { case: 'two texts that differ', left: 'old', right: 'new', paths: [''] },
+  {
+    case: 'a name with a dot beside a nested field of the same dotted path',
+    left: { 'tide.low': 1, tide: { low: 1 } },
+    right: { 'tide.low': 2, tide: { low: 2 } },
+    paths: ['["tide.low"]', 'tide.low'],
+  },
+  {
+    case: 'a nested name with a dot',
+    left: { pullRequest: { 'head.sha': 'a1' } },
+    right: { pullRequest: { 'head.sha': 'b2' } },
+    paths: ['pullRequest["head.sha"]'],
+  },
   { case: 'an object and null', left: { count: 1 }, right: null, paths: [''] },
 ])('it gives the paths of $case', (row) => {
   expect(collectValueDiff(row.left, row.right)).toStrictEqual(row.paths);

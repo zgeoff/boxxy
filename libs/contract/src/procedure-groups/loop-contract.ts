@@ -103,6 +103,11 @@ const tryFiledSchema = z.object({
 });
 
 const runResultSchema = z.object({
+  input: z
+    .unknown()
+    .describe(
+      'The step input the flow passed the attempt. A step that reads live data can get another input in a try than in the past run.',
+    ),
   outcome: z
     .string()
     .describe(
@@ -122,7 +127,7 @@ const comparedRunSchema = z.object({
   key: runKeySchema,
   past: runResultSchema.describe("The past item's newest settled attempt under the key."),
   valueDiff: keysSchema.describe(
-    "The dotted paths where the two outcomes' values differ; an empty path is the whole value.",
+    'The paths where the two outcomes\' values differ, such as `pullRequest.head`, with a name that holds a dot, a bracket or a quote as `["a.b"]`; an empty path is the whole value.',
   ),
 });
 

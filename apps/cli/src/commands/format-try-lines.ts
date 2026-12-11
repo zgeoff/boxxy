@@ -11,13 +11,7 @@ export function formatTryLines(got: TryGot): string {
       const compared = got.compared.find((entry) => entry.key === settled.key);
 
       return [
-        {
-          kind: 'settled',
-          key: settled.key,
-          outcome: settled.outcome,
-          usage: settled.usage,
-          minutes: settled.minutes,
-        },
+        { kind: 'settled', ...settled },
         ...(compared === undefined ? [] : [{ kind: 'compared', ...compared }]),
       ];
     }),

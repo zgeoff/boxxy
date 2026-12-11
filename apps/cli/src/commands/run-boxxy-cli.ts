@@ -6,6 +6,7 @@ import { runLocalBuild } from '../local/run-local-build.ts';
 import { runLocalCheck } from '../local/run-local-check.ts';
 import type { BoxxyClient, LocalCommands, SourceFiles } from '../types.ts';
 import { buildCLIConfig } from './build-cli-config.ts';
+import { formatTryLines } from './format-try-lines.ts';
 import { parseDeclaredError } from './parse-declared-error.ts';
 
 export interface CLIDependencies {
@@ -56,10 +57,29 @@ export async function runBoxxyCLI(dependencies: CLIDependencies): Promise<ExitCo
 
       return Object.fromEntries([...files].map(([path, bytes]) => [path, decoder.decode(bytes)]));
     },
-    keepTryLines: (lines) => {
-      tryLines = lines;
-    },
   };
+
+  // `try get` prints the try as JSON lines, so the CLI keeps what the call answers and prints those
+  // lines in place of the generated command's one line. `--human` prints the generated text.
+  const isHuman = dependencies.argv.includes('--human');
+
+  const readTry = async (...args: Parameters<BoxxyClient['try']['get']>) => {
+    const got = await dependencies.client.try.get(...args);
+
+    tryLines = formatTryLines(got);
+
+    return got;
+  };
+
+  const tryClient = new Proxy(dependencies.client.try, {
+    get: (target, name, receiver): unknown =>
+      name === 'get' && !isHuman ? readTry : Reflect.get(target, name, receiver),
+  });
+
+  const client = new Proxy(dependencies.client, {
+    get: (target, name, receiver): unknown =>
+      name === 'try' ? tryClient : Reflect.get(target, name, receiver),
+  });
 
   const writeStdout = (text: string): void => {
     const printed = tryLines === null ? text : `${tryLines}\n`;
@@ -80,7 +100,7 @@ export async function runBoxxyCLI(dependencies: CLIDependencies): Promise<ExitCo
     ...buildCLIConfig(local),
     version: dependencies.version,
     argv: toCommandArgv(dependencies.argv),
-    client: dependencies.client,
+    client,
     io: { ...dependencies.io, writeStdout, writeStderr },
   });
 

@@ -785,7 +785,10 @@ test.each([
   });
 });
 
-test('it prints a try as its filed, settled, compared and state lines', async () => {
+test.each([
+  { way: 'a positional', argv: ['try', 'get', 't_91c2'] },
+  { way: '--input', argv: ['try', 'get', '--input', '{"try":"t_91c2"}'] },
+])('it prints a try as its filed, settled, compared and state lines, from $way', async (row) => {
   const ctx = setupTest();
 
   const server = startStandInServer({
@@ -800,12 +803,23 @@ test('it prints a try as its filed, settled, compared and state lines', async ()
         },
         state: { live: true, verdict: { kind: 'waiting' } },
         settled: [
-          { key: 'build/1', outcome: 'built', usage: { kind: 'unavailable' }, minutes: 41 },
+          {
+            key: 'build/1',
+            input: { spec: 'Fix the parser' },
+            outcome: 'built',
+            usage: { kind: 'unavailable' },
+            minutes: 41,
+          },
         ],
         compared: [
           {
             key: 'build/1',
-            past: { outcome: 'built', usage: { kind: 'unavailable' }, minutes: 63 },
+            past: {
+              input: { spec: 'Fix the parser' },
+              outcome: 'built',
+              usage: { kind: 'unavailable' },
+              minutes: 63,
+            },
             valueDiff: ['pullRequest.head'],
           },
         ],
@@ -813,17 +827,52 @@ test('it prints a try as its filed, settled, compared and state lines', async ()
     },
   });
 
-  const result = await ctx.run(['try', 'get', 't_91c2'], server.url);
+  const result = await ctx.run(row.argv, server.url);
 
   expect({ ...result, stdout: result.stdout.split('\n') }).toStrictEqual({
     exitCode: 0,
     stdout: [
       '{"kind":"filed","try":"t_91c2","item":"try/t_91c2","version":"b3a9","from":"item-412","at":"build/1"}',
-      '{"kind":"settled","key":"build/1","outcome":"built","usage":{"kind":"unavailable"},"minutes":41}',
-      '{"kind":"compared","key":"build/1","past":{"outcome":"built","usage":{"kind":"unavailable"},"minutes":63},"valueDiff":["pullRequest.head"]}',
+      '{"kind":"settled","key":"build/1","input":{"spec":"Fix the parser"},"outcome":"built","usage":{"kind":"unavailable"},"minutes":41}',
+      '{"kind":"compared","key":"build/1","past":{"input":{"spec":"Fix the parser"},"outcome":"built","usage":{"kind":"unavailable"},"minutes":63},"valueDiff":["pullRequest.head"]}',
       '{"kind":"state","live":true,"verdict":{"kind":"waiting"}}',
       '',
     ],
+    stderr: '',
+  });
+});
+
+test('it prints a try for a person to read with --human, in place of its JSON lines', async () => {
+  const ctx = setupTest();
+
+  const server = startStandInServer({
+    try: {
+      get: implement(contract).try.get.handler((options) => ({
+        filed: {
+          try: options.input.try,
+          item: `try/${options.input.try}`,
+          version: 'b3a9',
+          from: null,
+          at: null,
+        },
+        state: { live: true, verdict: null },
+        settled: [],
+        compared: [],
+      })),
+    },
+  });
+
+  const result = await ctx.run(['try', 'get', 't_91c2', '--human'], server.url);
+
+  expect(result).toStrictEqual({
+    exitCode: 0,
+    stdout: [
+      'filed: {"try":"t_91c2","item":"try/t_91c2","version":"b3a9","from":null,"at":null}',
+      'state: {"live":true,"verdict":null}',
+      'settled: []',
+      'compared: []',
+      '',
+    ].join('\n'),
     stderr: '',
   });
 });

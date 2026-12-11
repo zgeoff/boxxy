@@ -2,6 +2,8 @@ import type { Fact, Usage } from '@boxxy/model';
 import { collectValueDiff } from './collect-value-diff.ts';
 
 interface RunResult {
+  // the step input the flow passed the attempt, from its claim; null when the claim is not in the facts
+  readonly input: unknown;
   readonly outcome: string;
   readonly usage: Usage;
   readonly minutes: number;
@@ -55,9 +57,14 @@ interface SettledRun {
 // minutes run from its start, or from its claim when it never started, to its settle.
 function collectSettledRuns(facts: readonly Fact[]): SettledRun[] {
   const startedAtMs = new Map<string, number>();
+  const inputs = new Map<string, unknown>();
   const newest = new Map<string, SettledRun>();
 
   for (const fact of facts) {
+    if (fact.type === 'attempt.claimed') {
+      inputs.set(fact.attempt.attemptId, fact.with.input);
+    }
+
     if (fact.type === 'attempt.claimed' || fact.type === 'attempt.started') {
       startedAtMs.set(fact.attempt.attemptId, Date.parse(fact.at));
     }
@@ -71,6 +78,7 @@ function collectSettledRuns(facts: readonly Fact[]): SettledRun[] {
       newest.set(key, {
         key,
         result: {
+          input: inputs.get(fact.attempt.attemptId) ?? null,
           outcome: fact.how.kind === 'done' ? fact.how.outcome : fact.how.kind,
           usage: fact.usage,
           minutes: Math.round((Date.parse(fact.at) - fromMs) / 6000) / 10,

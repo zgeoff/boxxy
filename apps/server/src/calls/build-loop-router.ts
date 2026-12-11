@@ -267,8 +267,8 @@ export function buildLoopRouter(
 
             if (read === null) {
               throw options.errors.item_not_found({
-                message: `No try has the id ${options.input.try}.`,
-                data: { next: 'boxxy draft list' },
+                message: `No try has the id ${options.input.try}. A try item's key is try/<try id>.`,
+                data: { next: 'boxxy item list' },
               });
             }
 

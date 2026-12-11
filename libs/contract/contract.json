@@ -2497,7 +2497,7 @@
       },
       "~mcp/tool": {
         "name": "boxxy_try_get",
-        "description": "Returns a try: how it was filed, whether its item is live and its verdict, each run it settled with its outcome, usage and minutes, and, for each key the copied past item settled too, the past run's outcome, usage and minutes and the paths where the two values differ. Use it to judge a try of a deployment change against the past run. To file a try, use boxxy_try_file. It reads the record, and evaluates nothing."
+        "description": "Returns a try: how it was filed, whether its item is live and its verdict, each run it settled with its input, outcome, usage and minutes, and, for each key the copied past item settled too, the past run's input, outcome, usage and minutes and the paths where the two values differ. Use it to judge a try of a deployment change against the past run. To file a try, use boxxy_try_file. It reads the record, and evaluates nothing."
       }
     },
     "input": [
@@ -2592,6 +2592,9 @@
                 "key": {
                   "type": "string",
                   "description": "The key of a run the try item settled."
+                },
+                "input": {
+                  "description": "The step input the flow passed the attempt. A step that reads live data can get another input in a try than in the past run."
                 },
                 "outcome": {
                   "type": "string",
@@ -2705,7 +2708,7 @@
                   "description": "The minutes from the start to the settle, or from the claim for an attempt that never started."
                 }
               },
-              "required": ["key", "outcome", "usage", "minutes"],
+              "required": ["key", "input", "outcome", "usage", "minutes"],
               "additionalProperties": false
             },
             "description": "The try item's newest settled attempt under each key, in the order they settled."
@@ -2722,6 +2725,9 @@
                 "past": {
                   "type": "object",
                   "properties": {
+                    "input": {
+                      "description": "The step input the flow passed the attempt. A step that reads live data can get another input in a try than in the past run."
+                    },
                     "outcome": {
                       "type": "string",
                       "description": "The outcome the attempt settled with, or how it ended without one: failed, timed-out or cancelled."
@@ -2834,7 +2840,7 @@
                       "description": "The minutes from the start to the settle, or from the claim for an attempt that never started."
                     }
                   },
-                  "required": ["outcome", "usage", "minutes"],
+                  "required": ["input", "outcome", "usage", "minutes"],
                   "additionalProperties": false,
                   "description": "The past item's newest settled attempt under the key."
                 },
@@ -2843,7 +2849,7 @@
                   "items": {
                     "type": "string"
                   },
-                  "description": "The dotted paths where the two outcomes' values differ; an empty path is the whole value."
+                  "description": "The paths where the two outcomes' values differ, such as `pullRequest.head`, with a name that holds a dot, a bracket or a quote as `[\"a.b\"]`; an empty path is the whole value."
                 }
               },
               "required": ["key", "past", "valueDiff"],

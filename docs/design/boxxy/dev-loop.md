@@ -57,8 +57,8 @@ Its procedures, by name, are these:
 
 ```jsonl
 {"kind":"filed","try":"t_91c2","item":"try/t_91c2","version":"b3a9…","from":"item-412","at":"build/1"}
-{"kind":"settled","key":"build/1","outcome":"built","usage":{"kind":"reported","models":[…],"cost":null},"minutes":41}
-{"kind":"compared","key":"build/1","past":{"outcome":"built","usage":{"kind":"unavailable"},"minutes":63},"valueDiff":["pullRequest.head"]}
+{"kind":"settled","key":"build/1","input":{"spec":"Fix the parser"},"outcome":"built","usage":{"kind":"reported","models":[{"provider":"anthropic","model":"model-a","inputTokens":412000,"outputTokens":18300,"cacheReadInputTokens":0,"cacheWriteInputTokens":0}],"cost":null},"minutes":41}
+{"kind":"compared","key":"build/1","past":{"input":{"spec":"Fix the parser"},"outcome":"built","usage":{"kind":"unavailable"},"minutes":63},"valueDiff":["pullRequest.head"]}
 {"kind":"state","live":false,"verdict":{"kind":"end","reason":"merged"}}
 ```
 
