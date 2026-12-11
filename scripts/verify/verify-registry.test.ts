@@ -48,7 +48,7 @@ async function setupTest() {
         addFile: () => Promise.reject(new Error('these commands write no evidence')),
       },
       signal: AbortSignal.timeout(30_000),
-      emit: () => null,
+      emit: () => {},
     });
   };
 
