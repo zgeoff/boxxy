@@ -52,6 +52,6 @@ const server = await startServer({
   worker the plug-ins host, functions included.
 - The outbox's sender sends the record to every sink and each report to its reporter.
 
-Read [the server](../../docs/architecture/server.md) for the middleware's rules, what the server
-records for a refusal, and
-[how to give the public door its MCP tools](../../docs/architecture/server.md#mcp-tools).
+Read [the server](../../docs/architecture/server.md) for the middleware's rules and what the server
+records for a refusal. To give the public door its MCP tools, read
+[the server's MCP tools](../../docs/architecture/server.md#mcp-tools).
