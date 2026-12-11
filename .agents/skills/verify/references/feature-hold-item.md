@@ -9,8 +9,8 @@ owner closes the held essay, and it ends with the reason the owner gave.
   reason `outline refused: …`. It wants no run.
 - close: `item close` ends the held essay, and the record gains its `item.ended` fact with the
   owner's reason.
-- retry: `run retry` of the refused outline answers `key_not_used_up`, because a refused outline is
-  a kept result. Can't be driven to a new outline: the outline's rule refuses the same essay again.
+- retry: `run retry` refuses the refused outline's key, because the outline settled and its key has
+  attempts left. Can't be driven to a new outline: the outline's rule refuses the same essay again.
 
 ## How a user reaches it
 

@@ -117,7 +117,20 @@ async function runBoxxyChecked(
     });
   }
 
-  return result.stdout.trim() === '' ? null : JSON.parse(result.stdout);
+  return readPrinted(result.stdout.trim());
+}
+
+// The CLI prints JSON, apart from `--help` and `--human`, so plain text passes through as text.
+function readPrinted(text: string): unknown {
+  if (text === '') {
+    return null;
+  }
+
+  try {
+    return JSON.parse(text);
+  } catch {
+    return text;
+  }
 }
 
 function readEndpoint(endpoints: Endpoints, name: string): string {

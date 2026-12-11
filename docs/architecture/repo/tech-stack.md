@@ -52,6 +52,7 @@ another `@boxxy/*` package.
 | HTTP mocking          | `msw`, with its peer `@mswjs/interceptors`, through `@zgeoff/testing/fetch`       | a test answers an outside service's requests; the root test preload starts the one network, which fails an unanswered request |
 | Git hooks and commits | `lefthook`, gitleaks, `@commitlint/cli`, `@zgeoff/commitlint-config`              | fix staged files, scan for secrets, and enforce Conventional Commits, which release-please reads                              |
 | Repo checks           | `@zgeoff/chex`, `@zgeoff/diet`, `knip`, `@zgeoff/agent-hooks`                     | the test layout and docs checks; dead code; the skills an agent loads before an edit                                          |
+| Verify                | `@wringer/core`, `@wringer/gunshi`, in `scripts/verify/` only                     | `bun verify`, which drives the example deployment on a local server and records a verdict per feature                         |
 
 Return an expected failure as one variant of a union type, so boxxy needs no result library.
 
