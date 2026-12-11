@@ -4,6 +4,7 @@ import { RPCHandler } from '@orpc/server/fetch';
 import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { buildServedRouter } from './calls/build-served-router.ts';
+import { createMCPHandler } from './calls/create-mcp-handler.ts';
 import { dispatchIntervalMs, outboxBatchSize, rpcPrefix, sendIntervalMs } from './constants.ts';
 import { createDispatcher } from './dispatch/create-dispatcher.ts';
 import { createDrafts } from './drafts/create-drafts.ts';
@@ -56,6 +57,8 @@ export function startServer(parts: ServerParts): Promise<RunningServer> {
   });
 
   const handler = new RPCHandler(router);
+
+  const mcp = createMCPHandler(router);
 
   const listener = Bun.serve({
     hostname: parts.config.hostname,
@@ -138,8 +141,10 @@ export function startServer(parts: ServerParts): Promise<RunningServer> {
 
   return Promise.resolve({
     url: listener.url.origin,
+    serveMCP: mcp.serveMCP,
     stop: async () => {
       await listener.stop();
+      await mcp.close();
       await Promise.all(stops.map((stop) => stop()));
 
       evaluators.stopAll();

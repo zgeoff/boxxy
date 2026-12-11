@@ -45,6 +45,8 @@
     "@boxxy/model": "workspace:*",
     "@boxxy/store-sqlite": "workspace:*",
     "@boxxy/versions": "workspace:*",
+    "@modelcontextprotocol/server": "catalog:",
+    "@orpc/mcp": "catalog:",
     "@orpc/server": "catalog:",
     "@zgeoff/std": "catalog:",
     "tiny-invariant": "catalog:",

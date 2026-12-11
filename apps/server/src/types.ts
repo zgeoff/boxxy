@@ -3,6 +3,7 @@ import type { DispatchStore } from '@boxxy/dispatch';
 import type { JudgedRecipe, Plugin } from '@boxxy/kit';
 import type { FunctionBody, ProcessBody, ReporterPort } from '@boxxy/kit/server';
 import type { Bundler, FactSink, WorkerPort } from '@boxxy/model';
+import type { AuthInfo } from '@modelcontextprotocol/server';
 import type { RouterClient } from '@orpc/server';
 import type { ServedRouter } from './calls/build-served-router.ts';
 
@@ -62,6 +63,11 @@ export interface ServerPlugin {
 
 export interface RunningServer {
   readonly url: string;
+
+  // Serves one MCP request whose bearer token verified, with a tool for each procedure the server
+  // serves. Pass it as the public door's `serveMCP`: each tool call runs through the middleware
+  // chain with the MCP request's own `Authorization` header.
+  readonly serveMCP: (request: Request, authInfo: AuthInfo) => Promise<Response>;
 
   // stops serving and sending, waits for the work in flight, and stops every evaluator
   readonly stop: () => Promise<void>;
