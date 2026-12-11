@@ -135,6 +135,9 @@ Once the configuration accepts drafts:
   with a new try id, and the item runs on the draft's version. Each attempt of a try item passes the
   try's id to its worker, which keeps its writes to the try, as each plug-in's doc says. A
   `try.file` that copies a past item answers `try_key_not_wanted`, because the server files no copy.
+- A try item stays on its draft's version, because no call moves an item to another version. It
+  takes real seats and counts in the live version's limits, as every item does, and each fact about
+  it is marked as about a try, as [the envelope](./facts.md#the-envelope) says.
 
 When the item that `try.file` filed ends, by its flow or by `item.close`, the server calls each
 plug-in's `endTry` with the try's id, so each plug-in removes what its workers wrote for the try. A

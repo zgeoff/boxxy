@@ -179,8 +179,7 @@ const copy = await client.try.file({ draft: 'd_7c1e', from: 'item-412', at: 'bui
 **Drafts**
 
 - Read [the server](../../architecture/server.md#drafts-and-tries) for the drafts, which are built.
-- The server holds at most 20 loaded drafts. An expired draft unloads, so it counts against no
-  later put.
+- The server holds at most 20 loaded drafts.
 
 **Tries**
 
