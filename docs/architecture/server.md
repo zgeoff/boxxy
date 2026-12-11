@@ -140,8 +140,9 @@ Once the configuration accepts drafts:
   it is marked as about a try, as [the envelope](./facts.md#the-envelope) says.
 
 When a draft expires, the server's draft expiry loop writes the expiry of each try filed on the
-draft, in one store transaction, at the loop's next pass. A try filed as its draft expires gets its
-expiry at the pass after its filing. Each open item of the try, including each item that a try
+draft, in one store transaction, at the loop's next pass. The loop runs on dispatch's interval. A
+try filed as its draft expires gets its expiry at the pass after its filing. An item on another
+draft, or on `live`, is left as it is. Each open item of the try, including each item that a try
 item's flow filed, holds with the reason `draft expired`, and each of its runs still going is
 cancelled, with `by: 'draft-expired'`. The item stays open and wants no run. The refresh evaluates
 it no more, even after a restart, so a message or an edit moves nothing. Dispatch stops each
