@@ -7,14 +7,11 @@
 
 ## Decision
 
-Use named limits to cap running work across a deployment. Set a maximum for each limit and use a
-filter to choose which runs count toward that limit. When boxxy claims a run, it takes one seat in
-every matching limit at once. If any matching limit is full, boxxy takes no seats and leaves the run
-waiting.
+Use named limits to cap running work across a deployment. Set a maximum and a filter for each
+limit. A run waits if any matching limit is full.
 
-Use pools only to select and order runs. Any run that matches a limit can use a free seat in that
-limit. Boxxy releases an attempt's seats when the attempt settles. If other work needs those seats,
-boxxy lets the running attempt finish.
+Use pools only to select and order runs. If other work needs the seats, boxxy lets the running
+attempt finish.
 
 See [how boxxy reserves seats](../architecture/work/scheduling.md#seats).
 
