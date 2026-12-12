@@ -6,7 +6,9 @@
 
 ## Decision
 
-Keep caller policy in the server installation, outside the boxxy core and deployments. When you install the server, supply one middleware chain that identifies callers and refuses unauthorised calls. The server refuses calls without an identified caller. If you act on a call's result in middleware, use ordinary boxxy calls. The core attributes each change made by a call to the caller by name.
+Keep caller policy in the server installation, outside the boxxy core and deployments. When you install the server, supply one middleware chain that identifies callers and refuses unauthorised calls. The server refuses calls without an identified caller. If you act on a call's result in middleware, use ordinary boxxy calls. The core attributes every change from a call to the named caller.
+
+Read [how the server checks callers](../architecture/system/access-control.md).
 
 ## Why
 
@@ -18,5 +20,5 @@ Keep caller policy in the server installation, outside the boxxy core and deploy
 | Option | Why not |
 | --- | --- |
 | An authentication port that recognises only the owner | Agents would have to call as the owner. The port would check only identity. |
-| An authentication port that names callers, plus a separate hook | You would need separate rules for what the hook can do after a call. |
+| An authentication port that identifies callers by name, plus a separate hook | You would need separate rules for what the hook can do after a call. |
 | Roles and permissions in boxxy's core | You would have to fit your installation's policy into the core's permission model. |

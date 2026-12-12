@@ -8,14 +8,15 @@
 ## Decision
 
 Each owner keeps their boxxy deployment in a separate Git repository. They declare fleet policy,
-including limits and pool ordering, in typed TypeScript. Before merging each pull request, reviewers
-check the change and preview which items the proposed flows would move. boxxy loads live
+including limits and pool ordering, in typed TypeScript. Before each merge, reviewers check the
+pull request and preview which items the proposed flows would move. boxxy loads live
 deployments only from reviewed commits. When boxxy evaluates an item, it records which deployment
 version it used.
 
-People use the API to act on individual items without waiting for review. They can change an item's
-urgency or defer it with an edit. boxxy records edits, retries, cancellations, closures and messages
-as facts.
+Use the API to act on individual items without waiting for review. Edit an item to change its
+urgency or defer it. boxxy records edits, retries, cancellations, closures and messages as facts.
+
+Read how boxxy loads [deployment versions](../architecture/deployment/versions.md).
 
 ## Why
 
@@ -28,6 +29,6 @@ as facts.
 | Option                                              | Why not                                                        |
 | --------------------------------------------------- | -------------------------------------------------------------- |
 | Record fleet policy as facts through the API        | People could change dispatch policy without review or preview. |
-| Change item urgency through pull requests           | People would have to wait for review to change item urgency.   |
+| Change item urgency through pull requests           | People would have to wait for review.                          |
 | Store rules as data and put logic in plug-ins       | Authors would need to add server code for each branch or loop. |
 | Write branches and loops in an untyped rules format | Authors would lose type checks on how flows fit together.      |

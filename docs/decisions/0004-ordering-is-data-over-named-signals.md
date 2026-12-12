@@ -8,18 +8,21 @@
 ## Decision
 
 boxxy orders runs within each pool by the stored sort keys. The deployment's code supplies a
-key for each run. The owner uses the deployment's work item fields to define urgency and deferral.
+key for each run. The owner uses the deployment's work item fields to define when work is urgent
+and when to defer it.
 
 ## Why
 
 The owner can change the run order by updating the deployment's policy. boxxy can claim work using
 the stored keys without running deployment code.
 
+Read how boxxy [places and claims runs](../architecture/work/scheduling.md).
+
 ## Rejected alternatives
 
-| Option                                                                                  | Why not                                                                        |
-| --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| Plug-ins that register signals and gates                                                | Developers would have to keep a broad plug-in interface stable.                |
-| A small set of planning facts with each ordering rule built into boxxy                  | Developers would have to change boxxy for each new ordering rule.              |
-| A fixed list of ordering concepts                                                       | The owner would have to define the concepts before deployments needed them.    |
-| Built-in signals for expedited and oldest work, with controls to expedite or defer work | The owner would have to use boxxy's definition of urgency in every deployment. |
+| Option                                                                                  | Why not                                                                                |
+| --------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Plug-ins that register signals and gates                                                | Developers would have to keep a broad plug-in interface stable.                        |
+| A small set of planning facts with each ordering rule built into boxxy                  | Developers would have to change boxxy for each new ordering rule.                      |
+| A fixed list of ordering concepts                                                       | The owner would have to define the concepts before anyone needed them in a deployment. |
+| Built-in signals for expedited and oldest work, with controls to expedite or defer work | The owner would have to use boxxy's definition of urgency in every deployment.         |

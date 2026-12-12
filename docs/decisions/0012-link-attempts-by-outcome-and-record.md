@@ -7,21 +7,23 @@
 
 ## Decision
 
-When an attempt opens a pull request, its own session reports the pull request and the pushed head
-commit in the outcome. boxxy links the attempt to its commits using that head commit and the
-commit the worker records at the start of the attempt.
+When an agent opens a pull request during an attempt, the agent reports the pull request and the
+pushed head commit in the attempt's session outcome. boxxy links the attempt to its commits using
+that head commit and the commit the worker records at the start of the attempt.
+
+See [what agents report](0009-outcomes-hold-what-only-the-agent-knows.md#decision).
 
 ## Why
 
-To measure what it costs to land a change, check whether the change survives, and count the review
-findings each recipe produces, you need to know which attempt did the work. Because boxxy uses the
-session's outcome and the worker's record, the agent has no separate attribution step to remember.
+Identify which attempt did the work to measure what it costs to land a change, check whether the
+change survives, and count the review findings each recipe produces. The agent can leave
+attribution to boxxy, which uses the session's outcome and the worker's record.
 
 ## Rejected alternatives
 
 | Option                                                                            | Why not                                                                         |
 | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
 | Add the attempt ID as a commit trailer and run a hook when opening a pull request | The agent would have to add the trailer, and every session would need the hook. |
-| Match by time and overlapping files                                               | Two sessions can touch the same files around the same time.                     |
+| Match by time and overlapping files                                               | Agents in two sessions can touch the same files around the same time.           |
 | Use a pull request named in the session's scope                                   | The pull request can exist before the session starts.                           |
-| Infer the link from the work item's branch or title                               | Multiple attempts can work on the same item.                                    |
+| Infer the link from the work item's branch or title                               | Agents can work on the same item in multiple attempts.                          |

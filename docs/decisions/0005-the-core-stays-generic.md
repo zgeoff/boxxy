@@ -7,9 +7,9 @@
 
 ## Decision
 
-Keep the kit and the shared model in the core. The shared model covers items, steps, runs, attempts
-and facts. In a plug-in or a deployment, use the kit to define step names, workflows and policy for
-each kind of work. Keep dispatch logic outside the item model.
+Keep the kit in the core, along with the shared model for items, steps, runs, attempts and facts.
+Use the kit in a plug-in or a deployment to define step names, workflows and policy for each kind
+of work. Keep dispatch logic outside the item model.
 
 ## Why
 
@@ -20,7 +20,9 @@ each kind of work. Keep dispatch logic outside the item model.
 
 | Option                                                         | Why not                                                                                           |
 | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| Add a special case to the core for each need                   | Everyone who maintains the core takes on the upkeep for each kind of work.                        |
+| Add a special case to the core for each need                   | Everyone who maintains the core would have to maintain the special cases for each kind of work.   |
 | Build software phases into the core                            | You would have to update the shared model every time you changed triage, design, build or review. |
 | Express policy in a rules language with conditionals and loops | In the proposed language, you would maintain the same special cases without type checks.          |
-| Put dispatch logic in the item model                           | You would have a harder time maintaining the item model with each new dispatch feature.           |
+| Put dispatch logic in the item model                           | You would find the item model harder to maintain with each new dispatch feature.                  |
+
+Read [how boxxy runs work](../architecture/overview.md).

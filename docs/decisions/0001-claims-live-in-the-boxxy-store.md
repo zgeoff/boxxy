@@ -14,10 +14,12 @@ outside any store transaction. pepys logs facts.
 
 ## Why
 
-- The transaction prevents two claimants from taking the same run or the last seat under the same
-  limit.
-- boxxy checks the stored evaluation to see whether the run is still wanted without reevaluating
-  every open item for each claim.
+- Two claimants cannot take the same run or the last seat under the same limit because boxxy takes
+  the run and its seats in one transaction.
+- By checking the stored evaluation, boxxy can tell whether the run is still wanted without
+  reevaluating every open item for each claim.
+
+Read [how boxxy chooses runs and reserves seats](../architecture/work/scheduling.md).
 
 ## Rejected alternatives
 

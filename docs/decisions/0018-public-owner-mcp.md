@@ -7,15 +7,17 @@
 
 ## Decision
 
-The owner can enable a separate public endpoint for MCP tools. Require OAuth on that endpoint and
+Let the owner enable a separate public endpoint for MCP tools. Require OAuth on that endpoint and
 keep owner RPC on the private listener. Use the same middleware in the server install to check
 public MCP and private RPC calls.
+
+See [Access control](../architecture/system/access-control.md) for implementation details.
 
 ## Why
 
 - The owner's hosted assistant needs to reach boxxy from outside the owner's private network.
-- With a separate endpoint for MCP, the owner can keep RPC off the public internet.
-- With OAuth, the owner controls which clients can use the public endpoint.
+- The owner can keep RPC off the public internet by using a separate endpoint for MCP.
+- The owner can use OAuth to choose which clients can access the public endpoint.
 
 ## Rejected alternatives
 

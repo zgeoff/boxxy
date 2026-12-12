@@ -7,10 +7,12 @@
 
 ## Decision
 
-In the server config, the operator sets which steps each agent with credentials can run. The
+The operator uses the server config to set which steps each agent with credentials can run. The
 operator can limit those steps to specific repos. Without a repo limit, the agent can run those
-steps in any repo. Deployment authors choose the agent for each step in its recipe, within the
-operator's grant.
+steps in any repo. Within the operator's grant, deployment authors choose which agent runs each
+step in the recipe.
+
+See how the host [checks agent permissions](../architecture/work/attempts.md#agent-sessions).
 
 ## Why
 

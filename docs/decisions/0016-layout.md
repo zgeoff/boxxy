@@ -22,8 +22,10 @@ owner's server-side integrations through their server installation.
 
 ## Rejected alternatives
 
-| Option                        | Why not                                                                                                       |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| A flat workspace              | Contributors need an enforced boundary between the domain and its outside systems.                            |
-| Dependency zones alone        | Contributors need the same dependency rules for every package with the same role.                             |
-| Treating plug-ins as adapters | Adapters implement contracts owned by the core. Plug-in authors would have to add their step contracts there. |
+| Option                        | Why not                                                                                                                         |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| A flat workspace              | Contributors need to enforce the boundary between the domain and its outside systems.                                           |
+| Dependency zones alone        | Contributors need the same dependency rules for every package with the same role.                                               |
+| Treating plug-ins as adapters | Plug-in authors would have to add their step contracts to the core because the core owns the contracts that adapters implement. |
+
+Read the [package dependency rules](../../AGENTS.md#layout).
