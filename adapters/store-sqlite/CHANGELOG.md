@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.9.12](https://github.com/zgeoff/boxxy/compare/@boxxy/store-sqlite@0.9.11...@boxxy/store-sqlite@0.9.12) (2026-12-12)
+
+### Miscellaneous Chores
+
+- **@boxxy/store-sqlite:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/dispatch bumped to 0.9.12
+    - @boxxy/kit bumped to 0.9.12
+    - @boxxy/model bumped to 0.9.12
+  - devDependencies
+    - @boxxy/engine bumped to 0.9.12
+    - @boxxy/versions bumped to 0.9.12
+
 ## [0.9.11](https://github.com/zgeoff/boxxy/compare/@boxxy/store-sqlite@0.9.10...@boxxy/store-sqlite@0.9.11) (2026-12-11)
 
 ### Miscellaneous Chores
