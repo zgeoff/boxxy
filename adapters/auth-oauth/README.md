@@ -3,29 +3,24 @@
 
   <p>
     <a href="https://www.npmjs.com/package/@boxxy/auth-oauth"><img src="https://img.shields.io/npm/v/@boxxy/auth-oauth" alt="npm version"></a>
-    <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
+    <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
   </p>
 
   <p>
-    <a href="../../docs/architecture/system/access-control.md">Documentation</a>
+    <a href="../../docs/README.md">Documentation</a>
   </p>
 </div>
 
-**auth-oauth** handles OAuth so your assistant can reach your boxxy MCP tools from anywhere using a
-grant you approved with a passkey.
-
-The adapter runs the [`@zgeoff/mcp-auth`](https://www.npmjs.com/package/@zgeoff/mcp-auth) OAuth
-server on boxxy's auth database and uses boxxy's scopes and table names.
+**@boxxy/auth-oauth** handles OAuth so your assistant can reach your boxxy MCP tools from anywhere
+using a grant you approved with a passkey.
 
 ## Install
 
-Install the package from [npm](https://www.npmjs.com/package/@boxxy/auth-oauth) with Bun.
+Use Bun 1.3 or newer.
 
 ```bash
-bun add @boxxy/auth-oauth
+bun add @boxxy/auth-oauth @boxxy/server
 ```
-
-The package runs on [Bun](https://bun.sh) 1.3 or newer.
 
 ## Usage
 
@@ -43,6 +38,7 @@ const door = await createPublicDoor({
 });
 const server = await startServer({ ...serverParts, middleware: [door.middleware] });
 started.resolve(server);
+Bun.serve({ hostname: doorOptions.hostname, port: 7411, fetch: door.answerRequest });
 ```
 
 ## Features
@@ -54,6 +50,11 @@ started.resolve(server);
 - **[Service clients](../../docs/architecture/system/access-control.md#caller-identity):** Exchange
   a service client's secret for an access token.
 
+## Configuration
+
+Set the public URL, listener address and optional service clients in the
+[door options](./src/http/create-public-door.ts).
+
 ## Documentation
 
-Read why boxxy has a public OAuth endpoint in [decision 0018](../../docs/decisions/0018-public-owner-mcp.md).
+Read the [boxxy documentation](../../docs/README.md).

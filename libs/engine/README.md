@@ -3,33 +3,30 @@
 
   <p>
     <a href="https://www.npmjs.com/package/@boxxy/engine"><img src="https://img.shields.io/npm/v/@boxxy/engine" alt="npm version"></a>
-    <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
+    <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
   </p>
 
   <p>
-    <a href="../../docs/architecture/work/flow-replay.md">Documentation</a>
+    <a href="../../docs/README.md">Documentation</a>
   </p>
 </div>
 
-Replay a boxxy flow against an item's history, and get the runs the item wants, its verdict and the
-keys the flow read.
+**@boxxy/engine** routes items and replays flows against recorded history.
 
 ## Install
 
-Install the package from [npm](https://www.npmjs.com/package/@boxxy/engine) with Bun, at the version
-of the deployment's other `@boxxy/*` packages:
+Use Bun 1.3 or newer.
 
 ```bash
 bun add @boxxy/engine
 ```
 
-The package runs on [Bun](https://bun.sh) 1.3 or newer. To test a deployment's flows over history
-fixtures, install `@boxxy/testing`, which runs this package's `evaluate`.
-
 ## Usage
 
 ```ts
-import { evaluate } from '@boxxy/engine';
+import { evaluate, route } from '@boxxy/engine';
+
+const routed = route({ item, itemType });
 
 const evaluation = await evaluate({
   flow,
@@ -44,7 +41,11 @@ const evaluation = await evaluate({
 
 ## Features
 
-- `evaluate` replays a flow over an item's history, and returns the runs the item wants, its verdict
-  and the keys the flow read.
-- `route` parses an item's fields with its item type's schema, and picks the flow that runs the
-  item.
+- **[Routing](../../docs/architecture/work/flow-replay.md#the-filed-flow)**. Parse item fields and
+  pick a flow.
+- **[Replay](../../docs/architecture/work/flow-replay.md)**. Evaluate a flow to get intents and a
+  verdict.
+
+## Documentation
+
+Read the [boxxy documentation](../../docs/README.md).

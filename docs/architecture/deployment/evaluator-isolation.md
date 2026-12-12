@@ -34,6 +34,6 @@ When a request throws or the child cannot send its reply as data, the child repo
 
 ## Draft admission
 
-Leave `drafts` unset or set it to `refused` until the host denies evaluators network access and limits file access to what they need to evaluate the bundle. The server checks for `drafts: accepted` before building a draft and reports `draft_refused` when configuration disallows the submission. Commit submissions use the same evaluator host without requiring the draft setting.
+Leave `drafts` unset or set it to `refused` until the host denies evaluators network access and limits file access to what they need to evaluate the bundle. If a draft reaches version admission without `drafts: accepted`, the server returns `draft_refused` before building it. Commit submissions use the same evaluator host without requiring the draft setting.
 
 The server spawns the child without passing its environment variables. The JavaScript context and import rules restrict the interfaces that deployment code normally sees. Shared library functions come from the child process's own context. In the subprocess tests, deployment code reaches that process. The server starts the child the same way with drafts accepted and relies on the host to enforce the network and filesystem restrictions.

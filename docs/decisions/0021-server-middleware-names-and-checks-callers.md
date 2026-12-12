@@ -6,7 +6,7 @@
 
 ## Decision
 
-Keep caller policy in the server installation, outside the boxxy core and deployments. When you install the server, supply one middleware chain that identifies callers and refuses unauthorised calls. The server refuses calls without an identified caller. If you act on a call's result in middleware, use ordinary boxxy calls. The core attributes every change from a call to the named caller.
+Keep caller policy in the server installation, outside the boxxy core and deployments. When you install the server, supply one middleware chain that identifies callers and refuses unauthorised calls. The server refuses calls without an identified caller and records each refusal as `call.refused`. Middleware accesses boxxy only through calls. The core attributes facts written by a call to its named caller.
 
 Read [how the server checks callers](../architecture/system/access-control.md).
 

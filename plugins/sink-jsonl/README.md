@@ -3,11 +3,11 @@
 
   <p>
     <a href="https://www.npmjs.com/package/@boxxy/sink-jsonl"><img src="https://img.shields.io/npm/v/@boxxy/sink-jsonl" alt="npm version"></a>
-    <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
+    <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
   </p>
 
   <p>
-    <a href="../../docs/architecture/records/facts-and-delivery.md">Documentation</a>
+    <a href="../../docs/README.md">Documentation</a>
   </p>
 </div>
 
@@ -15,14 +15,11 @@ Keep boxxy's record in a file: each fact becomes one line of a JSON-lines file.
 
 ## Install
 
-Install the package from [npm](https://www.npmjs.com/package/@boxxy/sink-jsonl) with Bun, in the
-server install, at the version of its other `@boxxy/*` packages:
+Use Bun 1.3 or newer.
 
 ```bash
 bun add @boxxy/sink-jsonl
 ```
-
-The package runs on [Bun](https://bun.sh) 1.3 or newer.
 
 ## Usage
 
@@ -38,9 +35,13 @@ const server = await startServer({
 
 ## Features
 
-- The sink `jsonl-file` appends each fact of a batch as one JSON line, in sequence order.
-- It answers `stored` only after the batch is flushed to disk, and `retry` when the write fails.
-- It creates no folder: create the folder of `path` before the server starts.
+- **[Facts](../../docs/architecture/records/facts-and-delivery.md#sink-batches)**. Append facts in
+  sequence order and acknowledge the batch after flushing.
 
-Read [sink batches](../../docs/architecture/records/facts-and-delivery.md#sink-batches) for how sinks read batches
-and when delivery can repeat.
+## Configuration
+
+Choose an output file in an existing folder. See [the sink options](./src/server/sink-jsonl.ts).
+
+## Documentation
+
+Read the [boxxy documentation](../../docs/README.md).

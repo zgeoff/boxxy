@@ -8,8 +8,9 @@ request if `RELEASE_ENABLED` is `true`.
 
 ## Publish a new package
 
-1. Add the package to `release-please-config.json` and the existing linked versions group. Use
-   `@boxxy/<folder>` as its component and `0.1.0` as its initial version.
+1. Remove `"private": true` if present. Add the package to `release-please-config.json` and the
+   sorted linked versions group. Use `@boxxy/<folder>` as its component and `0.1.0` as its initial
+   version. Confirm both entries with `bun test release-please-config.test.ts`.
 2. Outside the workspace packages, prepare a public `0.0.1` placeholder with the real package name
    and `repository` field. Set `publishConfig.access` to `public`. Call the version a placeholder in
    the README. Copy the package's MIT license. Leave out the package code so CI publishes the first
@@ -19,11 +20,13 @@ request if `RELEASE_ENABLED` is `true`.
 3. **npm makes the placeholder public and permanently reserves its name and version.** Have the
    owner run `npm-first-publish` in their terminal and complete npm's two-factor authentication. If
    the publish stops partway, have the owner rerun the saved plan for the remaining packages. If the
-   checkout moved, run the check again for the unpublished packages first.
+   checkout moved, run the check again for the unpublished packages first. Confirm `npm view <name>@0.0.1 version` returns
+   `0.0.1`.
 4. **npm expires the trusted publisher after two days without a successful first CI publish.** Once
    the package exists on npm and its pull request is ready to merge as a `feat` or `fix`, have the
    owner run `npm-first-publish trust <package-path> main.yml --env release` from the repo root. If
-   setup stops partway, resume from the package that failed.
+   setup stops partway, resume from the package that failed. Verify that npm trusts this repo's
+   `main.yml` in the `release` environment and allows `npm publish`.
 5. **Merging can start the first public release with code.** Once the owner sets up the trusted
    publisher, ask them to merge the package pull request. Confirm npm lists the version with
    `npm view <name>@<version> version`.
@@ -47,11 +50,10 @@ recover the tags by hand.
    use GitHub credentials with the `workflow` scope. For each missing release, use the version's
    changelog entry from the merge commit as its release notes. Run
    `gh release create <tag> --target <merge-sha> --notes-file <notes-file>` with a tag of
-   `@boxxy/<folder>@<version>`. If recovery stops partway, start again at step 1 and create only the
-   missing releases.
-3. **If you change the label early, you can leave a release without its tags.** After every expected
-   release and tag is in place at the merge commit, replace `autorelease: pending` with
-   `autorelease: tagged` on the pull request.
+   `@boxxy/<folder>@<version>`. If the release exists without its tag, create the tag with
+   `git push origin <merge-sha>:refs/tags/<tag>`. If recovery stops partway, repeat step 1.
+3. **If you change the label early, you can leave a release without its tags.** Verify every release exists and
+   every tag points at the merge commit. Replace `autorelease: pending` with `autorelease: tagged`.
 4. **CI can publish the release to npm when you rerun the jobs.** Rerun all jobs of the `Main` run
    for the push that included the merge commit. Follow
    [Recover an incomplete npm publish](#recover-an-incomplete-npm-publish) if npm still lacks a
@@ -72,4 +74,5 @@ recover the tags by hand.
    still available, rerun the failed jobs for the merge commit. If the tarballs have expired after
    seven days or a later run created the tags, rerun all jobs for the merge commit. CI skips versions
    that npm has. If you cannot rerun the jobs for the merge commit, leave the tags in place and
-   ship the changes in the next release. Verify the versions on npm.
+   ship the changes in the next release. After a successful rerun,
+   `npm view <name>@<version> version` returns each recovered version.

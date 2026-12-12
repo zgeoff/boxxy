@@ -8,8 +8,14 @@
 ## Decision
 
 Organize boxxy into apps, domain modules, adapters, shared libraries, plug-ins, packages for external
-deployments, and example deployments. Enforce dependency rules by package role. Keep I/O out of
-domain modules and shared libraries.
+deployments, and example deployments. Keep I/O out of modules and shared libraries.
+Apps wire adapters into modules. Modules never import adapters. Packages for external deployments import only shared libraries.
+Examples follow the same import rules as external deployments.
+
+Deployments import plug-in declarations, which use only the kit and zod. Server installations
+import the separate `/server` entries. Plug-ins use shared libraries and their own external
+dependencies. Modules, libraries and adapters never import plug-ins. Use public package entries
+for cross-package imports.
 
 Keep each owner's steps, workflows, policies, and tool integrations in their deployment. Load each
 owner's server-side integrations through their server installation.
@@ -26,6 +32,7 @@ owner's server-side integrations through their server installation.
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | A flat workspace              | Contributors need to enforce the boundary between the domain and its outside systems.                                           |
 | Dependency zones alone        | Contributors need the same dependency rules for every package with the same role.                                               |
+| Guarding folders by name, depth or file count | Package boundaries and import zones enforce the split. |
 | Treating plug-ins as adapters | Plug-in authors would have to add their step contracts to the core because the core owns the contracts that adapters implement. |
 
-Read the [package dependency rules](../../AGENTS.md#layout).
+See the [package boundaries](../../turbo.json) and [import zones](../../.oxlintrc.json).

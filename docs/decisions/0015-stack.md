@@ -15,14 +15,15 @@ Use oRPC 2 beta and the Elysia 2 release candidate. Share one contract across RP
 Generate the CLI from that contract with `@zgeoff/orpc-cli`.
 
 Use Bun, TypeScript with tsrs, and Kysely with Bun's SQLite driver. Use TypeScript unions and
-ts-pattern for expected outcomes. Use XState only for attempt transitions. Use no logging library.
+ts-pattern for expected outcomes. Use XState only for attempt transitions. Write JSON Lines to stderr without a logging library.
+
+Use oxlint with `tsrs-lint` and oxfmt with shared configs. Run `bun test` through `@zgeoff/rig`.
+Release with release-please and npm trusted publishing.
 
 ## Why
 
 The same agents build and review these repos with shared skills. Use tools they know and keep
 boxxy's tools in sync with repo-sync.
-
-Follow [a work item from filing to settlement](../architecture/overview.md).
 
 ## Rejected alternatives
 

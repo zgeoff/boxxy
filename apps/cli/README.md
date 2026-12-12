@@ -3,27 +3,24 @@
 
   <p>
     <a href="https://www.npmjs.com/package/@boxxy/cli"><img src="https://img.shields.io/npm/v/@boxxy/cli" alt="npm version"></a>
-    <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
+    <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
   </p>
 
   <p>
-    <a href="../../docs/architecture/overview.md#from-a-request-to-a-claim">Documentation</a>
+    <a href="../../docs/README.md">Documentation</a>
   </p>
 </div>
 
-Build and check a boxxy deployment in its own repo. Use a boxxy server for drafts, tries and items.
-Each command corresponds to one procedure in boxxy's API contract.
+**@boxxy/cli** builds and checks a deployment locally and calls the server for drafts, tries and
+items.
 
 ## Install
 
-Use Bun to install the package from [npm](https://www.npmjs.com/package/@boxxy/cli) as a dev
-dependency of the deployment. Match the version of the deployment's other `@boxxy/*` packages.
+Use Bun 1.3 or newer and Git.
 
 ```bash
 bun add --dev @boxxy/cli
 ```
-
-The package runs on [Bun](https://bun.sh) 1.3 or newer.
 
 ## Usage
 
@@ -45,9 +42,11 @@ boxxy item list
 
 ## Features
 
-- The CLI prints JSON Lines to stdout for `boxxy try get` and one JSON line for other results. Use
-  `--human` for readable text.
-- The CLI prints a refusal to stderr as `{ "error": { "code", "message", "next", "family" } }`.
-  You can run the command in `next` as written.
-- When the bundle builds and loads, `boxxy check` reports declaration faults. Otherwise, the command
-  reports the failure. The command exits with code 1 if it reports any fault.
+- **[Local checks](../../docs/architecture/deployment/versions.md#admission-and-live-contracts)**.
+  Check a deployment before sending it to the server.
+- **[Refusals](../../docs/architecture/overview.md#from-a-request-to-a-claim)**. When available,
+  `next` suggests a command.
+
+## Documentation
+
+Read the [boxxy documentation](../../docs/README.md).

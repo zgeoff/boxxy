@@ -93,9 +93,7 @@ fields would fail routing. Refuse the binding if the holder is outside the paren
 live parent finds a try item. Route only a new child, using the parent's version. Keep filing
 bindings through later replays that omit the filing or fault, so the store can deliver the child's
 end reason and value to an open parent when the child ends. If the child has already ended when
-the binding commits, refresh writes the result into the parent in that commit. When a try files a
-child, scope its key in storage and strip that scope on replay. Leave step keys as written, even
-when they start with the try's prefix.
+the binding commits, refresh writes the result into the parent in that commit. See [how tries scope child filing keys](./tries.md#drafts-and-pinned-items).
 
 ## The refresh commit
 

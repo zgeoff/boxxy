@@ -14,11 +14,15 @@
 **@boxxy/evaluator-subprocess** runs each boxxy version's evaluator in a Bun child process and kills
 the process if the evaluator exceeds its time limit.
 
-Install the adapter and clock with Bun 1.3 or newer.
+## Install
+
+Use Bun 1.3 or newer.
 
 ```sh
 bun add @boxxy/evaluator-subprocess @zgeoff/std
 ```
+
+## Usage
 
 ```ts
 import { createSubprocessHost } from '@boxxy/evaluator-subprocess';
@@ -27,5 +31,13 @@ import { systemClock } from '@zgeoff/std';
 const host = createSubprocessHost({ clock: systemClock });
 ```
 
-See what an evaluator receives in [Deployment code](../../docs/architecture/deployment/evaluator-isolation.md#deployment-code)
-and when the host kills its child process in [Evaluator failures](../../docs/architecture/deployment/evaluator-isolation.md#evaluator-failures).
+## Features
+
+- **[Deployment code](../../docs/architecture/deployment/evaluator-isolation.md#deployment-code)**.
+  Run each version’s code in its own evaluator process.
+- **[Timeouts](../../docs/architecture/deployment/evaluator-isolation.md#evaluator-failures)**. The
+  host kills the process when a request times out.
+
+## Documentation
+
+Read the [boxxy documentation](../../docs/README.md).

@@ -9,7 +9,9 @@
 
 boxxy runs flows on its own engine. boxxy [re-evaluates a flow](../architecture/work/flow-replay.md)
 by rerunning it with the item's stored history. When writing a flow, use TypeScript's `await` to
-wait for work that boxxy manages.
+wait for work that boxxy manages. Replay checks each effect against the history under its key.
+The worker owns the agent's turns and tool calls. Use generators only if the engine cannot tell
+a flow waiting on a handle from one still working.
 
 ## Why
 
@@ -23,6 +25,6 @@ set the order in which boxxy offers ready work.
 | --- | --- |
 | Temporal as the flow engine | boxxy would depend on a separate service and still need to keep its own queue, claims, and history. |
 | Restate as the flow engine | boxxy would depend on a separate server that also records each flow's progress. |
-| DBOS as the flow engine | The TypeScript queues limit deployments to integer priorities and break ties by the order in which work entered the queue (2026-12). |
+| DBOS as the flow engine | Forks repeat writes in tries. Queues use integer priorities. DBOS has no outbox, requires Postgres in TypeScript and recovers only the running version, which prevents running a draft beside live. |
 | pi-durable as the flow engine | pi-durable records turns within an agent session. boxxy needs to coordinate work across items and workers. |
 | Generators as the main way to write flows | Flow authors would have to use `yield` for replay, which makes it harder to preserve the type of each step's result. |

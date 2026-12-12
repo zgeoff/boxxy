@@ -10,7 +10,7 @@
 boxxy claims a wanted run in its own SQLite store. In one transaction, boxxy checks that the stored
 flow evaluation is fresh, takes a seat in every limit that applies to the run, and records the
 attempt and its facts. If boxxy cannot take every seat, it writes nothing. boxxy evaluates flows
-outside any store transaction. pepys logs facts.
+outside any store transaction. pepys only logs facts. A standby uses the same SQLite file.
 
 ## Why
 

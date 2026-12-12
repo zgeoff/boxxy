@@ -13,7 +13,7 @@ See [how boxxy records facts](../architecture/records/facts-and-delivery.md#fact
 
 ## Why
 
-When we switched the merge gate to a read-only command, boxxy stopped recording answers to review
+When we switched the merge gate to a read-only command, the review tool stopped recording answers to review
 findings. People kept fixing findings and noticed the missing answers only when a measurement came
 back empty.
 

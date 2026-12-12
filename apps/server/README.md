@@ -3,27 +3,23 @@
 
   <p>
     <a href="https://www.npmjs.com/package/@boxxy/server"><img src="https://img.shields.io/npm/v/@boxxy/server" alt="npm version"></a>
-    <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
+    <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
   </p>
 
   <p>
-    <a href="../../docs/architecture/overview.md">Documentation</a>
+    <a href="../../docs/README.md">Documentation</a>
   </p>
 </div>
 
-Start boxxy's server from a server install, with the store, the middleware and the plug-ins the
-install picks.
+**@boxxy/server** runs boxxy with the store, middleware and plug-ins you supply.
 
 ## Install
 
-Install the package from [npm](https://www.npmjs.com/package/@boxxy/server) with Bun, at the version
-of the install's other `@boxxy/*` packages:
+Use Bun 1.3 or newer.
 
 ```bash
 bun add @boxxy/server
 ```
-
-The package runs on [Bun](https://bun.sh) 1.3 or newer.
 
 ## Usage
 
@@ -42,15 +38,17 @@ const server = await startServer({
 
 ## Features
 
-- `startServer` serves the contract's calls under `/rpc`, behind the install's middleware, and
-  refuses every call that no middleware names a caller for.
-- `server.serveMCP` serves the same calls as MCP tools, for the public door of `@boxxy/auth-oauth`,
-  and each tool call runs through the same middleware.
-- The server writes one `call.refused` fact to the record for each refused call.
-- `versions.put` checks a deployment commit and makes it live, or answers its faults.
-- The server files items, refreshes them, claims their runs and moves each attempt through the
-  worker the plug-ins host, functions included.
-- The outbox's sender sends the record to every sink and each report to its reporter.
+- **[Calls](../../docs/architecture/system/access-control.md)**. Use the same middleware for RPC and
+  MCP calls.
+- **[Work](../../docs/architecture/overview.md#from-a-request-to-a-claim)**. File items and dispatch
+  their runs to installed workers.
+- **[Delivery](../../docs/architecture/records/facts-and-delivery.md)**. Send facts to sinks and
+  reports to reporters.
 
-Read [access control](../../docs/architecture/system/access-control.md) for middleware and refusal records, and
-[the process overview](../../docs/architecture/overview.md#processes) for how MCP requests reach the server.
+## Configuration
+
+Set the listener and draft policy in the [server configuration](./src/types.ts).
+
+## Documentation
+
+Read the [boxxy documentation](../../docs/README.md).

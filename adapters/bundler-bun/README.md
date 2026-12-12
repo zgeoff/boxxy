@@ -3,26 +3,23 @@
 
   <p>
     <a href="https://www.npmjs.com/package/@boxxy/bundler-bun"><img src="https://img.shields.io/npm/v/@boxxy/bundler-bun" alt="npm version"></a>
-    <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
+    <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
   </p>
 
   <p>
-    <a href="../../docs/architecture/deployment/evaluator-isolation.md#deployment-code">Documentation</a>
+    <a href="../../docs/README.md">Documentation</a>
   </p>
 </div>
 
-Bundle a boxxy deployment's source files into one module with Bun.
+**@boxxy/bundler-bun** bundles a deployment’s source files into one module with Bun.
 
 ## Install
 
-Install the package from [npm](https://www.npmjs.com/package/@boxxy/bundler-bun) with Bun, at the
-version of the deployment's other `@boxxy/*` packages:
+Use Bun 1.3 or newer.
 
 ```bash
 bun add @boxxy/bundler-bun
 ```
-
-The package runs on [Bun](https://bun.sh) 1.3 or newer.
 
 ## Usage
 
@@ -35,10 +32,16 @@ const bundled = await bundler.bundle(files);
 
 ## Features
 
-- The bundle holds the deployment's own files and each plug-in's declaration entry. The kit and zod
-  stay imports.
-- The bundler refuses every other import, with one message for each.
-- The same files give the same bytes in any folder.
+- **[Deployment imports](../../docs/architecture/deployment/evaluator-isolation.md#deployment-code)**.
+  Bundle deployment files and plug-in declarations while keeping the kit and zod as imports.
+- **[Stable output](../../docs/architecture/deployment/versions.md#build-and-version-hashes)**.
+  Bundle the same files from any folder to get the same bytes.
 
-Read [evaluator isolation](../../docs/architecture/deployment/evaluator-isolation.md#deployment-code) for what a
-deployment may import.
+## Configuration
+
+Map each allowed plug-in to its declaration file in the
+[bundler options](./src/create-bun-bundler.ts).
+
+## Documentation
+
+Read the [boxxy documentation](../../docs/README.md).

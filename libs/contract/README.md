@@ -3,34 +3,29 @@
 
   <p>
     <a href="https://www.npmjs.com/package/@boxxy/contract"><img src="https://img.shields.io/npm/v/@boxxy/contract" alt="npm version"></a>
-    <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
+    <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
   </p>
 
   <p>
-    <a href="../../docs/architecture/overview.md#from-a-request-to-a-claim">Documentation</a>
+    <a href="../../docs/README.md">Documentation</a>
   </p>
 </div>
 
-**contract** defines one [oRPC](https://orpc.dev) procedure for each boxxy command, with its inputs,
-outputs, effect and declared errors.
-
-The CLI uses the contract to generate commands and runs `build` and `check` locally. The server
-exposes the other procedures through RPC and MCP.
+**@boxxy/contract** defines one [oRPC](https://orpc.dev) procedure for each boxxy command, with its
+inputs, outputs, effect and declared errors.
 
 ## Install
 
-Use Bun to install the package from [npm](https://www.npmjs.com/package/@boxxy/contract).
+Use Bun 1.3 or newer.
 
 ```bash
-bun add @boxxy/contract
+bun add @boxxy/contract @orpc/client @orpc/contract
 ```
-
-The package runs on [Bun](https://bun.sh) 1.3 or newer.
 
 ## Usage
 
 ```ts
-import { contract, procedures } from '@boxxy/contract';
+import { contract, declaredErrors, findProcedureMeta, procedures } from '@boxxy/contract';
 import { createORPCClient } from '@orpc/client';
 import { RPCLink } from '@orpc/client/fetch';
 import type { ContractRouterClient } from '@orpc/contract';
@@ -47,14 +42,16 @@ const filed = await client.item.file({
 });
 
 console.log(filed.item, procedures['item.file'].effect);
+console.log(findProcedureMeta(contract.item.file), declaredErrors.fields_refused);
 ```
 
 ## Features
 
-- Use the `contract` router to access any procedure, such as `item.send` or `draft.put`.
-- In middleware that matches calls by name, look up a procedure's `effect` and local-only mark in
-  `procedures` using its dotted name.
-- Look up any declared error's default message, `next` command and family in `declaredErrors`.
-- Find each procedure's MCP tool name and description in the metadata that `@orpc/mcp` reads.
-- Pass a procedure to `findProcedureMeta` to get its name, effect and local-only mark.
-- The `DeclaredError`, `Effect` and `ErrorFamily` types.
+- **[Calls](../../docs/architecture/overview.md#from-a-request-to-a-claim)**. Use `contract` to call
+  boxxy procedures.
+- **[Access checks](../../docs/architecture/system/access-control.md#read-and-write-scopes)**. Read
+  procedure metadata and declared errors for callers.
+
+## Documentation
+
+Read the [boxxy documentation](../../docs/README.md).
