@@ -3,33 +3,29 @@
 
   <p>
     <a href="https://www.npmjs.com/package/@boxxy/auth-token"><img src="https://img.shields.io/npm/v/@boxxy/auth-token" alt="npm version"></a>
-    <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
+    <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
   </p>
 
   <p>
-    <a href="../../docs/architecture/server.md#authentication">Documentation</a>
+    <a href="../../docs/README.md">Documentation</a>
   </p>
 </div>
 
-Name the caller of each call to boxxy's server from the token it sends.
+**@boxxy/auth-token** names a caller from a configured bearer token.
 
 ## Install
 
-Install the package from [npm](https://www.npmjs.com/package/@boxxy/auth-token) with Bun, at the
-version of the server install's other `@boxxy/*` packages:
+Use Bun 1.3 or newer.
 
 ```bash
-bun add @boxxy/auth-token
+bun add @boxxy/auth-token @boxxy/server
 ```
-
-`@boxxy/server/adapters` exports `tokenAuth` too. The package runs on [Bun](https://bun.sh) 1.3 or
-newer.
 
 ## Usage
 
 ```ts
+import { tokenAuth } from '@boxxy/auth-token';
 import { startServer } from '@boxxy/server';
-import { tokenAuth } from '@boxxy/server/adapters';
 
 const server = await startServer({
   ...parts,
@@ -39,10 +35,15 @@ const server = await startServer({
 
 ## Features
 
-- A call that sends a listed token as `Authorization: Bearer <token>` gets that token's caller.
-- A call with any other token, or none, gets no caller from this middleware, and the server refuses
-  it unless a later middleware names one.
-- `tokenAuth` throws when two callers share a token.
+- **[Caller identity](../../docs/architecture/system/access-control.md#caller-identity):** If the
+  call has no caller yet, the middleware identifies the caller from a listed bearer token.
+- **[Distinct tokens](../../docs/architecture/system/access-control.md#caller-identity):**
+  `tokenAuth` throws when two callers share a token.
 
-Read [the server](../../docs/architecture/server.md#authentication) for how the middleware fits the
-chain.
+## Configuration
+
+Map caller names to tokens in the [token options](./src/token-auth.ts).
+
+## Documentation
+
+Read the [boxxy documentation](../../docs/README.md).

@@ -123,11 +123,11 @@ interface FlowTools</* …existing parameters */ Reports, Receives> {
 
 ### A reporter
 
-A reporter is built: read [the kit](../../architecture/kit.md#reporters).
+A reporter is built: read [the kit](https://github.com/zgeoff/boxxy/blob/5eaa4e0a/docs/architecture/kit.md#reporters).
 
 ### Filing an item and sending a message
 
-`item.file` and `item.send` are built: read [the server](../../architecture/server.md#items-and-runs).
+`item.file` and `item.send` are built: read [the server](../../architecture/work/flow-replay.md#keys-and-recorded-results).
 
 ## Constraints
 

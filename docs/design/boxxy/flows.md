@@ -182,8 +182,8 @@ declare function first<Result>(
 ```
 
 The kit's declarations of a flow, its handles and its tools are built, with `hold`, `end` and
-`first`: read [the kit](../../architecture/kit.md#flows) and the kit's code, which also holds
-`StepResult` and `Filing`. [The engine](../../architecture/engine.md) runs the handles and the
+`first`: read [the kit](https://github.com/zgeoff/boxxy/blob/5eaa4e0a/docs/architecture/kit.md#flows) and the kit's code, which also holds
+`StepResult` and `Filing`. [The engine](../../architecture/work/flow-replay.md#flow-replay) runs the handles and the
 tools: steps, racing, cancelling, filings, reports and messages.
 
 ## Constraints

@@ -9,7 +9,7 @@ reader is an agent that the owner sets loose on it, to find what each piece of w
 waited, why it ran, and which part of the factory to change. So the record keeps every raw fact,
 documents what each one means, and lets every fact join on an id. boxxy builds no view over it.
 This doc owns the stream: the order and delivery to sinks.
-Each fact type, and the envelope every fact carries, is in [the facts](../../architecture/facts.md).
+Each fact type, and the envelope every fact carries, is in [the facts](https://github.com/zgeoff/boxxy/blob/5eaa4e0a/docs/architecture/facts.md).
 
 ## Shape
 
@@ -56,7 +56,7 @@ The server sends to every sink of every plug-in in the server install.
 
 ### The envelope
 
-The envelope is built: read [the facts](../../architecture/facts.md#the-envelope).
+The envelope is built: read [the facts](https://github.com/zgeoff/boxxy/blob/5eaa4e0a/docs/architecture/facts.md#the-envelope).
 
 ## Constraints
 

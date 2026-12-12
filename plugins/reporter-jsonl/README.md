@@ -3,26 +3,23 @@
 
   <p>
     <a href="https://www.npmjs.com/package/@boxxy/reporter-jsonl"><img src="https://img.shields.io/npm/v/@boxxy/reporter-jsonl" alt="npm version"></a>
-    <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
+    <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
   </p>
 
   <p>
-    <a href="../../docs/architecture/jsonl-plugins.md">Documentation</a>
+    <a href="../../docs/README.md">Documentation</a>
   </p>
 </div>
 
-Receive a flow's reports in a file: each delivery becomes one line of a JSON-lines file.
+**@boxxy/reporter-jsonl** appends each report delivery as one JSON line.
 
 ## Install
 
-Install the package from [npm](https://www.npmjs.com/package/@boxxy/reporter-jsonl) with Bun, in the
-deployment and in the server install, at the version of their other `@boxxy/*` packages:
+Use Bun 1.3 or newer.
 
 ```bash
 bun add @boxxy/reporter-jsonl
 ```
-
-The package runs on [Bun](https://bun.sh) 1.3 or newer.
 
 ## Usage
 
@@ -48,9 +45,14 @@ const server = await startServer({
 
 ## Features
 
-- The reporter `jsonl-file` takes no settings, and appends each delivery as one JSON line.
-- It answers `delivered` only after the line is flushed to disk, and `retry` when the write fails.
-- It creates no folder: create the folder of `path` before the server starts.
+- **[Reports](../../docs/architecture/records/facts-and-delivery.md#reporter-deliveries):** Append
+  each report as JSON Lines and acknowledge it after flushing.
 
-Read [the JSONL sink and reporter](../../docs/architecture/jsonl-plugins.md) for what each line
-holds and when a line repeats.
+## Configuration
+
+Choose an output file in an existing folder. See
+[the reporter options](./src/server/reporter-jsonl.ts).
+
+## Documentation
+
+Read the [boxxy documentation](../../docs/README.md).

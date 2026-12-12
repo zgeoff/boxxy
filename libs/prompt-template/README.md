@@ -3,33 +3,38 @@
 
   <p>
     <a href="https://www.npmjs.com/package/@boxxy/prompt-template"><img src="https://img.shields.io/npm/v/@boxxy/prompt-template" alt="npm version"></a>
-    <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
+    <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
   </p>
 
   <p>
-    <a href="../../docs/design/boxxy/README.md">Documentation</a>
+    <a href="../../docs/README.md">Documentation</a>
   </p>
 </div>
 
-**prompt-template** checks and renders the Liquid launch prompt of a boxxy recipe.
-
-A recipe's prompt is a [Liquid](https://liquidjs.com/) template. The rules loader checks each
-template when it loads the rules, and dispatch renders it when it claims an attempt.
+**@boxxy/prompt-template** checks and renders the Liquid launch prompt of a boxxy recipe.
 
 ## Install
 
-Install the package from [npm](https://www.npmjs.com/package/@boxxy/prompt-template) with Bun:
+Use Bun 1.3 or newer.
 
 ```bash
 bun add @boxxy/prompt-template
 ```
 
-The package runs on [Bun](https://bun.sh) 1.3 or newer.
-
 ## Usage
 
 ```ts
-import { findPromptTemplateFault, renderPromptTemplate } from '@boxxy/prompt-template';
+import {
+  findPromptTemplateFault,
+  promptPlaceholders,
+  renderPromptTemplate,
+} from '@boxxy/prompt-template';
+
+const placeholders = Object.fromEntries(promptPlaceholders.map((name) => [name, ''])) as Record<
+  (typeof promptPlaceholders)[number],
+  string
+>;
+const values = { ...placeholders, title: 'Add a retry', outcome: 'Uploads resend.' };
 
 findPromptTemplateFault('{{title}}: {{ outcome }}'); // null, or the fault
 renderPromptTemplate('{{title}}: {{ outcome }}', values); // 'Add a retry: Uploads resend.'
@@ -37,6 +42,9 @@ renderPromptTemplate('{{title}}: {{ outcome }}', values); // 'Add a retry: Uploa
 
 ## Features
 
-- `promptPlaceholders`, the names a template may use.
-- `findPromptTemplateFault`, which returns why a template cannot render, or `null` when it can.
-- `renderPromptTemplate`, which renders a template with a value for each placeholder.
+- **Validation:** Check templates against `promptPlaceholders`.
+- **Rendering:** Render a valid template with a value for each placeholder.
+
+## Documentation
+
+Read the [boxxy documentation](../../docs/README.md).

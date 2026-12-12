@@ -25,28 +25,28 @@ flowchart LR
 
 ### The claim
 
-The claim is built: read [dispatch](../../architecture/dispatch.md#the-claim) and the dispatch
+The claim is built: read [dispatch](../../architecture/work/scheduling.md#seats) and the dispatch
 module's code for `claimNext` and its answer.
 
 ### The field bag
 
-The field bag is built: read [dispatch](../../architecture/dispatch.md#the-field-bag).
+The field bag is built: read [dispatch](../../architecture/work/scheduling.md#placement).
 
 ### The worker port
 
-The worker port is built: read [dispatch](../../architecture/dispatch.md#attempts) and the model
+The worker port is built: read [dispatch](../../architecture/work/attempts.md#claims-and-worker-calls) and the model
 lib's code for `WorkerPort`, its start request and its readings. `Usage` and `ModelUsage` are in
-[the facts](../../architecture/facts.md#usage). A worker's declaration, with its `effects`, is in
-[the kit](../../architecture/kit.md#workers-and-recipes).
+[the facts](../../architecture/records/attempt-usage.md#worker-readings). A worker's declaration, with its `effects`, is in
+[the kit](https://github.com/zgeoff/boxxy/blob/5eaa4e0a/docs/architecture/kit.md#workers-and-recipes).
 
 ### An attempt's states
 
-An attempt's states are built: read [dispatch](../../architecture/dispatch.md#attempts).
+An attempt's states are built: read [dispatch](../../architecture/work/attempts.md#attempts).
 
 ### The store
 
 The server's store holds this table, beside the built ones that
-[dispatch](../../architecture/dispatch.md#the-store) describes. The first version starts from an
+[dispatch](../../architecture/overview.md#stores) describes. The first version starts from an
 empty store.
 
 ```text
@@ -62,7 +62,7 @@ versions          hash, role (live, draft), bundle, manifest, put_by, expires_at
 - The claim walks pools in the order the live version lists them. In a pool, it walks wanted runs in
   ascending `sort_key`, as [the engine](./engine.md#what-is-stored-per-item) stores it. The claim
   runs no deployment code.
-- A wanted run belongs to the first pool whose `takes` matches its bag. [The check](../../architecture/kit.md#the-check) faults
+- A wanted run belongs to the first pool whose `takes` matches its bag. [The check](../../architecture/work/scheduling.md#placement) faults
   a flow's handle that no pool can take, judged on `type`, `step`, `recipe` and `worker`. A
   run that still matches no pool, because a pool takes on another field, is never claimed, and the
   runner's status lists it.
@@ -73,7 +73,7 @@ versions          hash, role (live, draft), bundle, manifest, put_by, expires_at
 - A claim adds 1 to the item's change count, as [the engine](./engine.md#what-is-stored-per-item)
   defines it, so the item's other wanted runs wait for its next evaluation.
 - Every claim takes the key's next display number, a returned one included. See [the
-  facts](../../architecture/facts.md#the-attempt-number) for the number, and [the
+  facts](https://github.com/zgeoff/boxxy/blob/5eaa4e0a/docs/architecture/facts.md#the-attempt-number) for the number, and [the
   engine](./engine.md#constraints) for the budget of attempts.
 - The claim evaluates no flow, and reads only the number of the item's newest history entry.
 - A seat is held from the claim until the attempt settles or returns.
@@ -115,7 +115,7 @@ versions          hash, role (live, draft), bundle, manifest, put_by, expires_at
 - A worker whose `continues` names a session it no longer has starts the attempt fresh from its
   input, and sets `fresh: 'true'` in `recorded`, so the start's fact records the fresh start.
 - A start whose answer is `unknown` leaves the attempt `reconciling`, which is built: read
-  [dispatch](../../architecture/dispatch.md#attempts) for how the attempt recovers.
+  [dispatch](../../architecture/work/attempts.md#uncertain-starts) for how the attempt recovers.
 - Usage on a reading replaces the attempt's stored usage. Dispatch ignores a total lower than the
   stored one.
 - A worker never asks a person anything mid-run. A step that needs a person ends with an outcome

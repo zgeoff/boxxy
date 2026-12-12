@@ -1,33 +1,29 @@
-# 0002: One fresh session per run, and no permanent role sessions
+# 0002: One fresh session per run
 
-Date: 2026-11-04
-Updated: 2026-12-08
+- Date: 2026-11-04
+- Updated: 2026-12-08
+- Decided by: the owner
+- Status: decided
 
 ## Decision
 
-Triage, design, build and review are steps of an item's flow, not standing roles. Each run of a
-step starts a fresh session with its own recipe, and the session stops when the run settles. A
-retry is a new attempt at the run.
+By default, Boxxy starts a fresh session for each run of an agent step. Boxxy runs triage, design,
+build and review only as steps in an item's flow. Boxxy uses one recipe per run and stops the session
+when the run settles. On each retry, Boxxy starts a new attempt for the same run.
 
-A flow makes one exception, by name: a run started with `continues` picks up the session of an
-earlier run of the same step, such as a build that answers a review's findings.
+To reuse a session, use `continues` in the flow to name an earlier run of the same step.
 
-## Rejected alternatives
-
-| Option                                                               | Why not                                                                                                              |
-| -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| a permanent LLM session per role, such as a triage or review session | each one needs wake, restart, re-armed loops, event cursors and state files to stay alive, and its prompt goes stale |
-| one long session that carries an item through every step             | spend, outcome and recipe can't be split by step, and a long session would have to move when its capacity runs low   |
-| a fresh session for every run, with no exception                     | the earlier decision: a build that answers findings would start with none of the context of the build they are about |
+See [how Boxxy starts and resumes agent sessions](../architecture/work/attempts.md#agent-sessions).
 
 ## Why
 
-The question boxxy answers is what one change costs to ship, split by step. A run with one recipe
-and one typed outcome gives that split directly, and a recipe change becomes something a try can
-compare. The upkeep of standing role sessions is a fixed cost: the older tool that runs them filed
-about 26 to 30 maintenance issues a week on itself, flat across three weeks (measured).
+- The owner can measure the cost to ship an item by step and compare recipe results because each
+  run has one recipe and one typed outcome.
 
-## Changes
+## Rejected alternatives
 
-- 2026-12-08: the unit is a run of a step, where it was an attempt at a phase, and a flow may
-  continue an earlier run's session with `continues`.
+| Option                                          | Why not                                                                                            |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| A permanent session for each role               | Boxxy would have to wake and restart each session, track its progress and keep its prompt current. |
+| One session for the whole item                  | When the session ran low on capacity, Boxxy would have to move the whole item's session.           |
+| A fresh session for every run without exception | The agent addressing review findings would start without the context of the build under review.    |

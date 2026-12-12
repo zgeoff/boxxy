@@ -44,7 +44,7 @@ The table lists the commands of the loop; [reports and messages](./messages.md) 
 | `boxxy why <item>`          | on server | says why the item is where it is                                       |
 
 The contract has one procedure for each command of the loop, and one for each other call a person
-or an agent makes. [The API contract](../../architecture/contract.md) describes the built contract.
+or an agent makes. [The API contract](https://github.com/zgeoff/boxxy/blob/5eaa4e0a/docs/architecture/contract.md) describes the built contract.
 Its procedures, by name, are these:
 
 - the loop: `build` and `check`, which are local-only, `history.pull`, `deployment.plan`,
@@ -64,7 +64,7 @@ Its procedures, by name, are these:
 
 ### Errors
 
-A refusal is a declared error, never an output. Read [the CLI](../../architecture/cli.md#errors)
+A refusal is a declared error, never an output. Read [the CLI](https://github.com/zgeoff/boxxy/blob/5eaa4e0a/docs/architecture/cli.md#errors)
 for the error's shape on stderr and the exit code of each family.
 
 ### The build
@@ -77,7 +77,7 @@ on each live commit and on the files of each draft. No caller sends the server a
 ### Tests
 
 A deployment's own tests drive its flows through the engine with history fixtures. Read
-[flow tests](../../architecture/flow-tests.md) for how.
+[flow tests](https://github.com/zgeoff/boxxy/blob/5eaa4e0a/docs/architecture/flow-tests.md) for how.
 
 ### The plan
 
@@ -124,13 +124,13 @@ interface Plan {
 
 ### Drafts and tries
 
-These are built: read [the server](../../architecture/server.md#drafts-and-tries) for
+These are built: read [the server](../../architecture/work/tries.md#tries) for
 `draft.put`, `draft.list`, `try.file` in its fresh form and as a copy of a past item, `try.get`, and
 the end of a try.
 
 ### Why
 
-`item.why` is built: read [the server](../../architecture/server.md#items-and-runs).
+`item.why` is built: read [the server](../../architecture/work/scheduling.md#claim-order).
 
 ## Constraints
 
@@ -173,14 +173,14 @@ the end of a try.
 
 **Drafts**
 
-- Read [the server](../../architecture/server.md#drafts-and-tries) for the drafts, which are built.
+- Read [the server](../../architecture/work/tries.md#drafts-and-pinned-items) for the drafts, which are built.
 - The server holds at most 20 drafts that have not expired.
 
 **Tries**
 
-- These are built: read [the server](../../architecture/server.md#drafts-and-tries) for a try of
+- These are built: read [the server](../../architecture/work/tries.md#tries) for a try of
   an item type, a copy of a past item, a try's comparison and a draft's expiry, and
-  [items](../../architecture/items.md) for a try item's filings.
+  [items](../../architecture/work/flow-replay.md#verdicts-and-intents) for a try item's filings.
 - A copy at a key whose run continues another run's session is refused with `try_key_continues`:
   the copy can't carry the session's files. Copy at the first key of the chain. The error's `next`
   names it, such as `boxxy try --draft d_7c1e --from item-412 --at build/1`.
@@ -228,7 +228,7 @@ the end of a try.
 - **`why` reads facts stored when the decision was made.** An explanation derived later, from a
   reason string, can name the wrong cause.
 - **`@zgeoff/orpc-cli` can't run a procedure locally in place of a call to the server.** So
-  [the CLI](../../architecture/cli.md#the-command-tree) hides the generated `build` and `check`
+  [the CLI](https://github.com/zgeoff/boxxy/blob/5eaa4e0a/docs/architecture/cli.md#the-command-tree) hides the generated `build` and `check`
   commands, and writes its own that call the same functions.
 - **A copy at a key whose run continues another run's session is refused.** A kept session holds
   files that no record carries, so a copy can't start a second run from the same place. A copy at

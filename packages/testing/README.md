@@ -3,11 +3,11 @@
 
   <p>
     <a href="https://www.npmjs.com/package/@boxxy/testing"><img src="https://img.shields.io/npm/v/@boxxy/testing" alt="npm version"></a>
-    <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
+    <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
   </p>
 
   <p>
-    <a href="../../docs/architecture/flow-tests.md">Documentation</a>
+    <a href="../../docs/README.md">Documentation</a>
   </p>
 </div>
 
@@ -17,14 +17,11 @@ it.
 
 ## Install
 
-Install the package as a dev dependency from [npm](https://www.npmjs.com/package/@boxxy/testing)
-with Bun, at the version of the deployment's other `@boxxy/*` packages:
+Use Bun 1.3 or newer.
 
 ```bash
 bun add --dev @boxxy/testing
 ```
-
-The package runs on [Bun](https://bun.sh) 1.3 or newer.
 
 ## Usage
 
@@ -50,8 +47,9 @@ test('a review that asks for changes sends its notes to a second write', async (
 
 ## Features
 
-- `buildHistory` starts a history of an item on a flow. Each call adds an entry: `done`, `failed`,
-  `cancelled`, `going`, `filedItemEnded`, `message`, `retry` and `close`.
-- `loadHistory` reads an item and its history from a JSON file in the shape that the API's
-  `history.pull` procedure returns.
-- `evaluate` runs the engine's `evaluate` over a history and returns the evaluation.
+- **[Test history](../../docs/design/boxxy/dev-loop.md):** Build or load a history and replay its
+  flow.
+
+## Documentation
+
+Read the [boxxy documentation](../../docs/README.md).

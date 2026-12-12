@@ -1,82 +1,93 @@
-# boxxy's architecture
+# How boxxy runs work
 
-These docs describe the parts of boxxy that are built. boxxy is being rebuilt to the
-[boxxy design](../design/boxxy/README.md), and each part moves from the design into a doc here once
-its code is on `main`. Start with the part you're changing, and read the repo docs before you add a
-package.
+A caller files a work item under a stable key. An evaluator replays the item's flow from stored
+history to find the runs the flow requests. The server records a claim before it asks a worker to
+execute an attempt. The server adds the settled outcome to the item's history so the evaluator can
+use it on a later replay.
 
-## The data
+```mermaid
+flowchart LR
+    Caller[Caller] --> API[Server API]
+    API -->|Commit filing| Work[(Work store)]
+    API -->|Return filing result| Caller
+    Work -->|Item and history| Refresh[Refresh]
+    Refresh -->|Wanted runs| Work
+    Work -->|Read wanted runs| Dispatch[Dispatch]
+    Dispatch -->|Commit claim and seats| Work
+    Dispatch -->|Drive attempt| Worker[Worker]
+    Worker -->|Report result| Dispatch
+    Dispatch -->|Record settlement| Work
+```
 
-A fact says one thing that happened to an item, a run, an attempt or a deployment version. Read
-[the facts](./facts.md) for the fact types, their published schemas, and the rules that keep a
-consumer on an older version working. Read the [record design](../design/boxxy/record.md) for the
-stream of facts and its delivery to consumers.
+A flow describes how an item moves forward. A wanted run is work the flow has asked for under a key.
+A claim creates an attempt for that run. The flows, recipes and scheduling policy come from the
+deployment. A version is a checked build of that deployment. A fact records what happened for
+delivery outside the store.
 
-## The API
+## From a request to a claim
 
-Every command a person or an agent runs is one procedure in boxxy's API contract. Read
-[the API contract](./contract.md) for how procedures are named, what each one's effect means, and
-the errors a call can answer.
+The CLI and MCP tools share the served API. Before executing a procedure, the server validates its
+input against the contract and runs middleware. When the middleware chain refuses a call, the server
+records `call.refused` and skips the procedure. See
+[access checks and delegated calls](system/access-control.md) before changing this boundary.
 
-The server serves the contract behind the server install's middleware, which names each caller. Read
-[the server](./server.md) for what refuses a call, what the server records for a refusal, and what
-the server starts with its plug-ins.
+With `item.file`, the caller gets confirmation of a new filing once the server commits the item and
+its filing fact. If middleware accepts the call and the key exists, the server returns
+`filed: false` even without a live version. To file a new key, the server needs a live version and
+must route the item successfully. Evaluate outside the write transaction. Discard results if the
+item's change count differs from what refresh read. See
+[flow selection and replay](work/flow-replay.md).
 
-boxxy's own sink and reporter are plug-ins that append each fact and each report to a JSON-lines
-file. Read [the JSONL sink and reporter](./jsonl-plugins.md) for what each line holds and when a
-line repeats.
+Dispatch claims stored wanted runs. It reserves seats and records the attempt and its claim fact in
+one transaction, so a worker starts from a committed claim. Dispatch uses the live version's
+[scheduling policy](work/scheduling.md) and the recipe from the version that produced the run. See
+how dispatch calls a worker and reconciles its reply in [attempts](work/attempts.md).
 
-The GitHub plug-in merges a pull request for a flow, only at the heads the flow names and only once
-every required check is green there. Read [the GitHub plug-in](./github-plugin.md) for the merge
-rule and where the job refuses to write.
+## Processes
 
-boxxy's agent worker is a plug-in that runs each agent attempt as a Claude Code session in a git
-worktree of its own. Read [the SDK worker](./worker-agent-sdk.md) for an agent's scope, the
-workspace it keeps, and how it counts a resumed session's usage.
+```mermaid
+flowchart LR
+    CLI[CLI] -->|HTTP /rpc| Server[Server process]
+    MCP[MCP client] -->|HTTP /mcp| OAuth[Optional OAuth handler]
+    OAuth -->|Verified request| Server
+    OAuth --> Auth[(OAuth store)]
+    Server <-->|IPC| Eval[Evaluator child processes]
+    Server --> Work[(Work store)]
+    Server -->|Worker interface| Hosts[Plug-in worker hosts]
+    Hosts -->|According to worker| External[Commands or agent sessions]
+```
 
-boxxy's process worker is a plug-in that runs a step as one command in a folder of its own, a git
-worktree of the run's repo when it names one. It passes the folder, the exit code and the output to
-the `outcome` callback that the tool's plug-in gives. Read [the process worker](./worker-process.md)
-for the command's environment, `stop` and usage.
+In the server install, wire the store, middleware and plug-in hosts into one server process. Hosted
+functions run in that process. The evaluator child processes run deployment code and return
+decisions over IPC. Keep attempt effects behind a worker host, and follow
+[evaluator isolation](deployment/evaluator-isolation.md) before enabling drafts.
 
-The `boxxy` command is generated from that contract. It builds and checks a deployment's working
-tree without a server, and calls the server for every other command. Read [the CLI](./cli.md) for
-what the local check skips, which files the CLI reads, and the exit code of each error family.
+## Stores
 
-## Declarations
+The SQLite work store holds items and replay history, the latest evaluations and wanted runs,
+attempts, seats and pool backoffs. It also holds the outbox and its delivery cursors. The store
+rolls back a settlement history write without a matching fact. See
+[facts and delivery](records/facts-and-delivery.md).
 
-A plug-in declares its steps, workers, recipes, functions, processes, flows, item types and sources
-with the kit. A deployment declares its own steps, recipes, flows, item types and sources, its
-limits and pools, and the plug-ins it gathers, and takes every worker from those plug-ins. Read
-[the kit](./kit.md) for what the types refuse, what the check faults, and how a recipe runs a
-function or a process.
+The optional OAuth adapter stores credentials and grants in SQLite. The agent worker keeps session
+records and worktrees on disk so it can resume with the same files on a later attempt and account
+for that attempt's [usage](records/attempt-usage.md).
 
-## Evaluation
+The server keeps loaded versions, drafts and try cleanup tracking in memory. After a restart, use
+`versions.put` to load a live version and resume refresh and claims. Dispatch needs the recipe's
+version to resume an open attempt. See [deployment versions](deployment/versions.md).
 
-The engine replays an item's flow against the item's history, and gives the runs the item wants and
-its verdict. Read [the engine](./engine.md) for how a key binds to one effect, how a run's result
-and its attempts come from the history, and when an item holds.
+## Background passes
 
-A deployment's own tests drive its flows through the engine with history fixtures. Read
-[flow tests](./flow-tests.md) for what a fixture checks and how a pulled history loads.
+The server runs dispatch, delivery, draft expiry and try cleanup on separate timers. Each loop waits
+for its current pass to finish before scheduling the next one, even after a pass throws. With a live
+version, dispatch runs refresh and claim steps before moving open attempts forward. Delivery reads
+committed facts for sinks and sends selected facts to reporters, so downstream receipt can lag
+behind a successful write.
 
-In the server, a flow runs only in an evaluator, a child process that loads one version's bundle.
-Read [versions and the evaluator](./versions.md) for how source files become a version, what a
-bundle may import, and what keeps an evaluation the same from one request to the next.
+The owner tests a draft in a try. The server pins the try's work items to the draft version. When a
+draft expires, the server puts open items from its tracked tries on hold. For a tracked try, the
+server waits for the root item to end and its attempts to close before asking plug-ins to clean up
+their work. See [tries](work/tries.md).
 
-## Dispatch
-
-Dispatch stores each item's evaluation with the runs it wants, and claims the next run under the
-deployment's limits and pools. Read [dispatch](./dispatch.md) for how a run gets its pool and sort
-key, how the claim walks the pools, and the store that holds both. Read
-[items and the refresh loop](./items.md) for how an item is filed, routed and ended, and how the
-refresh loop keeps each item's evaluation fresh.
-
-## The repo
-
-- [Layout](./repo/layout.md) covers the packages, which package may import which, and where a file
-  goes.
-- [Tech stack](./repo/tech-stack.md) covers the libraries and the repo's setup files.
-- [How boxxy ships](./repo/release.md) covers the npm release of every `@boxxy/*` package at one
-  version.
-- [Verify maps](./repo/verify-maps.md) covers what a verify verdict proves.
+The optional OAuth adapter runs its own sweep for expired tokens and unfinished sign-ins.

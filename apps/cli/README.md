@@ -3,50 +3,48 @@
 
   <p>
     <a href="https://www.npmjs.com/package/@boxxy/cli"><img src="https://img.shields.io/npm/v/@boxxy/cli" alt="npm version"></a>
-    <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
+    <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
   </p>
 
   <p>
-    <a href="../../docs/architecture/cli.md">Documentation</a>
+    <a href="../../docs/README.md">Documentation</a>
   </p>
 </div>
 
-Build and check a boxxy deployment in its own repo, and call a boxxy server for the rest: the plan,
-drafts, tries and items. Each command is one procedure of boxxy's API contract.
+**@boxxy/cli** builds and checks a deployment locally and calls the server for drafts, tries and
+items.
 
 ## Install
 
-Install the package from [npm](https://www.npmjs.com/package/@boxxy/cli) with Bun, as a dev
-dependency of the deployment, at the version of the deployment's other `@boxxy/*` packages:
+Use Bun 1.3 or newer and Git.
 
 ```bash
 bun add --dev @boxxy/cli
 ```
 
-The package runs on [Bun](https://bun.sh) 1.3 or newer.
-
 ## Usage
 
-Run `boxxy build` and `boxxy check` from the deployment's root. They need no server:
+Run `boxxy build` and `boxxy check` from the deployment's root. Both commands run without a server.
 
 ```console
 $ boxxy check
 {"version":"3f9c…","faults":[],"bindings":[]}
 ```
 
-Set `BOXXY_URL` to the server's origin, and `BOXXY_TOKEN` to your caller token, before you run a
-command that calls the server:
-
-```bash
-export BOXXY_URL=https://boxxy.example
-export BOXXY_TOKEN='<caller_token>'
-boxxy plan --human
-```
+List server items with `boxxy item list`.
 
 ## Features
 
-- Every command prints one line of JSON on stdout, and `--human` prints readable text.
-- A refusal goes to stderr as `{ "error": { "code", "message", "next", "family" } }`, where `next`
-  is a command you can run as it is written.
-- `boxxy check` lists every fault of the build and of the deployment's declarations at once, and
-  exits with 1 when it finds any.
+- **[Local checks](../../docs/architecture/deployment/versions.md#admission-and-live-contracts):**
+  Check a deployment before sending it to the server.
+- **[Refusals](../../docs/architecture/overview.md#from-a-request-to-a-claim):** Look for a
+  suggested command in `next`.
+
+## Configuration
+
+Set `BOXXY_URL` to the server's origin. For bearer authentication, set `BOXXY_TOKEN`. See the
+[environment settings](./src/main.ts).
+
+## Documentation
+
+Read the [boxxy documentation](../../docs/README.md).

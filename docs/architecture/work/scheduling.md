@@ -1,0 +1,85 @@
+# Scheduling
+
+boxxy places wanted runs when it refreshes an item and reserves capacity when it claims a run. The
+live deployment supplies the scheduling policy, even for a run whose item is pinned to a draft. The
+scheduler uses stored placement and order to pick a run, which keeps deployment code outside the
+claim transaction. The scheduler checks pool backoff and available seats at claim time so competing
+claims share capacity.
+
+```mermaid
+flowchart LR
+    Replay[Flow replay] -->|Wanted starts| Placement[Live placement and ordering]
+    Placement -->|Pool and sort key| Wanted[Stored wanted runs]
+    Wanted --> Claim[Claim transaction]
+    Backoff[Pool backoff] --> Claim
+    Limits[Live limits and held seats] --> Claim
+    Claim -->|Attempt and reserved seats| Dispatch[Attempt dispatch]
+```
+
+A wanted run comes from a start that replay marks as `wanted`. The assigned pool computes a sort
+key, an ordered list of values that ranks the run within that pool. Backoff is a pause on new claims
+from a pool. A seat is one unit of capacity held by an attempt in a named limit.
+
+See [Flow replay](./flow-replay.md) for how replay produces starts and refresh guards its writes.
+See [Attempts](./attempts.md) for what happens after the claim commits.
+
+## Placement
+
+The flow and recipes come from the item's version. The live evaluator picks the first pool whose
+`takes` matches the run. For a matched run, refresh stores the pool name and its `order` result. The
+scheduler matches pools and limits against the same text fields, so a start field can change both
+the run's pool and which limits count it. Start fields can override scalar item fields, and the
+run's own identity fields take precedence over both. The evaluator passes the stored item fields to
+the pool's `order`. If `order` uses those fields, the owner can edit the item to change its
+priority.
+
+The deployment check can reject a runnable step with `no-pool`. The check looks for pools that could
+take the step. Refresh checks item-field and version conditions. If ordering succeeds, the scheduler
+skips runs that matched no pool. They stay wanted without placement. When refresh records an
+ordering failure, including an invalid sort key, it holds the item with a flow fault. Refresh stores
+no wanted runs from the failed evaluation, so the scheduler cannot claim any of them.
+
+Refresh marks an open item on live as stale when its last evaluation used a different version. Fresh
+pinned items keep their placement when the live version changes. At claim time, the scheduler uses
+the stored sort key and looks up the pool by name. If you change which runs a pool matches, a fresh
+pinned run can stay in that pool. If you remove the pool, the run can stay waiting. With no live
+version loaded, the scheduler skips refresh and claims.
+
+## Claim order
+
+The scheduler checks pools in the order the live deployment declares them and skips stale wanted
+runs. Within a pool, it compares sort keys in ascending order, then breaks ties by oldest wanted
+time, item key and run key. Preserve the wanted time while a key stays wanted across refreshes, and
+carry it through an attempt so the next claim can still use its original age to break a tie. An
+explicit retry resets that age. When a full limit blocks a run, the scheduler can still claim later
+runs that fit.
+
+Use `item.why` to inspect a stored run. For a wanted run with a pool, `ahead` counts fresh runs that
+rank ahead of it in the same pool and fit under current limits. Read `ahead` as a count within that
+pool because it ignores backoff and earlier pools.
+
+## Pool backoff
+
+The store records the backoff deadline and the count of qualifying returns under the attempt's pool
+name. A return for worker capacity, an unavailable host or a usage limit sets the deadline in the
+same transaction that frees the attempt's seats. With each successive qualifying return, the pause
+doubles up to a maximum. Until the deadline, the scheduler skips that pool and can claim from later
+pools. Once the deadline passes, the scheduler can claim from the pool again and the count stays the
+same. A non-cancelled settlement clears the count and deadline, even on failure. Cancellation and a
+return for a lost worker leave the backoff as it was.
+
+## Seats
+
+The scheduler matches the run's stored fields against the live `counts` filters. It reserves one
+seat in each matching limit when it claims a run, so runs in different pools share capacity when the
+same limit counts them. The store counts seats by limit name from the reservations made at claim
+time. The scheduler applies policy changes to new claims. Existing attempts keep their reservations
+until they settle or return, so a lower maximum can block new claims without ending an attempt.
+
+Keep selection and reservation in the same SQLite write transaction. The store locks out other
+writers before reading capacity, so they cannot claim the same free seat. In the same transaction,
+the store records the starting attempt, its seats and the `attempt.claimed` fact and removes the
+wanted run. The store marks the item stale so another claim for that item waits for replay to
+account for the new attempt. On rollback, the run stays available and no partial reservation
+remains. Dispatch contacts the worker after commit, so attempts hold seats while starting, running
+or closing.
