@@ -6,7 +6,7 @@ import { createSubprocessHost } from '../src/create-subprocess-host.ts';
 import { buildRefreshRequest } from '../src/test-utils/build-refresh-request.ts';
 import { refreshFlow } from '../src/test-utils/constants.ts';
 
-// The versions design's budget: a refresh of 20,000 items through one warm evaluator in 60 seconds.
+// The budget: a refresh of 20,000 items through one warm evaluator in 60 seconds.
 const itemCount = 20_000;
 
 export default defineBench({

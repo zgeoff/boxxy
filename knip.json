@@ -1,7 +1,7 @@
 {
   "$schema": "./node_modules/knip/schema.json",
-  // repo-sync delivers .claude/ verbatim, and the design sketches only show the planned shapes
-  "ignore": [".claude/**", "docs/design/boxxy/sketches/**"],
+  // repo-sync delivers .claude/ verbatim
+  "ignore": [".claude/**"],
   // the shared oxlint config loads the plugin, and the agent hooks stub in .claude/ imports
   // the package, so knip sees neither
   "ignoreDependencies": ["@stylistic/eslint-plugin", "@zgeoff/agent-hooks"],

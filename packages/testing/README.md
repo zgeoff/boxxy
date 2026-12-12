@@ -47,8 +47,8 @@ test('a review that asks for changes sends its notes to a second write', async (
 
 ## Features
 
-- **[Test history](../../docs/design/boxxy/dev-loop.md):** Build or load a history and replay its
-  flow.
+- **[Test history](../../docs/architecture/work/flow-replay.md):** Build or load a history and
+  replay its flow.
 
 ## Documentation
 

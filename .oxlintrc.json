@@ -5,21 +5,15 @@
     "node": true,
     "es2024": true
   },
-  "ignorePatterns": [
-    ".agents/**",
-    ".claude/**",
-    ".reviews/**",
-    ".worktrees/**",
-    "docs/design/boxxy/sketches/**"
-  ],
+  "ignorePatterns": [".agents/**", ".claude/**", ".reviews/**", ".worktrees/**"],
   "rules": {
     // a name that a port or a library fixes, which the code can't rename
     "zgeoff/function-verb": ["error", { "exemptNames": ["fetch"] }],
-    // names the versions design fixes: the one build function, which awaits the bundler port, and
+    // names fixed by the ports: the one build function, which awaits the bundler port, and
     // the evaluator port's `parse`, which awaits the evaluator process
     "zgeoff/verb-contract": ["error", { "exemptNames": ["buildVersion", "parse"] }],
-    // the shared config's abbreviations less `proc`, the name the kit's design gives the worker that
-    // runs a process; the rule's `allowedKeys` covers object keys only, never a function's name
+    // the shared config's abbreviations less `proc`, the name of the worker that runs a
+    // process; the rule's `allowedKeys` covers object keys only, never a function's name
     "zgeoff/no-abbreviated-names": [
       "error",
       {

@@ -1,23 +1,21 @@
 # Working in boxxy
 
 boxxy decides which task a fleet of coding agents works on next, and measures what each task costs.
-The repo is being rebuilt to the [design](docs/design/boxxy/README.md): `main` holds only the
-packages the rebuild keeps. Make one change, from one task. Build what the task and its design doc
-specify, and keep the docs true: describe what you built in the architecture docs, and rewrite each
-sentence that your change makes false. Hand back an open pull request with green CI: watch its
-checks after each push, and fix each failure. Don't merge it: the repo owner merges every pull
-request.
+Make one change, from one task, and build what the task specifies. Describe what you built in the
+architecture docs, and rewrite each sentence that your change makes false. Hand back an open pull
+request with green CI: watch its checks after each push, and fix each failure. Don't merge it: the
+repo owner merges every pull request.
 
 These mistakes cost the most here:
 
-- code in a package that the [layout](docs/architecture/repo/layout.md) doesn't allow;
+- code in a package that the [layout](docs/decisions/0016-layout.md) doesn't allow;
 - a behaviour change with no change to the doc that describes the behaviour;
 - anything private pushed to this public repo.
 
 ## Key rules
 
-- [Before you start](#before-you-start): read the design index and the design doc for the part your
-  task builds, and load the skills your work needs.
+- [Before you start](#before-you-start): read the task's issue and the architecture doc for the
+  part it changes, and load the skills your work needs.
 - [Layout](#layout): follow the layout doc. Code under `modules/` and `libs/` does no I/O.
 - [Docs and decisions](#docs-and-decisions): change a doc in the same PR as the code.
 - [Verify before you hand off](#verify-before-you-hand-off): check each feature your change
@@ -30,13 +28,9 @@ These mistakes cost the most here:
 
 ## Before you start
 
-- Read the [design index](docs/design/boxxy/README.md) for the terms of the design and the design
-  doc for each part.
-- Read the design doc for the part your task builds, and each doc that doc links. When the task
-  names none, find the doc by its subject in the design index. When the index has none, build from
-  the task alone, and say so in the PR description.
-- When your change touches a part that is already built to the design, read its architecture doc
-  under `docs/architecture/`. For a part with no architecture doc, read its code.
+- When the task names an issue, read it and each doc it links.
+- Read the architecture doc under `docs/architecture/` for each part your change touches. For a
+  part with no architecture doc, read its code.
 - When the task names a pull request or an issue it depends on, check with `gh` that the pull
   request has merged, or that the issue is closed as completed. When it isn't, stop: open no pull
   request, and name that work in your reply.
@@ -59,7 +53,7 @@ These mistakes cost the most here:
 
 ## Layout
 
-Follow [the layout doc](docs/architecture/repo/layout.md) for packages, folders and imports, and
+Follow [the layout decision](docs/decisions/0016-layout.md) for packages, folders and imports, and
 read it before you add a package, a file or an import. The workspace has these kinds of package:
 
 - `apps/`: the programs. They build the adapters and pass them in.
@@ -78,10 +72,10 @@ read it before you add a package, a file or an import. The workspace has these k
 These checks enforce the layout in CI:
 
 - `turbo boundaries` fails on an import that the package's `turbo.json` tag doesn't allow.
-- The `zgeoff/import-zones` lint rule lets only the packages that the layout doc names import each
-  pinned third-party library, and fails when a file in `modules/` or `libs/` imports a Node module
-  for files, processes or the network. To add a new third-party library, add its pin to the layout
-  doc's list in the same PR.
+- The `zgeoff/import-zones` lint rule fails an import of a library that `.oxlintrc.json` lists from
+  a package it doesn't list for that library, and fails when a file in `modules/` or `libs/` imports
+  a Node module for files, processes or the network. To add a third-party library, list it and the
+  packages that may import it in `.oxlintrc.json` in the same PR.
 - oxlint's `no-restricted-globals` rule fails on any use of `Date`, `process` or `Bun` in
   `modules/` and `libs/`.
 
@@ -92,18 +86,9 @@ the checks keep the domain logic free of I/O, and
 ## Docs and decisions
 
 - **Change a doc in the same PR as the code that changes what it says.** When your change makes a
-  sentence in an architecture doc or a design doc false, rewrite that sentence in that PR.
-- `docs/architecture/` describes the built system, in the present tense. It holds only the repo
-  docs, in `docs/architecture/repo/`, until a part of the design is built. When you build part of a
-  design, describe what you built in the architecture doc that owns that part of the system. When
-  the part has no architecture doc, add one by the `docs-writing` skill's architecture docs
-  reference. Replace the built section of the design doc with a link to that architecture doc, so
-  each fact keeps one owner.
-- `docs/design/` holds a design until its work is built. A design is built when no section of it
-  describes code that the repo lacks. In the PR that builds its last unbuilt part:
-  1. Move each fact that still holds into the architecture doc that owns the fact's part of the
-     system.
-  2. Delete the design doc, and its line in the [design index](docs/design/boxxy/README.md).
+  sentence in an architecture doc false, rewrite that sentence in that PR.
+- `docs/architecture/` describes the built system, in the present tense. When your change alters
+  how a part behaves, update the architecture doc that owns that part.
 - Each fact has one doc that owns it. Link to that doc. Never copy the fact.
 - `docs/decisions/` holds the decision records. Each one records a choice the owner made, so add,
   change or remove one only when your task asks for it.
@@ -119,8 +104,7 @@ the checks keep the domain logic free of I/O, and
 
 Before you hand off a change to boxxy's code, load the `verify` skill, check each feature the change
 touches with `bun verify`, and publish the report to the pull request. When your change touches no
-feature, such as a docs change, say so in your reply. Read
-[Verify maps](docs/architecture/repo/verify-maps.md) for what a verdict proves.
+feature, such as a docs change, say so in your reply.
 
 ## Packages
 
