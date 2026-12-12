@@ -11,9 +11,9 @@
   </p>
 </div>
 
-**dispatch** claims the next wanted run that a pool holds and every limit has a seat for, runs each
-claimed attempt through its worker until it settles or returns, and stores each item's evaluation
-with the pool and sort key of each run it wants.
+**dispatch** claims the next eligible wanted run for which every matching limit has a free seat. It
+runs each claimed attempt through its worker until the attempt settles or returns. It stores each
+item's evaluation with the pool and sort key for each wanted run.
 
 ```ts
 import { claimNext } from '@boxxy/dispatch';

@@ -12,12 +12,12 @@
 </div>
 
 Build and check a boxxy deployment in its own repo. Use a boxxy server for drafts, tries and items.
-Each command is one procedure of boxxy's API contract.
+Each command corresponds to one procedure in boxxy's API contract.
 
 ## Install
 
-Install the package from [npm](https://www.npmjs.com/package/@boxxy/cli) with Bun, as a dev
-dependency of the deployment, at the version of the deployment's other `@boxxy/*` packages:
+Use Bun to install the package from [npm](https://www.npmjs.com/package/@boxxy/cli) as a dev
+dependency of the deployment. Match the version of the deployment's other `@boxxy/*` packages.
 
 ```bash
 bun add --dev @boxxy/cli
@@ -27,15 +27,15 @@ The package runs on [Bun](https://bun.sh) 1.3 or newer.
 
 ## Usage
 
-Run `boxxy build` and `boxxy check` from the deployment's root. They need no server:
+Run `boxxy build` and `boxxy check` from the deployment's root. Both commands run without a server.
 
 ```console
 $ boxxy check
 {"version":"3f9c…","faults":[],"bindings":[]}
 ```
 
-Set `BOXXY_URL` to the server's origin, and `BOXXY_TOKEN` to your caller token, before you run a
-command that calls the server:
+Before you run a command that calls the server, set `BOXXY_URL` to the server's origin and
+`BOXXY_TOKEN` to your caller token.
 
 ```bash
 export BOXXY_URL=https://boxxy.example
@@ -47,7 +47,7 @@ boxxy item list
 
 - The CLI prints JSON Lines to stdout for `boxxy try get` and one JSON line for other results. Use
   `--human` for readable text.
-- A refusal goes to stderr as `{ "error": { "code", "message", "next", "family" } }`, where `next`
-  is a command you can run as it is written.
-- `boxxy check` lists every fault of the build and of the deployment's declarations at once, and
-  exits with 1 when it finds any.
+- The CLI prints a refusal to stderr as `{ "error": { "code", "message", "next", "family" } }`.
+  You can run the command in `next` as written.
+- When the bundle builds and loads, `boxxy check` reports declaration faults. Otherwise, the command
+  reports the failure. The command exits with code 1 if it reports any fault.

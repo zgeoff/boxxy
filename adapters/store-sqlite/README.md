@@ -1,5 +1,5 @@
-**store-sqlite** keeps boxxy's store in one SQLite file: the stored evaluations, the wanted runs,
-the attempts, the seats, each item's history and the pools' back-offs.
+**store-sqlite** stores boxxy's evaluations, wanted runs, attempts, seats, item histories and pool
+back-offs in one SQLite file.
 
 ```ts
 import { createSQLiteStore, openStoreDatabase } from '@boxxy/store-sqlite';
@@ -8,4 +8,5 @@ const store = createSQLiteStore(await openStoreDatabase('/var/lib/boxxy/store.db
 ```
 
 Read [the work store](../../docs/architecture/overview.md#stores) for what SQLite holds and
-[scheduling](../../docs/architecture/work/scheduling.md#seats) for why a claim takes the write lock.
+[scheduling](../../docs/architecture/work/scheduling.md#seats) for why boxxy takes the write lock
+when it claims a run.

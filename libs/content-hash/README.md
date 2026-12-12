@@ -11,14 +11,14 @@
   </p>
 </div>
 
-**content-hash** gives boxxy stable SHA-256 hashes of JSON values and folders of files.
+**content-hash** computes stable SHA-256 hashes of JSON values and folders of files for boxxy.
 
-boxxy hashes recipes and deployment versions. A value hashes the same whatever the order of its
-object keys.
+boxxy hashes recipes and deployment versions. You get the same hash for a value regardless of how
+you order its object keys.
 
 ## Install
 
-Install the package from [npm](https://www.npmjs.com/package/@boxxy/content-hash) with Bun:
+Install the package from [npm](https://www.npmjs.com/package/@boxxy/content-hash) with Bun.
 
 ```bash
 bun add @boxxy/content-hash
@@ -40,8 +40,8 @@ hashTree([{ path: 'a.md', bytes: new TextEncoder().encode('x'), executable: fals
 
 ## Features
 
-- `formatCanonicalJson`, which writes a JSON value in the canonical form of
+- Use `formatCanonicalJson` to write a JSON value in the canonical form of
   [RFC 8785](https://www.rfc-editor.org/rfc/rfc8785).
-- `contentHash`, the SHA-256 hex of a value's canonical JSON, as a branded `ContentHash`.
-- `hashBytes`, the SHA-256 hex of a file's bytes.
-- `hashTree`, the content hash of a folder's files, whatever order the caller walks them in.
+- Use `contentHash` to get the hex SHA-256 hash of a value's canonical JSON as a branded `ContentHash`.
+- Use `hashBytes` to get the hex SHA-256 hash of a file's bytes.
+- Use `hashTree` to hash a folder's files. You get the same content hash in any traversal order.

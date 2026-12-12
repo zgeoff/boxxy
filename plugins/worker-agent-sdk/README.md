@@ -11,13 +11,14 @@
   </p>
 </div>
 
-Run a flow's agent steps as Claude Code sessions, each in a git worktree of its own, through the
-Claude Agent SDK.
+Run agent steps in Claude Code through the Claude Agent SDK. Each session for a repo gets its own
+Git worktree.
 
 ## Install
 
-Install the package from [npm](https://www.npmjs.com/package/@boxxy/worker-agent-sdk) with Bun, in
-the deployment and in the server install, at the version of their other `@boxxy/*` packages:
+Use Bun to install the package from [npm](https://www.npmjs.com/package/@boxxy/worker-agent-sdk) in
+both the deployment and the server install. Match the version of the other `@boxxy/*` packages in
+each.
 
 ```bash
 bun add @boxxy/worker-agent-sdk
@@ -37,8 +38,7 @@ import { draft, draftOptions } from './draft.ts';
 export const draftV1 = defineRecipe(draft, { ...draftOptions, worker: agentSession });
 ```
 
-Give the server install the folder the worker keeps its work in, and each agent's environment and
-tools:
+In the server install, set the worker's work folder and each agent's environment and tools.
 
 ```ts
 import { workerAgentSdk } from '@boxxy/worker-agent-sdk/server';
@@ -54,14 +54,16 @@ const plugin = workerAgentSdk({
 });
 ```
 
-Set the repo that holds the skills, and the commit to copy them from, in the deployment's settings
-for the plug-in: `{ 'worker-agent-sdk': { skills: { source: 'acme/skills', ref: '<commit>' } } }`.
+In the deployment's plug-in settings, set the repo and commit to copy skills from with
+`{ 'worker-agent-sdk': { skills: { source: 'acme/skills', ref: '<commit>' } } }`.
 
 ## Features
 
-- Each agent's process gets the environment its entry names, and nothing of the server's.
+- The worker gives each agent process only the environment variables you set for that agent.
 - The server refuses a recipe that requests tools outside the agent's list. If you set `steps`
   for an agent or add the step to `requireListed`, list the step in the agent's `steps`.
-- A continued run resumes its session, and reports only its own usage, by model.
-- A session stopped at the account's usage limit reads `usage-limit`, so dispatch returns the
-  attempt.
+- The worker resumes a session if it finds the session record and original folder for the same
+  repo. Otherwise the worker starts a new session. The worker reports available usage per attempt
+  and model.
+- When a session stops at the account's usage limit, the worker reports `usage-limit`, so dispatch
+  returns the attempt.

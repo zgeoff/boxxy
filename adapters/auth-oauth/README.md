@@ -11,15 +11,15 @@
   </p>
 </div>
 
-**auth-oauth** opens boxxy's public door: your assistant reaches your MCP tools from anywhere, with
-a grant you approved with a passkey.
+**auth-oauth** handles OAuth so your assistant can reach your boxxy MCP tools from anywhere using a
+grant you approved with a passkey.
 
-The OAuth server is [`@zgeoff/mcp-auth`](https://www.npmjs.com/package/@zgeoff/mcp-auth); this
-package opens it on boxxy's auth database, with boxxy's scopes and table names.
+The adapter runs the [`@zgeoff/mcp-auth`](https://www.npmjs.com/package/@zgeoff/mcp-auth) OAuth
+server on boxxy's auth database and uses boxxy's scopes and table names.
 
 ## Install
 
-Install the package from [npm](https://www.npmjs.com/package/@boxxy/auth-oauth) with Bun:
+Install the package from [npm](https://www.npmjs.com/package/@boxxy/auth-oauth) with Bun.
 
 ```bash
 bun add @boxxy/auth-oauth
@@ -29,7 +29,7 @@ The package runs on [Bun](https://bun.sh) 1.3 or newer.
 
 ## Usage
 
-Use your existing door options and server parts.
+Pass your existing OAuth options to `createPublicDoor` and your server parts to `startServer`.
 
 ```ts
 import { createPublicDoor } from '@boxxy/auth-oauth';
@@ -50,11 +50,10 @@ started.resolve(server);
 - **[Passkey sign-in](../../docs/architecture/system/access-control.md#caller-identity):** Approve
   or revoke OAuth access for your assistant.
 - **[Call scopes](../../docs/architecture/system/access-control.md#read-and-write-scopes):** Require
-  a matching scope when OAuth middleware names the caller.
+  a matching scope when OAuth middleware identifies the caller.
 - **[Service clients](../../docs/architecture/system/access-control.md#caller-identity):** Exchange
   a service client's secret for an access token.
 
 ## Documentation
 
-Read [decision 0018](../../docs/decisions/0018-public-owner-mcp.md) for the decision behind the
-public door.
+Read why boxxy has a public OAuth endpoint in [decision 0018](../../docs/decisions/0018-public-owner-mcp.md).

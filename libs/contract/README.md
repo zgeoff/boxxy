@@ -11,15 +11,15 @@
   </p>
 </div>
 
-**contract** is the [oRPC](https://orpc.dev) contract of boxxy's API: one procedure per command,
-each with its effect and the errors it declares.
+**contract** defines one [oRPC](https://orpc.dev) procedure for each boxxy command, with its inputs,
+outputs, effect and declared errors.
 
-The boxxy server serves the contract, and the boxxy CLI and MCP tools are generated from it, so
-every caller gets the same inputs, outputs and errors.
+The CLI uses the contract to generate commands and runs `build` and `check` locally. The server
+exposes the other procedures through RPC and MCP.
 
 ## Install
 
-Install the package from [npm](https://www.npmjs.com/package/@boxxy/contract) with Bun:
+Use Bun to install the package from [npm](https://www.npmjs.com/package/@boxxy/contract).
 
 ```bash
 bun add @boxxy/contract
@@ -51,10 +51,10 @@ console.log(filed.item, procedures['item.file'].effect);
 
 ## Features
 
-- `contract`, the router of every procedure, such as `item.send` and `draft.put`.
-- `procedures`, each procedure's `effect` and local-only mark by its dotted name, for middleware
-  that matches on a call's name.
-- `declaredErrors`, every declared error with its default message, `next` command and family.
-- Each procedure's MCP tool name and description, in the metadata that `@orpc/mcp` reads.
-- `findProcedureMeta`, which reads a procedure's name, effect and local-only mark off the procedure.
+- Use the `contract` router to access any procedure, such as `item.send` or `draft.put`.
+- In middleware that matches calls by name, look up a procedure's `effect` and local-only mark in
+  `procedures` using its dotted name.
+- Look up any declared error's default message, `next` command and family in `declaredErrors`.
+- Find each procedure's MCP tool name and description in the metadata that `@orpc/mcp` reads.
+- Pass a procedure to `findProcedureMeta` to get its name, effect and local-only mark.
 - The `DeclaredError`, `Effect` and `ErrorFamily` types.

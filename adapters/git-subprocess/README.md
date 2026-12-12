@@ -15,7 +15,7 @@
 
 ## Install
 
-Install the package from [npm](https://www.npmjs.com/package/@boxxy/git-subprocess) with Bun:
+Use Bun to install the package from [npm](https://www.npmjs.com/package/@boxxy/git-subprocess).
 
 ```bash
 bun add @boxxy/git-subprocess
@@ -34,16 +34,16 @@ const readGit = createGitReader();
 
 ## Features
 
-- `createGitRunner(env)` returns a function that runs `git` with the arguments in an optional
-  folder, and gives the exit code with stdout and stderr as one text. Git gets `env` without the
-  variables that point it at another repository, and never waits for a password.
-- `createGitReader()` returns a function that runs `git` with the arguments, and gives the exit code
-  with the bytes git printed to stdout and the text it printed to stderr. When the machine has no
-  `git`, it gives exit code 127 and the reason in `stderr`.
-- Neither function throws on a non-zero exit code. `runGit` rejects on any spawn error. `readGit`
+- Use `createGitRunner(env)` to get a function that runs `git` with the given arguments. You can
+  specify a working directory. The function returns the exit code and combines stdout and stderr
+  into one string. The runner strips repository overrides from `env` and disables Git's terminal
+  password prompts.
+- Use `createGitReader()` to get a function that runs `git` with the given arguments. The function
+  returns the exit code, stdout as bytes and stderr as text. If Git is missing, `readGit` returns
+  exit code 127 and puts the reason in `stderr`.
+- Both functions return nonzero exit codes. `runGit` rejects on any spawn error. `readGit`
   rejects on spawn errors except when Git is missing.
 
 ## Documentation
 
-For where the adapter sits in the workspace, see the
-[layout](../../docs/decisions/0016-layout.md#decision).
+See the [workspace layout](../../docs/decisions/0016-layout.md#decision) for where the adapter belongs.

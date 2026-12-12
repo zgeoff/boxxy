@@ -11,19 +11,12 @@
   </p>
 </div>
 
-**boxxy** orchestrates my coding agents ^_^
+**boxxy** runs work through steps you define in a deployment. Choose your server's plug-ins and
+configure the workers that boxxy uses to run each step. Boxxy records how each attempt ends and any
+usage the worker reports.
 
-It ties my whole ecosystem together:
-
-- [atc](https://github.com/zgeoff/atc) wrangles the agent sessions.
-- [impz](https://github.com/zgeoff/impz) gives each session a machine of its own.
-- [noslop](https://github.com/zgeoff/noslop) reviews what the agents write.
-- [wringer](https://github.com/zgeoff/wringer) checks that it works.
-- [pepys](https://github.com/zgeoff/pepys) keeps the receipts.
-
-boxxy is being rebuilt around a small core that knows nothing about software work. The
-[design](./docs/design/boxxy/README.md) describes the rebuild. Start the server with `startServer`
-from [`@boxxy/server`](./apps/server/README.md). Run `boxxy` from
+The rebuild centers on a small core with no logic specific to software work. Start the server with
+`startServer` from [`@boxxy/server`](./apps/server/README.md). Run `boxxy` from
 [`@boxxy/cli`](./apps/cli/README.md) to build and check deployments and call the server.
 
 ## Documentation
@@ -33,5 +26,5 @@ Find the 22 packages configured for publication in the
 [workspace layout](./docs/decisions/0016-layout.md#decision) for the package roles. From the repo
 root, run `bun install` with the [pinned Bun version](./.bun-version). Run `bun run typecheck`,
 `bun run lint`, `bun run test`, and `bun run check:docs`. Read the
-[design](./docs/design/boxxy/README.md) for the rebuild, [docs/decisions/](./docs/decisions/) for
-the decisions, and [AGENTS.md](./AGENTS.md) for the checks and the rules for working in this repo.
+[rebuild design](./docs/design/boxxy/README.md) and the [decision records](./docs/decisions/).
+Follow [AGENTS.md](./AGENTS.md) for the repo's checks and working rules.

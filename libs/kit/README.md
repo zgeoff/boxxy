@@ -11,13 +11,13 @@
   </p>
 </div>
 
-Write a boxxy deployment and its plug-ins as typed declarations. The types refuse a recipe that a
-deployment could never run, and `checkDeployment` finds the faults that need no server install.
+Write typed declarations for a boxxy deployment and its plug-ins. TypeScript checks each recipe's
+worker settings. Run `checkDeployment` to find duplicate names and recipes with unlisted workers.
 
 ## Install
 
-Install the package and zod from [npm](https://www.npmjs.com/package/@boxxy/kit) with
-[Bun](https://bun.sh) 1.3 or newer:
+Use [Bun](https://bun.sh) 1.3 or newer to install the package and zod from
+[npm](https://www.npmjs.com/package/@boxxy/kit).
 
 ```bash
 bun add @boxxy/kit zod
@@ -26,7 +26,7 @@ bun add @boxxy/kit zod
 ## Usage
 
 Route an item type to `reviewFlow`, add a pool for `check`, and install a plug-in that hosts
-`checker`. Follow the [example deployment](../../examples/deployment/README.md) for the rest.
+`checker`. Finish with the [example deployment](../../examples/deployment/README.md).
 
 ```ts
 import { defineFlow, defineRecipe, defineStep, defineWorker, end, hold } from '@boxxy/kit';
@@ -59,12 +59,12 @@ export const reviewFlow = defineFlow({
 
 ## Features
 
-- `defineStep`, `extendStep`, `defineWorker` and `defineRecipe`, which bind a step to a worker.
-- `defineFunction`, `fn`, `defineProcess` and `proc`, which run a function or a process as a worker.
-- `defineFlow`, with `end`, `hold` and `first`, which orders an item's work and races its runs.
-- `defineItemType`, `defineSource`, `defineLimit` and `definePool`, which file, cap and queue work.
-- `definePlugin`, `defineDeployment` and `checkDeployment`, which gather declarations under a name
-  and return every fault in a deployment at once.
-- `defineReporter`, `hostFunction` and `hostReporter`, which deliver a flow's reports and host a
-  function or a reporter from `@boxxy/kit/server`.
-- `Input`, `Outcome`, `Settings`, `Item`, `Message` and `Report`, which read back a type.
+- Bind a step to a worker with `defineStep`, `extendStep`, `defineWorker` and `defineRecipe`.
+- Run a function or a process as a worker with `defineFunction`, `fn`, `defineProcess` and `proc`.
+- Order an item's work and race its runs with `defineFlow`, `end`, `hold` and `first`.
+- File, cap and queue work with `defineItemType`, `defineSource`, `defineLimit` and `definePool`.
+- Gather declarations under a name with `definePlugin` and `defineDeployment`. Use `checkDeployment`
+  to get every fault in a deployment at once.
+- Deliver a flow's reports with `defineReporter`. Host a function or a reporter with `hostFunction`
+  or `hostReporter` from `@boxxy/kit/server`.
+- Get the corresponding types with `Input`, `Outcome`, `Settings`, `Item`, `Message` and `Report`.

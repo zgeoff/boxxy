@@ -18,7 +18,7 @@ the attempt's inputs from dispatch.
 
 ## Install
 
-Install the package from [npm](https://www.npmjs.com/package/@boxxy/prompt-template) with Bun:
+Install the package from [npm](https://www.npmjs.com/package/@boxxy/prompt-template) with Bun.
 
 ```bash
 bun add @boxxy/prompt-template
@@ -58,6 +58,7 @@ renderPromptTemplate('{{title}}: {{ outcome }}', values); // 'Add a retry: Uploa
 
 ## Features
 
-- `promptPlaceholders`, the names a template may use.
-- `findPromptTemplateFault`, which returns why a template cannot render, or `null` when it can.
-- `renderPromptTemplate`, which renders a template with a value for each placeholder.
+- Find the allowed placeholder names in `promptPlaceholders`.
+- Call `findPromptTemplateFault` to check a template. The function returns the reason the template
+  cannot render, or `null` if it can.
+- Call `renderPromptTemplate` to render a template with a value for each placeholder.
