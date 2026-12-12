@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.9.12](https://github.com/zgeoff/boxxy/compare/@boxxy/versions@0.9.11...@boxxy/versions@0.9.12) (2026-12-12)
+
+
+### Features
+
+* **server:** let an install run each evaluator in a sandbox command ([#512](https://github.com/zgeoff/boxxy/issues/512)) ([61d6ff4](https://github.com/zgeoff/boxxy/commit/61d6ff44933f130222df0e30e8dedf1e1bc78e6e))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @boxxy/content-hash bumped to 0.9.12
+    * @boxxy/engine bumped to 0.9.12
+    * @boxxy/kit bumped to 0.9.12
+    * @boxxy/model bumped to 0.9.12
+
 ## [0.9.11](https://github.com/zgeoff/boxxy/compare/@boxxy/versions@0.9.10...@boxxy/versions@0.9.11) (2026-12-11)
 
 ### Miscellaneous Chores
