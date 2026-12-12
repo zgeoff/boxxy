@@ -5,7 +5,7 @@ import { grantScopes } from '../utils/grant-scopes.ts';
 import type { GrantScope } from '../utils/types.ts';
 import { serviceTokenPrefix } from './constants.ts';
 
-// The package's parser, with two departures that the public door's design explains: a file of no
+// The package's parser, with two departures: a file of no
 // clients parses, so removing the last client revokes it, and a client with a static token is
 // refused, since anyone who read the file could send that token. No reason quotes the file.
 export function parseServiceTokenText(text: string): ParsedServiceTokenFile<GrantScope> {

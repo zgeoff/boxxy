@@ -1,10 +1,10 @@
 # Working in boxxy
 
 boxxy decides which task a fleet of coding agents works on next, and measures what each task costs.
-Make one change, from one task. Build what the task specifies, and keep the docs true: describe what you built in the architecture docs, and rewrite each
-sentence that your change makes false. Hand back an open pull request with green CI: watch its
-checks after each push, and fix each failure. Don't merge it: the repo owner merges every pull
-request.
+Make one change, from one task, and build what the task specifies. Describe what you built in the
+architecture docs, and rewrite each sentence that your change makes false. Hand back an open pull
+request with green CI: watch its checks after each push, and fix each failure. Don't merge it: the
+repo owner merges every pull request.
 
 These mistakes cost the most here:
 
@@ -28,7 +28,7 @@ These mistakes cost the most here:
 
 ## Before you start
 
-- Read the task's issue, and each doc it links.
+- When the task names an issue, read it and each doc it links.
 - Read the architecture doc under `docs/architecture/` for each part your change touches. For a
   part with no architecture doc, read its code.
 - When the task names a pull request or an issue it depends on, check with `gh` that the pull
@@ -72,8 +72,8 @@ read it before you add a package, a file or an import. The workspace has these k
 These checks enforce the layout in CI:
 
 - `turbo boundaries` fails on an import that the package's `turbo.json` tag doesn't allow.
-- The `zgeoff/import-zones` lint rule lets only the packages that `.oxlintrc.json` names import each
-  pinned third-party library, and fails when a file in `modules/` or `libs/` imports a Node module
+- The `zgeoff/import-zones` lint rule fails an import of a pinned third-party library from any package
+  that `.oxlintrc.json` doesn't list for it, and fails when a file in `modules/` or `libs/` imports a Node module
   for files, processes or the network. To add a new third-party library, add its zone to
   `.oxlintrc.json` in the same PR.
 - oxlint's `no-restricted-globals` rule fails on any use of `Date`, `process` or `Bun` in
