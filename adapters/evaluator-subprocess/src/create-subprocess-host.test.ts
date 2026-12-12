@@ -3,6 +3,7 @@ import type { EvaluatorRequest } from '@boxxy/engine';
 import { buildNoteDeployment } from '@boxxy/versions/test-utils/build-note-deployment';
 import { systemClock } from '@zgeoff/std';
 import { createSubprocessHost } from './create-subprocess-host.ts';
+import type { EvaluatorCommandPaths } from './create-subprocess-host.ts';
 
 function setupTest() {
   const host = createSubprocessHost({ clock: systemClock });
@@ -88,6 +89,96 @@ test('it gives an empty environment to the evaluator', async () => {
     kind: 'evaluated',
     evaluation: { verdict: { kind: 'hold', reason: 'undefined' } },
   });
+});
+
+test('it runs the evaluator after the command prefix, which it hands the runtime and entry paths', async () => {
+  const ctx = setupTest();
+  const received: EvaluatorCommandPaths[] = [];
+
+  // `env` sets the mark, keeps the environment and the IPC descriptor, then runs the rest of argv.
+  const host = createSubprocessHost({
+    clock: systemClock,
+    commandPrefix: (paths) => {
+      received.push(paths);
+
+      return ['/usr/bin/env', 'BOXXY_TEST_MARK=prefixed'];
+    },
+  });
+
+  const evaluator = host.start({
+    bundle: new TextEncoder().encode(
+      buildNoteDeployment({
+        run: "async () => kit.hold(kit.hold.constructor('return String(process.env.BOXXY_TEST_MARK)')())",
+      }),
+    ),
+    installed: { workers: ['writer'], functions: [], processes: [], reporters: [] },
+  });
+
+  onTestFinished(() => {
+    evaluator.stop();
+  });
+
+  const reply = await evaluator.request(ctx.evaluateRequest);
+
+  expect({ reply, received }).toStrictEqual({
+    reply: {
+      kind: 'evaluated',
+      evaluation: {
+        intents: [],
+        verdict: { kind: 'hold', reason: 'prefixed', key: null },
+        reads: [],
+        awaits: [],
+        faults: [],
+      },
+    },
+    received: [
+      { runtime: process.execPath, entry: expect.stringMatching(/\/run-evaluator\.ts$/u) },
+    ],
+  });
+});
+
+test('it fails a request whose command cannot start', async () => {
+  const host = createSubprocessHost({
+    clock: systemClock,
+    commandPrefix: () => ['/tmp/boxxy-test/no-such-command'],
+  });
+
+  const evaluator = host.start({
+    bundle: new TextEncoder().encode(buildNoteDeployment()),
+    installed: { workers: ['writer'], functions: [], processes: [], reporters: [] },
+  });
+
+  onTestFinished(() => {
+    evaluator.stop();
+  });
+
+  const reply = await evaluator.request({ kind: 'check', live: null });
+
+  expect(reply).toStrictEqual({
+    kind: 'load-failed',
+    message: expect.stringMatching(/^the evaluator command did not start: /u),
+  });
+});
+
+test('it fails a request whose command exits before the evaluator is ready', async () => {
+  // `env` runs `false`, which exits with code 1 before the evaluator starts.
+  const host = createSubprocessHost({
+    clock: systemClock,
+    commandPrefix: () => ['/usr/bin/env', 'false'],
+  });
+
+  const evaluator = host.start({
+    bundle: new TextEncoder().encode(buildNoteDeployment()),
+    installed: { workers: ['writer'], functions: [], processes: [], reporters: [] },
+  });
+
+  onTestFinished(() => {
+    evaluator.stop();
+  });
+
+  const reply = await evaluator.request({ kind: 'check', live: null });
+
+  expect(reply).toStrictEqual({ kind: 'load-failed', message: 'the evaluator exited with code 1' });
 });
 
 test('it kills an evaluation that passes the time limit, and answers the next request from a new evaluator', async () => {
@@ -202,6 +293,23 @@ test('it answers the next request from a new evaluator after one exits', async (
   expect({ exited, next }).toMatchObject({
     exited: { kind: 'load-failed', message: 'the evaluator exited with code 3' },
     next: { kind: 'evaluated', evaluation: { verdict: { kind: 'hold', reason: 'answered' } } },
+  });
+});
+
+test('it names the signal that ended an evaluator', async () => {
+  const ctx = setupTest();
+
+  const evaluator = ctx.startEvaluator(
+    buildNoteDeployment({
+      run: "async () => { kit.hold.constructor('process.kill(process.pid, \"SIGKILL\")')(); return kit.hold('answered'); }",
+    }),
+  );
+
+  const reply = await evaluator.request(ctx.evaluateRequest);
+
+  expect(reply).toStrictEqual({
+    kind: 'load-failed',
+    message: 'the evaluator was ended by SIGKILL',
   });
 });
 

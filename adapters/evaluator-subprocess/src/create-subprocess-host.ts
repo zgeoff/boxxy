@@ -11,21 +11,38 @@ import { childMessageSchema } from './child-message-schema.ts';
 import { loadLimitMs, requestLimitMs } from './constants.ts';
 import type { ParentMessage } from './parent-message-schema.ts';
 
+// the paths of the command that runs an evaluator
+export interface EvaluatorCommandPaths {
+  // the Bun runtime the evaluator runs on
+  readonly runtime: string;
+
+  // the evaluator's entry file, which imports the versions module, zod and `@zgeoff/std`
+  readonly entry: string;
+}
+
 export interface SubprocessHostOptions {
   readonly clock: Clock;
+
+  // Returns the argv before `[runtime, entry]`, such as a `bwrap` call; the host calls it per spawn.
+  // The command must keep its IPC file descriptor and environment, and end its child when killed.
+  readonly commandPrefix?: (paths: EvaluatorCommandPaths) => readonly string[];
 }
 
 // Starts each evaluator as a child process with an empty environment, which gets only its bundle
 // and each request over its IPC channel. An evaluator answers one request at a time.
 export function createSubprocessHost(options: SubprocessHostOptions): EvaluatorHost {
   return {
-    start: (load) => createEvaluatorProcess(load, options.clock),
+    start: (load) => createEvaluatorProcess(load, options),
   };
 }
 
+// how an evaluator's start ended: ready, or with the reply that fails the request waiting on it
+type Readiness =
+  | { readonly kind: 'ready' }
+  | { readonly kind: 'failed'; readonly reply: EvaluatorReply };
+
 interface ChildEvaluator {
-  // false when the evaluator exited, or passed the load limit, before it was ready
-  readonly ready: Promise<boolean>;
+  readonly ready: Promise<Readiness>;
   readonly ask: (request: EvaluatorRequest, limitMs: number) => Promise<EvaluatorReply>;
   readonly kill: () => void;
   readonly hasExited: () => boolean;
@@ -33,7 +50,10 @@ interface ChildEvaluator {
 
 const stoppedReply: EvaluatorReply = { kind: 'load-failed', message: 'the evaluator was stopped' };
 
-function createEvaluatorProcess(load: EvaluatorLoad, clock: Clock): EvaluatorProcess {
+function createEvaluatorProcess(
+  load: EvaluatorLoad,
+  options: SubprocessHostOptions,
+): EvaluatorProcess {
   let child: ChildEvaluator | null = null;
   let isStopped = false;
   let queue: Promise<void> = Promise.resolve();
@@ -45,22 +65,23 @@ function createEvaluatorProcess(load: EvaluatorLoad, clock: Clock): EvaluatorPro
 
     // An evaluator that crashed is replaced as one that timed out is. The child is kept while it
     // starts, so a stop kills it.
-    const current = child === null || child.hasExited() ? createChildEvaluator(load, clock) : child;
+    const current =
+      child === null || child.hasExited() ? createChildEvaluator(load, options) : child;
 
     child = current;
 
-    const isReady = await current.ready;
+    const readiness = await current.ready;
 
     if (isStopped) {
       return stoppedReply;
     }
 
-    if (!isReady) {
+    if (readiness.kind === 'failed') {
       current.kill();
 
       child = null;
 
-      return { kind: 'timed-out', limitMs: loadLimitMs };
+      return readiness.reply;
     }
 
     // A check loads the deployment for the first time, so it gets a load's limit.
@@ -102,8 +123,10 @@ function createEvaluatorProcess(load: EvaluatorLoad, clock: Clock): EvaluatorPro
 
 const evaluatorEntry = path.join(import.meta.dir, 'run-evaluator.ts');
 
-function createChildEvaluator(load: EvaluatorLoad, clock: Clock): ChildEvaluator {
-  const ready = Promise.withResolvers<boolean>();
+function createChildEvaluator(load: EvaluatorLoad, options: SubprocessHostOptions): ChildEvaluator {
+  const paths: EvaluatorCommandPaths = { runtime: process.execPath, entry: evaluatorEntry };
+  const prefix = options.commandPrefix?.(paths) ?? [];
+  const ready = Promise.withResolvers<Readiness>();
 
   let pending: { readonly id: number; readonly settle: (reply: EvaluatorReply) => void } | null =
     null;
@@ -115,7 +138,7 @@ function createChildEvaluator(load: EvaluatorLoad, clock: Clock): ChildEvaluator
     pending = null;
   };
 
-  const subprocess = Bun.spawn([process.execPath, evaluatorEntry], {
+  const subprocess = spawnCommand([...prefix, paths.runtime, paths.entry], {
     env: {},
     stdin: 'ignore',
     stdout: 'ignore',
@@ -125,32 +148,44 @@ function createChildEvaluator(load: EvaluatorLoad, clock: Clock): ChildEvaluator
       const message = childMessageSchema.parse(raw);
 
       if (message.kind === 'ready') {
-        ready.resolve(true);
+        ready.resolve({ kind: 'ready' });
       } else if (message.id === pending?.id) {
         settle(message.reply);
       }
     },
-    onExit: (_subprocess, exitCode) => {
-      ready.resolve(false);
+    onExit: (_subprocess, exitCode, signalCode) => {
+      const exited: EvaluatorReply = {
+        kind: 'load-failed',
+        message:
+          signalCode === null
+            ? `the evaluator exited with code ${exitCode}`
+            : `the evaluator was ended by ${signalCode}`,
+      };
 
-      settle({ kind: 'load-failed', message: `the evaluator exited with code ${exitCode}` });
+      ready.resolve({ kind: 'failed', reply: exited });
+
+      settle(exited);
     },
   });
 
+  if (!subprocess.ok) {
+    return createUnstartedEvaluator(subprocess.message);
+  }
+
   const writeToChild = (message: ParentMessage): void => {
-    subprocess.send(message);
+    subprocess.process.send(message);
   };
 
-  const waitForReady = async (): Promise<boolean> => {
-    const cancelTimer = clock.schedule(() => {
-      ready.resolve(false);
+  const waitForReady = async (): Promise<Readiness> => {
+    const cancelTimer = options.clock.schedule(() => {
+      ready.resolve({ kind: 'failed', reply: { kind: 'timed-out', limitMs: loadLimitMs } });
     }, loadLimitMs);
 
-    const isReady = await ready.promise;
+    const readiness = await ready.promise;
 
     cancelTimer();
 
-    return isReady;
+    return readiness;
   };
 
   writeToChild({ kind: 'load', load });
@@ -164,7 +199,7 @@ function createChildEvaluator(load: EvaluatorLoad, clock: Clock): ChildEvaluator
       nextID += 1;
       pending = { id, settle: reply.resolve };
 
-      const cancelTimer = clock.schedule(() => {
+      const cancelTimer = options.clock.schedule(() => {
         settle({ kind: 'timed-out', limitMs });
       }, limitMs);
 
@@ -177,8 +212,38 @@ function createChildEvaluator(load: EvaluatorLoad, clock: Clock): ChildEvaluator
       return answered;
     },
     kill: () => {
-      subprocess.kill();
+      subprocess.process.kill();
     },
-    hasExited: () => subprocess.exitCode !== null || subprocess.signalCode !== null,
+    hasExited: () => subprocess.process.exitCode !== null || subprocess.process.signalCode !== null,
+  };
+}
+
+type SpawnOptions = Parameters<typeof Bun.spawn>[1];
+
+type Spawned =
+  | { readonly ok: true; readonly process: ReturnType<typeof Bun.spawn> }
+  | { readonly ok: false; readonly message: string };
+
+// A prefix can name a command that is missing or not executable, which `Bun.spawn` throws for.
+function spawnCommand(command: string[], spawnOptions: SpawnOptions): Spawned {
+  try {
+    return { ok: true, process: Bun.spawn(command, spawnOptions) };
+  } catch (error) {
+    return { ok: false, message: Error.isError(error) ? error.message : String(error) };
+  }
+}
+
+// an evaluator whose command did not start: it fails the request, and the next request tries again
+function createUnstartedEvaluator(message: string): ChildEvaluator {
+  const reply: EvaluatorReply = {
+    kind: 'load-failed',
+    message: `the evaluator command did not start: ${message}`,
+  };
+
+  return {
+    ready: Promise.resolve({ kind: 'failed', reply }),
+    ask: () => Promise.resolve(reply),
+    kill: () => {},
+    hasExited: () => true,
   };
 }

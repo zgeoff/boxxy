@@ -1,7 +1,7 @@
 import { createSubprocessHost } from '@boxxy/evaluator-subprocess';
 import { createVersions } from '@boxxy/versions';
 import { RPCHandler } from '@orpc/server/fetch';
-import { systemClock } from '@zgeoff/std';
+import { systemClock, toExactOptional } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { buildServedRouter } from './calls/build-served-router.ts';
 import { createMCPHandler } from './calls/create-mcp-handler.ts';
@@ -32,7 +32,13 @@ export function startServer(parts: ServerParts): Promise<RunningServer> {
 
   const clock = systemClock;
   const log = writeLogLine;
-  const evaluators = createTrackedHost(createSubprocessHost({ clock }));
+
+  const evaluators = createTrackedHost(
+    createSubprocessHost(
+      toExactOptional({ clock, commandPrefix: parts.config.evaluatorCommandPrefix }),
+    ),
+  );
+
   const live = createLiveVersion();
 
   const versions = createVersions({
