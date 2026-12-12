@@ -72,10 +72,10 @@ read it before you add a package, a file or an import. The workspace has these k
 These checks enforce the layout in CI:
 
 - `turbo boundaries` fails on an import that the package's `turbo.json` tag doesn't allow.
-- The `zgeoff/import-zones` lint rule fails an import of a pinned third-party library from any package
-  that `.oxlintrc.json` doesn't list for it, and fails when a file in `modules/` or `libs/` imports a Node module
-  for files, processes or the network. To add a new third-party library, add its zone to
-  `.oxlintrc.json` in the same PR.
+- The `zgeoff/import-zones` lint rule fails an import of a library that `.oxlintrc.json` lists from
+  a package it doesn't list for that library, and fails when a file in `modules/` or `libs/` imports
+  a Node module for files, processes or the network. To add a third-party library, list it and the
+  packages that may import it in `.oxlintrc.json` in the same PR.
 - oxlint's `no-restricted-globals` rule fails on any use of `Date`, `process` or `Bun` in
   `modules/` and `libs/`.
 
