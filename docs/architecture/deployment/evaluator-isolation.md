@@ -127,7 +127,7 @@ const evaluatorCommandPrefix: ServerConfig['evaluatorCommandPrefix'] = ({ runtim
   ...['--ro-bind', '/usr', '/usr'],
   ...['--symlink', 'usr/lib', '/lib'],
   ...['--symlink', 'usr/lib64', '/lib64'],
-  ...['--proc', '/proc', '--dev', '/dev'],
+  ...['--dev', '/dev', '--tmpfs', '/tmp'],
   ...['--ro-bind', runtime, runtime],
   ...['--ro-bind', installRoot, installRoot],
 ];
@@ -136,3 +136,7 @@ const evaluatorCommandPrefix: ServerConfig['evaluatorCommandPrefix'] = ({ runtim
 `--die-with-parent` ends the evaluator when the host kills `bwrap`. The evaluator writes to the
 server's stderr, which can be a terminal. `--new-session` stops a draft from pushing keystrokes into
 that terminal, where they would run outside the sandbox.
+
+The prefix mounts no `/proc`, because `bwrap` can't mount one inside an unprivileged container. On
+some hosts, Bun 1.4.3 aborts at start without `/proc`, so the smoke test prints no `started`. On
+such a host, add `--proc /proc` to the prefix.
