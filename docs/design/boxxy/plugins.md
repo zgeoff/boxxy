@@ -29,10 +29,11 @@ flowchart LR
 
 ### The server install
 
-Read [background passes](../../architecture/overview.md#background-passes) for the dispatch and delivery loops. `@boxxy/server/adapters` exports `tokenAuth` as the sketch below
+Read [the server](https://github.com/zgeoff/boxxy/blob/5eaa4e0a/docs/architecture/server.md) for the start-up refusals, dispatch's loop and the
+outbox's sender, which are built. `@boxxy/server/adapters` exports `tokenAuth` as the sketch below
 imports it. In place of the sketch's `sqliteStore` and `bunBundler`, it exports
 `openSQLiteStore(path)` and `createBunBundler`. Read
-[try cleanup](../../architecture/work/tries.md#cleanup) for `endTry`, which the server calls
+[the server](../../architecture/work/tries.md#cleanup) for `endTry`, which the server calls
 when a try's item ends. A `run.cancel` that leaves the item open ends no try, unlike the cancel the
 sketch below names. Feeds, and a call to `endTry` at a draft's expiry, are not built yet.
 
@@ -116,9 +117,9 @@ interface RunningServer {
 
 ### Middleware
 
-Read [delegated calls](../../architecture/system/access-control.md#delegated-calls) for the chain, `call.boxxy`,
-`call.as`, `call.refused` and [caller identity](../../architecture/system/access-control.md#caller-identity).
-The public door sends [MCP requests to the server](../../architecture/overview.md#processes),
+Read [the server](../../architecture/system/access-control.md#delegated-calls) for the chain, `call.boxxy`,
+`call.as`, `call.refused` and [the authentication middleware](../../architecture/system/access-control.md#caller-identity),
+which are built. The public door serves [the server's MCP tools](https://github.com/zgeoff/boxxy/blob/5eaa4e0a/docs/architecture/server.md#mcp-tools),
 and each tool call runs through the same chain as every other call.
 
 A middleware names the caller, refuses a call, or acts on the answer. boxxy has no idea of a person
@@ -172,8 +173,9 @@ type Answer =
 
 ### Writing a plug-in
 
-Use the kit's `defineFunction` and `hostFunction` for a function, or `defineProcess` and the
-process worker's `hostProcess` for a command. The GitHub plug-in is an example of a hosted function.
+Write a plug-in with [the kit](https://github.com/zgeoff/boxxy/blob/5eaa4e0a/docs/architecture/kit.md#functions-and-processes): its two entries, `defineFunction` and
+`hostFunction`, or `defineProcess` and the process worker's `hostProcess` for a command. boxxy's own plug-ins follow the same rules, and
+[`@boxxy/github`](https://github.com/zgeoff/boxxy/blob/5eaa4e0a/docs/architecture/github-plugin.md) is the worked example of a function.
 
 A plug-in that delivers events from an outside feed to a
 [source](./kit.md#an-item-type-and-a-source) keeps a saved position in that feed, saves it only
@@ -184,48 +186,47 @@ repeated event file nothing.
 
 ### worker-agent-sdk
 
-The SDK worker is built. Read [agent sessions](../../architecture/work/attempts.md#agent-sessions)
-for how it checks permissions and resumes in the original worktree, and
-[session totals](../../architecture/records/attempt-usage.md#session-totals) for how it reports usage.
-[Claims and worker calls](../../architecture/work/attempts.md#claims-and-worker-calls) describes how
-dispatch builds the start request from the claimed version's settings.
+The SDK worker is built. Read [the SDK worker](https://github.com/zgeoff/boxxy/blob/5eaa4e0a/docs/architecture/worker-agent-sdk.md) for its settings, the server install's configuration, an agent's scope, the workspace, the options of each query, sessions and usage. Read [dispatch](https://github.com/zgeoff/boxxy/blob/5eaa4e0a/docs/architecture/dispatch.md#attempts) for how the attempt tick passes the deployment's settings for the plug-in as `StartRequest.pluginSettings`, and [the claim](https://github.com/zgeoff/boxxy/blob/5eaa4e0a/docs/architecture/dispatch.md#the-claim) for how dispatch records them in `RanWith.inputs` under the plug-in's name.
 
 ### worker-process
 
-The process worker is built. Read [worker readings](../../architecture/records/attempt-usage.md#worker-readings)
-for when it reports usage.
+The process worker is built. Read [the process worker](https://github.com/zgeoff/boxxy/blob/5eaa4e0a/docs/architecture/worker-process.md) for `hostProcess`, the server install's configuration, the command's environment, the worktree, `stop` and usage.
 
 ### github
 
-The GitHub plug-in implements the `merge` step, merge job, GitHub port and `endTry`.
+Read [the GitHub plug-in](https://github.com/zgeoff/boxxy/blob/5eaa4e0a/docs/architecture/github-plugin.md) for the `merge` step, the merge job,
+its GitHub port, its configuration and its `endTry`, which are built.
 
 A flow that waits for a person's go-ahead sends a report, awaits the message that answers it, and
 puts the head the person saw in `heads`, as [reports and messages](./messages.md) shows.
 
 ### sink-jsonl and reporter-jsonl
 
-The JSONL sink and reporter are built. Read [facts and delivery](../../architecture/records/facts-and-delivery.md)
-for cursor and retry behavior.
+Read [the JSONL sink and reporter](https://github.com/zgeoff/boxxy/blob/5eaa4e0a/docs/architecture/jsonl-plugins.md), which are built.
 
 ### The try boundary
 
-The try boundary is built. Read [try cleanup](../../architecture/work/tries.md#cleanup) for how
-workers use the try ID to confine writes, why the GitHub plug-in blocks merges for tries, and which
-pull requests it closes during cleanup.
+The try boundary is built. Read [the server](../../architecture/work/tries.md#cleanup) for
+the try's id that each attempt passes its worker and the call to each plug-in's `endTry`,
+[the SDK worker](../../architecture/work/tries.md#cleanup) for the agent's pushes to `try/<try id>/`
+branches, and [the GitHub plug-in](../../architecture/work/tries.md#cleanup) for the merge that a try
+never runs and the pull requests that `endTry` closes.
 
 ## Constraints
 
 - No package in `libs/`, `modules/`, `adapters/` or `apps/` names a pull request, a review, a merge
   or a forge.
-- Read [access control](../../architecture/system/access-control.md) for the middleware chain and
-  the `call.refused` fact.
+- Read [the server](https://github.com/zgeoff/boxxy/blob/5eaa4e0a/docs/architecture/server.md) for what stops `startServer` from starting, the
+  middleware chain's rules and the `call.refused` fact, which are built.
+- Read [the GitHub plug-in](https://github.com/zgeoff/boxxy/blob/5eaa4e0a/docs/architecture/github-plugin.md) for the merge rule, the job's
+  `touched`, its second run and where it refuses to write, which are built.
 - A recipe that names a worker no plug-in in the server install hosts is the check's
   `unknown-worker` fault, so a deployment that needs a plug-in fails to load where it is missing.
 - A value that fails the step's outcome schema fails the attempt, from any worker.
 - An agent process and a command get the environment their configuration names, and nothing from
   the server's own environment.
 - `worker-agent-sdk` keeps each run to its agent's scope at the version's put and again before each
-  start, as [agent sessions](../../architecture/work/attempts.md#agent-sessions) says,
+  start, as [the SDK worker](https://github.com/zgeoff/boxxy/blob/5eaa4e0a/docs/architecture/worker-agent-sdk.md#agents-and-their-scope) says,
   so a configuration change after the claim can't move a credential.
   [0019](../../decisions/0019-credential-scope-in-server-config.md)
 - When the SDK's structured output retries run out (`error_max_structured_output_retries`), the
@@ -264,7 +265,7 @@ pull requests it closes during cleanup.
 - **A run's repo is checked against an agent's `repos` at start, not at put.** The repo comes from
   the item's input, which the put never sees, so the check before each start is the earliest. The
   option turned down is a repo declared on each recipe, which would tie a recipe to one repo.
-- **The SDK behavior described here comes from the
+- **The SDK facts in [the SDK worker](https://github.com/zgeoff/boxxy/blob/5eaa4e0a/docs/architecture/worker-agent-sdk.md) come from the
   [agent session facts spike](https://github.com/zgeoff/atc/tree/spike/agent-session-facts/docs/design/headless-sessions/spikes/agent-session-facts),**
   run against a fake provider with no live model: the result fields, the draft-07 schema rule,
   cumulative usage on resume, and that an aborted query yields no result and then resumes. Before

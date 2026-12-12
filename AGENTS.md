@@ -10,7 +10,7 @@ request.
 
 These mistakes cost the most here:
 
-- code in a package that the [layout](docs/decisions/0016-layout.md#decision) doesn't allow;
+- code in a package that the [layout](docs/architecture/repo/layout.md) doesn't allow;
 - a behaviour change with no change to the doc that describes the behaviour;
 - anything private pushed to this public repo.
 
@@ -59,7 +59,7 @@ These mistakes cost the most here:
 
 ## Layout
 
-Follow [the layout doc](docs/decisions/0016-layout.md#decision) for packages, folders and imports, and
+Follow [the layout doc](docs/architecture/repo/layout.md) for packages, folders and imports, and
 read it before you add a package, a file or an import. The workspace has these kinds of package:
 
 - `apps/`: the programs. They build the adapters and pass them in.
@@ -94,7 +94,7 @@ the checks keep the domain logic free of I/O, and
 - **Change a doc in the same PR as the code that changes what it says.** When your change makes a
   sentence in an architecture doc or a design doc false, rewrite that sentence in that PR.
 - `docs/architecture/` describes the built system, in the present tense. It holds only the repo
-  docs until a part of the design is built. When you build part of a
+  docs, in `docs/architecture/repo/`, until a part of the design is built. When you build part of a
   design, describe what you built in the architecture doc that owns that part of the system. When
   the part has no architecture doc, add one by the `docs-writing` skill's architecture docs
   reference. Replace the built section of the design doc with a link to that architecture doc, so
@@ -120,7 +120,7 @@ the checks keep the domain logic free of I/O, and
 Before you hand off a change to boxxy's code, load the `verify` skill, check each feature the change
 touches with `bun verify`, and publish the report to the pull request. When your change touches no
 feature, such as a docs change, say so in your reply. Read
-[Verify maps](.agents/skills/verify/SKILL.md#check-a-change) for what a verdict proves.
+[Verify maps](docs/architecture/repo/verify-maps.md) for what a verdict proves.
 
 ## Packages
 

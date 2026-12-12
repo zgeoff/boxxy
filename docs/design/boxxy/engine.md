@@ -23,13 +23,14 @@ flowchart LR
 
 ### An evaluation
 
-`evaluate` is built: read [flow replay](../../architecture/work/flow-replay.md) and the engine lib's code for
+`evaluate` is built: read [the engine](../../architecture/work/flow-replay.md#flow-replay) and the engine lib's code for
 its input, its evaluation and its faults.
 
 ### Routing
 
-The engine lib's `route` is built. Read [the filed flow](../../architecture/work/flow-replay.md#the-filed-flow)
-for how a filing routes an item once and files nothing on a refusal.
+The engine lib's `route` is built: read [the engine](../../architecture/work/flow-replay.md#the-filed-flow), and
+[items](../../architecture/work/flow-replay.md#the-filed-flow) for how a filing routes an item once and files
+nothing on a refusal.
 
 - The API answers a refused route with `fields_refused`, and a source logs the filing it dropped.
 
@@ -76,12 +77,12 @@ type HistoryEntry =
   | { readonly kind: 'close'; readonly sequence: number; readonly reason: string };
 ```
 
-`Settled` is the result in an [attempt settlement](../../architecture/work/attempts.md#settlements-and-returns).
+`Settled` is in [the facts](https://github.com/zgeoff/boxxy/blob/5eaa4e0a/docs/architecture/facts.md).
 
 ### What is stored per item
 
 The stored evaluation and the wanted runs are built: read
-[the refresh commit](../../architecture/work/flow-replay.md#the-refresh-commit) and the store adapter's migrations
+[dispatch](../../architecture/work/flow-replay.md#the-refresh-commit) and the store adapter's migrations
 for each column.
 
 ### The explorer
@@ -162,8 +163,9 @@ interface ExploredPath {
   latest `retry` entry, number the recipe's `attempts`. A returned attempt writes no entry and
   counts for nothing here.
 - A key is also used up when its `attempt.returned` facts since its latest `retry` entry number the
-  recipe's `returnedMax`. Its item holds with the reason `returns used up`. The display number
-  counts all claims, including returns, and keeps increasing after a retry resets the budgets.
+  recipe's `returnedMax`. Its item holds with the reason `returns used up`. See [the
+  facts](https://github.com/zgeoff/boxxy/blob/5eaa4e0a/docs/architecture/facts.md#the-attempt-number) for the display number and how it differs
+  from this budget.
 - A new attempt takes the input of the newest evaluation, and its entry records that input.
 - A run with a kept result keeps it when a later evaluation computes a different input for its key.
 - A cancel writes a `cancel` entry for the key in the transaction that stores the evaluation,
@@ -173,7 +175,7 @@ interface ExploredPath {
 
 **Filings and the stored evaluation**
 
-Read [the filed flow](../../architecture/work/flow-replay.md#the-filed-flow) for filings, and
+Read [items](../../architecture/work/flow-replay.md#the-filed-flow) for filings, and
 [the refresh loop](../../architecture/work/flow-replay.md#the-refresh-commit) for the stored evaluation.
 
 **The explorer**
