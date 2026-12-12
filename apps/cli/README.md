@@ -31,21 +31,19 @@ $ boxxy check
 {"version":"3f9c…","faults":[],"bindings":[]}
 ```
 
-Before you run a command that calls the server, set `BOXXY_URL` to the server's origin and
-`BOXXY_TOKEN` to your caller token.
-
-```bash
-export BOXXY_URL=https://boxxy.example
-export BOXXY_TOKEN='<caller_token>'
-boxxy item list
-```
+List server items with `boxxy item list`.
 
 ## Features
 
-- **[Local checks](../../docs/architecture/deployment/versions.md#admission-and-live-contracts)**.
+- **[Local checks](../../docs/architecture/deployment/versions.md#admission-and-live-contracts):**
   Check a deployment before sending it to the server.
-- **[Refusals](../../docs/architecture/overview.md#from-a-request-to-a-claim)**. When available,
+- **[Refusals](../../docs/architecture/overview.md#from-a-request-to-a-claim):** When available,
   `next` suggests a command.
+
+## Configuration
+
+Set `BOXXY_URL` to the server's origin. For bearer authentication, set `BOXXY_TOKEN`. See the
+[environment settings](./src/main.ts).
 
 ## Documentation
 

@@ -38,9 +38,9 @@ const claimed = await claimNext({
 
 ## Features
 
-- **[Claims](../../docs/architecture/work/scheduling.md#seats)**. Claim a run when every matching
+- **[Claims](../../docs/architecture/work/scheduling.md#seats):** Claim a run when every matching
   limit has room.
-- **[Attempts](../../docs/architecture/work/attempts.md)**. Drive each claimed attempt through its
+- **[Attempts](../../docs/architecture/work/attempts.md):** Drive each claimed attempt through its
   worker.
 
 ## Documentation

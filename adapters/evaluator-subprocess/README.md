@@ -33,9 +33,9 @@ const host = createSubprocessHost({ clock: systemClock });
 
 ## Features
 
-- **[Deployment code](../../docs/architecture/deployment/evaluator-isolation.md#deployment-code)**.
+- **[Deployment code](../../docs/architecture/deployment/evaluator-isolation.md#deployment-code):**
   Run each version’s code in its own evaluator process.
-- **[Timeouts](../../docs/architecture/deployment/evaluator-isolation.md#evaluator-failures)**. The
+- **[Timeouts](../../docs/architecture/deployment/evaluator-isolation.md#evaluator-failures):** The
   host kills the process when a request times out.
 
 ## Documentation

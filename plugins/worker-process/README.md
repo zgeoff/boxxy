@@ -46,9 +46,9 @@ const plugin = workerProcess({ root: '/var/lib/boxxy/processes', processes: [lin
 
 ## Features
 
-- **[Work folders](../../docs/architecture/work/attempts.md#claims-and-worker-calls)**. Use a
+- **[Work folders](../../docs/architecture/work/attempts.md#claims-and-worker-calls):** Use a
   worktree for a repo-backed run and an empty folder otherwise.
-- **[Cancellation](../../docs/architecture/work/attempts.md#cancellation-and-retry)**. Kill the
+- **[Cancellation](../../docs/architecture/work/attempts.md#cancellation-and-retry):** Kill the
   command’s process group.
 
 ## Configuration

@@ -46,9 +46,9 @@ const server = await startServer({ ...parts, plugins: [plugin] });
 
 ## Features
 
-- **[Merge](../../docs/decisions/0012-link-attempts-by-outcome-and-record.md#decision)**. Merge only
+- **[Merge](../../docs/decisions/0012-link-attempts-by-outcome-and-record.md#decision):** Merge only
   at the approved head with its checks green.
-- **[Tries](../../docs/architecture/work/tries.md#cleanup)**. Block merges on tries and clean up
+- **[Tries](../../docs/architecture/work/tries.md#cleanup):** Block merges on tries and clean up
   their branches and pull requests.
 
 ## Configuration

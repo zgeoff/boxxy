@@ -42,8 +42,8 @@ renderPromptTemplate('{{title}}: {{ outcome }}', values); // 'Add a retry: Uploa
 
 ## Features
 
-- **Validation**. Check templates against `promptPlaceholders`.
-- **Rendering**. Render a valid template with a value for each placeholder.
+- **Validation:** Check templates against `promptPlaceholders`.
+- **Rendering:** Render a valid template with a value for each placeholder.
 
 ## Documentation
 

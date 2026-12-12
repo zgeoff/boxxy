@@ -47,9 +47,9 @@ console.log(findProcedureMeta(contract.item.file), declaredErrors.fields_refused
 
 ## Features
 
-- **[Calls](../../docs/architecture/overview.md#from-a-request-to-a-claim)**. Use `contract` to call
+- **[Calls](../../docs/architecture/overview.md#from-a-request-to-a-claim):** Use `contract` to call
   boxxy procedures.
-- **[Access checks](../../docs/architecture/system/access-control.md#read-and-write-scopes)**. Read
+- **[Access checks](../../docs/architecture/system/access-control.md#read-and-write-scopes):** Read
   procedure metadata and declared errors for callers.
 
 ## Documentation

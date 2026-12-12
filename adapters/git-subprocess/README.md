@@ -35,8 +35,8 @@ await readGit(['rev-parse', 'HEAD']);
 
 ## Features
 
-- **Server Git**. Run Git in a chosen folder and read combined output.
-- **CLI Git**. Read Git stdout as bytes and stderr as text.
+- **Server Git:** Run Git in a chosen folder and read combined output.
+- **CLI Git:** Read Git stdout as bytes and stderr as text.
 
 ## Documentation
 

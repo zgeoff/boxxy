@@ -35,9 +35,10 @@ const server = await startServer({
 
 ## Features
 
-- **[Caller identity](../../docs/architecture/system/access-control.md#caller-identity)**. A listed
+- **[Caller identity](../../docs/architecture/system/access-control.md#caller-identity):** A listed
   bearer token names the caller only when the call still lacks one.
-- **Distinct tokens**. `tokenAuth` throws when two callers share a token.
+- **[Distinct tokens](../../docs/architecture/system/access-control.md#caller-identity):**
+  `tokenAuth` throws when two callers share a token.
 
 ## Configuration
 

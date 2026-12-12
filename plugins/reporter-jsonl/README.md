@@ -11,7 +11,7 @@
   </p>
 </div>
 
-Receive a flow's reports in a file: each delivery becomes one line of a JSON-lines file.
+**@boxxy/reporter-jsonl** appends each report delivery as one JSON line.
 
 ## Install
 
@@ -45,7 +45,7 @@ const server = await startServer({
 
 ## Features
 
-- **[Reports](../../docs/architecture/records/facts-and-delivery.md#reporter-deliveries)**. Append
+- **[Reports](../../docs/architecture/records/facts-and-delivery.md#reporter-deliveries):** Append
   each report as JSON Lines and acknowledge it after flushing.
 
 ## Configuration

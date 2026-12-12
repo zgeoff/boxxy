@@ -38,11 +38,11 @@ const server = await startServer({
 
 ## Features
 
-- **[Calls](../../docs/architecture/system/access-control.md)**. Use the same middleware for RPC and
+- **[Calls](../../docs/architecture/system/access-control.md):** Use the same middleware for RPC and
   MCP calls.
-- **[Work](../../docs/architecture/overview.md#from-a-request-to-a-claim)**. File items and dispatch
+- **[Work](../../docs/architecture/overview.md#from-a-request-to-a-claim):** File items and dispatch
   their runs to installed workers.
-- **[Delivery](../../docs/architecture/records/facts-and-delivery.md)**. Send facts to sinks and
+- **[Delivery](../../docs/architecture/records/facts-and-delivery.md):** Send facts to sinks and
   reports to reporters.
 
 ## Configuration

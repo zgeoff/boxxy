@@ -53,7 +53,7 @@ export const reviewFlow = defineFlow({
 
 ## Features
 
-- **[Checks](../../docs/architecture/deployment/versions.md)** find declaration faults.
+- **[Checks](../../docs/architecture/deployment/versions.md):** Find declaration faults.
 
 ## Documentation
 

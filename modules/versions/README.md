@@ -38,9 +38,9 @@ const put = await versions.put({ commit: '4be1c0de', files });
 
 ## Features
 
-- **[Admission](../../docs/architecture/deployment/versions.md#admission-and-live-contracts)**.
+- **[Admission](../../docs/architecture/deployment/versions.md#admission-and-live-contracts):**
   Check versions and make accepted commit submissions live.
-- **[Evaluation](../../docs/architecture/deployment/evaluator-isolation.md#deployment-code)**.
+- **[Evaluation](../../docs/architecture/deployment/evaluator-isolation.md#deployment-code):**
   Evaluate flows and parse values with the version’s evaluator.
 
 ## Documentation

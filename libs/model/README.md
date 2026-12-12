@@ -40,9 +40,9 @@ if (result.success && result.data.type === 'attempt.settled') {
 
 ## Features
 
-- **[Facts](../../docs/architecture/records/facts-and-delivery.md)**. Parse facts by type and use
+- **[Facts](../../docs/architecture/records/facts-and-delivery.md):** Parse facts by type and use
   their shared schemas.
-- **[History](../../docs/architecture/work/flow-replay.md#keys-and-recorded-results)**. Read the
+- **[History](../../docs/architecture/work/flow-replay.md#keys-and-recorded-results):** Read the
   history entry types that the engine replays.
 
 ## Documentation

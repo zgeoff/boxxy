@@ -11,7 +11,7 @@
   </p>
 </div>
 
-Keep boxxy's record in a file: each fact becomes one line of a JSON-lines file.
+**@boxxy/sink-jsonl** appends each fact as one JSON line.
 
 ## Install
 
@@ -35,7 +35,7 @@ const server = await startServer({
 
 ## Features
 
-- **[Facts](../../docs/architecture/records/facts-and-delivery.md#sink-batches)**. Append facts in
+- **[Facts](../../docs/architecture/records/facts-and-delivery.md#sink-batches):** Append facts in
   sequence order and acknowledge the batch after flushing.
 
 ## Configuration

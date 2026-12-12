@@ -32,9 +32,9 @@ const store = createSQLiteStore(await openStoreDatabase('/var/lib/boxxy/store.db
 
 ## Features
 
-- **[Work store](../../docs/architecture/overview.md#stores)**. Keep item history and dispatch state
+- **[Work store](../../docs/architecture/overview.md#stores):** Keep item history and dispatch state
   in one SQLite file.
-- **[Claims](../../docs/architecture/work/scheduling.md#seats)**. Reserve seats and record the
+- **[Claims](../../docs/architecture/work/scheduling.md#seats):** Reserve seats and record the
   attempt in one transaction.
 
 ## Documentation
