@@ -43,8 +43,8 @@ const evaluation = await evaluate({
 
 - **[Routing](../../docs/architecture/work/flow-replay.md#the-filed-flow):** Parse item fields and
   pick a flow.
-- **[Replay](../../docs/architecture/work/flow-replay.md):** Evaluate a flow to get intents and a
-  verdict.
+- **[Replay](../../docs/architecture/work/flow-replay.md):** Evaluate a flow to get its intents
+  and verdict.
 
 ## Documentation
 

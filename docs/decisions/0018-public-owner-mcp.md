@@ -9,9 +9,9 @@
 
 Let the owner enable a separate public endpoint for MCP tools. Require OAuth on that endpoint and
 keep owner RPC on the private listener. Use the same middleware in the server install to check
-public MCP and private RPC calls. Have the owner register each public client and manage passkeys
-and grants on private RPC. Require a fresh passkey sign-in and consent for each authorization. Select only
-`read` by default. Require `read` for queries and `write` for changes. Refuse unscoped tools.
+public MCP and private RPC calls. The owner uses private RPC to register each public client
+and manage passkeys and grants. Require a fresh passkey sign-in and consent for each authorization.
+Select only `read` by default. Require `read` for queries and `write` for changes. Refuse unscoped tools.
 
 See [Access control](../architecture/system/access-control.md) for implementation details.
 

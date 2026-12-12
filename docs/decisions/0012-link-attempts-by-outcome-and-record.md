@@ -8,8 +8,9 @@
 ## Decision
 
 When an agent opens a pull request during an attempt, the agent reports the pull request and the
-pushed head commit. Only the attempt's own session can submit its outcome. boxxy links the attempt to its commits using
-that head commit and the commit the worker records at the start of the attempt. The merge job accepts only configured repos.
+pushed head commit. Only the attempt's own session can submit its outcome. boxxy links the
+attempt to that head commit and the commit the worker records at the start. The merge job accepts
+only configured repos.
 
 See [what agents report](0009-outcomes-hold-what-only-the-agent-knows.md#decision).
 

@@ -35,7 +35,7 @@ const bundled = await bundler.bundle(files);
 - **[Deployment imports](../../docs/architecture/deployment/evaluator-isolation.md#deployment-code):**
   Bundle deployment files and plug-in declarations while keeping the kit and zod as imports.
 - **[Stable output](../../docs/architecture/deployment/versions.md#build-and-version-hashes):**
-  Bundle the same files from any folder to get the same bytes.
+  The bundler returns the same bytes for the same files in any folder.
 
 ## Configuration
 

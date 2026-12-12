@@ -11,8 +11,8 @@
   </p>
 </div>
 
-**@boxxy/dispatch** claims the next eligible wanted run for which every matching limit has a free
-seat. It runs each claimed attempt through its worker until the attempt settles or returns. It
+**@boxxy/dispatch** claims the next eligible wanted run that has a free seat in every matching
+limit. It calls the worker for each claimed attempt until the attempt settles or returns. It
 stores each item's evaluation with the pool and sort key for each wanted run.
 
 ## Install
@@ -40,8 +40,8 @@ const claimed = await claimNext({
 
 - **[Claims](../../docs/architecture/work/scheduling.md#seats):** Claim a run when every matching
   limit has room.
-- **[Attempts](../../docs/architecture/work/attempts.md):** Drive each claimed attempt through its
-  worker.
+- **[Attempts](../../docs/architecture/work/attempts.md):** Dispatch calls the worker for each
+  claimed attempt.
 
 ## Documentation
 

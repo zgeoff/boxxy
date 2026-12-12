@@ -9,7 +9,8 @@
 
 The worker reports token totals by model for each attempt it runs. boxxy publishes the totals in
 the ordered record alongside the other facts for that attempt. boxxy uses OpenTelemetry’s model
-usage names and includes cached tokens in the input total. Consumers read the record, store spend, and answer cost queries. boxxy keeps prompt and response text out of the record.
+usage names and includes cached tokens in the input total. Consumers read the record, store spending
+data and answer cost queries. boxxy keeps prompt and response text out of the record.
 
 Read [Attempt usage](../architecture/records/attempt-usage.md) for how boxxy records usage.
 

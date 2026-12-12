@@ -11,7 +11,7 @@ By default, Boxxy starts a fresh session for each run of an agent step. Boxxy ru
 build and review only as steps in an item's flow. Boxxy uses one recipe per run and stops the session
 when the run settles. On each retry, Boxxy starts a new attempt for the same run.
 
-To reuse a session, the flow must name an earlier run of the same step with `continues`.
+To reuse a session, use `continues` in the flow to name an earlier run of the same step.
 
 See [how Boxxy starts and resumes agent sessions](../architecture/work/attempts.md#agent-sessions).
 

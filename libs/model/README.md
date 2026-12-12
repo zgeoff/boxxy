@@ -11,8 +11,8 @@
   </p>
 </div>
 
-**@boxxy/model** holds the facts boxxy records, each with a zod schema, and the types boxxy's
-packages share.
+**@boxxy/model** defines the types that boxxy's packages share and a zod schema for each kind of
+fact boxxy records.
 
 Each fact says one thing that happened to an item, a run, an attempt or a deployment version. Every
 field's schema describes what the field means, so a consumer that reads the record can check a fact

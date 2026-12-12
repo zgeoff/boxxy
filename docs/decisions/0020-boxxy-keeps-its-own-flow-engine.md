@@ -9,9 +9,9 @@
 
 boxxy runs flows on its own engine. boxxy [re-evaluates a flow](../architecture/work/flow-replay.md)
 by rerunning it with the item's stored history. When writing a flow, use TypeScript's `await` to
-wait for work that boxxy manages. Replay checks each effect against the history under its key.
-The worker owns the agent's turns and tool calls. Use generators only if the engine cannot tell
-a flow waiting on a handle from one still working.
+wait for work that boxxy manages. On replay, the engine checks each effect against the history at
+that effect's key. The worker handles the agent's turns and tool calls. Use generators only if
+the engine cannot tell whether a flow is waiting on a handle or still working.
 
 ## Why
 

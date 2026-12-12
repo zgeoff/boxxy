@@ -8,7 +8,8 @@
 ## Decision
 
 boxxy orders runs within each pool by the stored sort keys. The deployment's code supplies a
-key for each run. The owner edits item fields to mark work urgent or defer it. The flow decides when to hold its item.
+key for each run. As the owner, edit item fields to mark work urgent or defer it. In the flow,
+specify when to hold the item.
 
 ## Why
 

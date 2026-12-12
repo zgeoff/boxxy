@@ -2,7 +2,7 @@
 
 Dispatch claims a run before asking a worker to start it, so the store can account for the attempt while the worker call is in flight. The store owns the claim and records how it ends. The worker owns execution and responds by attempt ID, even before dispatch knows the session ID. Replay sees settlements in the item's history and can request a returned run again.
 
-An attempt that reaches outcome parsing follows this path.
+Follow an attempt from the claim through outcome parsing.
 
 ```mermaid
 flowchart LR

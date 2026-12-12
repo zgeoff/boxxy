@@ -20,8 +20,8 @@ request if `RELEASE_ENABLED` is `true`.
 3. **npm makes the placeholder public and permanently reserves its name and version.** Have the
    owner run `npm-first-publish` in their terminal and complete npm's two-factor authentication. If
    the publish stops partway, have the owner rerun the saved plan for the remaining packages. If the
-   checkout moved, run the check again for the unpublished packages first. Confirm `npm view <name>@0.0.1 version` returns
-   `0.0.1`.
+   checkout moved, run the check again for the unpublished packages first. Confirm that
+   `npm view <name>@0.0.1 version` returns `0.0.1`.
 4. **npm expires the trusted publisher after two days without a successful first CI publish.** Once
    the package exists on npm and its pull request is ready to merge as a `feat` or `fix`, have the
    owner run `npm-first-publish trust <package-path> main.yml --env release` from the repo root. If
@@ -52,8 +52,9 @@ recover the tags by hand.
    `gh release create <tag> --target <merge-sha> --notes-file <notes-file>` with a tag of
    `@boxxy/<folder>@<version>`. If the release exists without its tag, create the tag with
    `git push origin <merge-sha>:refs/tags/<tag>`. If recovery stops partway, repeat step 1.
-3. **If you change the label early, you can leave a release without its tags.** Verify every release exists and
-   every tag points at the merge commit. Replace `autorelease: pending` with `autorelease: tagged`.
+3. **Changing the label early can leave a release without its tags.** Verify that every release
+   exists and every tag points at the merge commit. Replace `autorelease: pending` with
+   `autorelease: tagged`.
 4. **CI can publish the release to npm when you rerun the jobs.** Rerun all jobs of the `Main` run
    for the push that included the merge commit. Follow
    [Recover an incomplete npm publish](#recover-an-incomplete-npm-publish) if npm still lacks a
@@ -74,5 +75,5 @@ recover the tags by hand.
    still available, rerun the failed jobs for the merge commit. If the tarballs have expired after
    seven days or a later run created the tags, rerun all jobs for the merge commit. CI skips versions
    that npm has. If you cannot rerun the jobs for the merge commit, leave the tags in place and
-   ship the changes in the next release. After a successful rerun,
-   `npm view <name>@<version> version` returns each recovered version.
+   ship the changes in the next release. After a successful rerun, confirm each recovered version
+   with `npm view <name>@<version> version`.

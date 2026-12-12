@@ -15,7 +15,7 @@
 
 ## Install
 
-Use Bun 1.3 or newer and Git. Install in the deployment and server.
+Use Bun 1.3 or newer and Git. Install the plug-in in the deployment and server.
 
 ```bash
 bun add @boxxy/worker-agent-sdk
@@ -46,8 +46,8 @@ const plugin = workerAgentSdk({
 
 - **[Environment](../../docs/architecture/work/tries.md#cleanup):** Pass the configured agent
   environment and add `BOXXY_TRY` for tries.
-- **[Continuation](../../docs/architecture/work/attempts.md#agent-sessions):** Resume a continuation
-  only with its prior session ID, record and original folder for the same repo.
+- **[Continuation](../../docs/architecture/work/attempts.md#agent-sessions):** Resume only with
+  the prior session ID, record and original folder for the same repo.
 
 ## Configuration
 
