@@ -2,9 +2,8 @@
 
 Publish a new public package or recover an unfinished GitHub or npm release. CI releases the public
 packages in the release manifest at one shared version. Keep the private deployment example out of
-the release manifest.
-After a releasable push to `main` passes checks and packing, CI opens or updates the release pull
-request if `RELEASE_ENABLED` is `true`.
+the release manifest. After a releasable push to `main` passes checks and packing, CI opens or
+updates the release pull request if `RELEASE_ENABLED` is `true`.
 
 ## Publish a new package
 
@@ -71,9 +70,9 @@ recover the tags by hand.
    trusted publisher expired or its settings are wrong, have the owner run
    `npm-first-publish trust <package-path> main.yml --env release --replace` for the affected
    package.
-3. **CI can publish every missing version in the release when you retry.** If the tarballs are
-   still available, rerun the failed jobs for the merge commit. If the tarballs have expired after
-   seven days or a later run created the tags, rerun all jobs for the merge commit. CI skips versions
-   that npm has. If you cannot rerun the jobs for the merge commit, leave the tags in place and
-   ship the changes in the next release. After a successful rerun, confirm each recovered version
-   with `npm view <name>@<version> version`.
+3. **CI can publish every missing version in the release when you retry.** If the tarballs are still
+   available, rerun the failed jobs for the merge commit. If the tarballs have expired after seven
+   days or a later run created the tags, rerun all jobs for the merge commit. CI skips versions that
+   npm has. If you cannot rerun the jobs for the merge commit, leave the tags in place and ship the
+   changes in the next release. After a successful rerun, confirm each recovered version with
+   `npm view <name>@<version> version`.

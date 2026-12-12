@@ -46,8 +46,8 @@ const plugin = workerAgentSdk({
 
 - **[Environment](../../docs/architecture/work/tries.md#cleanup):** Pass the configured agent
   environment and add `BOXXY_TRY` for tries.
-- **[Continuation](../../docs/architecture/work/attempts.md#agent-sessions):** Resume only with
-  the prior session ID, record and original folder for the same repo.
+- **[Continuation](../../docs/architecture/work/attempts.md#agent-sessions):** Resume only with the
+  prior session ID, record and original folder for the same repo.
 
 ## Configuration
 

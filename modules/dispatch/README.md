@@ -12,8 +12,8 @@
 </div>
 
 **@boxxy/dispatch** claims the next eligible wanted run that has a free seat in every matching
-limit. It calls the worker for each claimed attempt until the attempt settles or returns. It
-stores each item's evaluation with the pool and sort key for each wanted run.
+limit. It calls the worker for each claimed attempt until the attempt settles or returns. It stores
+each item's evaluation with the pool and sort key for each wanted run.
 
 ## Install
 

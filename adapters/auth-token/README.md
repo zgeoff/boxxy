@@ -35,8 +35,8 @@ const server = await startServer({
 
 ## Features
 
-- **[Caller identity](../../docs/architecture/system/access-control.md#caller-identity):**
-  If the call has no caller yet, the middleware identifies the caller from a listed bearer token.
+- **[Caller identity](../../docs/architecture/system/access-control.md#caller-identity):** If the
+  call has no caller yet, the middleware identifies the caller from a listed bearer token.
 - **[Distinct tokens](../../docs/architecture/system/access-control.md#caller-identity):**
   `tokenAuth` throws when two callers share a token.
 

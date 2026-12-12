@@ -37,8 +37,8 @@ List server items with `boxxy item list`.
 
 - **[Local checks](../../docs/architecture/deployment/versions.md#admission-and-live-contracts):**
   Check a deployment before sending it to the server.
-- **[Refusals](../../docs/architecture/overview.md#from-a-request-to-a-claim):**
-  Look for a suggested command in `next`.
+- **[Refusals](../../docs/architecture/overview.md#from-a-request-to-a-claim):** Look for a
+  suggested command in `next`.
 
 ## Configuration
 

@@ -1,7 +1,7 @@
 # Tries
 
-The owner uses a try to run work on a draft. Boxxy pins the work to the draft's version and uses
-the live deployment to schedule it. The owner can start with an empty history or replay an earlier
+The owner uses a try to run work on a draft. Boxxy pins the work to the draft's version and uses the
+live deployment to schedule it. The owner can start with an empty history or replay an earlier
 item's history up to the run they want to repeat. The store keeps the results after the draft
 expires. The server tracks expiry and cleanup in memory.
 
@@ -15,8 +15,8 @@ flowchart LR
     Item -->|root ends with no open attempts| Cleanup[Plug-in cleanup]
 ```
 
-The owner uses a draft as a temporary handle for a built deployment version. They file the root
-item for the try. The root item's flow can file child items that share the try.
+The owner uses a draft as a temporary handle for a built deployment version. They file the root item
+for the try. The root item's flow can file child items that share the try.
 
 See [deployment versions](../deployment/versions.md) for how the server accepts and keeps a build,
 [flow replay](./flow-replay.md) for how the evaluator reads history and decides what work it wants,
@@ -41,8 +41,8 @@ histories.
 
 Child items inherit the parent's pin and try ID. Refresh prefixes child filing keys with the try ID
 for storage and refuses to bind an item outside that try, even if it holds the prefixed key. Keep
-the prefix at the store boundary so the evaluator sees the filing keys the flow wrote. Run keys
-stay as written even when they begin with the try ID.
+the prefix at the store boundary so the evaluator sees the filing keys the flow wrote. Run keys stay
+as written even when they begin with the try ID.
 
 ## Reruns
 
@@ -53,23 +53,23 @@ over open attempts from the past item. A run that was racing the selected run ca
 replay requests it. Before filing, require a claim in the source and a wanted start at the cut.
 Refuse the rerun at the selected key if replay faults, ends the item or cancels the key.
 
-The store commits the filing and its history together. When the store copies entries, it keeps
-their sequence and references to past attempts without writing new facts for them. When the source
-is a try, the store strips the old try's prefix from any child completion key that has it. Replay
-can then use a recorded child result under the original filing key without creating the child again.
+The store commits the filing and its history together. When the store copies entries, it keeps their
+sequence and references to past attempts without writing new facts for them. When the source is a
+try, the store strips the old try's prefix from any child completion key that has it. Replay can
+then use a recorded child result under the original filing key without creating the child again.
 
 Keep the new step input separate from the worker's recorded starting data. The draft computes the
 step input, while the store copies any starting data recorded by the first attempt at the cut.
 Dispatch passes those recorded values to starts under the selected key, including retries. When
-creating a worktree for the selected repo, the Git workers use the recorded `startCommit` if
-present and the remote default branch head otherwise.
+creating a worktree for the selected repo, the Git workers use the recorded `startCommit` if present
+and the remote default branch head otherwise.
 
-The server copies the past item's history without its worker session. If the requested run
-continues a session, the server refuses the rerun. To suggest where the session chain starts, the
-server follows the chain back, replaying history up to each run's first claim. The server stops if
-it revisits a key. If a later replay wants to continue a session that exists only in copied
-history, refresh holds the item because starting a fresh session would lose the state the flow
-asked to carry forward. See [attempts](./attempts.md) for session continuation.
+The server copies the past item's history without its worker session. If the requested run continues
+a session, the server refuses the rerun. To suggest where the session chain starts, the server
+follows the chain back, replaying history up to each run's first claim. The server stops if it
+revisits a key. If a later replay wants to continue a session that exists only in copied history,
+refresh holds the item because starting a fresh session would lose the state the flow asked to carry
+forward. See [attempts](./attempts.md) for session continuation.
 
 ## Expiry
 
@@ -77,11 +77,9 @@ The server tracks each try's deadline until it writes the expiry or restarts. Tr
 separately from draft lookup so a filing accepted before the deadline still expires if it commits
 after an expiry pass. In one transaction, the store requests cancellation of open attempts with no
 cancellation request and writes a `draft expired` hold with an empty wanted set for the try's open
-items, including children. Writing both together keeps a refresh in progress from replacing the
-hold with work.
-Later refreshes honor the stored hold even when a message makes the item stale or the server
-restarts.
-Expiry leaves the item open.
+items, including children. Writing both together keeps a refresh in progress from replacing the hold
+with work. Later refreshes honor the stored hold even when a message makes the item stale or the
+server restarts. Expiry leaves the item open.
 
 ## Comparison
 
@@ -93,9 +91,9 @@ extend past the history cut. The results for the root reflect its own attempts b
 entries creates no new settlement facts.
 
 The comparison shows the input from the claim, the outcome or how the attempt ended, and the paths
-where paired outcome values differ. It measures time from recorded start to settlement, falling
-back to claim time when no start was recorded. See [attempt usage](../records/attempt-usage.md) for
-the usage attached to the settlement.
+where paired outcome values differ. It measures time from recorded start to settlement, falling back
+to claim time when no start was recorded. See [attempt usage](../records/attempt-usage.md) for the
+usage attached to the settlement.
 
 ## Cleanup
 
@@ -107,9 +105,9 @@ Workers receive the try ID so plug-ins can confine external writes. The agent wo
 agent to push under `try/<try id>/` and open draft pull requests labelled `try`. The GitHub merge
 job blocks tries. Cleanup scans the configured repos where the GitHub App is installed. It closes
 open pull requests with that label and a branch under the prefix in the same repo. It deletes any
-remaining branches under the prefix, including those whose workers never opened a pull request.
-For a matching pull request, cleanup closes the request only after deleting the branch.
+remaining branches under the prefix, including those whose workers never opened a pull request. For
+a matching pull request, cleanup closes the request only after deleting the branch.
 
-The store keeps the item, history and facts when the server restarts. The server loses the draft
-and its pending expiry and cleanup work, so an unwritten hold or unfinished external cleanup does
-not resume on restart.
+The store keeps the item, history and facts when the server restarts. The server loses the draft and
+its pending expiry and cleanup work, so an unwritten hold or unfinished external cleanup does not
+resume on restart.

@@ -1,6 +1,9 @@
 # Attempts
 
-Dispatch claims a run before asking a worker to start it, so the store can account for the attempt while the worker call is in flight. The store owns the claim and records how it ends. The worker owns execution and responds by attempt ID, even before dispatch knows the session ID. Replay sees settlements in the item's history and can request a returned run again.
+Dispatch claims a run before asking a worker to start it, so the store can account for the attempt
+while the worker call is in flight. The store owns the claim and records how it ends. The worker
+owns execution and responds by attempt ID, even before dispatch knows the session ID. Replay sees
+settlements in the item's history and can request a returned run again.
 
 Follow an attempt from the claim through outcome parsing.
 
@@ -15,40 +18,102 @@ flowchart LR
     C -->|Parse outcome| E[Settled]
 ```
 
-A run is work a flow requests under a key on one item. A wanted run is a request ready for dispatch to consider. An attempt is one claim of that run. A session ID is the worker's name for the execution context, which an agent worker can reuse across attempts.
+A run is work a flow requests under a key on one item. A wanted run is a request ready for dispatch
+to consider. An attempt is one claim of that run. A session ID is the worker's name for the
+execution context, which an agent worker can reuse across attempts.
 
-See [flow replay](./flow-replay.md) for why a flow wants a run and [scheduling](./scheduling.md) for which wanted run receives seats. See [deployment versions](../deployment/versions.md) for which versions the server keeps. See [tries](./tries.md#reruns) for how reruns recompute step input and reuse the worker's start data. See [attempt usage](../records/attempt-usage.md) for how the worker accounts for work in a resumed session.
+See [flow replay](./flow-replay.md) for why a flow wants a run and [scheduling](./scheduling.md) for
+which wanted run receives seats. See [deployment versions](../deployment/versions.md) for which
+versions the server keeps. See [tries](./tries.md#reruns) for how reruns recompute step input and
+reuse the worker's start data. See [attempt usage](../records/attempt-usage.md) for how the worker
+accounts for work in a resumed session.
 
 ## Claims and worker calls
 
-Dispatch claims a run in one transaction. It creates the `starting` attempt, reserves its seats, removes the wanted run, and records `attempt.claimed`. If dispatch is interrupted after the claim, before or during start, a later tick can pick up the attempt. Keep worker calls outside the claim transaction. Run one dispatch pass at a time per loop so two passes cannot drive the same attempt concurrently.
+Dispatch claims a run in one transaction. It creates the `starting` attempt, reserves its seats,
+removes the wanted run, and records `attempt.claimed`. If dispatch is interrupted after the claim,
+before or during start, a later tick can pick up the attempt. Keep worker calls outside the claim
+transaction. Run one dispatch pass at a time per loop so two passes cannot drive the same attempt
+concurrently.
 
-Use the claimed version for the recipe, worker settings, files, timeout, and outcome schemas throughout the attempt. Dispatch rebuilds the start request with the stored run input and the item's current context. If the server lacks the claimed version, dispatch leaves the attempt open with its seats held. If a tick throws, dispatch logs the error and moves on to the other attempts.
+Use the claimed version for the recipe, worker settings, files, timeout, and outcome schemas
+throughout the attempt. Dispatch rebuilds the start request with the stored run input and the item's
+current context. If the server lacks the claimed version, dispatch leaves the attempt open with its
+seats held. If a tick throws, dispatch logs the error and moves on to the other attempts.
 
 ## Uncertain starts
 
-Use the attempt ID as the start's idempotency key. If the worker still knows that ID, return the original answer when dispatch repeats the start. Launch the work only once for as long as the worker knows that ID. When dispatch accepts the answer, it saves the session and the worker's start record with `attempt.started`. The built-in workers keep their live attempt state in memory. After a host restart, a read can report `gone` even if the agent's session record and worktree still exist.
+Use the attempt ID as the start's idempotency key. If the worker still knows that ID, return the
+original answer when dispatch repeats the start. Launch the work only once for as long as the worker
+knows that ID. When dispatch accepts the answer, it saves the session and the worker's start record
+with `attempt.started`. The built-in workers keep their live attempt state in memory. After a host
+restart, a read can report `gone` even if the agent's session record and worktree still exist.
 
-When the worker reports an unknown start, dispatch keeps the seats and reads the same attempt. Before the deadline, dispatch repeats the start of an uncancelled attempt during reconciliation to recover the session and start record. It does this even after a result. If the worker has no trace of the attempt, repeating the start can launch it under the same ID. Dispatch measures the timeout from the claim until a tick records the start, then from that tick. At or past the deadline, dispatch asks the worker to stop an attempt reported as going or a reconciling attempt reported as gone. Dispatch can still end the attempt based on a terminal reading after the deadline, even if it never recovered the start record.
+When the worker reports an unknown start, dispatch keeps the seats and reads the same attempt.
+Before the deadline, dispatch repeats the start of an uncancelled attempt during reconciliation to
+recover the session and start record. It does this even after a result. If the worker has no trace
+of the attempt, repeating the start can launch it under the same ID. Dispatch measures the timeout
+from the claim until a tick records the start, then from that tick. At or past the deadline,
+dispatch asks the worker to stop an attempt reported as going or a reconciling attempt reported as
+gone. Dispatch can still end the attempt based on a terminal reading after the deadline, even if it
+never recovered the start record.
 
 ## Settlements and returns
 
-Before parsing an accepted `done` reading under the claimed step's outcome schema, dispatch writes `closing`. Parse outside the store transaction because parsing runs deployment code. If no cancel has committed, dispatch settles with the parsed value or records a failed settlement if it rejects the outcome or value. If parsing is interrupted, dispatch reads the attempt from the worker again on a later tick. If the worker no longer has the attempt, dispatch can return it as lost.
+Before parsing an accepted `done` reading under the claimed step's outcome schema, dispatch writes
+`closing`. Parse outside the store transaction because parsing runs deployment code. If no cancel
+has committed, dispatch settles with the parsed value or records a failed settlement if it rejects
+the outcome or value. If parsing is interrupted, dispatch reads the attempt from the worker again on
+a later tick. If the worker no longer has the attempt, dispatch can return it as lost.
 
-Dispatch commits the attempt's end, releases its seats, and records the corresponding fact in one transaction. When dispatch settles an attempt, it appends an `attempt` entry to the item's history. When dispatch returns an attempt, it records the reason on the attempt and marks the item stale, so replay sees the return count without an attempt result. If no cancel has committed, dispatch returns the attempt and backs off the pool when the worker hits a usage limit or refuses a start because capacity or the host is unavailable. Dispatch skips backoff when it returns a lost attempt. On other start refusals, such as a missing process or failed worktree setup, dispatch fails an uncancelled attempt.
+Dispatch commits the attempt's end, releases its seats, and records the corresponding fact in one
+transaction. When dispatch settles an attempt, it appends an `attempt` entry to the item's history.
+When dispatch returns an attempt, it records the reason on the attempt and marks the item stale, so
+replay sees the return count without an attempt result. If no cancel has committed, dispatch returns
+the attempt and backs off the pool when the worker hits a usage limit or refuses a start because
+capacity or the host is unavailable. Dispatch skips backoff when it returns a lost attempt. On other
+start refusals, such as a missing process or failed worktree setup, dispatch fails an uncancelled
+attempt.
 
 ## Cancellation and retry
 
-Give `run.cancel` or `run.retry` an item and a run key. Both calls require a live version and refuse a missing or ended item. To cancel, the key must have a wanted run or an open attempt. If the item is open and the key has no wanted run, you can cancel an already marked open attempt again without adding a history entry. Once the key has neither a wanted run nor an open attempt, cancel returns `run_not_found`.
+Give `run.cancel` or `run.retry` an item and a run key. Both calls require a live version and refuse
+a missing or ended item. To cancel, the key must have a wanted run or an open attempt. If the item
+is open and the key has no wanted run, you can cancel an already marked open attempt again without
+adding a history entry. Once the key has neither a wanted run nor an open attempt, cancel returns
+`run_not_found`.
 
-Dispatch can record a cancel at the owner's or the flow's request, or when the item ends. In one transaction, dispatch removes the wanted run and appends the cancel to history with `run.cancelled`. For an open attempt, dispatch counts the cancel when it follows the claim in history. If dispatch sees a cancel mark at the start of a tick, it asks the worker to stop even without a start answer. Read the attempt again in the end transaction so a cancel that commits first takes precedence over a concurrent result or return. A settlement that commits first stands. Keep the seats until dispatch commits the attempt's end.
+Dispatch can record a cancel at the owner's or the flow's request, or when the item ends. In one
+transaction, dispatch removes the wanted run and appends the cancel to history with `run.cancelled`.
+For an open attempt, dispatch counts the cancel when it follows the claim in history. If dispatch
+sees a cancel mark at the start of a tick, it asks the worker to stop even without a start answer.
+Read the attempt again in the end transaction so a cancel that commits first takes precedence over a
+concurrent result or return. A settlement that commits first stands. Keep the seats until dispatch
+commits the attempt's end.
 
-Replay counts settlements without a kept result toward `attempts` and counts returns against a configured `returnedMax`. To retry a run, you need a stored hold on the used-up key. `run.retry` returns `key_not_used_up` for a known key without an eligible hold and `run_not_found` for an unknown key. A retry resets both budgets and keeps earlier attempts. If replay wants the run again, the run gets a new wanted time when it enters the queue. Check history and return counts as well as the verdict, because an old hold can remain visible after the owner reopens the key.
+Replay counts settlements without a kept result toward `attempts` and counts returns against a
+configured `returnedMax`. To retry a run, you need a stored hold on the used-up key. `run.retry`
+returns `key_not_used_up` for a known key without an eligible hold and `run_not_found` for an
+unknown key. A retry resets both budgets and keeps earlier attempts. If replay wants the run again,
+the run gets a new wanted time when it enters the queue. Check history and return counts as well as
+the verdict, because an old hold can remain visible after the owner reopens the key.
 
 ## Agent sessions
 
-An agent run normally starts a fresh session. When replay validates a start with `continues`, it requires a worker that supports resuming and a key already bound to the same step. Replay accepts a predecessor that is still running. When dispatch reads the attempt, the store looks up the newest attempt under the named key on the same item. If the newest attempt has no session, use no session from an older attempt.
+An agent run normally starts a fresh session. When replay validates a start with `continues`, it
+requires a worker that supports resuming and a key already bound to the same step. Replay accepts a
+predecessor that is still running. When dispatch reads the attempt, the store looks up the newest
+attempt under the named key on the same item. If the newest attempt has no session, use no session
+from an older attempt.
 
-The agent host resumes only when it has the prior session ID and can find the session record and original worktree for the same repo. The host can reuse the first worktree across continuations, and each claim keeps its own attempt ID. If dispatch supplies a predecessor and the host cannot reuse its session, the host records `fresh: 'true'` when it starts a fresh session successfully. When a copy requests a continuation, dispatch holds the copy if the run's latest settlement was copied and the run has no open attempt on the copy.
+The agent host resumes only when it has the prior session ID and can find the session record and
+original worktree for the same repo. The host can reuse the first worktree across continuations, and
+each claim keeps its own attempt ID. If dispatch supplies a predecessor and the host cannot reuse
+its session, the host records `fresh: 'true'` when it starts a fresh session successfully. When a
+copy requests a continuation, dispatch holds the copy if the run's latest settlement was copied and
+the run has no open attempt on the copy.
 
-The host rechecks the installed agent's permissions for the step, tools, and repo before starting or resuming. When you accept a deployment, you cannot check the repo of a future run or guarantee that the host's settings will still match. Keep the start checks on the resume path because permission to run again depends on those checks even when the session is on disk.
+The host rechecks the installed agent's permissions for the step, tools, and repo before starting or
+resuming. When you accept a deployment, you cannot check the repo of a future run or guarantee that
+the host's settings will still match. Keep the start checks on the resume path because permission to
+run again depends on those checks even when the session is on disk.

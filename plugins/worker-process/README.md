@@ -15,7 +15,8 @@
 
 ## Install
 
-Use Bun 1.3 or newer and Git. Install the worker in the server and each plug-in that hosts a command.
+Use Bun 1.3 or newer and Git. Install the worker in the server and each plug-in that hosts a
+command.
 
 ```bash
 bun add @boxxy/worker-process

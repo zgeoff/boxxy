@@ -41,8 +41,8 @@ hashTree([{ path: 'a.md', bytes, executable: false }]);
 
 ## Features
 
-- **[JSON hashes](../../docs/architecture/deployment/versions.md#build-and-version-hashes):**
-  The same JSON value has the same hash in any object key order.
+- **[JSON hashes](../../docs/architecture/deployment/versions.md#build-and-version-hashes):** The
+  same JSON value has the same hash in any object key order.
 - **File hashes:** Hash file bytes or hash a tree in any traversal order.
 
 ## Documentation
