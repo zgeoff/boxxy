@@ -6,8 +6,7 @@ Updated: 2026-12-08
 ## Decision
 
 boxxy splits its workspace into `apps/`, `modules/`, `adapters/`, `libs/`, `plugins/`, `packages/`
-and `examples/`. noslop and nixie use the first four, with wringer's package conventions. For the
-tree and where a helper goes, read the [layout doc](../architecture/repo/layout.md).
+and `examples/`. noslop and nixie use the first four, with wringer's package conventions.
 
 - Apps are composition roots: they build the adapters and pass them to modules.
 - Modules hold the domain and do no I/O. A module never imports an adapter.

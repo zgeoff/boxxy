@@ -7,7 +7,7 @@
   </p>
 
   <p>
-    <a href="../../docs/architecture/jsonl-plugins.md">Documentation</a>
+    <a href="../../docs/architecture/records/facts-and-delivery.md">Documentation</a>
   </p>
 </div>
 
@@ -52,5 +52,5 @@ const server = await startServer({
 - It answers `delivered` only after the line is flushed to disk, and `retry` when the write fails.
 - It creates no folder: create the folder of `path` before the server starts.
 
-Read [the JSONL sink and reporter](../../docs/architecture/jsonl-plugins.md) for what each line
-holds and when a line repeats.
+Read [reporter deliveries](../../docs/architecture/records/facts-and-delivery.md#reporter-deliveries) for what reporters receive
+and when delivery can repeat.

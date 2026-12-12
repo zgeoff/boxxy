@@ -24,7 +24,7 @@ None.
 
 - CI runs each root script named in the `BUN_CHECK_SCRIPTS` repo variable. Change the list in that
   variable, which `gh variable list` shows, and in the sentence of
-  [the tech stack](../../../docs/architecture/repo/tech-stack.md) that gives its value. Ask the
+  the tech stack that gives its value. Ask the
   owner to set the variable.
 - Leave `bench` out of the list, so CI runs no benchmark. The test budget in Facts is a different
   limit, on the test suite's run time.

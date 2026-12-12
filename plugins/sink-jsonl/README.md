@@ -7,7 +7,7 @@
   </p>
 
   <p>
-    <a href="../../docs/architecture/jsonl-plugins.md">Documentation</a>
+    <a href="../../docs/architecture/records/facts-and-delivery.md">Documentation</a>
   </p>
 </div>
 
@@ -42,5 +42,5 @@ const server = await startServer({
 - It answers `stored` only after the batch is flushed to disk, and `retry` when the write fails.
 - It creates no folder: create the folder of `path` before the server starts.
 
-Read [the JSONL sink and reporter](../../docs/architecture/jsonl-plugins.md) for what each line
-holds and when a line repeats.
+Read [sink batches](../../docs/architecture/records/facts-and-delivery.md#sink-batches) for how sinks read batches
+and when delivery can repeat.

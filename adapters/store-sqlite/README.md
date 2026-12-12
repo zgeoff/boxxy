@@ -7,5 +7,5 @@ import { createSQLiteStore, openStoreDatabase } from '@boxxy/store-sqlite';
 const store = createSQLiteStore(await openStoreDatabase('/var/lib/boxxy/store.db'));
 ```
 
-Read [dispatch](../../docs/architecture/dispatch.md#the-store) for how the tables store their
-values, and how a transaction takes the write lock.
+Read [the work store](../../docs/architecture/overview.md#stores) for what SQLite holds and
+[scheduling](../../docs/architecture/work/scheduling.md#seats) for why a claim takes the write lock.

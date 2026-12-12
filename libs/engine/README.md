@@ -7,7 +7,7 @@
   </p>
 
   <p>
-    <a href="../../docs/architecture/engine.md">Documentation</a>
+    <a href="../../docs/architecture/work/flow-replay.md">Documentation</a>
   </p>
 </div>
 

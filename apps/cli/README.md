@@ -7,7 +7,7 @@
   </p>
 
   <p>
-    <a href="../../docs/architecture/cli.md">Documentation</a>
+    <a href="../../docs/architecture/overview.md#from-a-request-to-a-claim">Documentation</a>
   </p>
 </div>
 

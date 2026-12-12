@@ -25,7 +25,7 @@ flowchart LR
 
 Steps, `extendStep`, workers, recipes, functions, processes, flows, item types, sources, limits,
 pools, the plug-in and the deployment are built: read
-[the kit](../../architecture/kit.md) and the kit's code. The examples in this doc use two invented
+the kit's code. The examples in this doc use two invented
 steps, `draft` and `check`, and the recipes and the function below.
 
 ```ts
@@ -110,7 +110,7 @@ export const lengthCheckBody = hostFunction(lengthCheck, async (input, { setting
 });
 ```
 
-[`@boxxy/github`](../../architecture/github-plugin.md) is a function that writes.
+`@boxxy/github` is a function that writes.
 
 A process has the same shape: `defineProcess` declares its handle, a recipe writes
 `worker: proc(handle)`, and a plug-in hosts the command through
@@ -120,7 +120,7 @@ every step's worker from one package.
 ### An item type and a source
 
 Item types, routes, `hashKey`, sources and filings are built: read
-[the kit](../../architecture/kit.md#item-types-and-routes) and the kit's code. Filing, sources,
+the kit's code and [the filed flow](../../architecture/work/flow-replay.md#the-filed-flow). Filing, sources,
 limits and pools read an item's fields through its item type's schema, and the chosen flow parses
 them with its own `input`, so the flow sees only the fields it declares. The examples in this doc
 use the source and the item types below.
@@ -151,12 +151,11 @@ export const essay = defineItemType({
 
 ### Types read back from the kit
 
-The types read back from the kit are built: read
-[the kit](../../architecture/kit.md#types-read-back-from-a-declaration).
+The types read back from the kit are built.
 
 ### Limits and pools
 
-Limits and pools are built: read [the kit](../../architecture/kit.md#limits-and-pools) and the
+Limits and pools are built: read [scheduling](../../architecture/work/scheduling.md) and the
 kit's code. A run's urgency is a field of the owner's item type, such as `urgent`, which a person
 sets by editing the item. The examples in this doc use the limit and the pool below.
 
@@ -178,7 +177,7 @@ export const builds = definePool({
 ### A plug-in, a deployment and the check
 
 The plug-in, the deployment and the check are built: read
-[the kit](../../architecture/kit.md#the-check) and the kit's code. A plug-in publishes two entries.
+[admission and live contracts](../../architecture/deployment/versions.md#admission-and-live-contracts) and the kit's code. A plug-in publishes two entries.
 A deployment imports the declaration entry, which holds the plug-in's steps, workers, functions,
 processes, reporters, recipes, flows and item types. A server install imports the `/server` entry,
 which holds the code that runs each worker, function, process and reporter. A change to a worker's
@@ -186,7 +185,7 @@ code reaches the server when its package is published and the server is deployed
 deployment commit merges.
 
 With the kit's helpers, the server's put adds two faults that only a server install can judge. Read
-[the put](../../architecture/versions.md#the-put) for `recipe-refused`, which is built. The put
+[the put](../../architecture/deployment/versions.md#admission-and-live-contracts) for `recipe-refused`, which is built. The put
 passes each module of the bundle that is a plug-in's `/server` entry or an adapter package to
 `buildServerImportFaults`, which faults it as `imports-server-package`.
 
@@ -261,7 +260,7 @@ passes each module of the bundle that is a plug-in's `/server` entry or an adapt
 ## Accepted risks
 
 - A source that names an unknown item type faults when it first files, not at check time.
-- [The check's](../../architecture/kit.md#the-check) only-grows comparison fails closed, so a
+- [The check's](../../architecture/deployment/versions.md#admission-and-live-contracts) only-grows comparison fails closed, so a
   looser pattern, or a change to a keyword it doesn't model, faults as narrowed even when the new
   schema takes every old value. The author sees the fault, and keeps the old schema or takes a new
   step name.

@@ -46,4 +46,4 @@ const readGit = createGitReader();
 ## Documentation
 
 For where the adapter sits in the workspace, see the
-[layout](../../docs/architecture/repo/layout.md).
+[layout](../../docs/decisions/0016-layout.md#decision).

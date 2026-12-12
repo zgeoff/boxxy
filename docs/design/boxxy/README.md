@@ -14,18 +14,18 @@ the plug-ins and adapters that reach outside systems. With the record of every r
 to try a change against real work, the owner sees where the fleet's work is weak and changes it
 cheaply.
 
-Four of the rebuild's libs are built, the engine in part. The model lib holds the fact types,
-described in [the facts](../../architecture/facts.md), and the history and fact sink types. The kit holds steps,
-workers, recipes, functions, processes, flows, item types, sources, limits, pools, and the plug-in
-and deployment declarations, and the check of a deployment, described in
-[the kit](../../architecture/kit.md). The contract lib holds the API's oRPC contract, described in
-[the API contract](../../architecture/contract.md). The engine lib evaluates a flow and routes an
-item, described in [the engine](../../architecture/engine.md); its explorer is still unbuilt. The
-engine lib also builds a deployment's files into a bundle. The versions module, the bundler on Bun
+Four of the rebuild's libs are built, the engine in part. The model lib holds the fact, history
+and fact sink types. Read [facts and delivery](../../architecture/records/facts-and-delivery.md)
+for how the server records and delivers facts. The kit holds steps, workers, recipes, functions,
+processes, flows, item types, sources, limits, pools, plug-in and deployment declarations, and the
+deployment check. The contract lib holds the API's oRPC contract. The engine lib evaluates a flow
+and routes an item, as described in [flow replay](../../architecture/work/flow-replay.md). Its
+explorer is still unbuilt. The engine lib also builds a deployment's files into a bundle. The
+versions module, the bundler on Bun
 and the evaluator's child process turn the bundle into a version and evaluate it, described in
-[versions and the evaluator](../../architecture/versions.md). The CLI builds and checks a
-deployment's working tree, and calls the server for the rest, described in
-[the CLI](../../architecture/cli.md). The other packages on `main` are the
+[deployment versions](../../architecture/deployment/versions.md) and
+[evaluator isolation](../../architecture/deployment/evaluator-isolation.md). The CLI builds and checks a
+deployment's working tree and calls the server for the rest. The other packages on `main` are the
 ones the rebuild keeps.
 
 A builder reads the terms below and [what lives where](#what-lives-where), then the doc for the
@@ -192,7 +192,7 @@ decide which work waits for the owner's go-ahead.
 
 ## Packages
 
-The packages below sit in the folders [the layout](../../architecture/repo/layout.md) defines,
+The packages below sit in the folders [the layout](../../decisions/0016-layout.md#decision) defines,
 `plugins/` and `examples/` among them.
 
 ```text

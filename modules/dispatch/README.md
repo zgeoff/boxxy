@@ -8,5 +8,5 @@ import { claimNext } from '@boxxy/dispatch';
 const claimed = await claimNext({ store, policy: { limits, pools }, now: Date.now() });
 ```
 
-Read [dispatch](../../docs/architecture/dispatch.md) for how the claim walks the pools, when a run's
-sort key is computed, and how an attempt moves from its claim to its history entry.
+Read [scheduling](../../docs/architecture/work/scheduling.md) for pool order and sort keys,
+and [attempts](../../docs/architecture/work/attempts.md) for what happens from claim to settlement.

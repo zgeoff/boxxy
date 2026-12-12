@@ -14,5 +14,5 @@ worker's server entries.
 `src/writing/server/` holds the code the server install runs for the example's functions and its
 process. The local server in `scripts/verify/harness/` installs it beside the built-in plug-ins.
 
-Read [Verify maps](../../docs/architecture/repo/verify-maps.md) for how `bun verify` runs the
-example, and [the kit](../../docs/architecture/kit.md) for the declarations it is written with.
+Read [the verify skill](../../.agents/skills/verify/SKILL.md#check-a-change) for how to run
+the example and [the kit design](../../docs/design/boxxy/kit.md#contracts) for its declarations.

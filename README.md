@@ -7,7 +7,7 @@
   </p>
 
   <p>
-    <a href="./docs/design/boxxy/README.md">Design docs</a>
+    <a href="./docs/README.md">Documentation</a>
   </p>
 </div>
 
@@ -28,6 +28,6 @@ four packages the rebuild keeps, and no server or CLI.
 ## Documentation
 
 boxxy is 4 packages in one Bun workspace. Find what each one does in the
-[layout](./docs/architecture/repo/layout.md). Read the [design](./docs/design/boxxy/README.md) for
+[layout](./docs/decisions/0016-layout.md#decision). Read the [design](./docs/design/boxxy/README.md) for
 the rebuild, [docs/decisions/](./docs/decisions/) for the decisions, and [AGENTS.md](./AGENTS.md)
 for the checks and the rules for working in this repo.

@@ -7,7 +7,7 @@
   </p>
 
   <p>
-    <a href="../../docs/architecture/versions.md">Documentation</a>
+    <a href="../../docs/architecture/deployment/versions.md">Documentation</a>
   </p>
 </div>
 
@@ -49,5 +49,5 @@ const put = await versions.put({ commit: '4be1c0de', files });
   hosted each worker, function, process and reporter that the bundle's own plug-ins declare. It
   returns every fault, and every report and fact binding of the flows as declared.
 
-Read [versions and the evaluator](../../docs/architecture/versions.md) for what a put refuses, how
-the hashes are made, and what an evaluator keeps from one request to the next.
+Read [deployment versions](../../docs/architecture/deployment/versions.md) for hashes and admission checks,
+and [evaluator isolation](../../docs/architecture/deployment/evaluator-isolation.md) for how requests run.

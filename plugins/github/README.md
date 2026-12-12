@@ -5,10 +5,6 @@
     <a href="https://www.npmjs.com/package/@boxxy/github"><img src="https://img.shields.io/npm/v/@boxxy/github" alt="npm version"></a>
     <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
   </p>
-
-  <p>
-    <a href="../../docs/architecture/github-plugin.md">Documentation</a>
-  </p>
 </div>
 
 Merge a pull request from a boxxy flow, only at the heads the flow approved and only once every

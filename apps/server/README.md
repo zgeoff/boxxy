@@ -7,7 +7,7 @@
   </p>
 
   <p>
-    <a href="../../docs/architecture/server.md">Documentation</a>
+    <a href="../../docs/architecture/overview.md">Documentation</a>
   </p>
 </div>
 
@@ -52,6 +52,5 @@ const server = await startServer({
   worker the plug-ins host, functions included.
 - The outbox's sender sends the record to every sink and each report to its reporter.
 
-Read [the server](../../docs/architecture/server.md) for the middleware's rules and what the server
-records for a refusal. To give the public door its MCP tools, read
-[the server's MCP tools](../../docs/architecture/server.md#mcp-tools).
+Read [access control](../../docs/architecture/system/access-control.md) for middleware and refusal records, and
+[the process overview](../../docs/architecture/overview.md#processes) for how MCP requests reach the server.

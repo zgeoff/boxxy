@@ -7,7 +7,7 @@
   </p>
 
   <p>
-    <a href="../../docs/architecture/server.md#authentication">Documentation</a>
+    <a href="../../docs/architecture/system/access-control.md#caller-identity">Documentation</a>
   </p>
 </div>
 
@@ -44,5 +44,4 @@ const server = await startServer({
   it unless a later middleware names one.
 - `tokenAuth` throws when two callers share a token.
 
-Read [the server](../../docs/architecture/server.md#authentication) for how the middleware fits the
-chain.
+Read [access control](../../docs/architecture/system/access-control.md#caller-identity) for how the server uses the caller named by this middleware.

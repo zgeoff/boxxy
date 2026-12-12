@@ -23,7 +23,7 @@ flowchart LR
 
 ### The fact types and what a fact names
 
-The model lib, `@boxxy/model`, holds every fact type and each part a fact names, as zod schemas that describe each field. See [the facts](../../architecture/facts.md) for them.
+The model lib, `@boxxy/model`, holds every fact type and each part a fact names, as zod schemas that describe each field.
 
 ### What one settled attempt gives a consumer
 
@@ -82,8 +82,7 @@ A consumer that joins the facts of one attempt on `attemptId` can answer these q
   reports `unavailable` for those attempts and the builder says so in the pull request.
 - **Assumes the worker host can report the commit a workspace started at.** The host pins a commit
   when it clones a workspace. The builder checks that the host returns it. When it does not, the
-  worker resolves the commit before it starts the attempt. Each worker plug-in names its bag's keys,
-  as [`worker-agent-sdk`](../../architecture/worker-agent-sdk.md#the-query) does.
+  worker resolves the commit before it starts the attempt. Each worker plug-in names its bag's keys.
 
 ## Builder decides
 

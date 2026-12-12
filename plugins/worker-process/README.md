@@ -7,7 +7,7 @@
   </p>
 
   <p>
-    <a href="../../docs/architecture/worker-process.md">Documentation</a>
+    <a href="../../docs/architecture/work/attempts.md#claims-and-worker-calls">Documentation</a>
   </p>
 </div>
 

@@ -6,7 +6,7 @@
   </p>
 
   <p>
-    <a href="../../docs/architecture/kit.md">Documentation</a>
+    <a href="../../docs/architecture/deployment/versions.md#admission-and-live-contracts">Documentation</a>
   </p>
 </div>
 

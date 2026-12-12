@@ -8,8 +8,9 @@ reads only its bundle, with no store, environment, credential, process or networ
 records the version it runs on when it is filed. [The engine](./engine.md) sends the evaluator the
 items to evaluate.
 
-Read [versions and the evaluator](../../architecture/versions.md) for the build, the put of a
-commit and the evaluator process, and [the server](../../architecture/server.md#drafts-and-tries)
+Read [deployment versions](../../architecture/deployment/versions.md) for builds and commit submissions,
+[evaluator isolation](../../architecture/deployment/evaluator-isolation.md) for the evaluator process,
+and [tries](../../architecture/work/tries.md)
 for drafts, which are built. Keeping a bundle across a restart is not built yet.
 
 ## Shape
@@ -95,8 +96,8 @@ interface EvaluatorHost {
 ```
 
 The `Evaluator` port and the model lib's `ItemVersion` are built: read
-[the evaluator](../../architecture/versions.md#the-evaluator) for its requests, and
-[items](../../architecture/items.md#filing-editing-and-ending) for the version an item records.
+[the evaluator](../../architecture/deployment/evaluator-isolation.md#deployment-code) for its requests, and
+[drafts and pinned items](../../architecture/work/tries.md#drafts-and-pinned-items) for the version a try records.
 
 ## Constraints
 
@@ -106,8 +107,9 @@ The `Evaluator` port and the model lib's `ItemVersion` are built: read
   files a caller puts for a draft. The hash is always the server's.
 - The deployment's CI puts each commit merged to its main branch through `versions.put`. The server
   fetches no commit itself. A put that fails returns its faults to that caller and stores nothing.
-- Read [the bundle](../../architecture/versions.md#the-bundle) for what a deployment may import and what the bundle
-  holds.
+- Read [deployment code](../../architecture/deployment/evaluator-isolation.md#deployment-code) for
+  what a deployment may import and [build and version hashes](../../architecture/deployment/versions.md#build-and-version-hashes)
+  for how the server identifies the bundle.
 - An item's version is set when the item is filed, and no call changes it. An item on `live` is
   evaluated under whichever version is live, so a merged change or a revert moves it. Before a
   change merges, [the plan](./dev-loop.md) shows each open item on `live` that it would change.
@@ -115,10 +117,11 @@ The `Evaluator` port and the model lib's `ItemVersion` are built: read
   that version's schema. The server keeps a version's bundle stored while an open item is pinned to
   it or an attempt claimed under it is unsettled, and loads it again after a restart.
 - The server holds at most 20 drafts that have not expired, and refuses a put past that. A draft
-  expires 24 hours after it is put. Read [the server](../../architecture/server.md#drafts-and-tries) for the built drafts, and for the hold of an item on a draft that has expired.
-- Read [the put](../../architecture/versions.md#the-put) for what a put of a commit stores and each fault that fails it.
+  expires 24 hours after it is put. Read [try expiry](../../architecture/work/tries.md#expiry) for the built drafts, and for the hold of an item on a draft that has expired.
+- Read [deployment versions](../../architecture/deployment/versions.md) for what the server checks
+  and keeps when a commit submission passes.
 - A stored value is never parsed again, so a flow reads a field that a later version added as absent
-  from an older result or message. [The check](../../architecture/kit.md#the-check) lets a live step's outcome, and a message a
+  from an older result or message. [The check](../../architecture/deployment/versions.md#admission-and-live-contracts) lets a live step's outcome, and a message a
   live flow receives, gain only an optional field with no default.
 
 **The evaluator**
@@ -127,16 +130,14 @@ The `Evaluator` port and the model lib's `ItemVersion` are built: read
   no store handle and no credential. It gets each request's data over its pipe and nothing else. It
   reads no file but its bundle, and starts no process.
 - The server starts every evaluator with no network access and no filesystem beyond its bundle. On
-  a host that can't give both, the server loads the live version, which is reviewed code, and
-  refuses every draft put with a declared error. Until the [open question](#open-questions) is
-  settled, a server install leaves drafts refused in its configuration, and `Versions.put` returns
-  `drafts-unavailable` for every draft, as [the server](../../architecture/server.md#drafts-and-tries)
-  says.
-- Read [the evaluator](../../architecture/versions.md#the-evaluator) for the globals it removes and the fresh
+  a host that can't give both, leave drafts refused in the server configuration. Read
+  [draft admission](../../architecture/deployment/evaluator-isolation.md#draft-admission) for the
+  host requirements and the error the server returns when it refuses a draft.
+- Read [the evaluator](../../architecture/deployment/evaluator-isolation.md#deployment-code) for the globals it removes and the fresh
   context each request gets.
 - One evaluator runs per loaded version. The server kills an evaluator that passes 100 ms on one
   evaluation or one parse, or 2 seconds on a load, and starts another for the next request.
-- Read [time limits](../../architecture/versions.md#time-limits) for what a killed evaluation or parse returns.
+- Read [time limits](../../architecture/deployment/evaluator-isolation.md#evaluator-failures) for what a killed evaluation or parse returns.
 - A parse of a `done` value that was killed at the time limit settles the attempt as `failed`.
 
 ## Decisions
@@ -190,4 +191,4 @@ The `Evaluator` port and the model lib's `ItemVersion` are built: read
 
 - What an evaluation returns, and how its result is stored: [the engine](./engine.md).
 - Putting a draft, the plan and the try: [developing a deployment](./dev-loop.md).
-- The check a version must pass: [the kit](../../architecture/kit.md#the-check).
+- The check a version must pass: [admission and live contracts](../../architecture/deployment/versions.md#admission-and-live-contracts).

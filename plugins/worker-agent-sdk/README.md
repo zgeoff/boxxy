@@ -7,7 +7,7 @@
   </p>
 
   <p>
-    <a href="../../docs/architecture/worker-agent-sdk.md">Documentation</a>
+    <a href="../../docs/architecture/work/attempts.md#agent-sessions">Documentation</a>
   </p>
 </div>
 

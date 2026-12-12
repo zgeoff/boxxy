@@ -7,7 +7,7 @@
   </p>
 
   <p>
-    <a href="../../docs/architecture/facts.md">Documentation</a>
+    <a href="../../docs/architecture/records/facts-and-delivery.md">Documentation</a>
   </p>
 </div>
 

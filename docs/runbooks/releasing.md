@@ -8,8 +8,7 @@ A maintainer does these parts of a release by hand, and CI does the rest:
 - the recovery of a release that a workflow change blocked;
 - the recovery of a release that failed to publish.
 
-CI releases every `@boxxy/*` package to npm at one shared version, as
-[How boxxy ships](../architecture/repo/release.md) describes:
+CI releases every `@boxxy/*` package to npm at one shared version.
 
 1. A commit lands on `main` that release-please counts as releasable, such as a `feat` or a `fix`.
    The release job in `.github/workflows/main.yml` runs release-please, which opens one release pull
@@ -63,8 +62,7 @@ expires a trusted publisher that no publish uses in its first 2 days.
 ## Publish a new package
 
 Publish a new name once from your own machine, as a placeholder at version `0.0.1` with no code. CI
-publishes every real version, starting with the next release. For the reason, read
-[How boxxy ships](../architecture/repo/release.md#the-first-publish-of-a-new-name). Run the checks
+publishes every real version, starting with the next release. Run the checks
 and the publish with the `npm-first-publish` script of the
 [npm-publish skill](https://github.com/zgeoff/skills/tree/main/skills/npm-publish).
 

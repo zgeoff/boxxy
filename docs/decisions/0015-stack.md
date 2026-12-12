@@ -6,8 +6,7 @@ Updated: 2026-12-08
 ## Decision
 
 boxxy uses the newest stack in use across atc, nixie, pepys, noslop and wringer, with wringer
-weighted most, picked by commit date where the repos disagree. The source of each choice is in the
-[tech stack design](../architecture/repo/tech-stack.md), and the root catalog pins each version.
+weighted most, picked by commit date where the repos disagree. The root catalog pins each version.
 
 - Runtime and language: Bun 1.4.4, and TypeScript 7 with tsrs.
 - Lint and format: oxlint with `tsrs-lint` for type-aware lint, and oxfmt, with the shared configs.

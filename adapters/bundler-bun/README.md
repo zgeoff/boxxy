@@ -7,7 +7,7 @@
   </p>
 
   <p>
-    <a href="../../docs/architecture/versions.md#the-bundle">Documentation</a>
+    <a href="../../docs/architecture/deployment/evaluator-isolation.md#deployment-code">Documentation</a>
   </p>
 </div>
 
@@ -40,5 +40,5 @@ const bundled = await bundler.bundle(files);
 - The bundler refuses every other import, with one message for each.
 - The same files give the same bytes in any folder.
 
-Read [versions and the evaluator](../../docs/architecture/versions.md#the-bundle) for what a
+Read [evaluator isolation](../../docs/architecture/deployment/evaluator-isolation.md#deployment-code) for what a
 deployment may import.
