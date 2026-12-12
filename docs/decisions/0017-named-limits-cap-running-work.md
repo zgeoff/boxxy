@@ -1,37 +1,32 @@
-# 0017: Named limits cap the runs going at once
+# 0017: Named limits cap running work
 
-Date: 2026-11-11
-Updated: 2026-12-09
+- Date: 2026-11-11
+- Updated: 2026-12-09
+- Decided by: the owner
+- Status: decided
 
 ## Decision
 
-A deployment caps running work with named limits.
+Use named limits to cap running work across a deployment. Set a maximum for each limit and use a
+filter to choose which runs it covers. When boxxy claims a run, it takes one seat in every matching
+limit at once. If any matching limit is full, boxxy takes no seats and leaves the run waiting.
 
-- A limit has a maximum and a filter. A running attempt takes one seat in every limit whose filter
-  its run matches.
-- The claim takes all of a run's seats in one transaction, or takes none.
-- A limit never sets a seat aside for one kind of work. A pool keeps a filter for the runs it takes
-  and their order, and holds no count.
-- An attempt holds its seats until it settles. boxxy stops no running attempt to make room.
-
-## Rejected alternatives
-
-| Option                                                                                               | Why not                                                                                                                                |
-| ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| a pool with one slot for work that needs a person                                                    | the slot sits empty whenever no such work waits, and the number of worker machines is fixed                                            |
-| a gate that holds items when a cap is reached                                                        | a gate runs before the claim, so two claims at the same time can both pass it, and the store still needs a check inside the claim      |
-| a shared pool for the total, where a claim takes one slot in its own pool and one in the shared pool | a pool that names no shared pool escapes the cap, and a cap that crosses pools, such as one per repo, needs new code                   |
-| one count of held slots across all pools                                                             | it allows one shared cap only, and when the store refuses a claim, boxxy can't tell the owner whether the pool or the count was full   |
+Use pools only to select and order runs. Any run that matches a limit can use a free seat in that
+limit. Boxxy releases an attempt's seats when the attempt settles. If other work needs those seats,
+boxxy lets the running attempt finish.
 
 ## Why
 
-The number of worker machines is fixed. A limit that sets no seat aside lets any work use every
-machine, whereas a separate pool for one kind of work leaves a machine idle. Named limits also make
-the next cap a one-line change to the deployment, such as a cap per repo or per worker.
+- The deployment had a fixed number of worker machines in November 2026. Any work can use spare
+  capacity when every matching limit has room.
+- The owner can set a cap per repository or per worker across pools, and see which limit blocked a
+  claim.
 
-## Changes
+## Rejected alternatives
 
-- 2026-12-08: this record keeps the one choice of the first version's scope that still holds, the
-  named limits. The rest of that scope, with its phases and design modes, is gone. An attempt
-  never waits on a person, so only a sleeping attempt gives up its seats.
-- 2026-12-09: attempts never sleep, so an attempt holds its seats until it settles.
+| Option | Why not |
+| --- | --- |
+| Reserve a pool slot for work that needs a person. | Boxxy leaves the slot empty when no such work is ready. |
+| Check capacity with a gate before claiming work. | Boxxy can exceed the cap if two claims pass the gate at the same time and proceed without checking again. |
+| Use a shared pool for the total and take a slot in both pools on each claim. | Boxxy bypasses the cap whenever it claims work from a pool that leaves out the shared pool. The owner needs a separate rule to cap work per repository across pools. |
+| Count all held slots across pools. | The owner can set only one shared cap and cannot tell whether a claim hit the pool cap or the shared cap. |

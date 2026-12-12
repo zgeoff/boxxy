@@ -1,36 +1,26 @@
 # 0005: The core stays generic
 
-Date: 2026-11-04
-Updated: 2026-12-08
+- Date: 2026-11-04
+- Updated: 2026-12-08
+- Decided by: the owner
+- Status: decided
 
 ## Decision
 
-The core is items, steps, runs, attempts, facts and the kit. A need of one kind of work goes into
-a plug-in or a deployment, never into a special case in core code. The kit is the set of `define*`
-functions that a plug-in and a deployment declare their steps, flows and policy with.
-
-- The core knows no step by name. Software work lives in the owner's deployment, and only the merge,
-  which the server runs, lives in a plug-in, `@boxxy/github`.
-- Core churn is the measure: the share of new needs that changed core code instead of a plug-in or
-  a deployment, beside boxxy's own upkeep cost (proposed).
-- The item model never learns how dispatch works.
-
-## Rejected alternatives
-
-| Option                                             | Why not                                                                                                                 |
-| -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| a special case in core code for each specific need | the core grows with every need, and its upkeep grows with it                                                            |
-| phases of software work in the core                | the earlier decision: triage, design, build and review were core types, so each change to the pipeline changed the core |
-| a rules file that grows conditionals and loops     | it moves the special cases into an untyped language (see [0003](./0003-deployment-in-git-levers-as-facts.md))          |
-| dispatch logic inside the item model               | a tracker that takes on orchestration grows one feature at a time; Beads, read from its source, shows how far that goes |
+Keep the kit and the shared model in the core. The shared model covers items, steps, runs, attempts
+and facts. In a plug-in or a deployment, use the kit to define step names, workflows and policy for
+each kind of work. Keep dispatch logic outside the item model.
 
 ## Why
 
-A generic core keeps the cost of a new need in a plug-in or a deployment, where it can be added,
-measured and removed, and keeps the core small enough to stay correct. The older tool that boxxy
-replaces spent about 26 to 30 issues a week on its own upkeep, flat over three weeks (measured).
-Measuring core churn shows whether boxxy holds to this rule.
+- You can add or remove a workflow without changing the shared core.
+- You can change how work gets assigned without changing how boxxy represents an item.
 
-## Changes
+## Rejected alternatives
 
-- 2026-12-08: phases left the core. The core is items, steps, runs, attempts, facts and the kit.
+| Option                                                         | Why not                                                                                           |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Add a special case to the core for each need                   | Everyone who maintains the core takes on the upkeep for each kind of work.                        |
+| Build software phases into the core                            | You would have to update the shared model every time you changed triage, design, build or review. |
+| Express policy in a rules language with conditionals and loops | In the proposed language, you would maintain the same special cases without type checks.          |
+| Put dispatch logic in the item model                           | You would have a harder time maintaining the item model with each new dispatch feature.           |

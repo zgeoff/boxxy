@@ -1,42 +1,30 @@
 # 0009: A step's typed outcome holds what only the agent knows
 
-Date: 2026-11-04
-Updated: 2026-12-08
+- Date: 2026-11-04
+- Updated: 2026-12-08
+- Decided by: the owner
+- Status: decided
 
 ## Decision
 
-An agent ends a run by sending one of the step's outcomes, and the outcome holds only what the
-agent alone knows. Tokens, time, versions and commits come from the record. Each step declares a
-schema for each of its outcomes, and the flow reads the outcome as data.
+At the end of a run, the agent returns one of the typed outcomes declared for that step. The
+agent includes only facts it alone knows. When the agent reports a pull request, it names the
+commit it pushed as the pull request's head.
 
-- When an agent's value fails the step's schema, the server records nothing and returns every
-  schema issue.
-- The deployment declares the outcome schemas of each step its agents run. boxxy's repo declares
-  none of them.
-- The flow files each open item that an outcome names, under a key, so a second evaluation files
-  none twice.
-
-## Rejected alternatives
-
-| Option                                                                                               | Why not                                                                                                   |
-| ---------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| a close-out: one typed report per phase kind, sent beside the attempt's result                       | the earlier decision: the server read a result and a close-out, and a flow could branch on neither as data |
-| Entire's checkpoint fields as they stand: `intent`, `outcome`, `learnings`, `friction`, `open_items` | `intent` and `learnings` are free text that nothing acts on                                               |
-| the agent reports its commits, CI and tokens                                                         | the record holds them, and an agent's report can be wrong                                                 |
-| one outcome shape for every step                                                                     | a review, a build and a design end with different things to say                                           |
-| retros filed as backlog items                                                                        | they pile up as items; with a named target they become proposals                                          |
-| a status the agent sets                                                                              | boxxy derives an item's state from its history, and never from a typed status                             |
+The flow reads the outcome as data. It takes token usage, timing, versions, and the starting
+commit from the run record.
 
 ## Why
 
-A review of a 60-issue sample from the tracker in use showed the useful history living in comments
-as prose that agents wrote by hand, with the status field falling behind (measured on the sample).
-Each field of an outcome is typed so that a flow can act on it: a criterion ties to evidence, an
-open item becomes an item, and friction becomes a proposal for a named fix.
+The flow can branch on typed fields without interpreting the agent's prose. It can link the next
+step to the exact commit the agent reported, even if the pull request's head changes. The flow
+avoids transcription errors by using values that boxxy measures or records directly.
 
-## Changes
+## Rejected alternatives
 
-- 2026-12-03: boxxy rejects a close-out that doesn't parse, and no longer fails the agent's
-  attempt. boxxy no longer reads the evidence to decide that an item is done. The runner writes the
-  merge close-out, and the server builds the review close-out.
-- 2026-12-08: a step's typed outcome replaced the close-out.
+| Option                                                                   | Why not                                                                         |
+| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------- |
+| Send a typed close-out alongside the run result                          | The server read both reports. The flow could read neither as data.              |
+| Use Entire's checkpoint fields unchanged                                 | The flow would have to interpret free text in `intent` and `learnings`.         |
+| Ask the agent to repeat the starting commit, CI results, and token usage | Boxxy or the service that measured those facts can supply them directly.        |
+| Use one outcome shape for every step                                     | The flow needs different facts from the agent for reviews, builds, and designs. |

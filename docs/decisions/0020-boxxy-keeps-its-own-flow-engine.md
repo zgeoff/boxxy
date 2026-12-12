@@ -1,36 +1,27 @@
 # 0020: boxxy keeps its own flow engine
 
-Date: 2026-12-08
-Updated: 2026-12-09
+- Date: 2026-12-08
+- Updated: 2026-12-09
+- Decided by: the owner
+- Status: decided
 
 ## Decision
 
-boxxy runs flows on its own engine, which re-evaluates each flow from the item's stored history.
-
-- A flow is a plain async function. The author writes `await build.start(...)`, and the engine owns
-  every promise a handle returns, the way Temporal's TypeScript workflows run.
-- On every evaluation, the engine checks each effect the flow asks for against what the history
-  holds under its key, and faults a key that names another effect.
-- An agent's own loop of turns and tool calls belongs to its worker. The engine sees one attempt and
-  its outcome, never a turn. A durable agent loop, such as pi-durable, can run behind the worker
-  port.
-- A generator form of a flow is the fallback, used only when the engine can't tell a flow that
-  waits on a handle from one that is still working.
-
-## Rejected alternatives
-
-| Option                                     | Why not                                                                                                                       |
-| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
-| Temporal as the flow engine                | a cluster to run beside boxxy, and boxxy still owns the queue, the claim and the history that Temporal would duplicate          |
-| Restate as the flow engine                 | another server in the path of every step, holding a second copy of the state the store already holds                          |
-| DBOS as the flow engine                    | its fork re-runs a workflow's steps for real, so a try's writes repeat; its queues order by integer priority, not a sort key the deployment computes; it keeps no outbox of what happened; its TypeScript SDK runs on Postgres only, and recovers only workflows of the running app version, so a draft can't run beside the live version |
-| pi-durable as the flow engine              | it makes an agent's turns durable inside one session, which is the worker's job; it has no items, keys or limits               |
-| generators as the main form of a flow      | every author sees the replay in `yield`, and the type of each result is lost at the `yield`                                     |
+boxxy runs flows on its own engine. To re-evaluate a flow, boxxy runs it again using the item's
+stored history. Flow authors use TypeScript's `await` to wait for work that boxxy manages.
 
 ## Why
 
-The queue, the claim, the limits and an item's history are boxxy's own job, and an outside engine
-would hold a second copy of each. A flow's whole state is its history, so replaying it needs no
-more than running the function again over that history. Writing the flow with `await` keeps it
-ordinary TypeScript for the author, and the key check catches a flow whose code drifted from what it
-did before.
+boxxy manages the queue, work claims, limits, and item history. Keeping flow execution in boxxy
+lets it use the same records to decide what work is ready and what a worker can claim. Each
+deployment sets the order in which boxxy offers ready work.
+
+## Rejected alternatives
+
+| Option | Why not |
+| --- | --- |
+| Temporal as the flow engine | boxxy would depend on a separate service and still need to keep its own queue, claims, and history. |
+| Restate as the flow engine | boxxy would depend on a separate server that also records each flow's progress. |
+| DBOS as the flow engine | The TypeScript queues limit deployments to integer priorities and break ties by the order in which work entered the queue (2026-12). |
+| pi-durable as the flow engine | It records turns within an agent session. boxxy needs to coordinate work across items and workers. |
+| Generators as the main way to write flows | Flow authors would have to use `yield` for replay, which makes it harder to preserve the type of each step's result. |

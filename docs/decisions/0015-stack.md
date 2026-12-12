@@ -1,46 +1,36 @@
-# 0015: The stack
+# 0015: Adopt the newest shared stack
 
-Date: 2026-11-04
-Updated: 2026-12-08
+- Date: 2026-11-04
+- Updated: 2026-12-08
+- Decided by: the owner
+- Status: decided
 
 ## Decision
 
-boxxy uses the newest stack in use across atc, nixie, pepys, noslop and wringer, with wringer
-weighted most, picked by commit date where the repos disagree. The root catalog pins each version.
+Base the boxxy stack on the newest tools in use across atc, nixie, pepys, noslop and wringer. Give
+wringer's choices the most weight. When the repos differ, compare the dates of the commits that
+adopted the tools. Keep one exact version per dependency in the workspace catalog.
 
-- Runtime and language: Bun 1.4.4, and TypeScript 7 with tsrs.
-- Lint and format: oxlint with `tsrs-lint` for type-aware lint, and oxfmt, with the shared configs.
-- API: oRPC v2 beta on Elysia 2.0 rc, because v2 has the MCP integration. The server serves its
-  contract as the oRPC API and as an MCP endpoint.
-- CLI: generated from the API contract with `@zgeoff/orpc-cli`.
-- Store: Kysely on `bun:sqlite`.
-- Libraries: zod 4, ts-pattern, and xstate for the attempt machine alone. The server writes its
-  logs as JSON lines to stderr, with no log library.
-- Tests: `bun test`, run through `@zgeoff/rig`.
-- Release: release-please, with npm trusted publishing.
-- Shared files: repo-sync, like every other repo. The chex checks and the pre-push baseline come
-  from `@zgeoff/chex`, which `lefthook.yml` extends, and `@zgeoff/diet` caps their memory.
+Serve one API contract as RPC and MCP with oRPC 2 beta on the Elysia 2 release candidate. Generate
+the CLI from that contract with `@zgeoff/orpc-cli`.
 
-## Rejected alternatives
-
-| Option                                           | Why not                                                                                                                         |
-| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
-| Elysia 1.4                                       | Elysia 2.0 rc runs oRPC 1.16 in pepys, and a pepys spike passed with MCP beside it; the project adopts new major versions early |
-| oRPC 1.16                                        | has no MCP integration, and the server serves its contract as MCP too                                                           |
-| a hand-written CLI on `node:util` `parseArgs`    | the earlier decision: each command existed once in the contract and again in the CLI                                            |
-| gunshi for the CLI                               | the contract already names each command and its inputs                                                                          |
-| Turso with pepys's own Kysely dialect            | boxxy needs one local SQLite file with a write transaction, which `bun:sqlite` gives                                            |
-| tsdown for declarations                          | the newer repos emit declarations with tsrs                                                                                     |
-| a result library such as Effect or neverthrow    | no repo uses one; expected outcomes are union values branched with ts-pattern                                                   |
+Run boxxy on Bun. Use TypeScript with tsrs and Kysely with Bun's local SQLite driver. Represent
+expected outcomes as TypeScript unions and branch on them with ts-pattern. Use XState only for
+attempt transitions. Write server logs as JSON lines to standard error without a logging library.
 
 ## Why
 
-The five repos share one toolchain, and boxxy is built and reviewed by the same agents and shared
-skills. Picking the newest choice where they disagree keeps boxxy from starting behind, and
-repo-sync keeps it in step with the others afterwards.
+The same agents build and review these repos with shared skills. Start with tools they know and use
+repo-sync to keep boxxy in step as the other repos update their tools.
 
-## Changes
+## Rejected alternatives
 
-- 2026-11-19: the API moved to oRPC v2 beta, the CLI to `parseArgs`, and the logs to JSON lines
-  with no log library. The chex checks and the pre-push baseline come from `@zgeoff/chex`.
-- 2026-12-08: the CLI is generated from the contract with `@zgeoff/orpc-cli`.
+| Option | Why not |
+| --- | --- |
+| Elysia 1.4 | By December 2026, developers had tested MCP alongside Elysia 2 and oRPC 1.16 in pepys. That trial supported adopting Elysia 2 early. |
+| oRPC 1.16 | In November 2026, the owner chose oRPC 2 beta for its built-in MCP integration. Using oRPC 1.16 meant integrating MCP separately. |
+| Hand-written CLI with Node.js argument parsing | Developers had to define each command twice. |
+| Gunshi | The API contract had all the command names and inputs needed to generate the CLI. |
+| Turso with the pepys Kysely dialect | Developers could use Bun's SQLite driver for a local database with write transactions. |
+| tsdown for TypeScript declarations | As of December 2026, developers used tsrs for declarations in the newer repos. |
+| A result library such as Effect or neverthrow | As of December 2026, developers used TypeScript unions and ts-pattern for expected outcomes across the repos. |
