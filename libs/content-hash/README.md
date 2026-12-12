@@ -13,8 +13,8 @@
 
 **content-hash** gives boxxy stable SHA-256 hashes of JSON values and folders of files.
 
-boxxy stores a content hash beside each recipe, rules version and snapshot. A value hashes the same
-whatever the order of its object keys.
+boxxy hashes recipes and deployment versions. A value hashes the same whatever the order of its
+object keys.
 
 ## Install
 

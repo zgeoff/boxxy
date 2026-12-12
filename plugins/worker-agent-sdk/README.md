@@ -27,7 +27,16 @@ The package runs on [Bun](https://bun.sh) 1.3 or newer, with git on the server's
 
 ## Usage
 
-Name the `agent-session` worker in a deployment's recipe, imported from `@boxxy/worker-agent-sdk`.
+Bind the `agentSession` worker to a step in the deployment's recipe.
+
+```ts
+import { defineRecipe } from '@boxxy/kit';
+import { agentSession } from '@boxxy/worker-agent-sdk';
+import { draft, draftOptions } from './draft.ts';
+
+export const draftV1 = defineRecipe(draft, { ...draftOptions, worker: agentSession });
+```
+
 Give the server install the folder the worker keeps its work in, and each agent's environment and
 tools:
 
@@ -51,7 +60,8 @@ for the plug-in: `{ 'worker-agent-sdk': { skills: { source: 'acme/skills', ref: 
 ## Features
 
 - Each agent's process gets the environment its entry names, and nothing of the server's.
-- A put refuses a recipe whose tools go past its agent's, or whose step its agent doesn't list.
+- The server refuses a recipe that requests tools outside the agent's list. If you set `steps`
+  for an agent or add the step to `requireListed`, list the step in the agent's `steps`.
 - A continued run resumes its session, and reports only its own usage, by model.
 - A session stopped at the account's usage limit reads `usage-limit`, so dispatch returns the
   attempt.

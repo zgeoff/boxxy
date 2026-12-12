@@ -11,8 +11,8 @@
   </p>
 </div>
 
-Build and check a boxxy deployment in its own repo, and call a boxxy server for the rest: the plan,
-drafts, tries and items. Each command is one procedure of boxxy's API contract.
+Build and check a boxxy deployment in its own repo. Use a boxxy server for drafts, tries and items.
+Each command is one procedure of boxxy's API contract.
 
 ## Install
 
@@ -40,12 +40,13 @@ command that calls the server:
 ```bash
 export BOXXY_URL=https://boxxy.example
 export BOXXY_TOKEN='<caller_token>'
-boxxy plan --human
+boxxy item list
 ```
 
 ## Features
 
-- Every command prints one line of JSON on stdout, and `--human` prints readable text.
+- The CLI prints JSON Lines to stdout for `boxxy try get` and one JSON line for other results. Use
+  `--human` for readable text.
 - A refusal goes to stderr as `{ "error": { "code", "message", "next", "family" } }`, where `next`
   is a command you can run as it is written.
 - `boxxy check` lists every fault of the build and of the deployment's declarations at once, and

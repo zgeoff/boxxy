@@ -2,6 +2,7 @@
   <h1>@boxxy/kit</h1>
 
   <p>
+    <a href="https://www.npmjs.com/package/@boxxy/kit"><img src="https://img.shields.io/npm/v/@boxxy/kit" alt="npm version"></a>
     <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
   </p>
 
@@ -24,7 +25,8 @@ bun add @boxxy/kit zod
 
 ## Usage
 
-This flow runs a check step, then ends its item, or holds it with the check's findings:
+Route an item type to `reviewFlow`, add a pool for `check`, and install a plug-in that hosts
+`checker`. Follow the [example deployment](../../examples/deployment/README.md) for the rest.
 
 ```ts
 import { defineFlow, defineRecipe, defineStep, defineWorker, end, hold } from '@boxxy/kit';
@@ -35,7 +37,6 @@ const check = defineStep({
   input: z.object({ text: z.string() }),
   outcomes: { passed: z.object({}), failed: z.object({ findings: z.string().array() }) },
 });
-
 const checkV1 = defineRecipe(check, {
   name: 'check-v1',
   worker: defineWorker({ name: 'checker', settings: z.object({}) }),
@@ -43,7 +44,6 @@ const checkV1 = defineRecipe(check, {
   attempts: 1,
   timeoutMinutes: 5,
 });
-
 export const reviewFlow = defineFlow({
   name: 'review',
   input: z.object({ text: z.string() }),

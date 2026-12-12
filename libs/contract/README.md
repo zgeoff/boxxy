@@ -36,7 +36,7 @@ import { RPCLink } from '@orpc/client/fetch';
 import type { ContractRouterClient } from '@orpc/contract';
 
 const client: ContractRouterClient<typeof contract> = createORPCClient(
-  new RPCLink({ url: 'https://boxxy.example/rpc' }),
+  new RPCLink({ url: 'https://boxxy.example/rpc', headers: { authorization: 'Bearer <token>' } }),
 );
 
 const filed = await client.item.file({

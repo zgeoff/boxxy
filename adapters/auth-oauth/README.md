@@ -7,7 +7,7 @@
   </p>
 
   <p>
-    <a href="../../docs/design/boxxy/README.md">Documentation</a>
+    <a href="../../docs/architecture/system/access-control.md">Documentation</a>
   </p>
 </div>
 
@@ -29,40 +29,30 @@ The package runs on [Bun](https://bun.sh) 1.3 or newer.
 
 ## Usage
 
+Use your existing door options and server parts.
+
 ```ts
 import { createPublicDoor } from '@boxxy/auth-oauth';
+import { startServer } from '@boxxy/server';
+import type { RunningServer } from '@boxxy/server';
 
+const started = Promise.withResolvers<RunningServer>();
 const door = await createPublicDoor({
-  publicURL: 'https://boxxy.example.test',
-  hostname: '127.0.0.1',
-  dbPath: '/var/lib/boxxy/boxxy-auth.db',
-  trustForwardedFrom: [],
-  readPeer: () => '127.0.0.1',
-  writeSecurityLine: (line) => process.stderr.write(`${line}\n`),
-  onSweepError: (error) => console.warn(error),
-  serveMCP,
+  ...doorOptions,
+  serveMCP: (request, auth) => started.promise.then((server) => server.serveMCP(request, auth)),
 });
+const server = await startServer({ ...serverParts, middleware: [door.middleware] });
+started.resolve(server);
 ```
 
 ## Features
 
-- `createPublicDoor(options)` opens and migrates the auth database and returns the door:
-  `answerRequest` for each request, `addLocalPort` for the loopback address, `admin` for the owner's
-  commands, `middleware` and `verifyToken` for the chain, `auth` for the test helpers, and `stop`.
-- `middleware` names the caller of a server call whose token the door issued, and refuses a `write`
-  call made with a token that holds only `read`. For middleware of your own, `verifyToken(token)`
-  answers whether the owner's passkey sign-in or a service client holds a token the door issued.
-- The door serves MCP at `/mcp` and at `/`, the OAuth routes, the two `.well-known` documents and
-  the sign-in pages, and answers 404 on any other path. It checks the `Host` and `Origin` headers,
-  verifies each bearer token, and passes the verified token to the app's `serveMCP` callback. To
-  give it boxxy's tools, read [how the MCP request reaches the server](../../docs/architecture/overview.md#processes).
-- It writes each sign-in outcome and each refused token to `writeSecurityLine` as a JSON line.
-- `admin` enrolls a passkey, adds and removes clients, and lists and revokes grants.
-- With `serviceTokens`, the door signs in the service clients of a service-token file with the
-  `client_credentials` grant. It reads the file again on SIGHUP, and passes each outcome to
-  `onReload`: the clients replaced, or the old clients kept with the reason.
-- `mintServiceSecret()` draws a service client's secret and its digest, for the file.
-- In tests, `./test-utils/authorize-test-client` signs a client in through `door.auth`.
+- **[Passkey sign-in](../../docs/architecture/system/access-control.md#caller-identity):** Approve
+  or revoke OAuth access for your assistant.
+- **[Call scopes](../../docs/architecture/system/access-control.md#read-and-write-scopes):** Require
+  a matching scope when OAuth middleware names the caller.
+- **[Service clients](../../docs/architecture/system/access-control.md#caller-identity):** Exchange
+  a service client's secret for an access token.
 
 ## Documentation
 

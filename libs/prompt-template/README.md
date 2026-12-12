@@ -13,8 +13,8 @@
 
 **prompt-template** checks and renders the Liquid launch prompt of a boxxy recipe.
 
-A recipe's prompt is a [Liquid](https://liquidjs.com/) template. The rules loader checks each
-template when it loads the rules, and dispatch renders it when it claims an attempt.
+A recipe's prompt is a [Liquid](https://liquidjs.com/) template. The agent worker renders it with
+the attempt's inputs from dispatch.
 
 ## Install
 
@@ -30,6 +30,27 @@ The package runs on [Bun](https://bun.sh) 1.3 or newer.
 
 ```ts
 import { findPromptTemplateFault, renderPromptTemplate } from '@boxxy/prompt-template';
+
+const values = {
+  ticket: '',
+  title: 'Add a retry',
+  outcome: 'Uploads resend.',
+  body: '',
+  acceptance: '',
+  design: '',
+  conclusion: '',
+  findings: '',
+  stopped: '',
+  previous: '',
+  notes: '',
+  security: '',
+  repo: '',
+  item_ref: '',
+  attempt_id: '',
+  input: '',
+  kind: '',
+  design_mode: '',
+};
 
 findPromptTemplateFault('{{title}}: {{ outcome }}'); // null, or the fault
 renderPromptTemplate('{{title}}: {{ outcome }}', values); // 'Add a retry: Uploads resend.'

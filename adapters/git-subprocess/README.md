@@ -40,8 +40,8 @@ const readGit = createGitReader();
 - `createGitReader()` returns a function that runs `git` with the arguments, and gives the exit code
   with the bytes git printed to stdout and the text it printed to stderr. When the machine has no
   `git`, it gives exit code 127 and the reason in `stderr`.
-- Neither function throws on a non-zero exit code. Both throw when git fails to start for a reason
-  other than a missing git.
+- Neither function throws on a non-zero exit code. `runGit` rejects on any spawn error. `readGit`
+  rejects on spawn errors except when Git is missing.
 
 ## Documentation
 
