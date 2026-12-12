@@ -28,10 +28,6 @@
 
 - [Publish a package or recover a release](./runbooks/releasing.md).
 
-## Design
-
-- [Read the rebuild design](./design/boxxy/README.md).
-
 ## Decisions
 
 - [Claims live in the boxxy store](./decisions/0001-claims-live-in-the-boxxy-store.md).
