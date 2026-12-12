@@ -22,7 +22,7 @@ import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { startServer } from './start-server.ts';
 import { buildStampDeployment } from './test-utils/build-stamp-deployment.ts';
-import type { Client, Middleware, ServerParts, ServerPlugin } from './types.ts';
+import type { Client, Middleware, ServerConfig, ServerParts, ServerPlugin } from './types.ts';
 
 async function setupTest() {
   const sqlite = await createTestStoreDatabase();
@@ -56,9 +56,9 @@ async function setupTest() {
     middleware: readonly Middleware[],
     sinks = [sink],
     more: readonly ServerPlugin[] = [],
-    drafts: 'refused' | 'accepted' = 'refused',
+    config: Pick<ServerConfig, 'drafts' | 'evaluatorCommandPrefix'> = {},
   ): ServerParts => ({
-    config: { hostname: '127.0.0.1', port: 0, drafts },
+    config: { hostname: '127.0.0.1', port: 0, drafts: 'refused', ...config },
     store,
     bundler: buildSourceBundler(),
     middleware,
@@ -123,10 +123,10 @@ async function setupTest() {
     middleware: readonly Middleware[],
     sinks = [sink],
     more: readonly ServerPlugin[] = [],
-    drafts: 'refused' | 'accepted' = 'refused',
+    config: Pick<ServerConfig, 'drafts' | 'evaluatorCommandPrefix'> = {},
   ) => {
     const server = await startServer(
-      buildParts([nameFromHeader, ...middleware], sinks, more, drafts),
+      buildParts([nameFromHeader, ...middleware], sinks, more, config),
     );
 
     onTestFinished(() => server.stop());
@@ -416,7 +416,7 @@ module.exports = { default: kit.defineDeployment({ plugins: [tools], itemTypes: 
 
 test('it refuses every draft with a declared error while its configuration refuses drafts', async () => {
   const ctx = await setupTest();
-  const server = await ctx.start([], undefined, [], 'refused');
+  const server = await ctx.start([], undefined, [], { drafts: 'refused' });
 
   const put = server.client('owner').draft.put({
     files: { 'deployment.js': buildNoteDeployment(), 'prompts/draft.md': 'Draft the note.' },
@@ -1194,7 +1194,7 @@ test.each([
 
 test('it refuses a try while its configuration refuses drafts', async () => {
   const ctx = await setupTest();
-  const server = await ctx.start([], undefined, [], 'refused');
+  const server = await ctx.start([], undefined, [], { drafts: 'refused' });
 
   const tried = server.client('owner').try.file({ draft: 'd_7c1e', from: 'memo/1', at: 'stamp/1' });
 
@@ -1203,7 +1203,7 @@ test('it refuses a try while its configuration refuses drafts', async () => {
 
 test('it lists no draft while its configuration refuses drafts', async () => {
   const ctx = await setupTest();
-  const server = await ctx.start([], undefined, [], 'refused');
+  const server = await ctx.start([], undefined, [], { drafts: 'refused' });
   const drafts = await server.client('owner').draft.list({});
 
   expect(drafts).toStrictEqual({ drafts: [] });
@@ -1213,7 +1213,7 @@ test.each(['refused', 'accepted'] as const)(
   'it refuses every plan as a refused draft, with its configuration %s drafts',
   async (drafts) => {
     const ctx = await setupTest();
-    const server = await ctx.start([], undefined, [], drafts);
+    const server = await ctx.start([], undefined, [], { drafts });
 
     const plan = server
       .client('owner')
@@ -1227,9 +1227,53 @@ test.each(['refused', 'accepted'] as const)(
   },
 );
 
+test('it runs each evaluator after the command prefix its configuration gives', async () => {
+  const ctx = await setupTest();
+
+  const received: string[] = [];
+
+  // `env` keeps the environment and the IPC descriptor, then runs the rest of argv.
+  const server = await ctx.start([], undefined, [], {
+    evaluatorCommandPrefix: (paths) => {
+      received.push(paths.runtime);
+
+      return ['/usr/bin/env'];
+    },
+  });
+
+  const put = await server.client('owner').versions.put({
+    commit: '4be1c0de',
+    files: { 'deployment.js': buildNoteDeployment(), 'prompts/draft.md': 'Draft the note.' },
+  });
+
+  expect({ put, received }).toStrictEqual({
+    put: { hash: expect.stringMatching(/^[0-9a-f]{64}$/u), manifest: expect.any(Object) },
+    received: [process.execPath],
+  });
+});
+
+test('it refuses a version whose check the command prefix keeps from running', async () => {
+  const ctx = await setupTest();
+
+  // `false` exits without running the evaluator.
+  const server = await ctx.start([], undefined, [], {
+    evaluatorCommandPrefix: () => ['/usr/bin/false'],
+  });
+
+  const refusal = await server
+    .client('owner')
+    .versions.put({
+      commit: '4be1c0de',
+      files: { 'deployment.js': buildNoteDeployment(), 'prompts/draft.md': 'Draft the note.' },
+    })
+    .catch((error: unknown) => error);
+
+  expect(refusal).toMatchObject({ code: 'version_refused' });
+});
+
 test("it lists each caller's own drafts once its configuration accepts drafts", async () => {
   const ctx = await setupTest();
-  const server = await ctx.start([], undefined, [], 'accepted');
+  const server = await ctx.start([], undefined, [], { drafts: 'accepted' });
 
   const put = await server.client('owner').draft.put({
     files: { 'deployment.js': buildStampDeployment() },
@@ -1252,7 +1296,7 @@ test("it lists each caller's own drafts once its configuration accepts drafts", 
 
 test('it refuses a draft past the most drafts before it builds the files', async () => {
   const ctx = await setupTest();
-  const server = await ctx.start([], undefined, [], 'accepted');
+  const server = await ctx.start([], undefined, [], { drafts: 'accepted' });
 
   const owner = server.client('owner');
 
@@ -1273,7 +1317,7 @@ test('it refuses a draft past the most drafts before it builds the files', async
 
 test("it refuses a try on another caller's draft", async () => {
   const ctx = await setupTest();
-  const server = await ctx.start([], undefined, [], 'accepted');
+  const server = await ctx.start([], undefined, [], { drafts: 'accepted' });
 
   const draft = await server.client('owner').draft.put({
     files: { 'deployment.js': buildStampDeployment() },
@@ -1289,7 +1333,7 @@ test("it refuses a try on another caller's draft", async () => {
 
 test('it refuses a try that copies an item the store does not hold', async () => {
   const ctx = await setupTest();
-  const server = await ctx.start([], undefined, [], 'accepted');
+  const server = await ctx.start([], undefined, [], { drafts: 'accepted' });
 
   const owner = server.client('owner');
 
@@ -1324,7 +1368,7 @@ test("it runs a try item on its draft's code with the try's id, then ends the tr
     },
   };
 
-  const server = await ctx.start([], undefined, [ending], 'accepted');
+  const server = await ctx.start([], undefined, [ending], { drafts: 'accepted' });
 
   const owner = server.client('owner');
 
@@ -1389,7 +1433,7 @@ test('it calls an endTry that threw again on a later pass, and holds up no other
     [],
     undefined,
     [buildEnding('flaky', 1), buildEnding('steady', 0)],
-    'accepted',
+    { drafts: 'accepted' },
   );
 
   const owner = server.client('owner');

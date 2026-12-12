@@ -87,9 +87,11 @@ and give each concept one word.
 - **Verdict:** what one evaluation says of the item: `hold` with a reason, `end` with a reason, or
   `waiting`, when the item waits on what it started.
 - **Evaluation:** one run of a flow over an item's history. Its result is stored per item.
-- **Evaluator:** the child process that runs a version's flows. It reads only its bundle, and gets
-  no credentials, no processes and no network. A host that can't deny it the network loads only the
-  live version.
+- **Evaluator:** the child process that runs a version's flows. It gets no credentials and an empty
+  environment. Accept drafts on a server install only once it runs the evaluator in a sandbox
+  command that denies the evaluator the network and the host's files, except the runtime, the
+  system libraries the runtime loads and the install's code. The server never checks the sandbox. While an install refuses drafts, the server loads only live
+  versions.
 - **Wanted run:** a start intent in the stored evaluation whose state is `wanted`: no attempt
   going, and attempts left. The claim reads only wanted runs.
 
@@ -282,8 +284,7 @@ the adapter is removed.
   for each kind of part an owner fills with their own tools, so the core is proven before any
   owner's deployment runs on it. The example deployment's flows await `build.start(...)`, race runs
   with `first`, and file and await child items. Sources and the explorer come after: the first
-  version exercises a flow through fixtures, the plan and tries. A server install accepts drafts, and so tries, only once the owner settles the open question in
-  [versions](./versions.md#open-questions) about the evaluator's network.
+  version exercises a flow through fixtures, the plan and tries. Accept drafts, and so tries, on a server install only once its [sandbox command](../../architecture/deployment/evaluator-isolation.md#the-sandbox-command) denies each evaluator the network and the host's files.
 - **Trying a change costs the owner next to no effort.** One draft put and one try run a changed
   flow, recipe or prompt on real work beside the live version. Running many trials at once is not a
   goal of the first version, and nothing in the design blocks it. boxxy gives no verdict on a trial:

@@ -2,8 +2,8 @@
 
 The server runs deployment code in an evaluator process so the server can recover when a flow stalls
 or the child exits. The evaluator runs the bundle in a fresh JavaScript context and returns data for
-the server to act on. A caller can submit a draft only when the server is configured to rely on the
-host for filesystem and network isolation.
+the server to act on. A caller can submit a draft only when the server install's configuration
+accepts drafts. Accept them only once the install runs each evaluator in a sandbox command.
 
 ```mermaid
 flowchart LR
@@ -49,7 +49,8 @@ The server runs one request at a time per version's evaluator. The server keeps 
 the child so it can kill the child on timeout even during a synchronous loop. The server gives
 startup and version checks more time than ordinary requests. After a timeout or exit, the evaluator
 host can start a replacement with the same bundle for the next request. The caller receives the
-failure. The evaluator host never retries the failed request.
+failure. The evaluator host never retries the failed request. A command that fails to start, exits
+before the evaluator is ready, or ends by a signal fails the request with a message that says so.
 
 Keep the failure in the operation that requested the evaluation. If a version check encounters a
 load failure or times out, the server refuses the submission. If replay fails to load or times out
@@ -66,13 +67,76 @@ replacement.
 
 ## Draft admission
 
-Leave `drafts` unset or set it to `refused` until the host denies evaluators network access and
-limits file access to what they need to evaluate the bundle. If a draft reaches version admission
-without `drafts: accepted`, the server returns `draft_refused` before building it. Commit
-submissions use the same evaluator host without requiring the draft setting.
+A draft's flow gets an item and its history. With the network it could send that data out unseen,
+and it could copy any host file it can read into a report. Leave `drafts` unset or set it to
+`refused` until the install's `evaluatorCommandPrefix` runs each evaluator in a
+[sandbox command](#the-sandbox-command) that denies it the network and the host's files. If a draft
+reaches version admission without `drafts: accepted`, the server returns `draft_refused` before
+building it. Commit submissions use the same evaluator host without requiring the draft setting.
+
+The server adds no sandbox itself, and never checks what a prefix denies. The two settings are
+independent. Setting a prefix accepts no drafts, and the server accepts drafts with no prefix set.
 
 The server spawns the child without passing its environment variables. The JavaScript context and
 import rules restrict the interfaces that deployment code normally sees. Shared library functions
 come from the child process's own context. In the subprocess tests, deployment code reaches that
-process. The server starts the child the same way with drafts accepted and relies on the host to
-enforce the network and filesystem restrictions.
+process. The context keeps a flow deterministic and stops no hostile flow, so only the sandbox
+command denies a draft the network and the host's files.
+
+## The sandbox command
+
+The host starts each evaluator from two paths: the Bun runtime, and the evaluator's entry file,
+`run-evaluator.ts`. To sandbox it, set `evaluatorCommandPrefix` in the server install's
+configuration to a function that takes both paths and returns the argv to put before them, such as a
+`bwrap` call. The host calls the function once for each evaluator it spawns. The bundle comes over
+the IPC channel and never lands on disk, so the function gets no bundle path.
+
+Make the prefix command do each of these:
+
+- keep the IPC file descriptor and the environment the host gives it, because the evaluator gets its
+  bundle and each request over that channel;
+- end its child when the host kills it, because the host kills the command, not the evaluator, when
+  the evaluator passes a [time limit](#evaluator-failures) or stops;
+- bind read-only the runtime, the system libraries the runtime loads, and the folders that hold the
+  entry and its imports. The entry imports the versions module, zod and `@zgeoff/std` through the
+  workspace's `node_modules`, so bind the install's root.
+
+A draft can read every file that the sandbox binds, so keep secrets outside the bound folders. The
+server never checks what a prefix denies, so test your prefix before you accept drafts:
+
+1. Run the prefix's argv, then the runtime, then this script:
+
+   ```bash
+   -e 'console.log("started"); try { require("fs").readFileSync("/etc/hostname"); console.log("file read"); } catch { console.log("file denied"); } try { await fetch("https://example.com"); console.log("network reached"); } catch { console.log("network denied"); }'
+   ```
+
+   Expect the lines `started`, `file denied` and `network denied`. When `started` is missing, the
+   prefix failed before Bun ran, and the run proves nothing: fix the prefix and run it again.
+
+2. Run the runtime and the same script without the prefix. Expect `started`, `file read` and
+   `network reached`.
+
+On Linux, `bwrap` alone denies both the network and the host's files. In the flow evaluation spike,
+`unshare -rn` denied the network only, and Node's `--permission` has no network control. This prefix
+binds the system libraries, the runtime and the install's root, where `installRoot` holds the
+install's root folder:
+
+```ts
+const evaluatorCommandPrefix: ServerConfig['evaluatorCommandPrefix'] = ({ runtime }) => [
+  ...['bwrap', '--unshare-all', '--die-with-parent', '--new-session'],
+  ...['--ro-bind', '/usr', '/usr'],
+  ...['--symlink', 'usr/lib', '/lib'],
+  ...['--symlink', 'usr/lib64', '/lib64'],
+  ...['--dev', '/dev', '--tmpfs', '/tmp'],
+  ...['--ro-bind', runtime, runtime],
+  ...['--ro-bind', installRoot, installRoot],
+];
+```
+
+`--die-with-parent` ends the evaluator when the host kills `bwrap`. The evaluator writes to the
+server's stderr, which can be a terminal. `--new-session` stops a draft from pushing keystrokes into
+that terminal, where they would run outside the sandbox.
+
+The prefix mounts no `/proc`, because `bwrap` can't mount one inside an unprivileged container. On
+some hosts, Bun 1.4.3 aborts at start without `/proc`, so the smoke test prints no `started`. On
+such a host, add `--proc /proc` to the prefix.

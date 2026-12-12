@@ -3,9 +3,9 @@
 - **Decision records:** [0003](../../decisions/0003-deployment-in-git-levers-as-facts.md)
 
 The server builds each deployment commit, and each draft a caller puts, into one bundle, and stores
-it as a version. Deployment code from a version runs only in the evaluator: a child process that
-reads only its bundle, with no store, environment, credential, process or network. Each item
-records the version it runs on when it is filed. [The engine](./engine.md) sends the evaluator the
+it as a version. Deployment code from a version runs only in the evaluator, a child process with no
+store, environment or credential. Wrap the evaluator in a sandbox before a server install accepts
+drafts. Each item records the version it runs on when it is filed. [The engine](./engine.md) sends the evaluator the
 items to evaluate.
 
 Read [versions and the evaluator](../../architecture/deployment/versions.md#deployment-versions) for the build, the put of a
@@ -124,14 +124,18 @@ The `Evaluator` port and the model lib's `ItemVersion` are built: read
 **The evaluator**
 
 - The server runs deployment code only in an evaluator: a child process with an empty environment,
-  no store handle and no credential. It gets each request's data over its pipe and nothing else. It
-  reads no file but its bundle, and starts no process.
-- The server starts every evaluator with no network access and no filesystem beyond its bundle. On
-  a host that can't give both, the server loads the live version, which is reviewed code, and
-  refuses every draft put with a declared error. Until the [open question](#open-questions) is
-  settled, a server install leaves drafts refused in its configuration, and `Versions.put` returns
-  `drafts-unavailable` for every draft, as [the server](../../architecture/deployment/evaluator-isolation.md#draft-admission)
-  says.
+  no store handle and no credential. It gets its bundle and each request's data over its pipe, and
+  the server sends it nothing else.
+- A draft's flow gets an item and its history. With the network it could send that data out unseen,
+  and it could copy any host file it can read into a report. So accept drafts on a server install
+  only once it runs every evaluator in a sandbox command that denies the evaluator the network and
+  the host's files, except the runtime, the system libraries the runtime loads and the install's
+  code. The server never checks the sandbox, and lets an install accept drafts without one. While
+  an install refuses drafts, the server loads only live versions, which are reviewed code, and
+  refuses every draft put with a declared error. Read
+  [the sandbox command](../../architecture/deployment/evaluator-isolation.md#the-sandbox-command) for what a sandbox
+  binds, and [draft admission](../../architecture/deployment/evaluator-isolation.md#draft-admission) for the setting that
+  accepts drafts.
 - Read [the evaluator](../../architecture/deployment/evaluator-isolation.md#deployment-code) for the globals it removes and the fresh
   context each request gets.
 - One evaluator runs per loaded version. The server kills an evaluator that passes 100 ms on one
@@ -167,17 +171,6 @@ The `Evaluator` port and the model lib's `ItemVersion` are built: read
   says so in the pull request. The option turned down is trusting flows to keep no module state.
 - **Assumes a loaded bundle costs about 10 KB of an evaluator's memory.** Measured on Bun 1.4.3. A
   removed version's evaluator exits, which frees that memory.
-
-## Open questions
-
-- **For the owner: how the server's host denies an evaluator the network and the filesystem.** A
-  draft's flow gets an item and its history, and with a connection, or a file it can read and put in
-  a report, it could send data out unseen. The flow evaluation spike tried each option on Linux
-  under Bun: `bwrap` alone denied both the network and the host's files, at 3.5 to 23 ms more per
-  spawn; `unshare -rn` denied the network only; Node's `--permission` has no network control, and
-  its docs say it doesn't stop malicious code. An egress rule with a read-only empty root is another
-  way. Until it is settled, a server install leaves drafts refused in its configuration, so the
-  server loads live commits only.
 
 ## Builder decides
 

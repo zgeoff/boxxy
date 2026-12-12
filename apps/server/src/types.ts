@@ -1,5 +1,6 @@
 import type { Effect, ProcedureName } from '@boxxy/contract';
 import type { DispatchStore } from '@boxxy/dispatch';
+import type { SubprocessHostOptions } from '@boxxy/evaluator-subprocess';
 import type { JudgedRecipe, Plugin } from '@boxxy/kit';
 import type { FunctionBody, ProcessBody, ReporterPort } from '@boxxy/kit/server';
 import type { Bundler, FactSink, WorkerPort } from '@boxxy/model';
@@ -14,9 +15,13 @@ export interface ServerConfig {
   // 0 takes a free port
   readonly port: number;
 
-  // `accepted` once the host denies each evaluator the network and every file but its bundle; the
-  // server adds no such sandbox itself. Left out, the server refuses every draft.
+  // `accepted` once the evaluator command prefix denies each evaluator the network and the host's
+  // files; the server adds no sandbox itself. Left out, the server refuses every draft.
   readonly drafts?: 'refused' | 'accepted';
+
+  // Wraps the command that runs each evaluator, such as in a `bwrap` sandbox. Left out, the server
+  // runs each evaluator directly.
+  readonly evaluatorCommandPrefix?: SubprocessHostOptions['commandPrefix'];
 }
 
 export interface ServerParts {
