@@ -6,7 +6,10 @@
   </p>
 
   <p>
-    <a href="./docs/README.md">Documentation</a>
+    <a href="./docs/README.md">Documentation</a> •
+    <a href="#features">Features</a> •
+    <a href="#usage">Usage</a> •
+    <a href="#packages">Packages</a>
   </p>
 </div>
 
@@ -15,7 +18,27 @@
 Write your workflows in TypeScript. boxxy figures out what to run next, runs it and keeps track of
 what it cost.
 
+## Features
+
+- **[Durable workflows](./docs/architecture/work/flow-replay.md).** After a restart, reload your
+  deployment to pick up where you left off.
+- **[Workers](./libs/kit/README.md).** Run functions, commands or Claude agents, or bring your own.
+- **[Recipes](./examples/deployment/src/flows/essay-flow.ts).** Change the model, prompt or worker
+  without touching `run`.
+- **[Scheduling](./docs/architecture/work/scheduling.md).** Set priorities and concurrency limits in
+  TypeScript.
+- **[Sessions](./docs/architecture/work/attempts.md).** Give an agent a fresh start or pick up an
+  earlier conversation, files and all.
+- **[Tries](./docs/architecture/work/tries.md).** Rerun past work on a draft and compare results,
+  time and token usage side by side.
+- **[Testing](./packages/testing/README.md).** Test offline with fixtures or real run histories.
+- **[MCP](./docs/architecture/overview.md).** Let agents file work, retry runs and compare tries.
+
 ## Usage
+
+### In TypeScript
+
+Outline an essay, give the outline to two writers and keep whichever draft you get first.
 
 ```ts
 export const essayFlow = defineFlow({
@@ -25,13 +48,9 @@ export const essayFlow = defineFlow({
     words: z.number().int().positive(),
   }),
   steps: { outline, quick: draft, careful: draft },
-  recipes: {
-    outline: outlineV1,
-    quick: quickDraftV1,
-    careful: carefulDraftV1,
-  },
+  recipes: { outline: outlineV1, quick: quickDraftV1, careful: carefulDraftV1 },
   async run(item, steps) {
-    const outlined = await steps.outline.start('outline', item.fields);
+    const outlined = await steps.outline.start('outline/1', item.fields);
 
     if (outlined.outcome === 'refused') {
       return hold(outlined.value.reason);
@@ -39,8 +58,8 @@ export const essayFlow = defineFlow({
 
     const input = { topic: item.fields.topic, sections: outlined.value.sections };
 
-    const quick = steps.quick.start('quick', input);
-    const careful = steps.careful.start('careful', input);
+    const quick = steps.quick.start('draft/quick', input);
+    const careful = steps.careful.start('draft/careful', input);
 
     const winner = await first([quick, careful]);
 
@@ -54,6 +73,61 @@ export const essayFlow = defineFlow({
 
 See the [full example](./examples/deployment/src/flows/essay-flow.ts) for the steps, recipes and
 workers.
+
+### From the shell
+
+Use the [CLI](./apps/cli/README.md) to ask for an essay.
+
+```sh
+boxxy item file --type essay --key octopuses \
+  --title "On being an octopus" \
+  --fields '{"topic":"Octopus intelligence","words":1500}'
+```
+
+What's holding it up?
+
+```console
+$ boxxy why octopuses --human
+essay · waiting
+
+  draft/quick     running
+  draft/careful   queued · 3 ahead
+```
+
+Save the essay's history for your tests.
+
+```sh
+boxxy history pull octopuses > octopuses.json
+```
+
+### Trying things out
+
+With [drafts enabled](./docs/architecture/work/tries.md), change the recipe and try it on the same
+outline. Run these commands from your deployment's root.
+
+```console
+$ boxxy check
+{"version":"f4ad","faults":[],"bindings":[]}
+
+$ boxxy draft put --base-commit "$(git rev-parse HEAD)"
+{"draft":"d_7c1e","version":"f4ad","expiresAt":"2026-12-14T12:00:00Z"}
+
+$ boxxy try --draft d_7c1e --from octopuses --at draft/quick
+{"try":"t_91c2","item":"try/t_91c2"}
+```
+
+How'd we do?
+
+```console
+$ boxxy try get t_91c2 --human
+octopuses · draft/quick
+
+             Original    Try
+  Outcome    drafted     drafted
+  Duration   45s         15s
+
+  Changed    text
+```
 
 ## Packages
 
