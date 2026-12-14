@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.13](https://github.com/zgeoff/boxxy/compare/@boxxy/auth-oauth@0.9.12...@boxxy/auth-oauth@0.9.13) (2026-12-14)
+
+
+### Features
+
+* **server:** restore the owner's auth admin procedures and commands ([#517](https://github.com/zgeoff/boxxy/issues/517)) ([06f94be](https://github.com/zgeoff/boxxy/commit/06f94be0d08fa29cb784d5897be5fa5ab267105d))
+
 ## [0.9.12](https://github.com/zgeoff/boxxy/compare/@boxxy/auth-oauth@0.9.11...@boxxy/auth-oauth@0.9.12) (2026-12-12)
 
 ### Miscellaneous Chores

@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.9.13](https://github.com/zgeoff/boxxy/compare/@boxxy/server@0.9.12...@boxxy/server@0.9.13) (2026-12-14)
+
+
+### Features
+
+* **server:** restore the owner's auth admin procedures and commands ([#517](https://github.com/zgeoff/boxxy/issues/517)) ([06f94be](https://github.com/zgeoff/boxxy/commit/06f94be0d08fa29cb784d5897be5fa5ab267105d))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @boxxy/auth-oauth bumped to 0.9.13
+    * @boxxy/auth-token bumped to 0.9.13
+    * @boxxy/bundler-bun bumped to 0.9.13
+    * @boxxy/contract bumped to 0.9.13
+    * @boxxy/dispatch bumped to 0.9.13
+    * @boxxy/engine bumped to 0.9.13
+    * @boxxy/evaluator-subprocess bumped to 0.9.13
+    * @boxxy/kit bumped to 0.9.13
+    * @boxxy/model bumped to 0.9.13
+    * @boxxy/store-sqlite bumped to 0.9.13
+    * @boxxy/versions bumped to 0.9.13
+
 ## [0.9.12](https://github.com/zgeoff/boxxy/compare/@boxxy/server@0.9.11...@boxxy/server@0.9.12) (2026-12-12)
 
 ### Features

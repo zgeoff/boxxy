@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.9.13](https://github.com/zgeoff/boxxy/compare/@boxxy/worker-agent-sdk@0.9.12...@boxxy/worker-agent-sdk@0.9.13) (2026-12-14)
+
+
+### Miscellaneous Chores
+
+* **@boxxy/worker-agent-sdk:** Synchronize boxxy versions
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @boxxy/kit bumped to 0.9.13
+    * @boxxy/model bumped to 0.9.13
+    * @boxxy/prompt-template bumped to 0.9.13
+
 ## [0.9.12](https://github.com/zgeoff/boxxy/compare/@boxxy/worker-agent-sdk@0.9.11...@boxxy/worker-agent-sdk@0.9.12) (2026-12-12)
 
 ### Miscellaneous Chores
