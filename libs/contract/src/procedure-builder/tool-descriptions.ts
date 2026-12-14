@@ -39,4 +39,12 @@ export const toolDescriptions = {
     "Cancels an item's run under a key, and returns the item and the key. Use it to stop a run you no longer want. To end the whole item, use boxxy_item_close, and to find an item's run keys, use boxxy_item_why. It refuses an item that has ended.",
   'versions.put':
     "Builds and checks a deployment commit's files, stores them as a version, and returns the version's hash and its manifest of item types, limits and pools. Use it to load a deployment commit as a version. To try a change without loading it, put a draft with boxxy_draft_put. It refuses files that fail the build or the check, and then stores nothing.",
+
+  // null: the owner manages the public door over `/rpc` only, so no procedure gets an MCP tool
+  'auth.enroll': null,
+  'auth.addClient': null,
+  'auth.listClients': null,
+  'auth.removeClient': null,
+  'auth.listGrants': null,
+  'auth.revokeGrant': null,
 } as const satisfies Readonly<Record<ProcedureName, string | null>>;

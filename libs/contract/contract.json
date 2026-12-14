@@ -1,4 +1,874 @@
 {
+  "auth.addClient": {
+    "meta": {
+      "boxxy": {
+        "name": "auth.addClient",
+        "effect": "write",
+        "localOnly": false
+      },
+      "~openapi": {
+        "description": "Adds a client that may ask the owner for a grant, and returns its client ID. Pass each URI the client may send the owner back to after sign-in."
+      }
+    },
+    "input": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "The client's name, which the sign-in page shows."
+          },
+          "redirectURIs": {
+            "minItems": 1,
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            },
+            "description": "The URIs the client may send the owner back to after the owner signs in."
+          }
+        },
+        "required": ["name", "redirectURIs"]
+      }
+    ],
+    "output": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "client": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "required": ["client", "name"],
+        "additionalProperties": false
+      }
+    ],
+    "errors": {
+      "auth_not_configured": {
+        "message": "This server runs without a public door.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy --help",
+              "type": "string"
+            },
+            "family": {
+              "default": "unavailable",
+              "type": "string",
+              "const": "unavailable"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        }
+      },
+      "call_refused": {
+        "message": "The server refused the call.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy --help",
+              "type": "string"
+            },
+            "family": {
+              "default": "refused",
+              "type": "string",
+              "const": "refused"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        }
+      },
+      "client_name_taken": {
+        "message": "A client already has that name.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy auth clients list",
+              "type": "string"
+            },
+            "family": {
+              "default": "refused",
+              "type": "string",
+              "const": "refused"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        }
+      },
+      "client_refused": {
+        "message": "The public door refuses the client's name or redirect URIs.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy auth clients add --help",
+              "type": "string"
+            },
+            "family": {
+              "default": "usage",
+              "type": "string",
+              "const": "usage"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        }
+      },
+      "owner_only": {
+        "message": "Only the owner manages the public door's sign-in.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy --help",
+              "type": "string"
+            },
+            "family": {
+              "default": "refused",
+              "type": "string",
+              "const": "refused"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        }
+      }
+    }
+  },
+  "auth.enroll": {
+    "meta": {
+      "boxxy": {
+        "name": "auth.enroll",
+        "effect": "write",
+        "localOnly": false
+      },
+      "~openapi": {
+        "description": "Prints a one-time link that enrolls one passkey for the public door. Open the link in your browser soon after you run this: it expires."
+      }
+    },
+    "input": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {}
+      }
+    ],
+    "output": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The one-time token the link carries."
+          },
+          "link": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "The link that enrolls one passkey, once."
+          }
+        },
+        "required": ["token", "link"],
+        "additionalProperties": false
+      }
+    ],
+    "errors": {
+      "auth_not_configured": {
+        "message": "This server runs without a public door.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy --help",
+              "type": "string"
+            },
+            "family": {
+              "default": "unavailable",
+              "type": "string",
+              "const": "unavailable"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        }
+      },
+      "call_refused": {
+        "message": "The server refused the call.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy --help",
+              "type": "string"
+            },
+            "family": {
+              "default": "refused",
+              "type": "string",
+              "const": "refused"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        }
+      },
+      "owner_only": {
+        "message": "Only the owner manages the public door's sign-in.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy --help",
+              "type": "string"
+            },
+            "family": {
+              "default": "refused",
+              "type": "string",
+              "const": "refused"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        }
+      }
+    }
+  },
+  "auth.listClients": {
+    "meta": {
+      "boxxy": {
+        "name": "auth.listClients",
+        "effect": "read",
+        "localOnly": false
+      },
+      "~openapi": {
+        "description": "Lists the clients that may ask the owner for a grant, with their IDs and redirect URIs."
+      }
+    },
+    "input": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {}
+      }
+    ],
+    "output": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "clients": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "client": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "name": {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                "redirectURIs": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "createdAt": {
+                  "type": ["string", "null"]
+                }
+              },
+              "required": ["client", "name", "redirectURIs", "createdAt"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["clients"],
+        "additionalProperties": false
+      }
+    ],
+    "errors": {
+      "auth_not_configured": {
+        "message": "This server runs without a public door.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy --help",
+              "type": "string"
+            },
+            "family": {
+              "default": "unavailable",
+              "type": "string",
+              "const": "unavailable"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        }
+      },
+      "call_refused": {
+        "message": "The server refused the call.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy --help",
+              "type": "string"
+            },
+            "family": {
+              "default": "refused",
+              "type": "string",
+              "const": "refused"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        }
+      },
+      "owner_only": {
+        "message": "Only the owner manages the public door's sign-in.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy --help",
+              "type": "string"
+            },
+            "family": {
+              "default": "refused",
+              "type": "string",
+              "const": "refused"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        }
+      }
+    }
+  },
+  "auth.listGrants": {
+    "meta": {
+      "boxxy": {
+        "name": "auth.listGrants",
+        "effect": "read",
+        "localOnly": false
+      },
+      "~openapi": {
+        "description": "Lists the grants that clients hold, with the scopes and when each was last used."
+      }
+    },
+    "input": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {}
+      }
+    ],
+    "output": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "grants": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "grant": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "client": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "clientName": {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                "scopes": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "createdAt": {
+                  "type": "string"
+                },
+                "lastUsedAt": {
+                  "type": ["string", "null"]
+                }
+              },
+              "required": ["grant", "client", "clientName", "scopes", "createdAt", "lastUsedAt"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["grants"],
+        "additionalProperties": false
+      }
+    ],
+    "errors": {
+      "auth_not_configured": {
+        "message": "This server runs without a public door.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy --help",
+              "type": "string"
+            },
+            "family": {
+              "default": "unavailable",
+              "type": "string",
+              "const": "unavailable"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        }
+      },
+      "call_refused": {
+        "message": "The server refused the call.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy --help",
+              "type": "string"
+            },
+            "family": {
+              "default": "refused",
+              "type": "string",
+              "const": "refused"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        }
+      },
+      "owner_only": {
+        "message": "Only the owner manages the public door's sign-in.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy --help",
+              "type": "string"
+            },
+            "family": {
+              "default": "refused",
+              "type": "string",
+              "const": "refused"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        }
+      }
+    }
+  },
+  "auth.removeClient": {
+    "meta": {
+      "boxxy": {
+        "name": "auth.removeClient",
+        "effect": "write",
+        "localOnly": false
+      },
+      "~openapi": {
+        "description": "Removes a client and revokes every grant it held. To find a client's ID, run boxxy auth clients list."
+      }
+    },
+    "input": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "client": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": ["client"]
+      }
+    ],
+    "output": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "removed": {
+            "type": "boolean"
+          }
+        },
+        "required": ["removed"],
+        "additionalProperties": false
+      }
+    ],
+    "errors": {
+      "auth_not_configured": {
+        "message": "This server runs without a public door.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy --help",
+              "type": "string"
+            },
+            "family": {
+              "default": "unavailable",
+              "type": "string",
+              "const": "unavailable"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        }
+      },
+      "call_refused": {
+        "message": "The server refused the call.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy --help",
+              "type": "string"
+            },
+            "family": {
+              "default": "refused",
+              "type": "string",
+              "const": "refused"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        }
+      },
+      "owner_only": {
+        "message": "Only the owner manages the public door's sign-in.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy --help",
+              "type": "string"
+            },
+            "family": {
+              "default": "refused",
+              "type": "string",
+              "const": "refused"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        }
+      }
+    }
+  },
+  "auth.revokeGrant": {
+    "meta": {
+      "boxxy": {
+        "name": "auth.revokeGrant",
+        "effect": "write",
+        "localOnly": false
+      },
+      "~openapi": {
+        "description": "Revokes one grant, so its tokens stop working. To find a grant's ID, run boxxy auth grants list."
+      }
+    },
+    "input": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "grant": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": ["grant"]
+      }
+    ],
+    "output": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "revoked": {
+            "type": "boolean"
+          }
+        },
+        "required": ["revoked"],
+        "additionalProperties": false
+      }
+    ],
+    "errors": {
+      "auth_not_configured": {
+        "message": "This server runs without a public door.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy --help",
+              "type": "string"
+            },
+            "family": {
+              "default": "unavailable",
+              "type": "string",
+              "const": "unavailable"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        }
+      },
+      "call_refused": {
+        "message": "The server refused the call.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy --help",
+              "type": "string"
+            },
+            "family": {
+              "default": "refused",
+              "type": "string",
+              "const": "refused"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        }
+      },
+      "owner_only": {
+        "message": "Only the owner manages the public door's sign-in.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy --help",
+              "type": "string"
+            },
+            "family": {
+              "default": "refused",
+              "type": "string",
+              "const": "refused"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        }
+      }
+    }
+  },
   "build": {
     "meta": {
       "boxxy": {
