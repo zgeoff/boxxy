@@ -31,7 +31,9 @@ $ boxxy check
 {"version":"3f9c…","faults":[],"bindings":[]}
 ```
 
-List server items with `boxxy item list`.
+List server items with `boxxy item list`. To manage the public door's passkeys, clients and grants,
+run `boxxy auth enroll`, `boxxy auth clients` or `boxxy auth grants`; the server answers them for
+the `owner` caller only.
 
 ## Features
 
