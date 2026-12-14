@@ -7,8 +7,8 @@
 
   <p>
     <a href="./docs/README.md">Documentation</a> •
-    <a href="#usage">Usage</a> •
     <a href="#features">Features</a> •
+    <a href="#usage">Usage</a> •
     <a href="#packages">Packages</a>
   </p>
 </div>
@@ -17,6 +17,22 @@
 
 Write your workflows in TypeScript. boxxy figures out what to run next, runs it and keeps track of
 what it cost.
+
+## Features
+
+- **[Durable workflows](./docs/architecture/work/flow-replay.md).** After a restart, reload your
+  deployment to pick up where you left off.
+- **[Workers](./libs/kit/README.md).** Run functions, commands or Claude agents, or bring your own.
+- **[Recipes](./examples/deployment/src/flows/essay-flow.ts).** Change the model, prompt or worker
+  without touching `run`.
+- **[Scheduling](./docs/architecture/work/scheduling.md).** Set priorities and concurrency limits in
+  TypeScript.
+- **[Sessions](./docs/architecture/work/attempts.md).** Give an agent a fresh start or pick up an
+  earlier conversation, files and all.
+- **[Tries](./docs/architecture/work/tries.md).** Rerun past work on a draft and compare results,
+  time and token usage side by side.
+- **[Testing](./packages/testing/README.md).** Test offline with fixtures or real run histories.
+- **[MCP](./docs/architecture/overview.md).** Let agents file work, retry runs and compare tries.
 
 ## Usage
 
@@ -70,8 +86,6 @@ boxxy item file --type essay --key octopuses \
 
 What's holding it up?
 
-> **Preview** We've proposed the two `--human` displays below. Omit `--human` for JSON.
-
 ```console
 $ boxxy why octopuses --human
 essay · waiting
@@ -114,22 +128,6 @@ octopuses · draft/quick
 
   Changed    text
 ```
-
-## Features
-
-- **[Durable workflows](./docs/architecture/work/flow-replay.md).** After a restart, reload your
-  deployment to pick up where you left off.
-- **[Workers](./libs/kit/README.md).** Run functions, commands or Claude agents, or bring your own.
-- **[Recipes](./examples/deployment/src/flows/essay-flow.ts).** Change the model, prompt or worker
-  without touching `run`.
-- **[Scheduling](./docs/architecture/work/scheduling.md).** Set priorities and concurrency limits in
-  TypeScript.
-- **[Sessions](./docs/architecture/work/attempts.md).** Give an agent a fresh start or pick up an
-  earlier conversation, files and all.
-- **[Tries](./docs/architecture/work/tries.md).** Rerun past work on a draft and compare results,
-  time and token usage side by side.
-- **[Testing](./packages/testing/README.md).** Test offline with fixtures or real run histories.
-- **[MCP](./docs/architecture/overview.md).** Let agents file work, retry runs and compare tries.
 
 ## Packages
 
