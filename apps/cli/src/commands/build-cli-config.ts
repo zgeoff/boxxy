@@ -1,4 +1,4 @@
-import { contract } from '@boxxy/contract';
+import { contract, findCLIDescription } from '@boxxy/contract';
 import { getMcpToolMeta } from '@orpc/mcp';
 import type { CLIConfig, ExtraCommand } from '@zgeoff/orpc-cli';
 import type { LocalCommands } from '../types.ts';
@@ -66,8 +66,7 @@ export function buildCLIConfig(local: LocalCommands) {
   };
 
   const addClient: Extra = {
-    description:
-      'Adds a client that may ask the owner for a grant, and returns its client ID. Pass each URI the client may send the owner back to after sign-in.',
+    description: findCLIDescription(contract.auth.addClient)?.description ?? '',
     args: {
       name: {
         type: 'positional',
@@ -102,7 +101,7 @@ export function buildCLIConfig(local: LocalCommands) {
       'auth.addClient': { hidden: true },
       'auth.enroll': {
         human: (output) =>
-          `Enrollment link: ${output.link}\nIt enrolls one passkey and expires soon. Open it in your browser now.`,
+          `Enrollment link: ${output.link}\nToken: ${output.token}\nOpen the link in your browser now and enter the token when it asks. The token enrolls one passkey and expires soon.`,
       },
       'auth.listClients': { command: ['auth', 'clients', 'list'] },
       'auth.removeClient': { command: ['auth', 'clients', 'remove'], positionals: ['client'] },

@@ -939,7 +939,7 @@ test.each([
   });
 });
 
-test('it tells a person to open the enrollment link in a browser now, with --human', async () => {
+test('it gives a person the enrollment link and the token to enter in the browser, with --human', async () => {
   const ctx = setupTest();
 
   const server = startStandInServer({
@@ -956,7 +956,7 @@ test('it tells a person to open the enrollment link in a browser now, with --hum
   expect(result).toStrictEqual({
     exitCode: 0,
     stdout:
-      'Enrollment link: https://boxxy.example/enroll?token=tok_91\nIt enrolls one passkey and expires soon. Open it in your browser now.\n',
+      'Enrollment link: https://boxxy.example/enroll?token=tok_91\nToken: tok_91\nOpen the link in your browser now and enter the token when it asks. The token enrolls one passkey and expires soon.\n',
     stderr: '',
   });
 });

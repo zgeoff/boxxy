@@ -19,17 +19,20 @@ using a grant you approved with a passkey.
 Use Bun 1.3 or newer.
 
 ```bash
-bun add @boxxy/auth-oauth @boxxy/server
+bun add @boxxy/auth-oauth @boxxy/auth-token @boxxy/server
 ```
 
 ## Usage
 
 Pass your existing OAuth options to `createPublicDoor` and your server parts to `startServer`. Pass
 `door.admin` as `authAdmin`, so the owner can run `boxxy auth enroll` and the other
-[`boxxy auth` commands](../../docs/architecture/system/access-control.md#caller-identity).
+[`boxxy auth` commands](../../docs/architecture/system/access-control.md#caller-identity). Put a
+`tokenAuth` entry that names the owner before `door.middleware`: no passkey exists yet to sign the
+owner in, so the owner's token is what lets the first `boxxy auth enroll` run.
 
 ```ts
 import { createPublicDoor } from '@boxxy/auth-oauth';
+import { tokenAuth } from '@boxxy/auth-token';
 import { startServer } from '@boxxy/server';
 import type { RunningServer } from '@boxxy/server';
 
@@ -41,7 +44,7 @@ const door = await createPublicDoor({
 const server = await startServer({
   ...serverParts,
   authAdmin: door.admin,
-  middleware: [door.middleware],
+  middleware: [tokenAuth({ tokens: { owner: ownerToken } }), door.middleware],
 });
 started.resolve(server);
 Bun.serve({ hostname: doorOptions.hostname, port: 7411, fetch: door.answerRequest });

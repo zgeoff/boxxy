@@ -45,7 +45,7 @@ export const authContract = {
     .meta(
       buildCLIDescription({
         description:
-          'Prints a one-time link that enrolls one passkey for the public door. Open the link in your browser soon after you run this: it expires.',
+          'Prints a one-time link and token that enroll one passkey for the public door. Open the link in your browser soon after you run this, and enter the token when it asks: they expire.',
       }),
     )
     .errors(ownerErrors)
@@ -98,7 +98,7 @@ export const authContract = {
     .meta(
       buildCLIDescription({
         description:
-          'Lists the grants that clients hold, with the scopes and when each was last used.',
+          "Lists the grants whose refresh token is still valid, with the scopes and when each was last used. A grant whose refresh token expired is not listed, and its access token may still work until it expires. To cut off all of a client's remaining access, run boxxy auth clients remove.",
       }),
     )
     .errors(ownerErrors)

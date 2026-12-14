@@ -96,7 +96,7 @@ test('it holds a filed essay whose outline is refused', async () => {
   });
 });
 
-test('it lets the owner register a client and enroll a passkey through the CLI', async () => {
+test('it lets the owner register a client and get an enrollment link through the CLI', async () => {
   const ctx = await setupTest();
 
   const added = await ctx.boxxy([

@@ -32,8 +32,8 @@ $ boxxy check
 ```
 
 List server items with `boxxy item list`. To manage the public door's passkeys, clients and grants,
-run `boxxy auth enroll`, `boxxy auth clients` or `boxxy auth grants`; the server answers them for
-the `owner` caller only.
+run `boxxy auth --help`, and read the
+[access control doc](../../docs/architecture/system/access-control.md#caller-identity) first.
 
 ## Features
 

@@ -8,8 +8,9 @@ ask for a grant, enrolls a passkey, and lists and revokes grants. The server ans
 
 - clients: `auth clients add` registers a client under a name and its redirect URIs,
   `auth clients list` shows it, and `auth clients remove` removes it.
-- enroll: `auth enroll` prints a one-time link that enrolls one passkey, and `--human` says to open
-  it in a browser now.
+- enroll: `auth enroll` prints a one-time link and token that enroll one passkey, and `--human` says
+  to open the link in a browser now and enter the token. Can't be driven past the link: the local
+  server's door serves no enrollment page, so no browser completes the enrollment.
 - grants: `auth grants list` shows the grants clients hold, and `auth grants revoke` revokes one.
   Can't be driven: a grant needs a passkey sign-in in a browser, and the local server's door serves
   no sign-in page, so the list stays empty.
@@ -34,10 +35,12 @@ bun verify boxxy run -- auth grants list
 
 - `clients add` shows the new client's ID, and `clients list` shows the client with its redirect
   URIs. Remove it with `auth clients remove` and the ID.
-- `enroll` prints a link; with `--human` it also says the link enrolls one passkey and expires soon.
+- `enroll` prints a link and a token; with `--human` it also says where to enter the token, and that
+  it enrolls one passkey and expires soon.
 - `grants list` shows no grant.
-- To see a refusal, add the same client name again, or pass a redirect URI that is not an https URL.
-  `bun verify boxxy run` then fails with the CLI's refusal in its message.
+- To see a refusal, add the same client name again, or pass a redirect URI with a fragment, such as
+  `https://notes.example/callback#top`. `bun verify boxxy run` then fails with the CLI's refusal in
+  its message.
 
 ## Gotchas
 

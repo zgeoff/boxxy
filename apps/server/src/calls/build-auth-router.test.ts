@@ -11,14 +11,10 @@ import { createTempDir } from '@zgeoff/testing/fs';
 import { startServer } from '../start-server.ts';
 import type { Client } from '../types.ts';
 
-// A server behind a public door's admin, or with none. A middleware names the caller from the
-// `x-caller` header, the way an install's authentication does.
-async function setupTest(hasDoor: boolean) {
+// A server behind the public door's admin, and a way to start one with no door. A middleware names
+// the caller from the `x-caller` header, the way an install's authentication does.
+async function setupTest() {
   const folder = createTempDir('boxxy-server-auth');
-
-  const sqlite = await createTestStoreDatabase();
-
-  const store = createSQLiteStore(sqlite);
 
   const door = await createPublicDoor({
     publicURL: 'https://boxxy.example',
@@ -35,41 +31,48 @@ async function setupTest(hasDoor: boolean) {
 
   onTestFinished(() => door.stop());
 
-  const server = await startServer({
-    config: { hostname: '127.0.0.1', port: 0 },
-    store,
-    bundler: buildSourceBundler(),
-    ...(hasDoor ? { authAdmin: door.admin } : {}),
-    middleware: [
-      (call, next) => {
-        call.caller ??= call.request.headers.get('x-caller') ?? 'owner';
+  const startOn = async (useDoor: boolean) => {
+    const sqlite = await createTestStoreDatabase();
 
-        return next();
-      },
-    ],
-    plugins: [],
-  });
+    const store = createSQLiteStore(sqlite);
 
-  onTestFinished(() => server.stop());
+    const server = await startServer({
+      config: { hostname: '127.0.0.1', port: 0 },
+      store,
+      bundler: buildSourceBundler(),
+      ...(useDoor ? { authAdmin: door.admin } : {}),
+      middleware: [
+        (call, next) => {
+          call.caller ??= call.request.headers.get('x-caller') ?? 'owner';
 
-  const clientAs = (caller: string): Client =>
-    createORPCClient(
-      new RPCLink({ url: '/rpc', origin: server.url, headers: { 'x-caller': caller } }),
-    );
+          return next();
+        },
+      ],
+      plugins: [],
+    });
 
-  return {
-    door,
-    owner: clientAs('owner'),
-    leadAgent: clientAs('lead-agent'),
-    readFacts: () =>
-      store.withTransaction((transaction) =>
-        transaction.readFacts({ after: 0, through: null, limit: 100 }),
-      ),
+    onTestFinished(() => server.stop());
+
+    const clientAs = (caller: string): Client =>
+      createORPCClient(
+        new RPCLink({ url: '/rpc', origin: server.url, headers: { 'x-caller': caller } }),
+      );
+
+    return {
+      owner: clientAs('owner'),
+      leadAgent: clientAs('lead-agent'),
+      readFacts: () =>
+        store.withTransaction((transaction) =>
+          transaction.readFacts({ after: 0, through: null, limit: 100 }),
+        ),
+    };
   };
+
+  return { door, ...(await startOn(true)), startWithoutDoor: () => startOn(false) };
 }
 
 test('it gives the owner a one-time enrollment link on the door', async () => {
-  const ctx = await setupTest(true);
+  const ctx = await setupTest();
   const enrollment = await ctx.owner.auth.enroll({});
 
   expect(enrollment).toStrictEqual({
@@ -77,11 +80,21 @@ test('it gives the owner a one-time enrollment link on the door', async () => {
     link: expect.stringContaining(`token=${enrollment.token}`),
   });
 
-  expect(enrollment.link).toStartWith('https://boxxy.example/');
+  const opened = await ctx.door.answerRequest(
+    new Request(enrollment.link, { headers: { host: 'boxxy.example' } }),
+  );
+
+  expect({
+    link: enrollment.link.startsWith('https://boxxy.example/'),
+    opened: opened.status,
+  }).toStrictEqual({
+    link: true,
+    opened: 200,
+  });
 });
 
 test('it lets the owner add a client, list it, and remove it', async () => {
-  const ctx = await setupTest(true);
+  const ctx = await setupTest();
 
   const added = await ctx.owner.auth.addClient({
     name: 'Notes app',
@@ -112,7 +125,7 @@ test('it lets the owner add a client, list it, and remove it', async () => {
 });
 
 test('it lets the owner list a grant and revoke it', async () => {
-  const ctx = await setupTest(true);
+  const ctx = await setupTest();
   const signedIn = await authorizeTestClient(ctx.door.auth, { scopes: ['read'] });
   const listed = await ctx.owner.auth.listGrants({});
 
@@ -163,7 +176,7 @@ test.each([
 ])(
   'it refuses %s for a caller other than the owner, and writes the refusal fact',
   async (name, call) => {
-    const ctx = await setupTest(true);
+    const ctx = await setupTest();
 
     await expect(call(ctx.leadAgent)).rejects.toMatchObject({
       code: 'owner_only',
@@ -194,18 +207,37 @@ test.each([
   },
 );
 
-test('it refuses the owner calls with auth_not_configured when the server has no public door', async () => {
-  const ctx = await setupTest(false);
+test.each([
+  ['auth.enroll', (client: Client) => client.auth.enroll({})],
+  [
+    'auth.addClient',
+    (client: Client) =>
+      client.auth.addClient({
+        name: 'Notes app',
+        redirectURIs: ['https://notes.example/callback'],
+      }),
+  ],
+  ['auth.listClients', (client: Client) => client.auth.listClients({})],
+  ['auth.removeClient', (client: Client) => client.auth.removeClient({ client: 'cl_1' })],
+  ['auth.listGrants', (client: Client) => client.auth.listGrants({})],
+  ['auth.revokeGrant', (client: Client) => client.auth.revokeGrant({ grant: 'gr_1' })],
+])(
+  'it refuses %s with auth_not_configured when the server has no public door',
+  async (_name, call) => {
+    const withDoor = await setupTest();
+    const ctx = await withDoor.startWithoutDoor();
 
-  await expect(ctx.owner.auth.listClients({})).rejects.toMatchObject({
-    code: 'auth_not_configured',
-    message: 'This server runs without a public door.',
-    data: { next: 'boxxy --help', family: 'unavailable' },
-  });
-});
+    await expect(call(ctx.owner)).rejects.toMatchObject({
+      code: 'auth_not_configured',
+      message: 'This server runs without a public door.',
+      data: { next: 'boxxy --help', family: 'unavailable' },
+    });
+  },
+);
 
 test('it answers owner_only before auth_not_configured when a lead agent calls a server with no public door', async () => {
-  const ctx = await setupTest(false);
+  const withDoor = await setupTest();
+  const ctx = await withDoor.startWithoutDoor();
 
   await expect(ctx.leadAgent.auth.enroll({})).rejects.toMatchObject({
     code: 'owner_only',
@@ -215,7 +247,7 @@ test('it answers owner_only before auth_not_configured when a lead agent calls a
 });
 
 test('it refuses a second client of the same name with client_name_taken', async () => {
-  const ctx = await setupTest(true);
+  const ctx = await setupTest();
 
   await ctx.owner.auth.addClient({
     name: 'Notes app',
@@ -235,7 +267,7 @@ test('it refuses a second client of the same name with client_name_taken', async
 });
 
 test('it refuses a client with a bad redirect URI with client_refused, and the door message', async () => {
-  const ctx = await setupTest(true);
+  const ctx = await setupTest();
   const answer = await ctx.door.admin.addClient('Notes app', ['not a uri']);
 
   expect(answer).toStrictEqual({ kind: 'refused', message: expect.any(String) });

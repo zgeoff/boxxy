@@ -171,6 +171,25 @@ test('#admin.addClient answers a conflict for a name another client has', async 
   expect(answer).toStrictEqual({ kind: 'conflict', name: 'Alpha assistant' });
 });
 
+test('#admin.addClient adds one client when two adds of the same name run together', async () => {
+  const ctx = await setupTest();
+
+  const answers = await Promise.all([
+    ctx.door.admin.addClient('Alpha assistant', ['https://client.example/callback']),
+    ctx.door.admin.addClient('Alpha assistant', ['https://client.example/callback']),
+  ]);
+
+  const clients = await ctx.door.admin.listClients();
+
+  expect({
+    kinds: answers.map((each) => each.kind).toSorted(),
+    clients: clients.length,
+  }).toStrictEqual({
+    kinds: ['added', 'conflict'],
+    clients: 1,
+  });
+});
+
 test('#admin.addClient refuses a redirect URI with a fragment', async () => {
   const ctx = await setupTest();
 
