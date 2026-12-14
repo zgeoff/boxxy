@@ -205,7 +205,7 @@ test.each([
   async (name, call) => {
     const ctx = await setupTest();
 
-    await expect(call(ctx.leadAgent)).rejects.toMatchObject({
+    expect(call(ctx.leadAgent)).rejects.toMatchObject({
       code: 'owner_only',
       message: "Only the owner manages the public door's sign-in.",
       data: { next: 'boxxy --help', family: 'refused' },
@@ -247,7 +247,7 @@ test('it refuses a second client of the same name with client_name_taken', async
     redirectURIs: ['https://notes.example/callback'],
   });
 
-  await expect(addAgain).rejects.toMatchObject({
+  expect(addAgain).rejects.toMatchObject({
     code: 'client_name_taken',
     message: "A client is already named 'Notes app'. Pick another name.",
     data: { next: 'boxxy auth clients list', family: 'refused' },
@@ -260,7 +260,7 @@ test('it refuses a client with a bad redirect URI with client_refused, and the d
 
   expect(answer).toStrictEqual({ kind: 'refused', message: expect.any(String) });
 
-  await expect(
+  expect(
     ctx.owner.auth.addClient({ name: 'Notes app', redirectURIs: ['not a uri'] }),
   ).rejects.toMatchObject({
     code: 'client_refused',
@@ -289,7 +289,7 @@ test.each([
     const ctx = await setupTest();
     const signedIn = await authorizeTestClient(ctx.door.auth, { scopes: ['read', 'write'] });
 
-    await expect(call(ctx.ownerWithToken(signedIn.accessToken))).rejects.toMatchObject({
+    expect(call(ctx.ownerWithToken(signedIn.accessToken))).rejects.toMatchObject({
       code: 'door_token_refused',
       message:
         "A token the public door issued can't manage the door's sign-in. Call with the install's owner token.",
@@ -345,7 +345,7 @@ test.each([
   async (_name, call) => {
     const ctx = await setupTest();
 
-    await expect(call(ctx.withoutDoor.owner)).rejects.toMatchObject({
+    expect(call(ctx.withoutDoor.owner)).rejects.toMatchObject({
       code: 'auth_not_configured',
       message: 'This server runs without a public door.',
       data: { next: 'boxxy --help', family: 'unavailable' },
@@ -356,7 +356,7 @@ test.each([
 test('it answers owner_only before auth_not_configured when a lead agent calls a server with no public door', async () => {
   const ctx = await setupTest();
 
-  await expect(ctx.withoutDoor.leadAgent.auth.enroll({})).rejects.toMatchObject({
+  expect(ctx.withoutDoor.leadAgent.auth.enroll({})).rejects.toMatchObject({
     code: 'owner_only',
     message: "Only the owner manages the public door's sign-in.",
     data: { next: 'boxxy --help', family: 'refused' },
