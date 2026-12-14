@@ -81,7 +81,7 @@ function collectSettledRuns(facts: readonly Fact[]): SettledRun[] {
           input: inputs.get(fact.attempt.attemptId) ?? null,
           outcome: fact.how.kind === 'done' ? fact.how.outcome : fact.how.kind,
           usage: fact.usage,
-          minutes: Math.round((Date.parse(fact.at) - fromMs) / 6000) / 10,
+          minutes: (Date.parse(fact.at) - fromMs) / 60_000,
         },
         value: fact.value,
       });

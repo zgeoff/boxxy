@@ -1046,7 +1046,82 @@ test.each([
   });
 });
 
-test('it prints a try for a person to read with --human, in place of its JSON lines', async () => {
+test('it shows running and queued steps with --human', async () => {
+  const ctx = setupTest();
+
+  const server = startStandInServer({
+    item: {
+      why: implement(contract).item.why.handler(() => ({
+        version: 'def4',
+        flow: 'essay',
+        trigger: 12,
+        reads: [],
+        verdict: { kind: 'waiting' },
+        awaits: [],
+        wanted: [
+          { key: 'draft/quick', state: 'going', pool: 'writing', ahead: null, limits: [] },
+          { key: 'draft/careful', state: 'wanted', pool: 'writing', ahead: 3, limits: [] },
+        ],
+      })),
+    },
+  });
+
+  const result = await ctx.run(['why', 'reefs', '--human'], server.url);
+
+  expect(result).toStrictEqual({
+    exitCode: 0,
+    stdout: 'essay · waiting\n\n  draft/quick     running\n  draft/careful   queued · 3 ahead\n',
+    stderr: '',
+  });
+});
+
+test('it compares a rerun with the original in seconds with --human', async () => {
+  const ctx = setupTest();
+
+  const server = startStandInServer({
+    try: {
+      get: implement(contract).try.get.handler(() => ({
+        filed: { try: 't_23', item: 'try/t_23', version: 'def4', from: 'reefs', at: 'draft/quick' },
+        state: { live: false, verdict: { kind: 'end', reason: 'drafted' } },
+        settled: [
+          {
+            key: 'draft/quick',
+            input: {},
+            outcome: 'drafted',
+            usage: { kind: 'unavailable' },
+            minutes: 0.25,
+          },
+        ],
+        compared: [
+          {
+            key: 'draft/quick',
+            past: { input: {}, outcome: 'drafted', usage: { kind: 'unavailable' }, minutes: 0.75 },
+            valueDiff: ['text'],
+          },
+        ],
+      })),
+    },
+  });
+
+  const result = await ctx.run(['try', 'get', 't_23', '--human'], server.url);
+
+  expect(result).toStrictEqual({
+    exitCode: 0,
+    stdout: [
+      'reefs · draft/quick',
+      '',
+      '             Original    Try',
+      '  Outcome    drafted     drafted',
+      '  Duration   45s         15s',
+      '',
+      '  Changed    text',
+      '',
+    ].join('\n'),
+    stderr: '',
+  });
+});
+
+test('it shows a pending try before the first evaluation with --human', async () => {
   const ctx = setupTest();
 
   const server = startStandInServer({
@@ -1070,13 +1145,7 @@ test('it prints a try for a person to read with --human, in place of its JSON li
 
   expect(result).toStrictEqual({
     exitCode: 0,
-    stdout: [
-      'filed: {"try":"t_91c2","item":"try/t_91c2","version":"b3a9","from":null,"at":null}',
-      'state: {"live":true,"verdict":null}',
-      'settled: []',
-      'compared: []',
-      '',
-    ].join('\n'),
+    stdout: 'try/t_91c2 · pending\n\n  No settled runs.\n',
     stderr: '',
   });
 });

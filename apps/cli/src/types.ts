@@ -4,6 +4,8 @@ import type { CommandResult, ContractCLIOptions } from '@zgeoff/orpc-cli';
 // The client the contract generates, which calls the server.
 export type BoxxyClient = ContractCLIOptions<typeof contract>['client'];
 
+export type TryGot = Awaited<ReturnType<BoxxyClient['try']['get']>>;
+
 // A deployment's source files, path to bytes.
 export type SourceFiles = ReadonlyMap<string, Uint8Array>;
 
