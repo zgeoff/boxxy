@@ -141,6 +141,7 @@
       "name": "@boxxy/server",
       "version": "0.9.12",
       "dependencies": {
+        "@boxxy/auth-oauth": "workspace:*",
         "@boxxy/auth-token": "workspace:*",
         "@boxxy/bundler-bun": "workspace:*",
         "@boxxy/contract": "workspace:*",
@@ -160,7 +161,6 @@
         "zod": "catalog:",
       },
       "devDependencies": {
-        "@boxxy/auth-oauth": "workspace:*",
         "@orpc/client": "catalog:",
         "@zgeoff/testing": "catalog:",
       },

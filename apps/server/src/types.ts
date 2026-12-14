@@ -1,3 +1,4 @@
+import type { AuthAdmin } from '@boxxy/auth-oauth';
 import type { Effect, ProcedureName } from '@boxxy/contract';
 import type { DispatchStore } from '@boxxy/dispatch';
 import type { SubprocessHostOptions } from '@boxxy/evaluator-subprocess';
@@ -34,6 +35,10 @@ export interface ServerParts {
   // at least one; each call runs through them in this order
   readonly middleware: readonly Middleware[];
   readonly plugins: readonly ServerPlugin[];
+
+  // The public door's admin, which serves the owner's `auth.*` procedures. Left out, each of them
+  // answers `auth_not_configured`.
+  readonly authAdmin?: AuthAdmin;
 }
 
 // What a plug-in's `/server` entry returns. The kit's `Plugin` is what a deployment imports.

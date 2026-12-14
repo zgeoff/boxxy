@@ -53,6 +53,7 @@ async function setupTest() {
     config: { hostname: '127.0.0.1', port: 0 },
     store,
     bundler: buildSourceBundler(),
+    authAdmin: door.admin,
     middleware: [door.middleware, (call, next) => later?.(call, next) ?? next()],
     plugins: [
       {
@@ -145,6 +146,31 @@ test('it lists a tool for each served procedure but the plan, and nothing else',
     'boxxy_try_get',
     'boxxy_versions_put',
   ]);
+});
+
+test('it lists no auth tool, though the server holds the door admin and serves it over /rpc', async () => {
+  const ctx = await setupTest();
+  const owner = await ctx.signIn(['read', 'write']);
+
+  // an install's middleware names the signed-in owner
+  ctx.setLaterMiddleware((call, next) => {
+    call.caller = 'owner';
+
+    return next();
+  });
+
+  const listed = await ctx.sendMCP(owner.token, 'tools/list', {});
+
+  const namedTool = z.object({ name: z.string() });
+  const toolList = z.object({ tools: z.array(namedTool) });
+  const names = toolList.parse(listed).tools.map((tool) => tool.name);
+
+  const enrollment = await ctx.client(owner.token).auth.enroll({});
+
+  expect({
+    named: names.filter((name) => name.includes('auth')),
+    enrolled: enrollment.link.startsWith('https://boxxy.example/'),
+  }).toStrictEqual({ named: [], enrolled: true });
 });
 
 test('it runs a tool call with an owner token through the chain, and its fact names the client', async () => {

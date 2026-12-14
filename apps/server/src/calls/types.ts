@@ -1,3 +1,4 @@
+import type { AuthAdmin } from '@boxxy/auth-oauth';
 import type { ProcedureName } from '@boxxy/contract';
 import type { DispatchStore } from '@boxxy/dispatch';
 import type { Evaluator, Versions } from '@boxxy/engine';
@@ -14,6 +15,9 @@ export interface CallDependencies {
   readonly store: DispatchStore;
   readonly clock: Clock;
   readonly drafts: Drafts;
+
+  // the public door's admin; null when the server runs without a public door
+  readonly authAdmin: AuthAdmin | null;
 
   // the tries the server ends once their items end
   readonly tries: Pick<TryEnds, 'add'>;
