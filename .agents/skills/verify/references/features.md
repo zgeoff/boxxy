@@ -12,6 +12,11 @@
 - [try-copy](feature-try-copy.md): The owner puts the example as a draft, tries it on a copy of a
   past essay from one of its steps, and reads each run beside the past one
 
+## Public door
+
+- [auth-admin](feature-auth-admin.md): The owner registers a public client, enrolls a passkey, and
+  lists and revokes the door's grants
+
 ## Record
 
 - [record](feature-record.md): Every fact lands in the record file, and each report in the reports

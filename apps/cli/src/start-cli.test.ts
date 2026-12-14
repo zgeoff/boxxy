@@ -558,6 +558,148 @@ test.each([
     },
   ],
   [
+    'auth enroll',
+    ['auth', 'enroll'],
+    (record: (input: unknown) => void) => ({
+      auth: {
+        enroll: implement(contract).auth.enroll.handler((options) => {
+          record(options.input);
+
+          return { token: 'tok_91', link: 'https://boxxy.example/enroll?token=tok_91' };
+        }),
+      },
+    }),
+    {},
+    { token: 'tok_91', link: 'https://boxxy.example/enroll?token=tok_91' },
+  ],
+  [
+    'auth clients add',
+    [
+      'auth',
+      'clients',
+      'add',
+      'Notes app',
+      '--redirect-uri',
+      'https://notes.example/callback',
+      '--redirect-uri',
+      'https://notes.example/other',
+    ],
+    (record: (input: unknown) => void) => ({
+      auth: {
+        addClient: implement(contract).auth.addClient.handler((options) => {
+          record(options.input);
+
+          return { client: 'cl_3', name: 'Notes app' };
+        }),
+      },
+    }),
+    {
+      name: 'Notes app',
+      redirectURIs: ['https://notes.example/callback', 'https://notes.example/other'],
+    },
+    { client: 'cl_3', name: 'Notes app' },
+  ],
+  [
+    'auth clients list',
+    ['auth', 'clients', 'list'],
+    (record: (input: unknown) => void) => ({
+      auth: {
+        listClients: implement(contract).auth.listClients.handler((options) => {
+          record(options.input);
+
+          return {
+            clients: [
+              {
+                client: 'cl_3',
+                name: 'Notes app',
+                redirectURIs: ['https://notes.example/callback'],
+                createdAt: '2026-03-03T10:15:00Z',
+              },
+            ],
+          };
+        }),
+      },
+    }),
+    {},
+    {
+      clients: [
+        {
+          client: 'cl_3',
+          name: 'Notes app',
+          redirectURIs: ['https://notes.example/callback'],
+          createdAt: '2026-03-03T10:15:00Z',
+        },
+      ],
+    },
+  ],
+  [
+    'auth clients remove',
+    ['auth', 'clients', 'remove', 'cl_3'],
+    (record: (input: unknown) => void) => ({
+      auth: {
+        removeClient: implement(contract).auth.removeClient.handler((options) => {
+          record(options.input);
+
+          return { removed: true };
+        }),
+      },
+    }),
+    { client: 'cl_3' },
+    { removed: true },
+  ],
+  [
+    'auth grants list',
+    ['auth', 'grants', 'list'],
+    (record: (input: unknown) => void) => ({
+      auth: {
+        listGrants: implement(contract).auth.listGrants.handler((options) => {
+          record(options.input);
+
+          return {
+            grants: [
+              {
+                grant: 'gr_8',
+                client: 'cl_3',
+                clientName: 'Notes app',
+                scopes: ['read', 'write'],
+                createdAt: '2026-03-03T10:15:00Z',
+                lastUsedAt: null,
+              },
+            ],
+          };
+        }),
+      },
+    }),
+    {},
+    {
+      grants: [
+        {
+          grant: 'gr_8',
+          client: 'cl_3',
+          clientName: 'Notes app',
+          scopes: ['read', 'write'],
+          createdAt: '2026-03-03T10:15:00Z',
+          lastUsedAt: null,
+        },
+      ],
+    },
+  ],
+  [
+    'auth grants revoke',
+    ['auth', 'grants', 'revoke', 'gr_8'],
+    (record: (input: unknown) => void) => ({
+      auth: {
+        revokeGrant: implement(contract).auth.revokeGrant.handler((options) => {
+          record(options.input);
+
+          return { revoked: true };
+        }),
+      },
+    }),
+    { grant: 'gr_8' },
+    { revoked: true },
+  ],
+  [
     'try',
     ['try', '--draft', 'd_7c1e', '--from', 'item-412', '--at', 'build/1'],
     (record: (input: unknown) => void) => ({
@@ -794,6 +936,56 @@ test.each([
     stdout: output,
     stderr: '',
     received: [input],
+  });
+});
+
+test('it gives a person the enrollment link and the token to enter in the browser, with --human', async () => {
+  const ctx = setupTest();
+
+  const server = startStandInServer({
+    auth: {
+      enroll: implement(contract).auth.enroll.handler(() => ({
+        token: 'tok_91',
+        link: 'https://boxxy.example/enroll?token=tok_91',
+      })),
+    },
+  });
+
+  const result = await ctx.run(['auth', 'enroll', '--human'], server.url);
+
+  expect(result).toStrictEqual({
+    exitCode: 0,
+    stdout:
+      'Enrollment link: https://boxxy.example/enroll?token=tok_91\nToken: tok_91\nOpen the link in your browser now and enter the token when it asks. The token enrolls one passkey and expires soon.\n',
+    stderr: '',
+  });
+});
+
+test('it exits with the refused code when a caller other than the owner manages the public door', async () => {
+  const ctx = setupTest();
+
+  const server = startStandInServer({
+    auth: {
+      listGrants: implement(contract).auth.listGrants.handler((options) => {
+        throw options.errors.owner_only();
+      }),
+    },
+  });
+
+  const result = await ctx.run(['auth', 'grants', 'list'], server.url);
+
+  const stderr: unknown = JSON.parse(result.stderr);
+
+  expect({ exitCode: result.exitCode, stderr }).toStrictEqual({
+    exitCode: 1,
+    stderr: {
+      error: {
+        code: 'owner_only',
+        message: "Only the owner manages the public door's sign-in.",
+        next: 'boxxy --help',
+        family: 'refused',
+      },
+    },
   });
 });
 

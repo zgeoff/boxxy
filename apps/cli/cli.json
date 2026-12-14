@@ -1,5 +1,174 @@
 {
   "commands": {
+    "auth clients add": {
+      "usage": "boxxy auth clients add <name> --redirect-uri <string>..."
+    },
+    "auth clients list": {
+      "flags": [],
+      "output": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "clients": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "client": {
+                  "maxLength": 64,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "createdAt": {
+                  "type": ["string", "null"]
+                },
+                "name": {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                "redirectURIs": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": ["client", "name", "redirectURIs", "createdAt"],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": ["clients"],
+        "type": "object"
+      },
+      "path": "auth.listClients",
+      "usage": "boxxy auth clients list"
+    },
+    "auth clients remove": {
+      "flags": [
+        {
+          "field": "client",
+          "flag": "client",
+          "fromFile": false,
+          "positional": true,
+          "repeated": false,
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "output": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "removed": {
+            "type": "boolean"
+          }
+        },
+        "required": ["removed"],
+        "type": "object"
+      },
+      "path": "auth.removeClient",
+      "usage": "boxxy auth clients remove <client>"
+    },
+    "auth enroll": {
+      "flags": [],
+      "output": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "link": {
+            "description": "The link that enrolls one passkey, once.",
+            "maxLength": 500,
+            "type": "string"
+          },
+          "token": {
+            "description": "The one-time token the link carries.",
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": ["token", "link"],
+        "type": "object"
+      },
+      "path": "auth.enroll",
+      "usage": "boxxy auth enroll"
+    },
+    "auth grants list": {
+      "flags": [],
+      "output": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "grants": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "client": {
+                  "maxLength": 64,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "clientName": {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                "createdAt": {
+                  "type": "string"
+                },
+                "grant": {
+                  "maxLength": 64,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "lastUsedAt": {
+                  "type": ["string", "null"]
+                },
+                "scopes": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": ["grant", "client", "clientName", "scopes", "createdAt", "lastUsedAt"],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": ["grants"],
+        "type": "object"
+      },
+      "path": "auth.listGrants",
+      "usage": "boxxy auth grants list"
+    },
+    "auth grants revoke": {
+      "flags": [
+        {
+          "field": "grant",
+          "flag": "grant",
+          "fromFile": false,
+          "positional": true,
+          "repeated": false,
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "output": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "revoked": {
+            "type": "boolean"
+          }
+        },
+        "required": ["revoked"],
+        "type": "object"
+      },
+      "path": "auth.revokeGrant",
+      "usage": "boxxy auth grants revoke <grant>"
+    },
     "build": {
       "usage": "boxxy build"
     },
@@ -1166,6 +1335,10 @@
     }
   },
   "skipped": [
+    {
+      "path": "auth.addClient",
+      "reason": "hidden"
+    },
     {
       "path": "build",
       "reason": "hidden"

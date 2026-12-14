@@ -25,7 +25,8 @@ that can name a caller, refuse a call or act on its answer.
 Supply at least one middleware at startup. You set the chain and its order at installation. The
 server keeps both when a deployment goes live or a draft loads. The server has no role or permission
 registry. To reserve an action for the owner, check the caller name in middleware before letting the
-procedure run.
+procedure run. The server reserves its own `auth.*` procedures for the owner, whatever your
+middleware allows. See [Managing the public door](#managing-the-public-door).
 
 The fixed-token middleware maps bearer tokens to names you supply. It rejects the configuration if
 you assign one token to two names, so each configured token identifies one caller in that
@@ -34,10 +35,9 @@ passkey sign-in and the `service:`-prefixed client name for service tokens. A ca
 owner's approval therefore identifies the client. Use distinct names for different callers across
 authenticators, because the server compares names without an issuer.
 
-The public door is an optional HTTP entry point. It owns the authorization database, issues OAuth
-tokens and verifies them before passing MCP requests to boxxy. Use your installation's administrator
-interface to enroll, manage clients and revoke grants. The door rejects tokens from grants you
-revoke.
+The public door is an optional HTTP entry point. It keeps the authorization database, issues OAuth
+tokens and verifies them before passing MCP requests to boxxy. The door rejects tokens from grants
+you revoke. To manage it, see [Managing the public door](#managing-the-public-door).
 
 Service clients exchange a secret for an access token. Keep the sign-in secrets with the clients and
 configure the door with their digests. The door refuses static bearer tokens in the service client
@@ -47,6 +47,31 @@ Send `SIGHUP` to reload the service client file. The door replaces the client se
 file lists no clients. If you configure a service client file, the door starts only when that file
 exists and is valid. If the file is missing or invalid during a reload, the door keeps the current
 client set.
+
+## Managing the public door
+
+To let the owner manage the door's sign-in, pass the door to `startServer` as `authDoor`, as in the
+[auth-oauth README](../../../adapters/auth-oauth/README.md#usage). The server then serves six
+`auth.*` procedures on `/rpc`, and serves none of them as an MCP tool. Run them with the CLI:
+
+| Command                                       | Procedure                                                 |
+| --------------------------------------------- | --------------------------------------------------------- |
+| `boxxy auth enroll`                           | `auth.enroll`                                             |
+| `boxxy auth clients add`, `list` and `remove` | `auth.addClient`, `auth.listClients`, `auth.removeClient` |
+| `boxxy auth grants list` and `revoke`         | `auth.listGrants`, `auth.revokeGrant`                     |
+
+`boxxy auth enroll` prints a one-time link and token. Open the link in a browser before it expires,
+and enroll one passkey there. Run `boxxy auth --help` for each command's flags.
+
+Run these commands with the install's own owner credential. The server refuses an `auth.*` call and
+writes a `call.refused` fact in these cases:
+
+- with `owner_only` when the caller isn't `owner`, whatever your middleware allows;
+- with `door_token_refused` when the bearer token is one the door issued, even when the caller is
+  `owner`. The OAuth middleware names a grant's caller after its client, and a client may be named
+  `owner`. A passkey enrolled with such a grant would outlive the grant.
+
+A server started without `authDoor` answers each `auth.*` call with `auth_not_configured`.
 
 ## Read and write scopes
 

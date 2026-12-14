@@ -53,6 +53,7 @@ async function setupTest() {
     config: { hostname: '127.0.0.1', port: 0 },
     store,
     bundler: buildSourceBundler(),
+    authDoor: door,
     middleware: [door.middleware, (call, next) => later?.(call, next) ?? next()],
     plugins: [
       {
@@ -145,6 +146,30 @@ test('it lists a tool for each served procedure but the plan, and nothing else',
     'boxxy_try_get',
     'boxxy_versions_put',
   ]);
+});
+
+test('it lists no auth tool, and refuses the auth procedures on /rpc to a token the door issued', async () => {
+  const ctx = await setupTest();
+  const owner = await ctx.signIn(['read', 'write']);
+
+  // an install's middleware names the signed-in owner
+  ctx.setLaterMiddleware((call, next) => {
+    call.caller = 'owner';
+
+    return next();
+  });
+
+  const listed = await ctx.sendMCP(owner.token, 'tools/list', {});
+
+  const namedTool = z.object({ name: z.string() });
+  const toolList = z.object({ tools: z.array(namedTool) });
+  const names = toolList.parse(listed).tools.map((tool) => tool.name);
+
+  expect(names.filter((name) => name.includes('auth'))).toStrictEqual([]);
+
+  expect(ctx.client(owner.token).auth.enroll({})).rejects.toMatchObject({
+    code: 'door_token_refused',
+  });
 });
 
 test('it runs a tool call with an owner token through the chain, and its fact names the client', async () => {

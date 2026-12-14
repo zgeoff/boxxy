@@ -1,4 +1,4 @@
-import { contract } from '@boxxy/contract';
+import { contract, findCLIDescription } from '@boxxy/contract';
 import { getMcpToolMeta } from '@orpc/mcp';
 import type { CLIConfig, ExtraCommand } from '@zgeoff/orpc-cli';
 import type { LocalCommands } from '../types.ts';
@@ -65,6 +65,31 @@ export function buildCLIConfig(local: LocalCommands) {
     },
   };
 
+  const addClient: Extra = {
+    description: findCLIDescription(contract.auth.addClient)?.description ?? '',
+    args: {
+      name: {
+        type: 'positional',
+        required: true,
+        description: "The client's name, which the sign-in page shows",
+      },
+      'redirect-uri': {
+        type: 'string',
+        multiple: true,
+        required: true,
+        description: 'A URI the client may send the owner back to; repeat it for each URI',
+      },
+    },
+    run: async (context) => {
+      const [name] = context.positionals;
+      const redirectURIs = readRedirectURIs(context.values['redirect-uri']);
+
+      const output = await context.client.auth.addClient({ name: name ?? '', redirectURIs });
+
+      return { kind: 'ok', output };
+    },
+  };
+
   return {
     name: 'boxxy',
     contract,
@@ -73,16 +98,30 @@ export function buildCLIConfig(local: LocalCommands) {
       check: { hidden: true },
       'deployment.plan': { hidden: true },
       'draft.put': { hidden: true },
+      'auth.addClient': { hidden: true },
+      'auth.enroll': {
+        human: (output) =>
+          `Enrollment link: ${output.link}\nToken: ${output.token}\nOpen the link in your browser now and enter the token when it asks. The token enrolls one passkey and expires soon.`,
+      },
+      'auth.listClients': { command: ['auth', 'clients', 'list'] },
+      'auth.removeClient': { command: ['auth', 'clients', 'remove'], positionals: ['client'] },
+      'auth.listGrants': { command: ['auth', 'grants', 'list'] },
+      'auth.revokeGrant': { command: ['auth', 'grants', 'revoke'], positionals: ['grant'] },
       'history.pull': { positionals: ['item'] },
       'item.get': { positionals: ['item'] },
       'item.why': { command: ['why'], positionals: ['item'] },
       'try.get': { positionals: ['try'] },
     },
-    extra: { build, check, plan, 'draft put': draftPut },
+    extra: { build, check, plan, 'draft put': draftPut, 'auth clients add': addClient },
   } satisfies CLIConfig<typeof contract>;
 }
 
 // The procedure's tool description, which the generated commands show as their help line too.
 function getDescription(procedure: Parameters<typeof getMcpToolMeta>[0]): string {
   return getMcpToolMeta(procedure)?.description ?? '';
+}
+
+// The flag's values, which gunshi gives as a list when the flag repeats.
+function readRedirectURIs(value: unknown): string[] {
+  return Array.isArray(value) ? value.map(String) : [];
 }

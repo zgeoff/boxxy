@@ -20,6 +20,12 @@ export const procedures = {
   'run.retry': { effect: 'write', localOnly: false },
   'run.cancel': { effect: 'write', localOnly: false },
   'versions.put': { effect: 'write', localOnly: false },
+  'auth.enroll': { effect: 'write', localOnly: false },
+  'auth.addClient': { effect: 'write', localOnly: false },
+  'auth.listClients': { effect: 'read', localOnly: false },
+  'auth.removeClient': { effect: 'write', localOnly: false },
+  'auth.listGrants': { effect: 'read', localOnly: false },
+  'auth.revokeGrant': { effect: 'write', localOnly: false },
 } as const satisfies Readonly<Record<string, ProcedureInfo>>;
 
 export type ProcedureName = keyof typeof procedures;

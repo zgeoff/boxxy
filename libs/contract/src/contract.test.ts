@@ -28,6 +28,12 @@ test.each([
   ['run.retry', 'write', false],
   ['run.cancel', 'write', false],
   ['versions.put', 'write', false],
+  ['auth.enroll', 'write', false],
+  ['auth.addClient', 'write', false],
+  ['auth.listClients', 'read', false],
+  ['auth.removeClient', 'write', false],
+  ['auth.listGrants', 'read', false],
+  ['auth.revokeGrant', 'write', false],
 ] as const)(
   'it gives the procedure %s the effect %s and its local-only mark',
   (name, effect, localOnly) => {
@@ -37,24 +43,38 @@ test.each([
   },
 );
 
-test.each(Object.keys(procedures).filter((name) => name !== 'deployment.plan'))(
-  'it gives the procedure %s an MCP tool name and description',
-  (name) => {
-    const procedure = getProcedureContractOrThrow(contract, name.split('.'));
+test.each(
+  Object.keys(procedures).filter((name) => name !== 'deployment.plan' && !name.startsWith('auth.')),
+)('it gives the procedure %s an MCP tool name and description', (name) => {
+  const procedure = getProcedureContractOrThrow(contract, name.split('.'));
 
-    expect(getMcpToolMeta(procedure)).toStrictEqual({
-      name: `boxxy_${name.replaceAll('.', '_')}`,
-      description: expect.stringMatching(/^[A-Z].+\. .+\. .+\.$/u),
-    });
-  },
-);
+  expect(getMcpToolMeta(procedure)).toStrictEqual({
+    name: `boxxy_${name.replaceAll('.', '_')}`,
+    description: expect.stringMatching(/^[A-Z].+\. .+\. .+\.$/u),
+  });
+});
 
 test('it gives the plan no MCP tool, because the server refuses every plan', () => {
   expect(getMcpToolMeta(contract.deployment.plan)).toBeUndefined();
 });
 
+test.each(Object.keys(procedures).filter((name) => name.startsWith('auth.')))(
+  'it gives the procedure %s no MCP tool, so /mcp never serves it',
+  (name) => {
+    const procedure = getProcedureContractOrThrow(contract, name.split('.'));
+
+    expect(getMcpToolMeta(procedure)).toBeUndefined();
+  },
+);
+
 test('it names every procedure in the table that middleware reads by name', () => {
   expect(Object.keys(procedures).toSorted()).toStrictEqual([
+    'auth.addClient',
+    'auth.enroll',
+    'auth.listClients',
+    'auth.listGrants',
+    'auth.removeClient',
+    'auth.revokeGrant',
     'build',
     'check',
     'deployment.plan',
@@ -88,6 +108,12 @@ test('it generates one CLI command per procedure, and skips none', () => {
 
   expect(snapshotSchema.parse(JSON.parse(text))).toStrictEqual({
     commands: {
+      'auth add-client': { path: 'auth.addClient' },
+      'auth enroll': { path: 'auth.enroll' },
+      'auth list-clients': { path: 'auth.listClients' },
+      'auth list-grants': { path: 'auth.listGrants' },
+      'auth remove-client': { path: 'auth.removeClient' },
+      'auth revoke-grant': { path: 'auth.revokeGrant' },
       build: { path: 'build' },
       check: { path: 'check' },
       'deployment plan': { path: 'deployment.plan' },
@@ -129,6 +155,12 @@ test.each([
   'run.retry',
   'run.cancel',
   'versions.put',
+  'auth.enroll',
+  'auth.addClient',
+  'auth.listClients',
+  'auth.removeClient',
+  'auth.listGrants',
+  'auth.revokeGrant',
 ])('it declares call_refused on the procedure %s', (name) => {
   const procedure = getProcedureContractOrThrow(contract, name.split('.'));
 
@@ -193,6 +225,9 @@ test.each([
     },
   ],
   ['run.retry', { item: 'item-412' }],
+  ['auth.addClient', { name: 'Notes app', redirectURIs: [] }],
+  ['auth.addClient', { name: '', redirectURIs: ['https://notes.example/callback'] }],
+  ['auth.removeClient', { client: '' }],
 ])('it refuses an input to %s that breaks its schema', async (name, input) => {
   const procedure = getProcedureContractOrThrow(contract, name.split('.'));
   const [schema] = procedure['~orpc'].inputSchemas ?? [];
@@ -274,6 +309,8 @@ test.each([
   ],
   ['item.file', { item: 'item-412', filed: true }],
   ['item.send', { item: 'item-388', message: 'goAhead', sequence: 4411 }],
+  ['auth.enroll', { token: 'tok_91', link: 'https://boxxy.example/enroll?token=tok_91' }],
+  ['auth.revokeGrant', { revoked: false }],
 ])('it passes a designed output of %s through unchanged', async (name, output) => {
   const procedure = getProcedureContractOrThrow(contract, name.split('.'));
   const [schema] = procedure['~orpc'].outputSchemas ?? [];

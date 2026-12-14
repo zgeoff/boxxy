@@ -19,15 +19,21 @@ using a grant you approved with a passkey.
 Use Bun 1.3 or newer.
 
 ```bash
-bun add @boxxy/auth-oauth @boxxy/server
+bun add @boxxy/auth-oauth @boxxy/auth-token @boxxy/server
 ```
 
 ## Usage
 
-Pass your existing OAuth options to `createPublicDoor` and your server parts to `startServer`.
+Pass your existing OAuth options to `createPublicDoor` and your server parts to `startServer`. Pass
+the door as `authDoor`, so the owner can run `boxxy auth enroll` and the other
+[`boxxy auth` commands](../../docs/architecture/system/access-control.md#managing-the-public-door).
+Put a `tokenAuth` entry for the owner ahead of `door.middleware`, because the first
+`boxxy auth enroll` runs before any passkey exists. Run every `boxxy auth` command with the owner's
+token, because the server refuses them to a token the door issued.
 
 ```ts
 import { createPublicDoor } from '@boxxy/auth-oauth';
+import { tokenAuth } from '@boxxy/auth-token';
 import { startServer } from '@boxxy/server';
 import type { RunningServer } from '@boxxy/server';
 
@@ -36,7 +42,11 @@ const door = await createPublicDoor({
   ...doorOptions,
   serveMCP: (request, auth) => started.promise.then((server) => server.serveMCP(request, auth)),
 });
-const server = await startServer({ ...serverParts, middleware: [door.middleware] });
+const server = await startServer({
+  ...serverParts,
+  authDoor: door,
+  middleware: [tokenAuth({ tokens: { owner: ownerToken } }), door.middleware],
+});
 started.resolve(server);
 Bun.serve({ hostname: doorOptions.hostname, port: 7411, fetch: door.answerRequest });
 ```

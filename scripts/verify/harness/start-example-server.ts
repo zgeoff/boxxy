@@ -1,5 +1,6 @@
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
+import { createPublicDoor } from '../../../adapters/auth-oauth/src/index.ts';
 import {
   createBunBundler,
   openSQLiteStore,
@@ -33,11 +34,28 @@ export async function startExampleServer(folder: string): Promise<ExampleServer>
     ['@boxxy/reporter-jsonl', path.join(repoRoot, 'plugins/reporter-jsonl/src/index.ts')],
   ]);
 
+  // The door's admin serves the owner's `auth.*` commands. The door answers no request here: it holds
+  // the authorization database, and the owner reaches it through the CLI only.
+  const door = await createPublicDoor({
+    publicURL: 'https://boxxy.example',
+    hostname: '127.0.0.1',
+    dbPath: path.join(folder, 'auth.db'),
+    trustForwardedFrom: [],
+    writeSecurityLine: () => {},
+    onSweepError: (error) => {
+      throw error;
+    },
+    readPeer: () => '127.0.0.1',
+    serveMCP: () =>
+      Promise.resolve(new Response('The local server serves no MCP.', { status: 404 })),
+  });
+
   const server = await startServer({
     // The example's code is the repo's own, so the local server accepts its drafts.
     config: { hostname: '127.0.0.1', port: 0, drafts: 'accepted' },
     store: await openSQLiteStore(path.join(folder, 'boxxy.db')),
     bundler: createBunBundler({ plugins: declarations }),
+    authDoor: door,
     middleware: [tokenAuth({ tokens: { owner: ownerToken } })],
     plugins: [
       writingServer(),
@@ -58,13 +76,18 @@ export async function startExampleServer(folder: string): Promise<ExampleServer>
     JSON.stringify(files),
   ]);
 
-  if (put.exitCode !== 0) {
+  const stop = async (): Promise<void> => {
     await server.stop();
+    await door.stop();
+  };
+
+  if (put.exitCode !== 0) {
+    await stop();
 
     throw new Error(`the put of the example deployment failed: ${put.stderr}`);
   }
 
-  return { url: server.url, stop: server.stop };
+  return { url: server.url, stop };
 }
 
 // the deployment's source files, path to text, without its tests
