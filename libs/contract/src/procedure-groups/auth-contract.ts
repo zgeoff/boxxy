@@ -38,6 +38,7 @@ const grantSchema = z.object({
 const ownerErrors = {
   owner_only: declaredErrors.owner_only,
   auth_not_configured: declaredErrors.auth_not_configured,
+  door_token_refused: declaredErrors.door_token_refused,
 };
 
 export const authContract = {

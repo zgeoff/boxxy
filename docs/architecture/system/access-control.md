@@ -35,15 +35,17 @@ owner's approval therefore identifies the client. Use distinct names for differe
 authenticators, because the server compares names without an issuer.
 
 The public door is an optional HTTP entry point. It owns the authorization database, issues OAuth
-tokens and verifies them before passing MCP requests to boxxy. Pass the door's `admin` to
-`startServer` as `authAdmin`, then run `boxxy auth enroll` to enroll a passkey,
-`boxxy auth clients add`, `list` and `remove` to manage clients, and `boxxy auth grants list` and
-`revoke` to revoke grants. The door rejects tokens from grants you revoke.
+tokens and verifies them before passing MCP requests to boxxy. Pass the door to `startServer` as
+`authDoor`, then run `boxxy auth enroll` to enroll a passkey, `boxxy auth clients add`, `list` and
+`remove` to manage clients, and `boxxy auth grants list` and `revoke` to revoke grants. The door
+rejects tokens from grants you revoke.
 
 These commands run over `/rpc` for the `owner` caller only, and they are never MCP tools. The server
 refuses each `auth.*` procedure with `owner_only` for any other caller, whatever your middleware
-allows, and writes a `call.refused` fact. A server started without `authAdmin` answers
-`auth_not_configured`.
+allows, and writes a `call.refused` fact. Call them with the install's own owner token. The server
+refuses an `owner` call whose bearer token the door issued with `door_token_refused`, and writes a
+`call.refused` fact: a passkey grant names its caller `owner` too, and a passkey enrolled through it
+would outlive a revoked grant. A server started without `authDoor` answers `auth_not_configured`.
 
 Service clients exchange a secret for an access token. Keep the sign-in secrets with the clients and
 configure the door with their digests. The door refuses static bearer tokens in the service client

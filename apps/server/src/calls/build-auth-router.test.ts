@@ -9,38 +9,22 @@ import { createORPCClient } from '@orpc/client';
 import { RPCLink } from '@orpc/client/fetch';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { startServer } from '../start-server.ts';
-import type { Client } from '../types.ts';
+import type { AuthDoor, Client } from '../types.ts';
 
-// A server behind the public door's admin, and a way to start one with no door. A middleware names
-// the caller from the `x-caller` header, the way an install's authentication does.
+// Starts a server behind a public door on a temp database, or one with no door; a test starts only
+// the one it needs. A middleware names the caller from the `x-caller` header, the way an install's
+// authentication does, and leaves the `Authorization` header for the server's door-token check.
 async function setupTest() {
-  const folder = createTempDir('boxxy-server-auth');
+  const sqlite = await createTestStoreDatabase();
 
-  const door = await createPublicDoor({
-    publicURL: 'https://boxxy.example',
-    hostname: '127.0.0.1',
-    dbPath: join(folder.path, 'auth.db'),
-    trustForwardedFrom: [],
-    writeSecurityLine: () => {},
-    onSweepError: (error) => {
-      throw error;
-    },
-    readPeer: () => '127.0.0.1',
-    serveMCP: () => Promise.resolve(new Response('no MCP here', { status: 404 })),
-  });
+  const store = createSQLiteStore(sqlite);
 
-  onTestFinished(() => door.stop());
-
-  const startOn = async (useDoor: boolean) => {
-    const sqlite = await createTestStoreDatabase();
-
-    const store = createSQLiteStore(sqlite);
-
+  const startOn = async (authDoor: AuthDoor | undefined) => {
     const server = await startServer({
       config: { hostname: '127.0.0.1', port: 0 },
       store,
       bundler: buildSourceBundler(),
-      ...(useDoor ? { authAdmin: door.admin } : {}),
+      ...(authDoor === undefined ? {} : { authDoor }),
       middleware: [
         (call, next) => {
           call.caller ??= call.request.headers.get('x-caller') ?? 'owner';
@@ -53,14 +37,22 @@ async function setupTest() {
 
     onTestFinished(() => server.stop());
 
-    const clientAs = (caller: string): Client =>
+    const clientAs = (caller: string, token?: string): Client =>
       createORPCClient(
-        new RPCLink({ url: '/rpc', origin: server.url, headers: { 'x-caller': caller } }),
+        new RPCLink({
+          url: '/rpc',
+          origin: server.url,
+          headers: {
+            'x-caller': caller,
+            ...(token === undefined ? {} : { authorization: `Bearer ${token}` }),
+          },
+        }),
       );
 
     return {
       owner: clientAs('owner'),
       leadAgent: clientAs('lead-agent'),
+      ownerWithToken: (token: string) => clientAs('owner', token),
       readFacts: () =>
         store.withTransaction((transaction) =>
           transaction.readFacts({ after: 0, through: null, limit: 100 }),
@@ -68,11 +60,34 @@ async function setupTest() {
     };
   };
 
-  return { door, ...(await startOn(true)), startWithoutDoor: () => startOn(false) };
+  return {
+    startWithDoor: async () => {
+      const folder = createTempDir('boxxy-server-auth');
+
+      const door = await createPublicDoor({
+        publicURL: 'https://boxxy.example',
+        hostname: '127.0.0.1',
+        dbPath: join(folder.path, 'auth.db'),
+        trustForwardedFrom: [],
+        writeSecurityLine: () => {},
+        onSweepError: (error) => {
+          throw error;
+        },
+        readPeer: () => '127.0.0.1',
+        serveMCP: () => Promise.resolve(new Response('no MCP here', { status: 404 })),
+      });
+
+      onTestFinished(() => door.stop());
+
+      return { door, ...(await startOn(door)) };
+    },
+    startWithoutDoor: () => startOn(undefined),
+  };
 }
 
 test('it gives the owner a one-time enrollment link on the door', async () => {
-  const ctx = await setupTest();
+  const setup = await setupTest();
+  const ctx = await setup.startWithDoor();
   const enrollment = await ctx.owner.auth.enroll({});
 
   expect(enrollment).toStrictEqual({
@@ -94,7 +109,8 @@ test('it gives the owner a one-time enrollment link on the door', async () => {
 });
 
 test('it lets the owner add a client, list it, and remove it', async () => {
-  const ctx = await setupTest();
+  const setup = await setupTest();
+  const ctx = await setup.startWithDoor();
 
   const added = await ctx.owner.auth.addClient({
     name: 'Notes app',
@@ -125,7 +141,8 @@ test('it lets the owner add a client, list it, and remove it', async () => {
 });
 
 test('it lets the owner list a grant and revoke it', async () => {
-  const ctx = await setupTest();
+  const setup = await setupTest();
+  const ctx = await setup.startWithDoor();
   const signedIn = await authorizeTestClient(ctx.door.auth, { scopes: ['read'] });
   const listed = await ctx.owner.auth.listGrants({});
 
@@ -176,7 +193,8 @@ test.each([
 ])(
   'it refuses %s for a caller other than the owner, and writes the refusal fact',
   async (name, call) => {
-    const ctx = await setupTest();
+    const setup = await setupTest();
+    const ctx = await setup.startWithDoor();
 
     await expect(call(ctx.leadAgent)).rejects.toMatchObject({
       code: 'owner_only',
@@ -224,8 +242,8 @@ test.each([
 ])(
   'it refuses %s with auth_not_configured when the server has no public door',
   async (_name, call) => {
-    const withDoor = await setupTest();
-    const ctx = await withDoor.startWithoutDoor();
+    const setup = await setupTest();
+    const ctx = await setup.startWithoutDoor();
 
     await expect(call(ctx.owner)).rejects.toMatchObject({
       code: 'auth_not_configured',
@@ -236,8 +254,8 @@ test.each([
 );
 
 test('it answers owner_only before auth_not_configured when a lead agent calls a server with no public door', async () => {
-  const withDoor = await setupTest();
-  const ctx = await withDoor.startWithoutDoor();
+  const setup = await setupTest();
+  const ctx = await setup.startWithoutDoor();
 
   await expect(ctx.leadAgent.auth.enroll({})).rejects.toMatchObject({
     code: 'owner_only',
@@ -247,7 +265,8 @@ test('it answers owner_only before auth_not_configured when a lead agent calls a
 });
 
 test('it refuses a second client of the same name with client_name_taken', async () => {
-  const ctx = await setupTest();
+  const setup = await setupTest();
+  const ctx = await setup.startWithDoor();
 
   await ctx.owner.auth.addClient({
     name: 'Notes app',
@@ -267,7 +286,8 @@ test('it refuses a second client of the same name with client_name_taken', async
 });
 
 test('it refuses a client with a bad redirect URI with client_refused, and the door message', async () => {
-  const ctx = await setupTest();
+  const setup = await setupTest();
+  const ctx = await setup.startWithDoor();
   const answer = await ctx.door.admin.addClient('Notes app', ['not a uri']);
 
   expect(answer).toStrictEqual({ kind: 'refused', message: expect.any(String) });
@@ -279,4 +299,63 @@ test('it refuses a client with a bad redirect URI with client_refused, and the d
     message: answer.kind === 'refused' ? answer.message : '',
     data: { next: 'boxxy auth clients add --help', family: 'usage' },
   });
+});
+
+test.each([
+  ['auth.enroll', (client: Client) => client.auth.enroll({})],
+  [
+    'auth.addClient',
+    (client: Client) =>
+      client.auth.addClient({
+        name: 'Notes app',
+        redirectURIs: ['https://notes.example/callback'],
+      }),
+  ],
+  ['auth.listClients', (client: Client) => client.auth.listClients({})],
+  ['auth.removeClient', (client: Client) => client.auth.removeClient({ client: 'cl_1' })],
+  ['auth.listGrants', (client: Client) => client.auth.listGrants({})],
+  ['auth.revokeGrant', (client: Client) => client.auth.revokeGrant({ grant: 'gr_1' })],
+])(
+  'it refuses %s to the owner with door_token_refused when the token is one the door issued',
+  async (name, call) => {
+    const setup = await setupTest();
+    const ctx = await setup.startWithDoor();
+    const signedIn = await authorizeTestClient(ctx.door.auth, { scopes: ['read', 'write'] });
+
+    await expect(call(ctx.ownerWithToken(signedIn.accessToken))).rejects.toMatchObject({
+      code: 'door_token_refused',
+      message:
+        "A token the public door issued can't manage the door's sign-in. Call with the install's owner token.",
+      data: { next: 'boxxy --help', family: 'refused' },
+    });
+
+    const facts = await ctx.readFacts();
+    const clients = await ctx.door.admin.listClients();
+
+    expect({ facts, clients: clients.map((each) => each.name) }).toStrictEqual({
+      facts: [
+        {
+          sequence: 1,
+          type: 'call.refused',
+          item: null,
+          at: expect.any(String),
+          version: '',
+          try: false,
+          name,
+          caller: 'owner',
+          target: {},
+          reason: 'door token',
+        },
+      ],
+      clients: [expect.any(String)],
+    });
+  },
+);
+
+test('it answers the owner whose bearer token the door never issued', async () => {
+  const setup = await setupTest();
+  const ctx = await setup.startWithDoor();
+  const listed = await ctx.ownerWithToken('owner-token-4821').auth.listClients({});
+
+  expect(listed).toStrictEqual({ clients: [] });
 });

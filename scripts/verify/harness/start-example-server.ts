@@ -55,7 +55,7 @@ export async function startExampleServer(folder: string): Promise<ExampleServer>
     config: { hostname: '127.0.0.1', port: 0, drafts: 'accepted' },
     store: await openSQLiteStore(path.join(folder, 'boxxy.db')),
     bundler: createBunBundler({ plugins: declarations }),
-    authAdmin: door.admin,
+    authDoor: door,
     middleware: [tokenAuth({ tokens: { owner: ownerToken } })],
     plugins: [
       writingServer(),

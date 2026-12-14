@@ -73,6 +73,11 @@ export const declaredErrors = {
     "The public door refuses the client's name or redirect URIs.",
     'boxxy auth clients add --help',
   ),
+  door_token_refused: buildErrorMapItem(
+    'refused',
+    "A token the public door issued can't manage the door's sign-in. Call with the install's owner token.",
+    'boxxy --help',
+  ),
   owner_only: buildErrorMapItem(
     'refused',
     "Only the owner manages the public door's sign-in.",

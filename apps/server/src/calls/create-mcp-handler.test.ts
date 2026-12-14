@@ -53,7 +53,7 @@ async function setupTest() {
     config: { hostname: '127.0.0.1', port: 0 },
     store,
     bundler: buildSourceBundler(),
-    authAdmin: door.admin,
+    authDoor: door,
     middleware: [door.middleware, (call, next) => later?.(call, next) ?? next()],
     plugins: [
       {
@@ -148,7 +148,7 @@ test('it lists a tool for each served procedure but the plan, and nothing else',
   ]);
 });
 
-test('it lists no auth tool, though the server holds the door admin and serves it over /rpc', async () => {
+test('it lists no auth tool, and refuses the auth procedures on /rpc to a token the door issued', async () => {
   const ctx = await setupTest();
   const owner = await ctx.signIn(['read', 'write']);
 
@@ -165,12 +165,11 @@ test('it lists no auth tool, though the server holds the door admin and serves i
   const toolList = z.object({ tools: z.array(namedTool) });
   const names = toolList.parse(listed).tools.map((tool) => tool.name);
 
-  const enrollment = await ctx.client(owner.token).auth.enroll({});
+  expect(names.filter((name) => name.includes('auth'))).toStrictEqual([]);
 
-  expect({
-    named: names.filter((name) => name.includes('auth')),
-    enrolled: enrollment.link.startsWith('https://boxxy.example/'),
-  }).toStrictEqual({ named: [], enrolled: true });
+  await expect(ctx.client(owner.token).auth.enroll({})).rejects.toMatchObject({
+    code: 'door_token_refused',
+  });
 });
 
 test('it runs a tool call with an owner token through the chain, and its fact names the client', async () => {

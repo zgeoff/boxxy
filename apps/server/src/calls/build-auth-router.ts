@@ -12,37 +12,56 @@ const ownerCaller = 'owner';
 interface AdminErrors {
   readonly owner_only: () => AnyORPCError;
   readonly auth_not_configured: () => AnyORPCError;
+  readonly door_token_refused: () => AnyORPCError;
 }
 
-// The owner's calls on the public door: enroll a passkey, add and remove clients, and revoke
-// grants. Each runs behind the middleware chain, then answers for the `owner` caller only, so no
-// install's middleware lets a lead agent or a service manage the owner's sign-in.
+// The owner's calls on the public door, for the `owner` caller only, whatever the install's
+// middleware. A passkey grant's token also names `owner`, and a passkey it enrolled would outlive
+// the grant, so a call made with a token the door issued is refused too.
 export function buildAuthRouter(
   implementer: ServedImplementer,
   serve: Serve,
   dependencies: CallDependencies,
 ) {
+  const refuse = async (
+    name: ProcedureName,
+    caller: string,
+    reason: string,
+    error: () => AnyORPCError,
+  ): Promise<never> => {
+    await writeCallRefused({
+      store: dependencies.store,
+      clock: dependencies.clock,
+      version: dependencies.live.find()?.hash ?? '',
+      refused: { name, caller, target: {}, reason },
+    });
+
+    throw error();
+  };
+
   const readAdmin = async (
     name: ProcedureName,
     caller: string,
+    request: Request,
     errors: AdminErrors,
   ): Promise<AuthAdmin> => {
     if (caller !== ownerCaller) {
-      await writeCallRefused({
-        store: dependencies.store,
-        clock: dependencies.clock,
-        version: dependencies.live.find()?.hash ?? '',
-        refused: { name, caller, target: {}, reason: 'owner only' },
-      });
-
-      throw errors.owner_only();
+      return refuse(name, caller, 'owner only', errors.owner_only);
     }
 
-    if (dependencies.authAdmin === null) {
+    const door = dependencies.authDoor;
+
+    if (door === null) {
       throw errors.auth_not_configured();
     }
 
-    return dependencies.authAdmin;
+    const token = findBearerToken(request.headers.get('authorization'));
+
+    if (token !== null && (await door.verifyToken(token)) !== null) {
+      return refuse(name, caller, 'door token', errors.door_token_refused);
+    }
+
+    return door.admin;
   };
 
   return {
@@ -53,7 +72,13 @@ export function buildAuthRouter(
         context: options.context,
         refuse: options.errors.call_refused,
         answer: async (caller) => {
-          const admin = await readAdmin('auth.enroll', caller, options.errors);
+          const admin = await readAdmin(
+            'auth.enroll',
+            caller,
+            options.context.request,
+            options.errors,
+          );
+
           const enrollment = await admin.enroll();
 
           return { token: enrollment.token, link: enrollment.link };
@@ -68,7 +93,13 @@ export function buildAuthRouter(
         context: options.context,
         refuse: options.errors.call_refused,
         answer: async (caller) => {
-          const admin = await readAdmin('auth.addClient', caller, options.errors);
+          const admin = await readAdmin(
+            'auth.addClient',
+            caller,
+            options.context.request,
+            options.errors,
+          );
+
           const added = await admin.addClient(options.input.name, options.input.redirectURIs);
 
           return match(added)
@@ -93,7 +124,13 @@ export function buildAuthRouter(
         context: options.context,
         refuse: options.errors.call_refused,
         answer: async (caller) => {
-          const admin = await readAdmin('auth.listClients', caller, options.errors);
+          const admin = await readAdmin(
+            'auth.listClients',
+            caller,
+            options.context.request,
+            options.errors,
+          );
+
           const clients = await admin.listClients();
 
           return {
@@ -115,7 +152,13 @@ export function buildAuthRouter(
         context: options.context,
         refuse: options.errors.call_refused,
         answer: async (caller) => {
-          const admin = await readAdmin('auth.removeClient', caller, options.errors);
+          const admin = await readAdmin(
+            'auth.removeClient',
+            caller,
+            options.context.request,
+            options.errors,
+          );
+
           const removed = await admin.removeClient(options.input.client);
 
           return { removed: removed.kind === 'removed' };
@@ -130,7 +173,13 @@ export function buildAuthRouter(
         context: options.context,
         refuse: options.errors.call_refused,
         answer: async (caller) => {
-          const admin = await readAdmin('auth.listGrants', caller, options.errors);
+          const admin = await readAdmin(
+            'auth.listGrants',
+            caller,
+            options.context.request,
+            options.errors,
+          );
+
           const grants = await admin.listGrants();
 
           return {
@@ -154,11 +203,20 @@ export function buildAuthRouter(
         context: options.context,
         refuse: options.errors.call_refused,
         answer: async (caller) => {
-          const admin = await readAdmin('auth.revokeGrant', caller, options.errors);
+          const admin = await readAdmin(
+            'auth.revokeGrant',
+            caller,
+            options.context.request,
+            options.errors,
+          );
 
           return { revoked: await admin.revokeGrant(options.input.grant) };
         },
       }),
     ),
   };
+}
+
+function findBearerToken(authorization: string | null): string | null {
+  return /^Bearer (?<token>\S+)$/iu.exec(authorization ?? '')?.groups?.['token'] ?? null;
 }

@@ -60,7 +60,7 @@ export function startServer(parts: ServerParts): Promise<RunningServer> {
     clock,
     drafts,
     tries,
-    authAdmin: parts.authAdmin ?? null,
+    authDoor: parts.authDoor ?? null,
   });
 
   const handler = new RPCHandler(router);

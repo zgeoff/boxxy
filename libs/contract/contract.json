@@ -169,6 +169,34 @@
           "additionalProperties": false
         }
       },
+      "door_token_refused": {
+        "message": "A token the public door issued can't manage the door's sign-in. Call with the install's owner token.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy --help",
+              "type": "string"
+            },
+            "family": {
+              "default": "refused",
+              "type": "string",
+              "const": "refused"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        }
+      },
       "owner_only": {
         "message": "Only the owner manages the public door's sign-in.",
         "data": {
@@ -269,6 +297,34 @@
       },
       "call_refused": {
         "message": "The server refused the call.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy --help",
+              "type": "string"
+            },
+            "family": {
+              "default": "refused",
+              "type": "string",
+              "const": "refused"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        }
+      },
+      "door_token_refused": {
+        "message": "A token the public door issued can't manage the door's sign-in. Call with the install's owner token.",
         "data": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "type": "object",
@@ -412,6 +468,34 @@
       },
       "call_refused": {
         "message": "The server refused the call.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy --help",
+              "type": "string"
+            },
+            "family": {
+              "default": "refused",
+              "type": "string",
+              "const": "refused"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        }
+      },
+      "door_token_refused": {
+        "message": "A token the public door issued can't manage the door's sign-in. Call with the install's owner token.",
         "data": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "type": "object",
@@ -589,6 +673,34 @@
           "additionalProperties": false
         }
       },
+      "door_token_refused": {
+        "message": "A token the public door issued can't manage the door's sign-in. Call with the install's owner token.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy --help",
+              "type": "string"
+            },
+            "family": {
+              "default": "refused",
+              "type": "string",
+              "const": "refused"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        }
+      },
       "owner_only": {
         "message": "Only the owner manages the public door's sign-in.",
         "data": {
@@ -714,6 +826,34 @@
           "additionalProperties": false
         }
       },
+      "door_token_refused": {
+        "message": "A token the public door issued can't manage the door's sign-in. Call with the install's owner token.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy --help",
+              "type": "string"
+            },
+            "family": {
+              "default": "refused",
+              "type": "string",
+              "const": "refused"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        }
+      },
       "owner_only": {
         "message": "Only the owner manages the public door's sign-in.",
         "data": {
@@ -813,6 +953,34 @@
       },
       "call_refused": {
         "message": "The server refused the call.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy --help",
+              "type": "string"
+            },
+            "family": {
+              "default": "refused",
+              "type": "string",
+              "const": "refused"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        }
+      },
+      "door_token_refused": {
+        "message": "A token the public door issued can't manage the door's sign-in. Call with the install's owner token.",
         "data": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "type": "object",
