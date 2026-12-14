@@ -1,3 +1,4 @@
+import { match } from 'ts-pattern';
 import type { TryGot } from '../types.ts';
 import { formatVerdict } from './format-verdict.ts';
 
@@ -7,9 +8,18 @@ export function formatTry(got: TryGot): string {
   const comparisons = new Map(got.compared.map((entry) => [entry.key, entry]));
 
   const sections = got.settled.map((run) => formatRun(item, run, comparisons.get(run.key)));
+  const verdict = got.state.verdict;
+  const reason = verdict?.['reason'];
+  const ended = verdict?.kind === 'end';
+  const repeatsOutcome = ended && got.settled.some((run) => run.outcome === reason);
 
-  if (sections.length === 0 || got.state.live) {
-    sections.unshift(`${got.filed.item} · ${formatVerdict(got.state.verdict)}`);
+  if (got.state.live || !repeatsOutcome) {
+    const status =
+      got.state.live || ended
+        ? formatVerdict(verdict)
+        : `closed · last verdict · ${formatVerdict(verdict)}`;
+
+    sections.unshift(`${got.filed.item} · ${status}`);
   }
 
   if (got.settled.length === 0) {
@@ -25,9 +35,19 @@ type Comparison = TryGot['compared'][number];
 
 function formatRun(item: string, run: Run, comparison: Comparison | undefined): string {
   const past = comparison?.past;
-  const showTokens = run.usage.kind === 'reported' || past?.usage.kind === 'reported';
-  const current = formatColumn(run, 'Try', showTokens);
-  const original = past === undefined ? [] : formatColumn(past, 'Original', showTokens);
+  const current = formatColumn(run, 'Try');
+  const original = past === undefined ? [] : formatColumn(past, 'Original');
+  const tokens = formatTokens(run.usage);
+  const pastTokens = past === undefined ? null : formatTokens(past.usage);
+
+  if (tokens !== null || pastTokens !== null) {
+    current.push(tokens ?? 'unknown');
+
+    if (past !== undefined) {
+      original.push(pastTokens ?? 'unknown');
+    }
+  }
+
   const width = original.reduce((size, cell) => Math.max(size, cell.length), 0);
   const labels = ['', 'Outcome', 'Duration', 'Tokens'];
 
@@ -49,21 +69,20 @@ function formatRun(item: string, run: Run, comparison: Comparison | undefined): 
   return lines.join('\n');
 }
 
-function formatColumn(run: Comparison['past'], title: string, showTokens: boolean): string[] {
+function formatColumn(run: Comparison['past'], title: string): string[] {
   const seconds = Math.round(run.minutes * 60);
   const duration = seconds === 0 && run.minutes > 0 ? '<1s' : `${seconds}s`;
-  const cells = [title, run.outcome, duration];
 
-  if (showTokens) {
-    const tokens =
-      run.usage.kind === 'reported'
-        ? run.usage.models
-            .reduce((sum, model) => sum + model.inputTokens + model.outputTokens, 0)
-            .toString()
-        : 'unknown';
+  return [title, run.outcome, duration];
+}
 
-    cells.push(tokens);
-  }
-
-  return cells;
+function formatTokens(usage: Run['usage']): string | null {
+  return match(usage)
+    .with({ kind: 'unavailable' }, () => null)
+    .with({ kind: 'reported' }, (reported) =>
+      reported.models
+        .reduce((sum, model) => sum + model.inputTokens + model.outputTokens, 0)
+        .toString(),
+    )
+    .exhaustive();
 }
