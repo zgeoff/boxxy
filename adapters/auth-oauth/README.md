@@ -26,10 +26,10 @@ bun add @boxxy/auth-oauth @boxxy/auth-token @boxxy/server
 
 Pass your existing OAuth options to `createPublicDoor` and your server parts to `startServer`. Pass
 the door as `authDoor`, so the owner can run `boxxy auth enroll` and the other
-[`boxxy auth` commands](../../docs/architecture/system/access-control.md#caller-identity). Put a
-`tokenAuth` entry that names the owner before `door.middleware`: no passkey exists yet to sign the
-owner in, so the owner's token is what lets the first `boxxy auth enroll` run. The server refuses
-the `boxxy auth` commands to a token the door issued, so the owner always runs them with that token.
+[`boxxy auth` commands](../../docs/architecture/system/access-control.md#managing-the-public-door).
+Put a `tokenAuth` entry for the owner ahead of `door.middleware`, because the first
+`boxxy auth enroll` runs before any passkey exists. Run every `boxxy auth` command with the owner's
+token, because the server refuses them to a token the door issued.
 
 ```ts
 import { createPublicDoor } from '@boxxy/auth-oauth';
