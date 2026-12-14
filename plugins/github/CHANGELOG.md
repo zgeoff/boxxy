@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.9.14](https://github.com/zgeoff/boxxy/compare/@boxxy/github@0.9.13...@boxxy/github@0.9.14) (2026-12-14)
+
+### Miscellaneous Chores
+
+- **@boxxy/github:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/kit bumped to 0.9.14
+    - @boxxy/model bumped to 0.9.14
+
 ## [0.9.13](https://github.com/zgeoff/boxxy/compare/@boxxy/github@0.9.12...@boxxy/github@0.9.13) (2026-12-14)
 
 ### Miscellaneous Chores

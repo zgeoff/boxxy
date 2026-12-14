@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.9.14](https://github.com/zgeoff/boxxy/compare/@boxxy/cli@0.9.13...@boxxy/cli@0.9.14) (2026-12-14)
+
+### Features
+
+- **cli:** show run progress and compare tries with --human
+  ([#521](https://github.com/zgeoff/boxxy/issues/521))
+  ([7c1e889](https://github.com/zgeoff/boxxy/commit/7c1e88963562fc3f1f3bc70f9ec4181efc60ddd5))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/bundler-bun bumped to 0.9.14
+    - @boxxy/contract bumped to 0.9.14
+    - @boxxy/engine bumped to 0.9.14
+    - @boxxy/model bumped to 0.9.14
+    - @boxxy/versions bumped to 0.9.14
+
 ## [0.9.13](https://github.com/zgeoff/boxxy/compare/@boxxy/cli@0.9.12...@boxxy/cli@0.9.13) (2026-12-14)
 
 ### Features
