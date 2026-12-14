@@ -17,6 +17,7 @@ owner closes the held essay, and it ends with the reason the owner gave.
 
 - The owner files an essay with a `words` count over 2000, as in
   [carry-item](feature-carry-item.md), and reads why it holds with `boxxy why`.
+- Add `--human` to `boxxy why <item>` to read the hold reason beside the flow name.
 - The owner closes it with `boxxy item close`.
 
 ## How to drive it

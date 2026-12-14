@@ -95,6 +95,11 @@ where paired outcome values differ. It measures time from recorded start to sett
 to claim time when no start was recorded. See [attempt usage](../records/attempt-usage.md) for the
 usage attached to the settlement.
 
+Run `boxxy try get <try> --human` to compare outcomes and durations in seconds. When either run
+reports usage, you can compare total input and output tokens too. Under `Changed`, look for the
+paths where the outcome values differ. Omit `--human` for JSON lines with the full inputs, usage and
+unrounded durations in minutes.
+
 ## Cleanup
 
 The server calls plug-ins to clean up once the root item has ended and has no open attempts in the

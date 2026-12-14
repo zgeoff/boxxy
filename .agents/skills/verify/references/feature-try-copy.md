@@ -44,7 +44,8 @@ bun verify boxxy run --example -- draft put --base-commit example
 
 ## Gotchas
 
-- The example's runs take well under a minute, so each `minutes` reads 0 or a tenth or two.
+- Add `--human` to `try get` to compare durations in seconds. In JSON lines, read fractional
+  minutes.
 - The draft holds the same files as the live version, but `draft/quick` and `draft/careful` race, in
   the try and in the essay. Either one can land first in each, so a `compared` line under either key
   can show `cancelled` on one side and an outcome on the other.

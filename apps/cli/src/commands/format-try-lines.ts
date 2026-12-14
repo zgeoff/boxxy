@@ -1,6 +1,4 @@
-import type { BoxxyClient } from '../types.ts';
-
-export type TryGot = Awaited<ReturnType<BoxxyClient['try']['get']>>;
+import type { TryGot } from '../types.ts';
 
 // The try as JSON lines: the `filed` line, then each settled key's `settled` line, followed by its
 // `compared` line when the past item settled the key too, then the `state` line.

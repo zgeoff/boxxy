@@ -60,7 +60,7 @@ export async function runBoxxyCLI(dependencies: CLIDependencies): Promise<ExitCo
   };
 
   // `try get` prints the try as JSON lines, so the CLI keeps what the call answers and prints those
-  // lines in place of the generated command's one line. `--human` prints the generated text.
+  // lines in place of the generated command's one line. Leave human output to the formatter.
   const isHuman = dependencies.argv.includes('--human');
 
   const readTry = async (...args: Parameters<BoxxyClient['try']['get']>) => {

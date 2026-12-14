@@ -3,6 +3,8 @@ import { getMcpToolMeta } from '@orpc/mcp';
 import type { CLIConfig, ExtraCommand } from '@zgeoff/orpc-cli';
 import type { LocalCommands } from '../types.ts';
 import { formatPlan } from './format-plan.ts';
+import { formatTry } from './format-try.ts';
+import { formatWhy } from './format-why.ts';
 
 type Extra = ExtraCommand<typeof contract>;
 
@@ -109,8 +111,8 @@ export function buildCLIConfig(local: LocalCommands) {
       'auth.revokeGrant': { command: ['auth', 'grants', 'revoke'], positionals: ['grant'] },
       'history.pull': { positionals: ['item'] },
       'item.get': { positionals: ['item'] },
-      'item.why': { command: ['why'], positionals: ['item'] },
-      'try.get': { positionals: ['try'] },
+      'item.why': { command: ['why'], positionals: ['item'], human: formatWhy },
+      'try.get': { positionals: ['try'], human: formatTry },
     },
     extra: { build, check, plan, 'draft put': draftPut, 'auth clients add': addClient },
   } satisfies CLIConfig<typeof contract>;

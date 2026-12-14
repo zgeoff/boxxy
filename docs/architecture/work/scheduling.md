@@ -54,9 +54,13 @@ carry it through an attempt so the next claim can still use its original age to 
 explicit retry resets that age. When a full limit blocks a run, the scheduler can still claim later
 runs that fit.
 
-Use `item.why` to inspect a stored run. For a wanted run with a pool, `ahead` counts fresh runs that
-rank ahead of it in the same pool and fit under current limits. Read `ahead` as a count within that
-pool because it ignores backoff and earlier pools.
+Run `boxxy why <item> --human` to see which steps are running, which are queued and which have used
+up their attempts. You can see full limits beside each queued step. Omit `--human` for the full
+`item.why` response in JSON.
+
+For a wanted run with a pool, `ahead` counts fresh runs that rank ahead of it in the same pool and
+fit under current limits. Read `ahead` as a count within that pool because it ignores backoff and
+earlier pools.
 
 ## Pool backoff
 
