@@ -122,6 +122,12 @@ export const verifyRegistry: Wringer = createWringer({ name: 'boxxy-verify' })
       area: 'Drafts and tries',
     },
     {
+      name: 'auth-admin',
+      summary:
+        "The owner registers a public client, enrolls a passkey, and lists and revokes the door's grants",
+      area: 'Public door',
+    },
+    {
       name: 'record',
       summary: 'Every fact lands in the record file, and each report in the reports file',
       area: 'Record',

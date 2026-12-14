@@ -95,3 +95,35 @@ test('it holds a filed essay whose outline is refused', async () => {
     key: null,
   });
 });
+
+test('it lets the owner register a client and enroll a passkey through the CLI', async () => {
+  const ctx = await setupTest();
+
+  const added = await ctx.boxxy([
+    'auth',
+    'clients',
+    'add',
+    'Notes app',
+    '--redirect-uri',
+    'https://notes.example/callback',
+  ]);
+
+  const enrolled = await ctx.boxxy(['auth', 'enroll']);
+  const listed = await ctx.boxxy(['auth', 'clients', 'list']);
+
+  expect({ added, enrolled, listed }).toStrictEqual({
+    added: { client: expect.any(String), name: 'Notes app' },
+    enrolled: {
+      token: expect.any(String),
+      link: expect.stringContaining('https://boxxy.example/'),
+    },
+    listed: {
+      clients: [
+        expect.objectContaining({
+          name: 'Notes app',
+          redirectURIs: ['https://notes.example/callback'],
+        }),
+      ],
+    },
+  });
+});
