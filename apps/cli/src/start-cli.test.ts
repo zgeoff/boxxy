@@ -1380,7 +1380,11 @@ test('it exits with the unavailable code when the server ends the watch', async 
   const server = startStandInServer({
     item: {
       watch: implement(contract).item.watch.handler(async function* streamEvents() {
-        yield { kind: 'stopped', item: 'memo-1', message: 'approve' } as const;
+        yield await Promise.resolve({
+          kind: 'stopped',
+          item: 'memo-1',
+          message: 'approve',
+        } as const);
       }),
     },
   });
