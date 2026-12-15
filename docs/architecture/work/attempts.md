@@ -129,10 +129,13 @@ and worktree, and an item's end only cancels the attempts still going.
 Each dispatch pass forgets after its ticks, even with no live version. The claim stores the worker
 and the function it runs on the attempt, so dispatch finds the worker without the claimed version.
 Dispatch calls the worker outside any store transaction, then marks the attempt forgotten when the
-worker answers `forgotten` or `absent`. The store keeps every attempt still to forget, so an item
-that ended while the server was down is forgotten on the first pass after a restart. When the server
-stops between the worker's answer and the mark, the next pass calls the worker again, and the worker
-answers `absent`.
+worker answers `forgotten` or `absent`. The store keeps every attempt still to forget, so dispatch
+also forgets an item that ended before a restart. When all the item's attempts had closed by the
+restart, the first pass after it forgets them. When one was still open, dispatch moves that attempt
+on only once a put makes its version live again, as
+[Claims and worker calls](#claims-and-worker-calls) says, so the item's forget waits for that put.
+When the server stops between the worker's answer and the mark, the next pass calls the worker
+again, and the worker answers `absent`.
 
 When the call throws, gives no answer within a minute, or no plug-in hosts the stored worker,
 dispatch stores the failure on the attempt and tries again on a later pass. A pass waits on no
