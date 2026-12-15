@@ -19,6 +19,7 @@ import { makeExpiryPass } from '../drafts/make-expiry-pass.ts';
 import { buildHostedWorkers } from '../plugins/build-hosted-workers.ts';
 import { createLiveVersion } from '../versions/create-live-version.ts';
 import type { LiveVersion } from '../versions/create-live-version.ts';
+import { createAwaitingFeed } from '../watch/create-awaiting-feed.ts';
 import { createDispatcher } from './create-dispatcher.ts';
 import type { DispatcherDependencies } from './create-dispatcher.ts';
 
@@ -30,6 +31,7 @@ async function setupTest() {
   const drafts = createDrafts();
   const live = createLiveVersion();
   const logs: string[] = [];
+  const awaiting = createAwaitingFeed(store);
 
   const worker = createScriptedWorker({
     starts: [{ kind: 'started', session: 'ses_1', recorded: {} }],
@@ -61,6 +63,7 @@ async function setupTest() {
         writer,
       ),
       clock,
+      awaiting,
       log: (line) => {
         logs.push(line);
       },
@@ -77,6 +80,7 @@ async function setupTest() {
     live,
     logs,
     runPass: dispatcher.runPass,
+    createWatch: (signal: AbortSignal) => awaiting.createWatch(signal),
     runExpiryPass: makeExpiryPass({ store, drafts, clock }),
     startDispatcher: (writer: WorkerPort) => startDispatcher(writer, versions, live),
 
@@ -164,6 +168,54 @@ test("it keeps a try item held once its draft expires, through its attempt's can
     verdict: { kind: 'hold', reason: 'draft expired', key: null },
     open: [],
     calls: ['start', 'read', 'stop'],
+  });
+});
+
+test('it hands an open watch the item that its pass leaves awaiting a message', async () => {
+  const ctx = await setupTest();
+
+  const version = await ctx.putLive(
+    buildNoteDeployment({
+      run: "async (item, steps, tools) => { await tools.messages.next('nudge'); return kit.end('done'); }",
+    }),
+  );
+
+  const watch = ctx.createWatch(new AbortController().signal);
+
+  await ctx.fileNote('note-1', version.hash);
+  await ctx.runPass();
+
+  const first = await watch.next();
+
+  expect(first).toStrictEqual({
+    done: false,
+    value: { kind: 'waiting', item: 'note-1', message: 'nudge', report: null },
+  });
+});
+
+test('it hands an open watch the stop once a closed item no longer awaits its message', async () => {
+  const ctx = await setupTest();
+
+  const version = await ctx.putLive(
+    buildNoteDeployment({
+      run: "async (item, steps, tools) => { await tools.messages.next('nudge'); return kit.end('done'); }",
+    }),
+  );
+
+  await ctx.fileNote('note-1', version.hash);
+  await ctx.runPass();
+
+  const watch = ctx.createWatch(new AbortController().signal);
+
+  await watch.next();
+  await ctx.closeItem('note-1', version.hash);
+  await ctx.runPass();
+
+  const stopped = await watch.next();
+
+  expect(stopped).toStrictEqual({
+    done: false,
+    value: { kind: 'stopped', item: 'note-1', message: 'nudge' },
   });
 });
 

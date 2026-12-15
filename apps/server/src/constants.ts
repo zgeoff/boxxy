@@ -10,6 +10,9 @@ export const forgetDeadlineMs = 60 * 1000;
 // the most facts in one batch to a sink, and in one read for a reporter
 export const outboxBatchSize = 100;
 
+// how long a connection may send nothing before the server closes it, as Bun counts it
+export const idleTimeoutSeconds = 10;
+
 // the path the contract's procedures are served under, which the CLI calls
 export const rpcPrefix = '/rpc';
 

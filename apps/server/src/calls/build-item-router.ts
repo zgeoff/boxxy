@@ -323,5 +323,20 @@ export function buildItemRouter(
         },
       }),
     ),
+
+    // The chain checks the caller once, before the stream starts, so a refusal answers the call
+    // itself. The watch ends when the client goes or the server stops.
+    watch: implementer.item.watch.handler((options) =>
+      serve({
+        name: 'item.watch',
+        input: options.input,
+        context: options.context,
+        refuse: options.errors.call_refused,
+        answer: () =>
+          Promise.resolve(
+            dependencies.awaiting.createWatch(options.signal ?? options.context.request.signal),
+          ),
+      }),
+    ),
   };
 }

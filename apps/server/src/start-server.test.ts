@@ -132,6 +132,7 @@ async function setupTest() {
     onTestFinished(() => server.stop());
 
     return {
+      stop: server.stop,
       client: (caller: string | null): Client =>
         createORPCClient(
           new RPCLink({
@@ -1460,4 +1461,196 @@ test('it calls an endTry that threw again on a later pass, and holds up no other
   });
 
   expect(calls).toStrictEqual([`flaky ${filed.try}`, `steady ${filed.try}`, `flaky ${filed.try}`]);
+});
+
+test('it streams waiting to a watch opened before an item sends a report and awaits a message', async () => {
+  const ctx = await setupTest();
+  const server = await ctx.start([]);
+
+  const owner = server.client('owner');
+
+  await owner.versions.put({
+    commit: '4be1c0de',
+    files: {
+      'deployment.js': buildStampDeployment({
+        run: "async (item, steps, tools) => { tools.reports.status.send('status/1', { text: item.fields.text }); await tools.messages.next('goAhead'); return kit.end('done'); }",
+      }),
+    },
+  });
+
+  const watch = await owner.item.watch({ awaiting: true });
+
+  await owner.item.file({ type: 'memo', key: 'memo/1', title: 'Stamp', fields: { text: 'hi' } });
+
+  const first = await watch.next();
+
+  expect(first).toStrictEqual({
+    done: false,
+    value: {
+      kind: 'waiting',
+      item: 'memo/1',
+      message: 'goAhead',
+      report: { key: 'status/1', name: 'status', value: { text: 'hi' } },
+    },
+  });
+});
+
+test('it streams waiting on connect for an item that already awaits a message', async () => {
+  const ctx = await setupTest();
+  const server = await ctx.start([]);
+
+  const owner = server.client('owner');
+
+  await owner.versions.put({
+    commit: '4be1c0de',
+    files: {
+      'deployment.js': buildStampDeployment({
+        run: "async (item, steps, tools) => { tools.reports.status.send('status/1', { text: item.fields.text }); await tools.messages.next('goAhead'); return kit.end('done'); }",
+      }),
+    },
+  });
+
+  // An earlier watch sees the wait once a pass has read it, so the later watch connects after.
+  const earlier = await owner.item.watch({ awaiting: true });
+
+  await owner.item.file({ type: 'memo', key: 'memo/1', title: 'Stamp', fields: { text: 'hi' } });
+  await earlier.next();
+
+  const watch = await owner.item.watch({ awaiting: true });
+  const first = await watch.next();
+
+  expect(first).toStrictEqual({
+    done: false,
+    value: {
+      kind: 'waiting',
+      item: 'memo/1',
+      message: 'goAhead',
+      report: { key: 'status/1', name: 'status', value: { text: 'hi' } },
+    },
+  });
+});
+
+test('it streams stopped once the message an item awaits arrives', async () => {
+  const ctx = await setupTest();
+  const server = await ctx.start([]);
+
+  const owner = server.client('owner');
+
+  await owner.versions.put({
+    commit: '4be1c0de',
+    files: {
+      'deployment.js': buildStampDeployment({
+        run: "async (item, steps, tools) => { await tools.messages.next('goAhead'); return kit.end('done'); }",
+      }),
+    },
+  });
+
+  const watch = await owner.item.watch({ awaiting: true });
+
+  await owner.item.file({ type: 'memo', key: 'memo/1', title: 'Stamp', fields: { text: 'hi' } });
+  await watch.next();
+  await owner.item.send({ item: 'memo/1', message: 'goAhead', value: {} });
+
+  const stopped = await watch.next();
+
+  expect(stopped).toStrictEqual({
+    done: false,
+    value: { kind: 'stopped', item: 'memo/1', message: 'goAhead' },
+  });
+});
+
+test('it streams stopped once a person closes an item that awaits a message', async () => {
+  const ctx = await setupTest();
+  const server = await ctx.start([]);
+
+  const owner = server.client('owner');
+
+  await owner.versions.put({
+    commit: '4be1c0de',
+    files: {
+      'deployment.js': buildStampDeployment({
+        run: "async (item, steps, tools) => { await tools.messages.next('goAhead'); return kit.end('done'); }",
+      }),
+    },
+  });
+
+  const watch = await owner.item.watch({ awaiting: true });
+
+  await owner.item.file({ type: 'memo', key: 'memo/1', title: 'Stamp', fields: { text: 'hi' } });
+  await watch.next();
+  await owner.item.close({ item: 'memo/1', reason: 'Nobody needs the memo.' });
+
+  const stopped = await watch.next();
+
+  expect(stopped).toStrictEqual({
+    done: false,
+    value: { kind: 'stopped', item: 'memo/1', message: 'goAhead' },
+  });
+});
+
+test('it streams nothing for an item that never awaits a message', async () => {
+  const ctx = await setupTest();
+  const server = await ctx.start([]);
+
+  const owner = server.client('owner');
+
+  await owner.versions.put({
+    commit: '4be1c0de',
+    files: {
+      'deployment.js': buildStampDeployment({
+        run: "async (item, steps, tools) => { if (item.fields.text === 'wait') { await tools.messages.next('goAhead'); return kit.end('done'); } const stamped = await steps.stamp.start('stamp/1', { text: item.fields.text }); return kit.end('stamped', stamped.value); }",
+      }),
+    },
+  });
+
+  const watch = await owner.item.watch({ awaiting: true });
+
+  await owner.item.file({ type: 'memo', key: 'memo/1', title: 'Stamp', fields: { text: 'hi' } });
+
+  await waitFor(async () => {
+    const got = await owner.item.get({ item: 'memo/1' });
+
+    expect(got.live).toBeFalse();
+  });
+
+  await owner.item.file({ type: 'memo', key: 'memo/2', title: 'Wait', fields: { text: 'wait' } });
+
+  const first = await watch.next();
+
+  expect(first).toStrictEqual({
+    done: false,
+    value: { kind: 'waiting', item: 'memo/2', message: 'goAhead', report: null },
+  });
+});
+
+test('it refuses a watch that no middleware names a caller for, and records the refusal', async () => {
+  const ctx = await setupTest();
+  const server = await ctx.start([]);
+
+  const refusal = await server
+    .client(null)
+    .item.watch({ awaiting: true })
+    .catch((error: unknown) => error);
+
+  const facts = await ctx.readFacts();
+
+  expect(refusal).toMatchObject({ code: 'call_refused', message: 'no caller' });
+
+  expect(facts).toStrictEqual([
+    expect.objectContaining({ type: 'call.refused', name: 'item.watch', reason: 'no caller' }),
+  ]);
+});
+
+test('it ends an open watch when the server stops', async () => {
+  const ctx = await setupTest();
+  const server = await ctx.start([]);
+  const watch = await server.client('owner').item.watch({ awaiting: true });
+
+  const next = watch.next();
+
+  await server.stop();
+
+  const ended = await next;
+
+  expect(ended).toStrictEqual({ done: true, value: undefined });
 });
