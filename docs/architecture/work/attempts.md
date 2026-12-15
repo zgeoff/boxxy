@@ -130,17 +130,17 @@ Each dispatch pass forgets after its ticks, even with no live version. The claim
 and the function it runs on the attempt, so dispatch finds the worker without the claimed version.
 Dispatch calls the worker outside any store transaction, then marks the attempt forgotten when the
 worker answers `forgotten` or `absent`. The store keeps every attempt still to forget, so dispatch
-also forgets an item that ended before a restart. When all the item's attempts had closed by the
-restart, the first pass after it forgets them. When one was still open, dispatch moves that attempt
-on only once a put makes its version live again, as
-[Claims and worker calls](#claims-and-worker-calls) says, so the item's forget waits for that put.
-When the server stops between the worker's answer and the mark, the next pass calls the worker
-again, and the worker answers `absent`.
+forgets an item that ended before a restart. When all the item's attempts had closed by the restart,
+the first pass after it forgets them. When one was still open, dispatch moves that attempt on only
+once the server holds the attempt's claimed version again, as
+[Claims and worker calls](#claims-and-worker-calls) says, so the item's forget waits for a put of
+that version. When the server stops between the worker's answer and the mark, the next pass calls
+the worker again, and the worker answers `absent`.
 
 When the call throws, gives no answer within a minute, or no plug-in hosts the stored worker,
-dispatch stores the failure on the attempt and tries again on a later pass. A pass waits on no
-forget past that minute, so a worker that never answers holds up no other work, and dispatch calls
-that worker for the attempt again only once its earlier call has answered. The server logs a failure
-once, and again only when its text changes. An attempt claimed before the store kept its worker
-takes the worker from its `attempt.claimed` fact. When that fact is missing, the attempt's forget
-fails on every pass.
+dispatch stores the failure on the attempt and tries again on a later pass. A pass waits at most
+that minute on each forget, one forget at a time, so a worker that never answers delays the pass but
+never stops dispatch. Dispatch calls that worker for the attempt again only once its earlier call
+has answered. The server logs a failure once, and again only when its text changes. An attempt
+claimed before the store kept its worker takes the worker from its `attempt.claimed` fact. When that
+fact is missing, the attempt's forget fails on every pass.
