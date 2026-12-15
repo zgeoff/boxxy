@@ -15,6 +15,7 @@ import invariant from 'tiny-invariant';
 import { forgetDeadlineMs } from '../constants.ts';
 import type { HostedWorkers } from '../plugins/build-hosted-workers.ts';
 import type { LiveVersion } from '../versions/create-live-version.ts';
+import type { AwaitingFeed } from '../watch/create-awaiting-feed.ts';
 
 export interface DispatcherDependencies {
   readonly store: DispatchStore;
@@ -23,14 +24,17 @@ export interface DispatcherDependencies {
   readonly workers: HostedWorkers;
   readonly clock: Clock;
 
+  // the watches of the items that await a message, which the pass hands what changed
+  readonly awaiting: Pick<AwaitingFeed, 'runRead'>;
+
   // one line, for a failure the pass carries on past
   readonly log: (line: string) => void;
 }
 
 export interface Dispatcher {
-  // Refreshes each stale item, claims every run a seat is free for, moves each open attempt on by one
-  // tick, then forgets the attempts of each ended item with none open. Run one pass at a time, so
-  // each attempt gets one tick at a time.
+  // Refreshes stale items, claims runs, ticks each open attempt, forgets the attempts of ended
+  // items, then hands each watch the items that started or stopped awaiting a message. Run one
+  // pass at a time, so each attempt gets one tick at a time.
   readonly runPass: () => Promise<void>;
 }
 
@@ -236,6 +240,8 @@ export function createDispatcher(dependencies: DispatcherDependencies): Dispatch
           );
         }
       });
+
+      await runLogged('the read of the awaiting items', () => dependencies.awaiting.runRead());
     },
   };
 }

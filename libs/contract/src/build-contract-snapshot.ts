@@ -1,4 +1,4 @@
-import { getProcedureContractOrThrow } from '@orpc/contract';
+import { getAsyncIteratorObjectSchemasDetails, getProcedureContractOrThrow } from '@orpc/contract';
 import type { AnySchema, ErrorMapItem } from '@orpc/contract';
 import { z } from 'zod';
 import { procedures } from './constants.ts';
@@ -32,9 +32,7 @@ export function buildContractSnapshot(): string {
           {
             meta: procedure.meta,
             input: (procedure.inputSchemas ?? []).map((schema) => buildJSONSchema(schema, 'input')),
-            output: (procedure.outputSchemas ?? []).map((schema) =>
-              buildJSONSchema(schema, 'output'),
-            ),
+            output: buildOutputSchemas(procedure.outputSchemas ?? []),
             errors,
           },
         ];
@@ -50,4 +48,18 @@ function buildJSONSchema(schema: AnySchema, io: 'input' | 'output') {
   }
 
   return z.toJSONSchema(schema, { io });
+}
+
+// A streamed output holds no zod schema itself, so the snapshot gives the schema of each event it
+// yields.
+function buildOutputSchemas(schemas: readonly AnySchema[]) {
+  const streamed = getAsyncIteratorObjectSchemasDetails(schemas);
+
+  if (streamed === undefined) {
+    return schemas.map((schema) => buildJSONSchema(schema, 'output'));
+  }
+
+  return streamed.yieldSchemas.map((schema) => ({
+    eventIterator: buildJSONSchema(schema, 'output'),
+  }));
 }

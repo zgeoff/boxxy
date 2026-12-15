@@ -10,6 +10,11 @@ import { startStandInServer } from './test-utils/start-stand-in-server.ts';
 function setupTest() {
   const root = createTempDir('boxxy-cli').path;
 
+  const interrupt = new AbortController();
+
+  // the test presses Ctrl-C once stdout holds this many lines
+  let linesBeforeInterrupt = Number.POSITIVE_INFINITY;
+
   const run = async (
     argv: readonly string[],
     serverURL: string | null,
@@ -28,18 +33,29 @@ function setupTest() {
       io: {
         writeStdout: (text) => {
           stdout += text;
+
+          if (stdout.split('\n').length - 1 >= linesBeforeInterrupt) {
+            interrupt.abort();
+          }
         },
         writeStderr: (text) => {
           stderr += text;
         },
         readTextFile: (file) => Bun.file(file).text(),
       },
+      createInterruptSignal: () => interrupt.signal,
     });
 
     return { exitCode, stdout, stderr };
   };
 
-  return { root, run };
+  return {
+    root,
+    run,
+    interruptAfterLines: (lines: number) => {
+      linesBeforeInterrupt = lines;
+    },
+  };
 }
 
 test('it fails the check of a deployment whose recipe runs a function no plug-in declares', async () => {
@@ -1230,5 +1246,175 @@ test('it refuses a server command when the server URL is not set', async () => {
         message: "Set BOXXY_URL to the server's origin, such as https://boxxy.example.",
       },
     },
+  });
+});
+
+test('it prints each event of item watch as one JSON line, and exits with success on Ctrl-C', async () => {
+  const ctx = setupTest();
+
+  const server = startStandInServer({
+    item: {
+      watch: implement(contract).item.watch.handler(async function* streamEvents(options) {
+        yield {
+          kind: 'waiting',
+          item: 'memo-1',
+          message: 'approve',
+          report: { key: 'approval/1', name: 'approvalNeeded', value: { text: 'Ship it?' } },
+        } as const;
+
+        yield { kind: 'stopped', item: 'memo-1', message: 'approve' } as const;
+
+        await new Promise((resolve) => {
+          options.signal?.addEventListener('abort', resolve);
+        });
+      }),
+    },
+  });
+
+  ctx.interruptAfterLines(2);
+
+  const result = await ctx.run(['item', 'watch', '--awaiting'], server.url);
+
+  expect(result).toStrictEqual({
+    exitCode: 0,
+    stdout: [
+      '{"kind":"waiting","item":"memo-1","message":"approve","report":{"key":"approval/1","name":"approvalNeeded","value":{"text":"Ship it?"}}}',
+      '{"kind":"stopped","item":"memo-1","message":"approve"}',
+      '',
+    ].join('\n'),
+    stderr: '',
+  });
+});
+
+test('it prints each event of item watch as one readable line with --human', async () => {
+  const ctx = setupTest();
+
+  const server = startStandInServer({
+    item: {
+      watch: implement(contract).item.watch.handler(async function* streamEvents(options) {
+        yield {
+          kind: 'waiting',
+          item: 'memo-1',
+          message: 'approve',
+          report: { key: 'approval/1', name: 'approvalNeeded', value: null },
+        } as const;
+
+        yield { kind: 'waiting', item: 'memo-2', message: 'approve', report: null } as const;
+        yield { kind: 'stopped', item: 'memo-1', message: 'approve' } as const;
+
+        await new Promise((resolve) => {
+          options.signal?.addEventListener('abort', resolve);
+        });
+      }),
+    },
+  });
+
+  ctx.interruptAfterLines(3);
+
+  const result = await ctx.run(['item', 'watch', '--awaiting', '--human'], server.url);
+
+  expect(result).toStrictEqual({
+    exitCode: 0,
+    stdout: [
+      'waiting  memo-1  approve  (report approval/1)',
+      'waiting  memo-2  approve',
+      'stopped  memo-1  approve',
+      '',
+    ].join('\n'),
+    stderr: '',
+  });
+});
+
+test('it refuses item watch without --awaiting as a usage error that names the flag', async () => {
+  const ctx = setupTest();
+
+  const result = await ctx.run(['item', 'watch'], 'http://boxxy.test');
+
+  const stderr: unknown = JSON.parse(result.stderr);
+
+  expect({ ...result, stderr }).toStrictEqual({
+    exitCode: 2,
+    stdout: '',
+    stderr: {
+      error: {
+        kind: 'usage',
+        message:
+          'Pass --awaiting: `boxxy item watch` watches only the items that wait on a message.',
+      },
+    },
+  });
+});
+
+test('it prints a refused watch with its next command, and exits with the refused code', async () => {
+  const ctx = setupTest();
+
+  const server = startStandInServer({
+    item: {
+      watch: implement(contract).item.watch.handler(() => {
+        throw new ORPCError('call_refused', { message: 'no caller' });
+      }),
+    },
+  });
+
+  const result = await ctx.run(['item', 'watch', '--awaiting'], server.url);
+
+  const stderr: unknown = JSON.parse(result.stderr);
+
+  expect({ ...result, stderr }).toStrictEqual({
+    exitCode: 1,
+    stdout: '',
+    stderr: {
+      error: {
+        code: 'call_refused',
+        message: 'no caller',
+        next: 'boxxy --help',
+        family: 'refused',
+      },
+    },
+  });
+});
+
+test('it exits with the unavailable code when the server ends the watch', async () => {
+  const ctx = setupTest();
+
+  const server = startStandInServer({
+    item: {
+      watch: implement(contract).item.watch.handler(async function* streamEvents() {
+        yield await Promise.resolve({
+          kind: 'stopped',
+          item: 'memo-1',
+          message: 'approve',
+        } as const);
+      }),
+    },
+  });
+
+  const result = await ctx.run(['item', 'watch', '--awaiting'], server.url);
+
+  const stderr: unknown = JSON.parse(result.stderr);
+
+  expect({ ...result, stderr }).toStrictEqual({
+    exitCode: 3,
+    stdout: '{"kind":"stopped","item":"memo-1","message":"approve"}\n',
+    stderr: {
+      error: {
+        kind: 'unavailable',
+        message: 'The server ended the watch, such as when it stops. Run the command again.',
+      },
+    },
+  });
+});
+
+test('it lists watch in the help of the item commands', async () => {
+  const ctx = setupTest();
+
+  const result = await ctx.run(['item', '--help'], null);
+
+  expect(result).toStrictEqual({
+    exitCode: 0,
+    stdout: expect.stringMatching(
+      /watch \[OPTIONS\]\s+Prints a line for each live item that waits/u,
+    ),
+    stderr: '',
   });
 });

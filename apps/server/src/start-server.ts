@@ -1,11 +1,17 @@
 import { createSubprocessHost } from '@boxxy/evaluator-subprocess';
 import { createVersions } from '@boxxy/versions';
-import { RPCHandler } from '@orpc/server/fetch';
 import { systemClock, toExactOptional } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { buildServedRouter } from './calls/build-served-router.ts';
 import { createMCPHandler } from './calls/create-mcp-handler.ts';
-import { dispatchIntervalMs, outboxBatchSize, rpcPrefix, sendIntervalMs } from './constants.ts';
+import { createRPCHandler } from './calls/create-rpc-handler.ts';
+import {
+  dispatchIntervalMs,
+  idleTimeoutSeconds,
+  outboxBatchSize,
+  rpcPrefix,
+  sendIntervalMs,
+} from './constants.ts';
 import { createDispatcher } from './dispatch/create-dispatcher.ts';
 import { createDrafts } from './drafts/create-drafts.ts';
 import { makeExpiryPass } from './drafts/make-expiry-pass.ts';
@@ -20,14 +26,15 @@ import { createFunctionWorker } from './plugins/create-function-worker.ts';
 import { createTryEnds } from './tries/create-try-ends.ts';
 import type { RunningServer, ServerParts } from './types.ts';
 import { createLiveVersion } from './versions/create-live-version.ts';
+import { createAwaitingFeed } from './watch/create-awaiting-feed.ts';
 
 // Starts the server with the parts the server install picks, or throws at start-up with each part
 // that can't start.
-export function startServer(parts: ServerParts): Promise<RunningServer> {
+export async function startServer(parts: ServerParts): Promise<RunningServer> {
   const refusals = collectStartRefusals(parts.plugins, parts.middleware);
 
   if (refusals.length > 0) {
-    return Promise.reject(new Error(`the server can't start: ${refusals.join('; ')}`));
+    throw new Error(`the server can't start: ${refusals.join('; ')}`);
   }
 
   const clock = systemClock;
@@ -52,6 +59,8 @@ export function startServer(parts: ServerParts): Promise<RunningServer> {
   const tries = createTryEnds({ store: parts.store, plugins: parts.plugins, log });
   const drafts = createDrafts();
 
+  const awaiting = await createAwaitingFeed(parts.store);
+
   const router = buildServedRouter({
     versions,
     live,
@@ -60,16 +69,17 @@ export function startServer(parts: ServerParts): Promise<RunningServer> {
     clock,
     drafts,
     tries,
+    awaiting,
     authDoor: parts.authDoor ?? null,
   });
 
-  const handler = new RPCHandler(router);
-
+  const handler = createRPCHandler(router, idleTimeoutSeconds);
   const mcp = createMCPHandler(router);
 
   const listener = Bun.serve({
     hostname: parts.config.hostname,
     port: parts.config.port,
+    idleTimeout: idleTimeoutSeconds,
     fetch: async (request) => {
       const handled = await handler.handle(request, {
         prefix: rpcPrefix,
@@ -107,6 +117,7 @@ export function startServer(parts: ServerParts): Promise<RunningServer> {
     live,
     workers: buildHostedWorkers(parts.plugins, functionWorker),
     clock,
+    awaiting,
     log,
   });
 
@@ -146,17 +157,20 @@ export function startServer(parts: ServerParts): Promise<RunningServer> {
     ),
   ];
 
-  return Promise.resolve({
+  return {
     url: listener.url.origin,
     serveMCP: mcp.serveMCP,
     stop: async () => {
+      // An open watch keeps its response open, and the listener's stop waits for every response.
+      awaiting.close();
+
       await listener.stop();
       await mcp.close();
       await Promise.all(stops.map((stop) => stop()));
 
       evaluators.stopAll();
     },
-  });
+  };
 }
 
 function writeLogLine(line: string): void {

@@ -3,10 +3,12 @@ import { WringerError, createWringer, findOwnValue, local } from '@wringer/core'
 import type { Endpoints, Wringer } from '@wringer/core';
 import { z } from 'zod';
 import { exampleFolder } from './harness/constants.ts';
-import { runBoxxy, spawnCommand } from './harness/run-boxxy.ts';
+import { runBoxxy, runBoxxyWatch, spawnCommand } from './harness/run-boxxy.ts';
 import type { Exec } from './harness/run-boxxy.ts';
 
 const wordsSchema = z.array(z.string()).min(1);
+const eventsSchema = z.array(z.unknown());
+const watchedSchema = z.object({ exitCode: z.number(), events: eventsSchema, stderr: z.string() });
 const linesArgs = z.strictObject({ item: z.string().min(1).optional() });
 
 // The registry's name is not `boxxy`: gunshi reads a command group named like the program as the
@@ -65,6 +67,39 @@ export const verifyRegistry: Wringer = createWringer({ name: 'boxxy-verify' })
     data: z.unknown(),
     timeoutMs: 30_000,
     run: (args, ctx) => waitForVerdict(ctx, args.item),
+  })
+  .command({
+    path: ['boxxy', 'watch'],
+    summary:
+      'Run `boxxy item watch --awaiting` as the owner for --for-ms, then press Ctrl-C, and show each event it printed with its exit code',
+    effect: 'read',
+    args: z.strictObject({
+      forMs: z
+        .number()
+        .int()
+        .min(100)
+        .max(20_000)
+        .default(3000)
+        .describe('How long the watch runs before the Ctrl-C'),
+    }),
+    data: watchedSchema,
+    timeoutMs: 30_000,
+    run: async (args, ctx) => {
+      const result = await runBoxxyWatch(
+        readEndpoint(ctx.endpoints, 'boxxy'),
+        args.forMs,
+        ctx.signal,
+      );
+
+      return {
+        exitCode: result.exitCode,
+        events: result.stdout
+          .split('\n')
+          .filter((line) => line !== '')
+          .map((line) => readPrinted(line)),
+        stderr: result.stderr,
+      };
+    },
   })
   .command({
     path: ['boxxy', 'record'],
@@ -126,6 +161,12 @@ export const verifyRegistry: Wringer = createWringer({ name: 'boxxy-verify' })
       summary:
         "The owner registers a public client, enrolls a passkey, and lists and revokes the door's grants",
       area: 'Public door',
+    },
+    {
+      name: 'watch-awaiting',
+      summary:
+        'The owner watches the items that await a message, and sees each one start and stop waiting',
+      area: 'Items',
     },
     {
       name: 'record',

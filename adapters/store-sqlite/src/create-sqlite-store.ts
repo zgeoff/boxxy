@@ -316,10 +316,34 @@ async function writeClaim(db: Kysely<StoreTables>, claim: ClaimWrite): Promise<s
   return attemptId;
 }
 
+const awaitsSchema = z.array(z.string());
+const awaitsThroughSchema = z.record(z.string(), z.number());
+
 async function writeEvaluation(db: Kysely<StoreTables>, write: EvaluationWrite): Promise<void> {
+  const before = await db
+    .selectFrom('item_evaluations')
+    .select(['awaits', 'awaits_through'])
+    .where('item', '=', write.item)
+    .executeTakeFirst();
+
+  // The evaluation's own facts follow this write, so the newest fact here is the last one that
+  // the evaluations before it wrote.
+  const newestFact = await db
+    .selectFrom('outbox')
+    .select((eb) => eb.fn.max('sequence').as('sequence'))
+    .executeTakeFirst();
+
+  const through = collectAwaitsThrough({
+    awaits: awaitsSchema.parse(parseJSON(before?.awaits ?? '[]')),
+    through: awaitsThroughSchema.parse(parseJSON(before?.awaits_through ?? '{}')),
+    next: write.evaluation.awaits,
+    newestSequence: newestFact?.sequence ?? 0,
+  });
+
   await db
     .updateTable('item_evaluations')
     .set({
+      awaits_through: JSON.stringify(through),
       evaluated_changes: write.changes,
       version: write.evaluation.version,
       flow: write.evaluation.flow,
@@ -363,6 +387,32 @@ async function writeEvaluation(db: Kysely<StoreTables>, write: EvaluationWrite):
       })
       .execute();
   }
+}
+
+interface AwaitsThroughInput {
+  // the messages the stored evaluation awaits, and the bound each of its waits keeps
+  readonly awaits: readonly string[];
+  readonly through: Readonly<Record<string, number>>;
+
+  // the messages the new evaluation awaits
+  readonly next: readonly string[];
+
+  // the newest outbox sequence before the new evaluation's own facts
+  readonly newestSequence: number;
+}
+
+// The bound of each wait the new evaluation carries over from the stored one: the bound it had, or
+// else the newest sequence, which holds every report the evaluations before it sent. A wait the new
+// evaluation begins gets none, so its own report counts.
+function collectAwaitsThrough(input: AwaitsThroughInput): Record<string, number> {
+  // A Map, so a message named like an object's own property, such as `constructor`, finds no bound.
+  const through = new Map(Object.entries(input.through));
+
+  return Object.fromEntries(
+    input.next
+      .filter((message) => input.awaits.includes(message))
+      .map((message) => [message, through.get(message) ?? input.newestSequence]),
+  );
 }
 
 // Each item whose change count the transaction moved takes as its cause the transaction's first fact

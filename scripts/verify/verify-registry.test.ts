@@ -114,6 +114,63 @@ test('#boxxy wait shows the verdict of a filed essay once its flow settles', asy
   });
 });
 
+test('#boxxy watch shows the memo that awaits approval, and the exit code of the Ctrl-C', async () => {
+  const ctx = await setupTest();
+
+  await ctx.runCommand(
+    'boxxy run',
+    {
+      words: [
+        'item',
+        'file',
+        '--type',
+        'memo',
+        '--key',
+        'memo-tides',
+        '--title',
+        'Tides',
+        '--fields',
+        '{"text":"Print the tide tables?"}',
+      ],
+    },
+    ctx.endpoints,
+  );
+
+  await waitFor(
+    async () => {
+      const why = await ctx.runCommand(
+        'boxxy run',
+        { words: ['why', 'memo-tides'] },
+        ctx.endpoints,
+      );
+
+      if (!z.looseObject({ awaits: z.tuple([z.literal('approve')]) }).safeParse(why).success) {
+        throw new Error('memo-tides awaits no approve yet');
+      }
+    },
+    { intervalMs: 100, label: 'memo-tides to await approve' },
+  );
+
+  const watched = await ctx.runCommand('boxxy watch', { forMs: 2500 }, ctx.endpoints);
+
+  expect(watched).toStrictEqual({
+    exitCode: 0,
+    events: [
+      {
+        kind: 'waiting',
+        item: 'memo-tides',
+        message: 'approve',
+        report: {
+          key: 'approval/1',
+          name: 'approvalNeeded',
+          value: { text: 'Print the tide tables?' },
+        },
+      },
+    ],
+    stderr: '',
+  });
+});
+
 test('#boxxy wait stops at its deadline when the server never answers', async () => {
   const ctx = await setupTest();
 

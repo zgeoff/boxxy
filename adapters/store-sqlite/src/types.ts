@@ -15,6 +15,7 @@ export interface StoreTables {
     readonly faults: string | null;
     readonly cause: number | null;
     readonly cause_pending: number;
+    readonly awaits_through: string | null;
   };
   readonly wanted_runs: {
     readonly item: string;

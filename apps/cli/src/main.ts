@@ -20,4 +20,16 @@ process.exitCode = await startCLI({
     },
     readTextFile: (file) => Bun.file(file).text(),
   },
+
+  // Only a command that asks for the signal listens for Ctrl-C, so any other command still exits
+  // on it at once.
+  createInterruptSignal: () => {
+    const interrupt = new AbortController();
+
+    process.once('SIGINT', () => {
+      interrupt.abort();
+    });
+
+    return interrupt.signal;
+  },
 });

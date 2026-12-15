@@ -1,7 +1,8 @@
-import type { GoingKey, StoreTransaction, StoredItem } from '@boxxy/dispatch';
+import type { GoingKey, SentReport, StoreTransaction, StoredItem } from '@boxxy/dispatch';
 import { itemFiledSchema } from '@boxxy/model';
 import type { ItemVersion } from '@boxxy/model';
 import { isRecord } from '@zgeoff/std';
+import { sql } from 'kysely';
 import type { Kysely, Selectable } from 'kysely';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
@@ -19,12 +20,42 @@ type ItemCalls = Pick<
   | 'writeItemEnd'
   | 'writeLiveChange'
   | 'readStaleItems'
+  | 'readAwaitingItems'
   | 'readCause'
   | 'readFilings'
   | 'readGoing'
 >;
 
 const openStates = ['starting', 'reconciling', 'running', 'closing'] as const;
+
+// Each message each open item awaits, with the item's newest `report.sent` fact as JSON text, or
+// null, up to the bound its wait keeps in `awaits_through`. The unary plus drops the key's text
+// affinity, which would keep SQLite off the outbox's index by item and read every fact per item.
+const readAwaitingRows = sql`
+  SELECT items.key AS key, awaited.value AS message, (
+    SELECT fact FROM outbox
+    WHERE json_extract(fact, '$.item') = +items.key
+      AND json_extract(fact, '$.type') = 'report.sent'
+      AND sequence <= coalesce(
+        (SELECT bound.value FROM json_each(item_evaluations.awaits_through) AS bound
+          WHERE bound.key = awaited.value),
+        sequence
+      )
+    ORDER BY sequence DESC
+    LIMIT 1
+  ) AS report
+  FROM items
+  JOIN item_evaluations ON item_evaluations.item = items.key
+  JOIN json_each(item_evaluations.awaits) AS awaited
+  WHERE items.state = 'open'
+  ORDER BY items.filed_at, items.key, awaited.key
+`;
+
+const awaitingRowSchema = z.object({
+  key: z.string(),
+  message: z.string(),
+  report: z.string().nullable(),
+});
 
 // The store's calls on items, inside one transaction.
 export function buildItemCalls(db: Kysely<StoreTables>): ItemCalls {
@@ -159,6 +190,20 @@ export function buildItemCalls(db: Kysely<StoreTables>): ItemCalls {
       return rows.map((row) => row.key);
     },
 
+    readAwaitingItems: async () => {
+      const read = await readAwaitingRows.execute(db);
+
+      return read.rows.map((each) => {
+        const row = awaitingRowSchema.parse(each);
+
+        return {
+          item: row.key,
+          message: row.message,
+          report: row.report === null ? null : toSentReport(row.report),
+        };
+      });
+    },
+
     readCause: async (item) => {
       const row = await db
         .selectFrom('item_evaluations')
@@ -263,6 +308,14 @@ const filingsSchema = z.array(z.string());
 
 function parseFilings(text: string): string[] {
   return filingsSchema.parse(parseJSON(text));
+}
+
+const sentReportSchema = z.object({ key: z.string(), report: z.string(), value: z.unknown() });
+
+function toSentReport(fact: string): SentReport {
+  const sent = sentReportSchema.parse(parseJSON(fact));
+
+  return { key: sent.key, name: sent.report, value: sent.value ?? null };
 }
 
 // an item with no stored evaluation filed nothing

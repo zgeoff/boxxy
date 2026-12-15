@@ -4,10 +4,11 @@ import { runContractCLI } from '@zgeoff/orpc-cli';
 import type { CLIIO, ExitCode } from '@zgeoff/orpc-cli';
 import { runLocalBuild } from '../local/run-local-build.ts';
 import { runLocalCheck } from '../local/run-local-check.ts';
-import type { BoxxyClient, LocalCommands, SourceFiles } from '../types.ts';
+import type { BoxxyClient, LocalCommands, SourceFiles, StreamCommands } from '../types.ts';
 import { buildCLIConfig } from './build-cli-config.ts';
 import { formatTryLines } from './format-try-lines.ts';
 import { parseDeclaredError } from './parse-declared-error.ts';
+import { runWatch } from './run-watch.ts';
 
 export interface CLIDependencies {
   readonly argv: readonly string[];
@@ -18,6 +19,9 @@ export interface CLIDependencies {
   // reads the deployment's manifest, so only `build` and `check` call it
   readonly createBundler: () => Promise<Bundler>;
   readonly readWorkingTree: () => Promise<SourceFiles>;
+
+  // a signal that aborts when the person presses Ctrl-C; only `item watch` asks for one
+  readonly createInterruptSignal: () => AbortSignal;
 }
 
 const familyExitCodes = {
@@ -81,7 +85,28 @@ export async function runBoxxyCLI(dependencies: CLIDependencies): Promise<ExitCo
       name === 'try' ? tryClient : Reflect.get(target, name, receiver),
   });
 
+  // `item watch` prints each event as it arrives, so the CLI prints nothing more for its result.
+  let isStreamed = false;
+
+  const streams: StreamCommands = {
+    runWatch: (context) => {
+      isStreamed = true;
+
+      return runWatch(context, {
+        isHuman,
+        writeLine: (line) => {
+          dependencies.io.writeStdout(`${line}\n`);
+        },
+        createInterruptSignal: dependencies.createInterruptSignal,
+      });
+    },
+  };
+
   const writeStdout = (text: string): void => {
+    if (isStreamed) {
+      return;
+    }
+
     const printed = tryLines === null ? text : `${tryLines}\n`;
 
     dependencies.io.writeStdout(printed);
@@ -97,7 +122,7 @@ export async function runBoxxyCLI(dependencies: CLIDependencies): Promise<ExitCo
   };
 
   const exitCode = await runContractCLI({
-    ...buildCLIConfig(local),
+    ...buildCLIConfig(local, streams),
     version: dependencies.version,
     argv: toCommandArgv(dependencies.argv),
     client,

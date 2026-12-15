@@ -17,6 +17,7 @@ export const procedures = {
   'item.edit': { effect: 'write', localOnly: false },
   'item.close': { effect: 'write', localOnly: false },
   'item.why': { effect: 'read', localOnly: false },
+  'item.watch': { effect: 'read', localOnly: false },
   'run.retry': { effect: 'write', localOnly: false },
   'run.cancel': { effect: 'write', localOnly: false },
   'versions.put': { effect: 'write', localOnly: false },

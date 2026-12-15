@@ -1,6 +1,10 @@
 import { expect, test } from 'bun:test';
 import { ORPCError } from '@orpc/client';
-import { getProcedureContractOrThrow, reconcileORPCError } from '@orpc/contract';
+import {
+  getAsyncIteratorObjectSchemasDetails,
+  getProcedureContractOrThrow,
+  reconcileORPCError,
+} from '@orpc/contract';
 import { getMcpToolMeta } from '@orpc/mcp';
 import { buildCLISnapshot } from '@zgeoff/orpc-cli';
 import { z } from 'zod';
@@ -25,6 +29,7 @@ test.each([
   ['item.edit', 'write', false],
   ['item.close', 'write', false],
   ['item.why', 'read', false],
+  ['item.watch', 'read', false],
   ['run.retry', 'write', false],
   ['run.cancel', 'write', false],
   ['versions.put', 'write', false],
@@ -44,7 +49,9 @@ test.each([
 );
 
 test.each(
-  Object.keys(procedures).filter((name) => name !== 'deployment.plan' && !name.startsWith('auth.')),
+  Object.keys(procedures).filter(
+    (name) => name !== 'deployment.plan' && name !== 'item.watch' && !name.startsWith('auth.'),
+  ),
 )('it gives the procedure %s an MCP tool name and description', (name) => {
   const procedure = getProcedureContractOrThrow(contract, name.split('.'));
 
@@ -56,6 +63,10 @@ test.each(
 
 test('it gives the plan no MCP tool, because the server refuses every plan', () => {
   expect(getMcpToolMeta(contract.deployment.plan)).toBeUndefined();
+});
+
+test('it gives item.watch no MCP tool, because an MCP tool call must end', () => {
+  expect(getMcpToolMeta(contract.item.watch)).toBeUndefined();
 });
 
 test.each(Object.keys(procedures).filter((name) => name.startsWith('auth.')))(
@@ -87,6 +98,7 @@ test('it names every procedure in the table that middleware reads by name', () =
     'item.get',
     'item.list',
     'item.send',
+    'item.watch',
     'item.why',
     'run.cancel',
     'run.retry',
@@ -96,7 +108,7 @@ test('it names every procedure in the table that middleware reads by name', () =
   ]);
 });
 
-test('it generates one CLI command per procedure, and skips none', () => {
+test('it generates one CLI command per procedure, and skips only item.watch, whose output streams', () => {
   const commandSchema = z.object({ path: z.string() });
 
   const snapshotSchema = z.object({
@@ -133,7 +145,7 @@ test('it generates one CLI command per procedure, and skips none', () => {
       'try get': { path: 'try.get' },
       'versions put': { path: 'versions.put' },
     },
-    skipped: [],
+    skipped: [{ path: 'item.watch', reason: 'event-iterator' }],
   });
 });
 
@@ -152,6 +164,7 @@ test.each([
   'item.list',
   'item.edit',
   'item.close',
+  'item.watch',
   'run.retry',
   'run.cancel',
   'versions.put',
@@ -225,6 +238,8 @@ test.each([
     },
   ],
   ['run.retry', { item: 'item-412' }],
+  ['item.watch', { awaiting: false }],
+  ['item.watch', {}],
   ['auth.addClient', { name: 'Notes app', redirectURIs: [] }],
   ['auth.addClient', { name: '', redirectURIs: ['https://notes.example/callback'] }],
   ['auth.removeClient', { client: '' }],
@@ -318,4 +333,26 @@ test.each([
   const result = await schema?.['~standard'].validate(output);
 
   expect(result).toStrictEqual({ value: output });
+});
+
+test.each([
+  [
+    'waiting',
+    {
+      kind: 'waiting',
+      item: 'memo-1',
+      message: 'approve',
+      report: { key: 'approval/1', name: 'approvalNeeded', value: { text: 'Ship it?' } },
+    },
+  ],
+  ['waiting', { kind: 'waiting', item: 'memo-1', message: 'approve', report: null }],
+  ['stopped', { kind: 'stopped', item: 'memo-1', message: 'approve' }],
+])('it streams a designed %s event of item.watch through unchanged', async (_kind, event) => {
+  const [schema] =
+    getAsyncIteratorObjectSchemasDetails(contract.item.watch['~orpc'].outputSchemas)
+      ?.yieldSchemas ?? [];
+
+  const result = await schema?.['~standard'].validate(event);
+
+  expect(result).toStrictEqual({ value: event });
 });

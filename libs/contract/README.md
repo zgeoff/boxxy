@@ -51,6 +51,8 @@ console.log(findProcedureMeta(contract.item.file), declaredErrors.fields_refused
   boxxy procedures.
 - **[Access checks](../../docs/architecture/system/access-control.md#read-and-write-scopes):** Read
   procedure metadata and declared errors for callers.
+- **[Watching items](../../docs/architecture/work/flow-replay.md#watching-the-items-that-await-a-message):**
+  Iterate `item.watch` to see each live item start and stop waiting on a message.
 
 ## Documentation
 

@@ -113,6 +113,15 @@ never starts the procedure through that continuation. Middleware can inspect suc
 error and make a separate call in response. Use the typed client for that call so it has its own
 access check and result.
 
+## Streamed calls
+
+A streamed procedure, such as `item.watch`, passes the middleware chain once, when the caller
+connects. A refusal ends the call before the stream starts. The server checks no access again while
+the stream runs, so a stream stays open after you revoke the grant whose token opened it. The server
+serves `item.watch` on `/rpc` only, because an MCP tool call must end. See
+[flow replay](../work/flow-replay.md#watching-the-items-that-await-a-message) for what the watch
+sends.
+
 ## Refusal records
 
 If middleware refuses a call, the call exceeds the depth limit or the chain ends without a caller,
