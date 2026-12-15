@@ -33,6 +33,9 @@ export const toolDescriptions = {
     "Closes a live item with a one-sentence reason, and returns the item's key. Use it when the work is no longer wanted. To stop one run and keep the item, use boxxy_run_cancel. It refuses an item that has ended.",
   'item.why':
     "Says why an item is where it is: the version and flow that evaluated it, the fact that caused that evaluation, the keys it read, its verdict, the messages it waits on, and each wanted run with its state, its pool, the runs ahead of it and each full limit it counts in. Use it when an item seems stuck or a run has not started. To get the item's whole history, use boxxy_history_pull. It reads what boxxy stored when it decided, and evaluates nothing.",
+
+  // null: the call streams until the caller ends it, and an MCP tool call must end
+  'item.watch': null,
   'run.retry':
     "Reopens an item's used-up run key with a fresh budget of attempts, and returns the item and the key. Use it after you fix what made every attempt under the key fail. To find an item's run keys, use boxxy_item_why. It refuses a key that still has attempts left, and an item that has ended.",
   'run.cancel':

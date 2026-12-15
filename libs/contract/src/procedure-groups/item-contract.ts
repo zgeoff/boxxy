@@ -1,6 +1,8 @@
 import { itemEditedSchema } from '@boxxy/model';
+import { eventIterator } from '@orpc/contract';
 import { z } from 'zod';
 import { declaredErrors } from '../declared-errors.ts';
+import { buildCLIDescription } from '../procedure-builder/build-cli-description.ts';
 import { buildProcedure } from '../procedure-builder/build-procedure.ts';
 import {
   countSchema,
@@ -33,6 +35,28 @@ const whyOutputSchema = z.object({
   awaits: keysSchema.describe('The messages the flow waits on.'),
   wanted: z.array(wantedRunSchema),
 });
+
+const watchedReportSchema = z.object({
+  key: z.string().describe('The key the flow sent the report under.'),
+  name: z.string().describe("The report's name in the flow."),
+  value: z.unknown().describe("The value as the report's schema parsed it."),
+});
+
+const watchEventSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('waiting'),
+    item: itemKeySchema,
+    message: z.string().describe("The message's name in the flow's `receives`."),
+    report: watchedReportSchema
+      .nullable()
+      .describe('The newest report the item sent before the wait began; null when it sent none.'),
+  }),
+  z.object({
+    kind: z.literal('stopped'),
+    item: itemKeySchema,
+    message: z.string().describe("The message's name in the flow's `receives`."),
+  }),
+]);
 
 export const itemContract = {
   file: buildProcedure('item.file')
@@ -122,4 +146,18 @@ export const itemContract = {
     .errors({ item_not_found: declaredErrors.item_not_found })
     .input(z.object({ item: itemKeySchema }))
     .output(whyOutputSchema),
+
+  watch: buildProcedure('item.watch')
+    .meta(
+      buildCLIDescription({
+        description:
+          'Prints a line for each live item that waits on a message, then a line each time a live item starts or stops waiting on one. It runs until you stop it with Ctrl-C.',
+      }),
+    )
+    .input(
+      z.object({
+        awaiting: z.literal(true).describe('Watch the items that wait on a message.'),
+      }),
+    )
+    .output(eventIterator(watchEventSchema)),
 };

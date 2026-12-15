@@ -2742,6 +2742,137 @@
       }
     }
   },
+  "item.watch": {
+    "meta": {
+      "boxxy": {
+        "name": "item.watch",
+        "effect": "read",
+        "localOnly": false
+      },
+      "~openapi": {
+        "description": "Prints a line for each live item that waits on a message, then a line each time a live item starts or stops waiting on one. It runs until you stop it with Ctrl-C."
+      }
+    },
+    "input": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "awaiting": {
+            "type": "boolean",
+            "const": true,
+            "description": "Watch the items that wait on a message."
+          }
+        },
+        "required": ["awaiting"]
+      }
+    ],
+    "output": [
+      {
+        "eventIterator": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "waiting"
+                },
+                "item": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The item's key, such as item-412."
+                },
+                "message": {
+                  "type": "string",
+                  "description": "The message's name in the flow's `receives`."
+                },
+                "report": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string",
+                          "description": "The key the flow sent the report under."
+                        },
+                        "name": {
+                          "type": "string",
+                          "description": "The report's name in the flow."
+                        },
+                        "value": {
+                          "description": "The value as the report's schema parsed it."
+                        }
+                      },
+                      "required": ["key", "name", "value"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The newest report the item sent before the wait began; null when it sent none."
+                }
+              },
+              "required": ["kind", "item", "message", "report"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "stopped"
+                },
+                "item": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The item's key, such as item-412."
+                },
+                "message": {
+                  "type": "string",
+                  "description": "The message's name in the flow's `receives`."
+                }
+              },
+              "required": ["kind", "item", "message"],
+              "additionalProperties": false
+            }
+          ]
+        }
+      }
+    ],
+    "errors": {
+      "call_refused": {
+        "message": "The server refused the call.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy --help",
+              "type": "string"
+            },
+            "family": {
+              "default": "refused",
+              "type": "string",
+              "const": "refused"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        }
+      }
+    }
+  },
   "item.why": {
     "meta": {
       "boxxy": {

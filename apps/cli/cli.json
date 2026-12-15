@@ -1354,6 +1354,10 @@
     {
       "path": "draft.put",
       "reason": "hidden"
+    },
+    {
+      "path": "item.watch",
+      "reason": "event-iterator"
     }
   ]
 }
