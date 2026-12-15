@@ -70,6 +70,20 @@ given name in history order, with the sender and parsed value. The flow waits on
 history has no further message with that name. Keep the reads local to the evaluation so replay
 reads the same stream from the beginning.
 
+## Watching the items that await a message
+
+To see which items wait on a message, call `item.watch` with `awaiting: true`. At the end of each
+dispatch pass, the server reads the message names each open item's stored evaluation awaits, with
+the newest report the item sent. It then sends each watcher a `stopped` event for each pair of item
+and message name that left the set since the last read, and a `waiting` event for each pair that
+joined it. A new watcher first gets a `waiting` event for each pair in the last read. So a watcher
+sees a change only after the pass that follows the refresh, and never sees a wait that starts and
+ends between two passes. The server keeps a pair's report from the read that first saw the pair,
+because the report tells the watcher what the flow asked for before it waited.
+
+The server keeps the last read in memory. After a restart, the first watcher gets no event until the
+first dispatch pass ends. Stopping the server ends each watch.
+
 ## Verdicts and intents
 
 `item.close` ends the item in the same transaction that records the close. If replay sees a close

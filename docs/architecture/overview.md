@@ -27,8 +27,9 @@ delivery outside the store.
 ## From a request to a claim
 
 The CLI and MCP tools share the served API. Before executing a procedure, the server validates its
-input against the contract and runs middleware. When the middleware chain refuses a call, the server
-records `call.refused` and skips the procedure. See
+input against the contract and runs middleware. A streamed procedure, such as `item.watch`, passes
+both once, when the caller connects. When the middleware chain refuses a call, the server records
+`call.refused` and skips the procedure. See
 [access checks and delegated calls](system/access-control.md) before changing this boundary.
 
 With `item.file`, the caller gets confirmation of a new filing once the server commits the item and
@@ -86,8 +87,10 @@ for its current pass to finish before scheduling the next one, even after a pass
 version, dispatch runs refresh and claim steps before moving open attempts forward. Then, with or
 without a live version, it
 [forgets the attempts](work/attempts.md#forgetting-an-ended-items-attempts) of each ended item with
-none open. Delivery reads committed facts for sinks and sends selected facts to reporters on its own
-pass, so a sink or reporter can get a fact some time after its write.
+none open. Last, it reads the items that await a message, for
+[`item.watch`](work/flow-replay.md#watching-the-items-that-await-a-message). Delivery reads
+committed facts for sinks and sends selected facts to reporters on its own pass, so a sink or
+reporter can get a fact some time after its write.
 
 The owner tests a draft in a try. The server pins the try's work items to the draft version. When a
 draft expires, the server puts open items from its tracked tries on hold. For a tracked try, the

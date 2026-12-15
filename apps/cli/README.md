@@ -31,8 +31,9 @@ $ boxxy check
 {"version":"3f9c…","faults":[],"bindings":[]}
 ```
 
-List server items with `boxxy item list`. Before you manage the public door's passkeys, clients and
-grants with `boxxy auth`, read the
+List server items with `boxxy item list`. To see each live item that waits on a message, run
+`boxxy item watch --awaiting`. It prints one JSON line per change until you press Ctrl-C. Before you
+manage the public door's passkeys, clients and grants with `boxxy auth`, read the
 [access control doc](../../docs/architecture/system/access-control.md#managing-the-public-door). Run
 `boxxy auth --help` for the commands.
 
