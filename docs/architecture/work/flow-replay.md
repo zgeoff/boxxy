@@ -77,8 +77,8 @@ dispatch pass, the server reads the message names each open item's stored evalua
 the newest report the item sent. It then sends each watcher a `stopped` event for each pair of item
 and message name that left the set since the last read, and a `waiting` event for each pair that
 joined it. A new watcher first gets a `waiting` event for each pair in the last read. So a watcher
-sees a change only after the pass that follows the refresh, and never sees a wait that starts and
-ends between two passes. The server keeps a pair's report from the read that first saw the pair,
+sees a change at the end of the pass that refreshed the item, and never sees a wait that starts and
+ends between two reads. The server keeps a pair's report from the read that first saw the pair,
 because the report tells the watcher what the flow asked for before it waited.
 
 The server keeps the last read in memory. After a restart, the first watcher gets no event until the

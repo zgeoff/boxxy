@@ -12,6 +12,10 @@ report, then waits on an `approve` message.
 - start: a memo filed while a watch runs shows up as `waiting` at the end of the next dispatch pass.
 - stop: a sent `approve` message, or a close of the memo, prints `stopped` for the memo.
 - end: Ctrl-C ends the watch with success, and `--awaiting` left out is a usage error.
+- human: `--human` prints one readable line per event. Can't be driven: `boxxy watch` runs the watch
+  in JSON only.
+- refused: a caller the middleware refuses gets `call_refused`. Can't be driven: the local server
+  makes every CLI call as the owner.
 
 ## How a user reaches it
 
@@ -32,7 +36,8 @@ bun verify boxxy run -- item watch
   CLI printed with its exit code.
 - To see a change arrive live, run `bun verify boxxy watch --for-ms 8000` in the background, and
   file, send or close a memo while it runs.
-- `item watch` without `--awaiting` shows the usage error.
+- `item watch` without `--awaiting` shows the usage error, so `bun verify` reports the command as
+  `check-failed`, with the CLI's message.
 
 ## Gotchas
 

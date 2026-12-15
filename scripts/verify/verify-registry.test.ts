@@ -136,7 +136,22 @@ test('#boxxy watch shows the memo that awaits approval, and the exit code of the
     ctx.endpoints,
   );
 
-  const watched = await ctx.runCommand('boxxy watch', { forMs: 1500 }, ctx.endpoints);
+  await waitFor(
+    async () => {
+      const why = await ctx.runCommand(
+        'boxxy run',
+        { words: ['why', 'memo-tides'] },
+        ctx.endpoints,
+      );
+
+      if (!z.looseObject({ awaits: z.tuple([z.literal('approve')]) }).safeParse(why).success) {
+        throw new Error('memo-tides awaits no approve yet');
+      }
+    },
+    { intervalMs: 100, label: 'memo-tides to await approve' },
+  );
+
+  const watched = await ctx.runCommand('boxxy watch', { forMs: 2500 }, ctx.endpoints);
 
   expect(watched).toStrictEqual({
     exitCode: 0,

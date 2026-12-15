@@ -117,8 +117,8 @@ access check and result.
 
 A streamed procedure, such as `item.watch`, passes the middleware chain once, when the caller
 connects. A refusal ends the call before the stream starts. The server checks no access again while
-the stream runs, so revoking a grant or changing your middleware ends no stream that is already
-open. The server serves no streamed procedure as an MCP tool, because an MCP tool call must end.
+the stream runs, so a stream stays open after you revoke the grant whose token opened it. The server
+serves `item.watch` on `/rpc` only, because an MCP tool call must end.
 
 ## Refusal records
 
