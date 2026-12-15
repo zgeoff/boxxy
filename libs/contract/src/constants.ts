@@ -9,6 +9,7 @@ export const procedures = {
   'draft.put': { effect: 'write', localOnly: false },
   'draft.list': { effect: 'read', localOnly: false },
   'try.file': { effect: 'write', localOnly: false },
+  'try.get': { effect: 'read', localOnly: false },
   'item.file': { effect: 'write', localOnly: false },
   'item.send': { effect: 'write', localOnly: false },
   'item.get': { effect: 'read', localOnly: false },
@@ -16,9 +17,16 @@ export const procedures = {
   'item.edit': { effect: 'write', localOnly: false },
   'item.close': { effect: 'write', localOnly: false },
   'item.why': { effect: 'read', localOnly: false },
+  'item.watch': { effect: 'read', localOnly: false },
   'run.retry': { effect: 'write', localOnly: false },
   'run.cancel': { effect: 'write', localOnly: false },
   'versions.put': { effect: 'write', localOnly: false },
+  'auth.enroll': { effect: 'write', localOnly: false },
+  'auth.addClient': { effect: 'write', localOnly: false },
+  'auth.listClients': { effect: 'read', localOnly: false },
+  'auth.removeClient': { effect: 'write', localOnly: false },
+  'auth.listGrants': { effect: 'read', localOnly: false },
+  'auth.revokeGrant': { effect: 'write', localOnly: false },
 } as const satisfies Readonly<Record<string, ProcedureInfo>>;
 
 export type ProcedureName = keyof typeof procedures;

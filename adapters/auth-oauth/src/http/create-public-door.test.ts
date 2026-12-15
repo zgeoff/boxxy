@@ -171,6 +171,25 @@ test('#admin.addClient answers a conflict for a name another client has', async 
   expect(answer).toStrictEqual({ kind: 'conflict', name: 'Alpha assistant' });
 });
 
+test('#admin.addClient adds one client when two adds of the same name run together', async () => {
+  const ctx = await setupTest();
+
+  const answers = await Promise.all([
+    ctx.door.admin.addClient('Alpha assistant', ['https://client.example/callback']),
+    ctx.door.admin.addClient('Alpha assistant', ['https://client.example/callback']),
+  ]);
+
+  const clients = await ctx.door.admin.listClients();
+
+  expect({
+    kinds: answers.map((each) => each.kind).toSorted(),
+    clients: clients.length,
+  }).toStrictEqual({
+    kinds: ['added', 'conflict'],
+    clients: 1,
+  });
+});
+
 test('#admin.addClient refuses a redirect URI with a fragment', async () => {
   const ctx = await setupTest();
 
@@ -235,6 +254,46 @@ test('it gives a service client of its service-token file an access token that /
     expect.any(Request),
     expect.objectContaining({ clientId: 'service:quay-reader', scopes: ['read'] }),
   );
+});
+
+test('#verifyToken names a token of a passkey sign-in as passkey, with its client and scopes', async () => {
+  const ctx = await setupTest();
+  const grant = await authorizeTestClient(ctx.door.auth, { scopes: ['read', 'write'] });
+  const clients = await ctx.door.admin.listClients();
+  const access = await ctx.door.verifyToken(grant.accessToken);
+
+  expect(access).toStrictEqual({
+    kind: 'passkey',
+    clientName: expect.toBeOneOf(clients.map((client) => client.name)),
+    scopes: ['read', 'write'],
+  });
+});
+
+test('#verifyToken names a token of a service client as service', async () => {
+  const ctx = await setupTest();
+
+  const issued = await ctx.requestToken(
+    'service:quay-reader:svcs_quayreaderquayreaderquayreaderquay01',
+  );
+
+  const body: unknown = await issued.json();
+
+  const token = z.object({ access_token: z.string() }).parse(body);
+
+  const access = await ctx.door.verifyToken(token.access_token);
+
+  expect(access).toStrictEqual({
+    kind: 'service',
+    clientName: 'service:quay-reader',
+    scopes: ['read'],
+  });
+});
+
+test('#verifyToken answers null for a token the door never issued', async () => {
+  const ctx = await setupTest();
+  const access = await ctx.door.verifyToken('made-up-token');
+
+  expect(access).toBeNull();
 });
 
 test.each([

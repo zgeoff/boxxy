@@ -1,8 +1,11 @@
+import type { PublicDoor } from '@boxxy/auth-oauth';
 import type { Effect, ProcedureName } from '@boxxy/contract';
 import type { DispatchStore } from '@boxxy/dispatch';
+import type { SubprocessHostOptions } from '@boxxy/evaluator-subprocess';
 import type { JudgedRecipe, Plugin } from '@boxxy/kit';
 import type { FunctionBody, ProcessBody, ReporterPort } from '@boxxy/kit/server';
 import type { Bundler, FactSink, WorkerPort } from '@boxxy/model';
+import type { AuthInfo } from '@modelcontextprotocol/server';
 import type { RouterClient } from '@orpc/server';
 import type { ServedRouter } from './calls/build-served-router.ts';
 
@@ -13,10 +16,17 @@ export interface ServerConfig {
   // 0 takes a free port
   readonly port: number;
 
-  // `accepted` once the host denies each evaluator the network and every file but its bundle; the
-  // server adds no such sandbox itself. Left out, the server refuses every draft.
+  // `accepted` once the evaluator command prefix denies each evaluator the network and the host's
+  // files; the server adds no sandbox itself. Left out, the server refuses every draft.
   readonly drafts?: 'refused' | 'accepted';
+
+  // Wraps the command that runs each evaluator, such as in a `bwrap` sandbox. Left out, the server
+  // runs each evaluator directly.
+  readonly evaluatorCommandPrefix?: SubprocessHostOptions['commandPrefix'];
 }
+
+// What the server reads of the public door: its admin, and its check of the tokens it issued.
+export type AuthDoor = Pick<PublicDoor, 'admin' | 'verifyToken'>;
 
 export interface ServerParts {
   readonly config: ServerConfig;
@@ -28,6 +38,10 @@ export interface ServerParts {
   // at least one; each call runs through them in this order
   readonly middleware: readonly Middleware[];
   readonly plugins: readonly ServerPlugin[];
+
+  // The public door, whose admin serves the owner's `auth.*` procedures and whose token check
+  // refuses them to a token the door issued. Left out, each of them answers `auth_not_configured`.
+  readonly authDoor?: AuthDoor;
 }
 
 // What a plug-in's `/server` entry returns. The kit's `Plugin` is what a deployment imports.
@@ -62,6 +76,11 @@ export interface ServerPlugin {
 
 export interface RunningServer {
   readonly url: string;
+
+  // Serves one MCP request whose bearer token verified, with a tool for each procedure the server
+  // serves. Pass it as the public door's `serveMCP`: each tool call runs through the middleware
+  // chain with the MCP request's own `Authorization` header.
+  readonly serveMCP: (request: Request, authInfo: AuthInfo) => Promise<Response>;
 
   // stops serving and sending, waits for the work in flight, and stops every evaluator
   readonly stop: () => Promise<void>;

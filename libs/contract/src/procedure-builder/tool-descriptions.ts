@@ -8,14 +8,17 @@ export const toolDescriptions = {
     "Builds the working tree and checks the deployment, and returns the hash of the bundle, every fault of the build and the check, and every report and fact binding of every flow with its reporter. Use it before you plan or put a draft, so you can fix every fault at once. To build only, use boxxy_build. It runs on your machine, and returns a null version when the files don't build.",
   'history.pull':
     "Returns an item and its history entries with their values, in sequence order, to save as a test fixture. Use it to test a changed flow against a real item's history. To see why an item is where it is now, use boxxy_item_why.",
-  'deployment.plan':
-    "Evaluates the working tree's flows over every open item and a sample of ended items, and returns the items whose wanted runs, verdicts or run inputs would change, the runs the changed flows never read, and each evaluation that faulted. Use it before you merge a deployment change, to see which open items it would move. To run a change on one item, put a draft with boxxy_draft_put and file a try with boxxy_try_file. It writes nothing and starts no run.",
+
+  // null: the server refuses every plan, so the procedure gets no MCP tool for a model to call
+  'deployment.plan': null,
   'draft.put':
     "Sends the working tree's files to the server, which builds and checks them into a draft, and returns the draft's id, its version hash and when it expires. Use it before you file a try with boxxy_try_file. It refuses files that fail the build or the check, so run boxxy_check first, and refuses a put while the server holds 20 drafts. A draft never changes, and expires 24 hours after the put.",
   'draft.list':
     "Lists your own drafts that have not expired, each with its id, its version hash and when it expires. Use it to find a draft's id, or when boxxy_draft_put refuses a put because the server holds too many drafts. To put a new draft, use boxxy_draft_put. It never lists another caller's drafts.",
   'try.file':
-    "Files a try item on a draft, and returns the try's id and the try item's key. Pass type, title and fields to file a new item that runs from its first step, or pass from and at to copy a past item's history up to its first attempt under at, so the draft's flow runs that step again. Use it to try a deployment change on real work beside the live version. To see what a change would do without running it, use boxxy_deployment_plan. A try item never becomes real work.",
+    "Files a try item on a draft, and returns the try's id and the try item's key. Pass type, title and fields to file a new item that runs from its first step, or pass from and at to copy a past item's history up to its first attempt under at, so the draft's flow runs that step again. Use it to try a deployment change on real work beside the live version. To compare the try's runs with the past ones, use boxxy_try_get. A copy refuses a key the draft's flow doesn't ask for after the copied history, and a key whose run continues another run's session. A try item never becomes real work.",
+  'try.get':
+    "Returns a try: how it was filed, whether its item is live and its verdict, each run it settled with its input, outcome, usage and minutes, and, for each key the copied past item settled too, the past run's input, outcome, usage and minutes and the paths where the two values differ. Use it to judge a try of a deployment change against the past run. To file a try, use boxxy_try_file. It reads the record, and evaluates nothing.",
   'item.file':
     "Files an item of an item type with a title and fields, and returns the item's key and whether this call filed it. Use it to give boxxy new work, with a stable key of your own, such as idea/login-loop, so a repeat of the call files nothing. To change an item already filed, use boxxy_item_edit. It refuses fields that the item type's schema refuses.",
   'item.send':
@@ -30,10 +33,21 @@ export const toolDescriptions = {
     "Closes a live item with a one-sentence reason, and returns the item's key. Use it when the work is no longer wanted. To stop one run and keep the item, use boxxy_run_cancel. It refuses an item that has ended.",
   'item.why':
     "Says why an item is where it is: the version and flow that evaluated it, the fact that caused that evaluation, the keys it read, its verdict, the messages it waits on, and each wanted run with its state, its pool, the runs ahead of it and each full limit it counts in. Use it when an item seems stuck or a run has not started. To get the item's whole history, use boxxy_history_pull. It reads what boxxy stored when it decided, and evaluates nothing.",
+
+  // null: the call streams until the caller ends it, and an MCP tool call must end
+  'item.watch': null,
   'run.retry':
     "Reopens an item's used-up run key with a fresh budget of attempts, and returns the item and the key. Use it after you fix what made every attempt under the key fail. To find an item's run keys, use boxxy_item_why. It refuses a key that still has attempts left, and an item that has ended.",
   'run.cancel':
     "Cancels an item's run under a key, and returns the item and the key. Use it to stop a run you no longer want. To end the whole item, use boxxy_item_close, and to find an item's run keys, use boxxy_item_why. It refuses an item that has ended.",
   'versions.put':
     "Builds and checks a deployment commit's files, stores them as a version, and returns the version's hash and its manifest of item types, limits and pools. Use it to load a deployment commit as a version. To try a change without loading it, put a draft with boxxy_draft_put. It refuses files that fail the build or the check, and then stores nothing.",
-} as const satisfies Readonly<Record<ProcedureName, string>>;
+
+  // null: the owner manages the public door over `/rpc` only, so no procedure gets an MCP tool
+  'auth.enroll': null,
+  'auth.addClient': null,
+  'auth.listClients': null,
+  'auth.removeClient': null,
+  'auth.listGrants': null,
+  'auth.revokeGrant': null,
+} as const satisfies Readonly<Record<ProcedureName, string | null>>;

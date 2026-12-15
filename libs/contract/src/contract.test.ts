@@ -1,6 +1,10 @@
 import { expect, test } from 'bun:test';
 import { ORPCError } from '@orpc/client';
-import { getProcedureContractOrThrow, reconcileORPCError } from '@orpc/contract';
+import {
+  getAsyncIteratorObjectSchemasDetails,
+  getProcedureContractOrThrow,
+  reconcileORPCError,
+} from '@orpc/contract';
 import { getMcpToolMeta } from '@orpc/mcp';
 import { buildCLISnapshot } from '@zgeoff/orpc-cli';
 import { z } from 'zod';
@@ -17,6 +21,7 @@ test.each([
   ['draft.put', 'write', false],
   ['draft.list', 'read', false],
   ['try.file', 'write', false],
+  ['try.get', 'read', false],
   ['item.file', 'write', false],
   ['item.send', 'write', false],
   ['item.get', 'read', false],
@@ -24,9 +29,16 @@ test.each([
   ['item.edit', 'write', false],
   ['item.close', 'write', false],
   ['item.why', 'read', false],
+  ['item.watch', 'read', false],
   ['run.retry', 'write', false],
   ['run.cancel', 'write', false],
   ['versions.put', 'write', false],
+  ['auth.enroll', 'write', false],
+  ['auth.addClient', 'write', false],
+  ['auth.listClients', 'read', false],
+  ['auth.removeClient', 'write', false],
+  ['auth.listGrants', 'read', false],
+  ['auth.revokeGrant', 'write', false],
 ] as const)(
   'it gives the procedure %s the effect %s and its local-only mark',
   (name, effect, localOnly) => {
@@ -36,20 +48,44 @@ test.each([
   },
 );
 
-test.each(Object.keys(procedures))(
-  'it gives the procedure %s an MCP tool name and description',
+test.each(
+  Object.keys(procedures).filter(
+    (name) => name !== 'deployment.plan' && name !== 'item.watch' && !name.startsWith('auth.'),
+  ),
+)('it gives the procedure %s an MCP tool name and description', (name) => {
+  const procedure = getProcedureContractOrThrow(contract, name.split('.'));
+
+  expect(getMcpToolMeta(procedure)).toStrictEqual({
+    name: `boxxy_${name.replaceAll('.', '_')}`,
+    description: expect.stringMatching(/^[A-Z].+\. .+\. .+\.$/u),
+  });
+});
+
+test('it gives the plan no MCP tool, because the server refuses every plan', () => {
+  expect(getMcpToolMeta(contract.deployment.plan)).toBeUndefined();
+});
+
+test('it gives item.watch no MCP tool, because an MCP tool call must end', () => {
+  expect(getMcpToolMeta(contract.item.watch)).toBeUndefined();
+});
+
+test.each(Object.keys(procedures).filter((name) => name.startsWith('auth.')))(
+  'it gives the procedure %s no MCP tool, so /mcp never serves it',
   (name) => {
     const procedure = getProcedureContractOrThrow(contract, name.split('.'));
 
-    expect(getMcpToolMeta(procedure)).toStrictEqual({
-      name: `boxxy_${name.replaceAll('.', '_')}`,
-      description: expect.stringMatching(/^[A-Z].+\. .+\. .+\.$/u),
-    });
+    expect(getMcpToolMeta(procedure)).toBeUndefined();
   },
 );
 
 test('it names every procedure in the table that middleware reads by name', () => {
   expect(Object.keys(procedures).toSorted()).toStrictEqual([
+    'auth.addClient',
+    'auth.enroll',
+    'auth.listClients',
+    'auth.listGrants',
+    'auth.removeClient',
+    'auth.revokeGrant',
     'build',
     'check',
     'deployment.plan',
@@ -62,15 +98,17 @@ test('it names every procedure in the table that middleware reads by name', () =
     'item.get',
     'item.list',
     'item.send',
+    'item.watch',
     'item.why',
     'run.cancel',
     'run.retry',
     'try.file',
+    'try.get',
     'versions.put',
   ]);
 });
 
-test('it generates one CLI command per procedure, and skips none', () => {
+test('it generates one CLI command per procedure, and skips only item.watch, whose output streams', () => {
   const commandSchema = z.object({ path: z.string() });
 
   const snapshotSchema = z.object({
@@ -82,6 +120,12 @@ test('it generates one CLI command per procedure, and skips none', () => {
 
   expect(snapshotSchema.parse(JSON.parse(text))).toStrictEqual({
     commands: {
+      'auth add-client': { path: 'auth.addClient' },
+      'auth enroll': { path: 'auth.enroll' },
+      'auth list-clients': { path: 'auth.listClients' },
+      'auth list-grants': { path: 'auth.listGrants' },
+      'auth remove-client': { path: 'auth.removeClient' },
+      'auth revoke-grant': { path: 'auth.revokeGrant' },
       build: { path: 'build' },
       check: { path: 'check' },
       'deployment plan': { path: 'deployment.plan' },
@@ -98,9 +142,10 @@ test('it generates one CLI command per procedure, and skips none', () => {
       'run cancel': { path: 'run.cancel' },
       'run retry': { path: 'run.retry' },
       'try file': { path: 'try.file' },
+      'try get': { path: 'try.get' },
       'versions put': { path: 'versions.put' },
     },
-    skipped: [],
+    skipped: [{ path: 'item.watch', reason: 'event-iterator' }],
   });
 });
 
@@ -119,9 +164,16 @@ test.each([
   'item.list',
   'item.edit',
   'item.close',
+  'item.watch',
   'run.retry',
   'run.cancel',
   'versions.put',
+  'auth.enroll',
+  'auth.addClient',
+  'auth.listClients',
+  'auth.removeClient',
+  'auth.listGrants',
+  'auth.revokeGrant',
 ])('it declares call_refused on the procedure %s', (name) => {
   const procedure = getProcedureContractOrThrow(contract, name.split('.'));
 
@@ -186,6 +238,11 @@ test.each([
     },
   ],
   ['run.retry', { item: 'item-412' }],
+  ['item.watch', { awaiting: false }],
+  ['item.watch', {}],
+  ['auth.addClient', { name: 'Notes app', redirectURIs: [] }],
+  ['auth.addClient', { name: '', redirectURIs: ['https://notes.example/callback'] }],
+  ['auth.removeClient', { client: '' }],
 ])('it refuses an input to %s that breaks its schema', async (name, input) => {
   const procedure = getProcedureContractOrThrow(contract, name.split('.'));
   const [schema] = procedure['~orpc'].inputSchemas ?? [];
@@ -267,6 +324,8 @@ test.each([
   ],
   ['item.file', { item: 'item-412', filed: true }],
   ['item.send', { item: 'item-388', message: 'goAhead', sequence: 4411 }],
+  ['auth.enroll', { token: 'tok_91', link: 'https://boxxy.example/enroll?token=tok_91' }],
+  ['auth.revokeGrant', { revoked: false }],
 ])('it passes a designed output of %s through unchanged', async (name, output) => {
   const procedure = getProcedureContractOrThrow(contract, name.split('.'));
   const [schema] = procedure['~orpc'].outputSchemas ?? [];
@@ -274,4 +333,26 @@ test.each([
   const result = await schema?.['~standard'].validate(output);
 
   expect(result).toStrictEqual({ value: output });
+});
+
+test.each([
+  [
+    'waiting',
+    {
+      kind: 'waiting',
+      item: 'memo-1',
+      message: 'approve',
+      report: { key: 'approval/1', name: 'approvalNeeded', value: { text: 'Ship it?' } },
+    },
+  ],
+  ['waiting', { kind: 'waiting', item: 'memo-1', message: 'approve', report: null }],
+  ['stopped', { kind: 'stopped', item: 'memo-1', message: 'approve' }],
+])('it streams a designed %s event of item.watch through unchanged', async (_kind, event) => {
+  const [schema] =
+    getAsyncIteratorObjectSchemasDetails(contract.item.watch['~orpc'].outputSchemas)
+      ?.yieldSchemas ?? [];
+
+  const result = await schema?.['~standard'].validate(event);
+
+  expect(result).toStrictEqual({ value: event });
 });

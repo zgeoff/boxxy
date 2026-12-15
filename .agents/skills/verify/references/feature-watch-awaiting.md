@@ -1,0 +1,49 @@
+# watch-awaiting
+
+The owner watches the live items that wait on a message. On connect, the watch prints a line for
+each item that waits, with the report the item sent before the wait. It then prints a line each time
+a live item starts or stops waiting. The example's `memo` item type sends an `approvalNeeded`
+report, then waits on an `approve` message.
+
+## Sub-features
+
+- connect: a watch opened while a memo waits prints `waiting` for the memo and `approve`, with the
+  `approval/1` report.
+- start: a memo filed while a watch runs shows up as `waiting` at the end of the next dispatch pass.
+- stop: a sent `approve` message, or a close of the memo, prints `stopped` for the memo.
+- end: Ctrl-C ends the watch with success, and `--awaiting` left out is a usage error.
+- human: `--human` prints one readable line per event. Can't be driven: `boxxy watch` runs the watch
+  in JSON only.
+- refused: a caller the middleware refuses gets `call_refused`. Can't be driven: the local server
+  makes every CLI call as the owner.
+
+## How a user reaches it
+
+- The owner runs `boxxy item watch --awaiting`, and adds `--human` for one readable line per event.
+- The owner files a memo with `boxxy item file`, answers it with `boxxy item send`, or ends it with
+  `boxxy item close`.
+
+## How to drive it
+
+```wringer
+bun verify boxxy run -- item file --type memo --key memo-tides --title 'Tides' --fields '{"text":"Print the tide tables?"}'
+bun verify boxxy watch --for-ms 2000
+bun verify boxxy run -- item send --item memo-tides --message approve --value '{"approved":true}'
+bun verify boxxy run -- item watch
+```
+
+- `boxxy watch` runs the real CLI's watch, presses Ctrl-C after `--for-ms`, and shows each event the
+  CLI printed with its exit code.
+- To see a change arrive live, run `bun verify boxxy watch --for-ms 8000` in the background, and
+  file, send or close a memo while it runs.
+- `item watch` without `--awaiting` shows the usage error, so `bun verify` reports the command as
+  `check-failed`, with the CLI's message.
+
+## Gotchas
+
+- `boxxy wait` waits until the item's verdict leaves `waiting`, and a memo stays `waiting` until its
+  answer arrives, so `wait` on an unanswered memo runs to its deadline. Read the memo's wait with
+  `bun verify boxxy run -- why memo-tides`.
+- A watch connected after the dispatch pass that read the memo's answer prints nothing for that
+  memo. One connected between the answer and that pass prints `waiting`, then `stopped`.
+- Each check files a new memo, so replace `memo-tides` with a key no earlier check in the run used.

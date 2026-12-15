@@ -6,7 +6,7 @@ export type {
   RemoveClientAnswer,
 } from './auth/create-auth-admin.ts';
 
-export type { McpAuthInfo, McpServe } from './http/types.ts';
+export type { DoorAccess, McpAuthInfo, McpServe } from './http/types.ts';
 
 export type {
   PublicDoor,

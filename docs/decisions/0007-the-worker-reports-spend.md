@@ -1,40 +1,30 @@
-# 0007: The worker reports spend, under OpenTelemetry's token names
+# 0007: The worker reports token totals using OpenTelemetry’s names
 
-Date: 2026-11-04
-Updated: 2026-12-08
+- Date: 2026-11-04
+- Updated: 2026-12-08
+- Decided by: the owner
+- Status: decided
 
 ## Decision
 
-boxxy takes each attempt's token spend from the worker that runs it, and emits it in the record:
-the ordered facts boxxy writes for any consumer.
+The worker reports token totals by model for each attempt it runs. boxxy publishes the totals in
+the ordered record alongside the other facts for that attempt. boxxy uses OpenTelemetry’s model
+usage names and includes cached tokens in the input total. Consumers read the record, store spending
+data and answer cost queries. boxxy keeps prompt and response text out of the record.
 
-- A worker's reading carries the attempt's token totals by model: input, output, cache read and
-  cache write.
-- boxxy names the totals in the record with OpenTelemetry's model usage names, such as
-  `gen_ai.usage.input_tokens`. boxxy takes the names from that standard and nothing else.
-- Input tokens include cached tokens, as the standard counts them. A worker whose host reports
-  input without the cache adds the two cache counts.
-- boxxy stores no telemetry. A consumer of the record stores spend and answers each cost query.
-- Prompt and response text stay out of the record.
-
-## Rejected alternatives
-
-| Option                                                               | Why not                                                                                                              |
-| -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| the agents' OTel logs, joined to an attempt by the agent session id | the earlier decision: the record of an attempt had no cost until a consumer joined a second stream to it             |
-| the past-log read only                                               | it answers nothing going forward, and it is not boxxy's capture path                                                 |
-| token usage from hooks                                               | no hook payload carries token usage                                                                                  |
-| transcripts as the main source                                       | boxxy captures structured data first; transcripts are a fallback                                                     |
-| token names of boxxy's own                                           | OpenTelemetry's names are the ones a consumer most likely already knows                                              |
+Read [Attempt usage](../architecture/records/attempt-usage.md) for how boxxy records usage.
 
 ## Why
 
-Where token spend goes is the first question boxxy must answer, and the record of an attempt must
-answer it alone: what ran, with what versions, at what token cost. The worker already reads its
-session's state from the host, so the totals arrive with each reading. A one-off read of past
-session logs gave a baseline for the weeks before boxxy existed (measured).
+From one record, consumers can see what ran, which versions the attempt used, and how many tokens
+the attempt consumed.
 
-## Changes
+## Rejected alternatives
 
-- 2026-12-08: spend comes from the worker's readings and goes out in the record. boxxy joined the
-  agents' OTel logs to attempts by session id before, and counted input tokens without the cache.
+| Option                                                         | Why not                                                                                                    |
+| -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Join the agents’ OpenTelemetry logs to attempts by session ID. | Consumers would need a second stream to find how many tokens an attempt used.                             |
+| Read past session logs once.                                   | Consumers would miss later attempts.                                                                       |
+| Read token usage from hooks.                                   | In December 2026, the hook payloads lacked token totals.                                                   |
+| Use transcripts as the main source.                            | boxxy would have to extract token counts from text. The worker can report those counts as structured data. |
+| Use boxxy’s own token names.                                   | Consumers familiar with OpenTelemetry would have to learn another set of names.                            |

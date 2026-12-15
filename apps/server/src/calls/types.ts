@@ -5,8 +5,9 @@ import type { AnyORPCError } from '@orpc/server';
 import type { Clock } from '@zgeoff/std';
 import type { Drafts } from '../drafts/create-drafts.ts';
 import type { TryEnds } from '../tries/create-try-ends.ts';
-import type { CallContext } from '../types.ts';
+import type { AuthDoor, CallContext } from '../types.ts';
 import type { LiveVersion } from '../versions/create-live-version.ts';
+import type { AwaitingFeed } from '../watch/create-awaiting-feed.ts';
 
 export interface CallDependencies {
   readonly versions: Versions & Evaluator;
@@ -15,8 +16,14 @@ export interface CallDependencies {
   readonly clock: Clock;
   readonly drafts: Drafts;
 
+  // the public door's admin and token check; null when the server runs without a public door
+  readonly authDoor: AuthDoor | null;
+
   // the tries the server ends once their items end
   readonly tries: Pick<TryEnds, 'add'>;
+
+  // the watches of the items that await a message
+  readonly awaiting: Pick<AwaitingFeed, 'createWatch'>;
 }
 
 interface RefusalOptions {

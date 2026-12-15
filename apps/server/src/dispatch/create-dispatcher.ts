@@ -3,15 +3,19 @@ import {
   claimNext,
   collectRecipeRanWith,
   runAttemptTick,
+  runForgets,
   runRefresh,
 } from '@boxxy/dispatch';
 import type { DispatchStore, StoredAttempt } from '@boxxy/dispatch';
 import { describeThrown } from '@boxxy/engine';
 import type { Evaluator, Version, Versions } from '@boxxy/engine';
+import type { HostedAttempt, WorkerPort } from '@boxxy/model';
 import type { Clock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
+import { forgetDeadlineMs } from '../constants.ts';
 import type { HostedWorkers } from '../plugins/build-hosted-workers.ts';
 import type { LiveVersion } from '../versions/create-live-version.ts';
+import type { AwaitingFeed } from '../watch/create-awaiting-feed.ts';
 
 export interface DispatcherDependencies {
   readonly store: DispatchStore;
@@ -20,22 +24,99 @@ export interface DispatcherDependencies {
   readonly workers: HostedWorkers;
   readonly clock: Clock;
 
+  // the watches of the items that await a message, which the pass hands what changed
+  readonly awaiting: Pick<AwaitingFeed, 'runRead'>;
+
   // one line, for a failure the pass carries on past
   readonly log: (line: string) => void;
 }
 
 export interface Dispatcher {
-  // Refreshes each stale item, claims every run a seat is free for, then moves each open attempt on
-  // by one tick. Run one pass at a time, so each attempt gets one tick at a time.
+  // Refreshes stale items, claims runs, ticks each open attempt, forgets the attempts of ended
+  // items, then hands each watch the items that started or stopped awaiting a message. Run one
+  // pass at a time, so each attempt gets one tick at a time.
   readonly runPass: () => Promise<void>;
 }
 
 // Dispatch's loop over the store. Versions live only in the server's memory, so after a restart
 // the pass refreshes and claims nothing until a put makes a version live, and leaves an attempt
-// whose version the server no longer keeps where it is.
+// whose version the server no longer keeps where it is. A forget needs no version.
 export function createDispatcher(dependencies: DispatcherDependencies): Dispatcher {
   const versions = dependencies.versions;
   const findVersion = versions.find;
+
+  // the attempts whose forget has not answered yet, which a later pass does not call again
+  const unansweredForgets = new Set<string>();
+
+  const runUnansweredForget = async (
+    port: WorkerPort,
+    attempt: HostedAttempt,
+  ): Promise<'forgotten' | 'absent'> => {
+    unansweredForgets.add(attempt.attemptId);
+
+    try {
+      return await port.forget(attempt);
+    } finally {
+      unansweredForgets.delete(attempt.attemptId);
+    }
+  };
+
+  // a late call that fails leaves the attempt for a later pass to call again
+  const writeLateForgotten = async (
+    call: Promise<'forgotten' | 'absent'>,
+    attemptId: string,
+  ): Promise<void> => {
+    try {
+      await call;
+    } catch {
+      return;
+    }
+
+    try {
+      await dependencies.store.withTransaction((transaction) =>
+        transaction.writeForgotten({ attemptId, at: dependencies.clock.now() }),
+      );
+    } catch (error) {
+      dependencies.log(
+        `the late forget of the attempt ${attemptId} answered, but marking it failed: ${describeThrown(error)}`,
+      );
+    }
+  };
+
+  const runForget = async (
+    port: WorkerPort,
+    attempt: HostedAttempt,
+  ): Promise<'forgotten' | 'absent'> => {
+    const late = new Error(`the worker gave no answer within ${forgetDeadlineMs / 1000} s`);
+
+    if (unansweredForgets.has(attempt.attemptId)) {
+      throw late;
+    }
+
+    let cancel: (() => void) | undefined;
+
+    const deadline = new Promise<never>((_resolve, reject) => {
+      cancel = dependencies.clock.schedule(() => {
+        reject(late);
+      }, forgetDeadlineMs);
+    });
+
+    const call = runUnansweredForget(port, attempt);
+
+    try {
+      return await Promise.race([call, deadline]);
+    } catch (error) {
+      // A late answer still counts, or a worker that always answers after the deadline would be
+      // called again on every pass.
+      if (error === late) {
+        void writeLateForgotten(call, attempt.attemptId);
+      }
+
+      throw error;
+    } finally {
+      cancel?.();
+    }
+  };
 
   const runClaims = async (live: Version): Promise<void> => {
     for (;;) {
@@ -139,6 +220,28 @@ export function createDispatcher(dependencies: DispatcherDependencies): Dispatch
       for (const attempt of attempts) {
         await runLogged(`the tick of the attempt ${attempt.attemptId}`, () => runTick(attempt));
       }
+
+      await runLogged('the forget', async () => {
+        const failures = await runForgets({
+          store: dependencies.store,
+          findWorker: (worker, runs) => {
+            const port = dependencies.workers.findWorker(worker, runs)?.port;
+
+            return port === undefined
+              ? null
+              : { ...port, forget: (attempt) => runForget(port, attempt) };
+          },
+          now: dependencies.clock.now(),
+        });
+
+        for (const failure of failures) {
+          dependencies.log(
+            `the forget of the attempt ${failure.attemptId} of ${failure.item} failed: ${failure.failure}`,
+          );
+        }
+      });
+
+      await runLogged('the read of the awaiting items', () => dependencies.awaiting.runRead());
     },
   };
 }

@@ -1,6 +1,7 @@
 import { createRouterClient } from '@orpc/server';
 import { match } from 'ts-pattern';
 import type { CallContext, Client, Middleware } from '../types.ts';
+import { buildAuthRouter } from './build-auth-router.ts';
 import { buildItemRouter } from './build-item-router.ts';
 import { buildLoopRouter } from './build-loop-router.ts';
 import { buildRunRouter } from './build-run-router.ts';
@@ -49,6 +50,7 @@ export function buildServedRouter(dependencies: ServedRouterDependencies) {
 
   const router = {
     ...buildLoopRouter(implementer, serve, dependencies),
+    auth: buildAuthRouter(implementer, serve, dependencies),
     item: buildItemRouter(implementer, serve, dependencies),
     run: buildRunRouter(implementer, serve, dependencies),
   };

@@ -1,0 +1,26 @@
+{
+  "name": "@boxxy/deployment",
+  "private": true,
+  "description": "An unpublished deployment of invented steps, which boxxy's tests and verify journeys drive",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    "./server": "./src/writing/server/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsrs --fast --noEmit"
+  },
+  "dependencies": {
+    "@boxxy/kit": "workspace:*",
+    "@boxxy/reporter-jsonl": "workspace:*",
+    "@boxxy/worker-process": "workspace:*",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@boxxy/testing": "workspace:*",
+    "tiny-invariant": "catalog:"
+  },
+  "engines": {
+    "bun": ">=1.3"
+  }
+}

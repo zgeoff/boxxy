@@ -187,15 +187,17 @@ export function createAgentSessionHost(
 
     invariant(template !== undefined, "the version holds each file a recipe's settings name");
 
-    const session = await createSession(request, repo);
-
     const skillsPlugin = getSkillsPluginPath(config.root, request.attemptId);
 
+    // Before the session, so a start refused for a missing skill writes no session record, which a
+    // forget without the session could not find.
     await createSkillsPlugin(git, {
       folder: skillsPlugin,
       skills: settings.skills,
       source: pluginSettings?.skills ?? null,
     });
+
+    const session = await createSession(request, repo);
 
     const abortController = new AbortController();
 

@@ -1,5 +1,9 @@
-import type { Settled, Touched, Usage } from '@boxxy/model';
+import type { Settled, Touched, Usage, WorkerPort } from '@boxxy/model';
 import type { ReturnReason } from '../types.ts';
+
+// the worker the claim named and the function or process its recipe runs; null for a worker no
+// plug-in hosts
+export type FindForgetWorker = (worker: string, runs: string | null) => WorkerPort | null;
 
 // What dispatch does with a worker's answer. `start`: the worker answered the start.
 export type AttemptMove =

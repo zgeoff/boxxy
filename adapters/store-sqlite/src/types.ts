@@ -15,6 +15,7 @@ export interface StoreTables {
     readonly faults: string | null;
     readonly cause: number | null;
     readonly cause_pending: number;
+    readonly awaits_through: string | null;
   };
   readonly wanted_runs: {
     readonly item: string;
@@ -58,6 +59,11 @@ export interface StoreTables {
     readonly started_at: number | null;
     readonly last_activity_at: number | null;
     readonly history_at_return: number | null;
+    readonly worker: string | null;
+    readonly function: string | null;
+    readonly forgotten_at: number | null;
+    readonly forget_failure: string | null;
+    readonly forget_failed_at: number | null;
   };
   readonly seats: {
     readonly limit: string;
@@ -75,6 +81,7 @@ export interface StoreTables {
     readonly name: string | null;
     readonly sender: string | null;
     readonly reason: string | null;
+    readonly copied: number;
   };
   readonly pool_backoffs: {
     readonly pool: string;
@@ -105,5 +112,6 @@ export interface StoreTables {
     readonly state: string;
     readonly end_reason: string | null;
     readonly end_value: string | null;
+    readonly copy: string | null;
   };
 }

@@ -2,6 +2,7 @@ export { startServer } from './start-server.ts';
 
 export type {
   Answer,
+  AuthDoor,
   Call,
   CallTarget,
   Client,

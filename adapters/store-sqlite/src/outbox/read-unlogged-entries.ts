@@ -16,6 +16,9 @@ export async function readUnloggedEntries(
     .selectFrom('history')
     .select(['item', 'sequence', 'kind', 'key', 'name', 'attempt_id'])
     .where(sql`rowid`, '>', afterRow)
+
+    // a copied entry keeps the past entry's fact
+    .where('copied', '=', 0)
     .execute();
 
   const unlogged: string[] = [];

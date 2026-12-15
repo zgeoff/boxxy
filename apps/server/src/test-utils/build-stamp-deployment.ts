@@ -7,7 +7,7 @@ export interface StampDeploymentOptions {
 }
 
 // One CommonJS deployment for the fake bundler: the `memo` item type runs the `stamp` flow, whose one
-// attempt at the `stamping` plug-in's `stamp` function ends it, and which sends `status` reports to
+// attempt at the `stamping` plug-in's `stamp` function, under a 20-minute timeout, ends it, and which sends `status` reports to
 // `notify` and receives `goAhead` messages, by default with `stamp` as the choice a sender omits.
 export function buildStampDeployment(options: StampDeploymentOptions = {}): string {
   return `
@@ -26,7 +26,7 @@ const stampV1 = kit.defineRecipe(stamp, {
   worker: kit.fn(stampFunction),
   settings: { mark: '!' },
   attempts: 1,
-  timeoutMinutes: null,
+  timeoutMinutes: 20,
 });
 const flow = kit.defineFlow({
   name: 'stamp',

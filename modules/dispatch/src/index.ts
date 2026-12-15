@@ -2,6 +2,7 @@ export { buildStartRequest } from './attempts/build-start-request.ts';
 export { cancelRun } from './attempts/cancel-run.ts';
 export { retryRun } from './attempts/retry-run.ts';
 export { runAttemptTick } from './attempts/run-attempt-tick.ts';
+export { runForgets } from './attempts/run-forgets.ts';
 export { writeCancel } from './attempts/write-cancel.ts';
 export { writeRetry } from './attempts/write-retry.ts';
 export { claimNext } from './claims/claim-next.ts';
@@ -10,7 +11,9 @@ export { collectWantedRuns } from './evaluations/collect-wanted-runs.ts';
 export { runRefresh } from './evaluations/run-refresh.ts';
 export { writeEvaluation } from './evaluations/write-evaluation.ts';
 export { closeItem } from './items/close-item.ts';
+export { collectAwaitingChanges } from './items/collect-awaiting-changes.ts';
 export { editItem } from './items/edit-item.ts';
+export { fileCopy } from './items/file-copy.ts';
 export { fileItem } from './items/file-item.ts';
 export { writeDraftExpiry } from './items/write-draft-expiry.ts';
 export { readWhy } from './items/read-why.ts';
@@ -22,6 +25,7 @@ export type { StartRequestInput } from './attempts/build-start-request.ts';
 export type { Cancelled, RunCancelInput } from './attempts/cancel-run.ts';
 export type { Retried, RunRetryInput } from './attempts/retry-run.ts';
 export type { AttemptTickInput } from './attempts/run-attempt-tick.ts';
+export type { ForgetFailure, ForgetsInput } from './attempts/run-forgets.ts';
 export type { CancelInput } from './attempts/write-cancel.ts';
 export type { RetryInput } from './attempts/write-retry.ts';
 export type { ClaimNextInput, WorkerPlugin } from './claims/claim-next.ts';
@@ -29,9 +33,11 @@ export type { UnplacedRun, WantedRunsInput } from './evaluations/collect-wanted-
 export type { RefreshInput } from './evaluations/run-refresh.ts';
 export type { EvaluationWritten, WriteEvaluationInput } from './evaluations/write-evaluation.ts';
 export type { CloseItemInput, Closed } from './items/close-item.ts';
+export type { AwaitingChange, AwaitingDiff } from './items/collect-awaiting-changes.ts';
 export type { WantedState } from './items/collect-wanted-states.ts';
 export type { Why, WhyInput } from './items/read-why.ts';
 export type { EditItemInput, Edited } from './items/edit-item.ts';
+export type { Copied, FileCopyInput } from './items/file-copy.ts';
 export type { Filed, FileItemInput } from './items/file-item.ts';
 export type { DraftExpiryInput } from './items/write-draft-expiry.ts';
 export type { MessageInput, MessageWritten } from './items/write-message.ts';
@@ -44,8 +50,11 @@ export type {
   AttemptReadingWrite,
   AttemptState,
   AttemptStateWrite,
+  AwaitingItem,
+  ClaimCut,
   Claimed,
   ClaimWrite,
+  CopiedHistoryWrite,
   DispatchStore,
   EvaluationRead,
   EvaluationWrite,
@@ -53,9 +62,13 @@ export type {
   FactsRead,
   FactWrite,
   FieldBag,
+  ForgetFailureWrite,
+  ForgettableAttempt,
+  ForgottenWrite,
   FiledBy,
   GoingKey,
   HistoryWrite,
+  ItemCopy,
   ItemEdit,
   ItemEnd,
   ItemsRead,
@@ -68,6 +81,7 @@ export type {
   RecipeRanWith,
   ReturnReason,
   ReturnWrite,
+  SentReport,
   SettleWrite,
   StoredAttempt,
   StoredEvaluation,

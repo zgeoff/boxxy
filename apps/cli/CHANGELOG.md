@@ -1,5 +1,159 @@
 # Changelog
 
+## [0.9.16](https://github.com/zgeoff/boxxy/compare/@boxxy/cli@0.9.15...@boxxy/cli@0.9.16) (2026-12-15)
+
+### Features
+
+- **contract:** add item.watch with an awaiting filter
+  ([#534](https://github.com/zgeoff/boxxy/issues/534))
+  ([286e70e](https://github.com/zgeoff/boxxy/commit/286e70e51187458f3e3176051be6c97a0ad8a4d1))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/bundler-bun bumped to 0.9.16
+    - @boxxy/contract bumped to 0.9.16
+    - @boxxy/engine bumped to 0.9.16
+    - @boxxy/model bumped to 0.9.16
+    - @boxxy/versions bumped to 0.9.16
+
+## [0.9.15](https://github.com/zgeoff/boxxy/compare/@boxxy/cli@0.9.14...@boxxy/cli@0.9.15) (2026-12-15)
+
+### Miscellaneous Chores
+
+- **@boxxy/cli:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/bundler-bun bumped to 0.9.15
+    - @boxxy/contract bumped to 0.9.15
+    - @boxxy/engine bumped to 0.9.15
+    - @boxxy/model bumped to 0.9.15
+    - @boxxy/versions bumped to 0.9.15
+
+## [0.9.14](https://github.com/zgeoff/boxxy/compare/@boxxy/cli@0.9.13...@boxxy/cli@0.9.14) (2026-12-14)
+
+### Features
+
+- **cli:** show run progress and compare tries with --human
+  ([#521](https://github.com/zgeoff/boxxy/issues/521))
+  ([7c1e889](https://github.com/zgeoff/boxxy/commit/7c1e88963562fc3f1f3bc70f9ec4181efc60ddd5))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/bundler-bun bumped to 0.9.14
+    - @boxxy/contract bumped to 0.9.14
+    - @boxxy/engine bumped to 0.9.14
+    - @boxxy/model bumped to 0.9.14
+    - @boxxy/versions bumped to 0.9.14
+
+## [0.9.13](https://github.com/zgeoff/boxxy/compare/@boxxy/cli@0.9.12...@boxxy/cli@0.9.13) (2026-12-14)
+
+### Features
+
+- **server:** restore the owner's auth admin procedures and commands
+  ([#517](https://github.com/zgeoff/boxxy/issues/517))
+  ([06f94be](https://github.com/zgeoff/boxxy/commit/06f94be0d08fa29cb784d5897be5fa5ab267105d))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/bundler-bun bumped to 0.9.13
+    - @boxxy/contract bumped to 0.9.13
+    - @boxxy/engine bumped to 0.9.13
+    - @boxxy/model bumped to 0.9.13
+    - @boxxy/versions bumped to 0.9.13
+
+## [0.9.12](https://github.com/zgeoff/boxxy/compare/@boxxy/cli@0.9.11...@boxxy/cli@0.9.12) (2026-12-12)
+
+### Miscellaneous Chores
+
+- **@boxxy/cli:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/bundler-bun bumped to 0.9.12
+    - @boxxy/contract bumped to 0.9.12
+    - @boxxy/engine bumped to 0.9.12
+    - @boxxy/model bumped to 0.9.12
+    - @boxxy/versions bumped to 0.9.12
+
+## [0.9.11](https://github.com/zgeoff/boxxy/compare/@boxxy/cli@0.9.10...@boxxy/cli@0.9.11) (2026-12-11)
+
+### Bug Fixes
+
+- **server:** refuse the unbuilt plan truthfully and hide its tool
+  ([#508](https://github.com/zgeoff/boxxy/issues/508))
+  ([db61fc5](https://github.com/zgeoff/boxxy/commit/db61fc51267cd445ab0ece452d936d99f4c4ec48))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/bundler-bun bumped to 0.9.11
+    - @boxxy/contract bumped to 0.9.11
+    - @boxxy/engine bumped to 0.9.11
+    - @boxxy/model bumped to 0.9.11
+    - @boxxy/versions bumped to 0.9.11
+
+## [0.9.10](https://github.com/zgeoff/boxxy/compare/@boxxy/cli@0.9.9...@boxxy/cli@0.9.10) (2026-12-11)
+
+### Miscellaneous Chores
+
+- **@boxxy/cli:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/bundler-bun bumped to 0.9.10
+    - @boxxy/contract bumped to 0.9.10
+    - @boxxy/engine bumped to 0.9.10
+    - @boxxy/model bumped to 0.9.10
+    - @boxxy/versions bumped to 0.9.10
+
+## [0.9.9](https://github.com/zgeoff/boxxy/compare/@boxxy/cli@0.9.8...@boxxy/cli@0.9.9) (2026-12-11)
+
+### Features
+
+- **server:** file a try as a copy of a past item
+  ([#503](https://github.com/zgeoff/boxxy/issues/503))
+  ([a0d6e69](https://github.com/zgeoff/boxxy/commit/a0d6e69bbc92bb6bac29121c68fee95af42ee2ba))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/bundler-bun bumped to 0.9.9
+    - @boxxy/contract bumped to 0.9.9
+    - @boxxy/engine bumped to 0.9.9
+    - @boxxy/model bumped to 0.9.9
+    - @boxxy/versions bumped to 0.9.9
+
+## [0.9.8](https://github.com/zgeoff/boxxy/compare/@boxxy/cli@0.9.7...@boxxy/cli@0.9.8) (2026-12-11)
+
+### Miscellaneous Chores
+
+- **@boxxy/cli:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/bundler-bun bumped to 0.9.8
+    - @boxxy/contract bumped to 0.9.8
+    - @boxxy/engine bumped to 0.9.8
+    - @boxxy/model bumped to 0.9.8
+    - @boxxy/versions bumped to 0.9.8
+
 ## [0.9.7](https://github.com/zgeoff/boxxy/compare/@boxxy/cli@0.9.6...@boxxy/cli@0.9.7) (2026-12-11)
 
 ### Miscellaneous Chores

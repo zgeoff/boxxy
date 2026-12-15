@@ -1,5 +1,132 @@
 # Changelog
 
+## [0.9.16](https://github.com/zgeoff/boxxy/compare/@boxxy/worker-agent-sdk@0.9.15...@boxxy/worker-agent-sdk@0.9.16) (2026-12-15)
+
+### Miscellaneous Chores
+
+- **@boxxy/worker-agent-sdk:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/kit bumped to 0.9.16
+    - @boxxy/model bumped to 0.9.16
+    - @boxxy/prompt-template bumped to 0.9.16
+
+## [0.9.15](https://github.com/zgeoff/boxxy/compare/@boxxy/worker-agent-sdk@0.9.14...@boxxy/worker-agent-sdk@0.9.15) (2026-12-15)
+
+### Bug Fixes
+
+- **dispatch:** forget an ended item's attempts ([#531](https://github.com/zgeoff/boxxy/issues/531))
+  ([457cb38](https://github.com/zgeoff/boxxy/commit/457cb3846a09dfa5a1e1f7145e7e730da42aef91))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/kit bumped to 0.9.15
+    - @boxxy/model bumped to 0.9.15
+    - @boxxy/prompt-template bumped to 0.9.15
+
+## [0.9.14](https://github.com/zgeoff/boxxy/compare/@boxxy/worker-agent-sdk@0.9.13...@boxxy/worker-agent-sdk@0.9.14) (2026-12-14)
+
+### Miscellaneous Chores
+
+- **@boxxy/worker-agent-sdk:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/kit bumped to 0.9.14
+    - @boxxy/model bumped to 0.9.14
+    - @boxxy/prompt-template bumped to 0.9.14
+
+## [0.9.13](https://github.com/zgeoff/boxxy/compare/@boxxy/worker-agent-sdk@0.9.12...@boxxy/worker-agent-sdk@0.9.13) (2026-12-14)
+
+### Miscellaneous Chores
+
+- **@boxxy/worker-agent-sdk:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/kit bumped to 0.9.13
+    - @boxxy/model bumped to 0.9.13
+    - @boxxy/prompt-template bumped to 0.9.13
+
+## [0.9.12](https://github.com/zgeoff/boxxy/compare/@boxxy/worker-agent-sdk@0.9.11...@boxxy/worker-agent-sdk@0.9.12) (2026-12-12)
+
+### Miscellaneous Chores
+
+- **@boxxy/worker-agent-sdk:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/kit bumped to 0.9.12
+    - @boxxy/model bumped to 0.9.12
+    - @boxxy/prompt-template bumped to 0.9.12
+
+## [0.9.11](https://github.com/zgeoff/boxxy/compare/@boxxy/worker-agent-sdk@0.9.10...@boxxy/worker-agent-sdk@0.9.11) (2026-12-11)
+
+### Miscellaneous Chores
+
+- **@boxxy/worker-agent-sdk:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/kit bumped to 0.9.11
+    - @boxxy/model bumped to 0.9.11
+    - @boxxy/prompt-template bumped to 0.9.11
+
+## [0.9.10](https://github.com/zgeoff/boxxy/compare/@boxxy/worker-agent-sdk@0.9.9...@boxxy/worker-agent-sdk@0.9.10) (2026-12-11)
+
+### Miscellaneous Chores
+
+- **@boxxy/worker-agent-sdk:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/kit bumped to 0.9.10
+    - @boxxy/model bumped to 0.9.10
+    - @boxxy/prompt-template bumped to 0.9.10
+
+## [0.9.9](https://github.com/zgeoff/boxxy/compare/@boxxy/worker-agent-sdk@0.9.8...@boxxy/worker-agent-sdk@0.9.9) (2026-12-11)
+
+### Miscellaneous Chores
+
+- **@boxxy/worker-agent-sdk:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/kit bumped to 0.9.9
+    - @boxxy/model bumped to 0.9.9
+    - @boxxy/prompt-template bumped to 0.9.9
+
+## [0.9.8](https://github.com/zgeoff/boxxy/compare/@boxxy/worker-agent-sdk@0.9.7...@boxxy/worker-agent-sdk@0.9.8) (2026-12-11)
+
+### Miscellaneous Chores
+
+- **@boxxy/worker-agent-sdk:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/kit bumped to 0.9.8
+    - @boxxy/model bumped to 0.9.8
+    - @boxxy/prompt-template bumped to 0.9.8
+
 ## [0.9.7](https://github.com/zgeoff/boxxy/compare/@boxxy/worker-agent-sdk@0.9.6...@boxxy/worker-agent-sdk@0.9.7) (2026-12-11)
 
 ### Miscellaneous Chores

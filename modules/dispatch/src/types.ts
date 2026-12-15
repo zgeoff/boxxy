@@ -162,6 +162,17 @@ export interface StoreTransaction {
   // the usage and the last activity of the attempt's newest `going` reading
   readonly writeAttemptReading: (write: AttemptReadingWrite) => Promise<void>;
 
+  // Every attempt still to forget, oldest claim first: each attempt not yet forgotten of an ended
+  // item with no open attempt. An item's attempts wait until every one of them has closed, since
+  // continuations share what the worker keeps.
+  readonly readForgettable: () => Promise<readonly ForgettableAttempt[]>;
+
+  // Marks the attempt forgotten, which takes it out of every later forgettable read.
+  readonly writeForgotten: (write: ForgottenWrite) => Promise<void>;
+
+  // Stores the failure of the attempt's latest forget, and leaves it to forget on the next pass.
+  readonly writeForgetFailure: (write: ForgetFailureWrite) => Promise<void>;
+
   // Writes the attempt's history entry and its end state, frees its seats, and adds 1 to the item's
   // change count.
   readonly writeSettle: (write: SettleWrite) => Promise<void>;
@@ -178,12 +189,13 @@ export interface StoreTransaction {
   // oldest first
   readonly readHistory: (item: string) => Promise<readonly HistoryEntry[]>;
 
-  // The item's history up to the first claim under the key: the entries written before that claim.
-  // Null when no attempt was ever claimed under the key.
-  readonly readHistoryAtClaim: (
-    item: string,
-    key: string,
-  ) => Promise<readonly HistoryEntry[] | null>;
+  // The item's history up to the first claim under the key, and what that claim's attempt recorded
+  // at its start. Null when no attempt was ever claimed under the key.
+  readonly readClaimCut: (item: string, key: string) => Promise<ClaimCut | null>;
+
+  // Copies the `from` item's history entries up to `through` into the item, under the same
+  // sequences, as entries that need no fact of their own. Counts no change.
+  readonly writeCopiedHistory: (write: CopiedHistoryWrite) => Promise<void>;
 
   // Each key's count of attempts returned since its latest `retry` entry. A key with none is
   // left out.
@@ -204,6 +216,10 @@ export interface StoreTransaction {
 
   // oldest filing first
   readonly readItems: (read: ItemsRead) => Promise<readonly StoredItem[]>;
+
+  // Each message each open item's stored evaluation awaits, oldest filing first, with the item's
+  // newest `report.sent` fact from the evaluation that began the wait or an earlier one.
+  readonly readAwaitingItems: () => Promise<readonly AwaitingItem[]>;
 
   // Writes the parts the edit gives, and adds 1 to the item's change count.
   readonly writeItemEdit: (edit: ItemEdit) => Promise<void>;
@@ -232,6 +248,9 @@ export interface StoreTransaction {
 
   // the facts after `after` and up to `through`, oldest first, at most `limit` of them
   readonly readFacts: (read: FactsRead) => Promise<readonly Fact[]>;
+
+  // every fact about the item, oldest first
+  readonly readItemFacts: (item: string) => Promise<readonly Fact[]>;
 
   // null for a reader with no stored cursor
   readonly readCursor: (reader: OutboxReader) => Promise<OutboxCursor | null>;
@@ -333,6 +352,37 @@ export interface AttemptReadingWrite {
   readonly lastActivityAt: number;
 }
 
+export interface ForgettableAttempt {
+  readonly attemptId: string;
+  readonly item: string;
+  readonly session: string | null;
+
+  // the worker the claim named; null for an attempt claimed before the store kept it, whose claim
+  // fact the store could not find
+  readonly worker: string | null;
+
+  // the function or process the claim's recipe runs; null for any other worker
+  readonly function: string | null;
+
+  // the error of the latest forget that failed; null when none has failed
+  readonly failure: string | null;
+}
+
+export interface ForgottenWrite {
+  readonly attemptId: string;
+
+  // ms since the epoch
+  readonly at: number;
+}
+
+export interface ForgetFailureWrite {
+  readonly attemptId: string;
+  readonly failure: string;
+
+  // ms since the epoch
+  readonly at: number;
+}
+
 export interface SettleWrite {
   readonly attemptId: string;
   readonly state: 'succeeded' | 'failed' | 'cancelled';
@@ -403,11 +453,47 @@ export interface StoredItem {
   // ms since the epoch
   readonly filedAt: number;
 
+  // the past item a try item copies; null for every other item
+  readonly copy: ItemCopy | null;
+
   // null while the item is open
   readonly ended: { readonly reason: string; readonly value: unknown } | null;
 }
 
+// A try item that copies a past item's history up to the first claim under `at`, so its flow asks
+// for that run first.
+export interface ItemCopy {
+  readonly from: string;
+  readonly at: string;
+
+  // the newest history sequence the copy holds from the past item
+  readonly through: number;
+
+  // what the past item's first attempt under `at` recorded at its start, passed to each start under
+  // `at`; null when that attempt never started
+  readonly rerun: Readonly<Record<string, string>> | null;
+}
+
 export type ItemWrite = Omit<StoredItem, 'ended'>;
+
+// the history up to the first claim under a key
+export interface ClaimCut {
+  // the newest history sequence at the claim; 0 for an empty history
+  readonly through: number;
+  readonly history: readonly HistoryEntry[];
+
+  // what the claim's attempt recorded at its start; null when it never started
+  readonly recorded: Readonly<Record<string, string>> | null;
+}
+
+export interface CopiedHistoryWrite {
+  readonly item: string;
+  readonly from: string;
+  readonly through: number;
+
+  // the past item's try, whose scope each copied filing key drops; null for an item of no try
+  readonly unscope: string | null;
+}
 
 // each part the edit leaves out stays as it was
 export interface ItemEdit {
@@ -429,6 +515,25 @@ export interface ItemsRead {
 
   // true for open items alone, false for ended items alone
   readonly live?: boolean;
+}
+
+// one message an open item's flow awaits
+export interface AwaitingItem {
+  readonly item: string;
+  readonly message: string;
+
+  // the item's newest report sent before the wait began; null when it sent none
+  readonly report: SentReport | null;
+}
+
+export interface SentReport {
+  readonly key: string;
+
+  // the report's name in the flow
+  readonly name: string;
+
+  // as the report's schema parsed it
+  readonly value: unknown;
 }
 
 // a key with an attempt open, or a filing key whose item is open, with the effect that holds it

@@ -38,6 +38,7 @@ test("it runs the function's body with the input and the attempt's context", () 
       settings: { maxWords: 2 },
       signal: new AbortController().signal,
       attemptId: 'attempt-1',
+      timeoutMinutes: null,
       try: null,
     },
   );

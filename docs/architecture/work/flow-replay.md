@@ -1,0 +1,144 @@
+# Flow replay
+
+Boxxy chooses a flow when it files a work item and stores that choice on the item. It runs the flow
+from the beginning with the current item and its recorded history, so it can reuse an earlier
+attempt's result for the same request on the next replay. Replay returns a verdict and intents for
+refresh to apply. Refresh commits them together after checking that the item still needs the
+evaluation it just ran.
+
+```mermaid
+flowchart TD
+    Filing["Filing selects a flow"] --> Snapshot["Refresh reads the item and history"]
+    Snapshot --> Replay["Replay returns a verdict and intents"]
+    Replay --> Commit["Refresh checks and commits the result"]
+    Commit -->|Refresh checks for more changes| Snapshot
+    Commit -->|Fresh wanted runs| Dispatch["Dispatch can claim runs"]
+    Dispatch -->|Attempt changes| Snapshot
+```
+
+Read the verdict to see whether the item waits, holds or ends. Refresh uses intents to queue or
+cancel a run, file an item or record a report. A run is a keyed request for a step. An attempt is
+one claim of that request, which dispatch can settle or return.
+
+See [Deployment versions](../deployment/versions.md) for which versions the server can evaluate. See
+[Scheduling](./scheduling.md) for how live policy places and orders wanted runs. See
+[Attempts](./attempts.md) for what happens after a claim. See [Tries](./tries.md) for items pinned
+to drafts and how they replay copied history.
+
+## The filed flow
+
+During filing, use the flow named in the item type or pick one from the item's key, title and parsed
+fields. Check the fields against the item type first, then against the chosen flow's input. Both
+checks run synchronously during filing. Keep the submitted fields in storage so replay can parse
+them under the version it runs. During replay, both checks can await refinements. For `item.file`, a
+failed schema check returns `fields_refused`. A missing item type, route result with the wrong shape
+or failed evaluator also stops filing before the item and its `item.filed` fact can commit.
+
+When a caller passes a key that's already in use to `item.file`, the server returns `filed: false`
+before routing, even without a live version. A new key requires a live version. Check the key again
+in the filing transaction so two callers cannot create separate items under it while routing runs
+outside the transaction.
+
+An edit can change the inputs to the stored flow. For items on live, Boxxy can replay the flow with
+different code when it runs a new live version. Preserve the stored choice across both changes. If
+the version lacks the flow or item type, or its schemas refuse the stored fields, replay holds with
+a fault. Refresh skips a pinned item whose version is unavailable.
+
+## Keys and recorded results
+
+Replay starts with the current item, ordered history, open attempts and filings, and counts of
+returned attempts. Keep a key tied to the same step name, filing or named report across history,
+open attempts and filings, and calls in the same evaluation. If the flow reuses a key for a
+different effect, replay faults with `key-reused`. If the flow repeats a start for the same step and
+key within one evaluation, replay returns the first handle. The flow reads the result through that
+promise.
+
+On replay, clear attempts and cancellation before the latest retry from the run's state. Count
+returns toward the run's budget from that retry. Keep the recorded effect for the key. Replay
+returns the newest completed result since that retry whose outcome the recipe keeps. Replay reuses
+that result even if the flow computes different input. For a run that still needs a result and has
+not been cancelled, replay checks the step input and refuses a continuation unless the worker
+supports it and the target key is already in use for another run of the same step. The kit's race
+helper picks the available result that landed first in history, so promise scheduling cannot change
+the winner on replay.
+
+The owner can send a message through `item.send` to an open item. The server checks the stored
+flow's message contract and rejects an unknown name or a value that fails parsing or cannot be
+stored as JSON after parsing. The server checks that the item is still open when it records the
+message, so it refuses the send if the item closes during validation. Replay reads messages of a
+given name in history order, with the sender and parsed value. The flow waits on the next read if
+history has no further message with that name. Keep the reads local to the evaluation so replay
+reads the same stream from the beginning.
+
+## Watching the items that await a message
+
+To see which items wait on a message, call `item.watch` with `awaiting: true`. At the end of each
+dispatch pass, the server reads each pair of an open item and a message name that the item's stored
+evaluation awaits, with the newest report the item sent before the wait began. A new watcher first
+gets a `waiting` event for each pair in the last read. The server then keeps, for each watcher, the
+set of pairs it has sent. After each read, it sends the watcher a `stopped` event for each pair that
+left that set, and a `waiting` event for each pair that joined it. So a watcher sees a change at the
+end of the pass that refreshed the item. A wait that starts and ends between two reads, or between
+two of a slow watcher's reads, sends no event. The server keeps no queue of events, so a slow
+watcher costs no more memory than its set.
+
+A watcher that connects after an item's wait ended, but before the next read, gets `waiting` for the
+pair and then `stopped` at that read. See
+[access control](../system/access-control.md#streamed-calls) for how a streamed call passes the
+middleware.
+
+A report the flow sends later in the same wait never replaces a pair's report, because the watcher
+needs what the flow asked for before it waited. The server keeps a pair's report from the read that
+first saw the pair. When a later evaluation still awaits the message, the store records the newest
+fact sequence before that evaluation, and reads the report up to it, so the report stays the same
+after a restart.
+
+The server keeps the last read in memory. It reads the store once before it serves any call, so a
+watcher that connects after a restart gets each wait the store holds, and a `stopped` event at the
+first pass for each wait that ended. Stopping the server ends each watch.
+
+## Verdicts and intents
+
+`item.close` ends the item in the same transaction that records the close. If replay sees a close
+entry in its history, it returns that end before running the flow. An explicit hold can still leave
+wanted runs. If filing checks pass, refresh applies an explicit end with its other valid intents and
+no wanted runs. Exclude the starts covered by cancel intents from the wanted set. Without an
+explicit verdict, replay waits if it sees a wanted or going start, an open filing request or a
+pending message read. When nothing is left to wait for, replay holds and includes the first
+exhausted run key in the verdict if there is one.
+
+If replay refuses an input, finds a conflicting key or otherwise faults, discard all intents and
+hold the item. The engine also faults if the flow stays pending after its promises have had a chance
+to settle and the flow has no pending handle or message read. Keep the keys the flow read and the
+names it waited on even when replay faults. Refresh can also hold without applying intents when
+child filing or live placement fails, or when a copied item would need a session that belongs to the
+original.
+
+Bind a filing intent to the item that holds its key, even if that item has ended or the new filing
+fields would fail routing. Refuse the binding if the holder is outside the parent's try or if a live
+parent finds a try item. Route only a new child, using the parent's version. Keep filing bindings
+through later replays that omit the filing or fault, so the store can deliver the child's end reason
+and value to an open parent when the child ends. If the child has already ended when the binding
+commits, refresh writes the result into the parent in that commit. See
+[how tries scope child filing keys](./tries.md#drafts-and-pinned-items).
+
+## The refresh commit
+
+The store tracks the item's change count and the count its stored evaluation covers. In one
+transaction, read the inputs and the triggering fact's sequence. Call deployment code outside that
+transaction. Before writing, refresh checks in a later transaction that the item is still open, the
+change count still matches the snapshot, and no other evaluation has covered that count. Refresh
+also checks that each child key found vacant during routing is still vacant. If another caller has
+filed an item under one of those keys, refresh discards the result.
+
+Store the verdict, read set and replacement wanted runs in the same transaction as the intent writes
+and any item end. Write the read set first so a report or cancel recorded by this evaluation can
+make the item stale for another evaluation. For a fresh item, count a cancel, retry or report entry
+only if the stored evaluation read that key. For an already stale item, count those entries even
+under unread keys, because the evaluation in flight might read them. On replay, skip sending a
+report again if one is recorded under the same key. See
+[Facts and delivery](../records/facts-and-delivery.md) for how the report reaches its reporter.
+
+Refresh reads the item again after a commit attempt. Keep stale wanted runs out of claims so a
+worker cannot claim from an evaluation an edit or attempt change has invalidated. Refresh stops if a
+draft-expiry hold is on record, even if a later message makes the item stale.

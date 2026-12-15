@@ -1,5 +1,145 @@
 # Changelog
 
+## [0.9.16](https://github.com/zgeoff/boxxy/compare/@boxxy/dispatch@0.9.15...@boxxy/dispatch@0.9.16) (2026-12-15)
+
+### Features
+
+- **contract:** add item.watch with an awaiting filter
+  ([#534](https://github.com/zgeoff/boxxy/issues/534))
+  ([286e70e](https://github.com/zgeoff/boxxy/commit/286e70e51187458f3e3176051be6c97a0ad8a4d1))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/content-hash bumped to 0.9.16
+    - @boxxy/engine bumped to 0.9.16
+    - @boxxy/kit bumped to 0.9.16
+    - @boxxy/model bumped to 0.9.16
+
+## [0.9.15](https://github.com/zgeoff/boxxy/compare/@boxxy/dispatch@0.9.14...@boxxy/dispatch@0.9.15) (2026-12-15)
+
+### Bug Fixes
+
+- **dispatch:** forget an ended item's attempts ([#531](https://github.com/zgeoff/boxxy/issues/531))
+  ([457cb38](https://github.com/zgeoff/boxxy/commit/457cb3846a09dfa5a1e1f7145e7e730da42aef91))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/content-hash bumped to 0.9.15
+    - @boxxy/engine bumped to 0.9.15
+    - @boxxy/kit bumped to 0.9.15
+    - @boxxy/model bumped to 0.9.15
+
+## [0.9.14](https://github.com/zgeoff/boxxy/compare/@boxxy/dispatch@0.9.13...@boxxy/dispatch@0.9.14) (2026-12-14)
+
+### Miscellaneous Chores
+
+- **@boxxy/dispatch:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/content-hash bumped to 0.9.14
+    - @boxxy/engine bumped to 0.9.14
+    - @boxxy/kit bumped to 0.9.14
+    - @boxxy/model bumped to 0.9.14
+
+## [0.9.13](https://github.com/zgeoff/boxxy/compare/@boxxy/dispatch@0.9.12...@boxxy/dispatch@0.9.13) (2026-12-14)
+
+### Miscellaneous Chores
+
+- **@boxxy/dispatch:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/content-hash bumped to 0.9.13
+    - @boxxy/engine bumped to 0.9.13
+    - @boxxy/kit bumped to 0.9.13
+    - @boxxy/model bumped to 0.9.13
+
+## [0.9.12](https://github.com/zgeoff/boxxy/compare/@boxxy/dispatch@0.9.11...@boxxy/dispatch@0.9.12) (2026-12-12)
+
+### Miscellaneous Chores
+
+- **@boxxy/dispatch:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/content-hash bumped to 0.9.12
+    - @boxxy/engine bumped to 0.9.12
+    - @boxxy/kit bumped to 0.9.12
+    - @boxxy/model bumped to 0.9.12
+
+## [0.9.11](https://github.com/zgeoff/boxxy/compare/@boxxy/dispatch@0.9.10...@boxxy/dispatch@0.9.11) (2026-12-11)
+
+### Miscellaneous Chores
+
+- **@boxxy/dispatch:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/content-hash bumped to 0.9.11
+    - @boxxy/engine bumped to 0.9.11
+    - @boxxy/kit bumped to 0.9.11
+    - @boxxy/model bumped to 0.9.11
+
+## [0.9.10](https://github.com/zgeoff/boxxy/compare/@boxxy/dispatch@0.9.9...@boxxy/dispatch@0.9.10) (2026-12-11)
+
+### Miscellaneous Chores
+
+- **@boxxy/dispatch:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/content-hash bumped to 0.9.10
+    - @boxxy/engine bumped to 0.9.10
+    - @boxxy/kit bumped to 0.9.10
+    - @boxxy/model bumped to 0.9.10
+
+## [0.9.9](https://github.com/zgeoff/boxxy/compare/@boxxy/dispatch@0.9.8...@boxxy/dispatch@0.9.9) (2026-12-11)
+
+### Features
+
+- **server:** file a try as a copy of a past item
+  ([#503](https://github.com/zgeoff/boxxy/issues/503))
+  ([a0d6e69](https://github.com/zgeoff/boxxy/commit/a0d6e69bbc92bb6bac29121c68fee95af42ee2ba))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/content-hash bumped to 0.9.9
+    - @boxxy/engine bumped to 0.9.9
+    - @boxxy/kit bumped to 0.9.9
+    - @boxxy/model bumped to 0.9.9
+
+## [0.9.8](https://github.com/zgeoff/boxxy/compare/@boxxy/dispatch@0.9.7...@boxxy/dispatch@0.9.8) (2026-12-11)
+
+### Miscellaneous Chores
+
+- **@boxxy/dispatch:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/content-hash bumped to 0.9.8
+    - @boxxy/engine bumped to 0.9.8
+    - @boxxy/kit bumped to 0.9.8
+    - @boxxy/model bumped to 0.9.8
+
 ## [0.9.7](https://github.com/zgeoff/boxxy/compare/@boxxy/dispatch@0.9.6...@boxxy/dispatch@0.9.7) (2026-12-11)
 
 ### Features

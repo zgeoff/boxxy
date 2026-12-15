@@ -51,7 +51,37 @@ export const declaredErrors = {
   try_key_not_wanted: buildErrorMapItem(
     'refused',
     "The draft's flow does not ask for a run under that key after the copied history.",
-    'boxxy plan',
+    'boxxy history pull --help',
+  ),
+  try_key_continues: buildErrorMapItem(
+    'refused',
+    "The run at that key continues another run's session, which a copy can't carry.",
+    'boxxy try --help',
+  ),
+  auth_not_configured: buildErrorMapItem(
+    'unavailable',
+    'This server runs without a public door.',
+    'boxxy --help',
+  ),
+  client_name_taken: buildErrorMapItem(
+    'refused',
+    'A client already has that name.',
+    'boxxy auth clients list',
+  ),
+  client_refused: buildErrorMapItem(
+    'usage',
+    "The public door refuses the client's name or redirect URIs.",
+    'boxxy auth clients add --help',
+  ),
+  door_token_refused: buildErrorMapItem(
+    'refused',
+    "A token the public door issued can't manage the door's sign-in. Call with the install's owner token.",
+    'boxxy --help',
+  ),
+  owner_only: buildErrorMapItem(
+    'refused',
+    "Only the owner manages the public door's sign-in.",
+    'boxxy --help',
   ),
   version_refused: buildErrorMapItem(
     'refused',

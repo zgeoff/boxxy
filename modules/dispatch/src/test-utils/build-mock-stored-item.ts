@@ -12,6 +12,7 @@ export function buildMockStoredItem(overrides: Partial<StoredItem> = {}): Stored
     filedBy: { by: 'person', who: 'owner' },
     try: null,
     filedAt: 1000,
+    copy: null,
     ended: null,
     ...overrides,
   };

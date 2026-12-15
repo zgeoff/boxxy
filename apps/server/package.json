@@ -1,6 +1,6 @@
 {
   "name": "@boxxy/server",
-  "version": "0.9.7",
+  "version": "0.9.16",
   "description": "boxxy's server as a library: a server install starts it with its store, its middleware and the plug-ins it picks",
   "homepage": "https://github.com/zgeoff/boxxy/tree/main/apps/server#readme",
   "bugs": "https://github.com/zgeoff/boxxy/issues",
@@ -35,6 +35,7 @@
     "typecheck": "tsrs --fast --noEmit"
   },
   "dependencies": {
+    "@boxxy/auth-oauth": "workspace:*",
     "@boxxy/auth-token": "workspace:*",
     "@boxxy/bundler-bun": "workspace:*",
     "@boxxy/contract": "workspace:*",
@@ -45,6 +46,8 @@
     "@boxxy/model": "workspace:*",
     "@boxxy/store-sqlite": "workspace:*",
     "@boxxy/versions": "workspace:*",
+    "@modelcontextprotocol/server": "catalog:",
+    "@orpc/mcp": "catalog:",
     "@orpc/server": "catalog:",
     "@zgeoff/std": "catalog:",
     "tiny-invariant": "catalog:",
@@ -52,7 +55,6 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@boxxy/auth-oauth": "workspace:*",
     "@orpc/client": "catalog:",
     "@zgeoff/testing": "catalog:"
   },

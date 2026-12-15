@@ -69,6 +69,7 @@ async function setupTest() {
       ['shout', shoutBody],
     ]),
     clock: createFakeClock(),
+    readTimeoutMinutes: () => Promise.resolve(null),
   });
 
   const policy = { limits: [], pools: [definePool({ name: 'all', takes: {}, order: () => [] })] };

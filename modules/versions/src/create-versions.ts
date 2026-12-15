@@ -31,8 +31,8 @@ export interface VersionsDependencies {
   // run once the check passes
   readonly judges: readonly RecipeJudge[];
 
-  // true once the server install says its host denies each evaluator the network and every file but
-  // its bundle; until then a put refuses every draft, which is code nobody reviewed
+  // true once the server install says its sandbox denies each evaluator the network and the host's
+  // files; until then a put refuses every draft, which is code nobody reviewed
   readonly acceptsDrafts: boolean;
 }
 

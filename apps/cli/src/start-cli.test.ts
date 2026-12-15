@@ -10,6 +10,11 @@ import { startStandInServer } from './test-utils/start-stand-in-server.ts';
 function setupTest() {
   const root = createTempDir('boxxy-cli').path;
 
+  const interrupt = new AbortController();
+
+  // the test presses Ctrl-C once stdout holds this many lines
+  let linesBeforeInterrupt = Number.POSITIVE_INFINITY;
+
   const run = async (
     argv: readonly string[],
     serverURL: string | null,
@@ -28,18 +33,29 @@ function setupTest() {
       io: {
         writeStdout: (text) => {
           stdout += text;
+
+          if (stdout.split('\n').length - 1 >= linesBeforeInterrupt) {
+            interrupt.abort();
+          }
         },
         writeStderr: (text) => {
           stderr += text;
         },
         readTextFile: (file) => Bun.file(file).text(),
       },
+      createInterruptSignal: () => interrupt.signal,
     });
 
     return { exitCode, stdout, stderr };
   };
 
-  return { root, run };
+  return {
+    root,
+    run,
+    interruptAfterLines: (lines: number) => {
+      linesBeforeInterrupt = lines;
+    },
+  };
 }
 
 test('it fails the check of a deployment whose recipe runs a function no plug-in declares', async () => {
@@ -399,6 +415,18 @@ test('it prints help in a working tree whose package.json is not JSON', async ()
   });
 });
 
+test('it says in the help of plan that the server refuses every plan', async () => {
+  const ctx = setupTest();
+
+  const result = await ctx.run(['plan', '--help'], null);
+
+  expect(result).toStrictEqual({
+    exitCode: 0,
+    stdout: expect.stringContaining('The server refuses every plan'),
+    stderr: '',
+  });
+});
+
 test('it calls the server in a working tree whose package.json is not JSON', async () => {
   const ctx = setupTest();
 
@@ -544,6 +572,148 @@ test.each([
       item: { key: 'item-412', type: 'bug', title: 'Retry the upload', body: '', fields: {} },
       entries: [],
     },
+  ],
+  [
+    'auth enroll',
+    ['auth', 'enroll'],
+    (record: (input: unknown) => void) => ({
+      auth: {
+        enroll: implement(contract).auth.enroll.handler((options) => {
+          record(options.input);
+
+          return { token: 'tok_91', link: 'https://boxxy.example/enroll?token=tok_91' };
+        }),
+      },
+    }),
+    {},
+    { token: 'tok_91', link: 'https://boxxy.example/enroll?token=tok_91' },
+  ],
+  [
+    'auth clients add',
+    [
+      'auth',
+      'clients',
+      'add',
+      'Notes app',
+      '--redirect-uri',
+      'https://notes.example/callback',
+      '--redirect-uri',
+      'https://notes.example/other',
+    ],
+    (record: (input: unknown) => void) => ({
+      auth: {
+        addClient: implement(contract).auth.addClient.handler((options) => {
+          record(options.input);
+
+          return { client: 'cl_3', name: 'Notes app' };
+        }),
+      },
+    }),
+    {
+      name: 'Notes app',
+      redirectURIs: ['https://notes.example/callback', 'https://notes.example/other'],
+    },
+    { client: 'cl_3', name: 'Notes app' },
+  ],
+  [
+    'auth clients list',
+    ['auth', 'clients', 'list'],
+    (record: (input: unknown) => void) => ({
+      auth: {
+        listClients: implement(contract).auth.listClients.handler((options) => {
+          record(options.input);
+
+          return {
+            clients: [
+              {
+                client: 'cl_3',
+                name: 'Notes app',
+                redirectURIs: ['https://notes.example/callback'],
+                createdAt: '2026-03-03T10:15:00Z',
+              },
+            ],
+          };
+        }),
+      },
+    }),
+    {},
+    {
+      clients: [
+        {
+          client: 'cl_3',
+          name: 'Notes app',
+          redirectURIs: ['https://notes.example/callback'],
+          createdAt: '2026-03-03T10:15:00Z',
+        },
+      ],
+    },
+  ],
+  [
+    'auth clients remove',
+    ['auth', 'clients', 'remove', 'cl_3'],
+    (record: (input: unknown) => void) => ({
+      auth: {
+        removeClient: implement(contract).auth.removeClient.handler((options) => {
+          record(options.input);
+
+          return { removed: true };
+        }),
+      },
+    }),
+    { client: 'cl_3' },
+    { removed: true },
+  ],
+  [
+    'auth grants list',
+    ['auth', 'grants', 'list'],
+    (record: (input: unknown) => void) => ({
+      auth: {
+        listGrants: implement(contract).auth.listGrants.handler((options) => {
+          record(options.input);
+
+          return {
+            grants: [
+              {
+                grant: 'gr_8',
+                client: 'cl_3',
+                clientName: 'Notes app',
+                scopes: ['read', 'write'],
+                createdAt: '2026-03-03T10:15:00Z',
+                lastUsedAt: null,
+              },
+            ],
+          };
+        }),
+      },
+    }),
+    {},
+    {
+      grants: [
+        {
+          grant: 'gr_8',
+          client: 'cl_3',
+          clientName: 'Notes app',
+          scopes: ['read', 'write'],
+          createdAt: '2026-03-03T10:15:00Z',
+          lastUsedAt: null,
+        },
+      ],
+    },
+  ],
+  [
+    'auth grants revoke',
+    ['auth', 'grants', 'revoke', 'gr_8'],
+    (record: (input: unknown) => void) => ({
+      auth: {
+        revokeGrant: implement(contract).auth.revokeGrant.handler((options) => {
+          record(options.input);
+
+          return { revoked: true };
+        }),
+      },
+    }),
+    { grant: 'gr_8' },
+    { revoked: true },
   ],
   [
     'try',
@@ -785,6 +955,250 @@ test.each([
   });
 });
 
+test('it gives a person the enrollment link and the token to enter in the browser, with --human', async () => {
+  const ctx = setupTest();
+
+  const server = startStandInServer({
+    auth: {
+      enroll: implement(contract).auth.enroll.handler(() => ({
+        token: 'tok_91',
+        link: 'https://boxxy.example/enroll?token=tok_91',
+      })),
+    },
+  });
+
+  const result = await ctx.run(['auth', 'enroll', '--human'], server.url);
+
+  expect(result).toStrictEqual({
+    exitCode: 0,
+    stdout:
+      'Enrollment link: https://boxxy.example/enroll?token=tok_91\nToken: tok_91\nOpen the link in your browser now and enter the token when it asks. The token enrolls one passkey and expires soon.\n',
+    stderr: '',
+  });
+});
+
+test('it exits with the refused code when a caller other than the owner manages the public door', async () => {
+  const ctx = setupTest();
+
+  const server = startStandInServer({
+    auth: {
+      listGrants: implement(contract).auth.listGrants.handler((options) => {
+        throw options.errors.owner_only();
+      }),
+    },
+  });
+
+  const result = await ctx.run(['auth', 'grants', 'list'], server.url);
+
+  const stderr: unknown = JSON.parse(result.stderr);
+
+  expect({ exitCode: result.exitCode, stderr }).toStrictEqual({
+    exitCode: 1,
+    stderr: {
+      error: {
+        code: 'owner_only',
+        message: "Only the owner manages the public door's sign-in.",
+        next: 'boxxy --help',
+        family: 'refused',
+      },
+    },
+  });
+});
+
+test.each([
+  { way: 'a positional', argv: ['try', 'get', 't_91c2'] },
+  { way: '--input', argv: ['try', 'get', '--input', '{"try":"t_91c2"}'] },
+])('it prints a try as its filed, settled, compared and state lines, from $way', async (row) => {
+  const ctx = setupTest();
+
+  const server = startStandInServer({
+    try: {
+      get: implement(contract).try.get.handler((options) => ({
+        filed: {
+          try: options.input.try,
+          item: `try/${options.input.try}`,
+          version: 'b3a9',
+          from: 'item-412',
+          at: 'build/1',
+        },
+        state: { live: true, verdict: { kind: 'waiting' } },
+        settled: [
+          {
+            key: 'build/1',
+            input: { spec: 'Fix the parser' },
+            outcome: 'built',
+            usage: { kind: 'unavailable' },
+            minutes: 41,
+          },
+        ],
+        compared: [
+          {
+            key: 'build/1',
+            past: {
+              input: { spec: 'Fix the parser' },
+              outcome: 'built',
+              usage: { kind: 'unavailable' },
+              minutes: 63,
+            },
+            valueDiff: ['pullRequest.head'],
+          },
+        ],
+      })),
+    },
+  });
+
+  const result = await ctx.run(row.argv, server.url);
+
+  expect({ ...result, stdout: result.stdout.split('\n') }).toStrictEqual({
+    exitCode: 0,
+    stdout: [
+      '{"kind":"filed","try":"t_91c2","item":"try/t_91c2","version":"b3a9","from":"item-412","at":"build/1"}',
+      '{"kind":"settled","key":"build/1","input":{"spec":"Fix the parser"},"outcome":"built","usage":{"kind":"unavailable"},"minutes":41}',
+      '{"kind":"compared","key":"build/1","past":{"input":{"spec":"Fix the parser"},"outcome":"built","usage":{"kind":"unavailable"},"minutes":63},"valueDiff":["pullRequest.head"]}',
+      '{"kind":"state","live":true,"verdict":{"kind":"waiting"}}',
+      '',
+    ],
+    stderr: '',
+  });
+});
+
+test('it shows running and queued steps with --human', async () => {
+  const ctx = setupTest();
+
+  const server = startStandInServer({
+    item: {
+      why: implement(contract).item.why.handler(() => ({
+        version: 'def4',
+        flow: 'essay',
+        trigger: 12,
+        reads: [],
+        verdict: { kind: 'waiting' },
+        awaits: [],
+        wanted: [
+          { key: 'draft/quick', state: 'going', pool: 'writing', ahead: null, limits: [] },
+          { key: 'draft/careful', state: 'wanted', pool: 'writing', ahead: 3, limits: [] },
+        ],
+      })),
+    },
+  });
+
+  const result = await ctx.run(['why', 'reefs', '--human'], server.url);
+
+  expect(result).toStrictEqual({
+    exitCode: 0,
+    stdout: 'essay · waiting\n\n  draft/quick     running\n  draft/careful   queued · 3 ahead\n',
+    stderr: '',
+  });
+});
+
+test('it compares a rerun with the original in seconds with --human', async () => {
+  const ctx = setupTest();
+
+  const server = startStandInServer({
+    try: {
+      get: implement(contract).try.get.handler(() => ({
+        filed: { try: 't_23', item: 'try/t_23', version: 'def4', from: 'reefs', at: 'draft/quick' },
+        state: { live: false, verdict: { kind: 'end', reason: 'drafted' } },
+        settled: [
+          {
+            key: 'draft/quick',
+            input: {},
+            outcome: 'drafted',
+            usage: { kind: 'unavailable' },
+            minutes: 0.25,
+          },
+        ],
+        compared: [
+          {
+            key: 'draft/quick',
+            past: { input: {}, outcome: 'drafted', usage: { kind: 'unavailable' }, minutes: 0.75 },
+            valueDiff: ['text'],
+          },
+        ],
+      })),
+    },
+  });
+
+  const result = await ctx.run(['try', 'get', 't_23', '--human'], server.url);
+
+  expect(result).toStrictEqual({
+    exitCode: 0,
+    stdout: [
+      'reefs · draft/quick',
+      '',
+      '             Original    Try',
+      '  Outcome    drafted     drafted',
+      '  Duration   45s         15s',
+      '',
+      '  Changed    text',
+      '',
+    ].join('\n'),
+    stderr: '',
+  });
+});
+
+test('it shows a pending try before the first evaluation with --human', async () => {
+  const ctx = setupTest();
+
+  const server = startStandInServer({
+    try: {
+      get: implement(contract).try.get.handler((options) => ({
+        filed: {
+          try: options.input.try,
+          item: `try/${options.input.try}`,
+          version: 'b3a9',
+          from: null,
+          at: null,
+        },
+        state: { live: true, verdict: null },
+        settled: [],
+        compared: [],
+      })),
+    },
+  });
+
+  const result = await ctx.run(['try', 'get', 't_91c2', '--human'], server.url);
+
+  expect(result).toStrictEqual({
+    exitCode: 0,
+    stdout: 'try/t_91c2 · pending\n\n  No settled runs.\n',
+    stderr: '',
+  });
+});
+
+test('it prints a refused copy with the first key of the chain as the next command', async () => {
+  const ctx = setupTest();
+
+  const server = startStandInServer({
+    try: {
+      file: implement(contract).try.file.handler((options) => {
+        throw options.errors.try_key_continues({
+          message: "The run at build/2 continues build/1's session, which a copy can't carry.",
+          data: { next: 'boxxy try --draft d_7c1e --from item-412 --at build/1' },
+        });
+      }),
+    },
+  });
+
+  const result = await ctx.run(
+    ['try', '--draft', 'd_7c1e', '--from', 'item-412', '--at', 'build/2'],
+    server.url,
+  );
+
+  expect(result).toStrictEqual({
+    exitCode: 1,
+    stdout: '',
+    stderr: `${JSON.stringify({
+      error: {
+        code: 'try_key_continues',
+        message: "The run at build/2 continues build/1's session, which a copy can't carry.",
+        next: 'boxxy try --draft d_7c1e --from item-412 --at build/1',
+        family: 'refused',
+      },
+    })}\n`,
+  });
+});
+
 test('it exits with the usage code when the server refuses the plan with build_failed', async () => {
   const ctx = setupTest();
 
@@ -832,5 +1246,175 @@ test('it refuses a server command when the server URL is not set', async () => {
         message: "Set BOXXY_URL to the server's origin, such as https://boxxy.example.",
       },
     },
+  });
+});
+
+test('it prints each event of item watch as one JSON line, and exits with success on Ctrl-C', async () => {
+  const ctx = setupTest();
+
+  const server = startStandInServer({
+    item: {
+      watch: implement(contract).item.watch.handler(async function* streamEvents(options) {
+        yield {
+          kind: 'waiting',
+          item: 'memo-1',
+          message: 'approve',
+          report: { key: 'approval/1', name: 'approvalNeeded', value: { text: 'Ship it?' } },
+        } as const;
+
+        yield { kind: 'stopped', item: 'memo-1', message: 'approve' } as const;
+
+        await new Promise((resolve) => {
+          options.signal?.addEventListener('abort', resolve);
+        });
+      }),
+    },
+  });
+
+  ctx.interruptAfterLines(2);
+
+  const result = await ctx.run(['item', 'watch', '--awaiting'], server.url);
+
+  expect(result).toStrictEqual({
+    exitCode: 0,
+    stdout: [
+      '{"kind":"waiting","item":"memo-1","message":"approve","report":{"key":"approval/1","name":"approvalNeeded","value":{"text":"Ship it?"}}}',
+      '{"kind":"stopped","item":"memo-1","message":"approve"}',
+      '',
+    ].join('\n'),
+    stderr: '',
+  });
+});
+
+test('it prints each event of item watch as one readable line with --human', async () => {
+  const ctx = setupTest();
+
+  const server = startStandInServer({
+    item: {
+      watch: implement(contract).item.watch.handler(async function* streamEvents(options) {
+        yield {
+          kind: 'waiting',
+          item: 'memo-1',
+          message: 'approve',
+          report: { key: 'approval/1', name: 'approvalNeeded', value: null },
+        } as const;
+
+        yield { kind: 'waiting', item: 'memo-2', message: 'approve', report: null } as const;
+        yield { kind: 'stopped', item: 'memo-1', message: 'approve' } as const;
+
+        await new Promise((resolve) => {
+          options.signal?.addEventListener('abort', resolve);
+        });
+      }),
+    },
+  });
+
+  ctx.interruptAfterLines(3);
+
+  const result = await ctx.run(['item', 'watch', '--awaiting', '--human'], server.url);
+
+  expect(result).toStrictEqual({
+    exitCode: 0,
+    stdout: [
+      'waiting  memo-1  approve  (report approval/1)',
+      'waiting  memo-2  approve',
+      'stopped  memo-1  approve',
+      '',
+    ].join('\n'),
+    stderr: '',
+  });
+});
+
+test('it refuses item watch without --awaiting as a usage error that names the flag', async () => {
+  const ctx = setupTest();
+
+  const result = await ctx.run(['item', 'watch'], 'http://boxxy.test');
+
+  const stderr: unknown = JSON.parse(result.stderr);
+
+  expect({ ...result, stderr }).toStrictEqual({
+    exitCode: 2,
+    stdout: '',
+    stderr: {
+      error: {
+        kind: 'usage',
+        message:
+          'Pass --awaiting: `boxxy item watch` watches only the items that wait on a message.',
+      },
+    },
+  });
+});
+
+test('it prints a refused watch with its next command, and exits with the refused code', async () => {
+  const ctx = setupTest();
+
+  const server = startStandInServer({
+    item: {
+      watch: implement(contract).item.watch.handler(() => {
+        throw new ORPCError('call_refused', { message: 'no caller' });
+      }),
+    },
+  });
+
+  const result = await ctx.run(['item', 'watch', '--awaiting'], server.url);
+
+  const stderr: unknown = JSON.parse(result.stderr);
+
+  expect({ ...result, stderr }).toStrictEqual({
+    exitCode: 1,
+    stdout: '',
+    stderr: {
+      error: {
+        code: 'call_refused',
+        message: 'no caller',
+        next: 'boxxy --help',
+        family: 'refused',
+      },
+    },
+  });
+});
+
+test('it exits with the unavailable code when the server ends the watch', async () => {
+  const ctx = setupTest();
+
+  const server = startStandInServer({
+    item: {
+      watch: implement(contract).item.watch.handler(async function* streamEvents() {
+        yield await Promise.resolve({
+          kind: 'stopped',
+          item: 'memo-1',
+          message: 'approve',
+        } as const);
+      }),
+    },
+  });
+
+  const result = await ctx.run(['item', 'watch', '--awaiting'], server.url);
+
+  const stderr: unknown = JSON.parse(result.stderr);
+
+  expect({ ...result, stderr }).toStrictEqual({
+    exitCode: 3,
+    stdout: '{"kind":"stopped","item":"memo-1","message":"approve"}\n',
+    stderr: {
+      error: {
+        kind: 'unavailable',
+        message: 'The server ended the watch, such as when it stops. Run the command again.',
+      },
+    },
+  });
+});
+
+test('it lists watch in the help of the item commands', async () => {
+  const ctx = setupTest();
+
+  const result = await ctx.run(['item', '--help'], null);
+
+  expect(result).toStrictEqual({
+    exitCode: 0,
+    stdout: expect.stringMatching(
+      /watch \[OPTIONS\]\s+Prints a line for each live item that waits/u,
+    ),
+    stderr: '',
   });
 });

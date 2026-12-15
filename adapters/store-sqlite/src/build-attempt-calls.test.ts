@@ -1,8 +1,9 @@
-import { expect, test } from 'bun:test';
-import { claimNext, runAttemptTick, writeCancel } from '@boxxy/dispatch';
+import { expect, spyOn, test } from 'bun:test';
+import { claimNext, closeItem, runAttemptTick, runForgets, writeCancel } from '@boxxy/dispatch';
 import type { StoredAttempt, WantedRun } from '@boxxy/dispatch';
 import { buildMockStartRequest } from '@boxxy/dispatch/test-utils/build-mock-start-request';
 import { buildMockStoredEvaluation } from '@boxxy/dispatch/test-utils/build-mock-stored-evaluation';
+import { buildMockStoredItem } from '@boxxy/dispatch/test-utils/build-mock-stored-item';
 import { buildMockUsage } from '@boxxy/dispatch/test-utils/build-mock-usage';
 import { buildMockWantedRun } from '@boxxy/dispatch/test-utils/build-mock-wanted-run';
 import type { ScriptedWorker } from '@boxxy/dispatch/test-utils/create-scripted-worker';
@@ -16,7 +17,7 @@ import {
   defineStep,
   defineWorker,
 } from '@boxxy/kit';
-import type { Fact, Reading, StartOutcome } from '@boxxy/model';
+import type { Fact, Reading, StartOutcome, WorkerPort } from '@boxxy/model';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { createSQLiteStore } from './create-sqlite-store.ts';
@@ -122,6 +123,7 @@ async function setupTest() {
     });
 
   return {
+    sqlite,
     store,
     policy,
     query: (statement: string) => sqlite.query(statement).all(),
@@ -147,6 +149,27 @@ async function setupTest() {
       ),
 
     readSeatCounts: () => store.withTransaction((transaction) => transaction.readSeatCounts()),
+
+    readForgettable: () => store.withTransaction((transaction) => transaction.readForgettable()),
+
+    writeForgotten: (attemptId: string, at: number) =>
+      store.withTransaction((transaction) => transaction.writeForgotten({ attemptId, at })),
+
+    writeForgetFailure: (attemptId: string, failure: string, at: number) =>
+      store.withTransaction((transaction) =>
+        transaction.writeForgetFailure({ attemptId, failure, at }),
+      ),
+
+    // forgets with `agent` as the one worker the plug-ins host
+    runForgets: (agentWorker: WorkerPort, now: number) =>
+      runForgets({
+        store,
+        findWorker: (worker) => (worker === 'agent' ? agentWorker : null),
+        now,
+      }),
+
+    closeItem: (item: string, now: number) =>
+      closeItem({ store, key: item, reason: 'no longer wanted', live: 'v-1', now }),
 
     evaluateItem: async (item: string) => {
       const inputs = await store.withTransaction(async (transaction) => ({
@@ -202,6 +225,12 @@ async function setupTest() {
       },
 
       wantedAgain: writeWanted,
+
+      // an open item, as the store holds it once filed
+      openItem: (item: string) =>
+        store.withTransaction((transaction) =>
+          transaction.writeItem(buildMockStoredItem({ key: item })),
+        ),
 
       // the item now wants the run, and a claim takes it
       claimedRun: async (item: string, run: Partial<WantedRun>, now: number) => {
@@ -1202,4 +1231,259 @@ test('it writes one attempt.started when a second tick starts an attempt the fir
   const facts = await ctx.readFacts();
 
   expect(facts.map((fact) => fact.type)).toStrictEqual(['attempt.claimed', 'attempt.started']);
+});
+
+test('it reads the attempts of an ended item with none open as forgettable, with the worker the claim named', async () => {
+  const ctx = await setupTest();
+
+  const stopper = createScriptedWorker({ starts: [], readings: [] });
+
+  await ctx.seed.openItem('bx-1');
+
+  const first = await ctx.seed.claimedRun('bx-1', { key: 'build/1' }, 1000);
+  const second = await ctx.seed.claimedRun('bx-1', { key: 'build/2' }, 1100);
+
+  await ctx.closeItem('bx-1', 1500);
+  await ctx.tick(stopper, second, 2000);
+  await ctx.tick(stopper, first, 2000);
+
+  const forgettable = await ctx.readForgettable();
+
+  expect(forgettable).toStrictEqual([
+    {
+      attemptId: first,
+      item: 'bx-1',
+      session: null,
+      worker: 'agent',
+      function: null,
+      failure: null,
+    },
+    {
+      attemptId: second,
+      item: 'bx-1',
+      session: null,
+      worker: 'agent',
+      function: null,
+      failure: null,
+    },
+  ]);
+});
+
+test('it reads no attempt of an ended item as forgettable while one of its attempts is open', async () => {
+  const ctx = await setupTest();
+
+  const stopper = createScriptedWorker({ starts: [], readings: [] });
+
+  await ctx.seed.openItem('bx-1');
+
+  const first = await ctx.seed.claimedRun('bx-1', { key: 'build/1' }, 1000);
+
+  await ctx.seed.claimedRun('bx-1', { key: 'build/2' }, 1100);
+  await ctx.closeItem('bx-1', 1500);
+  await ctx.tick(stopper, first, 2000);
+
+  const forgettable = await ctx.readForgettable();
+
+  expect(forgettable).toStrictEqual([]);
+});
+
+test('it reads no settled attempt of an open item as forgettable', async () => {
+  const ctx = await setupTest();
+
+  const stopper = createScriptedWorker({ starts: [], readings: [] });
+
+  await ctx.seed.openItem('bx-1');
+
+  const attemptId = await ctx.seed.claimedAttempt('bx-1', 1000);
+
+  await writeCancel({
+    store: ctx.store,
+    item: 'bx-1',
+    itemType: 'bug',
+    flow: 'fix',
+    key: 'build/1',
+    step: 'build',
+    version: 'v-1',
+    try: false,
+    now: 1500,
+  });
+
+  await ctx.tick(stopper, attemptId, 2000);
+
+  const forgettable = await ctx.readForgettable();
+
+  expect(forgettable).toStrictEqual([]);
+});
+
+test('it reads a forgotten attempt as forgettable no more', async () => {
+  const ctx = await setupTest();
+
+  const stopper = createScriptedWorker({ starts: [], readings: [] });
+
+  await ctx.seed.openItem('bx-1');
+
+  const attemptId = await ctx.seed.claimedAttempt('bx-1', 1000);
+
+  await ctx.closeItem('bx-1', 1500);
+  await ctx.tick(stopper, attemptId, 2000);
+  await ctx.writeForgotten(attemptId, 3000);
+
+  const forgettable = await ctx.readForgettable();
+
+  expect(forgettable).toStrictEqual([]);
+});
+
+test('it keeps an attempt whose forget failed forgettable, with the failure', async () => {
+  const ctx = await setupTest();
+
+  const stopper = createScriptedWorker({ starts: [], readings: [] });
+
+  await ctx.seed.openItem('bx-1');
+
+  const attemptId = await ctx.seed.claimedAttempt('bx-1', 1000);
+
+  await ctx.closeItem('bx-1', 1500);
+  await ctx.tick(stopper, attemptId, 2000);
+  await ctx.writeForgetFailure(attemptId, 'the host is down', 3000);
+
+  const forgettable = await ctx.readForgettable();
+
+  expect(forgettable).toStrictEqual([
+    {
+      attemptId,
+      item: 'bx-1',
+      session: null,
+      worker: 'agent',
+      function: null,
+      failure: 'the host is down',
+    },
+  ]);
+});
+
+test('it finds the items with an open attempt once per forgettable read, through the state index', async () => {
+  const ctx = await setupTest();
+
+  const queries = spyOn(ctx.sqlite, 'query');
+
+  await ctx.readForgettable();
+
+  const statement = queries.mock.calls
+    .map(([text]) => text)
+    .find((text) => text.includes('forgotten_at'));
+
+  invariant(statement !== undefined, 'the read ran no statement on forgotten_at');
+
+  const plan = z
+    .array(z.object({ detail: z.string() }))
+    .parse(ctx.sqlite.query(`EXPLAIN QUERY PLAN ${statement}`).all())
+    .map((step) => step.detail);
+
+  expect(plan).toIncludeAllMembers([
+    'LIST SUBQUERY 1',
+    'SEARCH open USING COVERING INDEX attempts_by_state (state=?)',
+  ]);
+});
+
+test('#runForgets forgets each attempt of an ended item with its session, and leaves none to forget', async () => {
+  const ctx = await setupTest();
+
+  await ctx.seed.openItem('bx-1');
+
+  const attemptId = await ctx.seed.runningAttempt('bx-1', 1000);
+
+  const worker = createScriptedWorker({
+    starts: [],
+    readings: [{ kind: 'going', lastActivityAt: 2000, usage: buildMockUsage() }],
+  });
+
+  await ctx.closeItem('bx-1', 1500);
+  await ctx.tick(worker, attemptId, 2000);
+
+  const forgotten: string[] = [];
+
+  const failures = await ctx.runForgets(
+    {
+      ...worker,
+      forget: (attempt) => {
+        forgotten.push(`${attempt.attemptId} ${attempt.session}`);
+
+        return Promise.resolve('forgotten');
+      },
+    },
+    3000,
+  );
+
+  const forgettable = await ctx.readForgettable();
+
+  expect({ failures, forgotten }).toStrictEqual({
+    failures: [],
+    forgotten: [`${attemptId} ses_1`],
+  });
+
+  expect(forgettable).toStrictEqual([]);
+});
+
+test('#runForgets marks an attempt the worker has no trace of as forgotten', async () => {
+  const ctx = await setupTest();
+
+  const stopper = createScriptedWorker({ starts: [], readings: [], forgets: ['absent'] });
+
+  await ctx.seed.openItem('bx-1');
+
+  const attemptId = await ctx.seed.claimedAttempt('bx-1', 1000);
+
+  await ctx.closeItem('bx-1', 1500);
+  await ctx.tick(stopper, attemptId, 2000);
+  await ctx.runForgets(stopper, 3000);
+
+  const forgettable = await ctx.readForgettable();
+
+  expect(forgettable).toStrictEqual([]);
+});
+
+test('#runForgets returns a failure once, while each later pass tries the forget again', async () => {
+  const ctx = await setupTest();
+
+  const worker = createScriptedWorker({
+    starts: [],
+    readings: [],
+    forgets: [new Error('the host is down'), new Error('the host is down')],
+  });
+
+  await ctx.seed.openItem('bx-1');
+
+  const attemptId = await ctx.seed.claimedAttempt('bx-1', 1000);
+
+  await ctx.closeItem('bx-1', 1500);
+  await ctx.tick(worker, attemptId, 2000);
+
+  const failures = [await ctx.runForgets(worker, 3000), await ctx.runForgets(worker, 4000)];
+
+  expect({ failures, calls: worker.calls }).toStrictEqual({
+    failures: [[{ attemptId, item: 'bx-1', failure: 'the host is down' }], []],
+    calls: [`stop ${attemptId}`, `forget ${attemptId}`, `forget ${attemptId}`],
+  });
+});
+
+test('#runForgets stores a failure for an attempt whose worker no plug-in hosts', async () => {
+  const ctx = await setupTest();
+
+  const stopper = createScriptedWorker({ starts: [], readings: [] });
+
+  await ctx.seed.openItem('bx-1');
+
+  const attemptId = await ctx.seed.claimedRun(
+    'bx-1',
+    { ranWith: { recipeHash: 'rh-build-1', worker: 'retired', function: null, inputs: {} } },
+    1000,
+  );
+
+  await ctx.closeItem('bx-1', 1500);
+  await ctx.tick(stopper, attemptId, 2000);
+
+  const failures = await ctx.runForgets(stopper, 3000);
+
+  expect(failures).toStrictEqual([
+    { attemptId, item: 'bx-1', failure: 'no plug-in hosts the worker retired' },
+  ]);
 });

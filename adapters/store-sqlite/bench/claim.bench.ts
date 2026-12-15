@@ -18,7 +18,7 @@ const policy = {
   pools: [definePool({ name: 'all', takes: {}, order: (run) => [run.wantedAt] })],
 };
 
-// The claim's budget in dispatch's design: a p99 under 50 ms at 5,000 open items with 500 wanted
+// The claim's budget: a p99 under 50 ms at 5,000 open items with 500 wanted
 // runs. rig judges only the median, so the bench times each claim itself and fails on the p99 when
 // it disposes. Each run puts the claimed item's run back, so every claim sees 500 wanted runs.
 const budgetMs = 50;

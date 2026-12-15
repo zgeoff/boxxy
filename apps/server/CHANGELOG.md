@@ -1,5 +1,225 @@
 # Changelog
 
+## [0.9.16](https://github.com/zgeoff/boxxy/compare/@boxxy/server@0.9.15...@boxxy/server@0.9.16) (2026-12-15)
+
+### Features
+
+- **contract:** add item.watch with an awaiting filter
+  ([#534](https://github.com/zgeoff/boxxy/issues/534))
+  ([286e70e](https://github.com/zgeoff/boxxy/commit/286e70e51187458f3e3176051be6c97a0ad8a4d1))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/auth-oauth bumped to 0.9.16
+    - @boxxy/auth-token bumped to 0.9.16
+    - @boxxy/bundler-bun bumped to 0.9.16
+    - @boxxy/contract bumped to 0.9.16
+    - @boxxy/dispatch bumped to 0.9.16
+    - @boxxy/engine bumped to 0.9.16
+    - @boxxy/evaluator-subprocess bumped to 0.9.16
+    - @boxxy/kit bumped to 0.9.16
+    - @boxxy/model bumped to 0.9.16
+    - @boxxy/store-sqlite bumped to 0.9.16
+    - @boxxy/versions bumped to 0.9.16
+
+## [0.9.15](https://github.com/zgeoff/boxxy/compare/@boxxy/server@0.9.14...@boxxy/server@0.9.15) (2026-12-15)
+
+### Bug Fixes
+
+- **dispatch:** forget an ended item's attempts ([#531](https://github.com/zgeoff/boxxy/issues/531))
+  ([457cb38](https://github.com/zgeoff/boxxy/commit/457cb3846a09dfa5a1e1f7145e7e730da42aef91))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/auth-oauth bumped to 0.9.15
+    - @boxxy/auth-token bumped to 0.9.15
+    - @boxxy/bundler-bun bumped to 0.9.15
+    - @boxxy/contract bumped to 0.9.15
+    - @boxxy/dispatch bumped to 0.9.15
+    - @boxxy/engine bumped to 0.9.15
+    - @boxxy/evaluator-subprocess bumped to 0.9.15
+    - @boxxy/kit bumped to 0.9.15
+    - @boxxy/model bumped to 0.9.15
+    - @boxxy/store-sqlite bumped to 0.9.15
+    - @boxxy/versions bumped to 0.9.15
+
+## [0.9.14](https://github.com/zgeoff/boxxy/compare/@boxxy/server@0.9.13...@boxxy/server@0.9.14) (2026-12-14)
+
+### Features
+
+- **cli:** show run progress and compare tries with --human
+  ([#521](https://github.com/zgeoff/boxxy/issues/521))
+  ([7c1e889](https://github.com/zgeoff/boxxy/commit/7c1e88963562fc3f1f3bc70f9ec4181efc60ddd5))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/auth-oauth bumped to 0.9.14
+    - @boxxy/auth-token bumped to 0.9.14
+    - @boxxy/bundler-bun bumped to 0.9.14
+    - @boxxy/contract bumped to 0.9.14
+    - @boxxy/dispatch bumped to 0.9.14
+    - @boxxy/engine bumped to 0.9.14
+    - @boxxy/evaluator-subprocess bumped to 0.9.14
+    - @boxxy/kit bumped to 0.9.14
+    - @boxxy/model bumped to 0.9.14
+    - @boxxy/store-sqlite bumped to 0.9.14
+    - @boxxy/versions bumped to 0.9.14
+
+## [0.9.13](https://github.com/zgeoff/boxxy/compare/@boxxy/server@0.9.12...@boxxy/server@0.9.13) (2026-12-14)
+
+### Features
+
+- **server:** restore the owner's auth admin procedures and commands
+  ([#517](https://github.com/zgeoff/boxxy/issues/517))
+  ([06f94be](https://github.com/zgeoff/boxxy/commit/06f94be0d08fa29cb784d5897be5fa5ab267105d))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/auth-oauth bumped to 0.9.13
+    - @boxxy/auth-token bumped to 0.9.13
+    - @boxxy/bundler-bun bumped to 0.9.13
+    - @boxxy/contract bumped to 0.9.13
+    - @boxxy/dispatch bumped to 0.9.13
+    - @boxxy/engine bumped to 0.9.13
+    - @boxxy/evaluator-subprocess bumped to 0.9.13
+    - @boxxy/kit bumped to 0.9.13
+    - @boxxy/model bumped to 0.9.13
+    - @boxxy/store-sqlite bumped to 0.9.13
+    - @boxxy/versions bumped to 0.9.13
+
+## [0.9.12](https://github.com/zgeoff/boxxy/compare/@boxxy/server@0.9.11...@boxxy/server@0.9.12) (2026-12-12)
+
+### Features
+
+- **server:** let an install run each evaluator in a sandbox command
+  ([#512](https://github.com/zgeoff/boxxy/issues/512))
+  ([61d6ff4](https://github.com/zgeoff/boxxy/commit/61d6ff44933f130222df0e30e8dedf1e1bc78e6e))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/auth-token bumped to 0.9.12
+    - @boxxy/bundler-bun bumped to 0.9.12
+    - @boxxy/contract bumped to 0.9.12
+    - @boxxy/dispatch bumped to 0.9.12
+    - @boxxy/engine bumped to 0.9.12
+    - @boxxy/evaluator-subprocess bumped to 0.9.12
+    - @boxxy/kit bumped to 0.9.12
+    - @boxxy/model bumped to 0.9.12
+    - @boxxy/store-sqlite bumped to 0.9.12
+    - @boxxy/versions bumped to 0.9.12
+  - devDependencies
+    - @boxxy/auth-oauth bumped to 0.9.12
+
+## [0.9.11](https://github.com/zgeoff/boxxy/compare/@boxxy/server@0.9.10...@boxxy/server@0.9.11) (2026-12-11)
+
+### Bug Fixes
+
+- **server:** refuse the unbuilt plan truthfully and hide its tool
+  ([#508](https://github.com/zgeoff/boxxy/issues/508))
+  ([db61fc5](https://github.com/zgeoff/boxxy/commit/db61fc51267cd445ab0ece452d936d99f4c4ec48))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/auth-token bumped to 0.9.11
+    - @boxxy/bundler-bun bumped to 0.9.11
+    - @boxxy/contract bumped to 0.9.11
+    - @boxxy/dispatch bumped to 0.9.11
+    - @boxxy/engine bumped to 0.9.11
+    - @boxxy/evaluator-subprocess bumped to 0.9.11
+    - @boxxy/kit bumped to 0.9.11
+    - @boxxy/model bumped to 0.9.11
+    - @boxxy/store-sqlite bumped to 0.9.11
+    - @boxxy/versions bumped to 0.9.11
+  - devDependencies
+    - @boxxy/auth-oauth bumped to 0.9.11
+
+## [0.9.10](https://github.com/zgeoff/boxxy/compare/@boxxy/server@0.9.9...@boxxy/server@0.9.10) (2026-12-11)
+
+### Features
+
+- **server:** serve the contract's tools over mcp through the door
+  ([#506](https://github.com/zgeoff/boxxy/issues/506))
+  ([2356eb6](https://github.com/zgeoff/boxxy/commit/2356eb60cd109060f32b4b1455511e9d0cd8c4e5))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/auth-token bumped to 0.9.10
+    - @boxxy/bundler-bun bumped to 0.9.10
+    - @boxxy/contract bumped to 0.9.10
+    - @boxxy/dispatch bumped to 0.9.10
+    - @boxxy/engine bumped to 0.9.10
+    - @boxxy/evaluator-subprocess bumped to 0.9.10
+    - @boxxy/kit bumped to 0.9.10
+    - @boxxy/model bumped to 0.9.10
+    - @boxxy/store-sqlite bumped to 0.9.10
+    - @boxxy/versions bumped to 0.9.10
+  - devDependencies
+    - @boxxy/auth-oauth bumped to 0.9.10
+
+## [0.9.9](https://github.com/zgeoff/boxxy/compare/@boxxy/server@0.9.8...@boxxy/server@0.9.9) (2026-12-11)
+
+### Features
+
+- **server:** file a try as a copy of a past item
+  ([#503](https://github.com/zgeoff/boxxy/issues/503))
+  ([a0d6e69](https://github.com/zgeoff/boxxy/commit/a0d6e69bbc92bb6bac29121c68fee95af42ee2ba))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/auth-token bumped to 0.9.9
+    - @boxxy/bundler-bun bumped to 0.9.9
+    - @boxxy/contract bumped to 0.9.9
+    - @boxxy/dispatch bumped to 0.9.9
+    - @boxxy/engine bumped to 0.9.9
+    - @boxxy/evaluator-subprocess bumped to 0.9.9
+    - @boxxy/kit bumped to 0.9.9
+    - @boxxy/model bumped to 0.9.9
+    - @boxxy/store-sqlite bumped to 0.9.9
+    - @boxxy/versions bumped to 0.9.9
+  - devDependencies
+    - @boxxy/auth-oauth bumped to 0.9.9
+
+## [0.9.8](https://github.com/zgeoff/boxxy/compare/@boxxy/server@0.9.7...@boxxy/server@0.9.8) (2026-12-11)
+
+### Features
+
+- **plugins:** wait for pending checks before a merge
+  ([#500](https://github.com/zgeoff/boxxy/issues/500))
+  ([a37edaf](https://github.com/zgeoff/boxxy/commit/a37edaf8e98745a221e0c5558ebc6720bbb9360d))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/auth-token bumped to 0.9.8
+    - @boxxy/bundler-bun bumped to 0.9.8
+    - @boxxy/contract bumped to 0.9.8
+    - @boxxy/dispatch bumped to 0.9.8
+    - @boxxy/engine bumped to 0.9.8
+    - @boxxy/evaluator-subprocess bumped to 0.9.8
+    - @boxxy/kit bumped to 0.9.8
+    - @boxxy/model bumped to 0.9.8
+    - @boxxy/store-sqlite bumped to 0.9.8
+    - @boxxy/versions bumped to 0.9.8
+  - devDependencies
+    - @boxxy/auth-oauth bumped to 0.9.8
+
 ## [0.9.7](https://github.com/zgeoff/boxxy/compare/@boxxy/server@0.9.6...@boxxy/server@0.9.7) (2026-12-11)
 
 ### Features

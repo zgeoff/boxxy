@@ -46,6 +46,10 @@ export interface AuthAdmin {
 export function createAuthAdmin(input: AuthAdminInput): AuthAdmin {
   const auth = input.auth;
 
+  // The package looks a name up and then inserts it, so two adds that run together both pass the
+  // lookup. The adds run one after another here, which gives the second the conflict.
+  let lastAdd: Promise<void> = Promise.resolve();
+
   return {
     enroll: async () => {
       const token = await auth.passkeys.createEnrollmentToken();
@@ -57,12 +61,21 @@ export function createAuthAdmin(input: AuthAdminInput): AuthAdmin {
       return { token, link: link.href };
     },
     addClient: async (name, redirectURIs) => {
+      const previous = lastAdd;
+      const turn = Promise.withResolvers<void>();
+
+      lastAdd = turn.promise;
+
+      await previous;
+
       try {
         const added = await auth.clients.add(name, redirectURIs);
 
         return { kind: 'added', clientID: added.clientID, name: added.name };
       } catch (error) {
         return pickAddRefusal(error, name);
+      } finally {
+        turn.resolve();
       }
     },
     listClients: () => auth.clients.list(),

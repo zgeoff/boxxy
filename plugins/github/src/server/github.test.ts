@@ -58,6 +58,9 @@ function setupTest() {
         settings: { method: 'squash' },
         signal: new AbortController().signal,
         attemptId: 'at_1',
+
+        // a minute's timeout leaves no time to wait for a check
+        timeoutMinutes: 1,
         try: null,
       }),
   };
@@ -136,7 +139,7 @@ test('it merges as the App at the head and reports the pull request by its GitHu
   });
 });
 
-test('it answers stalled when a check the base branch requires has no run at the head', async () => {
+test('it answers stalled under a one-minute timeout when a check the base branch requires has no run', async () => {
   const ctx = setupTest();
 
   ctx.startGithub({

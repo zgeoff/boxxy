@@ -1,15 +1,17 @@
-import { contract } from '@boxxy/contract';
+import { contract, findCLIDescription } from '@boxxy/contract';
 import { getMcpToolMeta } from '@orpc/mcp';
 import type { CLIConfig, ExtraCommand } from '@zgeoff/orpc-cli';
-import type { LocalCommands } from '../types.ts';
+import type { LocalCommands, StreamCommands } from '../types.ts';
 import { formatPlan } from './format-plan.ts';
+import { formatTry } from './format-try.ts';
+import { formatWhy } from './format-why.ts';
 
 type Extra = ExtraCommand<typeof contract>;
 
-// The CLI's shape: one command per procedure. `build` and `check` run on the working tree, and
-// `plan` and `draft put` send its files, so each is written by hand in place of its generated
-// command.
-export function buildCLIConfig(local: LocalCommands) {
+// The CLI's shape: one command per procedure. `build` and `check` run on the working tree, `plan`
+// and `draft put` send its files, and `item watch` streams, which `@zgeoff/orpc-cli` can't, so
+// each is written by hand in place of its generated command.
+export function buildCLIConfig(local: LocalCommands, streams: StreamCommands) {
   const build: Extra = {
     description: getDescription(contract.build),
     args: {},
@@ -23,7 +25,8 @@ export function buildCLIConfig(local: LocalCommands) {
   };
 
   const plan: Extra = {
-    description: getDescription(contract.deployment.plan),
+    description:
+      "Sends the working tree's files to the server's plan. The server refuses every plan, because it evaluates no working tree. To see what a change does to a real item, put a draft and file a try on it.",
     args: {
       sample: {
         type: 'number',
@@ -64,6 +67,42 @@ export function buildCLIConfig(local: LocalCommands) {
     },
   };
 
+  const addClient: Extra = {
+    description: findCLIDescription(contract.auth.addClient)?.description ?? '',
+    args: {
+      name: {
+        type: 'positional',
+        required: true,
+        description: "The client's name, which the sign-in page shows",
+      },
+      'redirect-uri': {
+        type: 'string',
+        multiple: true,
+        required: true,
+        description: 'A URI the client may send the owner back to; repeat it for each URI',
+      },
+    },
+    run: async (context) => {
+      const [name] = context.positionals;
+      const redirectURIs = readRedirectURIs(context.values['redirect-uri']);
+
+      const output = await context.client.auth.addClient({ name: name ?? '', redirectURIs });
+
+      return { kind: 'ok', output };
+    },
+  };
+
+  const watch: Extra = {
+    description: findCLIDescription(contract.item.watch)?.description ?? '',
+    args: {
+      awaiting: {
+        type: 'boolean',
+        description: 'Watch the items that wait on a message; the command needs it',
+      },
+    },
+    run: (context) => streams.runWatch(context),
+  };
+
   return {
     name: 'boxxy',
     contract,
@@ -72,16 +111,37 @@ export function buildCLIConfig(local: LocalCommands) {
       check: { hidden: true },
       'deployment.plan': { hidden: true },
       'draft.put': { hidden: true },
+      'auth.addClient': { hidden: true },
+      'auth.enroll': {
+        human: (output) =>
+          `Enrollment link: ${output.link}\nToken: ${output.token}\nOpen the link in your browser now and enter the token when it asks. The token enrolls one passkey and expires soon.`,
+      },
+      'auth.listClients': { command: ['auth', 'clients', 'list'] },
+      'auth.removeClient': { command: ['auth', 'clients', 'remove'], positionals: ['client'] },
+      'auth.listGrants': { command: ['auth', 'grants', 'list'] },
+      'auth.revokeGrant': { command: ['auth', 'grants', 'revoke'], positionals: ['grant'] },
       'history.pull': { positionals: ['item'] },
       'item.get': { positionals: ['item'] },
-      'item.why': { command: ['why'], positionals: ['item'] },
-      'try.file': { command: ['try'] },
+      'item.why': { command: ['why'], positionals: ['item'], human: formatWhy },
+      'try.get': { positionals: ['try'], human: formatTry },
     },
-    extra: { build, check, plan, 'draft put': draftPut },
+    extra: {
+      build,
+      check,
+      plan,
+      'draft put': draftPut,
+      'auth clients add': addClient,
+      'item watch': watch,
+    },
   } satisfies CLIConfig<typeof contract>;
 }
 
 // The procedure's tool description, which the generated commands show as their help line too.
 function getDescription(procedure: Parameters<typeof getMcpToolMeta>[0]): string {
   return getMcpToolMeta(procedure)?.description ?? '';
+}
+
+// The flag's values, which gunshi gives as a list when the flag repeats.
+function readRedirectURIs(value: unknown): string[] {
+  return Array.isArray(value) ? value.map(String) : [];
 }

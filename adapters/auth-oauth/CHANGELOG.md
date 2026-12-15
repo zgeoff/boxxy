@@ -1,5 +1,63 @@
 # Changelog
 
+## [0.9.16](https://github.com/zgeoff/boxxy/compare/@boxxy/auth-oauth@0.9.15...@boxxy/auth-oauth@0.9.16) (2026-12-15)
+
+### Miscellaneous Chores
+
+- **@boxxy/auth-oauth:** Synchronize boxxy versions
+
+## [0.9.15](https://github.com/zgeoff/boxxy/compare/@boxxy/auth-oauth@0.9.14...@boxxy/auth-oauth@0.9.15) (2026-12-15)
+
+### Miscellaneous Chores
+
+- **@boxxy/auth-oauth:** Synchronize boxxy versions
+
+## [0.9.14](https://github.com/zgeoff/boxxy/compare/@boxxy/auth-oauth@0.9.13...@boxxy/auth-oauth@0.9.14) (2026-12-14)
+
+### Miscellaneous Chores
+
+- **@boxxy/auth-oauth:** Synchronize boxxy versions
+
+## [0.9.13](https://github.com/zgeoff/boxxy/compare/@boxxy/auth-oauth@0.9.12...@boxxy/auth-oauth@0.9.13) (2026-12-14)
+
+### Features
+
+- **server:** restore the owner's auth admin procedures and commands
+  ([#517](https://github.com/zgeoff/boxxy/issues/517))
+  ([06f94be](https://github.com/zgeoff/boxxy/commit/06f94be0d08fa29cb784d5897be5fa5ab267105d))
+
+## [0.9.12](https://github.com/zgeoff/boxxy/compare/@boxxy/auth-oauth@0.9.11...@boxxy/auth-oauth@0.9.12) (2026-12-12)
+
+### Miscellaneous Chores
+
+- **@boxxy/auth-oauth:** Synchronize boxxy versions
+
+## [0.9.11](https://github.com/zgeoff/boxxy/compare/@boxxy/auth-oauth@0.9.10...@boxxy/auth-oauth@0.9.11) (2026-12-11)
+
+### Miscellaneous Chores
+
+- **@boxxy/auth-oauth:** Synchronize boxxy versions
+
+## [0.9.10](https://github.com/zgeoff/boxxy/compare/@boxxy/auth-oauth@0.9.9...@boxxy/auth-oauth@0.9.10) (2026-12-11)
+
+### Features
+
+- **server:** serve the contract's tools over mcp through the door
+  ([#506](https://github.com/zgeoff/boxxy/issues/506))
+  ([2356eb6](https://github.com/zgeoff/boxxy/commit/2356eb60cd109060f32b4b1455511e9d0cd8c4e5))
+
+## [0.9.9](https://github.com/zgeoff/boxxy/compare/@boxxy/auth-oauth@0.9.8...@boxxy/auth-oauth@0.9.9) (2026-12-11)
+
+### Miscellaneous Chores
+
+- **@boxxy/auth-oauth:** Synchronize boxxy versions
+
+## [0.9.8](https://github.com/zgeoff/boxxy/compare/@boxxy/auth-oauth@0.9.7...@boxxy/auth-oauth@0.9.8) (2026-12-11)
+
+### Miscellaneous Chores
+
+- **@boxxy/auth-oauth:** Synchronize boxxy versions
+
 ## [0.9.7](https://github.com/zgeoff/boxxy/compare/@boxxy/auth-oauth@0.9.6...@boxxy/auth-oauth@0.9.7) (2026-12-11)
 
 ### Miscellaneous Chores

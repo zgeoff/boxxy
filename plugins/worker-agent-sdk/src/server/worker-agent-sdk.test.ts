@@ -1,5 +1,5 @@
 import { expect, onTestFinished, spyOn, test } from 'bun:test';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import type { HostedAttempt, Reading, WorkerPort } from '@boxxy/model';
 import { waitFor } from '@zgeoff/testing';
@@ -790,6 +790,53 @@ test("it removes a forgotten attempt's worktree and session record, and reads th
     sessionRecord: false,
     reading: { kind: 'gone' },
     again: 'absent',
+  });
+});
+
+test('it leaves no session record behind a start it refused for a missing skill', async () => {
+  const ctx = setupTest();
+
+  const skills = await createGitRepo(ctx.gitEnv, [
+    { message: 'pinned', files: { 'skills/review/SKILL.md': 'Review the change.' } },
+  ]);
+
+  const [ref] = skills.commits;
+
+  invariant(ref !== undefined, 'the skills source has a first commit');
+
+  ctx.remotes.set('acme/skills', skills.path);
+
+  const worker = ctx.buildWorker([]);
+
+  const started = await worker.port.start(
+    buildMockStartRequest({
+      context: { item: 'bx-1', title: 'Fix', fields: {} },
+      settings: {
+        agent: 'builder',
+        model: 'claude-sonnet-4-5',
+        effort: 'high',
+        prompt: 'prompts/build.md',
+        tools: ['Read'],
+        skills: ['deploy'],
+      },
+      pluginSettings: { skills: { source: 'acme/skills', ref } },
+    }),
+  );
+
+  await worker.port.forget({ attemptId: 'at_1', session: null });
+
+  const sessions = path.join(ctx.root, 'sessions');
+
+  expect({
+    started: started.kind,
+    sessionRecords: existsSync(sessions) ? readdirSync(sessions) : [],
+    worktree: existsSync(getWorktreePath(ctx.root, 'at_1')),
+    skillsPlugin: existsSync(getSkillsPluginPath(ctx.root, 'at_1')),
+  }).toStrictEqual({
+    started: 'refused',
+    sessionRecords: [],
+    worktree: false,
+    skillsPlugin: false,
   });
 });
 
