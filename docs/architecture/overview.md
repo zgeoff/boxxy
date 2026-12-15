@@ -71,7 +71,9 @@ rolls back a settlement history write without a matching fact. See
 
 The optional OAuth adapter stores credentials and grants in SQLite. The agent worker keeps session
 records and worktrees on disk so it can resume with the same files on a later attempt and account
-for that attempt's [usage](records/attempt-usage.md).
+for that attempt's [usage](records/attempt-usage.md). It keeps them until dispatch
+[forgets the item's attempts](work/attempts.md#forgetting-an-ended-items-attempts) after the item
+ends.
 
 The server keeps loaded versions, drafts and try cleanup tracking in memory. After a restart, use
 `versions.put` to load a live version and resume refresh and claims. Dispatch needs the recipe's

@@ -117,3 +117,24 @@ The host rechecks the installed agent's permissions for the step, tools, and rep
 resuming. When you accept a deployment, you cannot check the repo of a future run or guarantee that
 the host's settings will still match. Keep the start checks on the resume path because permission to
 run again depends on those checks even when the session is on disk.
+
+## Forgetting an ended item's attempts
+
+Dispatch asks each attempt's worker to forget it once the item has ended and none of the item's
+attempts is still open. The worker then frees what it kept for the attempt, such as a session, a
+worktree or a host. Dispatch never forgets an attempt of an open item, so a later run can continue
+any earlier session. It waits for every attempt of the item, because continuations share one session
+and worktree, and an item's end only cancels the attempts still going.
+
+Each dispatch pass forgets after its ticks, even with no live version. The claim stores the worker
+and the function it runs on the attempt, so dispatch finds the worker without the claimed version.
+Dispatch calls the worker outside any store transaction, then marks the attempt forgotten when the
+worker answers `forgotten` or `absent`. The store keeps every attempt still to forget, so an item
+that ended while the server was down is forgotten on the first pass after a restart. When the server
+stops between the worker's answer and the mark, the next pass calls the worker again, and the worker
+answers `absent`.
+
+When the call throws, or no plug-in hosts the stored worker, dispatch stores the failure on the
+attempt and tries again on every later pass. The server logs a failure once, and again only when its
+text changes. An attempt claimed before the store kept its worker takes the worker from its
+`attempt.claimed` fact. When that fact is missing, the attempt's forget fails on every pass.

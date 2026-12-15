@@ -14,6 +14,9 @@ and ends as `published` once that item ends.
 - child item: the essay files a `proofread` item under the key `<essay key>/proofread`, and waits
   for it to end. The proofread item ends `clean`, or `marked` when the text holds `TODO`.
 - end: the essay ends `published`, with the draft's text and the proofread's outcome.
+- forget: once the essay and its proofread item end, dispatch forgets each of their attempts, and
+  the process worker frees the careful draft's worktree. Read it in the attempts of the run's store,
+  `boxxy.db` in the run folder, and in that folder's `processes/worktrees`.
 
 ## How a user reaches it
 
