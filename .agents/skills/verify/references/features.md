@@ -6,6 +6,8 @@
   steps and a child item to its end
 - [hold-item](feature-hold-item.md): An essay whose outline is refused holds, and the owner closes
   it
+- [watch-awaiting](feature-watch-awaiting.md): The owner watches the items that await a message, and
+  sees each one start and stop waiting
 
 ## Drafts and tries
 
