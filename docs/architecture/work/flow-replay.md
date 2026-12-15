@@ -80,6 +80,10 @@ the newest report the item sent before the wait began. The server then sends eac
 pair in the last read. So a watcher sees a change at the end of the pass that refreshed the item,
 and never sees a wait that starts and ends between two reads.
 
+The server keeps no queue of events for a watcher. It keeps the set it last sent each watcher, and
+sends the difference between that set and the last read. A watcher that reads slowly gets the net
+change since it last read, and misses a wait that started and ended in the meantime.
+
 The report tells the watcher what the flow asked for before it waited, so a report the flow sends
 later in the same wait never replaces it. The server keeps a pair's report from the read that first
 saw the pair. When a later evaluation still awaits the message, the store records the newest fact

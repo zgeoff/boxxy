@@ -779,37 +779,40 @@ test("#readAwaitingItems gives each message an open item awaits with the item's 
   ]);
 });
 
-test('#readAwaitingItems keeps the report from when the wait began after a later evaluation sends another', async () => {
-  const ctx = await setupTest();
+test.each(['nudge', 'constructor'])(
+  '#readAwaitingItems keeps the report from when the wait on %s began after a later evaluation sends another',
+  async (message) => {
+    const ctx = await setupTest();
 
-  const live = await ctx.putLive({
-    reports: true,
-    run: "async (item, steps, tools) => { tools.reports.status.send('status/' + item.fields.brief, { text: item.fields.brief }); await tools.messages.next('nudge'); return kit.end('done'); }",
-  });
+    const live = await ctx.putLive({
+      reports: true,
+      run: `async (item, steps, tools) => { tools.reports.status.send('status/' + item.fields.brief, { text: item.fields.brief }); await tools.messages.next('${message}'); return kit.end('done'); }`,
+    });
 
-  await ctx.file(live, { key: 'note-1', fields: { brief: 'asked' }, now: 1000 });
-  await ctx.refreshAll(live, 2000);
+    await ctx.file(live, { key: 'note-1', fields: { brief: 'asked' }, now: 1000 });
+    await ctx.refreshAll(live, 2000);
 
-  await editItem({
-    store: ctx.store,
-    key: 'note-1',
-    fields: { brief: 'later' },
-    live: live.hash,
-    now: 3000,
-  });
+    await editItem({
+      store: ctx.store,
+      key: 'note-1',
+      fields: { brief: 'later' },
+      live: live.hash,
+      now: 3000,
+    });
 
-  await ctx.refreshAll(live, 4000);
+    await ctx.refreshAll(live, 4000);
 
-  const awaiting = await ctx.readAwaitingItems();
+    const awaiting = await ctx.readAwaitingItems();
 
-  expect(awaiting).toStrictEqual([
-    {
-      item: 'note-1',
-      message: 'nudge',
-      report: { key: 'status/asked', name: 'status', value: { text: 'asked' } },
-    },
-  ]);
-});
+    expect(awaiting).toStrictEqual([
+      {
+        item: 'note-1',
+        message,
+        report: { key: 'status/asked', name: 'status', value: { text: 'asked' } },
+      },
+    ]);
+  },
+);
 
 test('#readAwaitingItems gives a null report for an awaiting item that sent none', async () => {
   const ctx = await setupTest();

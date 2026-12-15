@@ -15,7 +15,8 @@ export interface AwaitingFeed {
 }
 
 interface Watcher {
-  readonly push: (changes: readonly AwaitingChange[]) => void;
+  // tells the watch the feed's set changed
+  readonly wake: () => void;
 
   // the next change, once there is one; null once the watch ends
   readonly take: () => Promise<AwaitingChange | null>;
@@ -43,18 +44,23 @@ export async function createAwaitingFeed(store: DispatchStore): Promise<Awaiting
 
       awaiting = diff.awaiting;
 
+      if (diff.changes.length === 0) {
+        return;
+      }
+
       for (const watcher of watchers) {
-        watcher.push(diff.changes);
+        watcher.wake();
       }
     },
 
-    // The snapshot and the subscription happen in one synchronous step, so no read falls between
-    // them.
     createWatch: (signal) => {
-      const watcher = createWatcher(awaiting, () => {
-        watchers.delete(watcher);
-        signal.removeEventListener('abort', watcher.end);
-      });
+      const watcher = createWatcher(
+        () => awaiting,
+        () => {
+          watchers.delete(watcher);
+          signal.removeEventListener('abort', watcher.end);
+        },
+      );
 
       if (isClosed || signal.aborted) {
         watcher.end();
@@ -76,8 +82,12 @@ export async function createAwaitingFeed(store: DispatchStore): Promise<Awaiting
   };
 }
 
-function createWatcher(awaiting: readonly AwaitingItem[], onEnd: () => void): Watcher {
-  const queue: AwaitingChange[] = awaiting.map((entry) => ({
+// A watch keeps the set it last handed on, never a queue of changes, so a reader that falls behind
+// holds no more than two sets and gets the net change from what it last saw to the feed's set now.
+function createWatcher(readAwaiting: () => readonly AwaitingItem[], onEnd: () => void): Watcher {
+  let delivered = readAwaiting();
+
+  let pending: readonly AwaitingChange[] = delivered.map((entry) => ({
     kind: 'waiting',
     item: entry.item,
     message: entry.message,
@@ -95,22 +105,37 @@ function createWatcher(awaiting: readonly AwaitingItem[], onEnd: () => void): Wa
     woken.resolve();
   };
 
+  const readPending = (): void => {
+    if (pending.length > 0) {
+      return;
+    }
+
+    const diff = collectAwaitingChanges(delivered, readAwaiting());
+
+    delivered = diff.awaiting;
+    pending = diff.changes;
+  };
+
   return {
-    push: (changes) => {
-      if (changes.length === 0) {
-        return;
-      }
-
-      queue.push(...changes);
-
-      wake();
-    },
+    wake,
     take: async () => {
-      if (queue.length === 0 && !isEnded) {
+      for (;;) {
+        if (isEnded) {
+          return null;
+        }
+
+        readPending();
+
+        const [next, ...rest] = pending;
+
+        if (next !== undefined) {
+          pending = rest;
+
+          return next;
+        }
+
         await changed.promise;
       }
-
-      return isEnded ? null : (queue.shift() ?? null);
     },
     end: () => {
       if (isEnded) {

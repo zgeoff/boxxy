@@ -50,6 +50,56 @@ test('it streams waiting then stopped to a watch started before any pass for a w
   ]);
 });
 
+test('it hands a watch that fell behind the net change since its last read, with no wait that began and ended meanwhile', async () => {
+  const ctx = await setupTest();
+  const feed = await ctx.createFeed();
+
+  const watch = feed.createWatch(new AbortController().signal);
+
+  await ctx.store.withTransaction(async (transaction) => {
+    const { ended: _ended, ...item } = buildMockStoredItem({ key: 'memo-1' });
+
+    await transaction.writeItem(item);
+
+    await transaction.writeEvaluation({
+      item: 'memo-1',
+      changes: 1,
+      evaluation: buildMockStoredEvaluation({ awaits: ['approve'] }),
+      wanted: [],
+    });
+  });
+
+  await feed.runRead();
+
+  await ctx.store.withTransaction((transaction) =>
+    transaction.writeItemEnd({ key: 'memo-1', reason: 'Closed.', value: null }),
+  );
+
+  await feed.runRead();
+
+  await ctx.store.withTransaction(async (transaction) => {
+    const { ended: _ended, ...item } = buildMockStoredItem({ key: 'memo-2' });
+
+    await transaction.writeItem(item);
+
+    await transaction.writeEvaluation({
+      item: 'memo-2',
+      changes: 1,
+      evaluation: buildMockStoredEvaluation({ awaits: ['approve'] }),
+      wanted: [],
+    });
+  });
+
+  await feed.runRead();
+
+  const event = await watch.next();
+
+  expect(event).toStrictEqual({
+    done: false,
+    value: { kind: 'waiting', item: 'memo-2', message: 'approve', report: null },
+  });
+});
+
 test('it ends a watch that waits for a change once its signal aborts', async () => {
   const ctx = await setupTest();
   const feed = await ctx.createFeed();

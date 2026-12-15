@@ -405,10 +405,13 @@ interface AwaitsThroughInput {
 // else the newest sequence, which holds every report the evaluations before it sent. A wait the new
 // evaluation begins gets none, so its own report counts.
 function collectAwaitsThrough(input: AwaitsThroughInput): Record<string, number> {
+  // A Map, so a message named like an object's own property, such as `constructor`, finds no bound.
+  const through = new Map(Object.entries(input.through));
+
   return Object.fromEntries(
     input.next
       .filter((message) => input.awaits.includes(message))
-      .map((message) => [message, input.through[message] ?? input.newestSequence]),
+      .map((message) => [message, through.get(message) ?? input.newestSequence]),
   );
 }
 

@@ -18,7 +18,15 @@ export function formatWatchEvent(event: WatchEvent): string {
 }
 
 // A name the server passes on as the caller filed it can hold a line break, which would split one
-// event across lines, so a name with a control character prints quoted and escaped.
+// event across lines, so a name with a control character or a line separator prints quoted and
+// escaped. JSON escapes only the controls below U+0020, so the rest get their own escape.
 function formatWord(text: string): string {
-  return /\p{Cc}/u.test(text) ? JSON.stringify(text) : text;
+  if (!/[\p{Cc}\p{Zl}\p{Zp}]/u.test(text)) {
+    return text;
+  }
+
+  return JSON.stringify(text).replaceAll(
+    /[\p{Cc}\p{Zl}\p{Zp}]/gu,
+    (character) => `\\u${character.codePointAt(0)?.toString(16).padStart(4, '0')}`,
+  );
 }

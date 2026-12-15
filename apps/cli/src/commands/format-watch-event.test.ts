@@ -23,6 +23,16 @@ test.each([
     line: 'stopped  memo-1  approve',
   },
   {
+    name: 'an item key with a line separator',
+    event: { kind: 'stopped', item: 'memo\u2028second-line', message: 'approve' },
+    line: String.raw`stopped  "memo\u2028second-line"  approve`,
+  },
+  {
+    name: 'an item key with a next-line character',
+    event: { kind: 'stopped', item: 'memo\u0085second-line', message: 'approve' },
+    line: String.raw`stopped  "memo\u0085second-line"  approve`,
+  },
+  {
     name: 'an item key with a line break',
     event: { kind: 'stopped', item: 'memo\nsecond-line', message: 'approve' },
     line: String.raw`stopped  "memo\nsecond-line"  approve`,
