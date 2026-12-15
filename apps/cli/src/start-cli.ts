@@ -21,6 +21,9 @@ export interface StartCLIOptions {
   readonly serverToken: string | null;
   readonly fetch: typeof fetch;
   readonly io: CLIIO;
+
+  // a signal that aborts when the person presses Ctrl-C
+  readonly createInterruptSignal: () => AbortSignal;
 }
 
 // The path the server serves the contract's RPC handler under.
@@ -53,6 +56,7 @@ export function startCLI(options: StartCLIOptions): Promise<ExitCode> {
     io: options.io,
     createBundler: async () => createBunBundler({ plugins: await readPluginEntries(options.root) }),
     readWorkingTree: () => readWorkingTree(options.root, readGitPaths),
+    createInterruptSignal: options.createInterruptSignal,
   });
 }
 

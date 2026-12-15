@@ -5,7 +5,10 @@ import { buildCLIConfig } from './build-cli-config.ts';
 // and output schema.
 export function buildBoxxyCLISnapshot(): string {
   return buildCLISnapshot(
-    buildCLIConfig({ runBuild: rejectRun, runCheck: rejectRun, readFiles: rejectRun }),
+    buildCLIConfig(
+      { runBuild: rejectRun, runCheck: rejectRun, readFiles: rejectRun },
+      { runWatch: rejectRun },
+    ),
   );
 }
 

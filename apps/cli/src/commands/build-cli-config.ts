@@ -1,17 +1,17 @@
 import { contract, findCLIDescription } from '@boxxy/contract';
 import { getMcpToolMeta } from '@orpc/mcp';
 import type { CLIConfig, ExtraCommand } from '@zgeoff/orpc-cli';
-import type { LocalCommands } from '../types.ts';
+import type { LocalCommands, StreamCommands } from '../types.ts';
 import { formatPlan } from './format-plan.ts';
 import { formatTry } from './format-try.ts';
 import { formatWhy } from './format-why.ts';
 
 type Extra = ExtraCommand<typeof contract>;
 
-// The CLI's shape: one command per procedure. `build` and `check` run on the working tree, and
-// `plan` and `draft put` send its files, so each is written by hand in place of its generated
-// command.
-export function buildCLIConfig(local: LocalCommands) {
+// The CLI's shape: one command per procedure. `build` and `check` run on the working tree, `plan`
+// and `draft put` send its files, and `item watch` streams, which `@zgeoff/orpc-cli` can't, so
+// each is written by hand in place of its generated command.
+export function buildCLIConfig(local: LocalCommands, streams: StreamCommands) {
   const build: Extra = {
     description: getDescription(contract.build),
     args: {},
@@ -92,6 +92,17 @@ export function buildCLIConfig(local: LocalCommands) {
     },
   };
 
+  const watch: Extra = {
+    description: findCLIDescription(contract.item.watch)?.description ?? '',
+    args: {
+      awaiting: {
+        type: 'boolean',
+        description: 'Watch the items that wait on a message; the command needs it',
+      },
+    },
+    run: (context) => streams.runWatch(context),
+  };
+
   return {
     name: 'boxxy',
     contract,
@@ -114,7 +125,14 @@ export function buildCLIConfig(local: LocalCommands) {
       'item.why': { command: ['why'], positionals: ['item'], human: formatWhy },
       'try.get': { positionals: ['try'], human: formatTry },
     },
-    extra: { build, check, plan, 'draft put': draftPut, 'auth clients add': addClient },
+    extra: {
+      build,
+      check,
+      plan,
+      'draft put': draftPut,
+      'auth clients add': addClient,
+      'item watch': watch,
+    },
   } satisfies CLIConfig<typeof contract>;
 }
 

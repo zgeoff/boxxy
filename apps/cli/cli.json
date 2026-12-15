@@ -632,6 +632,9 @@
       "path": "item.send",
       "usage": "boxxy item send --item <string> --message <string> --value <json>"
     },
+    "item watch": {
+      "usage": "boxxy item watch [--awaiting]"
+    },
     "plan": {
       "usage": "boxxy plan [--sample <number>]"
     },
