@@ -57,6 +57,28 @@ export function createDispatcher(dependencies: DispatcherDependencies): Dispatch
     }
   };
 
+  // a late call that fails leaves the attempt for a later pass to call again
+  const writeLateForgotten = async (
+    call: Promise<'forgotten' | 'absent'>,
+    attemptId: string,
+  ): Promise<void> => {
+    try {
+      await call;
+    } catch {
+      return;
+    }
+
+    try {
+      await dependencies.store.withTransaction((transaction) =>
+        transaction.writeForgotten({ attemptId, at: dependencies.clock.now() }),
+      );
+    } catch (error) {
+      dependencies.log(
+        `the late forget of the attempt ${attemptId} answered, but marking it failed: ${describeThrown(error)}`,
+      );
+    }
+  };
+
   const runForget = async (
     port: WorkerPort,
     attempt: HostedAttempt,
@@ -75,8 +97,18 @@ export function createDispatcher(dependencies: DispatcherDependencies): Dispatch
       }, forgetDeadlineMs);
     });
 
+    const call = runUnansweredForget(port, attempt);
+
     try {
-      return await Promise.race([runUnansweredForget(port, attempt), deadline]);
+      return await Promise.race([call, deadline]);
+    } catch (error) {
+      // A late answer still counts, or a worker that always answers after the deadline would be
+      // called again on every pass.
+      if (error === late) {
+        void writeLateForgotten(call, attempt.attemptId);
+      }
+
+      throw error;
     } finally {
       cancel?.();
     }

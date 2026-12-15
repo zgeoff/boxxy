@@ -11,6 +11,7 @@ import { buildNoteDeployment } from '@boxxy/versions/test-utils/build-note-deplo
 import { buildSourceBundler } from '@boxxy/versions/test-utils/build-source-bundler';
 import { buildSourceFiles } from '@boxxy/versions/test-utils/build-source-files';
 import { createInProcessHost } from '@boxxy/versions/test-utils/create-in-process-host';
+import { waitFor } from '@zgeoff/testing';
 import { createFakeClock, runClockUntil } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
 import { createDrafts } from '../drafts/create-drafts.ts';
@@ -316,6 +317,58 @@ test('it logs a forget that never answers, and goes on with the next pass withou
       `the forget of the attempt ${attemptId} of note-1 failed: the worker gave no answer within 60 s`,
     ],
   });
+});
+
+test('it marks an attempt forgotten when its forget answers after the deadline, and calls it no more', async () => {
+  const ctx = await setupTest();
+  const version = await ctx.putLive();
+
+  const scripted = createScriptedWorker({
+    starts: [{ kind: 'started', session: 'ses_1', recorded: {} }],
+    readings: [
+      { kind: 'done', outcome: 'drafted', value: { text: 'A draft' }, usage: buildMockUsage() },
+    ],
+  });
+
+  const late = Promise.withResolvers<'forgotten'>();
+  let forgets = 0;
+
+  const worker: WorkerPort = {
+    ...scripted,
+    forget: () => {
+      forgets += 1;
+
+      return late.promise;
+    },
+  };
+
+  const dispatcher = ctx.startDispatcher(worker);
+  let passed = false;
+
+  await ctx.fileNote('note-1', version.hash);
+  await dispatcher.runPass();
+  await dispatcher.runPass();
+
+  const forgetting = (async () => {
+    await dispatcher.runPass();
+
+    passed = true;
+  })();
+
+  await runClockUntil(ctx.clock, () => passed, { maxMs: 120_000 });
+  await forgetting;
+
+  late.resolve('forgotten');
+
+  await waitFor(async () => {
+    const forgettable = await ctx.readForgettable();
+
+    expect(forgettable).toStrictEqual([]);
+  });
+
+  await dispatcher.runPass();
+
+  expect(forgets).toBe(1);
 });
 
 test('it forgets, after a restart with no version live, an item that ended before the restart', async () => {
