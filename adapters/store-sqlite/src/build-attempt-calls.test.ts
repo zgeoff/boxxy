@@ -1360,7 +1360,7 @@ test('it keeps an attempt whose forget failed forgettable, with the failure', as
   ]);
 });
 
-test('it checks for open attempts once per forgettable read, not once per attempt', async () => {
+test('it finds the items with an open attempt once per forgettable read, through the state index', async () => {
   const ctx = await setupTest();
 
   const queries = spyOn(ctx.sqlite, 'query');
@@ -1373,11 +1373,15 @@ test('it checks for open attempts once per forgettable read, not once per attemp
 
   invariant(statement !== undefined, 'the read ran no statement on forgotten_at');
 
-  const plan = ctx.sqlite.query(`EXPLAIN QUERY PLAN ${statement}`).all();
+  const plan = z
+    .array(z.object({ detail: z.string() }))
+    .parse(ctx.sqlite.query(`EXPLAIN QUERY PLAN ${statement}`).all())
+    .map((step) => step.detail);
 
-  expect(plan).not.toContainEqual(
-    expect.objectContaining({ detail: expect.stringContaining('CORRELATED') }),
-  );
+  expect(plan).toIncludeAllMembers([
+    'LIST SUBQUERY 1',
+    'SEARCH open USING COVERING INDEX attempts_by_state (state=?)',
+  ]);
 });
 
 test('#runForgets forgets each attempt of an ended item with its session, and leaves none to forget', async () => {

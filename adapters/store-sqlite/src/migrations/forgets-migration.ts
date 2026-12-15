@@ -28,6 +28,9 @@ const statements = [
     )`,
 
   sql`CREATE INDEX attempts_to_forget ON attempts (item, claimed_at) WHERE forgotten_at IS NULL`,
+
+  // finds the items with an open attempt without reading every attempt the store has held
+  sql`CREATE INDEX attempts_by_state ON attempts (state, item)`,
 ];
 
 export const forgetsMigration: Migration = {
