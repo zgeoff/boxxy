@@ -3,6 +3,7 @@ import {
   claimNext,
   collectRecipeRanWith,
   runAttemptTick,
+  runForgets,
   runRefresh,
 } from '@boxxy/dispatch';
 import type { DispatchStore, StoredAttempt } from '@boxxy/dispatch';
@@ -25,14 +26,15 @@ export interface DispatcherDependencies {
 }
 
 export interface Dispatcher {
-  // Refreshes each stale item, claims every run a seat is free for, then moves each open attempt on
-  // by one tick. Run one pass at a time, so each attempt gets one tick at a time.
+  // Refreshes each stale item, claims every run a seat is free for, moves each open attempt on by one
+  // tick, then forgets the attempts of each ended item with none open. Run one pass at a time, so
+  // each attempt gets one tick at a time.
   readonly runPass: () => Promise<void>;
 }
 
 // Dispatch's loop over the store. Versions live only in the server's memory, so after a restart
 // the pass refreshes and claims nothing until a put makes a version live, and leaves an attempt
-// whose version the server no longer keeps where it is.
+// whose version the server no longer keeps where it is. A forget needs no version.
 export function createDispatcher(dependencies: DispatcherDependencies): Dispatcher {
   const versions = dependencies.versions;
   const findVersion = versions.find;
@@ -139,6 +141,20 @@ export function createDispatcher(dependencies: DispatcherDependencies): Dispatch
       for (const attempt of attempts) {
         await runLogged(`the tick of the attempt ${attempt.attemptId}`, () => runTick(attempt));
       }
+
+      await runLogged('the forget', async () => {
+        const failures = await runForgets({
+          store: dependencies.store,
+          findWorker: (worker, runs) => dependencies.workers.findWorker(worker, runs)?.port ?? null,
+          now: dependencies.clock.now(),
+        });
+
+        for (const failure of failures) {
+          dependencies.log(
+            `the forget of the attempt ${failure.attemptId} of ${failure.item} failed: ${failure.failure}`,
+          );
+        }
+      });
     },
   };
 }
