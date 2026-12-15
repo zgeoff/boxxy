@@ -31,7 +31,8 @@ async function setupTest() {
   const drafts = createDrafts();
   const live = createLiveVersion();
   const logs: string[] = [];
-  const awaiting = createAwaitingFeed(store);
+
+  const awaiting = await createAwaitingFeed(store);
 
   const worker = createScriptedWorker({
     starts: [{ kind: 'started', session: 'ses_1', recorded: {} }],

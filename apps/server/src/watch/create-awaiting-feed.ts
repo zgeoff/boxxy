@@ -22,16 +22,22 @@ interface Watcher {
   readonly end: () => void;
 }
 
-// The awaiting set as the last read left it, and the watches it hands each change to.
-export function createAwaitingFeed(store: DispatchStore): AwaitingFeed {
-  let awaiting: readonly AwaitingItem[] = [];
+// The awaiting set as the last read left it, and the watches it hands each change to. It reads the
+// store before it returns, so a watch that starts before the first pass still gets each wait the
+// store held, and a `stopped` for each one that pass finds gone.
+export async function createAwaitingFeed(store: DispatchStore): Promise<AwaitingFeed> {
+  const readAwaiting = () =>
+    store.withTransaction((transaction) => transaction.readAwaitingItems());
+
+  let awaiting = await readAwaiting();
+
   let isClosed = false;
 
   const watchers = new Set<Watcher>();
 
   return {
     runRead: async () => {
-      const read = await store.withTransaction((transaction) => transaction.readAwaitingItems());
+      const read = await readAwaiting();
 
       const diff = collectAwaitingChanges(awaiting, read);
 

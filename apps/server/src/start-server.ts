@@ -30,11 +30,11 @@ import { createAwaitingFeed } from './watch/create-awaiting-feed.ts';
 
 // Starts the server with the parts the server install picks, or throws at start-up with each part
 // that can't start.
-export function startServer(parts: ServerParts): Promise<RunningServer> {
+export async function startServer(parts: ServerParts): Promise<RunningServer> {
   const refusals = collectStartRefusals(parts.plugins, parts.middleware);
 
   if (refusals.length > 0) {
-    return Promise.reject(new Error(`the server can't start: ${refusals.join('; ')}`));
+    throw new Error(`the server can't start: ${refusals.join('; ')}`);
   }
 
   const clock = systemClock;
@@ -58,7 +58,8 @@ export function startServer(parts: ServerParts): Promise<RunningServer> {
 
   const tries = createTryEnds({ store: parts.store, plugins: parts.plugins, log });
   const drafts = createDrafts();
-  const awaiting = createAwaitingFeed(parts.store);
+
+  const awaiting = await createAwaitingFeed(parts.store);
 
   const router = buildServedRouter({
     versions,
@@ -156,7 +157,7 @@ export function startServer(parts: ServerParts): Promise<RunningServer> {
     ),
   ];
 
-  return Promise.resolve({
+  return {
     url: listener.url.origin,
     serveMCP: mcp.serveMCP,
     stop: async () => {
@@ -169,7 +170,7 @@ export function startServer(parts: ServerParts): Promise<RunningServer> {
 
       evaluators.stopAll();
     },
-  });
+  };
 }
 
 function writeLogLine(line: string): void {

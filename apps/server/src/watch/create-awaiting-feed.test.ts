@@ -1,4 +1,6 @@
 import { expect, test } from 'bun:test';
+import { buildMockStoredEvaluation } from '@boxxy/dispatch/test-utils/build-mock-stored-evaluation';
+import { buildMockStoredItem } from '@boxxy/dispatch/test-utils/build-mock-stored-item';
 import { createSQLiteStore } from '@boxxy/store-sqlite';
 import { createTestStoreDatabase } from '@boxxy/store-sqlite/test-utils/create-test-store-database';
 import { createAwaitingFeed } from './create-awaiting-feed.ts';
@@ -6,15 +8,55 @@ import { createAwaitingFeed } from './create-awaiting-feed.ts';
 async function setupTest() {
   const sqlite = await createTestStoreDatabase();
 
-  return { feed: createAwaitingFeed(createSQLiteStore(sqlite)) };
+  const store = createSQLiteStore(sqlite);
+
+  return { store, createFeed: () => createAwaitingFeed(store) };
 }
+
+test('it streams waiting then stopped to a watch started before any pass for a wait that ends before the first pass', async () => {
+  const ctx = await setupTest();
+
+  await ctx.store.withTransaction(async (transaction) => {
+    const { ended: _ended, ...item } = buildMockStoredItem({ key: 'memo-1' });
+
+    await transaction.writeItem(item);
+
+    await transaction.writeEvaluation({
+      item: 'memo-1',
+      changes: 1,
+      evaluation: buildMockStoredEvaluation({ awaits: ['approve'] }),
+      wanted: [],
+    });
+  });
+
+  const feed = await ctx.createFeed();
+
+  const watch = feed.createWatch(new AbortController().signal);
+
+  await ctx.store.withTransaction((transaction) =>
+    transaction.writeItemEnd({ key: 'memo-1', reason: 'Closed.', value: null }),
+  );
+
+  await feed.runRead();
+
+  const events = [await watch.next(), await watch.next()];
+
+  expect(events).toStrictEqual([
+    {
+      done: false,
+      value: { kind: 'waiting', item: 'memo-1', message: 'approve', report: null },
+    },
+    { done: false, value: { kind: 'stopped', item: 'memo-1', message: 'approve' } },
+  ]);
+});
 
 test('it ends a watch that waits for a change once its signal aborts', async () => {
   const ctx = await setupTest();
+  const feed = await ctx.createFeed();
 
   const abort = new AbortController();
 
-  const watch = ctx.feed.createWatch(abort.signal);
+  const watch = feed.createWatch(abort.signal);
   const next = watch.next();
 
   abort.abort();
@@ -26,11 +68,12 @@ test('it ends a watch that waits for a change once its signal aborts', async () 
 
 test('it ends a watch that waits for a change once the feed closes', async () => {
   const ctx = await setupTest();
+  const feed = await ctx.createFeed();
 
-  const watch = ctx.feed.createWatch(new AbortController().signal);
+  const watch = feed.createWatch(new AbortController().signal);
   const next = watch.next();
 
-  ctx.feed.close();
+  feed.close();
 
   const ended = await next;
 
@@ -39,10 +82,11 @@ test('it ends a watch that waits for a change once the feed closes', async () =>
 
 test('it ends at once a watch that starts after the feed closes', async () => {
   const ctx = await setupTest();
+  const feed = await ctx.createFeed();
 
-  ctx.feed.close();
+  feed.close();
 
-  const watch = ctx.feed.createWatch(new AbortController().signal);
+  const watch = feed.createWatch(new AbortController().signal);
 
   const ended = await watch.next();
 

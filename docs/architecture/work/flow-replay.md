@@ -84,8 +84,9 @@ refreshed the item, and never sees a wait that starts and ends between two reads
 pair's report from the read that first saw the pair, because the report tells the watcher what the
 flow asked for before it waited.
 
-The server keeps the last read in memory. After a restart, the first watcher gets no event until the
-first dispatch pass ends. Stopping the server ends each watch.
+The server keeps the last read in memory. It reads the store once before it serves any call, so a
+watcher that connects after a restart gets each wait the store holds, and a `stopped` event at the
+first pass for each wait that ended. Stopping the server ends each watch.
 
 ## Verdicts and intents
 
