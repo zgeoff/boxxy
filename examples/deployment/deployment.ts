@@ -2,6 +2,7 @@ import { defineDeployment, defineItemType, definePool } from '@boxxy/kit';
 import { reporterJsonlPlugin } from '@boxxy/reporter-jsonl';
 import { z } from 'zod';
 import { essayFlow } from './src/flows/essay-flow.ts';
+import { memoFlow } from './src/flows/memo-flow.ts';
 import { proofreadFlow } from './src/flows/proofread-flow.ts';
 import { draft } from './src/writing/draft.ts';
 import { outline } from './src/writing/outline.ts';
@@ -20,11 +21,17 @@ export const proofreadItem = defineItemType({
   flow: proofreadFlow,
 });
 
+export const memo = defineItemType({
+  name: 'memo',
+  schema: z.object({ text: z.string().min(1) }),
+  flow: memoFlow,
+});
+
 // The bundler loads the default export of this file as the deployment.
 const deployment = defineDeployment({
   name: 'example',
   plugins: [writingPlugin, reporterJsonlPlugin],
-  itemTypes: [essay, proofreadItem],
+  itemTypes: [essay, proofreadItem, memo],
   limits: [],
   pools: [
     definePool({
