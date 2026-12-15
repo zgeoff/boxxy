@@ -74,12 +74,15 @@ reads the same stream from the beginning.
 
 To see which items wait on a message, call `item.watch` with `awaiting: true`. At the end of each
 dispatch pass, the server reads the message names each open item's stored evaluation awaits, with
-the newest report the item sent. It then sends each watcher a `stopped` event for each pair of item
-and message name that left the set since the last read, and a `waiting` event for each pair that
-joined it. A new watcher first gets a `waiting` event for each pair in the last read. So a watcher
-sees a change at the end of the pass that refreshed the item, and never sees a wait that starts and
-ends between two reads. The server keeps a pair's report from the read that first saw the pair,
-because the report tells the watcher what the flow asked for before it waited.
+the newest report the item sent before the wait began. When a later evaluation still awaits the
+message, the store records the newest fact sequence before that evaluation, so a report the flow
+sends later in the same wait never replaces the first, even after a restart. The server then sends
+each watcher a `stopped` event for each pair of item and message name that left the set since the
+last read, and a `waiting` event for each pair that joined it. A new watcher first gets a `waiting`
+event for each pair in the last read. So a watcher sees a change at the end of the pass that
+refreshed the item, and never sees a wait that starts and ends between two reads. The server keeps a
+pair's report from the read that first saw the pair, because the report tells the watcher what the
+flow asked for before it waited.
 
 The server keeps the last read in memory. After a restart, the first watcher gets no event until the
 first dispatch pass ends. Stopping the server ends each watch.

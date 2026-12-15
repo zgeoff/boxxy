@@ -28,17 +28,34 @@ type ItemCalls = Pick<
 
 const openStates = ['starting', 'reconciling', 'running', 'closing'] as const;
 
-// The item's newest `report.sent` fact as JSON text, or null. The unary plus drops the key's text
+// Each message each open item awaits, with the item's newest `report.sent` fact as JSON text, or
+// null, up to the bound its wait keeps in `awaits_through`. The unary plus drops the key's text
 // affinity, which would keep SQLite off the outbox's index by item and read every fact per item.
-const newestReportFact = sql`(
-  SELECT fact FROM outbox
-  WHERE json_extract(fact, '$.item') = +items.key AND json_extract(fact, '$.type') = 'report.sent'
-  ORDER BY sequence DESC
-  LIMIT 1
-)`;
+const readAwaitingRows = sql`
+  SELECT items.key AS key, awaited.value AS message, (
+    SELECT fact FROM outbox
+    WHERE json_extract(fact, '$.item') = +items.key
+      AND json_extract(fact, '$.type') = 'report.sent'
+      AND sequence <= coalesce(
+        (SELECT bound.value FROM json_each(item_evaluations.awaits_through) AS bound
+          WHERE bound.key = awaited.value),
+        sequence
+      )
+    ORDER BY sequence DESC
+    LIMIT 1
+  ) AS report
+  FROM items
+  JOIN item_evaluations ON item_evaluations.item = items.key
+  JOIN json_each(item_evaluations.awaits) AS awaited
+  WHERE items.state = 'open'
+  ORDER BY items.filed_at, items.key, awaited.key
+`;
 
-const factTextSchema = z.string().nullable();
-const awaitsSchema = z.array(z.string());
+const awaitingRowSchema = z.object({
+  key: z.string(),
+  message: z.string(),
+  report: z.string().nullable(),
+});
 
 // The store's calls on items, inside one transaction.
 export function buildItemCalls(db: Kysely<StoreTables>): ItemCalls {
@@ -174,25 +191,16 @@ export function buildItemCalls(db: Kysely<StoreTables>): ItemCalls {
     },
 
     readAwaitingItems: async () => {
-      const rows = await db
-        .selectFrom('items')
-        .innerJoin('item_evaluations', 'item_evaluations.item', 'items.key')
-        .select(['items.key', 'item_evaluations.awaits'])
-        .select(newestReportFact.as('report'))
-        .where('items.state', '=', 'open')
-        .where('item_evaluations.awaits', 'is not', null)
-        .where('item_evaluations.awaits', '!=', '[]')
-        .orderBy('items.filed_at')
-        .orderBy('items.key')
-        .execute();
+      const read = await readAwaitingRows.execute(db);
 
-      return rows.flatMap((row) => {
-        const fact = factTextSchema.parse(row.report);
-        const report = fact === null ? null : toSentReport(fact);
+      return read.rows.map((each) => {
+        const row = awaitingRowSchema.parse(each);
 
-        return awaitsSchema
-          .parse(parseJSON(row.awaits ?? '[]'))
-          .map((message) => ({ item: row.key, message, report }));
+        return {
+          item: row.key,
+          message: row.message,
+          report: row.report === null ? null : toSentReport(row.report),
+        };
       });
     },
 

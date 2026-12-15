@@ -218,7 +218,7 @@ export interface StoreTransaction {
   readonly readItems: (read: ItemsRead) => Promise<readonly StoredItem[]>;
 
   // Each message each open item's stored evaluation awaits, oldest filing first, with the item's
-  // newest `report.sent` fact.
+  // newest `report.sent` fact from the evaluation that began the wait or an earlier one.
   readonly readAwaitingItems: () => Promise<readonly AwaitingItem[]>;
 
   // Writes the parts the edit gives, and adds 1 to the item's change count.
@@ -522,7 +522,7 @@ export interface AwaitingItem {
   readonly item: string;
   readonly message: string;
 
-  // the item's newest report; null when it sent none
+  // the item's newest report sent before the wait began; null when it sent none
   readonly report: SentReport | null;
 }
 

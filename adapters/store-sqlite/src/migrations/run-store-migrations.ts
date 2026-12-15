@@ -2,6 +2,7 @@ import type { Database } from 'bun:sqlite';
 import { buildSQLiteDialect } from '@zgeoff/kysely-bun-sqlite';
 import { Kysely, sql } from 'kysely';
 import { Migrator } from 'kysely/migration';
+import { awaitsThroughMigration } from './awaits-through-migration.ts';
 import { copiesMigration } from './copies-migration.ts';
 import { dispatchTablesMigration } from './dispatch-tables-migration.ts';
 import { forgetsMigration } from './forgets-migration.ts';
@@ -39,6 +40,7 @@ const migrations = {
   '0003-items': itemsMigration,
   '0004-copies': copiesMigration,
   '0005-forgets': forgetsMigration,
+  '0006-awaits-through': awaitsThroughMigration,
 };
 
 async function runMigrator(db: Kysely<unknown>): Promise<void> {
