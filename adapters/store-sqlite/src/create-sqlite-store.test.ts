@@ -382,6 +382,11 @@ test('it writes a claim as a starting attempt with its seats, and removes the wa
         history_at_return: null,
         started_at: null,
         last_activity_at: null,
+        worker: run.ranWith.worker,
+        function: run.ranWith.function,
+        forgotten_at: null,
+        forget_failure: null,
+        forget_failed_at: null,
       },
     ],
     seats: [

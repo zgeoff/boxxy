@@ -7,6 +7,10 @@ export interface WorkerScript {
 
   // the answers to the reads, in order
   readonly readings: readonly Reading[];
+
+  // the answers to the forgets, in order, where an error rejects the forget; each forget past the
+  // list answers `forgotten`
+  readonly forgets?: readonly ('forgotten' | 'absent' | Error)[];
 }
 
 export interface ScriptedWorker extends WorkerPort {
@@ -17,11 +21,12 @@ export interface ScriptedWorker extends WorkerPort {
   readonly requests: readonly StartRequest[];
 }
 
-// A worker that answers each start and each read with the script's next answer, stops and forgets
-// every attempt, and records each call and each start request.
+// A worker that answers each start, read and forget with the script's next answer, stops every
+// attempt, and records each call and each start request.
 export function createScriptedWorker(script: WorkerScript): ScriptedWorker {
   const starts = [...script.starts];
   const readings = [...script.readings];
+  const forgets = [...(script.forgets ?? [])];
   const calls: string[] = [];
   const requests: StartRequest[] = [];
 
@@ -55,7 +60,9 @@ export function createScriptedWorker(script: WorkerScript): ScriptedWorker {
     forget: (attempt) => {
       calls.push(`forget ${attempt.attemptId}`);
 
-      return Promise.resolve('forgotten');
+      const answer = forgets.shift() ?? 'forgotten';
+
+      return answer instanceof Error ? Promise.reject(answer) : Promise.resolve(answer);
     },
   };
 }

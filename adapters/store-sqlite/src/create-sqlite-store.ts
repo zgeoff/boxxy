@@ -291,6 +291,8 @@ async function writeClaim(db: Kysely<StoreTables>, claim: ClaimWrite): Promise<s
       version: claim.run.version,
       pool: claim.run.pool,
       continues: claim.run.continues,
+      worker: claim.run.ranWith.worker,
+      function: claim.run.ranWith.function,
       state: 'starting',
       input: JSON.stringify(claim.run.input),
       wanted_at: claim.run.wantedAt,
