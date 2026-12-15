@@ -32,6 +32,10 @@ const child = startSpawn(['git', 'status', '--short'], { cwd: '.', env: process.
 console.log(await child.stdout.text());
 ```
 
+Pass `startSpawn` from the server's entry file to each plug-in that runs commands, such as
+`workerProcess` and `workerAgentSdk`. The plug-ins never spawn a process themselves, so a test can
+pass them a fake.
+
 ## Features
 
 - **Piped output:** Read the child's stdout and stderr as streams.
