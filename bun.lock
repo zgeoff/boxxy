@@ -20,6 +20,7 @@
         "@zgeoff/oxfmt-config": "catalog:",
         "@zgeoff/oxlint-config": "catalog:",
         "@zgeoff/rig": "catalog:",
+        "@zgeoff/std": "catalog:",
         "@zgeoff/testing": "catalog:",
         "knip": "catalog:",
         "lefthook": "catalog:",
@@ -82,6 +83,10 @@
     },
     "adapters/git-subprocess": {
       "name": "@boxxy/git-subprocess",
+      "version": "0.9.16",
+    },
+    "adapters/spawn-subprocess": {
+      "name": "@boxxy/spawn-subprocess",
       "version": "0.9.16",
     },
     "adapters/store-sqlite": {
@@ -492,6 +497,8 @@
     "@boxxy/server": ["@boxxy/server@workspace:apps/server"],
 
     "@boxxy/sink-jsonl": ["@boxxy/sink-jsonl@workspace:plugins/sink-jsonl"],
+
+    "@boxxy/spawn-subprocess": ["@boxxy/spawn-subprocess@workspace:adapters/spawn-subprocess"],
 
     "@boxxy/store-sqlite": ["@boxxy/store-sqlite@workspace:adapters/store-sqlite"],
 

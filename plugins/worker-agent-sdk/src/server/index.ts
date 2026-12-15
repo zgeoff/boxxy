@@ -11,6 +11,8 @@ export type {
   GitAccess,
   HostDependencies,
   Spawn,
+  SpawnedProcess,
   SpawnOptions,
   WorkerAgentSdkConfig,
+  WorkerAgentSdkDependencies,
 } from './types.ts';

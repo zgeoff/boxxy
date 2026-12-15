@@ -12,6 +12,13 @@ export interface WorkerProcessConfig {
   readonly processes: readonly ProcessBody[];
 }
 
+// what the server install passes to the plug-in; the remote URL defaults to GitHub
+export type WorkerProcessDependencies = Pick<
+  ProcessHostDependencies,
+  'clock' | 'spawn' | 'gitEnv'
+> &
+  Partial<Pick<ProcessHostDependencies, 'toRemoteURL'>>;
+
 export interface ProcessHostDependencies {
   readonly clock: Clock;
 

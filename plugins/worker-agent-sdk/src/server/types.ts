@@ -102,6 +102,10 @@ export interface HostDependencies {
   readonly toRemoteURL: (repo: string) => string;
 }
 
+// what the server install passes to the plug-in; the rest default to the SDK's query and GitHub
+export type WorkerAgentSdkDependencies = Pick<HostDependencies, 'clock' | 'spawn' | 'gitEnv'> &
+  Partial<Pick<HostDependencies, 'runQuery' | 'toRemoteURL'>>;
+
 export interface SpawnOptions {
   readonly cwd: string;
   readonly env: Readonly<Record<string, string | undefined>>;
@@ -110,11 +114,18 @@ export interface SpawnOptions {
   readonly detached?: boolean;
 }
 
+// what the plug-in reads of a subprocess it started
+export interface SpawnedProcess {
+  readonly pid: number;
+  readonly stdout: { readonly text: () => Promise<string> };
+  readonly stderr: { readonly text: () => Promise<string> };
+  readonly exited: Promise<number>;
+  readonly exitCode: number | null;
+  readonly signalCode: string | number | null;
+}
+
 // Starts a subprocess with its output piped and its input closed.
-export type Spawn = (
-  argv: readonly string[],
-  options: SpawnOptions,
-) => Bun.Subprocess<'ignore', 'pipe', 'pipe'>;
+export type Spawn = (argv: readonly string[], options: SpawnOptions) => SpawnedProcess;
 
 // what the workspace code needs to reach a repo's mirror
 export interface GitAccess {

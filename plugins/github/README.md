@@ -39,8 +39,9 @@ export const mergeV1 = defineRecipe(merge, {
 ```ts
 import { github } from '@boxxy/github/server';
 import { startServer } from '@boxxy/server';
+import { systemClock } from '@zgeoff/std';
 
-const plugin = github({ app: githubApp, repos: ['acme/widgets'], fetch });
+const plugin = github({ app: githubApp, repos: ['acme/widgets'], fetch }, { clock: systemClock });
 const server = await startServer({ ...parts, plugins: [plugin] });
 ```
 

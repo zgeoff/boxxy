@@ -13,12 +13,12 @@ import {
   runGit,
 } from '@zgeoff/testing/git';
 import invariant from 'tiny-invariant';
-import { startSpawn } from '../index.ts';
 import { buildMockSessionError } from '../test-utils/build-mock-session-error.ts';
 import { buildMockSessionResult } from '../test-utils/build-mock-session-result.ts';
 import { buildMockStartRequest } from '../test-utils/build-mock-start-request.ts';
 import { buildStubQuery } from '../test-utils/build-stub-query.ts';
 import type { QueryScript } from '../test-utils/build-stub-query.ts';
+import { startSpawn } from '../test-utils/start-spawn.ts';
 import { getSessionRecordPath } from './get-session-record-path.ts';
 import { getSkillsPluginPath } from './get-skills-plugin-path.ts';
 import { getWorktreePath } from './get-worktree-path.ts';

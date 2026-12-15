@@ -8,7 +8,7 @@ import {
   probeFolder,
   repoNameSchema,
 } from '@boxxy/worker-agent-sdk/server';
-import type { GitAccess } from '@boxxy/worker-agent-sdk/server';
+import type { GitAccess, SpawnedProcess } from '@boxxy/worker-agent-sdk/server';
 import { z } from 'zod';
 import type { ProcessHostDependencies } from './types.ts';
 
@@ -172,7 +172,7 @@ export function createProcessHost(
 async function readExit(
   body: ProcessBody,
   folder: string,
-  child: Bun.Subprocess<'ignore', 'pipe', 'pipe'>,
+  child: SpawnedProcess,
   running: Running,
 ): Promise<void> {
   try {

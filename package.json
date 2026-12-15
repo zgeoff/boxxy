@@ -112,6 +112,7 @@
     "@zgeoff/oxfmt-config": "catalog:",
     "@zgeoff/oxlint-config": "catalog:",
     "@zgeoff/rig": "catalog:",
+    "@zgeoff/std": "catalog:",
     "@zgeoff/testing": "catalog:",
     "knip": "catalog:",
     "lefthook": "catalog:",

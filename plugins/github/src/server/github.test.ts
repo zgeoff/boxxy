@@ -7,7 +7,6 @@ import { z } from 'zod';
 import { createFakeGithub } from '../test-utils/create-fake-github.ts';
 import type { FakeGithubState } from '../test-utils/create-fake-github.ts';
 import { mockNetwork } from '../test-utils/mock-network.ts';
-import { githubLimits } from './github-port/constants.ts';
 import { github } from './github.ts';
 
 // An App key made for the test, so no key sits in the repo and the JWT is really signed.
@@ -503,8 +502,9 @@ test('it signs the App JWT at the time of the clock it is given', async () => {
 
   expect(ctx.readJwtTimes()).toStrictEqual([
     {
-      iat: 1_700_000_000 - githubLimits.jwtStartEarlySeconds,
-      exp: 1_700_000_000 + githubLimits.jwtLifetimeSeconds,
+      // a minute before the clock, and nine minutes after it
+      iat: 1_699_999_940,
+      exp: 1_700_000_540,
       iss: '1234',
     },
   ]);
