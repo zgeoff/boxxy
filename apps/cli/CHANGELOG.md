@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.9.16](https://github.com/zgeoff/boxxy/compare/@boxxy/cli@0.9.15...@boxxy/cli@0.9.16) (2026-12-15)
+
+### Features
+
+- **contract:** add item.watch with an awaiting filter
+  ([#534](https://github.com/zgeoff/boxxy/issues/534))
+  ([286e70e](https://github.com/zgeoff/boxxy/commit/286e70e51187458f3e3176051be6c97a0ad8a4d1))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/bundler-bun bumped to 0.9.16
+    - @boxxy/contract bumped to 0.9.16
+    - @boxxy/engine bumped to 0.9.16
+    - @boxxy/model bumped to 0.9.16
+    - @boxxy/versions bumped to 0.9.16
+
 ## [0.9.15](https://github.com/zgeoff/boxxy/compare/@boxxy/cli@0.9.14...@boxxy/cli@0.9.15) (2026-12-15)
 
 ### Miscellaneous Chores
