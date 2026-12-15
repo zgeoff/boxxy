@@ -33,8 +33,8 @@ console.log(await child.stdout.text());
 ```
 
 Pass `startSpawn` from the server's entry file to each plug-in that runs commands, such as
-`workerProcess` and `workerAgentSdk`. The plug-ins never spawn a process themselves, so a test can
-pass them a fake.
+`workerProcess` and `workerAgentSdk`. The plug-ins never spawn a process themselves, so you can pass
+them a fake in a test.
 
 ## Features
 
