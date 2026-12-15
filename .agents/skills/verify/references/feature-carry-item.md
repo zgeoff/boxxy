@@ -19,7 +19,7 @@ and ends as `published` once that item ends.
   `forget_failure` with
   `bun verify exec -- sqlite3 .wringer/runs/<run>/boxxy.db 'SELECT attempt_id, forgotten_at, forget_failure FROM attempts'`,
   where `<run>` is the newest folder in `.wringer/runs`. Then list
-  `.wringer/runs/<run>/processes/worktrees`, which no longer holds the careful draft's folder.
+  `.wringer/runs/<run>/processes/worktrees`, and check that the careful draft's folder is gone.
 
 ## How a user reaches it
 

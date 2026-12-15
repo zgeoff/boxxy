@@ -126,8 +126,8 @@ worktree or a host. Dispatch never forgets an attempt of an open item, so a late
 any earlier session. It waits for every attempt of the item, because continuations share one session
 and worktree, and an item's end only cancels the attempts still going.
 
-Each dispatch pass forgets after its ticks, even with no live version. The claim stores the worker
-and the function it runs on the attempt, so dispatch finds the worker without the claimed version.
+Each dispatch pass forgets after its ticks, even with no live version. Dispatch stores the worker
+and the worker's function with each claim, so it finds the worker without the claimed version.
 Dispatch calls the worker outside any store transaction, then marks the attempt forgotten when the
 worker answers `forgotten` or `absent`. The store keeps every attempt still to forget, so dispatch
 forgets an item that ended before a restart. When all the item's attempts had closed by the restart,
@@ -141,7 +141,8 @@ When the call throws or no plug-in hosts the stored worker, dispatch stores the 
 attempt, and a later pass calls the worker again. When the worker gives no answer within a minute,
 dispatch stores that failure too and moves on, so a worker that never answers delays one pass but
 never stops dispatch. Dispatch leaves that call waiting and starts no second call for the attempt
-until the first one ends. A late answer marks the attempt forgotten, and a late failure lets a later
-pass call the worker again. The server logs a failure once, and again only when its text changes. An
-attempt claimed before the store kept its worker takes the worker from its `attempt.claimed` fact.
-When that fact is missing, the attempt's forget fails on every pass.
+until the first one ends. When the worker answers late, dispatch marks the attempt forgotten, and
+when the call fails late, a later pass calls the worker again. The server logs a failure once, and
+again only when its text changes. For an attempt claimed before the store kept its worker, dispatch
+reads the worker from the attempt's `attempt.claimed` fact. When that fact is missing, the attempt's
+forget fails on every pass.

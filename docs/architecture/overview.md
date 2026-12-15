@@ -86,8 +86,8 @@ for its current pass to finish before scheduling the next one, even after a pass
 version, dispatch runs refresh and claim steps before moving open attempts forward. Then, with or
 without a live version, it
 [forgets the attempts](work/attempts.md#forgetting-an-ended-items-attempts) of each ended item with
-none open. Delivery reads committed facts for sinks and sends selected facts to reporters, so
-downstream receipt can lag behind a successful write.
+none open. Delivery reads committed facts for sinks and sends selected facts to reporters on its own
+pass, so a sink or reporter can get a fact some time after its write.
 
 The owner tests a draft in a try. The server pins the try's work items to the draft version. When a
 draft expires, the server puts open items from its tracked tries on hold. For a tracked try, the
