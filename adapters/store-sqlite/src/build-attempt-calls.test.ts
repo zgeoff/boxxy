@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { expect, spyOn, test } from 'bun:test';
 import { claimNext, closeItem, runAttemptTick, runForgets, writeCancel } from '@boxxy/dispatch';
 import type { StoredAttempt, WantedRun } from '@boxxy/dispatch';
 import { buildMockStartRequest } from '@boxxy/dispatch/test-utils/build-mock-start-request';
@@ -123,6 +123,7 @@ async function setupTest() {
     });
 
   return {
+    sqlite,
     store,
     policy,
     query: (statement: string) => sqlite.query(statement).all(),
@@ -1357,6 +1358,26 @@ test('it keeps an attempt whose forget failed forgettable, with the failure', as
       failure: 'the host is down',
     },
   ]);
+});
+
+test('it checks for open attempts once per forgettable read, not once per attempt', async () => {
+  const ctx = await setupTest();
+
+  const queries = spyOn(ctx.sqlite, 'query');
+
+  await ctx.readForgettable();
+
+  const statement = queries.mock.calls
+    .map(([text]) => text)
+    .find((text) => text.includes('forgotten_at'));
+
+  invariant(statement !== undefined, 'the read ran no statement on forgotten_at');
+
+  const plan = ctx.sqlite.query(`EXPLAIN QUERY PLAN ${statement}`).all();
+
+  expect(plan).not.toContainEqual(
+    expect.objectContaining({ detail: expect.stringContaining('CORRELATED') }),
+  );
 });
 
 test('#runForgets forgets each attempt of an ended item with its session, and leaves none to forget', async () => {

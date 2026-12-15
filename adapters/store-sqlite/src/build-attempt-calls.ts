@@ -90,16 +90,13 @@ export function buildAttemptCalls(db: Kysely<StoreTables>): AttemptCalls {
         .where('attempts.forgotten_at', 'is', null)
         .where('items.state', '=', 'ended')
         .where('attempts.state', 'not in', openStates)
-        .where((eb) =>
-          eb.not(
-            eb.exists(
-              eb
-                .selectFrom('attempts as open')
-                .select('open.attempt_id')
-                .whereRef('open.item', '=', 'attempts.item')
-                .where('open.state', 'in', openStates),
-            ),
-          ),
+        .where(
+          'attempts.item',
+          'not in',
+          db
+            .selectFrom('attempts as open')
+            .select('open.item')
+            .where('open.state', 'in', openStates),
         )
         .orderBy('attempts.claimed_at')
         .orderBy('attempts.attempt_id')
