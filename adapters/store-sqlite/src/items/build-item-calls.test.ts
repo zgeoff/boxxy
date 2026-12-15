@@ -208,6 +208,7 @@ async function setupTest() {
     readItems: () => read((transaction) => transaction.readItems({})),
     readHistory: (item: string) => read((transaction) => transaction.readHistory(item)),
     readStaleItems: () => read((transaction) => transaction.readStaleItems()),
+    readAwaitingItems: () => read((transaction) => transaction.readAwaitingItems()),
     readWantedRuns: () => read((transaction) => transaction.readWantedRuns()),
     readFacts: () =>
       read((transaction) => transaction.readFacts({ after: 0, through: null, limit: 100 })),
@@ -754,6 +755,67 @@ test('#runRefresh writes each report entry with report.sent, and evaluates the i
       reporter: 'notify',
     },
   ]);
+});
+
+test("#readAwaitingItems gives each message an open item awaits with the item's newest report", async () => {
+  const ctx = await setupTest();
+
+  const live = await ctx.putLive({
+    reports: true,
+    run: "async (item, steps, tools) => { tools.reports.status.send('status/1', { text: 'drafted' }); tools.reports.status.send('status/2', { text: 'ready' }); await tools.messages.next('nudge'); return kit.end('done'); }",
+  });
+
+  await ctx.file(live, { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 });
+  await ctx.refreshAll(live, 2000);
+
+  const awaiting = await ctx.readAwaitingItems();
+
+  expect(awaiting).toStrictEqual([
+    {
+      item: 'note-1',
+      message: 'nudge',
+      report: { key: 'status/2', name: 'status', value: { text: 'ready' } },
+    },
+  ]);
+});
+
+test('#readAwaitingItems gives a null report for an awaiting item that sent none', async () => {
+  const ctx = await setupTest();
+
+  const live = await ctx.putLive({
+    run: "async (item, steps, tools) => { await tools.messages.next('nudge'); return kit.end('done'); }",
+  });
+
+  await ctx.file(live, { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 });
+  await ctx.refreshAll(live, 2000);
+
+  const awaiting = await ctx.readAwaitingItems();
+
+  expect(awaiting).toStrictEqual([{ item: 'note-1', message: 'nudge', report: null }]);
+});
+
+test('#readAwaitingItems leaves out an ended item and an item that awaits no message', async () => {
+  const ctx = await setupTest();
+
+  const live = await ctx.putLive({
+    run: "async (item, steps, tools) => { if (item.fields.brief === 'wait') { await tools.messages.next('nudge'); } await steps.draft.start('draft/1', { brief: item.fields.brief }); }",
+  });
+
+  await ctx.file(live, { key: 'note-1', fields: { brief: 'wait' }, now: 1000 });
+  await ctx.file(live, { key: 'note-2', fields: { brief: 'Say hello' }, now: 1000 });
+  await ctx.refreshAll(live, 2000);
+
+  await closeItem({
+    store: ctx.store,
+    key: 'note-1',
+    reason: 'Not needed.',
+    live: live.hash,
+    now: 3000,
+  });
+
+  const awaiting = await ctx.readAwaitingItems();
+
+  expect(awaiting).toStrictEqual([]);
 });
 
 test('#runRefresh writes nothing and evaluates again when the change count moved during the evaluation', async () => {

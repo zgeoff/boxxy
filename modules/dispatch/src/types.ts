@@ -217,6 +217,10 @@ export interface StoreTransaction {
   // oldest filing first
   readonly readItems: (read: ItemsRead) => Promise<readonly StoredItem[]>;
 
+  // Each message each open item's stored evaluation awaits, oldest filing first, with the item's
+  // newest `report.sent` fact.
+  readonly readAwaitingItems: () => Promise<readonly AwaitingItem[]>;
+
   // Writes the parts the edit gives, and adds 1 to the item's change count.
   readonly writeItemEdit: (edit: ItemEdit) => Promise<void>;
 
@@ -511,6 +515,25 @@ export interface ItemsRead {
 
   // true for open items alone, false for ended items alone
   readonly live?: boolean;
+}
+
+// one message an open item's flow awaits
+export interface AwaitingItem {
+  readonly item: string;
+  readonly message: string;
+
+  // the item's newest report; null when it sent none
+  readonly report: SentReport | null;
+}
+
+export interface SentReport {
+  readonly key: string;
+
+  // the report's name in the flow
+  readonly name: string;
+
+  // as the report's schema parsed it
+  readonly value: unknown;
 }
 
 // a key with an attempt open, or a filing key whose item is open, with the effect that holds it

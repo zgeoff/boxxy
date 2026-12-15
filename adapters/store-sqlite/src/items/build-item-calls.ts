@@ -1,7 +1,8 @@
-import type { GoingKey, StoreTransaction, StoredItem } from '@boxxy/dispatch';
+import type { GoingKey, SentReport, StoreTransaction, StoredItem } from '@boxxy/dispatch';
 import { itemFiledSchema } from '@boxxy/model';
 import type { ItemVersion } from '@boxxy/model';
 import { isRecord } from '@zgeoff/std';
+import { sql } from 'kysely';
 import type { Kysely, Selectable } from 'kysely';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
@@ -19,12 +20,25 @@ type ItemCalls = Pick<
   | 'writeItemEnd'
   | 'writeLiveChange'
   | 'readStaleItems'
+  | 'readAwaitingItems'
   | 'readCause'
   | 'readFilings'
   | 'readGoing'
 >;
 
 const openStates = ['starting', 'reconciling', 'running', 'closing'] as const;
+
+// The item's newest `report.sent` fact as JSON text, or null. The unary plus drops the key's text
+// affinity, which would keep SQLite off the outbox's index by item and read every fact per item.
+const newestReportFact = sql`(
+  SELECT fact FROM outbox
+  WHERE json_extract(fact, '$.item') = +items.key AND json_extract(fact, '$.type') = 'report.sent'
+  ORDER BY sequence DESC
+  LIMIT 1
+)`;
+
+const factTextSchema = z.string().nullable();
+const awaitsSchema = z.array(z.string());
 
 // The store's calls on items, inside one transaction.
 export function buildItemCalls(db: Kysely<StoreTables>): ItemCalls {
@@ -159,6 +173,29 @@ export function buildItemCalls(db: Kysely<StoreTables>): ItemCalls {
       return rows.map((row) => row.key);
     },
 
+    readAwaitingItems: async () => {
+      const rows = await db
+        .selectFrom('items')
+        .innerJoin('item_evaluations', 'item_evaluations.item', 'items.key')
+        .select(['items.key', 'item_evaluations.awaits'])
+        .select(newestReportFact.as('report'))
+        .where('items.state', '=', 'open')
+        .where('item_evaluations.awaits', 'is not', null)
+        .where('item_evaluations.awaits', '!=', '[]')
+        .orderBy('items.filed_at')
+        .orderBy('items.key')
+        .execute();
+
+      return rows.flatMap((row) => {
+        const fact = factTextSchema.parse(row.report);
+        const report = fact === null ? null : toSentReport(fact);
+
+        return awaitsSchema
+          .parse(parseJSON(row.awaits ?? '[]'))
+          .map((message) => ({ item: row.key, message, report }));
+      });
+    },
+
     readCause: async (item) => {
       const row = await db
         .selectFrom('item_evaluations')
@@ -263,6 +300,14 @@ const filingsSchema = z.array(z.string());
 
 function parseFilings(text: string): string[] {
   return filingsSchema.parse(parseJSON(text));
+}
+
+const sentReportSchema = z.object({ key: z.string(), report: z.string(), value: z.unknown() });
+
+function toSentReport(fact: string): SentReport {
+  const sent = sentReportSchema.parse(parseJSON(fact));
+
+  return { key: sent.key, name: sent.report, value: sent.value ?? null };
 }
 
 // an item with no stored evaluation filed nothing
