@@ -5,13 +5,7 @@ import { systemClock, toExactOptional } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { buildServedRouter } from './calls/build-served-router.ts';
 import { createMCPHandler } from './calls/create-mcp-handler.ts';
-import {
-  dispatchIntervalMs,
-  forgetDeadlineMs,
-  outboxBatchSize,
-  rpcPrefix,
-  sendIntervalMs,
-} from './constants.ts';
+import { dispatchIntervalMs, outboxBatchSize, rpcPrefix, sendIntervalMs } from './constants.ts';
 import { createDispatcher } from './dispatch/create-dispatcher.ts';
 import { createDrafts } from './drafts/create-drafts.ts';
 import { makeExpiryPass } from './drafts/make-expiry-pass.ts';
@@ -113,7 +107,6 @@ export function startServer(parts: ServerParts): Promise<RunningServer> {
     live,
     workers: buildHostedWorkers(parts.plugins, functionWorker),
     clock,
-    forgetDeadlineMs,
     log,
   });
 

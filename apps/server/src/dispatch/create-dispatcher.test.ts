@@ -11,7 +11,7 @@ import { buildNoteDeployment } from '@boxxy/versions/test-utils/build-note-deplo
 import { buildSourceBundler } from '@boxxy/versions/test-utils/build-source-bundler';
 import { buildSourceFiles } from '@boxxy/versions/test-utils/build-source-files';
 import { createInProcessHost } from '@boxxy/versions/test-utils/create-in-process-host';
-import { createFakeClock } from '@zgeoff/testing/clock';
+import { createFakeClock, runClockUntil } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
 import { createDrafts } from '../drafts/create-drafts.ts';
 import { makeExpiryPass } from '../drafts/make-expiry-pass.ts';
@@ -60,7 +60,6 @@ async function setupTest() {
         writer,
       ),
       clock,
-      forgetDeadlineMs: 5,
       log: (line) => {
         logs.push(line);
       },
@@ -290,12 +289,21 @@ test('it logs a forget that never answers, and goes on with the next pass withou
   });
 
   const dispatcher = ctx.startDispatcher(worker);
+  let passes = 0;
 
   await ctx.fileNote('note-1', version.hash);
   await dispatcher.runPass();
   await dispatcher.runPass();
-  await dispatcher.runPass();
-  await dispatcher.runPass();
+
+  const forgetting = (async () => {
+    await dispatcher.runPass();
+    await dispatcher.runPass();
+
+    passes += 2;
+  })();
+
+  await runClockUntil(ctx.clock, () => passes === 2, { maxMs: 120_000 });
+  await forgetting;
 
   const attemptId = worker.requests[0]?.attemptId;
 
@@ -305,7 +313,7 @@ test('it logs a forget that never answers, and goes on with the next pass withou
   }).toStrictEqual({
     forgets: [`forget ${attemptId}`],
     logs: [
-      `the forget of the attempt ${attemptId} of note-1 failed: the worker gave no answer within 5 ms`,
+      `the forget of the attempt ${attemptId} of note-1 failed: the worker gave no answer within 60 s`,
     ],
   });
 });

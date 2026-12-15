@@ -12,6 +12,7 @@ import type { Evaluator, Version, Versions } from '@boxxy/engine';
 import type { HostedAttempt, WorkerPort } from '@boxxy/model';
 import type { Clock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
+import { forgetDeadlineMs } from '../constants.ts';
 import type { HostedWorkers } from '../plugins/build-hosted-workers.ts';
 import type { LiveVersion } from '../versions/create-live-version.ts';
 
@@ -21,9 +22,6 @@ export interface DispatcherDependencies {
   readonly live: LiveVersion;
   readonly workers: HostedWorkers;
   readonly clock: Clock;
-
-  // how long a pass waits on a worker's forget before it records the forget as failed and goes on
-  readonly forgetDeadlineMs: number;
 
   // one line, for a failure the pass carries on past
   readonly log: (line: string) => void;
@@ -63,26 +61,24 @@ export function createDispatcher(dependencies: DispatcherDependencies): Dispatch
     port: WorkerPort,
     attempt: HostedAttempt,
   ): Promise<'forgotten' | 'absent'> => {
-    const deadlineMs = dependencies.forgetDeadlineMs;
-
-    const late = new Error(`the worker gave no answer within ${deadlineMs} ms`);
+    const late = new Error(`the worker gave no answer within ${forgetDeadlineMs / 1000} s`);
 
     if (unansweredForgets.has(attempt.attemptId)) {
       throw late;
     }
 
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    let cancel: (() => void) | undefined;
 
     const deadline = new Promise<never>((_resolve, reject) => {
-      timer = setTimeout(() => {
+      cancel = dependencies.clock.schedule(() => {
         reject(late);
-      }, deadlineMs);
+      }, forgetDeadlineMs);
     });
 
     try {
       return await Promise.race([runUnansweredForget(port, attempt), deadline]);
     } finally {
-      clearTimeout(timer);
+      cancel?.();
     }
   };
 
