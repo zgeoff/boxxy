@@ -44,7 +44,7 @@
       "@zgeoff/oxlint-config": "0.16.9",
       "@zgeoff/rig": "0.3.17",
       "@zgeoff/std": "0.8.2",
-      "@zgeoff/testing": "0.5.7",
+      "@zgeoff/testing": "0.5.8",
       "elysia": "2.0.0-rc.5",
       "exact-mirror": "1.2.8",
       "gunshi": "1.0.0-rc.13",
