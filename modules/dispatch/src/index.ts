@@ -11,6 +11,7 @@ export { collectWantedRuns } from './evaluations/collect-wanted-runs.ts';
 export { runRefresh } from './evaluations/run-refresh.ts';
 export { writeEvaluation } from './evaluations/write-evaluation.ts';
 export { closeItem } from './items/close-item.ts';
+export { collectAwaitingChanges } from './items/collect-awaiting-changes.ts';
 export { editItem } from './items/edit-item.ts';
 export { fileCopy } from './items/file-copy.ts';
 export { fileItem } from './items/file-item.ts';
@@ -32,6 +33,7 @@ export type { UnplacedRun, WantedRunsInput } from './evaluations/collect-wanted-
 export type { RefreshInput } from './evaluations/run-refresh.ts';
 export type { EvaluationWritten, WriteEvaluationInput } from './evaluations/write-evaluation.ts';
 export type { CloseItemInput, Closed } from './items/close-item.ts';
+export type { AwaitingChange, AwaitingDiff } from './items/collect-awaiting-changes.ts';
 export type { WantedState } from './items/collect-wanted-states.ts';
 export type { Why, WhyInput } from './items/read-why.ts';
 export type { EditItemInput, Edited } from './items/edit-item.ts';
