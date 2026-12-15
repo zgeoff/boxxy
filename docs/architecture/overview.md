@@ -26,10 +26,10 @@ delivery outside the store.
 
 ## From a request to a claim
 
-The CLI and MCP tools share the served API. Before executing a procedure, the server validates its
-input against the contract and runs middleware. A streamed procedure, such as `item.watch`, passes
-both once, when the caller connects. When the middleware chain refuses a call, the server records
-`call.refused` and skips the procedure. See
+The CLI and MCP tools share the served API, except that `item.watch` has no MCP tool. Before
+executing a procedure, the server validates its input against the contract and runs middleware. A
+streamed procedure, such as `item.watch`, passes both once, when the caller connects. When the
+middleware chain refuses a call, the server records `call.refused` and skips the procedure. See
 [access checks and delegated calls](system/access-control.md) before changing this boundary.
 
 With `item.file`, the caller gets confirmation of a new filing once the server commits the item and

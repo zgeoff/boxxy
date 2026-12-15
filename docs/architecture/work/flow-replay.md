@@ -73,16 +73,19 @@ reads the same stream from the beginning.
 ## Watching the items that await a message
 
 To see which items wait on a message, call `item.watch` with `awaiting: true`. At the end of each
-dispatch pass, the server reads the message names each open item's stored evaluation awaits, with
-the newest report the item sent before the wait began. The server then sends each watcher a
-`stopped` event for each pair of item and message name that left the set since the last read, and a
-`waiting` event for each pair that joined it. A new watcher first gets a `waiting` event for each
-pair in the last read. So a watcher sees a change at the end of the pass that refreshed the item,
-and never sees a wait that starts and ends between two reads.
+dispatch pass, the server reads each pair of an open item and a message name that the item's stored
+evaluation awaits, with the newest report the item sent before the wait began. A new watcher first
+gets a `waiting` event for each pair in the last read. The server then keeps, for each watcher, the
+set of pairs it has sent. After each read, it sends the watcher a `stopped` event for each pair that
+left that set, and a `waiting` event for each pair that joined it. So a watcher sees a change at the
+end of the pass that refreshed the item. A wait that starts and ends between two reads, or between
+two of a slow watcher's reads, sends no event. The server keeps no queue of events, so a slow
+watcher costs no more memory than its set.
 
-The server keeps no queue of events for a watcher. It keeps the set it last sent each watcher, and
-sends the difference between that set and the last read. A watcher that reads slowly gets the net
-change since it last read, and misses a wait that started and ended in the meantime.
+A watcher that connects after an item's wait ended, but before the next read, gets `waiting` for the
+pair and then `stopped` at that read. See
+[access control](../system/access-control.md#streamed-calls) for how a streamed call passes the
+middleware.
 
 The report tells the watcher what the flow asked for before it waited, so a report the flow sends
 later in the same wait never replaces it. The server keeps a pair's report from the read that first

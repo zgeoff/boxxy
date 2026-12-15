@@ -44,6 +44,6 @@ bun verify boxxy run -- item watch
 - `boxxy wait` waits until the item's verdict leaves `waiting`, and a memo stays `waiting` until its
   answer arrives, so `wait` on an unanswered memo runs to its deadline. Read the memo's wait with
   `bun verify boxxy run -- why memo-tides`.
-- A watch connected after the memo's answer prints nothing for that memo. It prints `stopped` only
-  while it runs.
+- A watch connected after the dispatch pass that read the memo's answer prints nothing for that
+  memo. One connected between the answer and that pass prints `waiting`, then `stopped`.
 - Each check files a new memo, so replace `memo-tides` with a key no earlier check in the run used.
