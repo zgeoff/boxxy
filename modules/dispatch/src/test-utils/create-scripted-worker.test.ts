@@ -47,6 +47,16 @@ test('it answers each forget with the script, then forgotten once the script run
   ]);
 });
 
+test('it leaves a forget the script answers never unanswered, and answers the next', async () => {
+  const worker = createScriptedWorker({ starts: [], readings: [], forgets: ['never', 'absent'] });
+  const first = worker.forget({ attemptId: 'at_1', session: 'ses_1' });
+
+  const second = await worker.forget({ attemptId: 'at_2', session: 'ses_2' });
+  const firstAnswer = await Promise.race([first, Promise.resolve('unanswered')]);
+
+  expect({ firstAnswer, second }).toStrictEqual({ firstAnswer: 'unanswered', second: 'absent' });
+});
+
 test('it throws on a read the script has no answer left for', () => {
   const worker = createScriptedWorker({ starts: [], readings: [] });
 

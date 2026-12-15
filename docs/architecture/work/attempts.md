@@ -134,7 +134,10 @@ that ended while the server was down is forgotten on the first pass after a rest
 stops between the worker's answer and the mark, the next pass calls the worker again, and the worker
 answers `absent`.
 
-When the call throws, or no plug-in hosts the stored worker, dispatch stores the failure on the
-attempt and tries again on every later pass. The server logs a failure once, and again only when its
-text changes. An attempt claimed before the store kept its worker takes the worker from its
-`attempt.claimed` fact. When that fact is missing, the attempt's forget fails on every pass.
+When the call throws, gives no answer within a minute, or no plug-in hosts the stored worker,
+dispatch stores the failure on the attempt and tries again on a later pass. A pass waits on no
+forget past that minute, so a worker that never answers holds up no other work, and dispatch calls
+that worker for the attempt again only once its earlier call has answered. The server logs a failure
+once, and again only when its text changes. An attempt claimed before the store kept its worker
+takes the worker from its `attempt.claimed` fact. When that fact is missing, the attempt's forget
+fails on every pass.

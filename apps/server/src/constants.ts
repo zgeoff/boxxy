@@ -4,6 +4,9 @@ export const sendIntervalMs = 1000;
 // the time between the end of one pass of dispatch and the start of the next
 export const dispatchIntervalMs = 200;
 
+// how long a dispatch pass waits on a worker's forget before it records the forget as failed
+export const forgetDeadlineMs = 60 * 1000;
+
 // the most facts in one batch to a sink, and in one read for a reporter
 export const outboxBatchSize = 100;
 

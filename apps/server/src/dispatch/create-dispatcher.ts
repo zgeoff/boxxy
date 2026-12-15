@@ -9,6 +9,7 @@ import {
 import type { DispatchStore, StoredAttempt } from '@boxxy/dispatch';
 import { describeThrown } from '@boxxy/engine';
 import type { Evaluator, Version, Versions } from '@boxxy/engine';
+import type { HostedAttempt, WorkerPort } from '@boxxy/model';
 import type { Clock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import type { HostedWorkers } from '../plugins/build-hosted-workers.ts';
@@ -20,6 +21,9 @@ export interface DispatcherDependencies {
   readonly live: LiveVersion;
   readonly workers: HostedWorkers;
   readonly clock: Clock;
+
+  // how long a pass waits on a worker's forget before it records the forget as failed and goes on
+  readonly forgetDeadlineMs: number;
 
   // one line, for a failure the pass carries on past
   readonly log: (line: string) => void;
@@ -38,6 +42,49 @@ export interface Dispatcher {
 export function createDispatcher(dependencies: DispatcherDependencies): Dispatcher {
   const versions = dependencies.versions;
   const findVersion = versions.find;
+
+  // the attempts whose forget has not answered yet, which a later pass does not call again
+  const unansweredForgets = new Set<string>();
+
+  const runUnansweredForget = async (
+    port: WorkerPort,
+    attempt: HostedAttempt,
+  ): Promise<'forgotten' | 'absent'> => {
+    unansweredForgets.add(attempt.attemptId);
+
+    try {
+      return await port.forget(attempt);
+    } finally {
+      unansweredForgets.delete(attempt.attemptId);
+    }
+  };
+
+  const runForget = async (
+    port: WorkerPort,
+    attempt: HostedAttempt,
+  ): Promise<'forgotten' | 'absent'> => {
+    const deadlineMs = dependencies.forgetDeadlineMs;
+
+    const late = new Error(`the worker gave no answer within ${deadlineMs} ms`);
+
+    if (unansweredForgets.has(attempt.attemptId)) {
+      throw late;
+    }
+
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
+    const deadline = new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(() => {
+        reject(late);
+      }, deadlineMs);
+    });
+
+    try {
+      return await Promise.race([runUnansweredForget(port, attempt), deadline]);
+    } finally {
+      clearTimeout(timer);
+    }
+  };
 
   const runClaims = async (live: Version): Promise<void> => {
     for (;;) {
@@ -145,7 +192,13 @@ export function createDispatcher(dependencies: DispatcherDependencies): Dispatch
       await runLogged('the forget', async () => {
         const failures = await runForgets({
           store: dependencies.store,
-          findWorker: (worker, runs) => dependencies.workers.findWorker(worker, runs)?.port ?? null,
+          findWorker: (worker, runs) => {
+            const port = dependencies.workers.findWorker(worker, runs)?.port;
+
+            return port === undefined
+              ? null
+              : { ...port, forget: (attempt) => runForget(port, attempt) };
+          },
           now: dependencies.clock.now(),
         });
 

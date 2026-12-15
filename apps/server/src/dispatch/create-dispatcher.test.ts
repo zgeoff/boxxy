@@ -60,6 +60,7 @@ async function setupTest() {
         writer,
       ),
       clock,
+      forgetDeadlineMs: 5,
       log: (line) => {
         logs.push(line);
       },
@@ -273,6 +274,39 @@ test('it logs a failed forget once, and forgets the attempt on a later pass', as
     forgets: [`forget ${attemptId}`, `forget ${attemptId}`, `forget ${attemptId}`],
     logs: [`the forget of the attempt ${attemptId} of note-1 failed: the host is down`],
     forgettable: [],
+  });
+});
+
+test('it logs a forget that never answers, and goes on with the next pass without calling it again', async () => {
+  const ctx = await setupTest();
+  const version = await ctx.putLive();
+
+  const worker = createScriptedWorker({
+    starts: [{ kind: 'started', session: 'ses_1', recorded: {} }],
+    readings: [
+      { kind: 'done', outcome: 'drafted', value: { text: 'A draft' }, usage: buildMockUsage() },
+    ],
+    forgets: ['never'],
+  });
+
+  const dispatcher = ctx.startDispatcher(worker);
+
+  await ctx.fileNote('note-1', version.hash);
+  await dispatcher.runPass();
+  await dispatcher.runPass();
+  await dispatcher.runPass();
+  await dispatcher.runPass();
+
+  const attemptId = worker.requests[0]?.attemptId;
+
+  expect({
+    forgets: worker.calls.filter((call) => call.startsWith('forget')),
+    logs: ctx.logs,
+  }).toStrictEqual({
+    forgets: [`forget ${attemptId}`],
+    logs: [
+      `the forget of the attempt ${attemptId} of note-1 failed: the worker gave no answer within 5 ms`,
+    ],
   });
 });
 
