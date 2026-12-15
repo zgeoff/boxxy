@@ -1,11 +1,8 @@
 import type { WorkerPort } from '@boxxy/model';
 import type { ForgettableAttempt } from '../types.ts';
+import type { FindForgetWorker } from './types.ts';
 
-// the worker the claim named and the function or process its recipe runs; null for a worker no
-// plug-in hosts
-export type FindForgetWorker = (worker: string, runs: string | null) => WorkerPort | null;
-
-export type ForgetWorker =
+type ForgetWorker =
   | { readonly kind: 'found'; readonly port: WorkerPort }
   | { readonly kind: 'missing'; readonly failure: string };
 

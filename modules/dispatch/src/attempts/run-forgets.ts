@@ -2,7 +2,7 @@ import { describeThrown } from '@boxxy/engine';
 import { match } from 'ts-pattern';
 import type { DispatchStore, ForgettableAttempt } from '../types.ts';
 import { pickForgetWorker } from './pick-forget-worker.ts';
-import type { FindForgetWorker } from './pick-forget-worker.ts';
+import type { FindForgetWorker } from './types.ts';
 
 export interface ForgetsInput {
   readonly store: DispatchStore;
