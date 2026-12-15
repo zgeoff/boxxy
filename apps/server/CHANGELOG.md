@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.9.15](https://github.com/zgeoff/boxxy/compare/@boxxy/server@0.9.14...@boxxy/server@0.9.15) (2026-12-15)
+
+
+### Bug Fixes
+
+* **dispatch:** forget an ended item's attempts ([#531](https://github.com/zgeoff/boxxy/issues/531)) ([457cb38](https://github.com/zgeoff/boxxy/commit/457cb3846a09dfa5a1e1f7145e7e730da42aef91))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @boxxy/auth-oauth bumped to 0.9.15
+    * @boxxy/auth-token bumped to 0.9.15
+    * @boxxy/bundler-bun bumped to 0.9.15
+    * @boxxy/contract bumped to 0.9.15
+    * @boxxy/dispatch bumped to 0.9.15
+    * @boxxy/engine bumped to 0.9.15
+    * @boxxy/evaluator-subprocess bumped to 0.9.15
+    * @boxxy/kit bumped to 0.9.15
+    * @boxxy/model bumped to 0.9.15
+    * @boxxy/store-sqlite bumped to 0.9.15
+    * @boxxy/versions bumped to 0.9.15
+
 ## [0.9.14](https://github.com/zgeoff/boxxy/compare/@boxxy/server@0.9.13...@boxxy/server@0.9.14) (2026-12-14)
 
 ### Features
