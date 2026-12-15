@@ -10,7 +10,8 @@ owner closes the held essay, and it ends with the reason the owner gave.
 - close: `item close` ends the held essay, and the record gains its `item.ended` fact with the
   owner's reason.
 - forget: dispatch keeps the held essay's settled outline attempt until the close ends the essay,
-  then forgets it. Read it in the attempts of the run's store, `boxxy.db` in the run folder.
+  then forgets it. Read the attempt's `forgotten_at` before and after the close, with the `sqlite3`
+  command in [carry-item](feature-carry-item.md).
 - retry: `run retry` on the outline's key answers `key_not_used_up`, because the flow holds on its
   own and the outline used none of its budget. You can't drive it to a new outline, because the
   outline's rule refuses the same essay again.

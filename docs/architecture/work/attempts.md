@@ -137,11 +137,11 @@ that attempt on only once the server holds the attempt's claimed version again, 
 that version. When the server stops between the worker's answer and the mark, the next pass calls
 the worker again, and the worker answers `absent`.
 
-When the call throws, gives no answer within a minute, or no plug-in hosts the stored worker,
-dispatch stores the failure on the attempt and tries again on a later pass. A pass waits at most
-that minute on each forget, one forget at a time, so a worker that never answers delays the pass but
-never stops dispatch. While that call waits, dispatch doesn't call the worker for the attempt again.
-When the call answers late, dispatch marks the attempt forgotten. When it fails, a later pass calls
-the worker again. The server logs a failure once, and again only when its text changes. An attempt
-claimed before the store kept its worker takes the worker from its `attempt.claimed` fact. When that
-fact is missing, the attempt's forget fails on every pass.
+When the call throws or no plug-in hosts the stored worker, dispatch stores the failure on the
+attempt, and a later pass calls the worker again. When the worker gives no answer within a minute,
+dispatch stores that failure too and moves on, so a worker that never answers delays one pass but
+never stops dispatch. Dispatch leaves that call waiting and starts no second call for the attempt
+until the first one ends. A late answer marks the attempt forgotten, and a late failure lets a later
+pass call the worker again. The server logs a failure once, and again only when its text changes. An
+attempt claimed before the store kept its worker takes the worker from its `attempt.claimed` fact.
+When that fact is missing, the attempt's forget fails on every pass.

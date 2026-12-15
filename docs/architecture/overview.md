@@ -83,7 +83,8 @@ version to resume an open attempt. See [deployment versions](deployment/versions
 
 The server runs dispatch, delivery, draft expiry and try cleanup on separate timers. Each loop waits
 for its current pass to finish before scheduling the next one, even after a pass throws. With a live
-version, dispatch runs refresh and claim steps before moving open attempts forward. Then it
+version, dispatch runs refresh and claim steps before moving open attempts forward. Then, with or
+without a live version, it
 [forgets the attempts](work/attempts.md#forgetting-an-ended-items-attempts) of each ended item with
 none open. Delivery reads committed facts for sinks and sends selected facts to reporters, so
 downstream receipt can lag behind a successful write.

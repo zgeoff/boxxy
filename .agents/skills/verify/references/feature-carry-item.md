@@ -15,8 +15,11 @@ and ends as `published` once that item ends.
   for it to end. The proofread item ends `clean`, or `marked` when the text holds `TODO`.
 - end: the essay ends `published`, with the draft's text and the proofread's outcome.
 - forget: once the essay and its proofread item end, dispatch forgets each of their attempts, and
-  the process worker frees the careful draft's worktree. Read it in the attempts of the run's store,
-  `boxxy.db` in the run folder, and in that folder's `processes/worktrees`.
+  the process worker frees the careful draft's worktree. Read each attempt's `forgotten_at` and
+  `forget_failure` with
+  `bun verify exec -- sqlite3 .wringer/runs/<run>/boxxy.db 'SELECT attempt_id, forgotten_at, forget_failure FROM attempts'`,
+  where `<run>` is the newest folder in `.wringer/runs`. Then list
+  `.wringer/runs/<run>/processes/worktrees`, which no longer holds the careful draft's folder.
 
 ## How a user reaches it
 
