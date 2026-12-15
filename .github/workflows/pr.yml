@@ -24,7 +24,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
-    uses: zgeoff/tools/.github/workflows/bun-checks.yml@4aadfaacf2e8f2b07fbf3799f18f6b3e220e5514 # main
+    uses: zgeoff/tools/.github/workflows/bun-checks.yml@0738ee80c66c173c50395b1f885c557af6567078 # main
     with:
       scripts: ${{ vars.BUN_CHECK_SCRIPTS }}
       node-version: ${{ vars.NODE_VERSION }}
