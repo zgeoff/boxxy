@@ -92,6 +92,9 @@ export interface HostDependencies {
   readonly runQuery: RunQuery;
   readonly clock: Clock;
 
+  // starts git, which the plug-in runs in each repo's mirror and worktrees
+  readonly spawn: Spawn;
+
   // the environment git runs in, with the server's own git credentials
   readonly gitEnv: Readonly<Record<string, string | undefined>>;
 
@@ -99,10 +102,25 @@ export interface HostDependencies {
   readonly toRemoteURL: (repo: string) => string;
 }
 
+export interface SpawnOptions {
+  readonly cwd: string;
+  readonly env: Readonly<Record<string, string | undefined>>;
+
+  // true to start the process in its own process group
+  readonly detached?: boolean;
+}
+
+// Starts a subprocess with its output piped and its input closed.
+export type Spawn = (
+  argv: readonly string[],
+  options: SpawnOptions,
+) => Bun.Subprocess<'ignore', 'pipe', 'pipe'>;
+
 // what the workspace code needs to reach a repo's mirror
 export interface GitAccess {
   readonly root: string;
   readonly env: Readonly<Record<string, string | undefined>>;
+  readonly spawn: Spawn;
   readonly toRemoteURL: (repo: string) => string;
 
   // runs the work once every earlier work for the same repo has ended

@@ -4,6 +4,7 @@ import type { FunctionBody } from '@boxxy/kit/server';
 import type { WorkerPort } from '@boxxy/model';
 import { systemClock } from '@zgeoff/std';
 import { agentSession } from '../agent-session.ts';
+import { startSpawn } from '../index.ts';
 import { workerAgentSdkPlugin } from '../worker-agent-sdk-plugin.ts';
 import { createAgentSessionHost } from './create-agent-session-host.ts';
 import { pickRecipeRefusal } from './pick-recipe-refusal.ts';
@@ -29,6 +30,7 @@ export function workerAgentSdk(
       [agentSession.name]: createAgentSessionHost(config, {
         runQuery: dependencies.runQuery ?? query,
         clock: dependencies.clock ?? systemClock,
+        spawn: dependencies.spawn ?? startSpawn,
         gitEnv: dependencies.gitEnv ?? process.env,
         toRemoteURL: dependencies.toRemoteURL ?? ((repo) => `https://github.com/${repo}.git`),
       }),

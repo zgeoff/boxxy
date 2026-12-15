@@ -1,6 +1,7 @@
 import type { Plugin } from '@boxxy/kit';
 import type { FunctionBody, ProcessBody } from '@boxxy/kit/server';
 import type { WorkerPort } from '@boxxy/model';
+import { startSpawn } from '@boxxy/worker-agent-sdk';
 import { systemClock } from '@zgeoff/std';
 import { workerProcessPlugin } from '../worker-process-plugin.ts';
 import { createProcessHost } from './create-process-host.ts';
@@ -36,6 +37,7 @@ export function workerProcess(
         { root: config.root, processes },
         {
           clock: dependencies.clock ?? systemClock,
+          spawn: dependencies.spawn ?? startSpawn,
           gitEnv: dependencies.gitEnv ?? process.env,
           toRemoteURL: dependencies.toRemoteURL ?? ((repo) => `https://github.com/${repo}.git`),
         },

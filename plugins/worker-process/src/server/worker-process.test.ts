@@ -4,6 +4,7 @@ import path from 'node:path';
 import { defineProcess, defineStep } from '@boxxy/kit';
 import type { ProcessBody } from '@boxxy/kit/server';
 import type { HostedAttempt, Reading, WorkerPort } from '@boxxy/model';
+import { startSpawn } from '@boxxy/worker-agent-sdk';
 import { getWorktreePath } from '@boxxy/worker-agent-sdk/server';
 import { waitFor } from '@zgeoff/testing';
 import { createFakeClock } from '@zgeoff/testing/clock';
@@ -22,6 +23,9 @@ function setupTest() {
 
   const remotes = new Map<string, string>();
 
+  // the first words of each subprocess the plug-in started
+  const started: string[] = [];
+
   const check = defineStep({
     name: 'check',
     input: z.object({ path: z.string() }),
@@ -39,6 +43,7 @@ function setupTest() {
     root,
     gitEnv,
     remotes,
+    started,
     lint,
     buildPort: (processes: readonly ProcessBody[]): WorkerPort => {
       const plugin = workerProcess(
@@ -46,6 +51,11 @@ function setupTest() {
         {
           clock: createFakeClock({ startMs: 1000 }),
           gitEnv,
+          spawn: (argv, options) => {
+            started.push(argv.slice(0, 2).join(' '));
+
+            return startSpawn(argv, options);
+          },
           toRemoteURL: (repo) => remotes.get(repo) ?? path.join(work.path, 'missing', repo),
         },
       );
@@ -761,4 +771,36 @@ test('it throws when two bodies share a process name', () => {
   expect(() => workerProcess({ root: ctx.root, processes: [first, second] })).toThrow(
     'the processes list two bodies for the process lint',
   );
+});
+
+test('it starts git and the command through the spawn it is given', async () => {
+  const ctx = setupTest();
+
+  const widgets = await createGitRepo(ctx.gitEnv, [
+    { message: 'start', files: { 'README.md': 'widgets v1' } },
+  ]);
+
+  ctx.remotes.set('acme/widgets', widgets.path);
+
+  const port = ctx.buildPort([
+    hostProcess(ctx.lint, {
+      command: () => ['true', '--lint'],
+      env: () => ({}),
+      outcome: (_folder, exit) =>
+        Promise.resolve({
+          result: { outcome: 'read', value: { code: exit.code, stdout: exit.stdout } },
+        }),
+    }),
+  ]);
+
+  await port.start(
+    buildMockStartRequest({
+      context: { item: 'bx-1', title: 'Lint the parser', fields: { repo: 'acme/widgets' } },
+    }),
+  );
+
+  await ctx.readEnd(port, { attemptId: 'at_1', session: 'at_1' });
+
+  expect(ctx.started).toContain('git fetch');
+  expect(ctx.started.at(-1)).toBe('true --lint');
 });

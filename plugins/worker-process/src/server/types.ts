@@ -1,4 +1,5 @@
 import type { ProcessBody } from '@boxxy/kit/server';
+import type { Spawn } from '@boxxy/worker-agent-sdk/server';
 import type { Clock } from '@zgeoff/std';
 
 // the server install's configuration for worker-process
@@ -13,6 +14,9 @@ export interface WorkerProcessConfig {
 
 export interface ProcessHostDependencies {
   readonly clock: Clock;
+
+  // starts git and each command
+  readonly spawn: Spawn;
 
   // the environment git runs in, with the server's own git credentials
   readonly gitEnv: Readonly<Record<string, string | undefined>>;

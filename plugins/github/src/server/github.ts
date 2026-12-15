@@ -3,6 +3,7 @@ import { hostFunction } from '@boxxy/kit/server';
 import type { FunctionBody } from '@boxxy/kit/server';
 import type { WorkerPort } from '@boxxy/model';
 import { systemClock } from '@zgeoff/std';
+import type { Clock } from '@zgeoff/std';
 import { githubPlugin } from '../github-plugin.ts';
 import { mergeJob } from '../merge-job.ts';
 import { removeTryWrites } from './end-try/remove-try-writes.ts';
@@ -32,12 +33,19 @@ export interface GithubServerPlugin {
   readonly endTry: (tryID: string) => Promise<void>;
 }
 
-export function github(config: GithubConfig): GithubServerPlugin {
+// The clock mints the App's JWT and times the merge job's waits; it reads the system clock unless a
+// test passes another.
+export function github(
+  config: GithubConfig,
+  dependencies: { readonly clock?: Clock } = {},
+): GithubServerPlugin {
+  const clock = dependencies.clock ?? systemClock;
+
   const port = createGithubPort({
     app: config.app,
     repos: config.repos,
     fetch: config.fetch,
-    nowMs: () => Date.now(),
+    nowMs: () => clock.now(),
   });
 
   return {
@@ -45,7 +53,7 @@ export function github(config: GithubConfig): GithubServerPlugin {
     hosts: {},
     functions: {
       'merge-job': hostFunction(mergeJob, (input, context) =>
-        runMergeJob({ port, repos: config.repos, clock: systemClock }, input, context),
+        runMergeJob({ port, repos: config.repos, clock }, input, context),
       ),
     },
     endTry: (tryID) => removeTryWrites(port, tryID),

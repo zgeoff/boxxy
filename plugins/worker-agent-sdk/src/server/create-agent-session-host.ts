@@ -65,6 +65,7 @@ export function createAgentSessionHost(
   const git: GitAccess = {
     root: config.root,
     env: dependencies.gitEnv,
+    spawn: dependencies.spawn,
     toRemoteURL: dependencies.toRemoteURL,
     withRepoTurn: makeRepoTurns(),
   };
