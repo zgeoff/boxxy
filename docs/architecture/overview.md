@@ -71,7 +71,9 @@ rolls back a settlement history write without a matching fact. See
 
 The optional OAuth adapter stores credentials and grants in SQLite. The agent worker keeps session
 records and worktrees on disk so it can resume with the same files on a later attempt and account
-for that attempt's [usage](records/attempt-usage.md).
+for that attempt's [usage](records/attempt-usage.md). It keeps them until dispatch
+[forgets the item's attempts](work/attempts.md#forgetting-an-ended-items-attempts) after the item
+ends.
 
 The server keeps loaded versions, drafts and try cleanup tracking in memory. After a restart, use
 `versions.put` to load a live version and resume refresh and claims. Dispatch needs the recipe's
@@ -81,9 +83,11 @@ version to resume an open attempt. See [deployment versions](deployment/versions
 
 The server runs dispatch, delivery, draft expiry and try cleanup on separate timers. Each loop waits
 for its current pass to finish before scheduling the next one, even after a pass throws. With a live
-version, dispatch runs refresh and claim steps before moving open attempts forward. Delivery reads
-committed facts for sinks and sends selected facts to reporters, so downstream receipt can lag
-behind a successful write.
+version, dispatch runs refresh and claim steps before moving open attempts forward. Then, with or
+without a live version, it
+[forgets the attempts](work/attempts.md#forgetting-an-ended-items-attempts) of each ended item with
+none open. Delivery reads committed facts for sinks and sends selected facts to reporters on its own
+pass, so a sink or reporter can get a fact some time after its write.
 
 The owner tests a draft in a try. The server pins the try's work items to the draft version. When a
 draft expires, the server puts open items from its tracked tries on hold. For a tracked try, the

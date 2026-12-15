@@ -58,6 +58,11 @@ export interface StoreTables {
     readonly started_at: number | null;
     readonly last_activity_at: number | null;
     readonly history_at_return: number | null;
+    readonly worker: string | null;
+    readonly function: string | null;
+    readonly forgotten_at: number | null;
+    readonly forget_failure: string | null;
+    readonly forget_failed_at: number | null;
   };
   readonly seats: {
     readonly limit: string;

@@ -14,6 +14,9 @@ type AttemptCalls = Pick<
   | 'readOpenAttempts'
   | 'writeAttemptState'
   | 'writeAttemptReading'
+  | 'readForgettable'
+  | 'writeForgotten'
+  | 'writeForgetFailure'
   | 'writeSettle'
   | 'writeReturn'
   | 'readPoolBackoffs'
@@ -68,6 +71,59 @@ export function buildAttemptCalls(db: Kysely<StoreTables>): AttemptCalls {
       await db
         .updateTable('attempts')
         .set({ usage: JSON.stringify(write.usage), last_activity_at: write.lastActivityAt })
+        .where('attempt_id', '=', write.attemptId)
+        .execute();
+    },
+
+    readForgettable: async () => {
+      const rows = await db
+        .selectFrom('attempts')
+        .innerJoin('items', 'items.key', 'attempts.item')
+        .select([
+          'attempts.attempt_id',
+          'attempts.item',
+          'attempts.session',
+          'attempts.worker',
+          'attempts.function',
+          'attempts.forget_failure',
+        ])
+        .where('attempts.forgotten_at', 'is', null)
+        .where('items.state', '=', 'ended')
+        .where('attempts.state', 'not in', openStates)
+        .where(
+          'attempts.item',
+          'not in',
+          db
+            .selectFrom('attempts as open')
+            .select('open.item')
+            .where('open.state', 'in', openStates),
+        )
+        .orderBy('attempts.claimed_at')
+        .orderBy('attempts.attempt_id')
+        .execute();
+
+      return rows.map((row) => ({
+        attemptId: row.attempt_id,
+        item: row.item,
+        session: row.session,
+        worker: row.worker,
+        function: row.function,
+        failure: row.forget_failure,
+      }));
+    },
+
+    writeForgotten: async (write) => {
+      await db
+        .updateTable('attempts')
+        .set({ forgotten_at: write.at })
+        .where('attempt_id', '=', write.attemptId)
+        .execute();
+    },
+
+    writeForgetFailure: async (write) => {
+      await db
+        .updateTable('attempts')
+        .set({ forget_failure: write.failure, forget_failed_at: write.at })
         .where('attempt_id', '=', write.attemptId)
         .execute();
     },

@@ -1,8 +1,9 @@
 import { expect, test } from 'bun:test';
-import { fileItem } from '@boxxy/dispatch';
+import { closeItem, fileItem } from '@boxxy/dispatch';
 import { buildMockUsage } from '@boxxy/dispatch/test-utils/build-mock-usage';
 import { createScriptedWorker } from '@boxxy/dispatch/test-utils/create-scripted-worker';
 import { definePlugin } from '@boxxy/kit';
+import type { WorkerPort } from '@boxxy/model';
 import { createSQLiteStore } from '@boxxy/store-sqlite';
 import { createTestStoreDatabase } from '@boxxy/store-sqlite/test-utils/create-test-store-database';
 import { createVersions } from '@boxxy/versions';
@@ -10,13 +11,16 @@ import { buildNoteDeployment } from '@boxxy/versions/test-utils/build-note-deplo
 import { buildSourceBundler } from '@boxxy/versions/test-utils/build-source-bundler';
 import { buildSourceFiles } from '@boxxy/versions/test-utils/build-source-files';
 import { createInProcessHost } from '@boxxy/versions/test-utils/create-in-process-host';
-import { createFakeClock } from '@zgeoff/testing/clock';
+import { waitFor } from '@zgeoff/testing';
+import { createFakeClock, runClockUntil } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
 import { createDrafts } from '../drafts/create-drafts.ts';
 import { makeExpiryPass } from '../drafts/make-expiry-pass.ts';
 import { buildHostedWorkers } from '../plugins/build-hosted-workers.ts';
 import { createLiveVersion } from '../versions/create-live-version.ts';
+import type { LiveVersion } from '../versions/create-live-version.ts';
 import { createDispatcher } from './create-dispatcher.ts';
+import type { DispatcherDependencies } from './create-dispatcher.ts';
 
 async function setupTest() {
   const sqlite = await createTestStoreDatabase();
@@ -25,31 +29,44 @@ async function setupTest() {
   const clock = createFakeClock({ startMs: 1000 });
   const drafts = createDrafts();
   const live = createLiveVersion();
+  const logs: string[] = [];
 
   const worker = createScriptedWorker({
     starts: [{ kind: 'started', session: 'ses_1', recorded: {} }],
     readings: [{ kind: 'going', lastActivityAt: 2000, usage: buildMockUsage() }],
   });
 
-  const versions = createVersions({
+  const versionsInput = {
     bundler: buildSourceBundler(),
     host: createInProcessHost(),
     installed: { workers: ['writer'], functions: [], processes: [], reporters: [] },
     judges: [],
     acceptsDrafts: true,
-  });
+  };
 
-  const dispatcher = createDispatcher({
-    store,
-    versions,
-    live,
-    workers: buildHostedWorkers(
-      [{ plugin: definePlugin({ name: 'writing' }), hosts: { writer: worker }, functions: {} }],
-      worker,
-    ),
-    clock,
-    log: () => {},
-  });
+  const versions = createVersions(versionsInput);
+
+  // a dispatcher over the same store, with the worker as the `writing` plug-in's `writer`
+  const startDispatcher = (
+    writer: WorkerPort,
+    serverVersions: DispatcherDependencies['versions'],
+    serverLive: LiveVersion,
+  ) =>
+    createDispatcher({
+      store,
+      versions: serverVersions,
+      live: serverLive,
+      workers: buildHostedWorkers(
+        [{ plugin: definePlugin({ name: 'writing' }), hosts: { writer }, functions: {} }],
+        writer,
+      ),
+      clock,
+      log: (line) => {
+        logs.push(line);
+      },
+    });
+
+  const dispatcher = startDispatcher(worker, versions, live);
 
   return {
     store,
@@ -58,14 +75,20 @@ async function setupTest() {
     worker,
     versions,
     live,
+    logs,
     runPass: dispatcher.runPass,
     runExpiryPass: makeExpiryPass({ store, drafts, clock }),
+    startDispatcher: (writer: WorkerPort) => startDispatcher(writer, versions, live),
 
-    putLive: async () => {
+    // a dispatcher of a server that started again over the same store, with no version live
+    restartDispatcher: (writer: WorkerPort) =>
+      startDispatcher(writer, createVersions(versionsInput), createLiveVersion()),
+
+    putLive: async (deployment = buildNoteDeployment()) => {
       const put = await versions.put({
         commit: '4be1c0de',
         files: buildSourceFiles({
-          'deployment.js': buildNoteDeployment(),
+          'deployment.js': deployment,
           'prompts/draft.md': 'Draft the note.',
         }),
       });
@@ -77,10 +100,27 @@ async function setupTest() {
       return put.value;
     },
 
+    fileNote: (key: string, liveHash: string) =>
+      fileItem({
+        store,
+        evaluator: versions,
+        item: { key, type: 'note', title: 'A note', body: null, fields: { brief: 'hi' } },
+        version: { kind: 'live' },
+        live: liveHash,
+        filedBy: { by: 'person', who: 'owner' },
+        try: null,
+        now: clock.now(),
+      }),
+
+    closeItem: (key: string, liveHash: string) =>
+      closeItem({ store, key, reason: 'no longer wanted', live: liveHash, now: clock.now() }),
+
     readEvaluation: (item: string) =>
       store.withTransaction((transaction) => transaction.readEvaluation(item)),
 
     readOpenAttempts: () => store.withTransaction((transaction) => transaction.readOpenAttempts()),
+
+    readForgettable: () => store.withTransaction((transaction) => transaction.readForgettable()),
   };
 }
 
@@ -125,4 +165,233 @@ test("it keeps a try item held once its draft expires, through its attempt's can
     open: [],
     calls: ['start', 'read', 'stop'],
   });
+});
+
+test('it forgets the attempt of a closed item once its cancel settles it', async () => {
+  const ctx = await setupTest();
+  const version = await ctx.putLive();
+
+  await ctx.fileNote('note-1', version.hash);
+  await ctx.runPass();
+  await ctx.closeItem('note-1', version.hash);
+  await ctx.runPass();
+
+  const attemptId = ctx.worker.requests[0]?.attemptId;
+
+  expect(ctx.worker.calls).toStrictEqual([
+    `start ${attemptId}`,
+    `read ${attemptId}`,
+    `stop ${attemptId}`,
+    `forget ${attemptId}`,
+  ]);
+});
+
+test('it forgets no attempt of an item that is still open, even once the attempt settles', async () => {
+  const ctx = await setupTest();
+
+  const version = await ctx.putLive(
+    buildNoteDeployment({
+      run: "async (item, steps) => { await steps.draft.start('draft/1', { brief: item.fields.brief }); return kit.hold('read the draft'); }",
+    }),
+  );
+
+  const worker = createScriptedWorker({
+    starts: [{ kind: 'started', session: 'ses_1', recorded: {} }],
+    readings: [
+      { kind: 'done', outcome: 'drafted', value: { text: 'A draft' }, usage: buildMockUsage() },
+    ],
+  });
+
+  const dispatcher = ctx.startDispatcher(worker);
+
+  await ctx.fileNote('note-1', version.hash);
+  await dispatcher.runPass();
+  await dispatcher.runPass();
+  await dispatcher.runPass();
+
+  const evaluation = await ctx.readEvaluation('note-1');
+
+  expect({
+    verdict: evaluation?.verdict,
+    calls: worker.calls.map((call) => call.split(' ')[0]),
+  }).toStrictEqual({
+    verdict: { kind: 'hold', reason: 'read the draft', key: null },
+    calls: ['start', 'read'],
+  });
+});
+
+test('it calls the worker no more once it forgot the attempts of an ended item', async () => {
+  const ctx = await setupTest();
+  const version = await ctx.putLive();
+
+  const worker = createScriptedWorker({
+    starts: [{ kind: 'started', session: 'ses_1', recorded: {} }],
+    readings: [
+      { kind: 'done', outcome: 'drafted', value: { text: 'A draft' }, usage: buildMockUsage() },
+    ],
+  });
+
+  const dispatcher = ctx.startDispatcher(worker);
+
+  await ctx.fileNote('note-1', version.hash);
+  await dispatcher.runPass();
+  await dispatcher.runPass();
+  await dispatcher.runPass();
+  await dispatcher.runPass();
+
+  expect(worker.calls.map((call) => call.split(' ')[0])).toStrictEqual(['start', 'read', 'forget']);
+});
+
+test('it logs a failed forget once, and forgets the attempt on a later pass', async () => {
+  const ctx = await setupTest();
+  const version = await ctx.putLive();
+
+  const worker = createScriptedWorker({
+    starts: [{ kind: 'started', session: 'ses_1', recorded: {} }],
+    readings: [{ kind: 'going', lastActivityAt: 2000, usage: buildMockUsage() }],
+    forgets: [new Error('the host is down'), new Error('the host is down')],
+  });
+
+  const dispatcher = ctx.startDispatcher(worker);
+
+  await ctx.fileNote('note-1', version.hash);
+  await dispatcher.runPass();
+  await ctx.closeItem('note-1', version.hash);
+  await dispatcher.runPass();
+  await dispatcher.runPass();
+  await dispatcher.runPass();
+  await dispatcher.runPass();
+
+  const attemptId = worker.requests[0]?.attemptId;
+
+  const forgettable = await ctx.readForgettable();
+
+  expect({
+    forgets: worker.calls.filter((call) => call.startsWith('forget')),
+    logs: ctx.logs,
+    forgettable,
+  }).toStrictEqual({
+    forgets: [`forget ${attemptId}`, `forget ${attemptId}`, `forget ${attemptId}`],
+    logs: [`the forget of the attempt ${attemptId} of note-1 failed: the host is down`],
+    forgettable: [],
+  });
+});
+
+test('it logs a forget that never answers, and goes on with the next pass without calling it again', async () => {
+  const ctx = await setupTest();
+  const version = await ctx.putLive();
+
+  const worker = createScriptedWorker({
+    starts: [{ kind: 'started', session: 'ses_1', recorded: {} }],
+    readings: [
+      { kind: 'done', outcome: 'drafted', value: { text: 'A draft' }, usage: buildMockUsage() },
+    ],
+    forgets: ['never'],
+  });
+
+  const dispatcher = ctx.startDispatcher(worker);
+  let passes = 0;
+
+  await ctx.fileNote('note-1', version.hash);
+  await dispatcher.runPass();
+  await dispatcher.runPass();
+
+  const forgetting = (async () => {
+    await dispatcher.runPass();
+    await dispatcher.runPass();
+
+    passes += 2;
+  })();
+
+  await runClockUntil(ctx.clock, () => passes === 2, { maxMs: 120_000 });
+  await forgetting;
+
+  const attemptId = worker.requests[0]?.attemptId;
+
+  expect({
+    forgets: worker.calls.filter((call) => call.startsWith('forget')),
+    logs: ctx.logs,
+  }).toStrictEqual({
+    forgets: [`forget ${attemptId}`],
+    logs: [
+      `the forget of the attempt ${attemptId} of note-1 failed: the worker gave no answer within 60 s`,
+    ],
+  });
+});
+
+test('it marks an attempt forgotten when its forget answers after the deadline, and calls it no more', async () => {
+  const ctx = await setupTest();
+  const version = await ctx.putLive();
+
+  const scripted = createScriptedWorker({
+    starts: [{ kind: 'started', session: 'ses_1', recorded: {} }],
+    readings: [
+      { kind: 'done', outcome: 'drafted', value: { text: 'A draft' }, usage: buildMockUsage() },
+    ],
+  });
+
+  const late = Promise.withResolvers<'forgotten'>();
+  let forgets = 0;
+
+  const worker: WorkerPort = {
+    ...scripted,
+    forget: () => {
+      forgets += 1;
+
+      return late.promise;
+    },
+  };
+
+  const dispatcher = ctx.startDispatcher(worker);
+  let passed = false;
+
+  await ctx.fileNote('note-1', version.hash);
+  await dispatcher.runPass();
+  await dispatcher.runPass();
+
+  const forgetting = (async () => {
+    await dispatcher.runPass();
+
+    passed = true;
+  })();
+
+  await runClockUntil(ctx.clock, () => passed, { maxMs: 120_000 });
+  await forgetting;
+
+  late.resolve('forgotten');
+
+  await waitFor(async () => {
+    const forgettable = await ctx.readForgettable();
+
+    expect(forgettable).toStrictEqual([]);
+  });
+
+  await dispatcher.runPass();
+
+  expect(forgets).toBe(1);
+});
+
+test('it forgets, after a restart with no version live, an item that ended before the restart', async () => {
+  const ctx = await setupTest();
+  const version = await ctx.putLive();
+
+  const worker = createScriptedWorker({
+    starts: [{ kind: 'started', session: 'ses_1', recorded: {} }],
+    readings: [
+      { kind: 'done', outcome: 'drafted', value: { text: 'A draft' }, usage: buildMockUsage() },
+    ],
+  });
+
+  const restarted = createScriptedWorker({ starts: [], readings: [] });
+  const dispatcher = ctx.startDispatcher(worker);
+
+  await ctx.fileNote('note-1', version.hash);
+  await dispatcher.runPass();
+  await dispatcher.runPass();
+  await ctx.closeItem('note-1', version.hash);
+  await ctx.restartDispatcher(restarted).runPass();
+
+  const attemptId = worker.requests[0]?.attemptId;
+
+  expect(restarted.calls).toStrictEqual([`forget ${attemptId}`]);
 });

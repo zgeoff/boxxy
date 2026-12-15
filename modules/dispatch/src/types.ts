@@ -162,6 +162,17 @@ export interface StoreTransaction {
   // the usage and the last activity of the attempt's newest `going` reading
   readonly writeAttemptReading: (write: AttemptReadingWrite) => Promise<void>;
 
+  // Every attempt still to forget, oldest claim first: each attempt not yet forgotten of an ended
+  // item with no open attempt. An item's attempts wait until every one of them has closed, since
+  // continuations share what the worker keeps.
+  readonly readForgettable: () => Promise<readonly ForgettableAttempt[]>;
+
+  // Marks the attempt forgotten, which takes it out of every later forgettable read.
+  readonly writeForgotten: (write: ForgottenWrite) => Promise<void>;
+
+  // Stores the failure of the attempt's latest forget, and leaves it to forget on the next pass.
+  readonly writeForgetFailure: (write: ForgetFailureWrite) => Promise<void>;
+
   // Writes the attempt's history entry and its end state, frees its seats, and adds 1 to the item's
   // change count.
   readonly writeSettle: (write: SettleWrite) => Promise<void>;
@@ -335,6 +346,37 @@ export interface AttemptReadingWrite {
 
   // ms since the epoch
   readonly lastActivityAt: number;
+}
+
+export interface ForgettableAttempt {
+  readonly attemptId: string;
+  readonly item: string;
+  readonly session: string | null;
+
+  // the worker the claim named; null for an attempt claimed before the store kept it, whose claim
+  // fact the store could not find
+  readonly worker: string | null;
+
+  // the function or process the claim's recipe runs; null for any other worker
+  readonly function: string | null;
+
+  // the error of the latest forget that failed; null when none has failed
+  readonly failure: string | null;
+}
+
+export interface ForgottenWrite {
+  readonly attemptId: string;
+
+  // ms since the epoch
+  readonly at: number;
+}
+
+export interface ForgetFailureWrite {
+  readonly attemptId: string;
+  readonly failure: string;
+
+  // ms since the epoch
+  readonly at: number;
 }
 
 export interface SettleWrite {

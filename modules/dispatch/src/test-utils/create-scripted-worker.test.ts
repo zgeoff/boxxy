@@ -27,6 +27,36 @@ test('it answers each call with the script, in order, and records the calls and 
   });
 });
 
+test('it answers each forget with the script, then forgotten once the script runs out', async () => {
+  const worker = createScriptedWorker({
+    starts: [],
+    readings: [],
+    forgets: [new Error('the host is down'), 'absent'],
+  });
+
+  const answers = await Promise.allSettled([
+    worker.forget({ attemptId: 'at_1', session: 'ses_1' }),
+    worker.forget({ attemptId: 'at_1', session: 'ses_1' }),
+    worker.forget({ attemptId: 'at_1', session: 'ses_1' }),
+  ]);
+
+  expect(answers).toStrictEqual([
+    { status: 'rejected', reason: new Error('the host is down') },
+    { status: 'fulfilled', value: 'absent' },
+    { status: 'fulfilled', value: 'forgotten' },
+  ]);
+});
+
+test('it leaves a forget the script answers never unanswered, and answers the next', async () => {
+  const worker = createScriptedWorker({ starts: [], readings: [], forgets: ['never', 'absent'] });
+  const first = worker.forget({ attemptId: 'at_1', session: 'ses_1' });
+
+  const second = await worker.forget({ attemptId: 'at_2', session: 'ses_2' });
+  const firstAnswer = await Promise.race([first, Promise.resolve('unanswered')]);
+
+  expect({ firstAnswer, second }).toStrictEqual({ firstAnswer: 'unanswered', second: 'absent' });
+});
+
 test('it throws on a read the script has no answer left for', () => {
   const worker = createScriptedWorker({ starts: [], readings: [] });
 

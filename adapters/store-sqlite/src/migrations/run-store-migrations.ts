@@ -4,6 +4,7 @@ import { Kysely, sql } from 'kysely';
 import { Migrator } from 'kysely/migration';
 import { copiesMigration } from './copies-migration.ts';
 import { dispatchTablesMigration } from './dispatch-tables-migration.ts';
+import { forgetsMigration } from './forgets-migration.ts';
 import { itemsMigration } from './items-migration.ts';
 import { outboxMigration } from './outbox-migration.ts';
 
@@ -37,6 +38,7 @@ const migrations = {
   '0002-outbox': outboxMigration,
   '0003-items': itemsMigration,
   '0004-copies': copiesMigration,
+  '0005-forgets': forgetsMigration,
 };
 
 async function runMigrator(db: Kysely<unknown>): Promise<void> {

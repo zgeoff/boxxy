@@ -2,6 +2,7 @@ export { buildStartRequest } from './attempts/build-start-request.ts';
 export { cancelRun } from './attempts/cancel-run.ts';
 export { retryRun } from './attempts/retry-run.ts';
 export { runAttemptTick } from './attempts/run-attempt-tick.ts';
+export { runForgets } from './attempts/run-forgets.ts';
 export { writeCancel } from './attempts/write-cancel.ts';
 export { writeRetry } from './attempts/write-retry.ts';
 export { claimNext } from './claims/claim-next.ts';
@@ -23,6 +24,7 @@ export type { StartRequestInput } from './attempts/build-start-request.ts';
 export type { Cancelled, RunCancelInput } from './attempts/cancel-run.ts';
 export type { Retried, RunRetryInput } from './attempts/retry-run.ts';
 export type { AttemptTickInput } from './attempts/run-attempt-tick.ts';
+export type { ForgetFailure, ForgetsInput } from './attempts/run-forgets.ts';
 export type { CancelInput } from './attempts/write-cancel.ts';
 export type { RetryInput } from './attempts/write-retry.ts';
 export type { ClaimNextInput, WorkerPlugin } from './claims/claim-next.ts';
@@ -57,6 +59,9 @@ export type {
   FactsRead,
   FactWrite,
   FieldBag,
+  ForgetFailureWrite,
+  ForgettableAttempt,
+  ForgottenWrite,
   FiledBy,
   GoingKey,
   HistoryWrite,
