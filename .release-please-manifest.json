@@ -1,6 +1,7 @@
 {
   "libs/content-hash": "0.9.16",
   "adapters/git-subprocess": "0.9.16",
+  "adapters/spawn-subprocess": "0.9.16",
   "adapters/auth-oauth": "0.9.16",
   "libs/prompt-template": "0.9.16",
   "libs/model": "0.9.16",

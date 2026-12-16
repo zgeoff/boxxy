@@ -1,0 +1,36 @@
+{
+  "name": "@boxxy/spawn-subprocess",
+  "version": "0.9.16",
+  "description": "boxxy's subprocess starter: starts a command with its input closed and its output piped",
+  "homepage": "https://github.com/zgeoff/boxxy/tree/main/adapters/spawn-subprocess#readme",
+  "bugs": "https://github.com/zgeoff/boxxy/issues",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zgeoff/boxxy.git",
+    "directory": "adapters/spawn-subprocess"
+  },
+  "files": [
+    "src",
+    "!src/**/*.test.ts",
+    "dist"
+  ],
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "rm -rf dist && tsrs -p tsconfig.build.json",
+    "typecheck": "tsrs --fast --noEmit"
+  },
+  "engines": {
+    "bun": ">=1.3",
+    "node": ">=24"
+  }
+}

@@ -32,14 +32,19 @@ export const draftV1 = defineRecipe(draft, { ...draftOptions, worker: agentSessi
 ```
 
 ```ts
+import { startSpawn } from '@boxxy/spawn-subprocess';
 import { workerAgentSdk } from '@boxxy/worker-agent-sdk/server';
+import { systemClock } from '@zgeoff/std';
 
-const plugin = workerAgentSdk({
-  root: '/var/lib/boxxy/work',
-  agents: {
-    builder: { env: builderEnvironment, tools: ['Read', 'Edit', 'Write', 'Bash'] },
+const plugin = workerAgentSdk(
+  {
+    root: '/var/lib/boxxy/work',
+    agents: {
+      builder: { env: builderEnvironment, tools: ['Read', 'Edit', 'Write', 'Bash'] },
+    },
   },
-});
+  { clock: systemClock, spawn: startSpawn, gitEnv: process.env },
+);
 ```
 
 ## Features

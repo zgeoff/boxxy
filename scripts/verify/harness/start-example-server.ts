@@ -1,6 +1,8 @@
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
+import { systemClock } from '@zgeoff/std';
 import { createPublicDoor } from '../../../adapters/auth-oauth/src/index.ts';
+import { startSpawn } from '../../../adapters/spawn-subprocess/src/index.ts';
 import {
   createBunBundler,
   openSQLiteStore,
@@ -59,7 +61,10 @@ export async function startExampleServer(folder: string): Promise<ExampleServer>
     middleware: [tokenAuth({ tokens: { owner: ownerToken } })],
     plugins: [
       writingServer(),
-      workerProcess({ root: path.join(folder, 'processes'), processes: writingProcesses }),
+      workerProcess(
+        { root: path.join(folder, 'processes'), processes: writingProcesses },
+        { clock: systemClock, spawn: startSpawn, gitEnv: process.env },
+      ),
       reporterJsonl({ path: reportsPath }),
       sinkJsonl({ path: recordPath }),
     ],
