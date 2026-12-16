@@ -31,14 +31,14 @@ export async function createWorktree(
 
   return git.withRepoTurn(repo, async () => {
     const mirror = await resolveMirror(git, repo);
-    const head = await runGit(mirror, git.env, ['rev-parse', 'refs/remotes/origin/HEAD']);
+    const head = await runGit(git, mirror, ['rev-parse', 'refs/remotes/origin/HEAD']);
 
     const startCommit = request.startCommit ?? head;
 
-    await runGit(mirror, git.env, ['worktree', 'prune']);
+    await runGit(git, mirror, ['worktree', 'prune']);
 
     // git runs in the mirror, so a relative folder would land under the mirror
-    await runGit(mirror, git.env, [
+    await runGit(git, mirror, [
       'worktree',
       'add',
       '--quiet',

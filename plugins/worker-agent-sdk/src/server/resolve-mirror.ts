@@ -14,12 +14,12 @@ export async function resolveMirror(git: GitAccess, repo: string): Promise<strin
 
   if (!made) {
     await mkdir(mirror, { recursive: true });
-    await runGit(mirror, git.env, ['init', '--quiet', '--bare']);
-    await runGit(mirror, git.env, ['remote', 'add', 'origin', git.toRemoteURL(repo)]);
+    await runGit(git, mirror, ['init', '--quiet', '--bare']);
+    await runGit(git, mirror, ['remote', 'add', 'origin', git.toRemoteURL(repo)]);
   }
 
-  await runGit(mirror, git.env, ['fetch', '--quiet', '--prune', 'origin']);
-  await runGit(mirror, git.env, ['remote', 'set-head', 'origin', '--auto']);
+  await runGit(git, mirror, ['fetch', '--quiet', '--prune', 'origin']);
+  await runGit(git, mirror, ['remote', 'set-head', 'origin', '--auto']);
 
   return mirror;
 }

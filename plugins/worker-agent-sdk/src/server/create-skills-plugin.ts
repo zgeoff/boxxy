@@ -65,8 +65,8 @@ function resolveSkillsCheckout(git: GitAccess, source: SkillsSource): Promise<st
 
     const mirror = await resolveMirror(git, source.source);
 
-    await runGit(mirror, git.env, ['worktree', 'prune']);
-    await runGit(mirror, git.env, ['worktree', 'add', '--quiet', '--detach', checkout, source.ref]);
+    await runGit(git, mirror, ['worktree', 'prune']);
+    await runGit(git, mirror, ['worktree', 'add', '--quiet', '--detach', checkout, source.ref]);
 
     return checkout;
   });

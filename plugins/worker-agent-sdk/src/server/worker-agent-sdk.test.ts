@@ -18,6 +18,7 @@ import { buildMockSessionResult } from '../test-utils/build-mock-session-result.
 import { buildMockStartRequest } from '../test-utils/build-mock-start-request.ts';
 import { buildStubQuery } from '../test-utils/build-stub-query.ts';
 import type { QueryScript } from '../test-utils/build-stub-query.ts';
+import { startSpawn } from '../test-utils/start-spawn.ts';
 import { getSessionRecordPath } from './get-session-record-path.ts';
 import { getSkillsPluginPath } from './get-skills-plugin-path.ts';
 import { getWorktreePath } from './get-worktree-path.ts';
@@ -30,6 +31,8 @@ function setupTest() {
 
   const remotes = new Map<string, string>();
 
+  // the first words of each subprocess the plug-in started
+  const spawned: string[] = [];
   const clock = createFakeClock({ startMs: 1000 });
 
   const config = {
@@ -52,6 +55,7 @@ function setupTest() {
     root,
     gitEnv,
     remotes,
+    spawned,
     buildWorker: (scripts: readonly QueryScript[]) => {
       const stub = buildStubQuery(scripts);
 
@@ -59,6 +63,11 @@ function setupTest() {
         runQuery: stub.runQuery,
         clock,
         gitEnv,
+        spawn: (argv, options) => {
+          spawned.push(argv.slice(0, 2).join(' '));
+
+          return startSpawn(argv, options);
+        },
         toRemoteURL: (repo) => remotes.get(repo) ?? path.join(work.path, 'missing', repo),
       });
 
@@ -918,4 +927,32 @@ test("it refuses a recipe that asks for a tool its agent entry lacks, at the ver
   };
 
   expect(worker.plugin.refuseRecipe(recipe)).toBe("the tool Bash is outside agent builder's tools");
+});
+
+test('it starts git through the spawn it is given', async () => {
+  const ctx = setupTest();
+
+  const widgets = await createGitRepo(ctx.gitEnv, [
+    { message: 'start', files: { 'README.md': 'widgets' } },
+  ]);
+
+  ctx.remotes.set('acme/widgets', widgets.path);
+
+  const worker = ctx.buildWorker([
+    {
+      messages: [
+        buildMockSessionResult({
+          structured_output: { result: { outcome: 'opened', value: { number: 7 } } },
+        }),
+      ],
+    },
+  ]);
+
+  const started = await worker.port.start(buildMockStartRequest({ attemptId: 'at_1' }));
+
+  invariant(started.kind === 'started' && started.session !== null, 'the start was refused');
+
+  await ctx.readEnd(worker.port, { attemptId: 'at_1', session: started.session });
+
+  expect(ctx.spawned).toContain('git fetch');
 });

@@ -40,9 +40,14 @@ export const lintBody = hostProcess(lintCheck, {
 ```
 
 ```ts
+import { startSpawn } from '@boxxy/spawn-subprocess';
 import { workerProcess } from '@boxxy/worker-process/server';
+import { systemClock } from '@zgeoff/std';
 
-const plugin = workerProcess({ root: '/var/lib/boxxy/processes', processes: [lintBody] });
+const plugin = workerProcess(
+  { root: '/var/lib/boxxy/processes', processes: [lintBody] },
+  { clock: systemClock, spawn: startSpawn, gitEnv: process.env },
+);
 ```
 
 ## Features

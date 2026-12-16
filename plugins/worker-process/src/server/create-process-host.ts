@@ -8,7 +8,7 @@ import {
   probeFolder,
   repoNameSchema,
 } from '@boxxy/worker-agent-sdk/server';
-import type { GitAccess } from '@boxxy/worker-agent-sdk/server';
+import type { GitAccess, SpawnedProcess } from '@boxxy/worker-agent-sdk/server';
 import { z } from 'zod';
 import type { ProcessHostDependencies } from './types.ts';
 
@@ -40,6 +40,7 @@ export function createProcessHost(
   const git: GitAccess = {
     root: config.root,
     env: dependencies.gitEnv,
+    spawn: dependencies.spawn,
     toRemoteURL: dependencies.toRemoteURL,
     withRepoTurn: makeRepoTurns(),
   };
@@ -81,12 +82,9 @@ export function createProcessHost(
     });
 
     // its own process group, so one kill ends every process the command started
-    const child = Bun.spawn([...argv], {
+    const child = dependencies.spawn(argv, {
       cwd: folder,
-      env: { ...body.run.env(request.try) },
-      stdin: 'ignore',
-      stdout: 'pipe',
-      stderr: 'pipe',
+      env: body.run.env(request.try),
       detached: true,
     });
 
@@ -174,7 +172,7 @@ export function createProcessHost(
 async function readExit(
   body: ProcessBody,
   folder: string,
-  child: Bun.Subprocess<'ignore', 'pipe', 'pipe'>,
+  child: SpawnedProcess,
   running: Running,
 ): Promise<void> {
   try {
