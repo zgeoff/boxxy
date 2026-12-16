@@ -5,4 +5,14 @@ export { makeRepoTurns } from './make-repo-turns.ts';
 export { probeFolder } from './probe-folder.ts';
 export { workerAgentSdk } from './worker-agent-sdk.ts';
 export type { WorkerAgentSdkPlugin } from './worker-agent-sdk.ts';
-export type { AgentEntry, GitAccess, HostDependencies, WorkerAgentSdkConfig } from './types.ts';
+
+export type {
+  AgentEntry,
+  GitAccess,
+  HostDependencies,
+  Spawn,
+  SpawnedProcess,
+  SpawnOptions,
+  WorkerAgentSdkConfig,
+  WorkerAgentSdkDependencies,
+} from './types.ts';

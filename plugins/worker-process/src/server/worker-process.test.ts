@@ -5,6 +5,7 @@ import { defineProcess, defineStep } from '@boxxy/kit';
 import type { ProcessBody } from '@boxxy/kit/server';
 import type { HostedAttempt, Reading, WorkerPort } from '@boxxy/model';
 import { getWorktreePath } from '@boxxy/worker-agent-sdk/server';
+import type { SpawnOptions } from '@boxxy/worker-agent-sdk/server';
 import { waitFor } from '@zgeoff/testing';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { createTempDir } from '@zgeoff/testing/fs';
@@ -12,6 +13,7 @@ import { createGitRepo, readGitEnv, readGitHead } from '@zgeoff/testing/git';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { buildMockStartRequest } from '../test-utils/build-mock-start-request.ts';
+import { startSpawn } from '../test-utils/start-spawn.ts';
 import { hostProcess } from './host-process.ts';
 import { workerProcess } from './worker-process.ts';
 
@@ -21,6 +23,10 @@ function setupTest() {
   const gitEnv = readGitEnv(work.path);
 
   const remotes = new Map<string, string>();
+
+  // each subprocess the plug-in started through the fake `fake-lint` command, which the fake
+  // spawn answers itself; every other command starts for real
+  const faked: { argv: readonly string[]; options: SpawnOptions }[] = [];
 
   const check = defineStep({
     name: 'check',
@@ -35,21 +41,37 @@ function setupTest() {
     effects: 'read',
   });
 
+  const dependencies = {
+    clock: createFakeClock({ startMs: 1000 }),
+    gitEnv,
+    spawn: (argv: readonly string[], options: SpawnOptions) => {
+      if (argv[0] !== 'fake-lint') {
+        return startSpawn(argv, options);
+      }
+
+      faked.push({ argv, options });
+
+      return {
+        pid: 4321,
+        stdout: { text: () => Promise.resolve('3 problems\n') },
+        stderr: { text: () => Promise.resolve('') },
+        exited: Promise.resolve(2),
+        exitCode: 2,
+        signalCode: null,
+      };
+    },
+    toRemoteURL: (repo: string) => remotes.get(repo) ?? path.join(work.path, 'missing', repo),
+  };
+
   return {
     root,
     gitEnv,
     remotes,
+    faked,
     lint,
+    dependencies,
     buildPort: (processes: readonly ProcessBody[]): WorkerPort => {
-      const plugin = workerProcess(
-        { root, processes },
-        {
-          clock: createFakeClock({ startMs: 1000 }),
-          gitEnv,
-          toRemoteURL: (repo) => remotes.get(repo) ?? path.join(work.path, 'missing', repo),
-        },
-      );
-
+      const plugin = workerProcess({ root, processes }, dependencies);
       const port = plugin.hosts['proc'];
 
       invariant(port, 'the plug-in hosts proc');
@@ -378,11 +400,7 @@ test("it runs the command in the repo's worktree when root is a relative path", 
         }),
       ],
     },
-    {
-      clock: createFakeClock({ startMs: 1000 }),
-      gitEnv: ctx.gitEnv,
-      toRemoteURL: () => widgets.path,
-    },
+    { ...ctx.dependencies, toRemoteURL: () => widgets.path },
   );
 
   const port = plugin.hosts['proc'];
@@ -738,7 +756,7 @@ test('it lists each body under its process name', () => {
     outcome: () => Promise.resolve({ result: { outcome: 'read', value: { code: 0, stdout: '' } } }),
   });
 
-  const plugin = workerProcess({ root: ctx.root, processes: [body] });
+  const plugin = workerProcess({ root: ctx.root, processes: [body] }, ctx.dependencies);
 
   expect(plugin.processes).toStrictEqual({ lint: body });
 });
@@ -758,7 +776,56 @@ test('it throws when two bodies share a process name', () => {
     outcome: () => Promise.resolve({ result: { outcome: 'read', value: { code: 1, stdout: '' } } }),
   });
 
-  expect(() => workerProcess({ root: ctx.root, processes: [first, second] })).toThrow(
-    'the processes list two bodies for the process lint',
+  expect(() =>
+    workerProcess({ root: ctx.root, processes: [first, second] }, ctx.dependencies),
+  ).toThrow('the processes list two bodies for the process lint');
+});
+
+test('it starts the command through the spawn it is given, in its own process group', async () => {
+  const ctx = setupTest();
+
+  const widgets = await createGitRepo(ctx.gitEnv, [
+    { message: 'start', files: { 'README.md': 'widgets v1' } },
+  ]);
+
+  ctx.remotes.set('acme/widgets', widgets.path);
+
+  const port = ctx.buildPort([
+    hostProcess(ctx.lint, {
+      command: () => ['fake-lint', '--strict'],
+      env: () => ({ LINT_LEVEL: 'high' }),
+      outcome: (_folder, exit) =>
+        Promise.resolve({
+          result: { outcome: 'read', value: { code: exit.code, stdout: exit.stdout } },
+        }),
+    }),
+  ]);
+
+  const started = await port.start(
+    buildMockStartRequest({
+      context: { item: 'bx-1', title: 'Lint the parser', fields: { repo: 'acme/widgets' } },
+    }),
   );
+
+  const reading = await ctx.readEnd(port, { attemptId: 'at_1', session: 'at_1' });
+
+  expect({ started: started.kind, faked: ctx.faked, reading }).toStrictEqual({
+    started: 'started',
+    faked: [
+      {
+        argv: ['fake-lint', '--strict'],
+        options: {
+          cwd: getWorktreePath(ctx.root, 'at_1'),
+          env: { LINT_LEVEL: 'high' },
+          detached: true,
+        },
+      },
+    ],
+    reading: {
+      kind: 'done',
+      outcome: 'read',
+      value: { code: 2, stdout: '3 problems\n' },
+      usage: { kind: 'unavailable' },
+    },
+  });
 });

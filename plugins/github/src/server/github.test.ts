@@ -1,7 +1,9 @@
 import { expect, onTestFinished, spyOn, test } from 'bun:test';
 import { generateKeyPairSync } from 'node:crypto';
+import { createFakeClock } from '@zgeoff/testing/clock';
 import { HttpResponse, http } from 'msw';
 import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import { createFakeGithub } from '../test-utils/create-fake-github.ts';
 import type { FakeGithubState } from '../test-utils/create-fake-github.ts';
 import { mockNetwork } from '../test-utils/mock-network.ts';
@@ -15,11 +17,18 @@ function setupTest() {
     privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
   });
 
-  const plugin = github({
-    app: { id: 1234, privateKey: keys.privateKey },
-    repos: ['acme/widgets'],
-    fetch: globalThis.fetch,
-  });
+  // the `iat` and `exp` of each App JWT the plug-in sent, which an installation token never has
+  const jwtTimes: { iat: number; exp: number; iss: string }[] = [];
+  const clock = createFakeClock({ startMs: 1_700_000_000_000 });
+
+  const plugin = github(
+    {
+      app: { id: 1234, privateKey: keys.privateKey },
+      repos: ['acme/widgets'],
+      fetch: globalThis.fetch,
+    },
+    { clock },
+  );
 
   const mergeJob = plugin.functions['merge-job'];
 
@@ -33,6 +42,7 @@ function setupTest() {
   return {
     keyLine,
     plugin,
+    readJwtTimes: () => jwtTimes,
     toOpenPullRequest: (head: string) => ({
       repo: 'acme/widgets',
       number: 412,
@@ -50,6 +60,20 @@ function setupTest() {
       const fake = createFakeGithub({ ...state, publicKey: keys.publicKey });
 
       mockNetwork.use(...fake.handlers);
+
+      // first in line, and it answers nothing, so the fake still does
+      mockNetwork.use(
+        http.all('*', (info) => {
+          const [, payload] = (info.request.headers.get('authorization') ?? '').split('.');
+
+          if (payload !== undefined) {
+            const decoded = Buffer.from(payload, 'base64url').toString();
+            const times = z.object({ iat: z.number(), exp: z.number(), iss: z.string() });
+
+            jwtTimes.push(times.parse(JSON.parse(decoded)));
+          }
+        }),
+      );
 
       return fake;
     },
@@ -454,4 +478,34 @@ test('it throws and sends no merge when the head has more check runs than it rea
       'GitHub gave more than 300 check runs for GET /repos/acme/widgets/commits/9f2c1ab/check-runs',
     merges: [],
   });
+});
+
+test('it signs the App JWT at the time of the clock it is given', async () => {
+  const ctx = setupTest();
+
+  ctx.startGithub({
+    installations: {},
+    pullRequests: [],
+    checkRuns: [],
+    statuses: [],
+    branches: [],
+    mintStatus: 201,
+    mergeRefusal: null,
+    deletedBranches: [],
+  });
+
+  await ctx.runMergeJob({
+    pullRequest: { repo: 'acme/widgets', number: 412 },
+    heads: ['9f2c1ab'],
+    checks: [],
+  });
+
+  expect(ctx.readJwtTimes()).toStrictEqual([
+    {
+      // a minute before the clock, and nine minutes after it
+      iat: 1_699_999_940,
+      exp: 1_700_000_540,
+      iss: '1234',
+    },
+  ]);
 });

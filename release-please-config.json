@@ -34,6 +34,7 @@
         "@boxxy/reporter-jsonl",
         "@boxxy/server",
         "@boxxy/sink-jsonl",
+        "@boxxy/spawn-subprocess",
         "@boxxy/store-sqlite",
         "@boxxy/testing",
         "@boxxy/versions",
@@ -53,6 +54,10 @@
     },
     "adapters/git-subprocess": {
       "component": "@boxxy/git-subprocess",
+      "initial-version": "0.1.0"
+    },
+    "adapters/spawn-subprocess": {
+      "component": "@boxxy/spawn-subprocess",
       "initial-version": "0.1.0"
     },
     "adapters/auth-oauth": {

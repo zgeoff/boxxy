@@ -1,4 +1,5 @@
 import type { ProcessBody } from '@boxxy/kit/server';
+import type { Spawn } from '@boxxy/worker-agent-sdk/server';
 import type { Clock } from '@zgeoff/std';
 
 // the server install's configuration for worker-process
@@ -11,8 +12,18 @@ export interface WorkerProcessConfig {
   readonly processes: readonly ProcessBody[];
 }
 
+// what the server install passes to the plug-in; the remote URL defaults to GitHub
+export type WorkerProcessDependencies = Pick<
+  ProcessHostDependencies,
+  'clock' | 'spawn' | 'gitEnv'
+> &
+  Partial<Pick<ProcessHostDependencies, 'toRemoteURL'>>;
+
 export interface ProcessHostDependencies {
   readonly clock: Clock;
+
+  // starts git and each command
+  readonly spawn: Spawn;
 
   // the environment git runs in, with the server's own git credentials
   readonly gitEnv: Readonly<Record<string, string | undefined>>;
