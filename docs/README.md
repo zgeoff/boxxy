@@ -26,8 +26,6 @@
 
 ## Runbooks
 
-- [Publish a package or recover a release](./runbooks/releasing.md).
-
 ## Decisions
 
 - [Claims live in the boxxy store](./decisions/0001-claims-live-in-the-boxxy-store.md).
