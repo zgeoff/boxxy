@@ -71,7 +71,7 @@ history has no further message with that name. Keep the reads local to the evalu
 reads the same stream from the beginning.
 
 To answer a flow, call `item.why` first. Its `awaits` lists each message the open item awaits, with
-three parts:
+these parts:
 
 - `message`: the name to pass to `item.send`;
 - `schema`: the JSON Schema of the value `item.send` takes, in input mode, so a field with a default
@@ -80,12 +80,12 @@ three parts:
   message: the server no longer keeps the version, or a new live version dropped the message before
   the next refresh;
 - `report`: the item's newest report before the wait began, by the rule that `item.watch` uses
-  below, or null when the item sent none. The report can ask about another message than this one,
-  because the store keeps reports by item, never by message.
+  below, or null when the item sent none. The report can ask about a message other than this one,
+  because the store keeps reports by item.
 
 An ended item awaits no message. When the schema refuses a value, `item.send`'s refusal ends with
-the schema. The server never parses a string value as JSON, because a message whose schema takes a
-string would then mean two things.
+the schema. The server never parses a string value as JSON, because a string value would then have
+two meanings for a message whose schema takes a string.
 
 ## Watching the items that await a message
 

@@ -11,10 +11,11 @@ report, then waits on an `approve` message.
   `approval/1` report.
 - start: a memo filed while a watch runs shows up as `waiting` at the end of the next dispatch pass.
 - stop: a sent `approve` message, or a close of the memo, prints `stopped` for the memo.
-- why: `boxxy why` on a waiting memo lists `approve` with the JSON Schema its value takes and the
-  `approval/1` report, and `--human` prints the message with the report's value.
-- refused send: a send whose value the schema refuses, such as a string, names the schema in its
-  refusal.
+- why: `boxxy why` on a waiting memo lists `approve`, the JSON Schema of its value, and the memo's
+  `approvalNeeded` report under `approval/1`. With `--human`, it prints the message with the
+  report's value.
+- refused send: `item send` with a value the schema refuses, such as a string, gets a refusal that
+  ends with the schema.
 - end: Ctrl-C ends the watch with success, and `--awaiting` left out is a usage error.
 - human: `--human` prints one readable line per event. Can't be driven: `boxxy watch` runs the watch
   in JSON only.

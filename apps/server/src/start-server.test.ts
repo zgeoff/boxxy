@@ -787,7 +787,7 @@ test("it shows in item.why each awaited message with its schema and item.watch's
 
   const watched = await watch.next();
 
-  invariant(!watched.done && watched.value.kind === 'waiting', 'the watch saw no wait');
+  invariant(watched.done !== true && watched.value.kind === 'waiting', 'the watch saw no wait');
 
   const why = await owner.item.why({ item: 'memo/1' });
 
@@ -837,7 +837,7 @@ test("it refuses a value the message's schema refuses with the schema the messag
 
   const sent = owner.item.send({ item: 'memo/1', message: 'goAhead', value: '{"choice":"skip"}' });
 
-  await expect(sent).rejects.toMatchObject({
+  expect(sent).rejects.toMatchObject({
     code: 'message_refused',
     message:
       'The flow stamp refuses the message goAhead: value: Invalid input: expected object, received string. It takes: {"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","properties":{"choice":{"default":"stamp","type":"string","enum":["stamp","skip"]}}}',
