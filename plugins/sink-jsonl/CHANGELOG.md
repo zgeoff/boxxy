@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.10.0](https://github.com/zgeoff/boxxy/compare/@boxxy/sink-jsonl@0.9.17...@boxxy/sink-jsonl@0.10.0) (2026-12-17)
+
+### Miscellaneous Chores
+
+- **@boxxy/sink-jsonl:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/kit bumped to 0.10.0
+    - @boxxy/model bumped to 0.10.0
+
 ## [0.9.17](https://github.com/zgeoff/boxxy/compare/@boxxy/sink-jsonl@0.9.16...@boxxy/sink-jsonl@0.9.17) (2026-12-17)
 
 ### Miscellaneous Chores

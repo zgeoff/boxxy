@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.10.0](https://github.com/zgeoff/boxxy/compare/@boxxy/contract@0.9.17...@boxxy/contract@0.10.0) (2026-12-17)
+
+### ⚠ BREAKING CHANGES
+
+- **dispatch:** retry a timed-out route or placement, and show faults
+  ([#562](https://github.com/zgeoff/boxxy/issues/562))
+
+### Bug Fixes
+
+- **dispatch:** retry a timed-out route or placement, and show faults
+  ([#562](https://github.com/zgeoff/boxxy/issues/562))
+  ([ade86a4](https://github.com/zgeoff/boxxy/commit/ade86a4de1a8f76950c32323e5959a35f68ab464))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/model bumped to 0.10.0
+
 ## [0.9.17](https://github.com/zgeoff/boxxy/compare/@boxxy/contract@0.9.16...@boxxy/contract@0.9.17) (2026-12-17)
 
 ### Miscellaneous Chores
