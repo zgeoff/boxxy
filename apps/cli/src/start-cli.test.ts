@@ -955,6 +955,69 @@ test.each([
   });
 });
 
+test('it sends the server only the working tree files in the body of `boxxy draft put`', async () => {
+  const ctx = setupTest();
+  const bodies: Promise<unknown>[] = [];
+
+  const standIn = startStandInServer(
+    {
+      draft: {
+        put: implement(contract).draft.put.handler(() => ({
+          draft: 'd_7c1e',
+          version: 'b3a9',
+          expiresAt: '2026-03-03T10:15:00Z',
+        })),
+      },
+    },
+    (request) => {
+      bodies.push(request.clone().json());
+    },
+  );
+
+  await Bun.write(path.join(ctx.root, 'deployment.ts'), 'export default {};');
+
+  const result = await ctx.run(['draft', 'put'], standIn.url);
+
+  expect({ exitCode: result.exitCode, bodies: await Promise.all(bodies) }).toStrictEqual({
+    exitCode: 0,
+    bodies: [{ json: { files: { 'deployment.ts': 'export default {};' } } }],
+  });
+});
+
+test('it refuses `boxxy draft put --base-commit` as a usage error that names the flag', async () => {
+  const ctx = setupTest();
+  const received: unknown[] = [];
+
+  const standIn = startStandInServer({
+    draft: {
+      put: implement(contract).draft.put.handler((options) => {
+        received.push(options.input);
+
+        return { draft: 'd_7c1e', version: 'b3a9', expiresAt: '2026-03-03T10:15:00Z' };
+      }),
+    },
+  });
+
+  await Bun.write(path.join(ctx.root, 'deployment.ts'), 'export default {};');
+
+  const result = await ctx.run(['draft', 'put', '--base-commit', '4be1c0de'], standIn.url);
+
+  const stderr: unknown = JSON.parse(result.stderr);
+
+  expect({ ...result, stderr, received }).toStrictEqual({
+    exitCode: 2,
+    stdout: '',
+    stderr: {
+      error: {
+        kind: 'usage',
+        message: '--base-commit: The command takes no such flag.',
+        issues: [{ flag: '--base-commit', message: 'The command takes no such flag.' }],
+      },
+    },
+    received: [],
+  });
+});
+
 test('it gives a person the enrollment link and the token to enter in the browser, with --human', async () => {
   const ctx = setupTest();
 

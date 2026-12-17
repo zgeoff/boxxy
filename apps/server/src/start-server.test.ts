@@ -1293,6 +1293,26 @@ test("it lists each caller's own drafts once its configuration accepts drafts", 
   });
 });
 
+test('it puts a draft from an older client that still sends a base commit, and ignores the commit', async () => {
+  const ctx = await setupTest();
+  const server = await ctx.start([], undefined, [], { drafts: 'accepted' });
+
+  // a client built before `draft.put` dropped `baseCommit` still sends it
+  const olderInput = { files: { 'deployment.js': buildStampDeployment() }, baseCommit: '4be1c0de' };
+
+  const put = await server.client('owner').draft.put(olderInput);
+  const own = await server.client('owner').draft.list({});
+
+  expect({ put, own }).toStrictEqual({
+    put: {
+      draft: expect.stringMatching(/^d_/u),
+      version: expect.stringMatching(/^[0-9a-f]{64}$/u),
+      expiresAt: expect.any(String),
+    },
+    own: { drafts: [put] },
+  });
+});
+
 test('it refuses a draft past the most drafts before it builds the files', async () => {
   const ctx = await setupTest();
   const server = await ctx.start([], undefined, [], { drafts: 'accepted' });
