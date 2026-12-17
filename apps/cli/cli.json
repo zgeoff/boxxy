@@ -1338,12 +1338,16 @@
                 "pool": {
                   "type": ["string", "null"]
                 },
+                "returned": {
+                  "description": "The reason of the run's newest return since its latest retry, such as `host-unavailable`; null when it has none.",
+                  "type": ["string", "null"]
+                },
                 "state": {
                   "enum": ["wanted", "going", "used-up"],
                   "type": "string"
                 }
               },
-              "required": ["key", "state", "pool", "ahead", "limits"],
+              "required": ["key", "state", "pool", "ahead", "limits", "returned"],
               "type": "object"
             },
             "type": "array"
