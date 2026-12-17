@@ -130,27 +130,22 @@ export async function startServer(parts: ServerParts): Promise<RunningServer> {
     log,
   });
 
+  const dispatchMs = parts.loopIntervals?.dispatchMs ?? dispatchIntervalMs;
+  const sendMs = parts.loopIntervals?.sendMs ?? sendIntervalMs;
+
   const stops = [
     startLoop(
-      { name: 'dispatch', runPass: dispatcher.runPass, intervalMs: dispatchIntervalMs },
+      { name: 'dispatch', runPass: dispatcher.runPass, intervalMs: dispatchMs },
       clock,
       log,
     ),
-    startLoop(
-      { name: 'outbox sender', runPass: sendOutbox, intervalMs: sendIntervalMs },
-      clock,
-      log,
-    ),
-    startLoop(
-      { name: 'try ends', runPass: tries.runPass, intervalMs: dispatchIntervalMs },
-      clock,
-      log,
-    ),
+    startLoop({ name: 'outbox sender', runPass: sendOutbox, intervalMs: sendMs }, clock, log),
+    startLoop({ name: 'try ends', runPass: tries.runPass, intervalMs: dispatchMs }, clock, log),
     startLoop(
       {
         name: 'draft expiry',
         runPass: makeExpiryPass({ store: parts.store, drafts, clock }),
-        intervalMs: dispatchIntervalMs,
+        intervalMs: dispatchMs,
       },
       clock,
       log,

@@ -58,6 +58,9 @@ export async function startExampleServer(folder: string): Promise<ExampleServer>
     store: await openSQLiteStore(path.join(folder, 'boxxy.db')),
     bundler: createBunBundler({ plugins: declarations }),
     authDoor: door,
+
+    // a tenth of the usual rests, so a flow that the tests and checks drive waits less on the loops
+    loopIntervals: { dispatchMs: 20, sendMs: 100 },
     middleware: [tokenAuth({ tokens: { owner: ownerToken } })],
     plugins: [
       writingServer(),

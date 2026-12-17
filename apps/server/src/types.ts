@@ -42,6 +42,10 @@ export interface ServerParts {
   // The public door, whose admin serves the owner's `auth.*` procedures and whose token check
   // refuses them to a token the door issued. Left out, each of them answers `auth_not_configured`.
   readonly authDoor?: AuthDoor;
+
+  // How long the loops rest between passes. Left out, dispatch rests 200 ms and the outbox sender
+  // 1 s; a local install that tests drive takes shorter rests, so a flow waits less on the clock.
+  readonly loopIntervals?: Readonly<{ dispatchMs: number; sendMs: number }>;
 }
 
 // What a plug-in's `/server` entry returns. The kit's `Plugin` is what a deployment imports.
