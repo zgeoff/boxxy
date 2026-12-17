@@ -14,18 +14,18 @@ export interface AwaitingDiff {
   readonly changes: readonly AwaitingChange[];
 }
 
-// Compares the awaiting set the last diff kept with the one the store holds now. A pair is one
-// item and one message. A pair in both keeps the entry it had, so its report stays the one from
-// when the wait began.
+// Compares the awaiting set the last diff kept with the one the store holds now. A wait is one item,
+// one message and the report the store keeps for it, which stays the same for as long as the wait
+// lasts. So a new report for the same item and message is a new wait: `stopped`, then `waiting`.
 export function collectAwaitingChanges(
   before: readonly AwaitingItem[],
   read: readonly AwaitingItem[],
 ): AwaitingDiff {
-  const kept = new Map(before.map((entry) => [toPairKey(entry), entry]));
-  const readKeys = new Set(read.map((entry) => toPairKey(entry)));
+  const beforeKeys = new Set(before.map((entry) => toWaitKey(entry)));
+  const readKeys = new Set(read.map((entry) => toWaitKey(entry)));
 
   const stopped = before
-    .filter((entry) => !readKeys.has(toPairKey(entry)))
+    .filter((entry) => !readKeys.has(toWaitKey(entry)))
     .map((entry): AwaitingChange => ({
       kind: 'stopped',
       item: entry.item,
@@ -33,7 +33,7 @@ export function collectAwaitingChanges(
     }));
 
   const started = read
-    .filter((entry) => !kept.has(toPairKey(entry)))
+    .filter((entry) => !beforeKeys.has(toWaitKey(entry)))
     .map((entry): AwaitingChange => ({
       kind: 'waiting',
       item: entry.item,
@@ -41,12 +41,14 @@ export function collectAwaitingChanges(
       report: entry.report,
     }));
 
-  return {
-    awaiting: read.map((entry) => kept.get(toPairKey(entry)) ?? entry),
-    changes: [...stopped, ...started],
-  };
+  return { awaiting: read, changes: [...stopped, ...started] };
 }
 
-function toPairKey(entry: AwaitingItem): string {
-  return JSON.stringify([entry.item, entry.message]);
+function toWaitKey(entry: AwaitingItem): string {
+  return JSON.stringify([
+    entry.item,
+    entry.message,
+    entry.report?.name ?? null,
+    entry.report?.key ?? null,
+  ]);
 }

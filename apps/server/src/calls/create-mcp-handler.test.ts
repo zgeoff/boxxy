@@ -169,10 +169,10 @@ test("it lists the JSON kinds, object first, as boxxy_item_send's value, with no
 
   expect({
     kinds: value.anyOf.map((kind) => kind.type),
-    refs: JSON.stringify(send.inputSchema).includes('$ref'),
+    hasSchemaReference: JSON.stringify(send.inputSchema).includes('$ref'),
   }).toStrictEqual({
     kinds: ['object', 'array', 'string', 'number', 'boolean', 'null'],
-    refs: false,
+    hasSchemaReference: false,
   });
 });
 

@@ -22,7 +22,7 @@ export const toolDescriptions = {
   'item.file':
     "Files an item of an item type with a title and fields, and returns the item's key and whether this call filed it. Use it to give boxxy new work, with a stable key of your own, such as idea/login-loop, so a repeat of the call files nothing. To change an item already filed, use boxxy_item_edit. It refuses fields that the item type's schema refuses.",
   'item.send':
-    "Sends a message, such as a go-ahead, to an item's flow, and returns the record sequence of the received message. Use it to answer a report that asks for a reply, or to tell a flow something it receives. boxxy_item_why lists each message the item awaits, with the schema of its value and the item's newest report. To change the item's own title or fields, use boxxy_item_edit. It refuses a message name the item's flow doesn't receive, a value its schema refuses, and an item that has ended.",
+    "Sends a message, such as a go-ahead, to an item's flow, and returns the record sequence of the received message. Use it to answer a report that asks for a reply, or to tell a flow something it receives. boxxy_item_why lists each message the item awaits, with the schema of its value and the item's newest report before the wait began. To change the item's own title or fields, use boxxy_item_edit. It refuses a message name the item's flow doesn't receive, a value its schema refuses, and an item that has ended.",
   'item.get':
     "Returns one item by its key, with its item type, title, body, fields and whether it is live. Use it when you know the item's key. To find items by item type, or by whether they are live, use boxxy_item_list. To see why an item is where it is, use boxxy_item_why.",
   'item.list':

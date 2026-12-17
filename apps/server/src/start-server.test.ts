@@ -835,13 +835,116 @@ test("it refuses a value the message's schema refuses with the schema the messag
 
   await owner.item.file({ type: 'memo', key: 'memo/1', title: 'Stamp', fields: { text: 'hi' } });
 
-  const sent = owner.item.send({ item: 'memo/1', message: 'goAhead', value: '{"choice":"skip"}' });
+  const refused = await owner.item
+    .send({ item: 'memo/1', message: 'goAhead', value: '{"choice":"skip"}' })
+    .catch((error: unknown) => error);
 
-  expect(sent).rejects.toMatchObject({
+  const error = z.object({ code: z.string(), message: z.string() }).parse(refused);
+  const [, takes] = error.message.split('. It takes: ');
+
+  invariant(takes !== undefined, 'the refusal names no schema');
+
+  const schema: unknown = JSON.parse(takes);
+
+  expect({ code: error.code, schema }).toStrictEqual({
     code: 'message_refused',
-    message:
-      'The flow stamp refuses the message goAhead: value: Invalid input: expected object, received string. It takes: {"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","properties":{"choice":{"default":"stamp","type":"string","enum":["stamp","skip"]}}}',
+    schema: {
+      $schema: 'https://json-schema.org/draft/2020-12/schema',
+      type: 'object',
+      properties: { choice: { default: 'stamp', type: 'string', enum: ['stamp', 'skip'] } },
+    },
   });
+});
+
+test("it shows in item.why the message schema of the try item's draft, which item.send parses under", async () => {
+  const ctx = await setupTest();
+  const server = await ctx.start([], undefined, [], { drafts: 'accepted' });
+
+  const owner = server.client('owner');
+
+  await owner.versions.put({
+    commit: '4be1c0de',
+    files: {
+      'deployment.js': buildStampDeployment({
+        run: "async (item, steps, tools) => { await tools.messages.next('goAhead'); return kit.end('done'); }",
+      }),
+    },
+  });
+
+  const draft = await owner.draft.put({
+    files: {
+      'deployment.js': buildStampDeployment({
+        goAhead: 'z.object({ choice: z.string(), comment: z.string().optional() })',
+        run: "async (item, steps, tools) => { await tools.messages.next('goAhead'); return kit.end('done'); }",
+      }),
+    },
+    baseCommit: '4be1c0de',
+  });
+
+  const filed = await owner.try.file({
+    draft: draft.draft,
+    type: 'memo',
+    title: 'Stamp the memo',
+    fields: { text: 'hi' },
+  });
+
+  const awaits = await waitFor(async () => {
+    const why = await owner.item.why({ item: filed.item });
+
+    invariant(why.awaits.length > 0, 'the try item awaits no message yet');
+
+    return why.awaits;
+  });
+
+  expect(awaits.map((awaited) => awaited.schema)).toStrictEqual([
+    {
+      $schema: 'https://json-schema.org/draft/2020-12/schema',
+      type: 'object',
+      properties: { choice: { type: 'string' }, comment: { type: 'string' } },
+      required: ['choice'],
+    },
+  ]);
+});
+
+test('it shows in item.why only the messages and report of the item it names', async () => {
+  const ctx = await setupTest();
+  const server = await ctx.start([]);
+
+  const owner = server.client('owner');
+
+  await owner.versions.put({
+    commit: '4be1c0de',
+    files: {
+      'deployment.js': buildStampDeployment({
+        run: "async (item, steps, tools) => { tools.reports.status.send('status/1', { text: item.fields.text }); await tools.messages.next('goAhead'); return kit.end('done'); }",
+      }),
+    },
+  });
+
+  await owner.item.file({ type: 'memo', key: 'memo/1', title: 'First', fields: { text: 'first' } });
+
+  await owner.item.file({
+    type: 'memo',
+    key: 'memo/2',
+    title: 'Second',
+    fields: { text: 'second' },
+  });
+
+  const reports = await waitFor(async () => {
+    const [first, second] = await Promise.all([
+      owner.item.why({ item: 'memo/1' }),
+      owner.item.why({ item: 'memo/2' }),
+    ]);
+
+    invariant(
+      first.awaits.length > 0 && second.awaits.length > 0,
+      'the memos await no message yet',
+    );
+
+    return first.awaits.map((awaited) => awaited.report);
+  });
+
+  expect(reports).toStrictEqual([{ key: 'status/1', name: 'status', value: { text: 'first' } }]);
 });
 
 test('it hands the flow a sent message as the schema parsed it', async () => {

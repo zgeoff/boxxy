@@ -249,6 +249,7 @@ test('it stores the evaluation at the change count it was computed at', async ()
       reads: '["build/1"]',
       awaits: '["approval"]',
       awaits_through: '{}',
+      awaits_since: expect.stringMatching(/^\{"approval":\d+\}$/u),
       filings: '["child/1"]',
       faults: '[{"kind":"foreign-await"}]',
       cause: null,

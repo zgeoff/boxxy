@@ -1003,8 +1003,8 @@ test("#readAwaitingItems gives each message an open item awaits with the item's 
   ]);
 });
 
-test.each(['nudge', 'constructor'])(
-  '#readAwaitingItems keeps the report from when the wait on %s began after a later evaluation sends another',
+test.each(['nudge', 'constructor', '__proto__'])(
+  '#readAwaitingItems keeps the report from when the wait on %s began after later evaluations send others',
   async (message) => {
     const ctx = await setupTest();
 
@@ -1016,15 +1016,14 @@ test.each(['nudge', 'constructor'])(
     await ctx.file(live, { key: 'note-1', fields: { brief: 'asked' }, now: 1000 });
     await ctx.refreshAll(live, 2000);
 
-    await editItem({
-      store: ctx.store,
-      key: 'note-1',
-      fields: { brief: 'later' },
-      live: live.hash,
-      now: 3000,
-    });
+    for (const [brief, now] of [
+      ['later', 3000],
+      ['latest', 5000],
+    ] as const) {
+      await editItem({ store: ctx.store, key: 'note-1', fields: { brief }, live: live.hash, now });
 
-    await ctx.refreshAll(live, 4000);
+      await ctx.refreshAll(live, now + 1000);
+    }
 
     const awaiting = await ctx.readAwaitingItems();
 
@@ -1037,6 +1036,40 @@ test.each(['nudge', 'constructor'])(
     ]);
   },
 );
+
+test('#readAwaitingItems gives the newest report when the flow reads the message and waits on it again', async () => {
+  const ctx = await setupTest();
+
+  const live = await ctx.putLive({
+    reports: true,
+    run: "async (item, steps, tools) => { tools.reports.status.send('status/1', { text: 'first' }); await tools.messages.next('nudge'); tools.reports.status.send('status/2', { text: 'second' }); await tools.messages.next('nudge'); return kit.end('done'); }",
+  });
+
+  await ctx.file(live, { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 });
+  await ctx.refreshAll(live, 2000);
+
+  await writeMessage({
+    store: ctx.store,
+    item: 'note-1',
+    name: 'nudge',
+    value: { note: 'go on' },
+    by: 'tester',
+    live: live.hash,
+    now: 3000,
+  });
+
+  await ctx.refreshAll(live, 4000);
+
+  const awaiting = await ctx.readAwaitingItems();
+
+  expect(awaiting).toStrictEqual([
+    {
+      item: 'note-1',
+      message: 'nudge',
+      report: { key: 'status/2', name: 'status', value: { text: 'second' } },
+    },
+  ]);
+});
 
 test('#readAwaitingItems gives only the messages of the item it names', async () => {
   const ctx = await setupTest();

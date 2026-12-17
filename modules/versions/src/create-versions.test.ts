@@ -72,7 +72,7 @@ test('it returns the hash and manifest of a commit that builds and passes the ch
           receives: { write: { nudge: expect.any(Object) } },
         },
         startOutcomes: { draft: { drafted: expect.any(Object) } },
-        messages: { write: { nudge: expect.any(Object) } },
+        messageInputSchemas: { write: { nudge: expect.any(Object) } },
       },
       files: new Map([['prompts/draft.md', 'Draft the note.']]),
       deploymentFiles: [{ recipe: 'draft-v1', path: 'prompts/draft.md' }],
@@ -146,7 +146,7 @@ test("it keeps each flow's message schemas as the sender writes the value, a def
 
   invariant(put.ok, 'the put was refused');
 
-  expect(put.value.manifest.messages).toStrictEqual({
+  expect(put.value.manifest.messageInputSchemas).toStrictEqual({
     write: {
       nudge: {
         $schema: 'https://json-schema.org/draft/2020-12/schema',

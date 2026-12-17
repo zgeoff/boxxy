@@ -105,10 +105,12 @@ pair and then `stopped` at that read. See
 middleware.
 
 A report the flow sends later in the same wait never replaces a pair's report, because the watcher
-needs what the flow asked for before it waited. The server keeps a pair's report from the read that
-first saw the pair. When a later evaluation still awaits the message, the store records the newest
-fact sequence before that evaluation, and reads the report up to it, so the report stays the same
-after a restart.
+needs what the flow asked for before it waited. When a later evaluation still awaits the message,
+the store records the newest fact sequence before that evaluation, and reads the report up to it, so
+the report stays the same after a restart. The store also records where each wait began. When the
+item received a message of that name after that point, the flow read it, so a later wait on the same
+name is a new wait, and its report is the newest one again. The server counts a pair with another
+report as a new wait, and sends `stopped` and then `waiting` with the new report.
 
 The server keeps the last read in memory. It reads the store once before it serves any call, so a
 watcher that connects after a restart gets each wait the store holds, and a `stopped` event at the

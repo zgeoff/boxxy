@@ -9,7 +9,8 @@ import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { buildFilingRefusal } from './build-filing-refusal.ts';
 import type { ServedImplementer } from './build-served-implementer.ts';
-import { findCallVersion, getCallVersion } from './get-call-version.ts';
+import { findCallVersion } from './find-call-version.ts';
+import { getCallVersion } from './get-call-version.ts';
 import type { CallDependencies, Serve } from './types.ts';
 
 interface OpenItemErrors {
@@ -365,8 +366,8 @@ function findMessageSchema(
     return null;
   }
 
-  const messages = Object.hasOwn(version.manifest.messages, flow)
-    ? version.manifest.messages[flow]
+  const messages = Object.hasOwn(version.manifest.messageInputSchemas, flow)
+    ? version.manifest.messageInputSchemas[flow]
     : undefined;
 
   return messages !== undefined && Object.hasOwn(messages, message)

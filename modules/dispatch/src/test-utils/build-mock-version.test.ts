@@ -45,7 +45,7 @@ test('it builds a version with the overrides given, the manifest merged part by 
           },
         },
       },
-      messages: {},
+      messageInputSchemas: {},
     },
   });
 });

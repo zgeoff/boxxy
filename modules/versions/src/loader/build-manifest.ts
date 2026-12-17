@@ -43,7 +43,7 @@ export function buildManifest(checked: CheckedDeployment): DeploymentManifest {
         ),
       ]),
     ),
-    messages: Object.fromEntries(
+    messageInputSchemas: Object.fromEntries(
       flows.map((flow) => [
         flow.name,
         Object.fromEntries(

@@ -2550,7 +2550,7 @@
       },
       "~mcp/tool": {
         "name": "boxxy_item_send",
-        "description": "Sends a message, such as a go-ahead, to an item's flow, and returns the record sequence of the received message. Use it to answer a report that asks for a reply, or to tell a flow something it receives. boxxy_item_why lists each message the item awaits, with the schema of its value and the item's newest report. To change the item's own title or fields, use boxxy_item_edit. It refuses a message name the item's flow doesn't receive, a value its schema refuses, and an item that has ended."
+        "description": "Sends a message, such as a go-ahead, to an item's flow, and returns the record sequence of the received message. Use it to answer a report that asks for a reply, or to tell a flow something it receives. boxxy_item_why lists each message the item awaits, with the schema of its value and the item's newest report before the wait began. To change the item's own title or fields, use boxxy_item_edit. It refuses a message name the item's flow doesn't receive, a value its schema refuses, and an item that has ended."
       }
     },
     "input": [

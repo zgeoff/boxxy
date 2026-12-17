@@ -1,7 +1,7 @@
 import type { Version } from '@boxxy/engine';
 import type { ItemVersion } from '@boxxy/model';
 import { ORPCError } from '@orpc/server';
-import { match } from 'ts-pattern';
+import { findCallVersion } from './find-call-version.ts';
 import type { CallDependencies } from './types.ts';
 
 // The version a call runs on: the live one, or a pinned one the server still keeps. Versions live
@@ -19,14 +19,4 @@ export function getCallVersion(dependencies: CallDependencies, version: ItemVers
   }
 
   return found;
-}
-
-export function findCallVersion(
-  dependencies: CallDependencies,
-  version: ItemVersion,
-): Version | null {
-  return match(version)
-    .with({ kind: 'live' }, () => dependencies.live.find())
-    .with({ kind: 'pinned' }, (pinned) => dependencies.versions.find(pinned.version))
-    .exhaustive();
 }
