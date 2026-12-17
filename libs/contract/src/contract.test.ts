@@ -255,6 +255,36 @@ test.each([
 });
 
 test.each([
+  { way: 'only a draft', input: { draft: 'd_7c1e' } },
+  { way: 'a new item with no fields', input: { draft: 'd_7c1e', type: 'bug', title: 'Retry' } },
+  { way: 'a copy with no at', input: { draft: 'd_7c1e', from: 'item-412' } },
+  { way: 'a body on a copy', input: { draft: 'd_7c1e', from: 'item-412', at: 'b/1', body: '' } },
+  {
+    way: 'both forms',
+    input: {
+      draft: 'd_7c1e',
+      type: 'bug',
+      title: 'Retry',
+      fields: {},
+      from: 'item-412',
+      at: 'b/1',
+    },
+  },
+])('it refuses a try.file input with $way, and names the parameters of each form', async (row) => {
+  const procedure = getProcedureContractOrThrow(contract, ['try', 'file']);
+  const [schema] = procedure['~orpc'].inputSchemas ?? [];
+
+  const result = await schema?.['~standard'].validate(row.input);
+
+  expect(result?.issues?.map((issue) => [issue.path, issue.message])).toStrictEqual([
+    [
+      [],
+      'Pass draft with either type, title and fields, and body if you like, to file a new item, or from and at to copy a past item. Pass no parameter from the other form.',
+    ],
+  ]);
+});
+
+test.each([
   [
     'history.pull',
     {

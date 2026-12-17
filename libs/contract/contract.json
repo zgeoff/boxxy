@@ -3434,61 +3434,48 @@
     "input": [
       {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "anyOf": [
-          {
-            "type": "object",
-            "properties": {
-              "draft": {
-                "type": "string",
-                "minLength": 1,
-                "description": "The draft's id, as `draft put` gave it."
-              },
-              "type": {
-                "type": "string",
-                "minLength": 1,
-                "description": "The item type to file on the draft."
-              },
-              "title": {
-                "type": "string",
-                "minLength": 1
-              },
-              "body": {
-                "type": "string"
-              },
-              "fields": {
-                "type": "object",
-                "propertyNames": {
-                  "type": "string"
-                },
-                "additionalProperties": {}
-              }
-            },
-            "required": ["draft", "type", "title", "fields"],
-            "additionalProperties": false
+        "type": "object",
+        "properties": {
+          "draft": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The draft's id, as `draft put` gave it."
           },
-          {
+          "type": {
+            "description": "For a new item, required: the item type to file on the draft.",
+            "type": "string",
+            "minLength": 1
+          },
+          "title": {
+            "description": "For a new item, required: the item's title.",
+            "type": "string",
+            "minLength": 1
+          },
+          "body": {
+            "description": "For a new item, optional: the item's body.",
+            "type": "string"
+          },
+          "fields": {
+            "description": "For a new item, required: the item's fields, as its item type's schema takes them.",
             "type": "object",
-            "properties": {
-              "draft": {
-                "type": "string",
-                "minLength": 1,
-                "description": "The draft's id, as `draft put` gave it."
-              },
-              "from": {
-                "type": "string",
-                "minLength": 1,
-                "description": "The past item to copy."
-              },
-              "at": {
-                "type": "string",
-                "minLength": 1,
-                "description": "The key whose first attempt the copy starts before."
-              }
+            "propertyNames": {
+              "type": "string"
             },
-            "required": ["draft", "from", "at"],
-            "additionalProperties": false
+            "additionalProperties": {}
+          },
+          "from": {
+            "description": "For a copy, required: the past item to copy.",
+            "type": "string",
+            "minLength": 1
+          },
+          "at": {
+            "description": "For a copy, required: the key whose first attempt the copy starts before.",
+            "type": "string",
+            "minLength": 1
           }
-        ]
+        },
+        "required": ["draft"],
+        "additionalProperties": false
       }
     ],
     "output": [

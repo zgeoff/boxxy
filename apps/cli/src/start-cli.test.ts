@@ -716,7 +716,7 @@ test.each([
     { revoked: true },
   ],
   [
-    'try',
+    'try --from',
     ['try', '--draft', 'd_7c1e', '--from', 'item-412', '--at', 'build/1'],
     (record: (input: unknown) => void) => ({
       try: {
@@ -727,7 +727,39 @@ test.each([
         }),
       },
     }),
-    { draft: 'd_7c1e', from: 'item-412', at: 'build/1' },
+    { form: 'copy', draft: 'd_7c1e', from: 'item-412', at: 'build/1' },
+    { try: 't_91c2', item: 'try/t_91c2' },
+  ],
+  [
+    'try --type',
+    [
+      'try',
+      '--draft',
+      'd_7c1e',
+      '--type',
+      'bug',
+      '--title',
+      'Retry the upload',
+      '--fields',
+      '{"repo":"widgets"}',
+    ],
+    (record: (input: unknown) => void) => ({
+      try: {
+        file: implement(contract).try.file.handler((options) => {
+          record(options.input);
+
+          return { try: 't_91c2', item: 'try/t_91c2' };
+        }),
+      },
+    }),
+    {
+      form: 'fresh',
+      draft: 'd_7c1e',
+      type: 'bug',
+      title: 'Retry the upload',
+      body: undefined,
+      fields: { repo: 'widgets' },
+    },
     { try: 't_91c2', item: 'try/t_91c2' },
   ],
   [

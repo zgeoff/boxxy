@@ -82,20 +82,63 @@ const draftListOutputSchema = z.object({
 
 const draftIDSchema = z.string().min(1).describe("The draft's id, as `draft put` gave it.");
 
-// Strict, so an input that mixes the two forms is refused before a try spends usage.
-const tryFreshSchema = z.strictObject({
-  draft: draftIDSchema,
-  type: z.string().min(1).describe('The item type to file on the draft.'),
-  title: z.string().min(1),
-  body: z.string().optional(),
-  fields: fieldsSchema,
-});
+const tryFormsMessage =
+  'Pass draft with either type, title and fields, and body if you like, to file a new item, or from and at to copy a past item. Pass no parameter from the other form.';
 
-const tryCopySchema = z.strictObject({
-  draft: draftIDSchema,
-  from: itemKeySchema.describe('The past item to copy.'),
-  at: z.string().min(1).describe('The key whose first attempt the copy starts before.'),
-});
+// One object with every parameter at its top level, because a model's tool client reads only the
+// top-level properties and the Anthropic API refuses a top-level anyOf. The transform refuses an
+// input that mixes the two forms or leaves one short, before a try spends usage.
+const tryFileInputSchema = z
+  .strictObject({
+    draft: draftIDSchema,
+    type: z
+      .string()
+      .min(1)
+      .optional()
+      .describe('For a new item, required: the item type to file on the draft.'),
+    title: z.string().min(1).optional().describe("For a new item, required: the item's title."),
+    body: z.string().optional().describe("For a new item, optional: the item's body."),
+    fields: fieldsSchema
+      .optional()
+      .describe(
+        "For a new item, required: the item's fields, as its item type's schema takes them.",
+      ),
+    from: itemKeySchema.optional().describe('For a copy, required: the past item to copy.'),
+    at: z
+      .string()
+      .min(1)
+      .optional()
+      .describe('For a copy, required: the key whose first attempt the copy starts before.'),
+  })
+  .transform((input, ctx) => {
+    const fresh = [input.type, input.title, input.body, input.fields];
+    const hasFresh = fresh.some((value) => value !== undefined);
+    const hasCopy = input.from !== undefined || input.at !== undefined;
+
+    if (
+      input.type !== undefined &&
+      input.title !== undefined &&
+      input.fields !== undefined &&
+      !hasCopy
+    ) {
+      return {
+        form: 'fresh' as const,
+        draft: input.draft,
+        type: input.type,
+        title: input.title,
+        body: input.body,
+        fields: input.fields,
+      };
+    }
+
+    if (input.from !== undefined && input.at !== undefined && !hasFresh) {
+      return { form: 'copy' as const, draft: input.draft, from: input.from, at: input.at };
+    }
+
+    ctx.addIssue({ code: 'custom', message: tryFormsMessage });
+
+    return z.NEVER;
+  });
 
 const tryFiledSchema = z.object({
   try: z.string().describe('Unique per try, so one draft can try one item twice.'),
@@ -224,7 +267,7 @@ export const loopContract = {
         try_key_not_wanted: declaredErrors.try_key_not_wanted,
         try_key_continues: declaredErrors.try_key_continues,
       })
-      .input(z.union([tryFreshSchema, tryCopySchema]))
+      .input(tryFileInputSchema)
       .output(tryFiledSchema),
 
     get: buildProcedure('try.get')

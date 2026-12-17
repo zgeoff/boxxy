@@ -34,10 +34,13 @@ it enables drafts.
 
 Before a draft's deadline, the server lists and accepts it for the owner who put it. The server
 requires a live version for `try.file`, even with the draft loaded, because refresh and claims
-depend on live policy. The server uses the draft to route the fresh or copied item. Routing can
-reject the item's fields or fail to find a route. On a successful filing, the server gives the root
-its own `try/<try id>` key. Tries on the same draft share its version and deadline and keep separate
-histories.
+depend on live policy. `try.file` takes one flat input that lists both forms' parameters at its top
+level, so an MCP client shows each one: `type`, `title`, `fields` and an optional `body` file a
+fresh item, and `from` and `at` copy a past item. The contract refuses an input that mixes the two
+forms or completes neither, and its error names each form's parameters. The server uses the draft to
+route the fresh or copied item. Routing can reject the item's fields or fail to find a route. On a
+successful filing, the server gives the root its own `try/<try id>` key. Tries on the same draft
+share its version and deadline and keep separate histories.
 
 Child items inherit the parent's pin and try ID. Refresh prefixes child filing keys with the try ID
 for storage and refuses to bind an item outside that try, even if it holds the prefixed key. Keep

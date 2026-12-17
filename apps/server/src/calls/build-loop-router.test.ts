@@ -106,6 +106,39 @@ async function setupTest() {
     owner,
     requests: worker.requests,
 
+    // Calls one MCP tool as a client the middleware names the owner, and answers the JSON-RPC
+    // result, which comes as the last event of a stream.
+    callTool: async (name: string, args: Readonly<Record<string, unknown>>) => {
+      const response = await first.server.serveMCP(
+        new Request('https://boxxy.example/mcp', {
+          method: 'POST',
+          headers: {
+            accept: 'application/json, text/event-stream',
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({
+            jsonrpc: '2.0',
+            id: 1,
+            method: 'tools/call',
+            params: { name, arguments: args },
+          }),
+        }),
+        {
+          token: 'tok_owner',
+          clientId: 'owner',
+          scopes: ['read', 'write'],
+          resourceMetadataUrl: 'https://boxxy.example/.well-known/oauth-protected-resource',
+        },
+      );
+
+      const text = await response.text();
+
+      const data = text.split('\n').findLast((line) => line.startsWith('data: ')) ?? text;
+      const body: unknown = JSON.parse(data.replace(/^data: /u, ''));
+
+      return z.object({ result: z.unknown() }).parse(body).result;
+    },
+
     // The server stops and starts again on the same store, so it keeps no version from before.
     // Answers the new server's client.
     restart: async () => {
@@ -552,5 +585,127 @@ test('it refuses an unknown try, and names the list that shows each try item', a
   expect(refusal).toMatchObject({
     code: 'item_not_found',
     data: expect.objectContaining({ next: 'boxxy item list' }),
+  });
+});
+
+test('it files a new try item from a boxxy_try_file tool call', async () => {
+  const ctx = await setupTest();
+
+  const run =
+    "async (item, steps) => { const one = await steps.draft.start('draft/1', { brief: item.fields.brief }); return kit.end('drafted', one.value); }";
+
+  await ctx.owner.versions.put({
+    commit: '4be1c0de',
+    files: {
+      'deployment.js': buildNoteDeployment({ run, canContinue: true }),
+      'prompts/draft.md': 'Draft the note.',
+    },
+  });
+
+  const draft = await ctx.putDraft(run);
+
+  const called = await ctx.callTool('boxxy_try_file', {
+    draft: draft.draft,
+    type: 'note',
+    title: 'A note',
+    fields: { brief: 'tides' },
+  });
+
+  const tries = await ctx.readTryItems();
+
+  expect(called).toStrictEqual({
+    content: [{ type: 'text', text: expect.any(String) }],
+    structuredContent: { try: expect.any(String), item: expect.stringMatching(/^try\//u) },
+  });
+
+  expect(tries.map((item) => [item.key, item.title])).toStrictEqual([
+    [expect.stringMatching(/^try\//u), 'A note'],
+  ]);
+});
+
+test('it files a copy of a past item from a boxxy_try_file tool call', async () => {
+  const ctx = await setupTest();
+
+  const run =
+    "async (item, steps) => { const one = await steps.draft.start('draft/1', { brief: item.fields.brief }); const two = await steps.draft.start('draft/2', { brief: one.value.text }); return kit.end('drafted', two.value); }";
+
+  await ctx.seed.pastItem(run);
+
+  const past = await ctx.readHistory('note-1');
+  const draft = await ctx.putDraft(run);
+
+  const called = await ctx.callTool('boxxy_try_file', {
+    draft: draft.draft,
+    from: 'note-1',
+    at: 'draft/2',
+  });
+
+  const filed = z
+    .object({ structuredContent: z.object({ try: z.string(), item: z.string() }) })
+    .parse(called).structuredContent;
+
+  const copied = await ctx.readHistory(filed.item);
+
+  expect(copied).toStrictEqual(past.slice(0, 1));
+});
+
+test.each([
+  { way: 'only a draft', input: {} },
+  { way: 'a new item with no fields', input: { type: 'note', title: 'A note' } },
+  { way: 'a copy with no at', input: { from: 'note-1' } },
+  {
+    way: 'both forms',
+    input: { type: 'note', title: 'A note', fields: { brief: 'tides' }, from: 'note-1', at: 'x/1' },
+  },
+])('it refuses a try on /rpc with $way, names each form, and files nothing', async (row) => {
+  const ctx = await setupTest();
+
+  const run =
+    "async (item, steps) => { const one = await steps.draft.start('draft/1', { brief: item.fields.brief }); return kit.end('drafted', one.value); }";
+
+  await ctx.owner.versions.put({
+    commit: '4be1c0de',
+    files: {
+      'deployment.js': buildNoteDeployment({ run, canContinue: true }),
+      'prompts/draft.md': 'Draft the note.',
+    },
+  });
+
+  const draft = await ctx.putDraft(run);
+
+  const tried = ctx.owner.try.file({ draft: draft.draft, ...row.input });
+
+  await expect(tried).rejects.toMatchObject({
+    code: 'BAD_REQUEST',
+    data: { issues: [{ message: expect.stringContaining('type, title and fields') }] },
+  });
+
+  const tries = await ctx.readTryItems();
+
+  expect(tries).toStrictEqual([]);
+});
+
+test('it refuses a boxxy_try_file tool call that mixes the two forms, and names each form', async () => {
+  const ctx = await setupTest();
+
+  const called = await ctx.callTool('boxxy_try_file', {
+    draft: 'd_7c1e',
+    type: 'note',
+    title: 'A note',
+    fields: { brief: 'tides' },
+    from: 'note-1',
+    at: 'draft/1',
+  });
+
+  expect(called).toStrictEqual({
+    content: [
+      {
+        type: 'text',
+        text: expect.stringContaining(
+          'Pass draft with either type, title and fields, and body if you like, to file a new item, or from and at to copy a past item.',
+        ),
+      },
+    ],
+    isError: true,
   });
 });

@@ -151,7 +151,7 @@ export function buildLoopRouter(
             // dispatch refreshes and claims nothing until the server keeps a live version again
             const live = getCallVersion(dependencies, { kind: 'live' });
 
-            if (!('type' in input)) {
+            if (input.form === 'copy') {
               const copied = await fileCopy({
                 store: dependencies.store,
                 evaluator: dependencies.versions,
