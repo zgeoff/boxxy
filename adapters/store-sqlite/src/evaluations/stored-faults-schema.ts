@@ -1,10 +1,18 @@
 import { flowFaultSchema } from '@boxxy/engine';
 import { isRecord } from '@zgeoff/std';
 import { z } from 'zod';
+import { faultsVersion } from './constants.ts';
 
-// The column can hold a fault the server wrote under an older shape: a thrown message or an issue
-// that was not text, or a timeout that names no request. Each reads as the current shape.
-export const storedFaultsSchema = z.array(z.preprocess(toCurrentFault, flowFaultSchema));
+const versionedSchema = z
+  .object({ version: z.literal(faultsVersion), faults: z.array(flowFaultSchema) })
+  .transform((stored) => stored.faults);
+
+// A bare array has no version, and its faults can have an older shape: a thrown message or an
+// issue that was not text, or a timeout that names no request. Each reads as the current shape.
+const unversionedSchema = z.array(z.preprocess(toCurrentFault, flowFaultSchema));
+
+// the faults column, parsed from its JSON
+export const storedFaultsSchema = z.union([versionedSchema, unversionedSchema]);
 
 function toCurrentFault(stored: unknown): unknown {
   if (!isRecord(stored)) {

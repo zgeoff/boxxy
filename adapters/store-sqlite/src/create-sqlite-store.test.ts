@@ -251,7 +251,7 @@ test('it stores the evaluation at the change count it was computed at', async ()
       awaits: '["approval"]',
       awaits_through: '{}',
       filings: '["child/1"]',
-      faults: '[{"kind":"foreign-await"}]',
+      faults: '{"version":2,"faults":[{"kind":"foreign-await"}]}',
       cause: null,
       cause_pending: 0,
     },
@@ -314,37 +314,49 @@ test.each<[string, unknown, FlowFault]>([
     { kind: 'filing-refused', key: 'child/1', issues: [42] },
     { kind: 'filing-refused', key: 'child/1', issues: ['42'] },
   ],
-])('it reads %s stored under an older shape as the current shape', async (_, stored, read) => {
-  const ctx = await setupTest();
+])(
+  'it reads %s stored in a bare array, with no version, as the current shape',
+  async (_, stored, read) => {
+    const ctx = await setupTest();
 
-  await ctx.store.withTransaction(async (transaction) => {
-    await transaction.addChange('bx-1');
+    await ctx.store.withTransaction(async (transaction) => {
+      await transaction.addChange('bx-1');
 
-    await transaction.writeEvaluation({
-      item: 'bx-1',
-      changes: 1,
-      evaluation: buildMockStoredEvaluation(),
-      wanted: [],
+      await transaction.writeEvaluation({
+        item: 'bx-1',
+        changes: 1,
+        evaluation: buildMockStoredEvaluation(),
+        wanted: [],
+      });
     });
-  });
 
-  ctx.query(
-    `UPDATE item_evaluations SET faults = '${JSON.stringify([stored])}' WHERE item = 'bx-1'`,
-  );
+    ctx.query(
+      `UPDATE item_evaluations SET faults = '${JSON.stringify([stored])}' WHERE item = 'bx-1'`,
+    );
 
-  const faults = await ctx.store.withTransaction((transaction) => transaction.readFaults('bx-1'));
+    const faults = await ctx.store.withTransaction((transaction) => transaction.readFaults('bx-1'));
 
-  expect(faults).toStrictEqual([read]);
-});
+    expect(faults).toStrictEqual([read]);
+  },
+);
 
-test('it reads no faults for an item counted but never evaluated', async () => {
+test('it reads no faults for an item it never counted, and for one counted but never evaluated', async () => {
   const ctx = await setupTest();
 
   await ctx.store.withTransaction((transaction) => transaction.addChange('bx-1'));
 
-  const faults = await ctx.store.withTransaction((transaction) => transaction.readFaults('bx-1'));
+  const faults = await ctx.store.withTransaction(async (transaction) => ({
+    neverCounted: await transaction.readFaults('bx-2'),
+    neverEvaluated: await transaction.readFaults('bx-1'),
+  }));
 
-  expect(faults).toStrictEqual([]);
+  expect({
+    faults,
+    rows: ctx.query("SELECT item FROM item_evaluations WHERE item IN ('bx-1', 'bx-2')"),
+  }).toStrictEqual({
+    faults: { neverCounted: [], neverEvaluated: [] },
+    rows: [{ item: 'bx-1' }],
+  });
 });
 
 test('it reads no evaluation for an item counted but never evaluated', async () => {

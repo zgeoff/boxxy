@@ -647,9 +647,13 @@ test('#runRefresh evaluates a try parent again over its open scoped filing with 
 
   await ctx.refreshAll(live, 4000);
 
-  expect(
-    ctx.query("SELECT verdict, faults, filings FROM item_evaluations WHERE item = 'note-1'"),
-  ).toStrictEqual([{ verdict: '{"kind":"waiting"}', faults: '[]', filings: '["try-7/child/1"]' }]);
+  expect({
+    why: await ctx.readWhy('note-1'),
+    filings: ctx.query("SELECT filings FROM item_evaluations WHERE item = 'note-1'"),
+  }).toStrictEqual({
+    why: { verdict: { kind: 'waiting' }, faults: [] },
+    filings: [{ filings: '["try-7/child/1"]' }],
+  });
 });
 
 test('#runRefresh keeps a try step whose key starts with the try id going after its claim', async () => {
@@ -730,9 +734,9 @@ test('#runRefresh writes nothing for an evaluation that ran out of time, and eva
 
   await ctx.refreshAll(live, 3000);
 
-  expect(
-    ctx.query("SELECT verdict, faults FROM item_evaluations WHERE item = 'note-1'"),
-  ).toStrictEqual([{ verdict: '{"kind":"waiting"}', faults: '[]' }]);
+  const why = await ctx.readWhy('note-1');
+
+  expect(why).toStrictEqual({ verdict: { kind: 'waiting' }, faults: [] });
 });
 
 test('#runRefresh holds an item whose evaluation ran out of time 3 times in a row', async () => {
@@ -742,14 +746,12 @@ test('#runRefresh holds an item whose evaluation ran out of time 3 times in a ro
   await ctx.file(live, { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 });
   await ctx.refreshFaulting(live, 2000, [ctx.timedOut, ctx.timedOut, ctx.timedOut]);
 
-  expect(
-    ctx.query("SELECT verdict, faults FROM item_evaluations WHERE item = 'note-1'"),
-  ).toStrictEqual([
-    {
-      verdict: '{"kind":"hold","reason":"flow fault","key":null}',
-      faults: '[{"kind":"timed-out","limitMs":100,"request":"evaluate"}]',
-    },
-  ]);
+  const why = await ctx.readWhy('note-1');
+
+  expect(why).toStrictEqual({
+    verdict: { kind: 'hold', reason: 'flow fault', key: null },
+    faults: [{ kind: 'timed-out', limitMs: 100, request: 'evaluate' }],
+  });
 
   const staleItems = await ctx.readStaleItems();
 
@@ -766,9 +768,9 @@ test('#runRefresh counts only the timeouts in a row, so an evaluation that finis
   await ctx.store.withTransaction((transaction) => transaction.writeLiveChange('other'));
   await ctx.refreshFaulting(live, 4000, [ctx.timedOut, ctx.timedOut]);
 
-  expect(
-    ctx.query("SELECT verdict, faults FROM item_evaluations WHERE item = 'note-1'"),
-  ).toStrictEqual([{ verdict: '{"kind":"waiting"}', faults: '[]' }]);
+  const why = await ctx.readWhy('note-1');
+
+  expect(why).toStrictEqual({ verdict: { kind: 'waiting' }, faults: [] });
 });
 
 test('#runRefresh keeps the timeout count when an edit discards the hold it wrote for the third', async () => {
@@ -906,14 +908,12 @@ test('#runRefresh holds at once an item whose version fails to load', async () =
 
   await ctx.refresh(live, 2000);
 
-  expect(
-    ctx.query("SELECT verdict, faults FROM item_evaluations WHERE item = 'note-1'"),
-  ).toStrictEqual([
-    {
-      verdict: '{"kind":"hold","reason":"flow fault","key":null}',
-      faults: '[{"kind":"threw","message":"the bundle failed to load"}]',
-    },
-  ]);
+  const why = await ctx.readWhy('note-1');
+
+  expect(why).toStrictEqual({
+    verdict: { kind: 'hold', reason: 'flow fault', key: null },
+    faults: [{ kind: 'threw', message: 'the bundle failed to load' }],
+  });
 });
 
 test('#runRefresh holds a parent whose filing the item type refuses, and files nothing', async () => {
@@ -926,15 +926,18 @@ test('#runRefresh holds a parent whose filing the item type refuses, and files n
   await ctx.file(live, { key: 'note-1', fields: { brief: 'parent' }, now: 1000 });
   await ctx.refreshAll(live, 2000);
 
-  expect(
-    ctx.query("SELECT verdict, faults FROM item_evaluations WHERE item = 'note-1'"),
-  ).toStrictEqual([
-    {
-      verdict: '{"kind":"hold","reason":"flow fault","key":null}',
-      faults:
-        '[{"kind":"filing-refused","key":"child/1","issues":["fields.brief: Invalid input: expected string, received number"]}]',
-    },
-  ]);
+  const why = await ctx.readWhy('note-1');
+
+  expect(why).toStrictEqual({
+    verdict: { kind: 'hold', reason: 'flow fault', key: null },
+    faults: [
+      {
+        kind: 'filing-refused',
+        key: 'child/1',
+        issues: ['fields.brief: Invalid input: expected string, received number'],
+      },
+    ],
+  });
 
   const child = await ctx.readItem('child/1');
 
@@ -957,16 +960,22 @@ test('#runRefresh holds a try parent whose filing key a live item holds, and bin
 
   await ctx.refreshAll(live, 2000);
 
-  expect(
-    ctx.query("SELECT verdict, faults, filings FROM item_evaluations WHERE item = 'note-1'"),
-  ).toStrictEqual([
-    {
-      verdict: '{"kind":"hold","reason":"flow fault","key":null}',
-      faults:
-        '[{"kind":"filing-refused","key":"child/1","issues":["the item trial/child/1 runs outside the try of the item that files it"]}]',
-      filings: '[]',
+  expect({
+    why: await ctx.readWhy('note-1'),
+    filings: ctx.query("SELECT filings FROM item_evaluations WHERE item = 'note-1'"),
+  }).toStrictEqual({
+    why: {
+      verdict: { kind: 'hold', reason: 'flow fault', key: null },
+      faults: [
+        {
+          kind: 'filing-refused',
+          key: 'child/1',
+          issues: ['the item trial/child/1 runs outside the try of the item that files it'],
+        },
+      ],
     },
-  ]);
+    filings: [{ filings: '[]' }],
+  });
 });
 
 test('#runRefresh binds a filing to the ended item that holds its key, whatever the filing fields', async () => {
@@ -1084,14 +1093,15 @@ test('#runRefresh keeps a filing bound to its key through an evaluation that fau
 
   await ctx.refreshAll(live, 6000);
 
-  expect(
-    ctx.query("SELECT faults, filings FROM item_evaluations WHERE item = 'note-1'"),
-  ).toStrictEqual([
-    {
-      faults: '[{"kind":"key-reused","key":"same","held":"filing","asked":"step draft"}]',
-      filings: '["same"]',
-    },
-  ]);
+  const why = await ctx.readWhy('note-1');
+
+  expect({
+    faults: why.faults,
+    filings: ctx.query("SELECT filings FROM item_evaluations WHERE item = 'note-1'"),
+  }).toStrictEqual({
+    faults: [{ kind: 'key-reused', key: 'same', held: 'filing', asked: 'step draft' }],
+    filings: [{ filings: '["same"]' }],
+  });
 });
 
 test('#runRefresh writes each report entry with report.sent, and evaluates the item again until it writes none', async () => {
