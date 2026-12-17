@@ -1,6 +1,8 @@
 import type { AnyItemType, RouteView } from '@boxxy/kit';
 import { z } from 'zod';
 import { describeThrown } from './describe-thrown.ts';
+import { collectUnknownFields } from './fields/collect-unknown-fields.ts';
+import { formatUnknownFields } from './fields/format-unknown-fields.ts';
 import { formatIssues } from './format-issues.ts';
 import type { FlowFault, Result, RouteInput, Routed } from './types.ts';
 
@@ -18,6 +20,17 @@ export function route(input: RouteInput): Result<Routed, FlowFault> {
 const routedFlowSchema = z.object({ name: z.string(), input: z.instanceof(z.ZodObject) });
 
 function pickRoute(input: RouteInput): Result<Routed, FlowFault> {
+  const unknown = input.refuseUnknownFields
+    ? collectUnknownFields(input.itemType.schema, input.item.fields)
+    : [];
+
+  if (unknown.length > 0) {
+    return {
+      ok: false,
+      failure: { kind: 'fields-refused', issues: formatUnknownFields('fields', unknown) },
+    };
+  }
+
   const typed = input.itemType.schema.safeParse(structuredClone(input.item.fields));
 
   if (!typed.success) {

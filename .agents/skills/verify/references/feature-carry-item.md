@@ -6,7 +6,9 @@ and ends as `published` once that item ends.
 
 ## Sub-features
 
-- file: `item file` files an essay of the example deployment, and answers with its key.
+- file: `item file` files an essay of the example deployment, and answers with its key. It refuses
+  fields with a key the essay type has no field for, such as `body`, with `fields_refused`, and
+  files nothing.
 - outline: the `outline` step runs on the `fn` worker, and its outline holds three sections.
 - draft race: `draft/quick` runs on the `fn` worker and `draft/careful` on the process worker, as a
   command of its own. The flow takes the draft that landed first, and cancels the other when it is

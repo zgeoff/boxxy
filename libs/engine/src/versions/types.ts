@@ -77,6 +77,10 @@ export interface RouteRequest {
 
   // `fields` as filed
   readonly item: ItemBase;
+
+  // refuse a top-level field the item type's schema would drop; set only for a caller's own filing,
+  // never for a copy, a child filing or replay, so an item stored with such a field keeps running
+  readonly refuseUnknownFields: boolean;
 }
 
 export interface OrderRequest {

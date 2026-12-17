@@ -51,6 +51,7 @@ export async function fileItem(input: FileItemInput): Promise<Filed> {
   const routed = await input.evaluator.route({
     version,
     item: { ...input.item, body: input.item.body ?? '' },
+    refuseUnknownFields: true,
   });
 
   if (!routed.ok) {

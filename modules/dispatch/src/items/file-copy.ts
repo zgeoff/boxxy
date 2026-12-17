@@ -63,6 +63,7 @@ export async function fileCopy(input: FileCopyInput): Promise<Copied> {
   const routed = await input.evaluator.route({
     version: input.version,
     item: toItemBase(input.key, past),
+    refuseUnknownFields: false,
   });
 
   if (!routed.ok) {

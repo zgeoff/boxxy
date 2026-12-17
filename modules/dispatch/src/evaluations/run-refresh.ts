@@ -300,9 +300,8 @@ interface StoredFiling {
   readonly holder: StoredItem | null;
 }
 
-// Checks that a new filing's version has its item type and routes it, and that a filing under a held
-// key binds to an item of the filing item's try. Answers each new item's flow by its stored key, or
-// the first fault.
+// Routes each new filing once its version has its item type, and binds a filing under a held key
+// only to an item of the filing item's try. Answers each flow by its stored key, or the first fault.
 async function runFilingRoutes(
   input: RefreshInput,
   state: RefreshState,
@@ -337,6 +336,7 @@ async function runFilingRoutes(
     const routed = await input.evaluator.route({
       version: version.hash,
       item: { ...filing.filing, key: filing.stored, body: filing.filing.body ?? '' },
+      refuseUnknownFields: false,
     });
 
     if (!routed.ok) {

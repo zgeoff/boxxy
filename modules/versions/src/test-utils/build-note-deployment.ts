@@ -21,6 +21,9 @@ export interface NoteDeploymentOptions {
 
   // true: the `writer` worker can continue an earlier run's session
   readonly canContinue?: boolean;
+
+  // the `note` item type's schema, as JavaScript source with `z` in scope
+  readonly noteSchema?: string;
 }
 
 // The source of one CommonJS deployment for the fake bundler: a `writing` plug-in with a `draft`
@@ -54,7 +57,7 @@ const write = kit.defineFlow({
   receives: { nudge: z.object({ note: z.string() }) },${options.reports === true ? '\n  reports: { status: z.object({ text: z.string() }) },\n  reporters: { status: { via: notify, settings: {} } },' : ''}
   run: ${options.run ?? "async (item, steps) => { await steps.draft.start('draft/1', { brief: item.fields.brief }); return kit.end('drafted'); }"},
 });
-const note = kit.defineItemType({ name: 'note', schema: z.object({ brief: z.string() }), flow: write });
+const note = kit.defineItemType({ name: 'note', schema: ${options.noteSchema ?? 'z.object({ brief: z.string() })'}, flow: write });
 module.exports = {
   default: kit.defineDeployment({
     plugins: [writing],

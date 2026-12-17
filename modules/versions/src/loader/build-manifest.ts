@@ -1,5 +1,6 @@
 import type { DeploymentManifest, ManifestMatch } from '@boxxy/engine';
-import type { CheckedDeployment, Match } from '@boxxy/kit';
+import type { CheckedDeployment, JsonSchema, Match } from '@boxxy/kit';
+import { isRecord } from '@zgeoff/std';
 import { z } from 'zod';
 import { collectBindings } from './collect-bindings.ts';
 
@@ -10,7 +11,7 @@ export function buildManifest(checked: CheckedDeployment): DeploymentManifest {
     itemTypes: [...checked.itemTypes.values()].map((itemType) => ({
       name: itemType.name,
       flow: itemType.flow?.name ?? null,
-      fields: z.toJSONSchema(itemType.schema, { io: 'input', unrepresentable: 'any' }),
+      fields: buildFieldsSchema(itemType.schema),
     })),
     recipes: [...checked.recipes.values()].map((recipe) => ({
       name: recipe.name,
@@ -44,6 +45,72 @@ export function buildManifest(checked: CheckedDeployment): DeploymentManifest {
       ]),
     ),
   };
+}
+
+// The root says `additionalProperties: false` when the schema drops unknown keys, as filing refuses
+// them. A `$ref` to the root would carry that to a nested object, which filing leaves open.
+function buildFieldsSchema(schema: z.ZodObject): JsonSchema {
+  const fields = z.toJSONSchema(schema, { io: 'input', unrepresentable: 'any' });
+
+  if (schema.def.catchall !== undefined || isRootReferred(fields)) {
+    return fields;
+  }
+
+  return { ...fields, additionalProperties: false };
+}
+
+// Each keyword whose value is a schema, a list of schemas, or schemas by name. Every other keyword
+// holds data, such as an example or a field name, where a `$ref` refers to nothing.
+const schemaKeywords = new Set([
+  'items',
+  'additionalItems',
+  'additionalProperties',
+  'unevaluatedItems',
+  'unevaluatedProperties',
+  'propertyNames',
+  'contains',
+  'not',
+  'if',
+  'then',
+  'else',
+  'anyOf',
+  'oneOf',
+  'allOf',
+  'prefixItems',
+]);
+
+const namedSchemaKeywords = new Set([
+  'properties',
+  'patternProperties',
+  '$defs',
+  'definitions',
+  'dependentSchemas',
+]);
+
+function isRootReferred(schema: unknown): boolean {
+  if (Array.isArray(schema)) {
+    return schema.some((member) => isRootReferred(member));
+  }
+
+  if (!isRecord(schema)) {
+    return false;
+  }
+
+  if (schema['$ref'] === '#') {
+    return true;
+  }
+
+  return Object.entries(schema).some(([keyword, value]) => {
+    if (schemaKeywords.has(keyword)) {
+      return isRootReferred(value);
+    }
+
+    return (
+      namedSchemaKeywords.has(keyword) &&
+      isRecord(value) &&
+      Object.values(value).some((member) => isRootReferred(member))
+    );
+  });
 }
 
 function pickRuns(worker: object): string | null {

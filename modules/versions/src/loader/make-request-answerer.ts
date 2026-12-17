@@ -10,11 +10,18 @@ import type {
   RouteRequest,
   Routed,
 } from '@boxxy/engine';
-import { collectPlaces, evaluate, route } from '@boxxy/engine';
+import {
+  collectPlaces,
+  collectUnknownFields,
+  evaluate,
+  formatUnknownFields,
+  route,
+} from '@boxxy/engine';
 import type { CheckedDeployment, Contracts } from '@boxxy/kit';
 import { checkDeployment } from '@boxxy/kit';
+import { isRecord } from '@zgeoff/std';
 import { match } from 'ts-pattern';
-import type { z } from 'zod';
+import { z } from 'zod';
 import { buildManifest } from './build-manifest.ts';
 import { collectDeploymentFiles } from './collect-deployment-files.ts';
 import { isDeployment } from './is-deployment.ts';
@@ -157,6 +164,18 @@ async function readParsed(
     return { ok: false, failure: [schema] };
   }
 
+  // An item's fields are `fields` to the caller, who names them in an edit.
+  const root = request.kind === 'fields' ? 'fields' : 'value';
+
+  // Only a caller's own edit sends fields to parse, so a field the item type would drop refuses.
+  if (request.kind === 'fields' && schema instanceof z.ZodObject && isRecord(request.value)) {
+    const unknown = collectUnknownFields(schema, request.value);
+
+    if (unknown.length > 0) {
+      return { ok: false, failure: formatUnknownFields(root, unknown) };
+    }
+  }
+
   try {
     const parsed = await schema.safeParseAsync(request.value);
 
@@ -167,7 +186,7 @@ async function readParsed(
     return {
       ok: false,
       failure: parsed.error.issues.map(
-        (issue) => `${['value', ...issue.path.map(String)].join('.')}: ${issue.message}`,
+        (issue) => `${[root, ...issue.path.map(String)].join('.')}: ${issue.message}`,
       ),
     };
   } catch (error) {
@@ -216,5 +235,9 @@ function pickRoute(checked: CheckedDeployment, request: RouteRequest): Result<Ro
     };
   }
 
-  return route({ itemType, item: request.item });
+  return route({
+    itemType,
+    item: request.item,
+    refuseUnknownFields: request.refuseUnknownFields,
+  });
 }

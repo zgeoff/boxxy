@@ -1,5 +1,7 @@
+export { collectUnknownFields } from './fields/collect-unknown-fields.ts';
 export { describeThrown } from './describe-thrown.ts';
 export { evaluate } from './evaluate.ts';
+export { formatUnknownFields } from './fields/format-unknown-fields.ts';
 export { collectPlaces } from './places/collect-places.ts';
 export { isMatched } from './places/is-matched.ts';
 export { route } from './route.ts';

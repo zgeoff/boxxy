@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import type { JsonSchema } from '@boxxy/kit';
 import { definePlugin, defineWorker } from '@boxxy/kit';
 import type { HistoryEntry } from '@boxxy/model';
 import invariant from 'tiny-invariant';
@@ -129,6 +130,94 @@ test("it keeps each step's outcome schemas for a start in JSON Schema draft-07",
       },
     },
   });
+});
+
+test.each<[string, string, JsonSchema]>([
+  [
+    'refuses unknown keys at the root for a schema that drops them',
+    'z.object({ brief: z.string() })',
+    {
+      $schema: 'https://json-schema.org/draft/2020-12/schema',
+      type: 'object',
+      properties: { brief: { type: 'string' } },
+      required: ['brief'],
+      additionalProperties: false,
+    },
+  ],
+  [
+    'refuses unknown keys at the root for a schema whose example holds a $ref',
+    "z.object({ brief: z.string() }).meta({ examples: [{ brief: 'hi', $ref: '#' }] })",
+    {
+      $schema: 'https://json-schema.org/draft/2020-12/schema',
+      type: 'object',
+      properties: { brief: { type: 'string' } },
+      required: ['brief'],
+      examples: [{ brief: 'hi', $ref: '#' }],
+      additionalProperties: false,
+    },
+  ],
+  [
+    'refuses unknown keys at the root for a schema whose metadata holds a $ref',
+    "z.object({ brief: z.string() }).meta({ note: { $ref: '#' } })",
+    {
+      $schema: 'https://json-schema.org/draft/2020-12/schema',
+      type: 'object',
+      properties: { brief: { type: 'string' } },
+      required: ['brief'],
+      note: { $ref: '#' },
+      additionalProperties: false,
+    },
+  ],
+  [
+    'leaves the root open for a schema that refers to its root under a field named examples',
+    '(() => { const part = z.object({ brief: z.string(), get examples() { return z.array(part).optional(); } }); return part; })()',
+    {
+      $schema: 'https://json-schema.org/draft/2020-12/schema',
+      type: 'object',
+      properties: {
+        brief: { type: 'string' },
+        examples: { type: 'array', items: { $ref: '#' } },
+      },
+      required: ['brief'],
+    },
+  ],
+  [
+    'leaves unknown keys open for a schema that keeps them',
+    'z.looseObject({ brief: z.string() })',
+    {
+      $schema: 'https://json-schema.org/draft/2020-12/schema',
+      type: 'object',
+      properties: { brief: { type: 'string' } },
+      required: ['brief'],
+      additionalProperties: {},
+    },
+  ],
+  [
+    'leaves the root open for a schema that refers to its root',
+    '(() => { const part = z.object({ brief: z.string(), get parts() { return z.array(part).optional(); } }); return part; })()',
+    {
+      $schema: 'https://json-schema.org/draft/2020-12/schema',
+      type: 'object',
+      properties: {
+        brief: { type: 'string' },
+        parts: { type: 'array', items: { $ref: '#' } },
+      },
+      required: ['brief'],
+    },
+  ],
+])("it %s in an item type's fields schema", async (_name, noteSchema, expected) => {
+  const ctx = setupTest();
+
+  const files = buildSourceFiles({
+    'deployment.js': buildNoteDeployment({ noteSchema }),
+    'prompts/draft.md': 'Draft the note.',
+  });
+
+  const put = await ctx.versions.put({ commit: '4be1c0de', files });
+
+  invariant(put.ok, 'the put was refused');
+
+  expect(put.value.manifest.itemTypes[0]?.fields).toStrictEqual(expected);
 });
 
 test('it keeps the settings of each reporter binding in the manifest', async () => {
@@ -734,6 +823,14 @@ test.each([
     { ok: true, value: { brief: 'Say hello' } },
   ],
   [
+    'fields its item type would drop as refused',
+    { kind: 'fields', itemType: 'note', value: { brief: 'Say hello', body: 'Hello.' } },
+    {
+      ok: false,
+      failure: ['fields.body: the item type has no field body; pass body beside fields'],
+    },
+  ],
+  [
     'a message',
     { kind: 'message', flow: 'write', message: 'nudge', value: { note: 'Shorter.' } },
     { ok: true, value: { note: 'Shorter.' } },
@@ -797,10 +894,55 @@ test.each([
   const routed = await ctx.versions.route({
     version: put.value.hash,
     item: { key: 'note-1', type, title: 'A note', body: '', fields },
+    refuseUnknownFields: true,
   });
 
   expect(routed).toStrictEqual(expected);
 });
+
+test.each([
+  [
+    'fields-refused when it refuses unknown fields',
+    true,
+    {
+      ok: false,
+      failure: {
+        kind: 'fields-refused',
+        issues: ['fields.body: the item type has no field body; pass body beside fields'],
+      },
+    },
+  ],
+  ['its flow when it keeps unknown fields', false, { ok: true, value: { flow: 'write' } }],
+] as const)(
+  'it routes an item with a field its item type would drop to %s',
+  async (_name, refuseUnknownFields, expected) => {
+    const ctx = setupTest();
+
+    const put = await ctx.versions.put({
+      commit: '4be1c0de',
+      files: buildSourceFiles({
+        'deployment.js': buildNoteDeployment(),
+        'prompts/draft.md': 'Draft the note.',
+      }),
+    });
+
+    invariant(put.ok, 'the put was refused');
+
+    const routed = await ctx.versions.route({
+      version: put.value.hash,
+      item: {
+        key: 'note-1',
+        type: 'note',
+        title: 'A note',
+        body: '',
+        fields: { brief: 'Say hello', body: 'Hello.' },
+      },
+      refuseUnknownFields,
+    });
+
+    expect(routed).toStrictEqual(expected);
+  },
+);
 
 test('it orders each run with the pool of the version that takes it', async () => {
   const ctx = setupTest();

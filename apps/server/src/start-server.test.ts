@@ -710,6 +710,89 @@ test('it refuses a filing whose fields the item type refuses', async () => {
   });
 });
 
+test('it refuses a filing whose fields hold a key the item type would drop, and files nothing', async () => {
+  const ctx = await setupTest();
+  const server = await ctx.start([]);
+
+  const owner = server.client('owner');
+
+  await owner.versions.put({
+    commit: '4be1c0de',
+    files: { 'deployment.js': buildStampDeployment() },
+  });
+
+  const filed = owner.item.file({
+    type: 'memo',
+    key: 'memo/1',
+    title: 'Stamp',
+    fields: { text: 'hi', body: 'Stamp it.' },
+  });
+
+  expect(filed).rejects.toMatchObject({
+    code: 'fields_refused',
+    message:
+      'The item type memo refuses the fields: fields.body: the item type has no field body; pass body beside fields',
+  });
+
+  expect(owner.item.get({ item: 'memo/1' })).rejects.toMatchObject({ code: 'item_not_found' });
+});
+
+test('it refuses an edit whose fields hold a key the item type would drop', async () => {
+  const ctx = await setupTest();
+  const server = await ctx.start([]);
+
+  const owner = server.client('owner');
+
+  await owner.versions.put({
+    commit: '4be1c0de',
+    files: {
+      'deployment.js': buildStampDeployment({
+        run: "async (item, steps, tools) => { await tools.messages.next('goAhead'); return kit.end('done'); }",
+      }),
+    },
+  });
+
+  await owner.item.file({ type: 'memo', key: 'memo/1', title: 'Stamp', fields: { text: 'hi' } });
+
+  const edited = owner.item.edit({ item: 'memo/1', fields: { text: 'hi', title: 'Stamp' } });
+
+  expect(edited).rejects.toMatchObject({
+    code: 'fields_refused',
+    message:
+      'The item type memo refuses the fields: fields.title: the item type has no field title; pass title beside fields',
+  });
+});
+
+test('it refuses a try that files an item whose fields hold a key the item type would drop', async () => {
+  const ctx = await setupTest();
+  const server = await ctx.start([], undefined, [], { drafts: 'accepted' });
+
+  const owner = server.client('owner');
+
+  await owner.versions.put({
+    commit: '4be1c0de',
+    files: { 'deployment.js': buildStampDeployment() },
+  });
+
+  const draft = await owner.draft.put({
+    files: { 'deployment.js': buildStampDeployment() },
+    baseCommit: '4be1c0de',
+  });
+
+  const tried = owner.try.file({
+    draft: draft.draft,
+    type: 'memo',
+    title: 'Stamp',
+    fields: { text: 'hi', owner: 'ops' },
+  });
+
+  expect(tried).rejects.toMatchObject({
+    code: 'fields_refused',
+    message:
+      'The item type memo refuses the fields: fields.owner: the item type has no field owner',
+  });
+});
+
 test('it refuses a filing before any version is live', async () => {
   const ctx = await setupTest();
   const server = await ctx.start([]);

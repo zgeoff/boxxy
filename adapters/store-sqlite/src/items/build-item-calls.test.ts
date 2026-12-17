@@ -295,6 +295,29 @@ test('#fileItem files nothing when the item type refuses the fields', async () =
   expect(item).toBeNull();
 });
 
+test('#fileItem files nothing when the fields hold a key the item type would drop', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.putLive();
+
+  const filed = await ctx.file(live, {
+    key: 'note-1',
+    fields: { brief: 'Say hello', body: 'Hello.' },
+    now: 1000,
+  });
+
+  expect(filed).toStrictEqual({
+    kind: 'refused',
+    fault: {
+      kind: 'fields-refused',
+      issues: ['fields.body: the item type has no field body; pass body beside fields'],
+    },
+  });
+
+  const item = await ctx.readItem('note-1');
+
+  expect(item).toBeNull();
+});
+
 test('#runRefresh gives a filed item wanted runs with a pool and sort key from the live version', async () => {
   const ctx = await setupTest();
   const live = await ctx.putLive();
@@ -563,6 +586,32 @@ test('#runRefresh holds a parent whose filing the item type refuses, and files n
   const child = await ctx.readItem('child/1');
 
   expect(child).toBeNull();
+});
+
+test('#runRefresh files and runs a child whose filing holds a field its item type would drop', async () => {
+  const ctx = await setupTest();
+
+  const live = await ctx.putLive({
+    run: `async (item, steps, tools) => {
+      if (item.fields.brief !== 'parent') {
+        return kit.end('child done');
+      }
+
+      const child = await tools.items.file('note', 'child/1', { title: 'Child', fields: { brief: 'child', body: 'Hello.' } });
+
+      return kit.end('parent done', child);
+    }`,
+  });
+
+  await ctx.file(live, { key: 'note-1', fields: { brief: 'parent' }, now: 1000 });
+  await ctx.refreshAll(live, 2000);
+
+  const child = await ctx.readItem('child/1');
+
+  expect({ fields: child?.fields, ended: child?.ended }).toStrictEqual({
+    fields: { brief: 'child', body: 'Hello.' },
+    ended: { reason: 'child done', value: null },
+  });
 });
 
 test('#runRefresh holds a try parent whose filing key a live item holds, and binds to nothing', async () => {

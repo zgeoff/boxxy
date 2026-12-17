@@ -34,6 +34,15 @@ them under the version it runs. During replay, both checks can await refinements
 failed schema check returns `fields_refused`. A missing item type, route result with the wrong shape
 or failed evaluator also stops filing before the item and its `item.filed` fact can commit.
 
+`item.file`, `item.edit` and a `try.file` that files a new item refuse a top-level field that the
+item type's schema would drop, with `fields_refused` and one issue per field. A `z.object` schema
+drops an unknown field. A schema with a catchall, such as `z.looseObject` or `z.strictObject`, keeps
+or refuses it itself. **Why:** the store keeps the fields as submitted, but replay parses them with
+the item type's schema, so the flow would never see the dropped field. A try's copy, a child filing
+and replay never check for such a field, so an item or a flow that stored one keeps running. The
+manifest's fields JSON Schema says `additionalProperties: false` at its root for a schema that drops
+unknown fields, unless the JSON Schema refers back to its root.
+
 When a caller passes a key that's already in use to `item.file`, the server returns `filed: false`
 before routing, even without a live version. A new key requires a live version. Check the key again
 in the filing transaction so two callers cannot create separate items under it while routing runs

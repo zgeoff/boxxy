@@ -102,6 +102,28 @@ async function setupTest() {
 
   const owner = first.client;
 
+  const filePastItem = async (
+    run: string,
+    noteSchema: string,
+    fields: Readonly<Record<string, unknown>>,
+  ) => {
+    await owner.versions.put({
+      commit: '4be1c0de',
+      files: {
+        'deployment.js': buildNoteDeployment({ run, canContinue: true, noteSchema }),
+        'prompts/draft.md': 'Draft the note.',
+      },
+    });
+
+    await owner.item.file({ type: 'note', key: 'note-1', title: 'A note', fields });
+
+    await waitFor(async () => {
+      const item = await owner.item.get({ item: 'note-1' });
+
+      invariant(!item.live, 'the past item has not ended');
+    });
+  };
+
   return {
     owner,
     requests: worker.requests,
@@ -135,28 +157,18 @@ async function setupTest() {
 
     // The live version runs `run`, and the past item `note-1` runs on it to its end.
     seed: {
-      pastItem: async (run: string) => {
-        await owner.versions.put({
-          commit: '4be1c0de',
-          files: {
-            'deployment.js': buildNoteDeployment({ run, canContinue: true }),
-            'prompts/draft.md': 'Draft the note.',
-          },
-        });
+      pastItem: (run: string) =>
+        filePastItem(run, 'z.object({ brief: z.string() })', {
+          brief: 'tides',
+        }),
 
-        await owner.item.file({
-          type: 'note',
-          key: 'note-1',
-          title: 'A note',
-          fields: { brief: 'tides' },
-        });
-
-        await waitFor(async () => {
-          const item = await owner.item.get({ item: 'note-1' });
-
-          invariant(!item.live, 'the past item has not ended');
-        });
-      },
+      // as `pastItem`, on a live version whose note keeps unknown fields, with a `body` field that
+      // the draft's note would drop
+      pastItemWithBody: (run: string) =>
+        filePastItem(run, 'z.looseObject({ brief: z.string() })', {
+          brief: 'tides',
+          body: 'Tides turn twice a day.',
+        }),
     },
   };
 }
@@ -175,6 +187,21 @@ test('it files a copy that holds the history up to the first claim under at, and
   const copied = await ctx.readHistory(filed.item);
 
   expect(copied).toStrictEqual(past.slice(0, 1));
+});
+
+test('it files a copy of a past item whose fields hold a key the draft item type would drop', async () => {
+  const ctx = await setupTest();
+
+  const run =
+    "async (item, steps) => { const one = await steps.draft.start('draft/1', { brief: item.fields.brief }); const two = await steps.draft.start('draft/2', { brief: one.value.text }); return kit.end('drafted', two.value); }";
+
+  await ctx.seed.pastItemWithBody(run);
+
+  const draft = await ctx.putDraft(run);
+  const filed = await ctx.owner.try.file({ draft: draft.draft, from: 'note-1', at: 'draft/2' });
+  const copied = await ctx.owner.item.get({ item: filed.item });
+
+  expect(copied.fields).toStrictEqual({ brief: 'tides', body: 'Tides turn twice a day.' });
 });
 
 test('it starts the run under at from the past attempt under at, and every other run from nothing', async () => {
