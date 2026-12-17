@@ -3,8 +3,7 @@
 boxxy decides which task a fleet of coding agents works on next, and measures what each task costs.
 Make one change, from one task, and build what the task specifies. Describe what you built in the
 architecture docs, and rewrite each sentence that your change makes false. Hand back an open pull
-request with green CI: watch its checks after each push, and fix each failure. Don't merge it: the
-repo owner merges every pull request.
+request with green CI: watch its checks after each push, and fix each failure. Don't merge it: boxxy merges the pull requests of its own items once their checks pass, and the repo owner merges the rest.
 
 These mistakes cost the most here:
 
