@@ -24,8 +24,9 @@ function formatRun(run: Why['wanted'][number]): string {
       const queue = run.pool === null ? 'no matching pool' : 'queued';
       const ahead = run.ahead === null ? [] : [`${run.ahead} ahead`];
       const limits = run.limits.map((limit) => `${limit.name} ${limit.held}/${limit.max}`);
+      const returned = run.returned === null ? [] : [`last returned ${run.returned}`];
 
-      return [queue, ...ahead, ...limits].join(' · ');
+      return [queue, ...ahead, ...limits, ...returned].join(' · ');
     })
     .exhaustive();
 }

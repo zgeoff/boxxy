@@ -4,6 +4,7 @@ import type {
   Evaluation,
   FlowFault,
   GoingEffect,
+  KeyReturns,
   OrderedRun,
   Result,
   Routed,
@@ -93,7 +94,7 @@ export interface EvaluateRequest {
   readonly item: ItemBase;
   readonly history: readonly HistoryEntry[];
   readonly going: readonly { readonly key: string; readonly effect: GoingEffect }[];
-  readonly returned: Readonly<Record<string, number>>;
+  readonly returned: Readonly<Record<string, KeyReturns>>;
 }
 
 export type ParseRequest =

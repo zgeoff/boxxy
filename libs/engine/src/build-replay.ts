@@ -12,6 +12,7 @@ import type {
   FlowFault,
   GoingEffect,
   Intent,
+  KeyReturns,
   StartIntent,
 } from './types.ts';
 
@@ -50,7 +51,7 @@ export function buildReplay(input: EvaluateInput): Replay {
   );
 
   // a map, so a key such as `constructor` never reads a prototype's value
-  const returnedCounts = new Map(Object.entries(input.returned));
+  const keyReturns = new Map(Object.entries(input.returned));
   const effects = new Map<string, string>();
   const handles = new Map<string, Run<unknown>>();
 
@@ -62,7 +63,7 @@ export function buildReplay(input: EvaluateInput): Replay {
   const cancelled = new Set<string>();
   const reads = new Set<string>();
 
-  // the hold reason of each used-up key: its attempts or its returns
+  // the hold reason of each used-up key: its attempts, or its returns with the last return's reason
   const usedUpReasons = new Map<string, string>();
 
   const faults: (FlowFault | null)[] = [];
@@ -121,6 +122,7 @@ export function buildReplay(input: EvaluateInput): Replay {
     const attempts = record?.attempts ?? [];
     const kept = findKept(attempts, recipe);
     const spent = countSpent(attempts, recipe);
+    const returns = keyReturns.get(key);
 
     const runState = pickRunState({
       kept: kept !== null,
@@ -128,7 +130,7 @@ export function buildReplay(input: EvaluateInput): Replay {
       going: goingEffects.has(key),
       spent,
       attempts: recipe.attempts,
-      returned: returnedCounts.get(key) ?? 0,
+      returned: returns?.count ?? 0,
       returnedMax: recipe.returnedMax,
     });
 
@@ -156,7 +158,7 @@ export function buildReplay(input: EvaluateInput): Replay {
       }
 
       if (runState === 'used-up') {
-        const reason = spent >= recipe.attempts ? 'attempts used up' : 'returns used up';
+        const reason = spent >= recipe.attempts ? 'attempts used up' : describeReturns(returns);
 
         usedUpReasons.set(key, reason);
       }
@@ -505,6 +507,11 @@ function collectContinuesFaults(check: ContinuesCheck): FlowFault[] {
   }
 
   return [];
+}
+
+// A budget of zero returns is used up before any return, so it has no reason to name.
+function describeReturns(returns: KeyReturns | undefined): string {
+  return returns === undefined ? 'returns used up' : `returns used up (${returns.reason})`;
 }
 
 // The engine sets this registered key on each handle that holds a result, to the history sequence

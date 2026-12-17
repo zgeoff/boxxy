@@ -17,12 +17,13 @@ test('it counts the fresh runs of its pool that the claim takes first', () => {
       buildMockStoredWantedRun({ item: 'bx-5', sortKey: [9] }),
     ],
     attempts: [],
+    returns: {},
     seatCounts: new Map(),
     policy: { limits: [], pools: [{ name: 'all' }] },
   });
 
   expect(states).toStrictEqual([
-    { key: 'review/1', state: 'wanted', pool: 'all', ahead: 1, limits: [] },
+    { key: 'review/1', state: 'wanted', pool: 'all', ahead: 1, limits: [], returned: null },
   ]);
 });
 
@@ -41,6 +42,7 @@ test('it leaves out of the count ahead a run that a full limit keeps the claim f
       buildMockStoredWantedRun({ item: 'bx-1', sortKey: [1], fields: { worker: 'agent' } }),
     ],
     attempts: [],
+    returns: {},
     seatCounts: new Map([['agent-sessions', 1]]),
     policy: {
       limits: [{ name: 'agent-sessions', max: 1, counts: { worker: ['agent'] } }],
@@ -49,7 +51,7 @@ test('it leaves out of the count ahead a run that a full limit keeps the claim f
   });
 
   expect(states).toStrictEqual([
-    { key: 'build/1', state: 'wanted', pool: 'all', ahead: 0, limits: [] },
+    { key: 'build/1', state: 'wanted', pool: 'all', ahead: 0, limits: [], returned: null },
   ]);
 });
 
@@ -59,6 +61,7 @@ test('it names each full limit that counts a waiting run', () => {
     verdict: { kind: 'waiting' },
     runs: [buildMockStoredWantedRun({ item: 'bx-1', fields: { worker: 'agent' } })],
     attempts: [],
+    returns: {},
     seatCounts: new Map([
       ['agent-sessions', 7],
       ['agents-left', 1],
@@ -80,6 +83,7 @@ test('it names each full limit that counts a waiting run', () => {
       pool: 'all',
       ahead: 0,
       limits: [{ name: 'agent-sessions', max: 7, held: 7 }],
+      returned: null,
     },
   ]);
 });
@@ -90,12 +94,13 @@ test('it gives a run that no pool takes no count ahead', () => {
     verdict: { kind: 'waiting' },
     runs: [buildMockStoredWantedRun({ item: 'bx-1', pool: null, sortKey: null })],
     attempts: [],
+    returns: {},
     seatCounts: new Map(),
     policy: { limits: [], pools: [] },
   });
 
   expect(states).toStrictEqual([
-    { key: 'build/1', state: 'wanted', pool: null, ahead: null, limits: [] },
+    { key: 'build/1', state: 'wanted', pool: null, ahead: null, limits: [], returned: null },
   ]);
 });
 
@@ -108,12 +113,13 @@ test('it lists each key of the item with an attempt open as going', () => {
       buildMockStoredAttempt({ item: 'bx-1', key: 'build/1', pool: 'builds' }),
       buildMockStoredAttempt({ item: 'bx-2', key: 'build/1' }),
     ],
+    returns: {},
     seatCounts: new Map(),
     policy: { limits: [], pools: [] },
   });
 
   expect(states).toStrictEqual([
-    { key: 'build/1', state: 'going', pool: 'builds', ahead: null, limits: [] },
+    { key: 'build/1', state: 'going', pool: 'builds', ahead: null, limits: [], returned: null },
   ]);
 });
 
@@ -123,11 +129,39 @@ test('it lists the key a hold verdict names as used up', () => {
     verdict: { kind: 'hold', reason: 'attempts used up', key: 'build/1' },
     runs: [],
     attempts: [],
+    returns: {},
     seatCounts: new Map(),
     policy: { limits: [], pools: [] },
   });
 
   expect(states).toStrictEqual([
-    { key: 'build/1', state: 'used-up', pool: null, ahead: null, limits: [] },
+    { key: 'build/1', state: 'used-up', pool: null, ahead: null, limits: [], returned: null },
+  ]);
+});
+
+test('it names the reason of the last return of each key that had one since its retry', () => {
+  const states = collectWantedStates({
+    item: 'bx-1',
+    verdict: { kind: 'waiting' },
+    runs: [
+      buildMockStoredWantedRun({ item: 'bx-1', key: 'triage/1' }),
+      buildMockStoredWantedRun({ item: 'bx-1', key: 'build/1' }),
+    ],
+    attempts: [],
+    returns: { 'triage/1': { count: 3, reason: 'host-unavailable' } },
+    seatCounts: new Map(),
+    policy: { limits: [], pools: [{ name: 'all' }] },
+  });
+
+  expect(states).toStrictEqual([
+    {
+      key: 'triage/1',
+      state: 'wanted',
+      pool: 'all',
+      ahead: 1,
+      limits: [],
+      returned: 'host-unavailable',
+    },
+    { key: 'build/1', state: 'wanted', pool: 'all', ahead: 0, limits: [], returned: null },
   ]);
 });

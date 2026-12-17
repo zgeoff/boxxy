@@ -92,11 +92,17 @@ concurrent result or return. A settlement that commits first stands. Keep the se
 commits the attempt's end.
 
 Replay counts settlements without a kept result toward `attempts` and counts returns against a
-configured `returnedMax`. To retry a run, you need a stored hold on the used-up key. `run.retry`
-returns `key_not_used_up` for a known key without an eligible hold and `run_not_found` for an
-unknown key. A retry resets both budgets and keeps earlier attempts. If replay wants the run again,
-the run gets a new wanted time when it enters the queue. Check history and return counts as well as
-the verdict, because an old hold can remain visible after the owner reopens the key.
+configured `returnedMax`. The store hands replay each key's count of returns since its latest retry,
+with the reason dispatch recorded on the last of them. When a key uses up its returns, the item
+holds on that key with that reason in the hold, such as `returns used up (host-unavailable)`, so the
+owner can fix the cause before a retry. A recipe with a `returnedMax` of 0 holds with
+`returns used up` alone.
+
+To retry a run, you need a stored hold on the used-up key. `run.retry` returns `key_not_used_up` for
+a known key without an eligible hold and `run_not_found` for an unknown key. A retry resets both
+budgets and keeps earlier attempts. If replay wants the run again, the run gets a new wanted time
+when it enters the queue. Check history and return counts as well as the verdict, because an old
+hold can remain visible after the owner reopens the key.
 
 ## Agent sessions
 

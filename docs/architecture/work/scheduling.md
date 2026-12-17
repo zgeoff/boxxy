@@ -55,8 +55,14 @@ explicit retry resets that age. When a full limit blocks a run, the scheduler ca
 runs that fit.
 
 Run `boxxy why <item> --human` to see which steps are running, which are queued and which have used
-up their attempts. You can see full limits beside each queued step. Omit `--human` for the full
-`item.why` response in JSON.
+up their attempts. You can see full limits beside each queued step, and the reason of the step's
+last return, such as `last returned host-unavailable`. Omit `--human` for the full `item.why`
+response in JSON.
+
+Each run in `item.why` carries `returned`: the reason of its last return since its latest retry, or
+null when it has none. A caller reads it to see why a run still waits when its pool and limits look
+clear. [Settlements and returns](attempts.md#settlements-and-returns) lists the reasons dispatch
+records.
 
 For a wanted run with a pool, `ahead` counts fresh runs that rank ahead of it in the same pool and
 fit under current limits. Read `ahead` as a count within that pool because it ignores backoff and

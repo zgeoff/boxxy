@@ -9,7 +9,9 @@ test('it explains a hold when the run has used up its attempts', () => {
     reads: [],
     awaits: [],
     verdict: { kind: 'hold', reason: 'press jammed', key: 'proof' },
-    wanted: [{ key: 'proof', state: 'used-up', pool: null, ahead: null, limits: [] }],
+    wanted: [
+      { key: 'proof', state: 'used-up', pool: null, ahead: null, limits: [], returned: null },
+    ],
   });
 
   expect(output).toStrictEqual('print · hold · press jammed\n\n  proof   out of attempts');
@@ -30,8 +32,9 @@ test('it distinguishes full limits from missing placement and pending messages',
         pool: 'press',
         ahead: 0,
         limits: [{ name: 'ink', held: 2, max: 2 }],
+        returned: null,
       },
-      { key: 'bind', state: 'wanted', pool: null, ahead: null, limits: [] },
+      { key: 'bind', state: 'wanted', pool: null, ahead: null, limits: [], returned: null },
     ],
   });
 
@@ -43,5 +46,30 @@ test('it distinguishes full limits from missing placement and pending messages',
       '  bind    no matching pool',
       '  Waiting for messages · approval',
     ].join('\n'),
+  );
+});
+
+test('it shows the last returned reason beside a waiting step', () => {
+  const output = formatWhy({
+    flow: 'triage',
+    version: 'abc',
+    trigger: 5,
+    reads: [],
+    awaits: [],
+    verdict: { kind: 'waiting' },
+    wanted: [
+      {
+        key: 'triage/1',
+        state: 'wanted',
+        pool: 'triage',
+        ahead: 0,
+        limits: [],
+        returned: 'host-unavailable',
+      },
+    ],
+  });
+
+  expect(output).toStrictEqual(
+    'triage · waiting\n\n  triage/1   queued · 0 ahead · last returned host-unavailable',
   );
 });

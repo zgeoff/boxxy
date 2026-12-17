@@ -17,8 +17,8 @@ export type Why =
   | { readonly kind: 'not-found' };
 
 // Reads why the item is where it is from stored data alone, in one store transaction: its stored
-// evaluation, and each of its runs with the runs ahead of it and each full limit that counts it. It
-// evaluates nothing.
+// evaluation, and each of its runs with the runs ahead of it, each full limit that counts it, and
+// its last return's reason. It evaluates nothing.
 export function readWhy(input: WhyInput): Promise<Why> {
   return input.store.withTransaction(async (transaction) => {
     const item = await transaction.readItem(input.key);
@@ -44,6 +44,7 @@ export function readWhy(input: WhyInput): Promise<Why> {
       verdict: evaluation.verdict,
       runs: await transaction.readWantedRuns(),
       attempts: await transaction.readOpenAttempts(),
+      returns: await transaction.readReturns(item.key),
       seatCounts: await transaction.readSeatCounts(),
       policy: input.policy,
     });

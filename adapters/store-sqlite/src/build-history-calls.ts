@@ -1,4 +1,5 @@
 import type { HistoryWrite, StoreTransaction } from '@boxxy/dispatch';
+import type { KeyReturns } from '@boxxy/engine';
 import type { HistoryEntry } from '@boxxy/model';
 import { settledSchema } from '@boxxy/model';
 import { sql } from 'kysely';
@@ -13,7 +14,7 @@ import { writeHistoryRow } from './write-history-row.ts';
 
 type HistoryCalls = Pick<
   StoreTransaction,
-  'writeHistoryEntry' | 'readHistory' | 'readClaimCut' | 'writeCopiedHistory' | 'readReturnCounts'
+  'writeHistoryEntry' | 'readHistory' | 'readClaimCut' | 'writeCopiedHistory' | 'readReturns'
 >;
 
 // The store's calls on an item's history, inside one transaction.
@@ -85,8 +86,8 @@ export function buildHistoryCalls(db: Kysely<StoreTables>): HistoryCalls {
     },
 
     // An attempt returned after the key's latest retry has a history sequence at its return no lower
-    // than the retry entry's.
-    readReturnCounts: async (item) => {
+    // than the retry entry's. A key's attempt numbers rise, so its newest return is its last.
+    readReturns: async (item) => {
       const retries = await db
         .selectFrom('history')
         .select(['key', (eb) => eb.fn.max('sequence').as('sequence')])
@@ -97,27 +98,31 @@ export function buildHistoryCalls(db: Kysely<StoreTables>): HistoryCalls {
 
       const returned = await db
         .selectFrom('attempts')
-        .select(['key', 'history_at_return'])
+        .select(['key', 'history_at_return', 'return_reason'])
         .where('item', '=', item)
         .where('state', '=', 'returned')
+        .orderBy('attempt')
         .execute();
 
-      const counts = new Map<string, number>();
+      const returns = new Map<string, KeyReturns>();
 
       for (const attempt of returned) {
         const retry = retries.find((row) => row.key === attempt.key)?.sequence ?? 0;
 
         invariant(
-          attempt.history_at_return !== null,
-          `the returned attempt under ${attempt.key} has no history sequence at its return`,
+          attempt.history_at_return !== null && attempt.return_reason !== null,
+          `the returned attempt under ${attempt.key} has no history sequence or reason at its return`,
         );
 
         if (attempt.history_at_return >= retry) {
-          counts.set(attempt.key, (counts.get(attempt.key) ?? 0) + 1);
+          returns.set(attempt.key, {
+            count: (returns.get(attempt.key)?.count ?? 0) + 1,
+            reason: attempt.return_reason,
+          });
         }
       }
 
-      return Object.fromEntries(counts);
+      return Object.fromEntries(returns);
     },
   };
 }

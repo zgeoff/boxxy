@@ -36,7 +36,7 @@ test('it retries a key the stored verdict holds on as used up', () => {
       },
       runs: [],
       attempts: [],
-      returnCounts: {},
+      returns: {},
     }),
   ).toStrictEqual({ kind: 'retry', item });
 });
@@ -57,7 +57,7 @@ test('it refuses a retry of a key that still waits for a claim', () => {
       },
       runs: [buildMockStoredWantedRun({ item: 'bx-1', key: 'build/1' })],
       attempts: [],
-      returnCounts: {},
+      returns: {},
     }),
   ).toStrictEqual({ kind: 'not-used-up' });
 });
@@ -71,7 +71,7 @@ test('it refuses a retry of a key with an attempt going', () => {
       evaluation: null,
       runs: [],
       attempts: [buildMockStoredAttempt({ item: 'bx-1', key: 'build/1' })],
-      returnCounts: {},
+      returns: {},
     }),
   ).toStrictEqual({ kind: 'not-used-up' });
 });
@@ -85,7 +85,7 @@ test('it finds no run under a key the item never ran, wanted or cancelled', () =
       evaluation: null,
       runs: [buildMockStoredWantedRun({ item: 'bx-1', key: 'build/8' })],
       attempts: [],
-      returnCounts: {},
+      returns: {},
     }),
   ).toStrictEqual({ kind: 'run-not-found' });
 });
@@ -99,7 +99,7 @@ test('it refuses a retry for an item the store lacks', () => {
       evaluation: null,
       runs: [],
       attempts: [],
-      returnCounts: {},
+      returns: {},
     }),
   ).toStrictEqual({ kind: 'not-found' });
 });
@@ -113,7 +113,7 @@ test('it refuses a retry for an item that has ended', () => {
       evaluation: null,
       runs: [],
       attempts: [],
-      returnCounts: {},
+      returns: {},
     }),
   ).toStrictEqual({ kind: 'ended' });
 });
@@ -136,7 +136,7 @@ test('it retries a key the stored verdict holds on whose returns alone ran out',
       },
       runs: [],
       attempts: [],
-      returnCounts: { 'build/1': 3 },
+      returns: { 'build/1': { count: 3, reason: 'capacity' } },
     }),
   ).toStrictEqual({ kind: 'retry', item });
 });
@@ -159,7 +159,7 @@ test.each(['build/1', 'toString'])(
         },
         runs: [],
         attempts: [],
-        returnCounts: {},
+        returns: {},
       }),
     ).toStrictEqual({ kind: 'not-used-up' });
   },
@@ -174,7 +174,7 @@ test('it refuses a retry of a key whose attempts only returned, before a verdict
       evaluation: null,
       runs: [],
       attempts: [],
-      returnCounts: { 'build/1': 1 },
+      returns: { 'build/1': { count: 1, reason: 'capacity' } },
     }),
   ).toStrictEqual({ kind: 'not-used-up' });
 });
@@ -197,7 +197,7 @@ test('it retries a key again once its returns ran out after the last retry', () 
       },
       runs: [],
       attempts: [],
-      returnCounts: { 'build/1': 3 },
+      returns: { 'build/1': { count: 3, reason: 'capacity' } },
     }),
   ).toStrictEqual({ kind: 'retry', item });
 });

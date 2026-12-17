@@ -1,4 +1,10 @@
-import type { EvaluationVerdict, FlowFault, GoingEffect, ManifestMatch } from '@boxxy/engine';
+import type {
+  EvaluationVerdict,
+  FlowFault,
+  GoingEffect,
+  KeyReturns,
+  ManifestMatch,
+} from '@boxxy/engine';
 import type { Match, SortKey } from '@boxxy/kit';
 import type {
   Fact,
@@ -197,9 +203,9 @@ export interface StoreTransaction {
   // sequences, as entries that need no fact of their own. Counts no change.
   readonly writeCopiedHistory: (write: CopiedHistoryWrite) => Promise<void>;
 
-  // Each key's count of attempts returned since its latest `retry` entry. A key with none is
-  // left out.
-  readonly readReturnCounts: (item: string) => Promise<Readonly<Record<string, number>>>;
+  // Each key's attempts returned since its latest `retry` entry: their count, and the reason on the
+  // newest of them. A key with none is left out.
+  readonly readReturns: (item: string) => Promise<Readonly<Record<string, KeyReturns>>>;
 
   readonly removeWantedRun: (item: string, key: string) => Promise<void>;
 

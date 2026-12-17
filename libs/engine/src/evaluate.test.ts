@@ -4,13 +4,13 @@ import { defineFlow, defineRecipe, defineStep, defineWorker, end, first, hold } 
 import type { HistoryEntry } from '@boxxy/model';
 import { z } from 'zod';
 import { evaluate } from './evaluate.ts';
-import type { GoingEffect } from './types.ts';
+import type { GoingEffect, KeyReturns } from './types.ts';
 
 interface EvaluateCase {
   readonly flow: AnyFlow;
   readonly history: readonly HistoryEntry[];
   readonly going?: readonly { readonly key: string; readonly effect: GoingEffect }[];
-  readonly returned?: Readonly<Record<string, number>>;
+  readonly returned?: Readonly<Record<string, KeyReturns>>;
   readonly fields?: object;
   readonly itemSchema?: z.ZodObject;
 }
@@ -788,7 +788,7 @@ test('it wants a used-up key again after a retry', async () => {
   });
 });
 
-test('it holds with returns used up when a key reaches its recipe returnedMax', async () => {
+test('it holds with returns used up and the last return reason when a key reaches its recipe returnedMax', async () => {
   const ctx = setupTest();
 
   const draftOnce = defineRecipe(ctx.draft, {
@@ -810,7 +810,11 @@ test('it holds with returns used up when a key reaches its recipe returnedMax', 
     },
   });
 
-  const evaluation = await ctx.evaluateFlow({ flow, history: [], returned: { 'draft/1': 1 } });
+  const evaluation = await ctx.evaluateFlow({
+    flow,
+    history: [],
+    returned: { 'draft/1': { count: 1, reason: 'host-unavailable' } },
+  });
 
   expect(evaluation).toStrictEqual({
     intents: [
@@ -825,7 +829,7 @@ test('it holds with returns used up when a key reaches its recipe returnedMax', 
         fields: {},
       },
     ],
-    verdict: { kind: 'hold', reason: 'returns used up', key: 'draft/1' },
+    verdict: { kind: 'hold', reason: 'returns used up (host-unavailable)', key: 'draft/1' },
     reads: ['draft/1'],
     awaits: [],
     faults: [],
@@ -854,7 +858,11 @@ test('it wants a key whose returns are below its recipe returnedMax', async () =
     },
   });
 
-  const evaluation = await ctx.evaluateFlow({ flow, history: [], returned: { 'draft/1': 1 } });
+  const evaluation = await ctx.evaluateFlow({
+    flow,
+    history: [],
+    returned: { 'draft/1': { count: 1, reason: 'capacity' } },
+  });
 
   expect(evaluation).toStrictEqual({
     intents: [
@@ -873,6 +881,37 @@ test('it wants a key whose returns are below its recipe returnedMax', async () =
     reads: ['draft/1'],
     awaits: [],
     faults: [],
+  });
+});
+
+test('it holds with returns used up and no reason when a key has a budget of no returns', async () => {
+  const ctx = setupTest();
+
+  const draftNever = defineRecipe(ctx.draft, {
+    name: 'draft-never',
+    worker: ctx.writer,
+    settings: {},
+    attempts: 2,
+    returnedMax: 0,
+    timeoutMinutes: null,
+  });
+
+  const flow = defineFlow({
+    name: 'write',
+    input: z.object({ brief: z.string() }),
+    steps: { draft: ctx.draft },
+    recipes: { draft: draftNever },
+    async run(item, steps) {
+      await steps.draft.start('draft/1', { brief: item.fields.brief });
+    },
+  });
+
+  const evaluation = await ctx.evaluateFlow({ flow, history: [] });
+
+  expect(evaluation.verdict).toStrictEqual({
+    kind: 'hold',
+    reason: 'returns used up',
+    key: 'draft/1',
   });
 });
 

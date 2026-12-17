@@ -1,5 +1,12 @@
 import { expect, spyOn, test } from 'bun:test';
-import { claimNext, closeItem, runAttemptTick, runForgets, writeCancel } from '@boxxy/dispatch';
+import {
+  claimNext,
+  closeItem,
+  runAttemptTick,
+  runForgets,
+  writeCancel,
+  writeRetry,
+} from '@boxxy/dispatch';
 import type { StoredAttempt, WantedRun } from '@boxxy/dispatch';
 import { buildMockStartRequest } from '@boxxy/dispatch/test-utils/build-mock-start-request';
 import { buildMockStoredEvaluation } from '@boxxy/dispatch/test-utils/build-mock-stored-evaluation';
@@ -174,7 +181,7 @@ async function setupTest() {
     evaluateItem: async (item: string) => {
       const inputs = await store.withTransaction(async (transaction) => ({
         history: await transaction.readHistory(item),
-        returned: await transaction.readReturnCounts(item),
+        returned: await transaction.readReturns(item),
       }));
 
       return evaluate({
@@ -372,24 +379,74 @@ test('it frees the seats of a returned attempt and writes no history entry', asy
   expect(stored).toStrictEqual({ seats: new Map(), history: [] });
 });
 
-test('it holds the item with returns used up once its returns reach the recipe returnedMax', async () => {
+test('it stops a run and holds the item with its last return reason once its returns reach the recipe returnedMax', async () => {
   const ctx = await setupTest();
   const first = await ctx.seed.runningAttempt('bx-1', 1000);
 
   await ctx.tick(createScriptedWorker({ starts: [], readings: [{ kind: 'gone' }] }), first, 2000);
-  await ctx.seed.wantedAgain('bx-1');
 
-  const second = await ctx.seed.runningAttempt('bx-1', 3000);
+  const second = await ctx.seed.claimedAttempt('bx-1', 3000);
 
-  await ctx.tick(createScriptedWorker({ starts: [], readings: [{ kind: 'gone' }] }), second, 4000);
+  await ctx.tick(
+    createScriptedWorker({
+      starts: [{ kind: 'refused', cause: 'host-unavailable', reason: 'the clone failed' }],
+      readings: [],
+    }),
+    second,
+    4000,
+  );
 
   const evaluation = await ctx.evaluateItem('bx-1');
 
-  expect(evaluation.verdict).toStrictEqual({
-    kind: 'hold',
-    reason: 'returns used up',
-    key: 'build/1',
+  expect(evaluation).toStrictEqual({
+    intents: [
+      {
+        kind: 'start',
+        key: 'build/1',
+        step: 'build',
+        recipe: 'build-v1',
+        state: 'used-up',
+        input: { spec: 'Fix the parser' },
+        continues: null,
+        fields: {},
+      },
+    ],
+    verdict: { kind: 'hold', reason: 'returns used up (host-unavailable)', key: 'build/1' },
+    reads: ['build/1'],
+    awaits: [],
+    faults: [],
   });
+});
+
+test('it wants a run again with a fresh budget of returns after its retry', async () => {
+  const ctx = await setupTest();
+  const first = await ctx.seed.claimedAttempt('bx-1', 1000);
+
+  const refused = {
+    kind: 'refused',
+    cause: 'host-unavailable',
+    reason: 'the clone failed',
+  } as const;
+
+  await ctx.tick(createScriptedWorker({ starts: [refused], readings: [] }), first, 2000);
+
+  const second = await ctx.seed.claimedAttempt('bx-1', 200_000);
+
+  await ctx.tick(createScriptedWorker({ starts: [refused], readings: [] }), second, 201_000);
+
+  await writeRetry({
+    store: ctx.store,
+    item: 'bx-1',
+    key: 'build/1',
+    by: 'owner',
+    version: 'v-hash-1',
+    try: false,
+    now: 202_000,
+  });
+
+  const evaluation = await ctx.evaluateItem('bx-1');
+
+  expect(evaluation.verdict).toStrictEqual({ kind: 'waiting' });
 });
 
 test('it returns a start refused for capacity, and claims nothing from its pool for a minute', async () => {

@@ -318,6 +318,7 @@ test.each([
           pool: 'rest',
           ahead: 4,
           limits: [{ name: 'agent-sessions', max: 7, held: 7 }],
+          returned: 'host-unavailable',
         },
       ],
     },
