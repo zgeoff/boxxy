@@ -1,5 +1,5 @@
 import { match } from 'ts-pattern';
-import type { FlowFault } from './types.ts';
+import type { FlowFault } from '../types.ts';
 
 // one line that says what went wrong, as `the route passed the 100 ms limit`
 export function formatFault(fault: FlowFault): string {

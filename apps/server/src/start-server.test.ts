@@ -954,7 +954,7 @@ test('it explains an item held by a flow fault with the kind and message of each
     commit: '4be1c0de',
     files: {
       'deployment.js': buildStampDeployment({
-        run: "async () => { throw new Error('the press broke'); }",
+        run: "async (item, steps) => { await Promise.all([steps.stamp.start('stamp/1', { text: 1 }), steps.stamp.start('stamp/2', { text: 2 })]); }",
       }),
     },
   });
@@ -969,9 +969,26 @@ test('it explains an item held by a flow fault with the kind and message of each
     return read;
   });
 
-  expect({ verdict: why.verdict, faults: why.faults }).toStrictEqual({
+  expect(why).toStrictEqual({
+    version: expect.any(String),
+    flow: 'stamp',
+    trigger: expect.any(Number),
+    reads: ['stamp/1', 'stamp/2'],
     verdict: { kind: 'hold', reason: 'flow fault', key: null },
-    faults: [{ kind: 'threw', message: 'the press broke' }],
+    awaits: [],
+    wanted: [],
+    faults: [
+      {
+        kind: 'input-refused',
+        message:
+          'the input of step stamp under stamp/1 was refused: input.text: Invalid input: expected string, received number',
+      },
+      {
+        kind: 'input-refused',
+        message:
+          'the input of step stamp under stamp/2 was refused: input.text: Invalid input: expected string, received number',
+      },
+    ],
   });
 });
 

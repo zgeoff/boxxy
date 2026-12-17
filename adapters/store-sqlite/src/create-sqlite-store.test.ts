@@ -5,6 +5,7 @@ import { buildMockStoredEvaluation } from '@boxxy/dispatch/test-utils/build-mock
 import { buildMockStoredWantedRun } from '@boxxy/dispatch/test-utils/build-mock-stored-wanted-run';
 import { buildMockWantedRun } from '@boxxy/dispatch/test-utils/build-mock-wanted-run';
 import { collectPlaces } from '@boxxy/engine';
+import type { FlowFault } from '@boxxy/engine';
 import { defineLimit, definePool, defineStep, defineWorker } from '@boxxy/kit';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
@@ -296,7 +297,24 @@ test('it reads back the stored evaluation without its filings and faults, and it
   expect(faults).toStrictEqual([{ kind: 'foreign-await' }]);
 });
 
-test('it reads a stored timeout that names no request with a null request, and a thrown number as text', async () => {
+test.each<[string, unknown, FlowFault]>([
+  [
+    'a timeout that names no request',
+    { kind: 'timed-out', limitMs: 100 },
+    { kind: 'timed-out', limitMs: 100, request: null },
+  ],
+  ['a thrown number', { kind: 'threw', message: 42 }, { kind: 'threw', message: '42' }],
+  [
+    'a thrown object with no string form',
+    { kind: 'threw', message: { toString: null } },
+    { kind: 'threw', message: '{"toString":null}' },
+  ],
+  [
+    'a filing refused with an issue that is not text',
+    { kind: 'filing-refused', key: 'child/1', issues: [42] },
+    { kind: 'filing-refused', key: 'child/1', issues: ['42'] },
+  ],
+])('it reads %s stored under an older shape as the current shape', async (_, stored, read) => {
   const ctx = await setupTest();
 
   await ctx.store.withTransaction(async (transaction) => {
@@ -311,15 +329,22 @@ test('it reads a stored timeout that names no request with a null request, and a
   });
 
   ctx.query(
-    `UPDATE item_evaluations SET faults = '[{"kind":"timed-out","limitMs":100},{"kind":"threw","message":42}]' WHERE item = 'bx-1'`,
+    `UPDATE item_evaluations SET faults = '${JSON.stringify([stored])}' WHERE item = 'bx-1'`,
   );
 
   const faults = await ctx.store.withTransaction((transaction) => transaction.readFaults('bx-1'));
 
-  expect(faults).toStrictEqual([
-    { kind: 'timed-out', limitMs: 100, request: null },
-    { kind: 'threw', message: '42' },
-  ]);
+  expect(faults).toStrictEqual([read]);
+});
+
+test('it reads no faults for an item counted but never evaluated', async () => {
+  const ctx = await setupTest();
+
+  await ctx.store.withTransaction((transaction) => transaction.addChange('bx-1'));
+
+  const faults = await ctx.store.withTransaction((transaction) => transaction.readFaults('bx-1'));
+
+  expect(faults).toStrictEqual([]);
 });
 
 test('it reads no evaluation for an item counted but never evaluated', async () => {

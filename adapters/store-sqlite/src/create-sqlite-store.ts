@@ -14,7 +14,7 @@ import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { buildAttemptCalls } from './build-attempt-calls.ts';
 import { buildHistoryCalls } from './build-history-calls.ts';
-import { flowFaultSchema } from './evaluations/flow-fault-schema.ts';
+import { storedFaultsSchema } from './evaluations/stored-faults-schema.ts';
 import { buildItemCalls } from './items/build-item-calls.ts';
 import { buildOutboxCalls } from './outbox/build-outbox-calls.ts';
 import { readUnloggedEntries } from './outbox/read-unlogged-entries.ts';
@@ -104,8 +104,6 @@ const evaluationReadSchema = z.object({
   reads: z.array(z.string()),
   awaits: z.array(z.string()),
 });
-
-const faultsSchema = z.array(flowFaultSchema);
 
 function buildTransaction(db: Kysely<StoreTables>): StoreTransaction {
   return {
@@ -219,7 +217,7 @@ function buildTransaction(db: Kysely<StoreTables>): StoreTransaction {
         .where('item', '=', item)
         .executeTakeFirst();
 
-      return faultsSchema.parse(parseJSON(row?.faults ?? '[]'));
+      return storedFaultsSchema.parse(parseJSON(row?.faults ?? '[]'));
     },
 
     addChange: (item) => writeChange(db, item),

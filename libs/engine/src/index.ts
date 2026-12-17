@@ -1,5 +1,6 @@
 export { describeThrown } from './describe-thrown.ts';
-export { formatFault } from './format-fault.ts';
+export { flowFaultSchema } from './faults/flow-fault-schema.ts';
+export { formatFault } from './faults/format-fault.ts';
 export { evaluate } from './evaluate.ts';
 export { collectPlaces } from './places/collect-places.ts';
 export { isMatched } from './places/is-matched.ts';

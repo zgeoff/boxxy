@@ -3,7 +3,7 @@ import type { Filing } from '@boxxy/kit';
 import type { HistoryEntry } from '@boxxy/model';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
-import { draftExpiredReason, maxEvaluationTimeouts } from '../constants.ts';
+import { draftExpiredReason } from '../constants.ts';
 import type {
   DispatchStore,
   GoingKey,
@@ -19,6 +19,7 @@ import { writeItemEnded } from '../utils/write-item-ended.ts';
 import { collectWantedRuns } from './collect-wanted-runs.ts';
 import type { EvaluationTimeouts } from './create-evaluation-timeouts.ts';
 import { findSessionHold } from './find-session-hold.ts';
+import { pickTimeoutMove } from './pick-timeout-move.ts';
 import { runPlacing } from './run-placing.ts';
 import { toScopedKey } from './to-scoped-key.ts';
 import { toUnscopedEntry } from './to-unscoped-entry.ts';
@@ -89,13 +90,15 @@ async function runItemRefresh(input: RefreshInput, key: string): Promise<void> {
 
     const refresh = await runEvaluation(input, state, version);
 
-    const timedOut = refresh.evaluation.faults.some((fault) => fault.kind === 'timed-out');
+    const move = pickTimeoutMove(refresh.evaluation.faults, input.timeouts.read(key));
 
-    if (timedOut && input.timeouts.record(key) < maxEvaluationTimeouts) {
+    if (move === 'retry') {
+      input.timeouts.record(key);
+
       return;
     }
 
-    if (!timedOut) {
+    if (move === 'write') {
       input.timeouts.clear(key);
     }
 
@@ -103,8 +106,7 @@ async function runItemRefresh(input: RefreshInput, key: string): Promise<void> {
       writeRefresh(transaction, refresh, input.now),
     );
 
-    // An item held for its timeouts starts its count again only once the hold is stored. An edit
-    // during the evaluation discards the write and leaves the count at its limit.
+    // An edit during the evaluation discards the hold, and leaves the count at its limit.
     if (written) {
       input.timeouts.clear(key);
     }

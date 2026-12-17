@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import type { EvaluatorHost, EvaluatorLoad, EvaluatorReply, EvaluatorRequest } from '@boxxy/engine';
 import { definePlugin, defineWorker } from '@boxxy/kit';
 import type { HistoryEntry } from '@boxxy/model';
 import invariant from 'tiny-invariant';
@@ -10,7 +11,25 @@ import { buildSourceFiles } from './test-utils/build-source-files.ts';
 import { createInProcessHost } from './test-utils/create-in-process-host.ts';
 
 function setupTest() {
-  const host = createInProcessHost();
+  const inProcessHost = createInProcessHost();
+
+  // true once every later evaluate, route and order request is answered as timed out
+  let isTimingOut = false;
+
+  const host = {
+    ...inProcessHost,
+    start: (load: EvaluatorLoad) => {
+      const process = inProcessHost.start(load);
+
+      return {
+        stop: process.stop,
+        request: (request: EvaluatorRequest) =>
+          isTimingOut && ['evaluate', 'route', 'order'].includes(request.kind)
+            ? Promise.resolve({ kind: 'timed-out', limitMs: 100 } satisfies EvaluatorReply)
+            : process.request(request),
+      };
+    },
+  } satisfies EvaluatorHost;
 
   const versions = createVersions({
     bundler: buildSourceBundler(),
@@ -29,7 +48,16 @@ function setupTest() {
     acceptsDrafts: true,
   });
 
-  return { host, versions, accepting };
+  return {
+    host,
+    versions,
+    accepting,
+
+    // from now on, the host answers each evaluate, route and order request as timed out at 100 ms
+    timeOutRequests: () => {
+      isTimingOut = true;
+    },
+  };
 }
 
 test('it returns the hash and manifest of a commit that builds and passes the check', async () => {
@@ -835,5 +863,51 @@ test('it orders each run with the pool of the version that takes it', async () =
       { pool: 'all', sortKey: [2000] },
       { pool: null, sortKey: null },
     ],
+  });
+});
+
+test('it names the request in the fault of each evaluate, route and order that times out', async () => {
+  const ctx = setupTest();
+
+  const put = await ctx.versions.put({
+    commit: '4be1c0de',
+    files: buildSourceFiles({
+      'deployment.js': buildNoteDeployment(),
+      'prompts/draft.md': 'Draft the note.',
+    }),
+  });
+
+  invariant(put.ok, 'the put was refused');
+
+  ctx.timeOutRequests();
+
+  const evaluation = await ctx.versions.evaluate({
+    version: put.value.hash,
+    flow: 'write',
+    item: { key: 'note-1', type: 'note', title: 'A note', body: '', fields: { brief: 'Hi' } },
+    history: [],
+    going: [],
+    returned: {},
+  });
+
+  const routed = await ctx.versions.route({
+    version: put.value.hash,
+    item: { key: 'note-1', type: 'note', title: 'A note', body: '', fields: { brief: 'Hi' } },
+  });
+
+  const ordered = await ctx.versions.order({
+    version: put.value.hash,
+    runs: [
+      {
+        fields: { step: 'draft' },
+        view: { item: {}, step: 'draft', recipe: 'draft-v1', wantedAt: 2000, filedAt: 500 },
+      },
+    ],
+  });
+
+  expect({ faults: evaluation.faults, routed, ordered }).toStrictEqual({
+    faults: [{ kind: 'timed-out', limitMs: 100, request: 'evaluate' }],
+    routed: { ok: false, failure: { kind: 'timed-out', limitMs: 100, request: 'route' } },
+    ordered: { ok: false, failure: { kind: 'timed-out', limitMs: 100, request: 'order' } },
   });
 });

@@ -48,7 +48,7 @@ test('it distinguishes full limits from missing placement and pending messages',
   );
 });
 
-test('it shows the kind and message of each fault that holds the item', () => {
+test('it shows the kind and message of each fault that holds the item, each on its own line', () => {
   const output = formatWhy({
     flow: 'print',
     version: 'abc',
@@ -57,7 +57,10 @@ test('it shows the kind and message of each fault that holds the item', () => {
     awaits: [],
     verdict: { kind: 'hold', reason: 'flow fault', key: null },
     wanted: [],
-    faults: [{ kind: 'timed-out', message: 'the route passed the 100 ms limit' }],
+    faults: [
+      { kind: 'timed-out', message: 'the route passed the 100 ms limit' },
+      { kind: 'threw', message: 'the press broke\nat line 2' },
+    ],
   });
 
   expect(output).toStrictEqual(
@@ -65,6 +68,7 @@ test('it shows the kind and message of each fault that holds the item', () => {
       'print · hold · flow fault',
       '',
       '  Fault · timed-out · the route passed the 100 ms limit',
+      `  Fault · threw · the press broke${String.raw`\u000a`}at line 2`,
     ].join('\n'),
   );
 });
