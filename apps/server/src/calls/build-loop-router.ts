@@ -1,4 +1,5 @@
 import { fileCopy, fileItem } from '@boxxy/dispatch';
+import { findBodyInFields } from '@boxxy/engine';
 import type { AnyORPCError } from '@orpc/server';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
@@ -147,6 +148,15 @@ export function buildLoopRouter(
 
             const tryID = `t_${crypto.randomUUID().replaceAll('-', '').slice(0, 12)}`;
             const key = `try/${tryID}`;
+
+            // checked before the live version, so a try with misplaced text hears where it belongs
+            const misplaced = 'type' in input ? findBodyInFields(input.fields) : null;
+
+            if ('type' in input && misplaced !== null) {
+              throw options.errors.fields_refused({
+                message: `The item type ${input.type} refuses the fields: ${misplaced}`,
+              });
+            }
 
             // dispatch refreshes and claims nothing until the server keeps a live version again
             const live = getCallVersion(dependencies, { kind: 'live' });

@@ -28,5 +28,10 @@ test('it adds a body key to the stored fields of the item, beside its other fiel
 
   const item = await ctx.readItem('bx-1');
 
-  expect(item?.fields).toStrictEqual({ repo: 'acme/web', body: 'The parser drops a quote.' });
+  expect(item).toStrictEqual(
+    buildMockStoredItem({
+      key: 'bx-1',
+      fields: { repo: 'acme/web', body: 'The parser drops a quote.' },
+    }),
+  );
 });

@@ -706,7 +706,7 @@ test('it refuses a filing whose fields the item type refuses', async () => {
 
   expect(filed).rejects.toMatchObject({
     code: 'fields_refused',
-    message: expect.stringMatching(/^The item type memo refuses the fields: fields\.text: /u),
+    message: expect.stringMatching(/^The item type memo refuses the fields: value\.text: /u),
   });
 });
 
@@ -806,9 +806,13 @@ test('it refuses an edit with a body in its fields, names the top-level body, an
 
   const read = await owner.item.get({ item: 'memo/1' });
 
-  expect({ body: read.body, fields: read.fields }).toStrictEqual({
+  expect(read).toStrictEqual({
+    item: 'memo/1',
+    type: 'memo',
+    title: 'Stamp',
     body: 'The memo to stamp.',
     fields: { text: 'hi' },
+    live: true,
   });
 });
 
@@ -878,8 +882,14 @@ test('it holds a flow that files an item with a body in its fields, and stores n
 
   const part = await owner.item.get({ item: 'part/1' }).catch((error: unknown) => error);
 
-  expect({ verdict: why.verdict, faults: why.faults }).toStrictEqual({
+  expect(why).toStrictEqual({
+    version: expect.any(String),
+    flow: 'stamp',
+    trigger: expect.any(Number),
+    reads: expect.any(Array),
     verdict: { kind: 'hold', reason: 'flow fault', key: null },
+    awaits: [],
+    wanted: [],
     faults: [
       {
         kind: 'filing-refused',

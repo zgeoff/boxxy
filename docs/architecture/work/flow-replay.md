@@ -44,8 +44,9 @@ also stops filing before the item and its `item.filed` fact can commit.
 
 When a caller passes a key that's already in use to `item.file`, the server returns `filed: false`
 before routing, even without a live version, unless the fields hold a `body` key, which it refuses
-first. A new key requires a live version. Check the key again in the filing transaction so two
-callers cannot create separate items under it while routing runs outside the transaction.
+first. `try.file` of a new item also refuses a `body` key before it needs a live version. A new key
+requires a live version. Check the key again in the filing transaction so two callers cannot create
+separate items under it while routing runs outside the transaction.
 
 An edit can change the inputs to the stored flow. For items on live, Boxxy can replay the flow with
 different code when it runs a new live version. Preserve the stored choice across both changes. If

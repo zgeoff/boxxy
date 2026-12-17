@@ -318,21 +318,12 @@ test("it refuses a copy at a key the draft's flow does not ask for, and files no
   });
 });
 
-test('it refuses a new try with a body in its fields, names the top-level body, and files nothing', async () => {
+test('it refuses a new try with a body in its fields before any version is live, names the top-level body, and files nothing', async () => {
   const ctx = await setupTest();
 
-  const run =
-    "async (item, steps) => { const one = await steps.draft.start('draft/1', { brief: item.fields.brief }); return kit.end('drafted', one.value); }";
-
-  await ctx.owner.versions.put({
-    commit: '4be1c0de',
-    files: {
-      'deployment.js': buildNoteDeployment({ run, canContinue: true }),
-      'prompts/draft.md': 'Draft the note.',
-    },
-  });
-
-  const draft = await ctx.putDraft(run);
+  const draft = await ctx.putDraft(
+    "async (item, steps) => { const one = await steps.draft.start('draft/1', { brief: item.fields.brief }); return kit.end('drafted', one.value); }",
+  );
 
   const refusal = await ctx.owner.try
     .file({
