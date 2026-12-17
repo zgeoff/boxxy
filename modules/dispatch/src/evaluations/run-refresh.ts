@@ -55,6 +55,9 @@ export async function runRefresh(input: RefreshInput): Promise<number> {
     return transaction.readStaleItems();
   });
 
+  // an item that closed or ended after a timeout is stale no more, so its count is no use
+  input.timeouts.keepOnly(stale);
+
   for (const key of stale) {
     await runItemRefresh(input, key);
   }
@@ -90,9 +93,15 @@ async function runItemRefresh(input: RefreshInput, key: string): Promise<void> {
       return;
     }
 
-    await input.store.withTransaction((transaction) =>
+    const written = await input.store.withTransaction((transaction) =>
       writeRefresh(transaction, refresh, input.now),
     );
+
+    // An item held for its timeouts starts its count again only once the hold is stored. An edit
+    // during the evaluation discards the write and leaves the count at its limit.
+    if (written) {
+      input.timeouts.clear(refresh.state.item.key);
+    }
   }
 }
 
@@ -192,15 +201,15 @@ async function runEvaluation(
   });
 
   const key = state.item.key;
+  const timedOut = evaluation.faults.some((fault) => fault.kind === 'timed-out');
 
-  if (
-    evaluation.faults.some((fault) => fault.kind === 'timed-out') &&
-    input.timeouts.record(key) < maxEvaluationTimeouts
-  ) {
+  if (timedOut && input.timeouts.record(key) < maxEvaluationTimeouts) {
     return null;
   }
 
-  input.timeouts.clear(key);
+  if (!timedOut) {
+    input.timeouts.clear(key);
+  }
 
   const unchecked = { state, version, wanted: [], routes: new Map<string, string>(), unheld: [] };
 
@@ -395,12 +404,12 @@ function buildHeld(evaluation: Evaluation, fault: FlowFault): Evaluation {
 
 // One store transaction, written only while the item stays open and stale at the change count read
 // before the evaluation. Each entry it writes under a key the flow read counts a change, which
-// leaves the item stale for the next evaluation.
+// leaves the item stale for the next evaluation. Answers whether it wrote.
 async function writeRefresh(
   transaction: StoreTransaction,
   refresh: Refresh,
   now: number,
-): Promise<void> {
+): Promise<boolean> {
   const item = refresh.state.item;
 
   const changes = await transaction.readChanges(item.key);
@@ -412,7 +421,7 @@ async function writeRefresh(
     evaluated === refresh.state.changes ||
     current?.ended !== null
   ) {
-    return;
+    return false;
   }
 
   // A filing binds to an item filed under its key since the check, and that item could run outside
@@ -420,7 +429,7 @@ async function writeRefresh(
   const held = await readHeldItems(transaction, refresh.unheld);
 
   if (held.size > 0) {
-    return;
+    return false;
   }
 
   // The stored reads decide which of the entries below count a change, so they go in first.
@@ -455,6 +464,8 @@ async function writeRefresh(
       now,
     });
   }
+
+  return true;
 }
 
 // A filing stays bound to its key for the life of the item, so an evaluation that faults or files

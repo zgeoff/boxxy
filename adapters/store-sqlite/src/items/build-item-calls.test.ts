@@ -12,7 +12,7 @@ import {
   writeRetry,
 } from '@boxxy/dispatch';
 import type { DispatchStore, StoreTransaction } from '@boxxy/dispatch';
-import type { Evaluator, FlowFault, Version } from '@boxxy/engine';
+import type { Evaluator, EvaluatorHost, FlowFault, Version } from '@boxxy/engine';
 import { definePool } from '@boxxy/kit';
 import type { ItemVersion } from '@boxxy/model';
 import { createVersions } from '@boxxy/versions';
@@ -29,10 +29,28 @@ async function setupTest() {
   const sqlite = await createTestStoreDatabase();
 
   const store = createSQLiteStore(sqlite);
+  const inProcessHost = createInProcessHost();
+
+  // the message each evaluate request is answered with as a bundle that failed to load, or null
+  let loadFailure: string | null = null;
+
+  const host: EvaluatorHost = {
+    start: (load) => {
+      const process = inProcessHost.start(load);
+
+      return {
+        stop: process.stop,
+        request: (request) =>
+          request.kind === 'evaluate' && loadFailure !== null
+            ? Promise.resolve({ kind: 'load-failed', message: loadFailure })
+            : process.request(request),
+      };
+    },
+  };
 
   const versions = createVersions({
     bundler: buildSourceBundler(),
-    host: createInProcessHost(),
+    host,
     installed: { workers: ['writer'], functions: [], processes: [], reporters: ['notify'] },
     judges: [],
     acceptsDrafts: false,
@@ -76,6 +94,7 @@ async function setupTest() {
   return {
     store,
     versions,
+    timeouts,
     timedOut: { kind: 'timed-out', limitMs: 100 } satisfies FlowFault,
     query: (statement: string) => sqlite.query(statement).all(),
 
@@ -108,6 +127,11 @@ async function setupTest() {
         try: item.try ?? null,
         now: item.now,
       }),
+
+    // from now on, the evaluator host answers each item evaluation as a bundle that failed to load
+    failLoads: (message: string) => {
+      loadFailure = message;
+    },
 
     refresh: (live: Version, now: number) => runRefresh(buildRefresh(live, now)),
 
@@ -189,6 +213,40 @@ async function setupTest() {
       }
 
       return stale;
+    },
+
+    // one refresh, where an evaluator times out on every evaluation and runs `during` before it
+    // answers the `at`th; answers how many evaluations ran
+    refreshTimingOut: async (
+      live: Version,
+      now: number,
+      at: number,
+      during: () => Promise<unknown>,
+    ) => {
+      let evaluations = 0;
+
+      const evaluator: Pick<Evaluator, 'evaluate' | 'route' | 'order'> = {
+        ...versions,
+        evaluate: async () => {
+          evaluations += 1;
+
+          if (evaluations === at) {
+            await during();
+          }
+
+          return {
+            intents: [],
+            verdict: { kind: 'hold', reason: 'flow fault', key: null },
+            reads: [],
+            awaits: [],
+            faults: [{ kind: 'timed-out', limitMs: 100 }],
+          };
+        },
+      };
+
+      await runRefresh({ ...buildRefresh(live, now), evaluator });
+
+      return evaluations;
     },
 
     // the refresh loop, with an evaluator that runs `during` before it answers the first route
@@ -638,12 +696,62 @@ test('#runRefresh counts only the timeouts in a row, so an evaluation that finis
   ).toStrictEqual([{ verdict: '{"kind":"waiting"}', faults: '[]' }]);
 });
 
+test('#runRefresh keeps the timeout count when an edit discards the hold it wrote for the third', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.putLive();
+
+  await ctx.file(live, { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 });
+  await ctx.refreshTimingOut(live, 2000, 99, () => Promise.resolve());
+  await ctx.refreshTimingOut(live, 2000, 99, () => Promise.resolve());
+
+  const evaluations = await ctx.refreshTimingOut(live, 2000, 1, () =>
+    editItem({
+      store: ctx.store,
+      key: 'note-1',
+      fields: { brief: 'Say bye' },
+      live: live.hash,
+      now: 3000,
+    }),
+  );
+
+  expect({
+    evaluations,
+    evaluation: ctx.query("SELECT verdict FROM item_evaluations WHERE item = 'note-1'"),
+  }).toStrictEqual({
+    evaluations: 2,
+    evaluation: [{ verdict: '{"kind":"hold","reason":"flow fault","key":null}' }],
+  });
+});
+
+test('#runRefresh forgets the timeouts of an item that closes before its next evaluation', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.putLive();
+
+  await ctx.file(live, { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 });
+  await ctx.refreshFaulting(live, 2000, [ctx.timedOut]);
+
+  await closeItem({
+    store: ctx.store,
+    key: 'note-1',
+    reason: 'Not needed.',
+    live: live.hash,
+    now: 3000,
+  });
+
+  await ctx.refresh(live, 4000);
+
+  expect(ctx.timeouts.record('note-1')).toBe(1);
+});
+
 test('#runRefresh holds at once an item whose version fails to load', async () => {
   const ctx = await setupTest();
   const live = await ctx.putLive();
 
   await ctx.file(live, { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 });
-  await ctx.refreshFaulting(live, 2000, [{ kind: 'threw', message: 'the bundle failed to load' }]);
+
+  ctx.failLoads('the bundle failed to load');
+
+  await ctx.refresh(live, 2000);
 
   expect(
     ctx.query("SELECT verdict, faults FROM item_evaluations WHERE item = 'note-1'"),

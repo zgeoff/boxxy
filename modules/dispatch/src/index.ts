@@ -31,7 +31,6 @@ export type { CancelInput } from './attempts/write-cancel.ts';
 export type { RetryInput } from './attempts/write-retry.ts';
 export type { ClaimNextInput, WorkerPlugin } from './claims/claim-next.ts';
 export type { UnplacedRun, WantedRunsInput } from './evaluations/collect-wanted-runs.ts';
-export type { EvaluationTimeouts } from './evaluations/create-evaluation-timeouts.ts';
 export type { RefreshInput } from './evaluations/run-refresh.ts';
 export type { EvaluationWritten, WriteEvaluationInput } from './evaluations/write-evaluation.ts';
 export type { CloseItemInput, Closed } from './items/close-item.ts';

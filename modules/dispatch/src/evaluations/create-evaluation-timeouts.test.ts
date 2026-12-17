@@ -18,3 +18,13 @@ test('#clear starts the count of an item again', () => {
 
   expect(timeouts.record('a')).toBe(1);
 });
+
+test('#keepOnly forgets the count of each item that is not listed', () => {
+  const timeouts = createEvaluationTimeouts();
+
+  timeouts.record('a');
+  timeouts.record('b');
+  timeouts.keepOnly(['a']);
+
+  expect([timeouts.record('a'), timeouts.record('b')]).toStrictEqual([2, 1]);
+});

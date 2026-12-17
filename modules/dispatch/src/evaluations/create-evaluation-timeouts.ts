@@ -6,6 +6,9 @@ export interface EvaluationTimeouts {
 
   // forgets the item's count
   readonly clear: (key: string) => void;
+
+  // forgets the count of each item that is not among `keys`, so a closed item leaves no count
+  readonly keepOnly: (keys: readonly string[]) => void;
 }
 
 export function createEvaluationTimeouts(): EvaluationTimeouts {
@@ -21,6 +24,15 @@ export function createEvaluationTimeouts(): EvaluationTimeouts {
     },
     clear: (key) => {
       counts.delete(key);
+    },
+    keepOnly: (keys) => {
+      const kept = new Set(keys);
+
+      for (const key of counts.keys()) {
+        if (!kept.has(key)) {
+          counts.delete(key);
+        }
+      }
     },
   };
 }
