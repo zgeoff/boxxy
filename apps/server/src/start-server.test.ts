@@ -940,6 +940,55 @@ test('it explains an item held on a key whose attempts ran out', async () => {
     verdict: { kind: 'hold', reason: expect.any(String), key: 'stamp/1' },
     awaits: [],
     wanted: [{ key: 'stamp/1', state: 'used-up', pool: null, ahead: null, limits: [] }],
+    faults: [],
+  });
+});
+
+test('it explains an item held by a flow fault with the kind and message of each fault', async () => {
+  const ctx = await setupTest();
+  const server = await ctx.start([]);
+
+  const owner = server.client('owner');
+
+  await owner.versions.put({
+    commit: '4be1c0de',
+    files: {
+      'deployment.js': buildStampDeployment({
+        run: "async (item, steps) => { await Promise.all([steps.stamp.start('stamp/1', { text: 1 }), steps.stamp.start('stamp/2', { text: 2 })]); }",
+      }),
+    },
+  });
+
+  await owner.item.file({ type: 'memo', key: 'memo/1', title: 'Stamp', fields: { text: 'hi' } });
+
+  const why = await waitFor(async () => {
+    const read = await owner.item.why({ item: 'memo/1' });
+
+    expect(read.verdict.kind).toBe('hold');
+
+    return read;
+  });
+
+  expect(why).toStrictEqual({
+    version: expect.any(String),
+    flow: 'stamp',
+    trigger: expect.any(Number),
+    reads: ['stamp/1', 'stamp/2'],
+    verdict: { kind: 'hold', reason: 'flow fault', key: null },
+    awaits: [],
+    wanted: [],
+    faults: [
+      {
+        kind: 'input-refused',
+        message:
+          'the input of step stamp under stamp/1 was refused: input.text: Invalid input: expected string, received number',
+      },
+      {
+        kind: 'input-refused',
+        message:
+          'the input of step stamp under stamp/2 was refused: input.text: Invalid input: expected string, received number',
+      },
+    ],
   });
 });
 

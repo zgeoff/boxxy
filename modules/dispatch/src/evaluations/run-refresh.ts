@@ -3,7 +3,7 @@ import type { Filing } from '@boxxy/kit';
 import type { HistoryEntry } from '@boxxy/model';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
-import { draftExpiredReason, maxEvaluationTimeouts } from '../constants.ts';
+import { draftExpiredReason } from '../constants.ts';
 import type {
   DispatchStore,
   GoingKey,
@@ -19,6 +19,7 @@ import { writeItemEnded } from '../utils/write-item-ended.ts';
 import { collectWantedRuns } from './collect-wanted-runs.ts';
 import type { EvaluationTimeouts } from './create-evaluation-timeouts.ts';
 import { findSessionHold } from './find-session-hold.ts';
+import { pickTimeoutMove } from './pick-timeout-move.ts';
 import { runPlacing } from './run-placing.ts';
 import { toScopedKey } from './to-scoped-key.ts';
 import { toUnscopedEntry } from './to-unscoped-entry.ts';
@@ -66,8 +67,8 @@ export async function runRefresh(input: RefreshInput): Promise<number> {
 }
 
 // Evaluates the item again while it stays stale: when its change count moved during the
-// evaluation, or its own write added entries. A pinned item whose version is gone, or a try item
-// held by its draft's expiry, stays stale. An evaluation that ran out of time ends the item's turn.
+// evaluation, or its own write added entries. A pinned item whose version is gone, a try item held
+// by its draft's expiry, or an item whose evaluator request just timed out stays stale.
 async function runItemRefresh(input: RefreshInput, key: string): Promise<void> {
   for (;;) {
     const state = await input.store.withTransaction((transaction) =>
@@ -89,18 +90,25 @@ async function runItemRefresh(input: RefreshInput, key: string): Promise<void> {
 
     const refresh = await runEvaluation(input, state, version);
 
-    if (refresh === null) {
+    const move = pickTimeoutMove(refresh.evaluation.faults, input.timeouts.read(key));
+
+    if (move === 'retry') {
+      input.timeouts.record(key);
+
       return;
+    }
+
+    if (move === 'write') {
+      input.timeouts.clear(key);
     }
 
     const written = await input.store.withTransaction((transaction) =>
       writeRefresh(transaction, refresh, input.now),
     );
 
-    // An item held for its timeouts starts its count again only once the hold is stored. An edit
-    // during the evaluation discards the write and leaves the count at its limit.
+    // An edit during the evaluation discards the hold, and leaves the count at its limit.
     if (written) {
-      input.timeouts.clear(refresh.state.item.key);
+      input.timeouts.clear(key);
     }
   }
 }
@@ -175,12 +183,11 @@ interface Refresh {
 
 // The engine sees the keys the flow wrote, so a try item's scoped filing keys lose their scope on
 // the way in. A filing check or an order that fails holds the item, as a fault of the flow does.
-// Answers null for an evaluation that ran out of time, up to `maxEvaluationTimeouts` in a row.
 async function runEvaluation(
   input: RefreshInput,
   state: RefreshState,
   version: Version,
-): Promise<Refresh | null> {
+): Promise<Refresh> {
   const evaluation = await input.evaluator.evaluate({
     version: version.hash,
     flow: state.item.flow,
@@ -199,17 +206,6 @@ async function runEvaluation(
     ),
     returned: state.returned,
   });
-
-  const key = state.item.key;
-  const timedOut = evaluation.faults.some((fault) => fault.kind === 'timed-out');
-
-  if (timedOut && input.timeouts.record(key) < maxEvaluationTimeouts) {
-    return null;
-  }
-
-  if (!timedOut) {
-    input.timeouts.clear(key);
-  }
 
   const unchecked = { state, version, wanted: [], routes: new Map<string, string>(), unheld: [] };
 
@@ -369,10 +365,7 @@ async function runFilingRoutes(
     });
 
     if (!routed.ok) {
-      return {
-        ok: false,
-        failure: { kind: 'filing-refused', key: filing.key, issues: collectIssues(routed.failure) },
-      };
+      return { ok: false, failure: toFilingFault(filing.key, routed.failure) };
     }
 
     routes.set(filing.stored, routed.value.flow);
@@ -381,15 +374,31 @@ async function runFilingRoutes(
   return { ok: true, value: routes };
 }
 
-function collectIssues(fault: FlowFault): readonly string[] {
+// A route that ran out of time keeps its own fault, so refresh evaluates the item again. Any other
+// fault of the route refuses the filing.
+function toFilingFault(key: string, fault: FlowFault): FlowFault {
   return match(fault)
-    .returnType<readonly string[]>()
-    .with({ kind: 'fields-refused' }, (refused) => refused.issues)
-    .with({ kind: 'threw' }, (threw) => [threw.message])
-    .with({ kind: 'timed-out' }, (timedOut) => [
-      `the route passed the ${timedOut.limitMs} ms limit`,
-    ])
-    .otherwise((other) => [other.kind]);
+    .returnType<FlowFault>()
+    .with({ kind: 'timed-out' }, (timedOut) => timedOut)
+    .with({ kind: 'fields-refused' }, (refused) => ({
+      kind: 'filing-refused',
+      key,
+      issues: refused.issues,
+    }))
+    .with({ kind: 'threw' }, (threw) => ({ kind: 'filing-refused', key, issues: [threw.message] }))
+    .with(
+      { kind: 'foreign-await' },
+      { kind: 'key-reused' },
+      { kind: 'input-refused' },
+      { kind: 'report-refused' },
+      { kind: 'continues-unknown' },
+      { kind: 'cannot-continue' },
+      { kind: 'unknown-item-type' },
+      { kind: 'filing-refused' },
+      { kind: 'stuck' },
+      (other) => ({ kind: 'filing-refused', key, issues: [other.kind] }),
+    )
+    .exhaustive();
 }
 
 function buildHeld(evaluation: Evaluation, fault: FlowFault): Evaluation {

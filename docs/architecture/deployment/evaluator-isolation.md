@@ -54,16 +54,12 @@ before the evaluator is ready, or ends by a signal fails the request with a mess
 
 Keep the failure in the operation that requested the evaluation. If a version check encounters a
 load failure or times out, the server refuses the submission. If replay fails to load during item
-refresh, the server holds the item with a flow fault and produces no intents. If replay times out
-during item refresh, the first two timeouts in a row write nothing and the item stays stale, so the
-next dispatch pass evaluates it again. An evaluation can pass the time limit on a loaded machine
-with nothing wrong in its flow, and a held item stays held. The server holds the item with a flow
-fault at the third timeout in a row, so a flow that times out every time still ends held and an
-owner sees it. The limit is `maxEvaluationTimeouts` in `modules/dispatch/src/constants.ts`. The
-server counts the timeouts in memory, so a restart starts the count again. The server stops filing
-if routing fails and holds the item during refresh if pool ordering fails. If parsing fails, the
-server rejects the value, including a reported outcome that would otherwise settle an attempt as
-successful.
+refresh, the server holds the item with a flow fault and produces no intents. Item refresh handles a
+timeout of its own requests as [Flow replay](../work/flow-replay.md#verdicts-and-intents) says. If a
+filing route or pool ordering fails in another way during refresh, the server holds the item with a
+flow fault. If routing fails when a person files an item, the server refuses the filing. If parsing
+fails, the server rejects the value, including a reported outcome that would otherwise settle an
+attempt as successful.
 
 When a request throws or the child cannot send its reply as data, the child reports the failure if
 it can still reply. The child keeps serving requests after logging an unhandled rejection that

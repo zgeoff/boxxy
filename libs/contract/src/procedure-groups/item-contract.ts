@@ -24,6 +24,11 @@ const wantedRunSchema = z.object({
   limits: z.array(limitSchema),
 });
 
+const whyFaultSchema = z.object({
+  kind: z.string().describe('The kind of fault, such as `timed-out` or `threw`.'),
+  message: z.string().describe('What went wrong, such as `the route passed the 100 ms limit`.'),
+});
+
 const whyOutputSchema = z.object({
   version: z.string(),
   flow: z.string(),
@@ -34,6 +39,9 @@ const whyOutputSchema = z.object({
   verdict: verdictSchema,
   awaits: keysSchema.describe('The messages the flow waits on.'),
   wanted: z.array(wantedRunSchema),
+  faults: z
+    .array(whyFaultSchema)
+    .describe('Each fault of that evaluation, which holds the item with `flow fault`.'),
 });
 
 const watchedReportSchema = z.object({

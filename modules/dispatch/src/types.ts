@@ -138,6 +138,9 @@ export interface StoreTransaction {
   // the item's stored evaluation, without its filings and faults; null before its first
   readonly readEvaluation: (item: string) => Promise<EvaluationRead | null>;
 
+  // the faults of the item's stored evaluation; empty before its first
+  readonly readFaults: (item: string) => Promise<readonly FlowFault[]>;
+
   // Adds 1 to the item's change count, which starts at 1 for an item the store has never counted.
   readonly addChange: (item: string) => Promise<void>;
 

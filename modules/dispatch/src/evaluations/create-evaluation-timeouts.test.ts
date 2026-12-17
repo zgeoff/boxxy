@@ -4,9 +4,11 @@ import { createEvaluationTimeouts } from './create-evaluation-timeouts.ts';
 test('#record counts the timeouts of one item, apart from another item', () => {
   const timeouts = createEvaluationTimeouts();
 
-  expect([timeouts.record('a'), timeouts.record('a'), timeouts.record('b')]).toStrictEqual([
-    1, 2, 1,
-  ]);
+  timeouts.record('a');
+  timeouts.record('a');
+  timeouts.record('b');
+
+  expect([timeouts.read('a'), timeouts.read('b'), timeouts.read('c')]).toStrictEqual([2, 1, 0]);
 });
 
 test('#clear starts the count of an item again', () => {
@@ -16,7 +18,7 @@ test('#clear starts the count of an item again', () => {
   timeouts.record('a');
   timeouts.clear('a');
 
-  expect(timeouts.record('a')).toBe(1);
+  expect(timeouts.read('a')).toBe(0);
 });
 
 test('#keepOnly forgets the count of each item that is not listed', () => {
@@ -26,5 +28,5 @@ test('#keepOnly forgets the count of each item that is not listed', () => {
   timeouts.record('b');
   timeouts.keepOnly(['a']);
 
-  expect([timeouts.record('a'), timeouts.record('b')]).toStrictEqual([2, 1]);
+  expect([timeouts.read('a'), timeouts.read('b')]).toStrictEqual([1, 0]);
 });

@@ -2994,9 +2994,37 @@
               "required": ["key", "state", "pool", "ahead", "limits"],
               "additionalProperties": false
             }
+          },
+          "faults": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "description": "The kind of fault, such as `timed-out` or `threw`."
+                },
+                "message": {
+                  "type": "string",
+                  "description": "What went wrong, such as `the route passed the 100 ms limit`."
+                }
+              },
+              "required": ["kind", "message"],
+              "additionalProperties": false
+            },
+            "description": "Each fault of that evaluation, which holds the item with `flow fault`."
           }
         },
-        "required": ["version", "flow", "trigger", "reads", "verdict", "awaits", "wanted"],
+        "required": [
+          "version",
+          "flow",
+          "trigger",
+          "reads",
+          "verdict",
+          "awaits",
+          "wanted",
+          "faults"
+        ],
         "additionalProperties": false
       }
     ],

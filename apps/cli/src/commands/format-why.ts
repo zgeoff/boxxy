@@ -1,5 +1,6 @@
 import { match } from 'ts-pattern';
 import type { BoxxyClient } from '../types.ts';
+import { formatOneLine } from './format-one-line.ts';
 import { formatVerdict } from './format-verdict.ts';
 
 type Why = Awaited<ReturnType<BoxxyClient['item']['why']>>;
@@ -11,6 +12,10 @@ export function formatWhy(why: Why): string {
 
   if (why.awaits.length > 0) {
     lines.push(`  Waiting for messages · ${why.awaits.join(', ')}`);
+  }
+
+  for (const fault of why.faults) {
+    lines.push(`  Fault · ${formatOneLine(fault.kind)} · ${formatOneLine(fault.message)}`);
   }
 
   return lines.length === 0 ? heading : [heading, '', ...lines].join('\n');

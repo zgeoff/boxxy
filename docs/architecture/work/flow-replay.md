@@ -108,11 +108,26 @@ pending message read. When nothing is left to wait for, replay holds and include
 exhausted run key in the verdict if there is one.
 
 If replay refuses an input, finds a conflicting key or otherwise faults, discard all intents and
-hold the item. The engine also faults if the flow stays pending after its promises have had a chance
-to settle and the flow has no pending handle or message read. Keep the keys the flow read and the
-names it waited on even when replay faults. Refresh can also hold without applying intents when
+hold the item with reason `flow fault`. A timeout holds the item only once it repeats, as the next
+paragraph says. The engine also faults if the flow stays pending after its promises have had a
+chance to settle and the flow has no pending handle or message read. Keep the keys the flow read and
+the names it waited on even when replay faults. Refresh can also hold without applying intents when
 child filing or live placement fails, or when a copied item would need a session that belongs to the
 original.
+
+Refresh retries an evaluation in which an evaluator request passed its time limit. Three requests
+count: the flow replay (`evaluate`), a child's filing route (`route`) and the live placement
+(`order`). An evaluation can pass the limit on a loaded machine with nothing wrong in its flow.
+Refresh writes nothing for it, so the item stays stale and the next dispatch pass evaluates it again
+with no one acting on it. Refresh counts each item's timed-out evaluations in a row, whichever
+request timed out. When the count reaches `maxEvaluationTimeouts` in
+`modules/dispatch/src/constants.ts`, refresh stores the last evaluation's hold with reason
+`flow fault`, so a flow that times out every time still ends held and an owner sees it. An
+evaluation that finishes in time starts the count again, and a fault of any other kind holds the
+item at once. The server counts the timeouts in memory, so a restart starts the count again.
+
+Refresh stores the faults of the evaluation it writes. A timeout fault holds the limit and the name
+of the request that passed it. [`boxxy why`](./scheduling.md#claim-order) shows each stored fault.
 
 Bind a filing intent to the item that holds its key, even if that item has ended or the new filing
 fields would fail routing. Refuse the binding if the holder is outside the parent's try or if a live

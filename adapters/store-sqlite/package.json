@@ -33,6 +33,7 @@
   },
   "dependencies": {
     "@boxxy/dispatch": "workspace:*",
+    "@boxxy/engine": "workspace:*",
     "@boxxy/kit": "workspace:*",
     "@boxxy/model": "workspace:*",
     "@zgeoff/kysely-bun-sqlite": "catalog:",
@@ -43,7 +44,6 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@boxxy/engine": "workspace:*",
     "@boxxy/versions": "workspace:*",
     "@zgeoff/rig": "catalog:",
     "@zgeoff/testing": "catalog:"

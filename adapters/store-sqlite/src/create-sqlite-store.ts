@@ -14,6 +14,8 @@ import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { buildAttemptCalls } from './build-attempt-calls.ts';
 import { buildHistoryCalls } from './build-history-calls.ts';
+import { faultsVersion } from './evaluations/constants.ts';
+import { storedFaultsSchema } from './evaluations/stored-faults-schema.ts';
 import { buildItemCalls } from './items/build-item-calls.ts';
 import { buildOutboxCalls } from './outbox/build-outbox-calls.ts';
 import { readUnloggedEntries } from './outbox/read-unlogged-entries.ts';
@@ -209,6 +211,16 @@ function buildTransaction(db: Kysely<StoreTables>): StoreTransaction {
       });
     },
 
+    readFaults: async (item) => {
+      const row = await db
+        .selectFrom('item_evaluations')
+        .select('faults')
+        .where('item', '=', item)
+        .executeTakeFirst();
+
+      return storedFaultsSchema.parse(parseJSON(row?.faults ?? '[]'));
+    },
+
     addChange: (item) => writeChange(db, item),
 
     writeClaim: (claim) => writeClaim(db, claim),
@@ -352,7 +364,7 @@ async function writeEvaluation(db: Kysely<StoreTables>, write: EvaluationWrite):
       reads: JSON.stringify(write.evaluation.reads),
       awaits: JSON.stringify(write.evaluation.awaits),
       filings: JSON.stringify(write.evaluation.filings),
-      faults: JSON.stringify(write.evaluation.faults),
+      faults: JSON.stringify({ version: faultsVersion, faults: write.evaluation.faults }),
     })
     .where('item', '=', write.item)
     .execute();
