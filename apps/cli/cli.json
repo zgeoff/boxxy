@@ -348,6 +348,7 @@
           "type": "string"
         },
         {
+          "description": "The item's text, its one body. Fields with a body key are refused.",
           "field": "body",
           "flag": "body",
           "fromFile": false,
@@ -424,6 +425,7 @@
           "type": "string"
         },
         {
+          "description": "The item's text, its one body. Fields with a body key are refused.",
           "field": "body",
           "flag": "body",
           "fromFile": false,
@@ -758,6 +760,7 @@
           "type": "string"
         },
         {
+          "description": "The item's text, its one body. Fields with a body key are refused.",
           "field": "body",
           "flag": "body",
           "fromFile": false,

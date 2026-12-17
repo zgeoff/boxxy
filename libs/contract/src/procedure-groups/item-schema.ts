@@ -2,6 +2,12 @@ import { z } from 'zod';
 
 export const itemKeySchema = z.string().min(1).describe("The item's key, such as item-412.");
 export const fieldsSchema = z.record(z.string(), z.unknown());
+
+export const bodyInputSchema = z
+  .string()
+  .optional()
+  .describe("The item's text, its one body. Fields with a body key are refused.");
+
 export const keysSchema = z.array(z.string());
 export const countSchema = z.number().int();
 

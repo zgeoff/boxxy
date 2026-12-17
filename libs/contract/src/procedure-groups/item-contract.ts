@@ -5,6 +5,7 @@ import { declaredErrors } from '../declared-errors.ts';
 import { buildCLIDescription } from '../procedure-builder/build-cli-description.ts';
 import { buildProcedure } from '../procedure-builder/build-procedure.ts';
 import {
+  bodyInputSchema,
   countSchema,
   fieldsSchema,
   itemKeySchema,
@@ -74,7 +75,7 @@ export const itemContract = {
         type: z.string().min(1).describe('The item type to file.'),
         key: z.string().min(1).describe("The caller's stable key: a repeat files nothing."),
         title: z.string().min(1),
-        body: z.string().optional(),
+        body: bodyInputSchema,
         fields: fieldsSchema.describe("The fields the item type's schema parses."),
       }),
     )
@@ -131,7 +132,7 @@ export const itemContract = {
       z.object({
         item: itemKeySchema,
         title: z.string().min(1).optional(),
-        body: z.string().optional(),
+        body: bodyInputSchema,
         fields: fieldsSchema.optional().describe('The whole new fields, which replace the old.'),
       }),
     )

@@ -6,7 +6,9 @@ and ends as `published` once that item ends.
 
 ## Sub-features
 
-- file: `item file` files an essay of the example deployment, and answers with its key.
+- file: `item file` files an essay of the example deployment, and answers with its key. The essay's
+  text goes in `--body`: `item file` and `item edit` refuse fields with a `body` key with
+  `fields_refused`, whose message names the top-level body field, and store nothing.
 - outline: the `outline` step runs on the `fn` worker, and its outline holds three sections.
 - draft race: `draft/quick` runs on the `fn` worker and `draft/careful` on the process worker, as a
   command of its own. The flow takes the draft that landed first, and cancels the other when it is
@@ -35,6 +37,10 @@ bun verify boxxy wait essay-tides
 bun verify boxxy run -- history pull essay-tides
 bun verify boxxy wait essay-tides/proofread
 bun verify boxxy run -- item list
+bun verify boxxy run -- item file --type essay --key essay-misfiled --title Misfiled --fields '{"topic":"Tides","words":800,"body":"The text."}'
+bun verify boxxy run -- item file --type essay --key essay-oceans --title Oceans --body 'Every ocean.' --fields '{"topic":"Oceans","words":9000}'
+bun verify boxxy run -- item edit --item essay-oceans --fields '{"topic":"Oceans","words":9000,"body":"The text."}'
+bun verify boxxy run -- item get essay-oceans
 ```
 
 - `item file` files the essay. Use a key no earlier check used.
@@ -43,6 +49,10 @@ bun verify boxxy run -- item list
   the other when it was still going.
 - `wait` on the child's key shows the proofread item's own end.
 - `item list` shows the essay and its proofread item, each no longer live once it ends.
+- `item file` of `essay-misfiled` puts a `body` key in the fields, and answers `fields_refused`.
+- `essay-oceans` holds, as [hold-item](feature-hold-item.md) says, so it stays live for the edit: an
+  ended item answers `item_ended` first. Its `item edit` puts a `body` key in the fields and answers
+  `fields_refused`, and `item get` shows the body and fields as filed.
 
 ## Gotchas
 
