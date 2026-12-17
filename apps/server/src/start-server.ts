@@ -37,6 +37,14 @@ export async function startServer(parts: ServerParts): Promise<RunningServer> {
     throw new Error(`the server can't start: ${refusals.join('; ')}`);
   }
 
+  const dispatchMs = parts.loopIntervals?.dispatchMs ?? dispatchIntervalMs;
+  const sendMs = parts.loopIntervals?.sendMs ?? sendIntervalMs;
+
+  invariant(
+    dispatchMs > 0 && sendMs > 0,
+    'a loop rest of 0 ms or less would run its loop flat out',
+  );
+
   const clock = systemClock;
   const log = writeLogLine;
 
@@ -132,25 +140,17 @@ export async function startServer(parts: ServerParts): Promise<RunningServer> {
 
   const stops = [
     startLoop(
-      { name: 'dispatch', runPass: dispatcher.runPass, intervalMs: dispatchIntervalMs },
+      { name: 'dispatch', runPass: dispatcher.runPass, intervalMs: dispatchMs },
       clock,
       log,
     ),
-    startLoop(
-      { name: 'outbox sender', runPass: sendOutbox, intervalMs: sendIntervalMs },
-      clock,
-      log,
-    ),
-    startLoop(
-      { name: 'try ends', runPass: tries.runPass, intervalMs: dispatchIntervalMs },
-      clock,
-      log,
-    ),
+    startLoop({ name: 'outbox sender', runPass: sendOutbox, intervalMs: sendMs }, clock, log),
+    startLoop({ name: 'try ends', runPass: tries.runPass, intervalMs: dispatchMs }, clock, log),
     startLoop(
       {
         name: 'draft expiry',
         runPass: makeExpiryPass({ store: parts.store, drafts, clock }),
-        intervalMs: dispatchIntervalMs,
+        intervalMs: dispatchMs,
       },
       clock,
       log,
