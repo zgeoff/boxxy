@@ -144,7 +144,9 @@ test('#boxxy watch shows the memo that awaits approval, and the exit code of the
         ctx.endpoints,
       );
 
-      if (!z.looseObject({ awaits: z.tuple([z.literal('approve')]) }).safeParse(why).success) {
+      const awaited = z.looseObject({ message: z.literal('approve') });
+
+      if (!z.looseObject({ awaits: z.tuple([awaited]) }).safeParse(why).success) {
         throw new Error('memo-tides awaits no approve yet');
       }
     },

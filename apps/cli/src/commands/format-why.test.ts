@@ -15,13 +15,20 @@ test('it explains a hold when the run has used up its attempts', () => {
   expect(output).toStrictEqual('print · hold · press jammed\n\n  proof   out of attempts');
 });
 
-test('it distinguishes full limits from missing placement and pending messages', () => {
+test('it distinguishes full limits from missing placement, and prints each awaited message with its report', () => {
   const output = formatWhy({
     flow: 'print',
     version: 'abc',
     trigger: 4,
     reads: [],
-    awaits: ['approval'],
+    awaits: [
+      {
+        message: 'approval',
+        schema: { type: 'object' },
+        report: { key: 'ask/1', name: 'question', value: { text: 'Print in colour?' } },
+      },
+      { message: 'cancel', schema: null, report: null },
+    ],
     verdict: { kind: 'waiting' },
     wanted: [
       {
@@ -41,7 +48,8 @@ test('it distinguishes full limits from missing placement and pending messages',
       '',
       '  proof   queued · 0 ahead · ink 2/2',
       '  bind    no matching pool',
-      '  Waiting for messages · approval',
+      '  Waiting for message approval · question: {"text":"Print in colour?"}',
+      '  Waiting for message cancel · no report',
     ].join('\n'),
   );
 });

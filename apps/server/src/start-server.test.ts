@@ -741,7 +741,7 @@ test('it delivers a message sent through item.send to the flow that awaits it', 
   await waitFor(async () => {
     const why = await owner.item.why({ item: 'memo/1' });
 
-    expect(why.awaits).toStrictEqual(['goAhead']);
+    expect(why.awaits.map((awaited) => awaited.message)).toStrictEqual(['goAhead']);
   });
 
   const sent = await owner.item.send({
@@ -763,6 +763,84 @@ test('it delivers a message sent through item.send to the flow that awaits it', 
   expect({ sent, ended }).toStrictEqual({
     sent: { item: 'memo/1', message: 'goAhead', sequence: expect.any(Number) },
     ended: expect.objectContaining({ reason: 'skip', value: { by: 'owner' } }),
+  });
+});
+
+test("it shows in item.why each awaited message with its schema and item.watch's report, and takes a send in that shape", async () => {
+  const ctx = await setupTest();
+  const server = await ctx.start([]);
+
+  const owner = server.client('owner');
+
+  await owner.versions.put({
+    commit: '4be1c0de',
+    files: {
+      'deployment.js': buildStampDeployment({
+        run: "async (item, steps, tools) => { tools.reports.status.send('status/1', { text: 'Stamp or skip?' }); const answer = await tools.messages.next('goAhead'); return kit.end(answer.value.choice); }",
+      }),
+    },
+  });
+
+  const watch = await owner.item.watch({ awaiting: true });
+
+  await owner.item.file({ type: 'memo', key: 'memo/1', title: 'Stamp', fields: { text: 'hi' } });
+
+  const watched = await watch.next();
+
+  invariant(!watched.done && watched.value.kind === 'waiting', 'the watch saw no wait');
+
+  const why = await owner.item.why({ item: 'memo/1' });
+
+  expect(why.awaits).toStrictEqual([
+    {
+      message: 'goAhead',
+      schema: {
+        $schema: 'https://json-schema.org/draft/2020-12/schema',
+        type: 'object',
+        properties: { choice: { default: 'stamp', type: 'string', enum: ['stamp', 'skip'] } },
+      },
+      report: watched.value.report,
+    },
+  ]);
+
+  await owner.item.send({ item: 'memo/1', message: 'goAhead', value: { choice: 'skip' } });
+
+  const ended = await waitFor(async () => {
+    const facts = await ctx.readFacts();
+
+    const end = facts.find((fact) => fact.type === 'item.ended');
+
+    invariant(end, 'the memo has not ended');
+
+    return end;
+  });
+
+  expect(ended).toMatchObject({ reason: 'skip' });
+});
+
+test("it refuses a value the message's schema refuses with the schema the message takes", async () => {
+  const ctx = await setupTest();
+  const server = await ctx.start([]);
+
+  const owner = server.client('owner');
+
+  await owner.versions.put({
+    commit: '4be1c0de',
+    files: {
+      'deployment.js': buildStampDeployment({
+        run: "async (item, steps, tools) => { await tools.messages.next('goAhead'); return kit.end('done'); }",
+      }),
+    },
+  });
+
+  await owner.item.file({ type: 'memo', key: 'memo/1', title: 'Stamp', fields: { text: 'hi' } });
+
+  const sent = owner.item.send({ item: 'memo/1', message: 'goAhead', value: '{"choice":"skip"}' });
+
+  await expect(sent).rejects.toMatchObject({
+    code: 'message_refused',
+    message:
+      'The flow stamp refuses the message goAhead: value: Invalid input: expected object, received string. It takes: {"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","properties":{"choice":{"default":"stamp","type":"string","enum":["stamp","skip"]}}}',
   });
 });
 

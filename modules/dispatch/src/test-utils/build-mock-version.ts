@@ -49,6 +49,7 @@ export function buildMockVersion(overrides: MockVersionOverrides = {}): Version 
           },
         },
       },
+      messages: {},
       ...overrides.manifest,
     },
   };

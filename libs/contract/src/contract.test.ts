@@ -356,3 +356,35 @@ test.each([
 
   expect(result).toStrictEqual({ value: event });
 });
+
+test("it hands item.send's value on as it came, an own __proto__ key and all", async () => {
+  const procedure = getProcedureContractOrThrow(contract, ['item', 'send']);
+  const [schema] = procedure['~orpc'].inputSchemas ?? [];
+  const value: unknown = JSON.parse('{"__proto__":true,"choice":"skip"}');
+
+  const result = await schema?.['~standard'].validate({
+    item: 'item-412',
+    message: 'goAhead',
+    value,
+  });
+
+  const passed = z.object({ value: z.object({ value: z.unknown() }) }).parse(result);
+
+  expect(passed.value.value).toBe(value);
+});
+
+test.each([
+  ['a URL', new URL('https://boxxy.example')],
+  ['a map', new Map([['choice', 'skip']])],
+])("it refuses %s as item.send's value", async (_kind, value) => {
+  const procedure = getProcedureContractOrThrow(contract, ['item', 'send']);
+  const [schema] = procedure['~orpc'].inputSchemas ?? [];
+
+  const result = await schema?.['~standard'].validate({
+    item: 'item-412',
+    message: 'goAhead',
+    value,
+  });
+
+  expect(result).toStrictEqual({ issues: expect.toBeArrayOfSize(1) });
+});

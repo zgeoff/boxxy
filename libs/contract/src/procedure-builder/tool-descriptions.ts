@@ -22,7 +22,7 @@ export const toolDescriptions = {
   'item.file':
     "Files an item of an item type with a title and fields, and returns the item's key and whether this call filed it. Use it to give boxxy new work, with a stable key of your own, such as idea/login-loop, so a repeat of the call files nothing. To change an item already filed, use boxxy_item_edit. It refuses fields that the item type's schema refuses.",
   'item.send':
-    "Sends a message, such as a go-ahead, to an item's flow, and returns the record sequence of the received message. Use it to answer a report that asks for a reply, or to tell a flow something it receives. To change the item's own title or fields, use boxxy_item_edit. It refuses a message name the item's flow doesn't receive, a value its schema refuses, and an item that has ended.",
+    "Sends a message, such as a go-ahead, to an item's flow, and returns the record sequence of the received message. Use it to answer a report that asks for a reply, or to tell a flow something it receives. boxxy_item_why lists each message the item awaits, with the schema of its value and the item's newest report. To change the item's own title or fields, use boxxy_item_edit. It refuses a message name the item's flow doesn't receive, a value its schema refuses, and an item that has ended.",
   'item.get':
     "Returns one item by its key, with its item type, title, body, fields and whether it is live. Use it when you know the item's key. To find items by item type, or by whether they are live, use boxxy_item_list. To see why an item is where it is, use boxxy_item_why.",
   'item.list':
@@ -32,7 +32,7 @@ export const toolDescriptions = {
   'item.close':
     "Closes a live item with a one-sentence reason, and returns the item's key. Use it when the work is no longer wanted. To stop one run and keep the item, use boxxy_run_cancel. It refuses an item that has ended.",
   'item.why':
-    "Says why an item is where it is: the version and flow that evaluated it, the fact that caused that evaluation, the keys it read, its verdict, the messages it waits on, and each wanted run with its state, its pool, the runs ahead of it and each full limit it counts in. Use it when an item seems stuck or a run has not started. To get the item's whole history, use boxxy_history_pull. It reads what boxxy stored when it decided, and evaluates nothing.",
+    "Says why an item is where it is: the version and flow that evaluated it, the fact that caused that evaluation, the keys it read, its verdict, each message it waits on with the JSON Schema of the value boxxy_item_send takes and the item's newest report before the wait began, and each wanted run with its state, its pool, the runs ahead of it and each full limit it counts in. Use it when an item seems stuck or a run has not started, and to read the question a flow asks before you answer it with boxxy_item_send. To get the item's whole history, use boxxy_history_pull. It reads what boxxy stored when it decided, and evaluates nothing.",
 
   // null: the call streams until the caller ends it, and an MCP tool call must end
   'item.watch': null,

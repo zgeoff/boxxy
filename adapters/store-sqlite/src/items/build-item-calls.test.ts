@@ -305,7 +305,8 @@ async function setupTest() {
     readItems: () => read((transaction) => transaction.readItems({})),
     readHistory: (item: string) => read((transaction) => transaction.readHistory(item)),
     readStaleItems: () => read((transaction) => transaction.readStaleItems()),
-    readAwaitingItems: () => read((transaction) => transaction.readAwaitingItems()),
+    readAwaitingItems: (item?: string) =>
+      read((transaction) => transaction.readAwaitingItems(item)),
     readWantedRuns: () => read((transaction) => transaction.readWantedRuns()),
     readFacts: () =>
       read((transaction) => transaction.readFacts({ after: 0, through: null, limit: 100 })),
@@ -1036,6 +1037,22 @@ test.each(['nudge', 'constructor'])(
     ]);
   },
 );
+
+test('#readAwaitingItems gives only the messages of the item it names', async () => {
+  const ctx = await setupTest();
+
+  const live = await ctx.putLive({
+    run: "async (item, steps, tools) => { await tools.messages.next('nudge'); return kit.end('done'); }",
+  });
+
+  await ctx.file(live, { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 });
+  await ctx.file(live, { key: 'note-2', fields: { brief: 'Say bye' }, now: 1000 });
+  await ctx.refreshAll(live, 2000);
+
+  const awaiting = await ctx.readAwaitingItems('note-2');
+
+  expect(awaiting).toStrictEqual([{ item: 'note-2', message: 'nudge', report: null }]);
+});
 
 test('#readAwaitingItems gives a null report for an awaiting item that sent none', async () => {
   const ctx = await setupTest();

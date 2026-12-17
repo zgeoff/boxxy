@@ -72,6 +72,7 @@ test('it returns the hash and manifest of a commit that builds and passes the ch
           receives: { write: { nudge: expect.any(Object) } },
         },
         startOutcomes: { draft: { drafted: expect.any(Object) } },
+        messages: { write: { nudge: expect.any(Object) } },
       },
       files: new Map([['prompts/draft.md', 'Draft the note.']]),
       deploymentFiles: [{ recipe: 'draft-v1', path: 'prompts/draft.md' }],
@@ -126,6 +127,32 @@ test("it keeps each step's outcome schemas for a start in JSON Schema draft-07",
         },
         required: ['pair'],
         additionalProperties: false,
+      },
+    },
+  });
+});
+
+test("it keeps each flow's message schemas as the sender writes the value, a defaulted field optional", async () => {
+  const ctx = setupTest();
+
+  const files = buildSourceFiles({
+    'deployment.js': buildNoteDeployment({
+      receives: "{ nudge: z.object({ note: z.string(), tone: z.string().default('plain') }) }",
+    }),
+    'prompts/draft.md': 'Draft the note.',
+  });
+
+  const put = await ctx.versions.put({ commit: '4be1c0de', files });
+
+  invariant(put.ok, 'the put was refused');
+
+  expect(put.value.manifest.messages).toStrictEqual({
+    write: {
+      nudge: {
+        $schema: 'https://json-schema.org/draft/2020-12/schema',
+        type: 'object',
+        properties: { note: { type: 'string' }, tone: { default: 'plain', type: 'string' } },
+        required: ['note'],
       },
     },
   });

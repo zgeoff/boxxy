@@ -148,6 +148,34 @@ test('it lists a tool for each served procedure but the plan, and nothing else',
   ]);
 });
 
+test("it lists the JSON kinds, object first, as boxxy_item_send's value, with no $ref", async () => {
+  const ctx = await setupTest();
+  const owner = await ctx.signIn(['read']);
+  const listed = await ctx.sendMCP(owner.token, 'tools/list', {});
+
+  const tool = z.object({ name: z.string(), inputSchema: z.unknown() });
+  const toolList = z.object({ tools: z.array(tool) });
+
+  const send = toolList
+    .parse(listed)
+    .tools.find((listedTool) => listedTool.name === 'boxxy_item_send');
+
+  invariant(send !== undefined, 'the tools hold no boxxy_item_send');
+
+  const typed = z.object({ type: z.string() });
+  const valueSchema = z.object({ anyOf: z.array(typed) });
+  const sendInput = z.object({ properties: z.object({ value: valueSchema }) });
+  const value = sendInput.parse(send.inputSchema).properties.value;
+
+  expect({
+    kinds: value.anyOf.map((kind) => kind.type),
+    refs: JSON.stringify(send.inputSchema).includes('$ref'),
+  }).toStrictEqual({
+    kinds: ['object', 'array', 'string', 'number', 'boolean', 'null'],
+    refs: false,
+  });
+});
+
 test('it lists no auth tool, and refuses the auth procedures on /rpc to a token the door issued', async () => {
   const ctx = await setupTest();
   const owner = await ctx.signIn(['read', 'write']);

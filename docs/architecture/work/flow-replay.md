@@ -70,6 +70,23 @@ given name in history order, with the sender and parsed value. The flow waits on
 history has no further message with that name. Keep the reads local to the evaluation so replay
 reads the same stream from the beginning.
 
+To answer a flow, call `item.why` first. Its `awaits` lists each message the open item awaits, with
+three parts:
+
+- `message`: the name to pass to `item.send`;
+- `schema`: the JSON Schema of the value `item.send` takes, in input mode, so a field with a default
+  is optional. The server takes it from the version that `item.send` parses under: the live version
+  for a live item, or the item's pinned version. It is null when that version receives no such
+  message: the server no longer keeps the version, or a new live version dropped the message before
+  the next refresh;
+- `report`: the item's newest report before the wait began, by the rule that `item.watch` uses
+  below, or null when the item sent none. The report can ask about another message than this one,
+  because the store keeps reports by item, never by message.
+
+An ended item awaits no message. When the schema refuses a value, `item.send`'s refusal ends with
+the schema. The server never parses a string value as JSON, because a message whose schema takes a
+string would then mean two things.
+
 ## Watching the items that await a message
 
 To see which items wait on a message, call `item.watch` with `awaiting: true`. At the end of each

@@ -55,8 +55,8 @@ explicit retry resets that age. When a full limit blocks a run, the scheduler ca
 runs that fit.
 
 Run `boxxy why <item> --human` to see which steps are running, which are queued and which have used
-up their attempts. You can see full limits beside each queued step. Omit `--human` for the full
-`item.why` response in JSON.
+up their attempts. You can see full limits beside each queued step, and each message the item awaits
+with its report's value. Omit `--human` for the full `item.why` response in JSON.
 
 For a wanted run with a pool, `ahead` counts fresh runs that rank ahead of it in the same pool and
 fit under current limits. Read `ahead` as a count within that pool because it ignores backoff and

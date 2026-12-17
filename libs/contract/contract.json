@@ -2550,7 +2550,7 @@
       },
       "~mcp/tool": {
         "name": "boxxy_item_send",
-        "description": "Sends a message, such as a go-ahead, to an item's flow, and returns the record sequence of the received message. Use it to answer a report that asks for a reply, or to tell a flow something it receives. To change the item's own title or fields, use boxxy_item_edit. It refuses a message name the item's flow doesn't receive, a value its schema refuses, and an item that has ended."
+        "description": "Sends a message, such as a go-ahead, to an item's flow, and returns the record sequence of the received message. Use it to answer a report that asks for a reply, or to tell a flow something it receives. boxxy_item_why lists each message the item awaits, with the schema of its value and the item's newest report. To change the item's own title or fields, use boxxy_item_edit. It refuses a message name the item's flow doesn't receive, a value its schema refuses, and an item that has ended."
       }
     },
     "input": [
@@ -2569,7 +2569,28 @@
             "description": "The message's name in the flow's `receives`."
           },
           "value": {
-            "description": "The value the flow's schema for the message parses."
+            "anyOf": [
+              {
+                "type": "object"
+              },
+              {
+                "type": "array",
+                "items": {}
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The value in the shape the schema from boxxy_item_why shows: pass an object as an object, never as a string of JSON."
           }
         },
         "required": ["item", "message", "value"]
@@ -2882,7 +2903,7 @@
       },
       "~mcp/tool": {
         "name": "boxxy_item_why",
-        "description": "Says why an item is where it is: the version and flow that evaluated it, the fact that caused that evaluation, the keys it read, its verdict, the messages it waits on, and each wanted run with its state, its pool, the runs ahead of it and each full limit it counts in. Use it when an item seems stuck or a run has not started. To get the item's whole history, use boxxy_history_pull. It reads what boxxy stored when it decided, and evaluates nothing."
+        "description": "Says why an item is where it is: the version and flow that evaluated it, the fact that caused that evaluation, the keys it read, its verdict, each message it waits on with the JSON Schema of the value boxxy_item_send takes and the item's newest report before the wait began, and each wanted run with its state, its pool, the runs ahead of it and each full limit it counts in. Use it when an item seems stuck or a run has not started, and to read the question a flow asks before you answer it with boxxy_item_send. To get the item's whole history, use boxxy_history_pull. It reads what boxxy stored when it decided, and evaluates nothing."
       }
     },
     "input": [
@@ -2936,7 +2957,56 @@
           "awaits": {
             "type": "array",
             "items": {
-              "type": "string"
+              "type": "object",
+              "properties": {
+                "message": {
+                  "type": "string",
+                  "description": "The name to pass to boxxy_item_send."
+                },
+                "schema": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {}
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The JSON Schema of the value boxxy_item_send takes for the message; null when the item's version holds no such message, such as when the server no longer keeps that version."
+                },
+                "report": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string",
+                          "description": "The key the flow sent the report under."
+                        },
+                        "name": {
+                          "type": "string",
+                          "description": "The report's name in the flow."
+                        },
+                        "value": {
+                          "description": "The value as the report's schema parsed it."
+                        }
+                      },
+                      "required": ["key", "name", "value"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The item's newest report before the wait began, which may ask about another message than this one; null when it sent none."
+                }
+              },
+              "required": ["message", "schema", "report"],
+              "additionalProperties": false
             },
             "description": "The messages the flow waits on."
           },
