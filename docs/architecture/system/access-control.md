@@ -81,6 +81,13 @@ authenticates a call, it requires the scope that matches the effect. Keep the ef
 procedure starts changing boxxy state, because the server uses the same effect for RPC and MCP
 calls.
 
+Each MCP tool declares two annotations that an MCP client reads to decide whether to ask before a
+call. A tool sets `readOnlyHint: true` when its procedure's effect is `read`, and `false` when it is
+`write`. Only `boxxy_item_close` and `boxxy_run_cancel` set `destructiveHint: true`, because they
+end an item or a run for good. Every other tool sets `destructiveHint: false`. A tool with no
+annotations would get the MCP spec's defaults, `readOnlyHint: false` and `destructiveHint: true`,
+and a client would treat a read such as `boxxy_item_list` as a delete.
+
 The public door verifies the token to admit the MCP request. If middleware does not recognize a
 credential, another authenticator can still handle the call. When the OAuth middleware names the
 caller and finds a scope mismatch, it stops the chain and makes the client name available for the

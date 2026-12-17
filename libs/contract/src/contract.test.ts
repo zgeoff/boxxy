@@ -52,14 +52,21 @@ test.each(
   Object.keys(procedures).filter(
     (name) => name !== 'deployment.plan' && name !== 'item.watch' && !name.startsWith('auth.'),
   ),
-)('it gives the procedure %s an MCP tool name and description', (name) => {
-  const procedure = getProcedureContractOrThrow(contract, name.split('.'));
+)(
+  'it gives the procedure %s an MCP tool name, description and annotations from its effect',
+  (name) => {
+    const procedure = getProcedureContractOrThrow(contract, name.split('.'));
 
-  expect(getMcpToolMeta(procedure)).toStrictEqual({
-    name: `boxxy_${name.replaceAll('.', '_')}`,
-    description: expect.stringMatching(/^[A-Z].+\. .+\. .+\.$/u),
-  });
-});
+    expect(getMcpToolMeta(procedure)).toStrictEqual({
+      name: `boxxy_${name.replaceAll('.', '_')}`,
+      description: expect.stringMatching(/^[A-Z].+\. .+\. .+\.$/u),
+      annotations: {
+        readOnlyHint: findProcedureMeta(procedure)?.effect === 'read',
+        destructiveHint: name === 'item.close' || name === 'run.cancel',
+      },
+    });
+  },
+);
 
 test('it gives the plan no MCP tool, because the server refuses every plan', () => {
   expect(getMcpToolMeta(contract.deployment.plan)).toBeUndefined();

@@ -2,6 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { join } from 'node:path';
 import { createPublicDoor } from '@boxxy/auth-oauth';
 import { authorizeTestClient } from '@boxxy/auth-oauth/test-utils/authorize-test-client';
+import { procedures } from '@boxxy/contract';
 import { createScriptedWorker } from '@boxxy/dispatch/test-utils/create-scripted-worker';
 import { definePlugin, defineWorker } from '@boxxy/kit';
 import { createSQLiteStore } from '@boxxy/store-sqlite';
@@ -146,6 +147,62 @@ test('it lists a tool for each served procedure but the plan, and nothing else',
     'boxxy_try_get',
     'boxxy_versions_put',
   ]);
+});
+
+test('it marks the read tools read-only, and only the close and the cancel destructive', async () => {
+  const ctx = await setupTest();
+  const owner = await ctx.signIn(['read']);
+  const listed = await ctx.sendMCP(owner.token, 'tools/list', {});
+
+  const annotatedTool = z.object({ name: z.string(), annotations: z.unknown() });
+  const toolList = z.object({ tools: z.array(annotatedTool) });
+
+  const annotations = Object.fromEntries(
+    toolList.parse(listed).tools.map((tool) => [tool.name, tool.annotations]),
+  );
+
+  expect(annotations).toStrictEqual({
+    boxxy_draft_list: { readOnlyHint: true, destructiveHint: false },
+    boxxy_draft_put: { readOnlyHint: false, destructiveHint: false },
+    boxxy_history_pull: { readOnlyHint: true, destructiveHint: false },
+    boxxy_item_close: { readOnlyHint: false, destructiveHint: true },
+    boxxy_item_edit: { readOnlyHint: false, destructiveHint: false },
+    boxxy_item_file: { readOnlyHint: false, destructiveHint: false },
+    boxxy_item_get: { readOnlyHint: true, destructiveHint: false },
+    boxxy_item_list: { readOnlyHint: true, destructiveHint: false },
+    boxxy_item_send: { readOnlyHint: false, destructiveHint: false },
+    boxxy_item_why: { readOnlyHint: true, destructiveHint: false },
+    boxxy_run_cancel: { readOnlyHint: false, destructiveHint: true },
+    boxxy_run_retry: { readOnlyHint: false, destructiveHint: false },
+    boxxy_try_file: { readOnlyHint: false, destructiveHint: false },
+    boxxy_try_get: { readOnlyHint: true, destructiveHint: false },
+    boxxy_versions_put: { readOnlyHint: false, destructiveHint: false },
+  });
+});
+
+test("it gives each tool the read-only hint that its procedure's effect in the contract says", async () => {
+  const ctx = await setupTest();
+  const owner = await ctx.signIn(['read']);
+  const listed = await ctx.sendMCP(owner.token, 'tools/list', {});
+
+  const hintedTool = z.object({
+    name: z.string(),
+    annotations: z.object({ readOnlyHint: z.boolean() }),
+  });
+
+  const toolList = z.object({ tools: z.array(hintedTool) });
+  const tools = toolList.parse(listed).tools;
+
+  const effects = Object.fromEntries(
+    Object.entries(procedures).map(([name, info]) => [
+      `boxxy_${name.replaceAll('.', '_')}`,
+      info.effect,
+    ]),
+  );
+
+  expect(tools.map((tool) => [tool.name, tool.annotations.readOnlyHint])).toStrictEqual(
+    tools.map((tool) => [tool.name, effects[tool.name] === 'read']),
+  );
 });
 
 test('it lists no auth tool, and refuses the auth procedures on /rpc to a token the door issued', async () => {
