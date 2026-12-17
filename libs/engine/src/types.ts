@@ -127,13 +127,21 @@ export type EvaluationVerdict =
   | { readonly kind: 'hold'; readonly reason: string; readonly key: string | null }
   | { readonly kind: 'end'; readonly reason: string; readonly value?: unknown };
 
+// an evaluator request that can pass its time limit while the server refreshes an item
+export type TimedRequest = 'evaluate' | 'route' | 'order';
+
 // `held` and `asked` in `key-reused`: the effect the key already names and the one the flow asked
 // for, each `step <name>`, `filing` or `report <name>`
 export type FlowFault =
   | { readonly kind: 'threw'; readonly message: string }
 
-  // set by the server, never by `evaluate`
-  | { readonly kind: 'timed-out'; readonly limitMs: number }
+  // set by the server, never by `evaluate`: the evaluator request that passed its limit, or null
+  // when the stored fault names none
+  | {
+      readonly kind: 'timed-out';
+      readonly limitMs: number;
+      readonly request: TimedRequest | null;
+    }
 
   // pending after the drain with no handle or message pending
   | { readonly kind: 'foreign-await' }

@@ -13,6 +13,10 @@ export function formatWhy(why: Why): string {
     lines.push(`  Waiting for messages · ${why.awaits.join(', ')}`);
   }
 
+  for (const fault of why.faults) {
+    lines.push(`  Fault · ${fault.kind} · ${fault.message}`);
+  }
+
   return lines.length === 0 ? heading : [heading, '', ...lines].join('\n');
 }
 

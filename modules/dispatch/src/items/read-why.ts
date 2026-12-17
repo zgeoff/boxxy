@@ -1,3 +1,4 @@
+import type { FlowFault } from '@boxxy/engine';
 import type { DispatchStore, EvaluationRead, Policy } from '../types.ts';
 import type { WantedState } from './collect-wanted-states.ts';
 import { collectWantedStates } from './collect-wanted-states.ts';
@@ -13,7 +14,14 @@ export interface WhyInput {
 // An item with no stored evaluation yet answers an empty `version`, its cause as `trigger`, and
 // `waiting`.
 export type Why =
-  | { readonly kind: 'why'; readonly evaluation: EvaluationRead; readonly wanted: WantedState[] }
+  | {
+      readonly kind: 'why';
+      readonly evaluation: EvaluationRead;
+      readonly wanted: WantedState[];
+
+      // the faults of the stored evaluation
+      readonly faults: readonly FlowFault[];
+    }
   | { readonly kind: 'not-found' };
 
 // Reads why the item is where it is from stored data alone, in one store transaction: its stored
@@ -48,6 +56,8 @@ export function readWhy(input: WhyInput): Promise<Why> {
       policy: input.policy,
     });
 
-    return { kind: 'why', evaluation, wanted };
+    const faults = await transaction.readFaults(item.key);
+
+    return { kind: 'why', evaluation, wanted, faults };
   });
 }

@@ -224,7 +224,7 @@ function toEvaluation(reply: EvaluatorReply): Evaluation {
     .returnType<Evaluation>()
     .with({ kind: 'evaluated' }, (evaluated) => evaluated.evaluation)
     .with({ kind: 'timed-out' }, (timedOut) =>
-      buildHeld({ kind: 'timed-out', limitMs: timedOut.limitMs }),
+      buildHeld({ kind: 'timed-out', limitMs: timedOut.limitMs, request: 'evaluate' }),
     )
     .with({ kind: 'load-failed' }, (failed) =>
       buildHeld({ kind: 'threw', message: failed.message }),
@@ -277,7 +277,7 @@ function toRouted(reply: EvaluatorReply): Result<Routed, FlowFault> {
     .with({ kind: 'routed' }, (routed) => routed.result)
     .with({ kind: 'timed-out' }, (timedOut) => ({
       ok: false,
-      failure: { kind: 'timed-out', limitMs: timedOut.limitMs },
+      failure: { kind: 'timed-out', limitMs: timedOut.limitMs, request: 'route' },
     }))
     .with({ kind: 'load-failed' }, (failed) => ({
       ok: false,
@@ -300,7 +300,7 @@ function toOrdered(reply: EvaluatorReply): Result<readonly RunPlace[], FlowFault
     .with({ kind: 'ordered' }, (ordered) => ordered.result)
     .with({ kind: 'timed-out' }, (timedOut) => ({
       ok: false,
-      failure: { kind: 'timed-out', limitMs: timedOut.limitMs },
+      failure: { kind: 'timed-out', limitMs: timedOut.limitMs, request: 'order' },
     }))
     .with({ kind: 'load-failed' }, (failed) => ({
       ok: false,

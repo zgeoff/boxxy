@@ -36,8 +36,9 @@ priority.
 The deployment check can reject a runnable step with `no-pool`. The check looks for pools that could
 take the step. Refresh checks item-field and version conditions. If ordering succeeds, the scheduler
 skips runs that matched no pool. They stay wanted without placement. When refresh records an
-ordering failure, including an invalid sort key, it holds the item with a flow fault. Refresh stores
-no wanted runs from the failed evaluation, so the scheduler cannot claim any of them.
+ordering failure, including an invalid sort key, it holds the item with a flow fault. An ordering
+timeout is retried first, as [Flow replay](./flow-replay.md#verdicts-and-intents) says. Refresh
+stores no wanted runs from the failed evaluation, so the scheduler cannot claim any of them.
 
 Refresh marks an open item on live as stale when its last evaluation used a different version. Fresh
 pinned items keep their placement when the live version changes. At claim time, the scheduler uses
@@ -55,8 +56,10 @@ explicit retry resets that age. When a full limit blocks a run, the scheduler ca
 runs that fit.
 
 Run `boxxy why <item> --human` to see which steps are running, which are queued and which have used
-up their attempts. You can see full limits beside each queued step. Omit `--human` for the full
-`item.why` response in JSON.
+up their attempts. You can see full limits beside each queued step. For an item held with
+`flow fault`, it shows each fault of the stored evaluation as its kind and message, such as
+`timed-out` and `the route passed the 100 ms limit`. Omit `--human` for the full `item.why` response
+in JSON, whose `faults` holds the same kinds and messages.
 
 For a wanted run with a pool, `ahead` counts fresh runs that rank ahead of it in the same pool and
 fit under current limits. Read `ahead` as a count within that pool because it ignores backoff and

@@ -10,6 +10,7 @@ test('it explains a hold when the run has used up its attempts', () => {
     awaits: [],
     verdict: { kind: 'hold', reason: 'press jammed', key: 'proof' },
     wanted: [{ key: 'proof', state: 'used-up', pool: null, ahead: null, limits: [] }],
+    faults: [],
   });
 
   expect(output).toStrictEqual('print · hold · press jammed\n\n  proof   out of attempts');
@@ -33,6 +34,7 @@ test('it distinguishes full limits from missing placement and pending messages',
       },
       { key: 'bind', state: 'wanted', pool: null, ahead: null, limits: [] },
     ],
+    faults: [],
   });
 
   expect(output).toStrictEqual(
@@ -42,6 +44,27 @@ test('it distinguishes full limits from missing placement and pending messages',
       '  proof   queued · 0 ahead · ink 2/2',
       '  bind    no matching pool',
       '  Waiting for messages · approval',
+    ].join('\n'),
+  );
+});
+
+test('it shows the kind and message of each fault that holds the item', () => {
+  const output = formatWhy({
+    flow: 'print',
+    version: 'abc',
+    trigger: 5,
+    reads: [],
+    awaits: [],
+    verdict: { kind: 'hold', reason: 'flow fault', key: null },
+    wanted: [],
+    faults: [{ kind: 'timed-out', message: 'the route passed the 100 ms limit' }],
+  });
+
+  expect(output).toStrictEqual(
+    [
+      'print · hold · flow fault',
+      '',
+      '  Fault · timed-out · the route passed the 100 ms limit',
     ].join('\n'),
   );
 });

@@ -940,6 +940,38 @@ test('it explains an item held on a key whose attempts ran out', async () => {
     verdict: { kind: 'hold', reason: expect.any(String), key: 'stamp/1' },
     awaits: [],
     wanted: [{ key: 'stamp/1', state: 'used-up', pool: null, ahead: null, limits: [] }],
+    faults: [],
+  });
+});
+
+test('it explains an item held by a flow fault with the kind and message of each fault', async () => {
+  const ctx = await setupTest();
+  const server = await ctx.start([]);
+
+  const owner = server.client('owner');
+
+  await owner.versions.put({
+    commit: '4be1c0de',
+    files: {
+      'deployment.js': buildStampDeployment({
+        run: "async () => { throw new Error('the press broke'); }",
+      }),
+    },
+  });
+
+  await owner.item.file({ type: 'memo', key: 'memo/1', title: 'Stamp', fields: { text: 'hi' } });
+
+  const why = await waitFor(async () => {
+    const read = await owner.item.why({ item: 'memo/1' });
+
+    expect(read.verdict.kind).toBe('hold');
+
+    return read;
+  });
+
+  expect({ verdict: why.verdict, faults: why.faults }).toStrictEqual({
+    verdict: { kind: 'hold', reason: 'flow fault', key: null },
+    faults: [{ kind: 'threw', message: 'the press broke' }],
   });
 });
 

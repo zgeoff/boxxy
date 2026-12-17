@@ -915,6 +915,7 @@ test.each([
             verdict: { kind: 'waiting' },
             awaits: [],
             wanted: [],
+            faults: [],
           };
         }),
       },
@@ -928,6 +929,7 @@ test.each([
       verdict: { kind: 'waiting' },
       awaits: [],
       wanted: [],
+      faults: [],
     },
   ],
 ])('it sends `boxxy %s` to its procedure on the server, and prints the answer', async (...row) => {
@@ -1078,6 +1080,7 @@ test('it shows running and queued steps with --human', async () => {
           { key: 'draft/quick', state: 'going', pool: 'writing', ahead: null, limits: [] },
           { key: 'draft/careful', state: 'wanted', pool: 'writing', ahead: 3, limits: [] },
         ],
+        faults: [],
       })),
     },
   });

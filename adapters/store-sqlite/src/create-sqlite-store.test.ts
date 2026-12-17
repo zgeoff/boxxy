@@ -257,7 +257,7 @@ test('it stores the evaluation at the change count it was computed at', async ()
   ]);
 });
 
-test('it reads back the stored evaluation without its filings and faults', async () => {
+test('it reads back the stored evaluation without its filings and faults, and its faults apart', async () => {
   const ctx = await setupTest();
 
   await ctx.store.withTransaction(async (transaction) => {
@@ -290,6 +290,33 @@ test('it reads back the stored evaluation without its filings and faults', async
     reads: ['build/1'],
     awaits: ['approval'],
   });
+
+  const faults = await ctx.store.withTransaction((transaction) => transaction.readFaults('bx-1'));
+
+  expect(faults).toStrictEqual([{ kind: 'foreign-await' }]);
+});
+
+test('it reads a stored timeout that names no request with a null request', async () => {
+  const ctx = await setupTest();
+
+  await ctx.store.withTransaction(async (transaction) => {
+    await transaction.addChange('bx-1');
+
+    await transaction.writeEvaluation({
+      item: 'bx-1',
+      changes: 1,
+      evaluation: buildMockStoredEvaluation(),
+      wanted: [],
+    });
+  });
+
+  ctx.query(
+    `UPDATE item_evaluations SET faults = '[{"kind":"timed-out","limitMs":100}]' WHERE item = 'bx-1'`,
+  );
+
+  const faults = await ctx.store.withTransaction((transaction) => transaction.readFaults('bx-1'));
+
+  expect(faults).toStrictEqual([{ kind: 'timed-out', limitMs: 100, request: null }]);
 });
 
 test('it reads no evaluation for an item counted but never evaluated', async () => {

@@ -1,5 +1,6 @@
 import { closeItem, editItem, fileItem, readWhy, writeMessage } from '@boxxy/dispatch';
 import type { Policy, StoredItem } from '@boxxy/dispatch';
+import { formatFault } from '@boxxy/engine';
 import type { AnyORPCError } from '@orpc/server';
 import { toExactOptional } from '@zgeoff/std';
 import { match } from 'ts-pattern';
@@ -314,6 +315,10 @@ export function buildItemRouter(
               ...found.evaluation,
               reads: [...found.evaluation.reads],
               awaits: [...found.evaluation.awaits],
+              faults: found.faults.map((fault) => ({
+                kind: fault.kind,
+                message: formatFault(fault),
+              })),
               wanted: found.wanted.map((state) => ({ ...state, limits: [...state.limits] })),
             }))
             .with({ kind: 'not-found' }, () => {

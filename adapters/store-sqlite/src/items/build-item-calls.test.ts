@@ -5,6 +5,7 @@ import {
   createEvaluationTimeouts,
   editItem,
   fileItem,
+  readWhy,
   runRefresh,
   writeCancel,
   writeDraftExpiry,
@@ -95,7 +96,7 @@ async function setupTest() {
     store,
     versions,
     timeouts,
-    timedOut: { kind: 'timed-out', limitMs: 100 } satisfies FlowFault,
+    timedOut: { kind: 'timed-out', limitMs: 100, request: 'evaluate' } satisfies FlowFault,
     query: (statement: string) => sqlite.query(statement).all(),
 
     // a live version whose flow starts `draft/1` and waits, unless `options` gives another `run`
@@ -215,6 +216,44 @@ async function setupTest() {
       return stale;
     },
 
+    // one refresh per timeout, where an evaluator answers the first `times` requests of the kind
+    // as timed out, and then answers as the versions do
+    refreshRequestTimingOut: async (
+      live: Version,
+      now: number,
+      request: 'route' | 'order',
+      times: number,
+    ) => {
+      let left = times;
+      const timedOut: FlowFault = { kind: 'timed-out', limitMs: 100, request };
+
+      const evaluator: Pick<Evaluator, 'evaluate' | 'route' | 'order'> = {
+        ...versions,
+        route: (routed) => {
+          if (request === 'route' && left > 0) {
+            left -= 1;
+
+            return Promise.resolve({ ok: false, failure: timedOut });
+          }
+
+          return versions.route(routed);
+        },
+        order: (ordered) => {
+          if (request === 'order' && left > 0) {
+            left -= 1;
+
+            return Promise.resolve({ ok: false, failure: timedOut });
+          }
+
+          return versions.order(ordered);
+        },
+      };
+
+      for (let count = times; count > 0; count -= 1) {
+        await runRefresh({ ...buildRefresh(live, now), evaluator });
+      }
+    },
+
     // one refresh, where an evaluator times out on every evaluation and runs `during` before it
     // answers the `at`th; answers how many evaluations ran
     refreshTimingOut: async (
@@ -239,7 +278,7 @@ async function setupTest() {
             verdict: { kind: 'hold', reason: 'flow fault', key: null },
             reads: [],
             awaits: [],
-            faults: [{ kind: 'timed-out', limitMs: 100 }],
+            faults: [{ kind: 'timed-out', limitMs: 100, request: 'evaluate' }],
           };
         },
       };
@@ -672,7 +711,7 @@ test('#runRefresh holds an item whose evaluation ran out of time 3 times in a ro
   ).toStrictEqual([
     {
       verdict: '{"kind":"hold","reason":"flow fault","key":null}',
-      faults: '[{"kind":"timed-out","limitMs":100}]',
+      faults: '[{"kind":"timed-out","limitMs":100,"request":"evaluate"}]',
     },
   ]);
 
@@ -742,6 +781,64 @@ test('#runRefresh forgets the timeouts of an item that closes before its next ev
 
   expect(ctx.timeouts.record('note-1')).toBe(1);
 });
+
+test.each(['route', 'order'] as const)(
+  '#runRefresh writes nothing when its %s request ran out of time, and evaluates the item again',
+  async (request) => {
+    const ctx = await setupTest();
+
+    const live = request === 'route' ? await ctx.putFilingLive() : await ctx.putLive();
+
+    await ctx.file(live, { key: 'note-1', fields: { brief: 'parent' }, now: 1000 });
+    await ctx.refreshRequestTimingOut(live, 2000, request, 1);
+
+    const held = {
+      evaluation: await ctx.readEvaluation('note-1'),
+      staleItems: await ctx.readStaleItems(),
+    };
+
+    await ctx.refreshAll(live, 3000);
+
+    expect({
+      held,
+      evaluation: ctx.query("SELECT faults FROM item_evaluations WHERE item = 'note-1'"),
+      staleItems: await ctx.readStaleItems(),
+    }).toStrictEqual({
+      held: { evaluation: null, staleItems: ['note-1'] },
+      evaluation: [{ faults: '[]' }],
+      staleItems: [],
+    });
+  },
+);
+
+test.each(['route', 'order'] as const)(
+  '#runRefresh holds an item whose %s request ran out of time 3 times in a row, and why shows the fault',
+  async (request) => {
+    const ctx = await setupTest();
+
+    const live = request === 'route' ? await ctx.putFilingLive() : await ctx.putLive();
+
+    await ctx.file(live, { key: 'note-1', fields: { brief: 'parent' }, now: 1000 });
+    await ctx.refreshRequestTimingOut(live, 2000, request, 3);
+
+    const why = await readWhy({
+      store: ctx.store,
+      key: 'note-1',
+      policy: { limits: [], pools: [] },
+    });
+
+    expect({
+      why: why.kind === 'why' ? { verdict: why.evaluation.verdict, faults: why.faults } : null,
+      staleItems: await ctx.readStaleItems(),
+    }).toStrictEqual({
+      why: {
+        verdict: { kind: 'hold', reason: 'flow fault', key: null },
+        faults: [{ kind: 'timed-out', limitMs: 100, request }],
+      },
+      staleItems: [],
+    });
+  },
+);
 
 test('#runRefresh holds at once an item whose version fails to load', async () => {
   const ctx = await setupTest();
