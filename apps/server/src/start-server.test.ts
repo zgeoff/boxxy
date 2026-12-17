@@ -706,7 +706,7 @@ test('it refuses a filing whose fields the item type refuses', async () => {
 
   expect(filed).rejects.toMatchObject({
     code: 'fields_refused',
-    message: expect.stringMatching(/^The item type memo refuses the fields: value\.text: /u),
+    message: expect.stringMatching(/^The item type memo refuses the fields: fields\.text: /u),
   });
 });
 
@@ -824,7 +824,7 @@ test.each([
   },
   {
     fields: { text: 4 },
-    message: expect.stringMatching(/^The item type memo refuses the fields: fields\.text: /u),
+    message: expect.stringMatching(/^The item type memo refuses the fields: value\.text: /u),
   },
 ])(
   'it refuses an edit of fields $fields with the body issue first, else the schema issue',
@@ -886,7 +886,7 @@ test('it holds a flow that files an item with a body in its fields, and stores n
     version: expect.any(String),
     flow: 'stamp',
     trigger: expect.any(Number),
-    reads: expect.any(Array),
+    reads: ['part/1'],
     verdict: { kind: 'hold', reason: 'flow fault', key: null },
     awaits: [],
     wanted: [],
