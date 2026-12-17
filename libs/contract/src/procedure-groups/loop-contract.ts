@@ -86,8 +86,8 @@ const tryFormsMessage =
   'Pass draft with either type, title and fields, and body if you like, to file a new item, or from and at to copy a past item. Pass no parameter from the other form.';
 
 // One object with every parameter at its top level, because a model's tool client reads only the
-// top-level properties and the Anthropic API refuses a top-level anyOf. The transform refuses an
-// input that mixes the two forms or leaves one short, before a try spends usage.
+// top-level properties and the Anthropic API refuses a top-level anyOf. The form check runs even
+// when a field fails, so the error for a mixed input always names both forms.
 const tryFileInputSchema = z
   .strictObject({
     draft: draftIDSchema,
@@ -110,17 +110,20 @@ const tryFileInputSchema = z
       .optional()
       .describe('For a copy, required: the key whose first attempt the copy starts before.'),
   })
+  .superRefine(
+    (input, ctx) => {
+      if (pickTryForm(input) === null) {
+        ctx.addIssue({ code: 'custom', message: tryFormsMessage });
+      }
+    },
+    { when: (payload) => typeof payload.value === 'object' && payload.value !== null },
+  )
   .transform((input, ctx) => {
-    const fresh = [input.type, input.title, input.body, input.fields];
-    const hasFresh = fresh.some((value) => value !== undefined);
-    const hasCopy = input.from !== undefined || input.at !== undefined;
+    if (input.from !== undefined && input.at !== undefined) {
+      return { form: 'copy' as const, draft: input.draft, from: input.from, at: input.at };
+    }
 
-    if (
-      input.type !== undefined &&
-      input.title !== undefined &&
-      input.fields !== undefined &&
-      !hasCopy
-    ) {
+    if (input.type !== undefined && input.title !== undefined && input.fields !== undefined) {
       return {
         form: 'fresh' as const,
         draft: input.draft,
@@ -129,10 +132,6 @@ const tryFileInputSchema = z
         body: input.body,
         fields: input.fields,
       };
-    }
-
-    if (input.from !== undefined && input.at !== undefined && !hasFresh) {
-      return { form: 'copy' as const, draft: input.draft, from: input.from, at: input.at };
     }
 
     ctx.addIssue({ code: 'custom', message: tryFormsMessage });
@@ -283,3 +282,20 @@ export const loopContract = {
       .output(z.object({ hash: versionSchema, manifest: manifestSchema })),
   },
 };
+
+// A key sent as undefined counts as sent, so it can't slip a parameter of the other form past.
+function pickTryForm(input: Readonly<Record<string, unknown>>): 'fresh' | 'copy' | null {
+  const isGiven = (key: string) => input[key] !== undefined;
+  const hasFresh = ['type', 'title', 'body', 'fields'].some((key) => key in input);
+  const hasCopy = ['from', 'at'].some((key) => key in input);
+
+  if (['type', 'title', 'fields'].every((key) => isGiven(key)) && !hasCopy) {
+    return 'fresh';
+  }
+
+  if (['from', 'at'].every((key) => isGiven(key)) && !hasFresh) {
+    return 'copy';
+  }
+
+  return null;
+}

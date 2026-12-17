@@ -631,7 +631,6 @@ test('it files a copy of a past item from a boxxy_try_file tool call', async () 
 
   await ctx.seed.pastItem(run);
 
-  const past = await ctx.readHistory('note-1');
   const draft = await ctx.putDraft(run);
 
   const called = await ctx.callTool('boxxy_try_file', {
@@ -644,9 +643,15 @@ test('it files a copy of a past item from a boxxy_try_file tool call', async () 
     .object({ structuredContent: z.object({ try: z.string(), item: z.string() }) })
     .parse(called).structuredContent;
 
-  const copied = await ctx.readHistory(filed.item);
+  const got = await ctx.owner.try.get({ try: filed.try });
 
-  expect(copied).toStrictEqual(past.slice(0, 1));
+  expect(got.filed).toStrictEqual({
+    try: filed.try,
+    item: filed.item,
+    version: expect.any(String),
+    from: 'note-1',
+    at: 'draft/2',
+  });
 });
 
 test.each([
@@ -677,7 +682,15 @@ test.each([
 
   await expect(tried).rejects.toMatchObject({
     code: 'BAD_REQUEST',
-    data: { issues: [{ message: expect.stringContaining('type, title and fields') }] },
+    data: {
+      issues: [
+        {
+          message:
+            'Pass draft with either type, title and fields, and body if you like, to file a new item, or from and at to copy a past item. Pass no parameter from the other form.',
+          path: [],
+        },
+      ],
+    },
   });
 
   const tries = await ctx.readTryItems();

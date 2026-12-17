@@ -27,7 +27,9 @@ again from that step. `try get` then shows each run beside the essay's own run u
 
 - The owner runs `boxxy draft put --base-commit <commit>` in the deployment's repo, then
   `boxxy try --draft <draft> --from <essay> --at <key>`, then `boxxy try get <try>`.
-- An agent session calls the `boxxy_try_file` MCP tool with the same parameters.
+- An agent session calls the `boxxy_try_file` MCP tool with the same parameters. Can't be driven:
+  `bun verify` runs only the CLI, so the server's tests cover the tool's listed schema and its
+  calls.
 
 ## How to drive it
 
