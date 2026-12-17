@@ -680,7 +680,7 @@ test.each([
 
   const tried = ctx.owner.try.file({ draft: draft.draft, ...row.input });
 
-  await expect(tried).rejects.toMatchObject({
+  expect(tried).rejects.toMatchObject({
     code: 'BAD_REQUEST',
     data: {
       issues: [
