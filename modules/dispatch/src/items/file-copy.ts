@@ -1,3 +1,4 @@
+import { findBodyInFields } from '@boxxy/engine';
 import type { Evaluation, Evaluator, FlowFault } from '@boxxy/engine';
 import type { HistoryEntry } from '@boxxy/model';
 import { toUnscopedEntry } from '../evaluations/to-unscoped-entry.ts';
@@ -32,6 +33,9 @@ export type Copied =
   | { readonly kind: 'filed'; readonly flow: string }
   | { readonly kind: 'not-found' }
   | { readonly kind: 'not-run' }
+
+  // the past item's stored fields hold a `body` key, which no item filed now may hold
+  | { readonly kind: 'body-in-fields' }
   | { readonly kind: 'refused'; readonly itemType: string; readonly fault: FlowFault }
   | { readonly kind: 'not-wanted' }
   | { readonly kind: 'continues'; readonly continues: string; readonly first: string };
@@ -59,6 +63,10 @@ export async function fileCopy(input: FileCopyInput): Promise<Copied> {
   }
 
   const past = read.past;
+
+  if (findBodyInFields(past.fields) !== null) {
+    return { kind: 'body-in-fields' };
+  }
 
   const routed = await input.evaluator.route({
     version: input.version,

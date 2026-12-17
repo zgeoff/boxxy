@@ -2046,7 +2046,7 @@
             "minLength": 1
           },
           "body": {
-            "description": "The item's text, its one body. Fields with a body key are refused.",
+            "description": "The item's text, its one body, such as 'Logins loop after a password reset.'. Omit it to file an item with no text, or to keep the text on an edit. Fields with a body key are refused.",
             "type": "string"
           },
           "fields": {
@@ -2232,7 +2232,7 @@
             "minLength": 1
           },
           "body": {
-            "description": "The item's text, its one body. Fields with a body key are refused.",
+            "description": "The item's text, its one body, such as 'Logins loop after a password reset.'. Omit it to file an item with no text, or to keep the text on an edit. Fields with a body key are refused.",
             "type": "string"
           },
           "fields": {
@@ -2884,7 +2884,7 @@
       },
       "~mcp/tool": {
         "name": "boxxy_item_why",
-        "description": "Says why an item is where it is: the version and flow that evaluated it, the fact that caused that evaluation, the keys it read, its verdict, the messages it waits on, and each wanted run with its state, its pool, the runs ahead of it and each full limit it counts in. Use it when an item seems stuck or a run has not started. To get the item's whole history, use boxxy_history_pull. It reads what boxxy stored when it decided, and evaluates nothing."
+        "description": "Says why an item is where it is: the version and flow that evaluated it, the fact that caused that evaluation, the keys it read, its verdict, the faults it found, the messages it waits on, and each wanted run with its state, its pool, the runs ahead of it and each full limit it counts in. Use it when an item seems stuck or a run has not started. To get the item's whole history, use boxxy_history_pull. It reads what boxxy stored when it decided, and evaluates nothing."
       }
     },
     "input": [
@@ -3458,7 +3458,7 @@
       },
       "~mcp/tool": {
         "name": "boxxy_try_file",
-        "description": "Files a try item on a draft, and returns the try's id and the try item's key. Pass type, title and fields to file a new item that runs from its first step, or pass from and at to copy a past item's history up to its first attempt under at, so the draft's flow runs that step again. Use it to try a deployment change on real work beside the live version. To compare the try's runs with the past ones, use boxxy_try_get. A new item's text goes in body, and fields with a body key are refused. A copy refuses a key the draft's flow doesn't ask for after the copied history, and a key whose run continues another run's session. A try item never becomes real work."
+        "description": "Files a try item on a draft, and returns the try's id and the try item's key. Pass type, title and fields to file a new item that runs from its first step, or pass from and at to copy a past item's history up to its first attempt under at, so the draft's flow runs that step again. Use it to try a deployment change on real work beside the live version. To compare the try's runs with the past ones, use boxxy_try_get. A new item's text goes in body, and fields with a body key are refused. A copy refuses a past item whose stored fields hold a body key, a key the draft's flow doesn't ask for after the copied history, and a key whose run continues another run's session. A try item never becomes real work."
       }
     },
     "input": [
@@ -3483,7 +3483,7 @@
                 "minLength": 1
               },
               "body": {
-                "description": "The item's text, its one body. Fields with a body key are refused.",
+                "description": "The item's text, its one body, such as 'Logins loop after a password reset.'. Omit it to file an item with no text, or to keep the text on an edit. Fields with a body key are refused.",
                 "type": "string"
               },
               "fields": {

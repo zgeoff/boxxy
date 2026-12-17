@@ -16,7 +16,7 @@ export const toolDescriptions = {
   'draft.list':
     "Lists your own drafts that have not expired, each with its id, its version hash and when it expires. Use it to find a draft's id, or when boxxy_draft_put refuses a put because the server holds too many drafts. To put a new draft, use boxxy_draft_put. It never lists another caller's drafts.",
   'try.file':
-    "Files a try item on a draft, and returns the try's id and the try item's key. Pass type, title and fields to file a new item that runs from its first step, or pass from and at to copy a past item's history up to its first attempt under at, so the draft's flow runs that step again. Use it to try a deployment change on real work beside the live version. To compare the try's runs with the past ones, use boxxy_try_get. A new item's text goes in body, and fields with a body key are refused. A copy refuses a key the draft's flow doesn't ask for after the copied history, and a key whose run continues another run's session. A try item never becomes real work.",
+    "Files a try item on a draft, and returns the try's id and the try item's key. Pass type, title and fields to file a new item that runs from its first step, or pass from and at to copy a past item's history up to its first attempt under at, so the draft's flow runs that step again. Use it to try a deployment change on real work beside the live version. To compare the try's runs with the past ones, use boxxy_try_get. A new item's text goes in body, and fields with a body key are refused. A copy refuses a past item whose stored fields hold a body key, a key the draft's flow doesn't ask for after the copied history, and a key whose run continues another run's session. A try item never becomes real work.",
   'try.get':
     "Returns a try: how it was filed, whether its item is live and its verdict, each run it settled with its input, outcome, usage and minutes, and, for each key the copied past item settled too, the past run's input, outcome, usage and minutes and the paths where the two values differ. Use it to judge a try of a deployment change against the past run. To file a try, use boxxy_try_file. It reads the record, and evaluates nothing.",
   'item.file':
@@ -32,7 +32,7 @@ export const toolDescriptions = {
   'item.close':
     "Closes a live item with a one-sentence reason, and returns the item's key. Use it when the work is no longer wanted. To stop one run and keep the item, use boxxy_run_cancel. It refuses an item that has ended.",
   'item.why':
-    "Says why an item is where it is: the version and flow that evaluated it, the fact that caused that evaluation, the keys it read, its verdict, the messages it waits on, and each wanted run with its state, its pool, the runs ahead of it and each full limit it counts in. Use it when an item seems stuck or a run has not started. To get the item's whole history, use boxxy_history_pull. It reads what boxxy stored when it decided, and evaluates nothing.",
+    "Says why an item is where it is: the version and flow that evaluated it, the fact that caused that evaluation, the keys it read, its verdict, the faults it found, the messages it waits on, and each wanted run with its state, its pool, the runs ahead of it and each full limit it counts in. Use it when an item seems stuck or a run has not started. To get the item's whole history, use boxxy_history_pull. It reads what boxxy stored when it decided, and evaluates nothing.",
 
   // null: the call streams until the caller ends it, and an MCP tool call must end
   'item.watch': null,

@@ -33,13 +33,14 @@ fields. An item has one body, its top-level `body`, so routing first refuses fie
 Then check the fields against the item type, then against the chosen flow's input. These checks run
 synchronously during filing. Keep the submitted fields in storage so replay can parse them under the
 version it runs. During replay, the schema checks can await refinements. For `item.file` and
-`try.file`, a refused `body` key or a failed schema check returns `fields_refused`, and a try that
-copies a past item whose stored fields hold a `body` key is refused the same way. `item.edit`
-refuses new fields with a `body` key the same way, before the item type's schema parses them. A
-flow's filing of a new item whose fields hold a `body` key fails routing, so refresh holds the
-filing item with a `filing-refused` fault and files nothing. A missing item type, route result with
-the wrong shape or failed evaluator also stops filing before the item and its `item.filed` fact can
-commit.
+`try.file`, a refused `body` key or a failed schema check returns `fields_refused`. A try that
+copies a past item whose stored fields hold a `body` key returns `fields_refused` before routing,
+with a message that asks for a fresh try with the text in `body`. `item.edit` refuses new fields
+with a `body` key the same way, before the item type's schema parses them. A flow's filing of a new
+item whose fields hold a `body` key fails routing, so refresh holds the filing item with a
+`filing-refused` fault and files nothing. `item.why` returns that fault in `faults`, with a message
+that names the filing's key and its issue. A missing item type, route result with the wrong shape or failed evaluator
+also stops filing before the item and its `item.filed` fact can commit.
 
 When a caller passes a key that's already in use to `item.file`, the server returns `filed: false`
 before routing, even without a live version, unless the fields hold a `body` key, which it refuses
