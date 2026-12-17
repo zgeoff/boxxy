@@ -22,6 +22,13 @@ export function formatWhy(why: Why): string {
 }
 
 function formatRun(run: Why['wanted'][number]): string {
+  const state = formatState(run);
+
+  // A server older than the CLI leaves the field out.
+  return typeof run.returned === 'string' ? `${state} · last returned ${run.returned}` : state;
+}
+
+function formatState(run: Why['wanted'][number]): string {
   return match(run.state)
     .with('going', () => 'running')
     .with('used-up', () => 'held · boxxy run retry')

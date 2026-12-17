@@ -4,13 +4,13 @@ import { defineFlow, defineRecipe, defineStep, defineWorker, end, first, hold } 
 import type { HistoryEntry } from '@boxxy/model';
 import { z } from 'zod';
 import { evaluate } from './evaluate.ts';
-import type { GoingEffect } from './types.ts';
+import type { GoingEffect, KeyReturns } from './types.ts';
 
 interface EvaluateCase {
   readonly flow: AnyFlow;
   readonly history: readonly HistoryEntry[];
   readonly going?: readonly { readonly key: string; readonly effect: GoingEffect }[];
-  readonly returned?: Readonly<Record<string, number>>;
+  readonly returned?: Readonly<Record<string, KeyReturns>>;
   readonly fields?: object;
   readonly itemSchema?: z.ZodObject;
 }
@@ -984,7 +984,7 @@ test('it wants a key with a kept result again after a retry', async () => {
   });
 });
 
-test('it holds with returns used up when a key reaches its recipe returnedMax', async () => {
+test('it holds naming the newest return reason when a key reaches its recipe returnedMax', async () => {
   const ctx = setupTest();
 
   const draftOnce = defineRecipe(ctx.draft, {
@@ -1006,7 +1006,11 @@ test('it holds with returns used up when a key reaches its recipe returnedMax', 
     },
   });
 
-  const evaluation = await ctx.evaluateFlow({ flow, history: [], returned: { 'draft/1': 1 } });
+  const evaluation = await ctx.evaluateFlow({
+    flow,
+    history: [],
+    returned: { 'draft/1': { count: 1, lastReason: 'host-unavailable' } },
+  });
 
   expect(evaluation).toStrictEqual({
     intents: [
@@ -1021,7 +1025,7 @@ test('it holds with returns used up when a key reaches its recipe returnedMax', 
         fields: {},
       },
     ],
-    verdict: { kind: 'hold', reason: 'returns used up', key: 'draft/1' },
+    verdict: { kind: 'hold', reason: 'returns used up: host-unavailable', key: 'draft/1' },
     reads: ['draft/1'],
     awaits: [],
     faults: [],
@@ -1050,7 +1054,11 @@ test('it wants a key whose returns are below its recipe returnedMax', async () =
     },
   });
 
-  const evaluation = await ctx.evaluateFlow({ flow, history: [], returned: { 'draft/1': 1 } });
+  const evaluation = await ctx.evaluateFlow({
+    flow,
+    history: [],
+    returned: { 'draft/1': { count: 1, lastReason: 'capacity' } },
+  });
 
   expect(evaluation).toStrictEqual({
     intents: [

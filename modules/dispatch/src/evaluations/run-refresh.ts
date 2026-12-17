@@ -123,7 +123,7 @@ interface RefreshState {
   readonly cause: number;
   readonly history: readonly HistoryEntry[];
   readonly going: readonly GoingKey[];
-  readonly returned: Readonly<Record<string, number>>;
+  readonly returned: Awaited<ReturnType<StoreTransaction['readReturns']>>;
   readonly wantedTimes: readonly WantedTime[];
 
   // each key the item has filed under, as the store holds them
@@ -162,7 +162,7 @@ async function readRefreshState(
     cause,
     history: await transaction.readHistory(key),
     going: await transaction.readGoing(key),
-    returned: await transaction.readReturnCounts(key),
+    returned: await transaction.readReturns(key),
     wantedTimes: await transaction.readWantedTimes(key),
     filings: await transaction.readFilings(key),
   };

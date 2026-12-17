@@ -54,7 +54,7 @@ async function setupTest() {
     });
 
   // The claim takes the wanted key, so the store holds a `starting` attempt under it.
-  const claimKey = async (item: string, key: string) => {
+  const claimStarting = async (item: string, key: string) => {
     await wantKey(item, key);
 
     const claimed = await claimNext({
@@ -65,6 +65,13 @@ async function setupTest() {
     });
 
     invariant(claimed.kind === 'claimed', 'the claim took no run');
+
+    return claimed;
+  };
+
+  // The worker started the claimed attempt, so the store holds it running.
+  const claimKey = async (item: string, key: string) => {
+    const claimed = await claimStarting(item, key);
 
     await runTick(
       createScriptedWorker({
@@ -87,8 +94,8 @@ async function setupTest() {
       store.withTransaction((transaction) =>
         transaction.writeCopiedHistory({ item, from, through, unscope: null }),
       ),
-    readReturnCounts: (item: string) =>
-      store.withTransaction((transaction) => transaction.readReturnCounts(item)),
+    readReturns: (item: string) =>
+      store.withTransaction((transaction) => transaction.readReturns(item)),
 
     // the worker lost the attempt, so its tick returns it
     runLostTick: (attemptId: string) =>
@@ -108,6 +115,20 @@ async function setupTest() {
         await runTick(
           createScriptedWorker({ starts: [], readings: [{ kind: 'gone' }] }),
           attemptId,
+        );
+      },
+
+      // an attempt whose start the worker refused because its host is unavailable, so it returned;
+      // the return backs off the pool, so seed it after every other claim
+      refusedAttempt: async (item: string, key: string) => {
+        const claimed = await claimStarting(item, key);
+
+        await runTick(
+          createScriptedWorker({
+            starts: [{ kind: 'refused', cause: 'host-unavailable', reason: 'the clone failed' }],
+            readings: [],
+          }),
+          claimed.attemptId,
         );
       },
 
@@ -139,9 +160,23 @@ test('it counts the returned attempts of each key', async () => {
   await ctx.seed.returnedAttempt('bx-1', 'build/1');
   await ctx.seed.returnedAttempt('bx-1', 'review/1');
 
-  const counts = await ctx.readReturnCounts('bx-1');
+  const returns = await ctx.readReturns('bx-1');
 
-  expect(counts).toStrictEqual({ 'build/1': 2, 'review/1': 1 });
+  expect(returns).toStrictEqual({
+    'build/1': { count: 2, lastReason: 'lost' },
+    'review/1': { count: 1, lastReason: 'lost' },
+  });
+});
+
+test('it names the reason of the newest return of a key', async () => {
+  const ctx = await setupTest();
+
+  await ctx.seed.returnedAttempt('bx-1', 'build/1');
+  await ctx.seed.refusedAttempt('bx-1', 'build/1');
+
+  const returns = await ctx.readReturns('bx-1');
+
+  expect(returns).toStrictEqual({ 'build/1': { count: 2, lastReason: 'host-unavailable' } });
 });
 
 test('it resets the return count of a key at its retry', async () => {
@@ -159,9 +194,9 @@ test('it resets the return count of a key at its retry', async () => {
     now: 5000,
   });
 
-  const counts = await ctx.readReturnCounts('bx-1');
+  const returns = await ctx.readReturns('bx-1');
 
-  expect(counts).toStrictEqual({});
+  expect(returns).toStrictEqual({});
 });
 
 test('it counts the returns of attempts claimed after the latest retry', async () => {
@@ -181,9 +216,9 @@ test('it counts the returns of attempts claimed after the latest retry', async (
 
   await ctx.seed.returnedAttempt('bx-1', 'build/1');
 
-  const counts = await ctx.readReturnCounts('bx-1');
+  const returns = await ctx.readReturns('bx-1');
 
-  expect(counts).toStrictEqual({ 'build/1': 1 });
+  expect(returns).toStrictEqual({ 'build/1': { count: 1, lastReason: 'lost' } });
 });
 
 test('it counts a return after the latest retry of an attempt claimed before it', async () => {
@@ -202,9 +237,9 @@ test('it counts a return after the latest retry of an attempt claimed before it'
 
   await ctx.runLostTick(attemptId);
 
-  const counts = await ctx.readReturnCounts('bx-1');
+  const returns = await ctx.readReturns('bx-1');
 
-  expect(counts).toStrictEqual({ 'build/1': 1 });
+  expect(returns).toStrictEqual({ 'build/1': { count: 1, lastReason: 'lost' } });
 });
 
 test('it takes a new wanted time for a key wanted again after its retry', async () => {

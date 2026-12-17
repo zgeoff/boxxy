@@ -56,12 +56,15 @@ explicit retry resets that age. When a full limit blocks a run, the scheduler ca
 runs that fit.
 
 Run `boxxy why <item> --human` to see which steps are running, which are queued and which have used
-up their attempts. You can see full limits beside each queued step. For an item held with
-`flow fault`, it shows each fault of the stored evaluation as its kind and message, such as
-`timed-out` and `the route passed the 100 ms limit`, one line per fault. The human output prints
-each control character in a reason or a message, such as a newline, as its `\u` escape, so a fault
-stays on its line. Omit `--human` for the full `item.why` response in JSON, whose `faults` holds the
-same kinds and messages.
+up their attempts. You can see full limits beside each queued step. When a step's attempts came back
+returned since its latest retry, the reason of its newest return shows beside it, such as
+`last returned host-unavailable`, so a queue that keeps failing to start reads differently from a
+healthy one. For an item held with `flow fault`, it shows each fault of the stored evaluation as its
+kind and message, such as `timed-out` and `the route passed the 100 ms limit`, one line per fault.
+The human output prints each control character in a reason or a message, such as a newline, as its
+`\u` escape, so a fault stays on its line. Omit `--human` for the full `item.why` response in JSON,
+whose `faults` holds the same kinds and messages, and where each run's `returned` holds its newest
+return reason, or null when the run has no return since its latest retry.
 
 For a wanted run with a pool, `ahead` counts fresh runs that rank ahead of it in the same pool and
 fit under current limits. Read `ahead` as a count within that pool because it ignores backoff and

@@ -939,7 +939,9 @@ test('it explains an item held on a key whose attempts ran out', async () => {
     reads: ['stamp/1'],
     verdict: { kind: 'hold', reason: expect.any(String), key: 'stamp/1' },
     awaits: [],
-    wanted: [{ key: 'stamp/1', state: 'used-up', pool: null, ahead: null, limits: [] }],
+    wanted: [
+      { key: 'stamp/1', state: 'used-up', pool: null, ahead: null, limits: [], returned: null },
+    ],
     faults: [],
   });
 });

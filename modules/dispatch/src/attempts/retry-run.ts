@@ -38,7 +38,7 @@ export function retryRun(input: RunRetryInput): Promise<Retried> {
       evaluation: await transaction.readEvaluation(input.item),
       runs: await transaction.readWantedRuns(input.item),
       attempts: await transaction.readOpenAttempts(input.item),
-      returnCounts: await transaction.readReturnCounts(input.item),
+      returns: await transaction.readReturns(input.item),
     });
 
     return match(pick)

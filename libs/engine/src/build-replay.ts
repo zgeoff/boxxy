@@ -12,6 +12,7 @@ import type {
   FlowFault,
   GoingEffect,
   Intent,
+  KeyReturns,
   StartIntent,
 } from './types.ts';
 
@@ -50,7 +51,7 @@ export function buildReplay(input: EvaluateInput): Replay {
   );
 
   // a map, so a key such as `constructor` never reads a prototype's value
-  const returnedCounts = new Map(Object.entries(input.returned));
+  const returns = new Map(Object.entries(input.returned));
   const effects = new Map<string, string>();
   const handles = new Map<string, Run<unknown>>();
 
@@ -62,7 +63,7 @@ export function buildReplay(input: EvaluateInput): Replay {
   const cancelled = new Set<string>();
   const reads = new Set<string>();
 
-  // the hold reason of each used-up key: its attempts or its returns
+  // the hold reason of each used-up key: its attempts, or its returns with the newest return's reason
   const usedUpReasons = new Map<string, string>();
 
   // the keys a hold may name to retry: a key the retry call accepts, whose run holds a kept result
@@ -137,7 +138,7 @@ export function buildReplay(input: EvaluateInput): Replay {
       going: goingEffects.has(key),
       spent,
       attempts: recipe.attempts,
-      returned: returnedCounts.get(key) ?? 0,
+      returned: returns.get(key)?.count ?? 0,
       returnedMax: recipe.returnedMax,
     });
 
@@ -165,9 +166,7 @@ export function buildReplay(input: EvaluateInput): Replay {
       }
 
       if (runState === 'used-up') {
-        const reason = spent >= recipe.attempts ? 'attempts used up' : 'returns used up';
-
-        usedUpReasons.set(key, reason);
+        usedUpReasons.set(key, toUsedUpReason(spent >= recipe.attempts, returns.get(key)));
       }
 
       starts.push({
@@ -515,6 +514,16 @@ function collectContinuesFaults(check: ContinuesCheck): FlowFault[] {
   }
 
   return [];
+}
+
+// A key whose returns ran out names the reason of its newest return, so the owner sees what to fix
+// before a retry.
+function toUsedUpReason(isAttemptsSpent: boolean, keyReturns: KeyReturns | undefined): string {
+  if (isAttemptsSpent) {
+    return 'attempts used up';
+  }
+
+  return keyReturns === undefined ? 'returns used up' : `returns used up: ${keyReturns.lastReason}`;
 }
 
 // The engine sets this registered key on each handle that holds a result, to the history sequence

@@ -23,10 +23,8 @@ async function setupTest() {
   return {
     sqlite,
     migrate: () => itemsMigration.up(db),
-    readReturnCounts: (item: string) =>
-      createSQLiteStore(sqlite).withTransaction((transaction) =>
-        transaction.readReturnCounts(item),
-      ),
+    readReturns: (item: string) =>
+      createSQLiteStore(sqlite).withTransaction((transaction) => transaction.readReturns(item)),
   };
 }
 
@@ -35,14 +33,14 @@ test('it counts the returns of an attempt that returned before the migration', a
 
   ctx.sqlite.run(
     `INSERT INTO attempts (attempt_id, item, item_type, flow, "try", key, step, attempt, recipe,
-      version, pool, state, input, wanted_at, claimed_at, history_at_claim)
+      version, pool, state, input, return_reason, wanted_at, claimed_at, history_at_claim)
     VALUES ('at-1', 'note-1', 'note', 'write', 0, 'draft/1', 'draft', 1, 'draft-v1', 'v-1', 'all',
-      'returned', '{}', 1000, 2000, 0)`,
+      'returned', '{}', 'lost', 1000, 2000, 0)`,
   );
 
   await ctx.migrate();
 
-  const counts = await ctx.readReturnCounts('note-1');
+  const returns = await ctx.readReturns('note-1');
 
-  expect(counts).toStrictEqual({ 'draft/1': 1 });
+  expect(returns).toStrictEqual({ 'draft/1': { count: 1, lastReason: 'lost' } });
 });

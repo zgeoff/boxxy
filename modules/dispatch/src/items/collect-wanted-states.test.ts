@@ -19,10 +19,11 @@ test('it counts the fresh runs of its pool that the claim takes first', () => {
     attempts: [],
     seatCounts: new Map(),
     policy: { limits: [], pools: [{ name: 'all' }] },
+    returns: {},
   });
 
   expect(states).toStrictEqual([
-    { key: 'review/1', state: 'wanted', pool: 'all', ahead: 1, limits: [] },
+    { key: 'review/1', state: 'wanted', pool: 'all', ahead: 1, limits: [], returned: null },
   ]);
 });
 
@@ -46,10 +47,11 @@ test('it leaves out of the count ahead a run that a full limit keeps the claim f
       limits: [{ name: 'agent-sessions', max: 1, counts: { worker: ['agent'] } }],
       pools: [{ name: 'all' }],
     },
+    returns: {},
   });
 
   expect(states).toStrictEqual([
-    { key: 'build/1', state: 'wanted', pool: 'all', ahead: 0, limits: [] },
+    { key: 'build/1', state: 'wanted', pool: 'all', ahead: 0, limits: [], returned: null },
   ]);
 });
 
@@ -71,6 +73,7 @@ test('it names each full limit that counts a waiting run', () => {
       ],
       pools: [{ name: 'all' }],
     },
+    returns: {},
   });
 
   expect(states).toStrictEqual([
@@ -80,6 +83,7 @@ test('it names each full limit that counts a waiting run', () => {
       pool: 'all',
       ahead: 0,
       limits: [{ name: 'agent-sessions', max: 7, held: 7 }],
+      returned: null,
     },
   ]);
 });
@@ -92,10 +96,38 @@ test('it gives a run that no pool takes no count ahead', () => {
     attempts: [],
     seatCounts: new Map(),
     policy: { limits: [], pools: [] },
+    returns: {},
   });
 
   expect(states).toStrictEqual([
-    { key: 'build/1', state: 'wanted', pool: null, ahead: null, limits: [] },
+    { key: 'build/1', state: 'wanted', pool: null, ahead: null, limits: [], returned: null },
+  ]);
+});
+
+test('it names the reason of the newest return of a waiting run', () => {
+  const states = collectWantedStates({
+    item: 'bx-1',
+    verdict: { kind: 'waiting' },
+    runs: [
+      buildMockStoredWantedRun({ item: 'bx-1', key: 'triage/1' }),
+      buildMockStoredWantedRun({ item: 'bx-1', key: 'build/1' }),
+    ],
+    attempts: [],
+    seatCounts: new Map(),
+    policy: { limits: [], pools: [{ name: 'all' }] },
+    returns: { 'triage/1': { count: 4, lastReason: 'host-unavailable' } },
+  });
+
+  expect(states).toStrictEqual([
+    {
+      key: 'triage/1',
+      state: 'wanted',
+      pool: 'all',
+      ahead: 1,
+      limits: [],
+      returned: 'host-unavailable',
+    },
+    { key: 'build/1', state: 'wanted', pool: 'all', ahead: 0, limits: [], returned: null },
   ]);
 });
 
@@ -110,24 +142,33 @@ test('it lists each key of the item with an attempt open as going', () => {
     ],
     seatCounts: new Map(),
     policy: { limits: [], pools: [] },
+    returns: {},
   });
 
   expect(states).toStrictEqual([
-    { key: 'build/1', state: 'going', pool: 'builds', ahead: null, limits: [] },
+    { key: 'build/1', state: 'going', pool: 'builds', ahead: null, limits: [], returned: null },
   ]);
 });
 
-test('it lists the key a hold verdict names as used up', () => {
+test('it lists the key a hold verdict names as used up, with its newest return reason', () => {
   const states = collectWantedStates({
     item: 'bx-1',
-    verdict: { kind: 'hold', reason: 'attempts used up', key: 'build/1' },
+    verdict: { kind: 'hold', reason: 'returns used up: capacity', key: 'build/1' },
     runs: [],
     attempts: [],
     seatCounts: new Map(),
     policy: { limits: [], pools: [] },
+    returns: { 'build/1': { count: 10, lastReason: 'capacity' } },
   });
 
   expect(states).toStrictEqual([
-    { key: 'build/1', state: 'used-up', pool: null, ahead: null, limits: [] },
+    {
+      key: 'build/1',
+      state: 'used-up',
+      pool: null,
+      ahead: null,
+      limits: [],
+      returned: 'capacity',
+    },
   ]);
 });
