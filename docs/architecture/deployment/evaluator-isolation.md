@@ -53,11 +53,17 @@ failure. The evaluator host never retries the failed request. A command that fai
 before the evaluator is ready, or ends by a signal fails the request with a message that says so.
 
 Keep the failure in the operation that requested the evaluation. If a version check encounters a
-load failure or times out, the server refuses the submission. If replay fails to load or times out
-during item refresh, the server holds the item with a flow fault and produces no intents. The server
-stops filing if routing fails and holds the item during refresh if pool ordering fails. If parsing
-fails, the server rejects the value, including a reported outcome that would otherwise settle an
-attempt as successful.
+load failure or times out, the server refuses the submission. If replay fails to load during item
+refresh, the server holds the item with a flow fault and produces no intents. If replay times out
+during item refresh, the first two timeouts in a row write nothing and the item stays stale, so the
+next dispatch pass evaluates it again. An evaluation can pass the time limit on a loaded machine
+with nothing wrong in its flow, and a held item stays held. The server holds the item with a flow
+fault at the third timeout in a row, so a flow that times out every time still ends held and an
+owner sees it. The limit is `maxEvaluationTimeouts` in `modules/dispatch/src/constants.ts`. The
+server counts the timeouts in memory, so a restart starts the count again. The server stops filing
+if routing fails and holds the item during refresh if pool ordering fails. If parsing fails, the
+server rejects the value, including a reported outcome that would otherwise settle an attempt as
+successful.
 
 When a request throws or the child cannot send its reply as data, the child reports the failure if
 it can still reply. The child keeps serving requests after logging an unhandled rejection that
@@ -77,11 +83,11 @@ building it. Commit submissions use the same evaluator host without requiring th
 The server adds no sandbox itself, and never checks what a prefix denies. The two settings are
 independent. Setting a prefix accepts no drafts, and the server accepts drafts with no prefix set.
 
-The server spawns the child without passing its environment variables. The JavaScript context and
-import rules restrict the interfaces that deployment code normally sees. Shared library functions
-come from the child process's own context. In the subprocess tests, deployment code reaches that
-process. The context keeps a flow deterministic and stops no hostile flow, so only the sandbox
-command denies a draft the network and the host's files.
+The server spawns the child with an empty environment and passes none of its own variables. The
+JavaScript context and import rules restrict the interfaces that deployment code normally sees.
+Shared library functions come from the child process's own context. In the subprocess tests,
+deployment code reaches that process. The context keeps a flow deterministic and stops no hostile
+flow, so only the sandbox command denies a draft the network and the host's files.
 
 ## The sandbox command
 
@@ -93,8 +99,8 @@ the IPC channel and never lands on disk, so the function gets no bundle path.
 
 Make the prefix command do each of these:
 
-- keep the IPC file descriptor and the environment the host gives it, because the evaluator gets its
-  bundle and each request over that channel;
+- keep the IPC file descriptor and the empty environment the host gives it, because the evaluator
+  gets its bundle and each request over that channel;
 - end its child when the host kills it, because the host kills the command, not the evaluator, when
   the evaluator passes a [time limit](#evaluator-failures) or stops;
 - bind read-only the runtime, the system libraries the runtime loads, and the folders that hold the

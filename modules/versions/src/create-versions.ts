@@ -217,7 +217,8 @@ function failOnReply(request: string, kind: string): never {
   throw new Error(`${request} answered ${kind}`);
 }
 
-// A killed evaluation and a version that no longer loads each hold the item, as a fault does.
+// A killed evaluation and a version that no longer loads each come back as a held evaluation, as a
+// fault does. Dispatch decides whether to write it.
 function toEvaluation(reply: EvaluatorReply): Evaluation {
   return match(reply)
     .returnType<Evaluation>()

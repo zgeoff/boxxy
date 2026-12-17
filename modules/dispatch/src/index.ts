@@ -8,6 +8,7 @@ export { writeRetry } from './attempts/write-retry.ts';
 export { claimNext } from './claims/claim-next.ts';
 export { collectRecipeRanWith } from './evaluations/collect-recipe-ran-with.ts';
 export { collectWantedRuns } from './evaluations/collect-wanted-runs.ts';
+export { createEvaluationTimeouts } from './evaluations/create-evaluation-timeouts.ts';
 export { runRefresh } from './evaluations/run-refresh.ts';
 export { writeEvaluation } from './evaluations/write-evaluation.ts';
 export { closeItem } from './items/close-item.ts';
