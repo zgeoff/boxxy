@@ -17,6 +17,31 @@ test('it explains a hold when the run has used up its attempts', () => {
   expect(output).toStrictEqual('print · hold · press jammed\n\n  proof   out of attempts');
 });
 
+test('it shows the last returned reason beside a used-up step', () => {
+  const output = formatWhy({
+    flow: 'triage',
+    version: 'abc',
+    trigger: 6,
+    reads: [],
+    awaits: [],
+    verdict: { kind: 'hold', reason: 'returns used up', key: 'triage/1' },
+    wanted: [
+      {
+        key: 'triage/1',
+        state: 'used-up',
+        pool: null,
+        ahead: null,
+        limits: [],
+        returned: 'host-unavailable',
+      },
+    ],
+  });
+
+  expect(output).toStrictEqual(
+    'triage · hold · returns used up\n\n  triage/1   out of attempts · last returned host-unavailable',
+  );
+});
+
 test('it distinguishes full limits from missing placement and pending messages', () => {
   const output = formatWhy({
     flow: 'print',

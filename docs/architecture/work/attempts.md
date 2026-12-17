@@ -95,8 +95,8 @@ Replay counts settlements without a kept result toward `attempts` and counts ret
 configured `returnedMax`. The store hands replay each key's count of returns since its latest retry,
 with the reason dispatch recorded on the last of them. When a key uses up its returns, the item
 holds on that key with that reason in the hold, such as `returns used up (host-unavailable)`, so the
-owner can fix the cause before a retry. A recipe with a `returnedMax` of 0 holds with
-`returns used up` alone.
+owner can fix the cause before a retry. A key with no return since its latest retry, under a
+`returnedMax` of 0, holds with `returns used up` alone.
 
 To retry a run, you need a stored hold on the used-up key. `run.retry` returns `key_not_used_up` for
 a known key without an eligible hold and `run_not_found` for an unknown key. A retry resets both

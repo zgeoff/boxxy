@@ -55,8 +55,8 @@ explicit retry resets that age. When a full limit blocks a run, the scheduler ca
 runs that fit.
 
 Run `boxxy why <item> --human` to see which steps are running, which are queued and which have used
-up their attempts. You can see full limits beside each queued step, and the reason of the step's
-last return, such as `last returned host-unavailable`. Omit `--human` for the full `item.why`
+up their attempts. You can see full limits beside each queued step, and the reason of a step's last
+return beside it, such as `last returned host-unavailable`. Omit `--human` for the full `item.why`
 response in JSON.
 
 Each run in `item.why` carries `returned`: the reason of its last return since its latest retry, or

@@ -17,16 +17,19 @@ export function formatWhy(why: Why): string {
 }
 
 function formatRun(run: Why['wanted'][number]): string {
-  return match(run.state)
-    .with('going', () => 'running')
-    .with('used-up', () => 'out of attempts')
+  const returned = run.returned === null ? [] : [`last returned ${run.returned}`];
+
+  const parts = match(run.state)
+    .with('going', () => ['running'])
+    .with('used-up', () => ['out of attempts'])
     .with('wanted', () => {
       const queue = run.pool === null ? 'no matching pool' : 'queued';
       const ahead = run.ahead === null ? [] : [`${run.ahead} ahead`];
       const limits = run.limits.map((limit) => `${limit.name} ${limit.held}/${limit.max}`);
-      const returned = run.returned === null ? [] : [`last returned ${run.returned}`];
 
-      return [queue, ...ahead, ...limits, ...returned].join(' · ');
+      return [queue, ...ahead, ...limits];
     })
     .exhaustive();
+
+  return [...parts, ...returned].join(' · ');
 }
