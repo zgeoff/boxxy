@@ -54,12 +54,12 @@ before the evaluator is ready, or ends by a signal fails the request with a mess
 
 Keep the failure in the operation that requested the evaluation. If a version check encounters a
 load failure or times out, the server refuses the submission. If replay fails to load during item
-refresh, the server holds the item with a flow fault and produces no intents. If replay, a filing
-route or pool ordering times out during item refresh, refresh retries the evaluation, as
-[Flow replay](../work/flow-replay.md#verdicts-and-intents) says. If a filing route or pool ordering
-fails in another way during refresh, the server holds the item with a flow fault. If routing fails
-when a person files an item, the server refuses the filing. If parsing fails, the server rejects the
-value, including a reported outcome that would otherwise settle an attempt as successful.
+refresh, the server holds the item with a flow fault and produces no intents. Item refresh handles a
+timeout of its own requests as [Flow replay](../work/flow-replay.md#verdicts-and-intents) says. If a
+filing route or pool ordering fails in another way during refresh, the server holds the item with a
+flow fault. If routing fails when a person files an item, the server refuses the filing. If parsing
+fails, the server rejects the value, including a reported outcome that would otherwise settle an
+attempt as successful.
 
 When a request throws or the child cannot send its reply as data, the child reports the failure if
 it can still reply. The child keeps serving requests after logging an unhandled rejection that

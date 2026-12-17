@@ -5,7 +5,8 @@ const stringsSchema = z.array(z.string());
 
 // A timed-out fault stored with no request reads back with a null request.
 export const flowFaultSchema: z.ZodType<FlowFault> = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('threw'), message: z.string() }),
+  // a server that stored a thrown message as it was, which could be any value, reads it as text
+  z.object({ kind: z.literal('threw'), message: z.coerce.string() }),
   z.object({
     kind: z.literal('timed-out'),
     limitMs: z.number(),

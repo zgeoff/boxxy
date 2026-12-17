@@ -3,8 +3,14 @@
 export function describeThrown(error: unknown): string {
   try {
     // `instanceof` misses an error from the evaluator's own context, which has its own `Error`
-    // an error's `message` can be set to any value, and a fault stores it as text
-    return Error.isError(error) ? String(error.message) : String(error);
+    if (!Error.isError(error)) {
+      return String(error);
+    }
+
+    // a flow can set an error's `message` to any value, and a fault stores it as text
+    const message: unknown = error.message;
+
+    return String(message);
   } catch {
     return 'a thrown value with no string form';
   }

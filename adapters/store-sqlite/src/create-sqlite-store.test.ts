@@ -296,7 +296,7 @@ test('it reads back the stored evaluation without its filings and faults, and it
   expect(faults).toStrictEqual([{ kind: 'foreign-await' }]);
 });
 
-test('it reads a stored timeout that names no request with a null request', async () => {
+test('it reads a stored timeout that names no request with a null request, and a thrown number as text', async () => {
   const ctx = await setupTest();
 
   await ctx.store.withTransaction(async (transaction) => {
@@ -311,12 +311,15 @@ test('it reads a stored timeout that names no request with a null request', asyn
   });
 
   ctx.query(
-    `UPDATE item_evaluations SET faults = '[{"kind":"timed-out","limitMs":100}]' WHERE item = 'bx-1'`,
+    `UPDATE item_evaluations SET faults = '[{"kind":"timed-out","limitMs":100},{"kind":"threw","message":42}]' WHERE item = 'bx-1'`,
   );
 
   const faults = await ctx.store.withTransaction((transaction) => transaction.readFaults('bx-1'));
 
-  expect(faults).toStrictEqual([{ kind: 'timed-out', limitMs: 100, request: null }]);
+  expect(faults).toStrictEqual([
+    { kind: 'timed-out', limitMs: 100, request: null },
+    { kind: 'threw', message: '42' },
+  ]);
 });
 
 test('it reads no evaluation for an item counted but never evaluated', async () => {
