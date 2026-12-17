@@ -408,34 +408,35 @@ async function setupTest() {
         now,
       }),
 
+    refuseStart,
+
     seed: {
-      // The live note's one wanted run is claimed and its start refused `times` times, each claim
-      // past the backoff of the one before, with a refresh after each return.
-      refusedStarts: async (live: Version, times: number) => {
+      // The live note's one wanted run is claimed and its start refused `times` times from
+      // `startMs`, each claim past the backoff of the one before, with a refresh after each return.
+      refusedStarts: async (live: Version, times: number, startMs: number) => {
         for (let index = 0; index < times; index += 1) {
-          const now = 1000 + index * 1_000_000;
+          const nowMs = startMs + index * 1_000_000;
 
           const claimed = await claimNext({
             store,
             policy,
             readWorkerPlugin: () => ({ plugin: 'writing', settings: {} }),
-            now,
+            now: nowMs,
           });
 
           invariant(claimed.kind === 'claimed', 'the claim took no run');
 
-          await refuseStart(claimed.attemptId, now);
-          await refreshAll(live, now);
+          await refuseStart(claimed.attemptId, nowMs);
+          await refreshAll(live, nowMs);
         }
       },
     },
 
-    // the owner's `run.retry`
     retry: (item: string, key: string, live: Version, now: number) =>
       retryRun({ store, item, key, by: 'owner', live: live.hash, now }),
 
-    // the owner's `item.why`
-    readWhy: (item: string) => readWhy({ store, key: item, policy }),
+    // the whole why of an item, with runs placed in the one pool
+    readPlacedWhy: (item: string) => readWhy({ store, key: item, policy }),
 
     readEvaluation: (item: string) => read((transaction) => transaction.readEvaluation(item)),
     readOpenAttempts: () => read((transaction) => transaction.readOpenAttempts()),
@@ -1843,7 +1844,14 @@ test('#runRefresh holds an item whose run used up its returns, naming the newest
 
   await ctx.file(live, { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 });
   await ctx.refreshAll(live, 1000);
-  await ctx.seed.refusedStarts(live, 2);
+  await ctx.seed.refusedStarts(live, 1, 1000);
+
+  const claimed = await ctx.claim(1_000_000);
+
+  invariant(claimed.kind === 'claimed', 'the claim took no run');
+
+  await ctx.refuseStart(claimed.attemptId, 1_000_000);
+  await ctx.refreshAll(live, 1_001_000);
 
   const evaluation = await ctx.readEvaluation('note-1');
 
@@ -1861,7 +1869,7 @@ test('#retryRun reopens a key that used up its returns, and the claim takes its 
 
   await ctx.file(live, { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 });
   await ctx.refreshAll(live, 1000);
-  await ctx.seed.refusedStarts(live, 2);
+  await ctx.seed.refusedStarts(live, 2, 1000);
 
   const retried = await ctx.retry('note-1', 'draft/1', live, 5_000_000);
 
@@ -1881,19 +1889,42 @@ test('#retryRun reopens a key that used up its returns, and the claim takes its 
   });
 });
 
+test('#retryRun reopens a key whose returns ran out again after an earlier retry', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.putLive({ returnedMax: 2 });
+
+  await ctx.file(live, { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 });
+  await ctx.refreshAll(live, 1000);
+  await ctx.seed.refusedStarts(live, 2, 1000);
+  await ctx.retry('note-1', 'draft/1', live, 5_000_000);
+  await ctx.refreshAll(live, 5_000_000);
+  await ctx.seed.refusedStarts(live, 2, 10_000_000);
+
+  const retried = await ctx.retry('note-1', 'draft/1', live, 20_000_000);
+
+  expect(retried).toStrictEqual({ kind: 'retried' });
+});
+
 test('#readWhy names the reason of the newest return of a run that waits after it', async () => {
   const ctx = await setupTest();
   const live = await ctx.putLive({ returnedMax: 2 });
 
   await ctx.file(live, { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 });
   await ctx.refreshAll(live, 1000);
-  await ctx.seed.refusedStarts(live, 1);
+  await ctx.seed.refusedStarts(live, 1, 1000);
 
-  const why = await ctx.readWhy('note-1');
+  const why = await ctx.readPlacedWhy('note-1');
 
   expect(why).toStrictEqual({
     kind: 'why',
-    evaluation: expect.objectContaining({ verdict: { kind: 'waiting' } }),
+    evaluation: {
+      version: live.hash,
+      flow: 'write',
+      trigger: expect.any(Number),
+      verdict: { kind: 'waiting' },
+      reads: ['draft/1'],
+      awaits: [],
+    },
     wanted: [
       {
         key: 'draft/1',
@@ -1904,6 +1935,7 @@ test('#readWhy names the reason of the newest return of a run that waits after i
         returned: 'host-unavailable',
       },
     ],
+    faults: [],
   });
 });
 
@@ -1913,17 +1945,25 @@ test('#readWhy names no return for a run with none since its retry', async () =>
 
   await ctx.file(live, { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 });
   await ctx.refreshAll(live, 1000);
-  await ctx.seed.refusedStarts(live, 2);
+  await ctx.seed.refusedStarts(live, 2, 1000);
   await ctx.retry('note-1', 'draft/1', live, 5_000_000);
   await ctx.refreshAll(live, 5_000_000);
 
-  const why = await ctx.readWhy('note-1');
+  const why = await ctx.readPlacedWhy('note-1');
 
   expect(why).toStrictEqual({
     kind: 'why',
-    evaluation: expect.objectContaining({ verdict: { kind: 'waiting' } }),
+    evaluation: {
+      version: live.hash,
+      flow: 'write',
+      trigger: expect.any(Number),
+      verdict: { kind: 'waiting' },
+      reads: ['draft/1'],
+      awaits: [],
+    },
     wanted: [
       { key: 'draft/1', state: 'wanted', pool: 'all', ahead: 0, limits: [], returned: null },
     ],
+    faults: [],
   });
 });

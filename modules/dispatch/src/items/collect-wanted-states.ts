@@ -1,4 +1,5 @@
 import type { EvaluationVerdict, KeyReturns } from '@boxxy/engine';
+import type { ReturnReason } from '@boxxy/model';
 import type { Policy, StoredAttempt, StoredWantedRun } from '../types.ts';
 import { collectFullLimits } from '../utils/collect-full-limits.ts';
 import { compareWantedRuns } from '../utils/compare-wanted-runs.ts';
@@ -35,7 +36,7 @@ export interface WantedState {
   }[];
 
   // the reason of the key's newest return since its latest `retry` entry; null with no return
-  readonly returned: string | null;
+  readonly returned: ReturnReason | null;
 }
 
 // The item's runs as the store holds them: each wanted run, each key with an attempt open, and the
@@ -105,6 +106,9 @@ function buildWaiting(input: WantedStatesInput, run: StoredWantedRun): WantedSta
 }
 
 // A key is a name the flow chooses, so it may name an inherited property, such as `toString`.
-function findLastReason(returns: Readonly<Record<string, KeyReturns>>, key: string): string | null {
+function findLastReason(
+  returns: Readonly<Record<string, KeyReturns>>,
+  key: string,
+): ReturnReason | null {
   return Object.hasOwn(returns, key) ? (returns[key]?.lastReason ?? null) : null;
 }

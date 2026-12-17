@@ -16,7 +16,7 @@ async function setupTest() {
   const store = createSQLiteStore(sqlite);
   const policy = { limits: [], pools: [definePool({ name: 'all', takes: {}, order: () => [] })] };
 
-  const runTick = async (worker: ScriptedWorker, attemptId: string) => {
+  const runTick = async (worker: ScriptedWorker, attemptId: string, nowMs = 2000) => {
     const attempt = await store.withTransaction((transaction) =>
       transaction.readAttempt(attemptId),
     );
@@ -28,7 +28,7 @@ async function setupTest() {
       worker,
       attempt,
       timeoutMinutes: null,
-      now: 2000,
+      now: nowMs,
       plugin: 'agents',
       pluginSettings: {},
       readStartRequest: () => Promise.resolve(buildMockStartRequest({ attemptId })),
@@ -54,14 +54,14 @@ async function setupTest() {
     });
 
   // The claim takes the wanted key, so the store holds a `starting` attempt under it.
-  const claimStarting = async (item: string, key: string) => {
+  const claimStarting = async (item: string, key: string, nowMs = 1000) => {
     await wantKey(item, key);
 
     const claimed = await claimNext({
       store,
       policy,
       readWorkerPlugin: () => ({ plugin: 'agents', settings: {} }),
-      now: 1000,
+      now: nowMs,
     });
 
     invariant(claimed.kind === 'claimed', 'the claim took no run');
@@ -69,9 +69,8 @@ async function setupTest() {
     return claimed;
   };
 
-  // The worker started the claimed attempt, so the store holds it running.
-  const claimKey = async (item: string, key: string) => {
-    const claimed = await claimStarting(item, key);
+  const claimKey = async (item: string, key: string, nowMs = 1000) => {
+    const claimed = await claimStarting(item, key, nowMs);
 
     await runTick(
       createScriptedWorker({
@@ -79,6 +78,7 @@ async function setupTest() {
         readings: [],
       }),
       claimed.attemptId,
+      nowMs,
     );
 
     return claimed.attemptId;
@@ -108,20 +108,20 @@ async function setupTest() {
     seed: {
       wantedRun: wantKey,
 
-      // an attempt the worker lost, so it returned
-      returnedAttempt: async (item: string, key: string) => {
-        const attemptId = await claimKey(item, key);
+      // an attempt the worker lost, so it returned; claimed at `nowMs` and returned a second later
+      returnedAttempt: async (item: string, key: string, nowMs = 1000) => {
+        const attemptId = await claimKey(item, key, nowMs);
 
         await runTick(
           createScriptedWorker({ starts: [], readings: [{ kind: 'gone' }] }),
           attemptId,
+          nowMs + 1000,
         );
       },
 
-      // an attempt whose start the worker refused because its host is unavailable, so it returned;
-      // the return backs off the pool, so seed it after every other claim
-      refusedAttempt: async (item: string, key: string) => {
-        const claimed = await claimStarting(item, key);
+      // The return backs off the pool, so seed it after every other claim.
+      refusedAttempt: async (item: string, key: string, nowMs: number) => {
+        const claimed = await claimStarting(item, key, nowMs);
 
         await runTick(
           createScriptedWorker({
@@ -129,6 +129,7 @@ async function setupTest() {
             readings: [],
           }),
           claimed.attemptId,
+          nowMs + 1000,
         );
       },
 
@@ -153,26 +154,26 @@ async function setupTest() {
   };
 }
 
-test('it counts the returned attempts of each key', async () => {
+test('it counts the returned attempts of each key, with the reason of its own newest return', async () => {
   const ctx = await setupTest();
 
-  await ctx.seed.returnedAttempt('bx-1', 'build/1');
-  await ctx.seed.returnedAttempt('bx-1', 'build/1');
-  await ctx.seed.returnedAttempt('bx-1', 'review/1');
+  await ctx.seed.returnedAttempt('bx-1', 'build/1', 1000);
+  await ctx.seed.returnedAttempt('bx-1', 'build/1', 3000);
+  await ctx.seed.refusedAttempt('bx-1', 'review/1', 5000);
 
   const returns = await ctx.readReturns('bx-1');
 
   expect(returns).toStrictEqual({
     'build/1': { count: 2, lastReason: 'lost' },
-    'review/1': { count: 1, lastReason: 'lost' },
+    'review/1': { count: 1, lastReason: 'host-unavailable' },
   });
 });
 
 test('it names the reason of the newest return of a key', async () => {
   const ctx = await setupTest();
 
-  await ctx.seed.returnedAttempt('bx-1', 'build/1');
-  await ctx.seed.refusedAttempt('bx-1', 'build/1');
+  await ctx.seed.returnedAttempt('bx-1', 'build/1', 1000);
+  await ctx.seed.refusedAttempt('bx-1', 'build/1', 5000);
 
   const returns = await ctx.readReturns('bx-1');
 

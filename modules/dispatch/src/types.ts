@@ -13,6 +13,7 @@ import type {
   ItemFiled,
   ItemVersion,
   RanWith,
+  ReturnReason,
   Settled,
   Touched,
   Usage,
@@ -296,7 +297,8 @@ export type AttemptState =
   // settled after a `cancel` entry under its key
   | 'cancelled';
 
-export type ReturnReason = 'capacity' | 'host-unavailable' | 'usage-limit' | 'lost';
+export type { KeyReturns } from '@boxxy/engine';
+export type { ReturnReason } from '@boxxy/model';
 
 export interface StoredAttempt {
   readonly attemptId: string;

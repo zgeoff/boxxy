@@ -36,6 +36,7 @@ test('it shows the last returned reason beside a queued run', () => {
         returned: 'host-unavailable',
       },
     ],
+    faults: [],
   });
 
   expect(output).toStrictEqual(

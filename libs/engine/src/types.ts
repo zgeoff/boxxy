@@ -1,5 +1,5 @@
 import type { AnyFlow, AnyItemType, Filing, ItemBase, SortKey } from '@boxxy/kit';
-import type { HistoryEntry } from '@boxxy/model';
+import type { HistoryEntry, ReturnReason } from '@boxxy/model';
 import type { z } from 'zod';
 import type { flowFaultSchema, timedRequestSchema } from './faults/flow-fault-schema.ts';
 
@@ -37,8 +37,8 @@ export interface EvaluateInput {
 export interface KeyReturns {
   readonly count: number;
 
-  // the reason of the key's newest return, such as `host-unavailable`
-  readonly lastReason: string;
+  // null for a return the store recorded no reason for
+  readonly lastReason: ReturnReason | null;
 }
 
 export interface Evaluation {

@@ -74,6 +74,7 @@ export type {
   ItemEnd,
   ItemsRead,
   ItemWrite,
+  KeyReturns,
   OutboxCursor,
   OutboxReader,
   PoolBackoff,

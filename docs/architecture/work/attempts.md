@@ -96,7 +96,8 @@ configured `returnedMax`. Once a key's returns reach `returnedMax`, replay stops
 When the flow returns no verdict and has nothing else to wait for, replay holds the item on its
 first used-up key, as [flow replay](./flow-replay.md#verdicts-and-intents) says. A hold on a key
 whose returns ran out names the reason of the key's newest return, such as
-`returns used up: host-unavailable`, so the owner knows what to fix before a retry. See
+`returns used up: host-unavailable`, so the owner knows what to fix before a retry. When the store
+recorded no reason for that return, the hold reads `returns used up` alone. See
 [scheduling](./scheduling.md#claim-order) for the reason that `item.why` shows while the run still
 waits.
 

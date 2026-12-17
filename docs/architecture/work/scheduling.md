@@ -63,8 +63,10 @@ healthy one. For an item held with `flow fault`, it shows each fault of the stor
 kind and message, such as `timed-out` and `the route passed the 100 ms limit`, one line per fault.
 The human output prints each control character in a reason or a message, such as a newline, as its
 `\u` escape, so a fault stays on its line. Omit `--human` for the full `item.why` response in JSON,
-whose `faults` holds the same kinds and messages, and where each run's `returned` holds its newest
-return reason, or null when the run has no return since its latest retry.
+whose `faults` holds the same kinds and messages. In that response each run's `returned` holds its
+newest return reason: `capacity`, `host-unavailable`, `usage-limit` or `lost`. It is null when the
+run has no return since its latest retry, or when the store recorded no reason for its newest
+return.
 
 For a wanted run with a pool, `ahead` counts fresh runs that rank ahead of it in the same pool and
 fit under current limits. Read `ahead` as a count within that pool because it ignores backoff and

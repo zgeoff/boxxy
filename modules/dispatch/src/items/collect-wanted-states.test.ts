@@ -150,6 +150,29 @@ test('it lists each key of the item with an attempt open as going', () => {
   ]);
 });
 
+test('it names the reason of the newest return of a key with an attempt open again', () => {
+  const states = collectWantedStates({
+    item: 'bx-1',
+    verdict: { kind: 'waiting' },
+    runs: [],
+    attempts: [buildMockStoredAttempt({ item: 'bx-1', key: 'build/1', pool: 'builds' })],
+    seatCounts: new Map(),
+    policy: { limits: [], pools: [] },
+    returns: { 'build/1': { count: 1, lastReason: 'host-unavailable' } },
+  });
+
+  expect(states).toStrictEqual([
+    {
+      key: 'build/1',
+      state: 'going',
+      pool: 'builds',
+      ahead: null,
+      limits: [],
+      returned: 'host-unavailable',
+    },
+  ]);
+});
+
 test('it lists the key a hold verdict names as used up, with its newest return reason', () => {
   const states = collectWantedStates({
     item: 'bx-1',

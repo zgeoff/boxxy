@@ -1,6 +1,6 @@
-import type { HistoryWrite, StoreTransaction } from '@boxxy/dispatch';
+import type { HistoryWrite, KeyReturns, StoreTransaction } from '@boxxy/dispatch';
 import type { HistoryEntry } from '@boxxy/model';
-import { settledSchema } from '@boxxy/model';
+import { returnReasonSchema, settledSchema } from '@boxxy/model';
 import { sql } from 'kysely';
 import type { Kysely } from 'kysely';
 import invariant from 'tiny-invariant';
@@ -85,8 +85,8 @@ export function buildHistoryCalls(db: Kysely<StoreTables>): HistoryCalls {
     },
 
     // An attempt returned after the key's latest retry has a history sequence at its return no lower
-    // than the retry entry's. A key's claims return in the order of their attempt numbers, so the
-    // highest number holds the newest reason.
+    // than the retry entry's. A key's claims return in attempt-number order, so the highest holds the
+    // newest reason, which an older row may lack.
     readReturns: async (item) => {
       const retries = await db
         .selectFrom('history')
@@ -104,20 +104,23 @@ export function buildHistoryCalls(db: Kysely<StoreTables>): HistoryCalls {
         .orderBy('attempt')
         .execute();
 
-      const returns = new Map<string, { count: number; lastReason: string }>();
+      const returns = new Map<string, KeyReturns>();
 
       for (const attempt of returned) {
         const retry = retries.find((row) => row.key === attempt.key)?.sequence ?? 0;
 
         invariant(
-          attempt.history_at_return !== null && attempt.return_reason !== null,
-          `the returned attempt under ${attempt.key} has no history sequence or reason at its return`,
+          attempt.history_at_return !== null,
+          `the returned attempt under ${attempt.key} has no history sequence at its return`,
         );
 
         if (attempt.history_at_return >= retry) {
           returns.set(attempt.key, {
             count: (returns.get(attempt.key)?.count ?? 0) + 1,
-            lastReason: attempt.return_reason,
+            lastReason:
+              attempt.return_reason === null
+                ? null
+                : returnReasonSchema.parse(attempt.return_reason),
           });
         }
       }

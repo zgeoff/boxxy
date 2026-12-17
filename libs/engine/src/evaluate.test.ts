@@ -1032,6 +1032,41 @@ test('it holds naming the newest return reason when a key reaches its recipe ret
   });
 });
 
+test('it holds with returns used up and no reason when the newest return has none recorded', async () => {
+  const ctx = setupTest();
+
+  const draftOnce = defineRecipe(ctx.draft, {
+    name: 'draft-once',
+    worker: ctx.writer,
+    settings: {},
+    attempts: 2,
+    returnedMax: 1,
+    timeoutMinutes: null,
+  });
+
+  const flow = defineFlow({
+    name: 'write',
+    input: z.object({ brief: z.string() }),
+    steps: { draft: ctx.draft },
+    recipes: { draft: draftOnce },
+    async run(item, steps) {
+      await steps.draft.start('draft/1', { brief: item.fields.brief });
+    },
+  });
+
+  const evaluation = await ctx.evaluateFlow({
+    flow,
+    history: [],
+    returned: { 'draft/1': { count: 1, lastReason: null } },
+  });
+
+  expect(evaluation.verdict).toStrictEqual({
+    kind: 'hold',
+    reason: 'returns used up',
+    key: 'draft/1',
+  });
+});
+
 test('it wants a key whose returns are below its recipe returnedMax', async () => {
   const ctx = setupTest();
 

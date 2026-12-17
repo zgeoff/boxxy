@@ -62,8 +62,6 @@ export function buildReplay(input: EvaluateInput): Replay {
 
   const cancelled = new Set<string>();
   const reads = new Set<string>();
-
-  // the hold reason of each used-up key: its attempts, or its returns with the newest return's reason
   const usedUpReasons = new Map<string, string>();
 
   // the keys a hold may name to retry: a key the retry call accepts, whose run holds a kept result
@@ -523,7 +521,9 @@ function toUsedUpReason(isAttemptsSpent: boolean, keyReturns: KeyReturns | undef
     return 'attempts used up';
   }
 
-  return keyReturns === undefined ? 'returns used up' : `returns used up: ${keyReturns.lastReason}`;
+  const reason = keyReturns?.lastReason ?? null;
+
+  return reason === null ? 'returns used up' : `returns used up: ${reason}`;
 }
 
 // The engine sets this registered key on each handle that holds a result, to the history sequence
