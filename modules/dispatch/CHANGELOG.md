@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.9.17](https://github.com/zgeoff/boxxy/compare/@boxxy/dispatch@0.9.16...@boxxy/dispatch@0.9.17) (2026-12-17)
+
+### Bug Fixes
+
+- **dispatch:** retry an item evaluation that ran out of time
+  ([#559](https://github.com/zgeoff/boxxy/issues/559))
+  ([e2a48a0](https://github.com/zgeoff/boxxy/commit/e2a48a0fd6d9bdcc256ae3688800c81d1e9f7881))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/content-hash bumped to 0.9.17
+    - @boxxy/engine bumped to 0.9.17
+    - @boxxy/kit bumped to 0.9.17
+    - @boxxy/model bumped to 0.9.17
+
 ## [0.9.16](https://github.com/zgeoff/boxxy/compare/@boxxy/dispatch@0.9.15...@boxxy/dispatch@0.9.16) (2026-12-15)
 
 ### Features
