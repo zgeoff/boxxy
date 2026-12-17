@@ -53,11 +53,13 @@ failure. The evaluator host never retries the failed request. A command that fai
 before the evaluator is ready, or ends by a signal fails the request with a message that says so.
 
 Keep the failure in the operation that requested the evaluation. If a version check encounters a
-load failure or times out, the server refuses the submission. If replay fails to load or times out
-during item refresh, the server holds the item with a flow fault and produces no intents. The server
-stops filing if routing fails and holds the item during refresh if pool ordering fails. If parsing
-fails, the server rejects the value, including a reported outcome that would otherwise settle an
-attempt as successful.
+load failure or times out, the server refuses the submission. If replay fails to load during item
+refresh, the server holds the item with a flow fault and produces no intents. If replay times out
+during item refresh, the server writes nothing and the item stays stale, so the next dispatch pass
+evaluates it again. The server holds the item with a flow fault after the third timeout in a row,
+and counts them in memory, so a restart starts the count again. The server stops filing if routing
+fails and holds the item during refresh if pool ordering fails. If parsing fails, the server rejects
+the value, including a reported outcome that would otherwise settle an attempt as successful.
 
 When a request throws or the child cannot send its reply as data, the child reports the failure if
 it can still reply. The child keeps serving requests after logging an unhandled rejection that
