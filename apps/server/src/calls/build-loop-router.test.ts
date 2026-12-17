@@ -123,7 +123,6 @@ async function setupTest() {
           'deployment.js': buildNoteDeployment({ run, canContinue: true }),
           'prompts/draft.md': 'Draft the note.',
         },
-        baseCommit: '4be1c0de',
       }),
     readHistory: (item: string) =>
       store.withTransaction((transaction) => transaction.readHistory(item)),
@@ -530,7 +529,6 @@ test('it refuses a copy before the server keeps a live version again after a res
       'deployment.js': buildNoteDeployment({ run, canContinue: true }),
       'prompts/draft.md': 'Draft the note.',
     },
-    baseCommit: '4be1c0de',
   });
 
   const refusal = await owner.try

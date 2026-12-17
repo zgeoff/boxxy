@@ -524,7 +524,7 @@ test('it prints a declared error from the server with its next command, and exit
 test.each([
   [
     'draft put',
-    ['draft', 'put', '--base-commit', '4be1c0de'],
+    ['draft', 'put'],
     (record: (input: unknown) => void) => ({
       draft: {
         put: implement(contract).draft.put.handler((options) => {
@@ -534,7 +534,7 @@ test.each([
         }),
       },
     }),
-    { files: { 'deployment.ts': 'export default {};' }, baseCommit: '4be1c0de' },
+    { files: { 'deployment.ts': 'export default {};' } },
     { draft: 'd_7c1e', version: 'b3a9', expiresAt: '2026-03-03T10:15:00Z' },
   ],
   [

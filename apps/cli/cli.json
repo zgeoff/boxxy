@@ -212,7 +212,7 @@
       "usage": "boxxy draft list"
     },
     "draft put": {
-      "usage": "boxxy draft put --base-commit <string>"
+      "usage": "boxxy draft put"
     },
     "history pull": {
       "flags": [

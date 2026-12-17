@@ -65,10 +65,7 @@ const planOutputSchema = z.object({
   faults: z.array(itemFaultSchema),
 });
 
-const draftPutInputSchema = z.object({
-  files: filesSchema,
-  baseCommit: z.string().min(1).describe('The commit the working tree is based on.'),
-});
+const draftPutInputSchema = z.object({ files: filesSchema });
 
 const draftSchema = z.object({
   draft: z.string(),
