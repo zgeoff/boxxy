@@ -31,7 +31,7 @@
       "@types/bun": "1.4.5",
       "@wringer/core": "0.8.0",
       "@wringer/gunshi": "0.8.0",
-      "@zgeoff/agent-hooks": "0.3.22",
+      "@zgeoff/agent-hooks": "0.3.24",
       "@zgeoff/bun-test-extended": "0.2.4",
       "@zgeoff/chex": "0.10.5",
       "@zgeoff/commitlint-config": "0.1.2",
