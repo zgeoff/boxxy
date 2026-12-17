@@ -59,7 +59,7 @@ export async function startExampleServer(folder: string): Promise<ExampleServer>
     bundler: createBunBundler({ plugins: declarations }),
     authDoor: door,
 
-    // a tenth of the usual rests, so a flow that the tests and checks drive waits less on the loops
+    // the usual rests cost the essay test about 1.5 s of its 5 s budget; a tenth costs about 0.15 s
     loopIntervals: { dispatchMs: 20, sendMs: 100 },
     middleware: [tokenAuth({ tokens: { owner: ownerToken } })],
     plugins: [

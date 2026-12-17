@@ -43,8 +43,8 @@ export interface ServerParts {
   // refuses them to a token the door issued. Left out, each of them answers `auth_not_configured`.
   readonly authDoor?: AuthDoor;
 
-  // How long the loops rest between passes. Left out, dispatch rests 200 ms and the outbox sender
-  // 1 s; a local install that tests drive takes shorter rests, so a flow waits less on the clock.
+  // how long the loops rest between passes, for a local install whose tests can't wait on the usual
+  // rests; left out, each loop keeps its usual rest
   readonly loopIntervals?: Readonly<{ dispatchMs: number; sendMs: number }>;
 }
 

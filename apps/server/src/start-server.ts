@@ -133,6 +133,11 @@ export async function startServer(parts: ServerParts): Promise<RunningServer> {
   const dispatchMs = parts.loopIntervals?.dispatchMs ?? dispatchIntervalMs;
   const sendMs = parts.loopIntervals?.sendMs ?? sendIntervalMs;
 
+  invariant(
+    dispatchMs > 0 && sendMs > 0,
+    'a loop rest of 0 ms or less would run its loop flat out',
+  );
+
   const stops = [
     startLoop(
       { name: 'dispatch', runPass: dispatcher.runPass, intervalMs: dispatchMs },
