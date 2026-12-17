@@ -75,11 +75,11 @@ A server started without `authDoor` answers each `auth.*` call with `auth_not_co
 
 ## Read and write scopes
 
-Set each procedure's effect in the contract to `read` or `write`. The OAuth middleware verifies a
-bearer token when the request includes one and the call has no caller yet. When the middleware
-authenticates a call, it requires the scope that matches the effect. Keep the effect accurate when a
-procedure starts changing boxxy state, because the server uses the same effect for RPC and MCP
-calls.
+Set each procedure's effect in the [contract](../../../libs/contract/src/constants.ts) to `read` or
+`write`. The OAuth middleware verifies a bearer token when the request includes one and the call has
+no caller yet. When the middleware authenticates a call, it requires the scope that matches the
+effect. Keep the effect accurate when a procedure starts changing boxxy state, because the server
+uses the same effect for RPC and MCP calls.
 
 Each MCP tool declares two annotations that an MCP client reads to decide whether to ask before a
 call. A tool sets `readOnlyHint: true` when its procedure's effect is `read`, and `false` when it is
