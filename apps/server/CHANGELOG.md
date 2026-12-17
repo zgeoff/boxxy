@@ -2,31 +2,32 @@
 
 ## [0.10.0](https://github.com/zgeoff/boxxy/compare/@boxxy/server@0.9.17...@boxxy/server@0.10.0) (2026-12-17)
 
-
 ### ⚠ BREAKING CHANGES
 
-* **dispatch:** retry a timed-out route or placement, and show faults ([#562](https://github.com/zgeoff/boxxy/issues/562))
+- **dispatch:** retry a timed-out route or placement, and show faults
+  ([#562](https://github.com/zgeoff/boxxy/issues/562))
 
 ### Bug Fixes
 
-* **dispatch:** retry a timed-out route or placement, and show faults ([#562](https://github.com/zgeoff/boxxy/issues/562)) ([ade86a4](https://github.com/zgeoff/boxxy/commit/ade86a4de1a8f76950c32323e5959a35f68ab464))
-
+- **dispatch:** retry a timed-out route or placement, and show faults
+  ([#562](https://github.com/zgeoff/boxxy/issues/562))
+  ([ade86a4](https://github.com/zgeoff/boxxy/commit/ade86a4de1a8f76950c32323e5959a35f68ab464))
 
 ### Dependencies
 
-* The following workspace dependencies were updated
-  * dependencies
-    * @boxxy/auth-oauth bumped to 0.10.0
-    * @boxxy/auth-token bumped to 0.10.0
-    * @boxxy/bundler-bun bumped to 0.10.0
-    * @boxxy/contract bumped to 0.10.0
-    * @boxxy/dispatch bumped to 0.10.0
-    * @boxxy/engine bumped to 0.10.0
-    * @boxxy/evaluator-subprocess bumped to 0.10.0
-    * @boxxy/kit bumped to 0.10.0
-    * @boxxy/model bumped to 0.10.0
-    * @boxxy/store-sqlite bumped to 0.10.0
-    * @boxxy/versions bumped to 0.10.0
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/auth-oauth bumped to 0.10.0
+    - @boxxy/auth-token bumped to 0.10.0
+    - @boxxy/bundler-bun bumped to 0.10.0
+    - @boxxy/contract bumped to 0.10.0
+    - @boxxy/dispatch bumped to 0.10.0
+    - @boxxy/engine bumped to 0.10.0
+    - @boxxy/evaluator-subprocess bumped to 0.10.0
+    - @boxxy/kit bumped to 0.10.0
+    - @boxxy/model bumped to 0.10.0
+    - @boxxy/store-sqlite bumped to 0.10.0
+    - @boxxy/versions bumped to 0.10.0
 
 ## [0.9.17](https://github.com/zgeoff/boxxy/compare/@boxxy/server@0.9.16...@boxxy/server@0.9.17) (2026-12-17)
 
