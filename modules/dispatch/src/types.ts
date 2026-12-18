@@ -526,6 +526,9 @@ export interface ItemsRead {
 
   // true for open items alone, false for ended items alone
   readonly live?: boolean;
+
+  // only the items that the source of this name filed
+  readonly source?: string;
 }
 
 // one message an open item's flow awaits

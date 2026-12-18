@@ -10,6 +10,7 @@ test('it passes the check on a server that hosts the writing plug-in, fn, proc a
     functions: ['outline-by-rule', 'quick-draft', 'proofread-by-rule'],
     processes: ['careful-draft'],
     reporters: ['jsonl-file'],
+    events: [],
   });
 
   expect(checked).toMatchObject({ ok: true });
@@ -23,6 +24,7 @@ test('it faults a server install that lacks the careful draft process', () => {
     functions: ['outline-by-rule', 'quick-draft', 'proofread-by-rule'],
     processes: [],
     reporters: ['jsonl-file'],
+    events: [],
   });
 
   expect(checked).toMatchObject({

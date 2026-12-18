@@ -4,14 +4,15 @@ import type {
   EvaluatorLoad,
   EvaluatorReply,
   EvaluatorRequest,
+  FireRequest,
   FlowFault,
   ParseRequest,
   Result,
   RouteRequest,
   Routed,
 } from '@boxxy/engine';
-import { collectPlaces, evaluate, route } from '@boxxy/engine';
-import type { CheckedDeployment, Contracts } from '@boxxy/kit';
+import { collectPlaces, evaluate, fire, route } from '@boxxy/engine';
+import type { CheckedDeployment, Contracts, Filing } from '@boxxy/kit';
 import { checkDeployment } from '@boxxy/kit';
 import { match } from 'ts-pattern';
 import type { z } from 'zod';
@@ -75,6 +76,9 @@ export function makeRequestAnswerer(
           kind: 'ordered',
           result: collectPlaces(checked.value.pools, ordered.request.runs),
         }),
+      )
+      .with({ kind: 'fire' }, (fired) =>
+        Promise.resolve({ kind: 'fired', result: pickFiling(checked.value, fired.request) }),
       )
       .exhaustive();
   };
@@ -217,4 +221,20 @@ function pickRoute(checked: CheckedDeployment, request: RouteRequest): Result<Ro
   }
 
   return route({ itemType, item: request.item });
+}
+
+function pickFiling(
+  checked: CheckedDeployment,
+  request: FireRequest,
+): Result<readonly Filing[], FlowFault> {
+  const source = checked.sources.get(request.source);
+
+  if (source === undefined) {
+    return {
+      ok: false,
+      failure: { kind: 'threw', message: `the version has no source ${request.source}` },
+    };
+  }
+
+  return fire({ source, at: request.at, payload: request.payload, live: request.live });
 }

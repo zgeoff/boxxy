@@ -37,6 +37,7 @@ export { defineStep } from './steps/define-step.ts';
 export { extendStep } from './steps/extend-step.ts';
 
 export type {
+  AnyEvent,
   AnyFlow,
   AnyFunctionHandle,
   AnyItemType,

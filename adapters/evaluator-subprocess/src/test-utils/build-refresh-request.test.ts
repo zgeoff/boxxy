@@ -10,7 +10,7 @@ function setupTest() {
 
   const evaluator = host.start({
     bundle: new TextEncoder().encode(buildNoteDeployment({ run: refreshFlow })),
-    installed: { workers: ['writer'], functions: [], processes: [], reporters: [] },
+    installed: { workers: ['writer'], functions: [], processes: [], reporters: [], events: [] },
   });
 
   onTestFinished(() => {

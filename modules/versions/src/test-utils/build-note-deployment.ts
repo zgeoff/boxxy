@@ -24,6 +24,10 @@ export interface NoteDeploymentOptions {
 
   // the draft recipe's budget of returns; the kit's default when left out
   readonly returnedMax?: number;
+
+  // Sources on the `note-reported` event, whose payload is `{ brief }`. Each `file` is JavaScript
+  // source of a function with `kit` in scope. The `writing` plug-in then declares the event.
+  readonly sources?: readonly { readonly name: string; readonly file: string }[];
 }
 
 // The source of one CommonJS deployment for the fake bundler: a `writing` plug-in with a `draft`
@@ -41,7 +45,8 @@ const draft = kit.defineStep({
 });
 const writer = kit.defineWorker({ name: 'writer', settings: z.object({ prompt: kit.deploymentFile() })${options.canContinue === true ? ', can: { continue: true }' : ''} });
 const notify = kit.defineReporter({ name: 'notify', settings: z.object({}) });
-const writing = kit.definePlugin({ name: 'writing', steps: [draft], workers: [writer]${options.reports === true ? ', reporters: [notify]' : ''}${options.pluginSettings === undefined ? '' : `, settings: ${options.pluginSettings}`} });
+const noteReported = { kind: 'event', name: 'note-reported', payload: z.object({ brief: z.string() }) };
+const writing = kit.definePlugin({ name: 'writing', steps: [draft], workers: [writer]${options.sources === undefined ? '' : ', events: [noteReported]'}${options.reports === true ? ', reporters: [notify]' : ''}${options.pluginSettings === undefined ? '' : `, settings: ${options.pluginSettings}`} });
 const draftV1 = kit.defineRecipe(draft, {
   name: 'draft-v1',
   worker: writer,
@@ -61,7 +66,12 @@ const note = kit.defineItemType({ name: 'note', schema: z.object({ brief: z.stri
 module.exports = {
   default: kit.defineDeployment({
     plugins: [writing],
-    itemTypes: [note],
+    itemTypes: [note],${
+      options.sources === undefined
+        ? ''
+        : `
+    sources: [${options.sources.map((source) => `kit.defineSource({ name: ${JSON.stringify(source.name)}, on: noteReported, file: ${source.file} })`).join(', ')}],`
+    }
     limits: [kit.defineLimit({ name: 'drafts', max: 2, counts: { worker: writer } })],
     pools: [kit.definePool({ name: 'all', takes: { step: draft }, order: (run) => [run.wantedAt] })],${options.pluginSettings === undefined ? '' : '\n    settings: { writing: {} },'}
   }),
