@@ -65,7 +65,8 @@ export function buildReplay(input: EvaluateInput): Replay {
   // the hold reason of each used-up key: its attempts or its returns
   const usedUpReasons = new Map<string, string>();
 
-  // the keys whose run holds a kept result, the only keys a hold may name to retry
+  // the keys a hold may name to retry: a key the retry call accepts, whose run holds a kept result
+  // and has no attempt going
   const keptKeys = new Set<string>();
 
   const faults: (FlowFault | null)[] = [];
@@ -125,7 +126,8 @@ export function buildReplay(input: EvaluateInput): Replay {
     const kept = findKept(attempts, recipe);
     const spent = countSpent(attempts, recipe);
 
-    if (kept !== null) {
+    // a going attempt would land after the retry and take its place
+    if (kept !== null && key !== '' && !goingEffects.has(key)) {
       keptKeys.add(key);
     }
 
