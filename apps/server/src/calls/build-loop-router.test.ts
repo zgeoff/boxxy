@@ -368,7 +368,7 @@ test('it refuses a copy of a past item whose stored fields hold a body, names a 
     refusal: expect.objectContaining({
       code: 'fields_refused',
       message:
-        "The past item note-1 holds its text in fields.body, which no item filed now may hold, so a try can't copy it. File a fresh try on the draft with the text in body.",
+        "The past item note-1 holds its text in fields.body, which no item filed now may hold, so a try can't copy it. File a fresh try on the draft with the text in the top-level body field: --body on boxxy try.",
       data: expect.objectContaining({ next: 'boxxy try --help' }),
     }),
     tries: [],

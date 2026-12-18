@@ -188,7 +188,7 @@ export function buildLoopRouter(
                 )
                 .with({ kind: 'body-in-fields' }, () =>
                   options.errors.fields_refused({
-                    message: `The past item ${input.from} holds its text in fields.body, which no item filed now may hold, so a try can't copy it. File a fresh try on the draft with the text in body.`,
+                    message: `The past item ${input.from} holds its text in fields.body, which no item filed now may hold, so a try can't copy it. File a fresh try on the draft with the text in the top-level body field: --body on boxxy try.`,
                     data: { next: 'boxxy try --help' },
                   }),
                 )
