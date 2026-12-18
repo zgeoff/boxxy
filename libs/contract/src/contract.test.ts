@@ -10,6 +10,8 @@ import { buildCLISnapshot } from '@zgeoff/orpc-cli';
 import { z } from 'zod';
 import { procedures } from './constants.ts';
 import { contract } from './contract.ts';
+import { declaredErrors } from './declared-errors.ts';
+import { findDeclaredErrorTool } from './find-declared-error-tool.ts';
 import { findErrorMap } from './find-error-map.ts';
 import { findProcedureMeta } from './find-procedure-meta.ts';
 
@@ -52,12 +54,14 @@ test.each(
   Object.keys(procedures).filter(
     (name) => name !== 'deployment.plan' && name !== 'item.watch' && !name.startsWith('auth.'),
   ),
-)('it gives the procedure %s an MCP tool name and description', (name) => {
+)('it gives the procedure %s an MCP tool name, description and annotations', (name) => {
   const procedure = getProcedureContractOrThrow(contract, name.split('.'));
+  const effect = findProcedureMeta(procedure)?.effect;
 
   expect(getMcpToolMeta(procedure)).toStrictEqual({
     name: `boxxy_${name.replaceAll('.', '_')}`,
     description: expect.stringMatching(/^[A-Z].+\. .+\. .+\.$/u),
+    annotations: expect.objectContaining({ readOnlyHint: effect === 'read', openWorldHint: false }),
   });
 });
 
@@ -370,4 +374,37 @@ test.each([
   const result = await schema?.['~standard'].validate(event);
 
   expect(result).toStrictEqual({ value: event });
+});
+
+test('it names the tool an MCP caller calls next for each declared error, or null when none helps', () => {
+  const tools = Object.fromEntries(
+    Object.keys(declaredErrors).map((code) => [code, findDeclaredErrorTool(code)]),
+  );
+
+  expect(tools).toStrictEqual({
+    call_refused: null,
+    item_not_found: 'boxxy_item_list',
+    item_ended: 'boxxy_item_list',
+    fields_refused: 'boxxy_item_file',
+    message_unknown: 'boxxy_item_why',
+    message_refused: 'boxxy_item_why',
+    run_not_found: 'boxxy_item_why',
+    key_not_used_up: 'boxxy_item_why',
+    build_failed: null,
+    draft_refused: 'boxxy_draft_put',
+    draft_limit_reached: 'boxxy_draft_list',
+    draft_not_found: 'boxxy_draft_list',
+    try_key_not_wanted: 'boxxy_history_pull',
+    try_key_continues: 'boxxy_try_file',
+    auth_not_configured: null,
+    client_name_taken: null,
+    client_refused: null,
+    door_token_refused: null,
+    owner_only: null,
+    version_refused: 'boxxy_draft_put',
+  });
+});
+
+test('it names no tool for a code that no procedure declares', () => {
+  expect(findDeclaredErrorTool('toString')).toBeUndefined();
 });

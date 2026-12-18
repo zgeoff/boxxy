@@ -20,9 +20,15 @@ const limitSchema = z.object({ name: z.string(), max: countSchema, held: countSc
 const wantedRunSchema = z.object({
   key: z.string(),
   state: z.enum(['wanted', 'going', 'used-up']),
-  pool: z.string().nullable(),
-  ahead: countSchema.nullable(),
-  limits: z.array(limitSchema),
+  pool: z.string().nullable().describe('The pool that takes the run; null when no pool takes it.'),
+  ahead: countSchema
+    .nullable()
+    .describe(
+      "How many fresh runs in the run's pool rank ahead of it and fit under the limits; null when the run is going or used up, or has no pool.",
+    ),
+  limits: z
+    .array(limitSchema)
+    .describe('Each full limit that counts the run while it waits; empty otherwise.'),
   returned: returnReasonSchema
     .nullable()
     .describe(
@@ -81,7 +87,9 @@ export const itemContract = {
         key: z.string().min(1).describe("The caller's stable key: a repeat files nothing."),
         title: z.string().min(1),
         body: bodyInputSchema,
-        fields: fieldsSchema.describe("The fields the item type's schema parses."),
+        fields: fieldsSchema.describe(
+          "The fields the item type's schema parses. The item's text goes in body, never here.",
+        ),
       }),
     )
     .output(

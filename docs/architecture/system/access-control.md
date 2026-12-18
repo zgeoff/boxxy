@@ -81,6 +81,14 @@ authenticates a call, it requires the scope that matches the effect. Keep the ef
 procedure starts changing boxxy state, because the server uses the same effect for RPC and MCP
 calls.
 
+An MCP tool's annotations follow its procedure's effect, so a client can tell a read from a write
+before it asks you to approve a call. A tool of a `read` procedure has `readOnlyHint: true`. A tool
+of a `write` procedure has `readOnlyHint: false`, and its `destructiveHint` and `idempotentHint`
+come from the tool table in `@boxxy/contract`, which the type check requires for each write tool.
+Every tool has `openWorldHint: false`: a call reads or writes boxxy's own store, and a put also runs
+the deployment's check in an evaluator the server starts. What that evaluator may reach is up to the
+install, as [evaluator isolation](../deployment/evaluator-isolation.md) says.
+
 The public door verifies the token to admit the MCP request. If middleware does not recognize a
 credential, another authenticator can still handle the call. When the OAuth middleware names the
 caller and finds a scope mismatch, it stops the chain and makes the client name available for the
@@ -140,3 +148,10 @@ When the public door rejects a request, that request never reaches the middlewar
 checks `Host` and any `Origin` sent on a `POST` against the configured values and allowed loopback
 addresses. Look in the door's security log for rejected bearer tokens. A procedure that runs can
 return a declared error such as `draft_not_found`.
+
+A declared error's `next` names the caller's next step. Over `/rpc` it holds a CLI command, such as
+`boxxy item list`. Over `/mcp` it holds a tool the server lists, such as `boxxy_item_list`, and the
+refusal holds no `next` when no tool helps, as for `call_refused`. Each declared error in
+`@boxxy/contract` names its tool or null. The server's MCP handler swaps it in, and keeps the code,
+the message and the rest of the data. When the CLI command carries the call's values, such as the
+run key to copy a try at, the message names those values too.

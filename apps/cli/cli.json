@@ -258,7 +258,7 @@
               },
               "fields": {
                 "additionalProperties": {},
-                "description": "The item's fields, as its item type's schema parsed them.",
+                "description": "The item's fields, as they were filed or last edited.",
                 "propertyNames": {
                   "type": "string"
                 },
@@ -348,7 +348,7 @@
           "type": "string"
         },
         {
-          "description": "The item's text, its one body, such as 'Logins loop after a password reset.'. Omit it to file an item with no text, or to keep the text on an edit. Fields with a body key are refused.",
+          "description": "The item's text, which the item's flow reads as its body, such as 'Logins loop after a password reset.'. It never goes in fields: fields with a body key are refused. Omit it to file an item with no text, or to keep the text on an edit.",
           "field": "body",
           "flag": "body",
           "fromFile": false,
@@ -425,7 +425,7 @@
           "type": "string"
         },
         {
-          "description": "The item's text, its one body, such as 'Logins loop after a password reset.'. Omit it to file an item with no text, or to keep the text on an edit. Fields with a body key are refused.",
+          "description": "The item's text, which the item's flow reads as its body, such as 'Logins loop after a password reset.'. It never goes in fields: fields with a body key are refused. Omit it to file an item with no text, or to keep the text on an edit.",
           "field": "body",
           "flag": "body",
           "fromFile": false,
@@ -435,7 +435,7 @@
           "type": "string"
         },
         {
-          "description": "The fields the item type's schema parses.",
+          "description": "The fields the item type's schema parses. The item's text goes in body, never here.",
           "field": "fields",
           "flag": "fields",
           "fromFile": false,
@@ -487,7 +487,7 @@
           },
           "fields": {
             "additionalProperties": {},
-            "description": "The item's fields, as its item type's schema parsed them.",
+            "description": "The item's fields, as they were filed or last edited.",
             "propertyNames": {
               "type": "string"
             },
@@ -760,7 +760,7 @@
           "type": "string"
         },
         {
-          "description": "The item's text, its one body, such as 'Logins loop after a password reset.'. Omit it to file an item with no text, or to keep the text on an edit. Fields with a body key are refused.",
+          "description": "The item's text, which the item's flow reads as its body, such as 'Logins loop after a password reset.'. It never goes in fields: fields with a body key are refused. Omit it to file an item with no text, or to keep the text on an edit.",
           "field": "body",
           "flag": "body",
           "fromFile": false,
@@ -1194,7 +1194,7 @@
           "type": "string"
         },
         {
-          "description": "The deployment's files: path to text.",
+          "description": "The deployment's files: each file's path to its text, with the entry at deployment.ts.",
           "field": "files",
           "flag": "files",
           "fromFile": false,
@@ -1310,12 +1310,14 @@
                     {
                       "type": "null"
                     }
-                  ]
+                  ],
+                  "description": "How many fresh runs in the run's pool rank ahead of it and fit under the limits; null when the run is going or used up, or has no pool."
                 },
                 "key": {
                   "type": "string"
                 },
                 "limits": {
+                  "description": "Each full limit that counts the run while it waits; empty otherwise.",
                   "items": {
                     "additionalProperties": false,
                     "properties": {
@@ -1339,6 +1341,7 @@
                   "type": "array"
                 },
                 "pool": {
+                  "description": "The pool that takes the run; null when no pool takes it.",
                   "type": ["string", "null"]
                 },
                 "returned": {
