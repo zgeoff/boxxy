@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.11.2](https://github.com/zgeoff/boxxy/compare/@boxxy/contract@0.11.1...@boxxy/contract@0.11.2) (2026-12-18)
+
+### Bug Fixes
+
+- **contract:** drop the base commit that draft.put ignores
+  ([ed1b939](https://github.com/zgeoff/boxxy/commit/ed1b939d185a578271bc8ea6107d5dbf7b62b0db))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/model bumped to 0.11.2
+
 ## [0.11.1](https://github.com/zgeoff/boxxy/compare/@boxxy/contract@0.11.0...@boxxy/contract@0.11.1) (2026-12-18)
 
 ### Miscellaneous Chores

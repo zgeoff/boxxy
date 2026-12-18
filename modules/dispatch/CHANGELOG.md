@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.11.2](https://github.com/zgeoff/boxxy/compare/@boxxy/dispatch@0.11.1...@boxxy/dispatch@0.11.2) (2026-12-18)
+
+### Miscellaneous Chores
+
+- **@boxxy/dispatch:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/content-hash bumped to 0.11.2
+    - @boxxy/engine bumped to 0.11.2
+    - @boxxy/kit bumped to 0.11.2
+    - @boxxy/model bumped to 0.11.2
+
 ## [0.11.1](https://github.com/zgeoff/boxxy/compare/@boxxy/dispatch@0.11.0...@boxxy/dispatch@0.11.1) (2026-12-18)
 
 ### Bug Fixes
