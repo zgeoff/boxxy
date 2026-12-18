@@ -2,20 +2,18 @@
 
 ## [0.10.2](https://github.com/zgeoff/boxxy/compare/@boxxy/versions@0.10.1...@boxxy/versions@0.10.2) (2026-12-18)
 
-
 ### Miscellaneous Chores
 
-* **@boxxy/versions:** Synchronize boxxy versions
-
+- **@boxxy/versions:** Synchronize boxxy versions
 
 ### Dependencies
 
-* The following workspace dependencies were updated
-  * dependencies
-    * @boxxy/content-hash bumped to 0.10.2
-    * @boxxy/engine bumped to 0.10.2
-    * @boxxy/kit bumped to 0.10.2
-    * @boxxy/model bumped to 0.10.2
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/content-hash bumped to 0.10.2
+    - @boxxy/engine bumped to 0.10.2
+    - @boxxy/kit bumped to 0.10.2
+    - @boxxy/model bumped to 0.10.2
 
 ## [0.10.1](https://github.com/zgeoff/boxxy/compare/@boxxy/versions@0.10.0...@boxxy/versions@0.10.1) (2026-12-18)
 
