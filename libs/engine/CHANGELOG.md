@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.10.2](https://github.com/zgeoff/boxxy/compare/@boxxy/engine@0.10.1...@boxxy/engine@0.10.2) (2026-12-18)
+
+### Bug Fixes
+
+- refuse a body key in an item's fields
+  ([f95a4e7](https://github.com/zgeoff/boxxy/commit/f95a4e70ae1478c0cdf6c624e0cef1f0704c6848))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/content-hash bumped to 0.10.2
+    - @boxxy/kit bumped to 0.10.2
+    - @boxxy/model bumped to 0.10.2
+
 ## [0.10.1](https://github.com/zgeoff/boxxy/compare/@boxxy/engine@0.10.0...@boxxy/engine@0.10.1) (2026-12-18)
 
 ### Features
