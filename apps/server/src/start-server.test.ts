@@ -2301,7 +2301,7 @@ test('it returns an attempt whose saved version no longer loads, asks its worker
 
   expect({
     settled,
-    returned: returned.map((fact) => ({ reason: fact['reason'], version: fact.version })),
+    returned: returned.map((fact) => ({ reason: fact.reason, version: fact.version })),
     stopped: ctx.outside.stops.length,
     loadLog: lines.filter((line) => line.startsWith('the saved version')),
   }).toStrictEqual({

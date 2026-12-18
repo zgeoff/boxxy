@@ -1009,7 +1009,9 @@ test('it fails a put whose save fails, and keeps the live version the put would 
     files: ctx.buildFiles({ outcomes: ctx.widenedOutcomes }),
   });
 
-  await expect(widened).rejects.toThrow('the store is full');
+  const failure = await widened.catch((error: unknown) => error);
+
+  expect(failure).toStrictEqual(new Error('the store is full'));
 
   ctx.failSaves(false);
 
