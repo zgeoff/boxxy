@@ -6,18 +6,18 @@ export interface ScriptedSender<Answer> {
 // A request that answers each send with the script's next answer, rejects a send past the script,
 // and counts its sends.
 export function createScriptedSender<Answer>(answers: readonly Answer[]): ScriptedSender<Answer> {
-  const pending = [...answers];
+  const replies = answers.map((answer) => () => Promise.resolve(answer));
   let sends = 0;
 
   return {
     send: () => {
+      const reply = replies[sends];
+
       sends += 1;
 
-      const answer = pending.shift();
-
-      return answer === undefined
+      return reply === undefined
         ? Promise.reject(new Error('the request was sent more times than its script answers'))
-        : Promise.resolve(answer);
+        : reply();
     },
     readSendCount: () => sends,
   };

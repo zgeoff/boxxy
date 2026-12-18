@@ -11,6 +11,12 @@ test('it answers each send with the next answer, and counts the sends', async ()
   });
 });
 
+test('it answers undefined when the script holds it', () => {
+  const sender = createScriptedSender([undefined]);
+
+  expect(sender.send()).resolves.toBeUndefined();
+});
+
 test('it rejects a send past the script', async () => {
   const sender = createScriptedSender(['first']);
 

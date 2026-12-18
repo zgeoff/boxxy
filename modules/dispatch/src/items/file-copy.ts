@@ -1,13 +1,13 @@
 import { findBodyInFields } from '@boxxy/engine';
-import type { Evaluation, Evaluator, FlowFault, Result } from '@boxxy/engine';
+import type { Evaluation, Evaluator, FlowFault } from '@boxxy/engine';
 import type { HistoryEntry } from '@boxxy/model';
 import { toUnscopedEntry } from '../evaluations/to-unscoped-entry.ts';
 import type { DispatchStore, FiledBy, StoredItem } from '../types.ts';
 import { isRouteTimedOut } from '../utils/is-route-timed-out.ts';
 import { isTimedOut } from '../utils/is-timed-out.ts';
 import { writeFiling } from '../utils/write-filing.ts';
-import { findWantedStart } from './find-wanted-start.ts';
 import { makeTimeoutRetry } from './make-timeout-retry.ts';
+import { pickReplayMove } from './pick-replay-move.ts';
 
 export interface FileCopyInput {
   readonly store: DispatchStore;
@@ -95,32 +95,28 @@ export async function fileCopy(input: FileCopyInput): Promise<Copied> {
 
     return retry(
       () => input.evaluator.evaluate(request),
-      (evaluation) => findTimeout(evaluation) !== undefined,
+      (evaluation) => evaluation.faults.some((fault) => isTimedOut(fault)),
     );
   };
 
   const evaluation = await evaluateAt(cut.history);
 
-  const timeout = findTimeout(evaluation);
+  const move = pickReplayMove(evaluation, input.at);
 
-  if (timeout !== undefined) {
-    return { kind: 'refused', itemType: past.type, fault: timeout };
+  if (move.kind === 'refuse') {
+    return { kind: 'refused', itemType: past.type, fault: move.fault };
   }
 
-  const start = findWantedStart(evaluation, input.at);
-
-  if (start === null) {
+  if (move.kind === 'not-wanted') {
     return { kind: 'not-wanted' };
   }
 
-  if (start.continues !== null) {
-    const first = await readChainStart(input, start.continues, evaluateAt);
+  if (move.kind === 'continue') {
+    const chain = await readChainStart(input, move.continues, evaluateAt);
 
-    if (!first.ok) {
-      return { kind: 'refused', itemType: past.type, fault: first.failure };
-    }
-
-    return { kind: 'continues', continues: start.continues, first: first.value };
+    return chain.kind === 'refused'
+      ? { kind: 'refused', itemType: past.type, fault: chain.fault }
+      : { kind: 'continues', continues: move.continues, first: chain.first };
   }
 
   await input.store.withTransaction(async (transaction) => {
@@ -156,9 +152,9 @@ function toItemBase(key: string, past: StoredItem) {
   return { key, type: past.type, title: past.title, body: past.body ?? '', fields: past.fields };
 }
 
-function findTimeout(evaluation: Evaluation): FlowFault | undefined {
-  return evaluation.faults.find((fault) => isTimedOut(fault));
-}
+type ChainStart =
+  | { readonly kind: 'found'; readonly first: string }
+  | { readonly kind: 'refused'; readonly fault: FlowFault };
 
 // The first key of the chain of sessions that ends at the key, each run's `continues` read over the
 // history up to its first claim. A flow can order two runs both ways, so the walk stops at a repeat.
@@ -166,7 +162,7 @@ async function readChainStart(
   input: FileCopyInput,
   key: string,
   evaluateAt: (history: readonly HistoryEntry[]) => Promise<Evaluation>,
-): Promise<Result<string, FlowFault>> {
+): Promise<ChainStart> {
   const seen = new Set<string>();
 
   let first = key;
@@ -181,25 +177,23 @@ async function readChainStart(
     );
 
     if (cut === null) {
-      return { ok: true, value: first };
+      return { kind: 'found', first };
     }
 
     const evaluation = await evaluateAt(cut.history);
 
-    const timeout = findTimeout(evaluation);
+    const move = pickReplayMove(evaluation, current);
 
-    if (timeout !== undefined) {
-      return { ok: false, failure: timeout };
+    if (move.kind === 'refuse') {
+      return { kind: 'refused', fault: move.fault };
     }
 
-    const continues = findWantedStart(evaluation, current)?.continues ?? null;
-
-    if (continues === null) {
-      return { ok: true, value: first };
+    if (move.kind !== 'continue') {
+      return { kind: 'found', first };
     }
 
-    first = continues;
+    first = move.continues;
   }
 
-  return { ok: true, value: first };
+  return { kind: 'found', first };
 }

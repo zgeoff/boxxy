@@ -385,7 +385,7 @@ async function setupTest() {
     readEvaluation: (item: string) => read((transaction) => transaction.readEvaluation(item)),
     readOpenAttempts,
 
-    tickOpenAttempt: async (worker: ScriptedWorker, now: number) => {
+    tickOpenAttempt: async (worker: ScriptedWorker, nowMs: number) => {
       const [attempt] = await readOpenAttempts();
 
       invariant(attempt !== undefined, 'the store holds no open attempt');
@@ -395,7 +395,7 @@ async function setupTest() {
         worker,
         attempt,
         timeoutMinutes: null,
-        now,
+        now: nowMs,
         plugin: 'writing',
         pluginSettings: {},
         readStartRequest: () =>
@@ -641,10 +641,13 @@ test.each(['route', 'evaluate'] as const)(
       now: 4000,
     });
 
-    expect(copied).toStrictEqual({
-      kind: 'refused',
-      itemType: 'note',
-      fault: { kind: 'timed-out', limitMs: 100, request },
+    expect({ copied, sends: scripted.readSendCount(request) }).toStrictEqual({
+      copied: {
+        kind: 'refused',
+        itemType: 'note',
+        fault: { kind: 'timed-out', limitMs: 100, request },
+      },
+      sends: 3,
     });
 
     const item = await ctx.readItem('try/t_1');
@@ -700,7 +703,7 @@ test('#fileCopy sends a replay that threw once, and files nothing', async () => 
   await ctx.refresh(live, 2000);
   await ctx.claim(3000);
 
-  const scripted = createScriptedEvaluator(ctx.versions, { evaluate: ['threw', 'answered'] });
+  const scripted = createScriptedEvaluator(ctx.versions, { evaluate: ['threw', 'pass-through'] });
 
   const copied = await fileCopy({
     store: ctx.store,
@@ -756,7 +759,7 @@ test("#fileCopy names the chain's first key when a replay at an earlier run of t
   await ctx.claim(9000);
 
   const scripted = createScriptedEvaluator(ctx.versions, {
-    evaluate: ['answered', 'timed-out', 'timed-out', 'answered'],
+    evaluate: ['pass-through', 'timed-out', 'timed-out', 'pass-through'],
   });
 
   const copied = await fileCopy({
@@ -798,7 +801,7 @@ test("#fileCopy refuses with the timed-out fault when the replay at an earlier r
   await ctx.claim(6000);
 
   const scripted = createScriptedEvaluator(ctx.versions, {
-    evaluate: ['answered', 'timed-out', 'timed-out', 'timed-out'],
+    evaluate: ['pass-through', 'timed-out', 'timed-out', 'timed-out'],
   });
 
   const copied = await fileCopy({
@@ -813,10 +816,13 @@ test("#fileCopy refuses with the timed-out fault when the replay at an earlier r
     now: 7000,
   });
 
-  expect(copied).toStrictEqual({
-    kind: 'refused',
-    itemType: 'note',
-    fault: { kind: 'timed-out', limitMs: 100, request: 'evaluate' },
+  expect({ copied, replays: scripted.readSendCount('evaluate') }).toStrictEqual({
+    copied: {
+      kind: 'refused',
+      itemType: 'note',
+      fault: { kind: 'timed-out', limitMs: 100, request: 'evaluate' },
+    },
+    replays: 4,
   });
 });
 

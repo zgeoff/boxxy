@@ -21,9 +21,10 @@ export function buildFilingRefusal(
     });
   }
 
-  const message = `The item type ${itemType} files no item: ${formatFault(fault)}`;
+  const lines = `The item type ${itemType} files no item: ${formatFault(fault)}`
+    .split(/[\n\r\u2028\u2029]/u)
+    .map((line) => line.trim())
+    .filter((line) => line !== '');
 
-  return new ORPCError('BAD_REQUEST', {
-    message: message.replaceAll(/\s*[\n\r\u2028\u2029]+\s*/gu, ' '),
-  });
+  return new ORPCError('BAD_REQUEST', { message: lines.join(' ') });
 }

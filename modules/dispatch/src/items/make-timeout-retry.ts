@@ -1,4 +1,4 @@
-import { maxEvaluationTimeouts } from '../constants.ts';
+import { maxEvaluatorTimeouts } from '../constants.ts';
 
 // A loaded host can time out an evaluator request with nothing wrong in the deployment, so a filing
 // sends one again. Its requests share one count of timeouts, so a filing that sends several
@@ -15,7 +15,7 @@ export function makeTimeoutRetry() {
     while (isAnswerTimedOut(answer)) {
       timeouts += 1;
 
-      if (timeouts >= maxEvaluationTimeouts) {
+      if (timeouts >= maxEvaluatorTimeouts) {
         return answer;
       }
 

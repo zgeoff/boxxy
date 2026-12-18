@@ -1,6 +1,6 @@
 import type { Evaluation, Evaluator, FlowFault } from '@boxxy/engine';
 
-export type ScriptedAnswer = 'timed-out' | 'threw' | 'answered';
+export type ScriptedAnswer = 'timed-out' | 'threw' | 'pass-through';
 
 export interface EvaluatorScript {
   readonly route?: readonly ScriptedAnswer[];
@@ -14,8 +14,8 @@ export interface ScriptedEvaluator extends Pick<Evaluator, 'route' | 'evaluate'>
 }
 
 // An evaluator that answers each route and each evaluation with the next answer of its request's
-// script, `answered` and every request past the script by passing it to `evaluator`, and counts
-// each request it receives.
+// script, and counts each request it receives. It passes a `pass-through` request, and every request
+// past the script, to `evaluator`.
 export function createScriptedEvaluator(
   evaluator: Pick<Evaluator, 'route' | 'evaluate'>,
   script: EvaluatorScript,
@@ -26,9 +26,9 @@ export function createScriptedEvaluator(
   const takeFault = (request: ScriptedRequest): FlowFault | null => {
     sends[request] += 1;
 
-    const answer = pending[request].shift() ?? 'answered';
+    const answer = pending[request].shift() ?? 'pass-through';
 
-    if (answer === 'answered') {
+    if (answer === 'pass-through') {
       return null;
     }
 
