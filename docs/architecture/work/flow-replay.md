@@ -39,8 +39,8 @@ with a message that asks for a fresh try with the text in `body`. `item.edit` re
 with a `body` key the same way, before the item type's schema parses them. A flow's filing of a new
 item whose fields hold a `body` key fails routing, so refresh holds the filing item with a
 `filing-refused` fault and files nothing. `item.why` returns that fault in `faults`, with a message
-that names the filing's key and its issue. A missing item type, route result with the wrong shape or failed evaluator
-also stops filing before the item and its `item.filed` fact can commit.
+that names the filing's key and its issue. A missing item type, route result with the wrong shape or
+failed evaluator also stops filing before the item and its `item.filed` fact can commit.
 
 When a caller passes a key that's already in use to `item.file`, the server returns `filed: false`
 before routing, even without a live version, unless the fields hold a `body` key, which it refuses

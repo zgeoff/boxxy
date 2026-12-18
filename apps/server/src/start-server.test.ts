@@ -893,10 +893,8 @@ test('it holds a flow that files an item with a body in its fields, and stores n
     faults: [
       {
         kind: 'filing-refused',
-        key: 'part/1',
-        issues: [
-          "fields.body: put the item's text in the top-level body field, the item's one body",
-        ],
+        message:
+          "the filing part/1 was refused: fields.body: put the item's text in the top-level body field, the item's one body",
       },
     ],
   });
@@ -1133,7 +1131,6 @@ test('it explains an item held on a key whose attempts ran out', async () => {
     reads: ['stamp/1'],
     verdict: { kind: 'hold', reason: expect.any(String), key: 'stamp/1' },
     awaits: [],
-    faults: [],
     wanted: [{ key: 'stamp/1', state: 'used-up', pool: null, ahead: null, limits: [] }],
     faults: [],
   });
