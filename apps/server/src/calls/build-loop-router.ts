@@ -1,4 +1,5 @@
 import { fileCopy, fileItem } from '@boxxy/dispatch';
+import { findBodyInFields } from '@boxxy/engine';
 import type { AnyORPCError } from '@orpc/server';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
@@ -148,6 +149,15 @@ export function buildLoopRouter(
             const tryID = `t_${crypto.randomUUID().replaceAll('-', '').slice(0, 12)}`;
             const key = `try/${tryID}`;
 
+            // checked before the live version, so a try with misplaced text hears where it belongs
+            const misplaced = 'type' in input ? findBodyInFields(input.fields) : null;
+
+            if ('type' in input && misplaced !== null) {
+              throw options.errors.fields_refused({
+                message: `The item type ${input.type} refuses the fields: ${misplaced}`,
+              });
+            }
+
             // dispatch refreshes and claims nothing until the server keeps a live version again
             const live = getCallVersion(dependencies, { kind: 'live' });
 
@@ -174,6 +184,12 @@ export function buildLoopRouter(
                   options.errors.try_key_not_wanted({
                     message: `${input.from} never ran ${input.at}, so no copy cuts there.`,
                     data: { next: `boxxy history pull ${input.from}` },
+                  }),
+                )
+                .with({ kind: 'body-in-fields' }, () =>
+                  options.errors.fields_refused({
+                    message: `The past item ${input.from} holds its text in fields.body, which no item filed now may hold, so a try can't copy it. File a fresh try on the draft with the text in the top-level body field: --body on boxxy try.`,
+                    data: { next: 'boxxy try --help' },
                   }),
                 )
                 .with({ kind: 'refused' }, (refused) =>

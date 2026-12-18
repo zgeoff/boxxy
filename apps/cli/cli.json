@@ -348,6 +348,7 @@
           "type": "string"
         },
         {
+          "description": "The item's text, its one body, such as 'Logins loop after a password reset.'. Omit it to file an item with no text, or to keep the text on an edit. Fields with a body key are refused.",
           "field": "body",
           "flag": "body",
           "fromFile": false,
@@ -424,6 +425,7 @@
           "type": "string"
         },
         {
+          "description": "The item's text, its one body, such as 'Logins loop after a password reset.'. Omit it to file an item with no text, or to keep the text on an edit. Fields with a body key are refused.",
           "field": "body",
           "flag": "body",
           "fromFile": false,
@@ -758,6 +760,7 @@
           "type": "string"
         },
         {
+          "description": "The item's text, its one body, such as 'Logins loop after a password reset.'. Omit it to file an item with no text, or to keep the text on an edit. Fields with a body key are refused.",
           "field": "body",
           "flag": "body",
           "fromFile": false,
@@ -1245,6 +1248,25 @@
             },
             "type": "array"
           },
+          "faults": {
+            "description": "Each fault of that evaluation, which holds the item with `flow fault`.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "kind": {
+                  "description": "The kind of fault, such as `timed-out` or `threw`.",
+                  "type": "string"
+                },
+                "message": {
+                  "description": "What went wrong, such as `the route passed the 100 ms limit`.",
+                  "type": "string"
+                }
+              },
+              "required": ["kind", "message"],
+              "type": "object"
+            },
+            "type": "array"
+          },
           "flow": {
             "type": "string"
           },
@@ -1319,18 +1341,40 @@
                 "pool": {
                   "type": ["string", "null"]
                 },
+                "returned": {
+                  "anyOf": [
+                    {
+                      "description": "Why the attempt ended through no fault of the work.",
+                      "enum": ["capacity", "host-unavailable", "usage-limit", "lost"],
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The reason of the run's newest return since its latest retry, such as `host-unavailable`; null when it has none, or when the store recorded no reason for it."
+                },
                 "state": {
                   "enum": ["wanted", "going", "used-up"],
                   "type": "string"
                 }
               },
-              "required": ["key", "state", "pool", "ahead", "limits"],
+              "required": ["key", "state", "pool", "ahead", "limits", "returned"],
               "type": "object"
             },
             "type": "array"
           }
         },
-        "required": ["version", "flow", "trigger", "reads", "verdict", "awaits", "wanted"],
+        "required": [
+          "version",
+          "flow",
+          "trigger",
+          "reads",
+          "verdict",
+          "awaits",
+          "wanted",
+          "faults"
+        ],
         "type": "object"
       },
       "path": "item.why",

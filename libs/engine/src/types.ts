@@ -1,5 +1,7 @@
 import type { AnyFlow, AnyItemType, Filing, ItemBase, SortKey } from '@boxxy/kit';
-import type { HistoryEntry } from '@boxxy/model';
+import type { HistoryEntry, ReturnReason } from '@boxxy/model';
+import type { z } from 'zod';
+import type { flowFaultSchema, timedRequestSchema } from './faults/flow-fault-schema.ts';
 
 // The effect that holds a key: a step's run or a filed item.
 export type GoingEffect =
@@ -23,13 +25,20 @@ export interface EvaluateInput {
   // the effect that holds the key, so the replay check sees a claim before its history entry.
   readonly going: readonly { readonly key: string; readonly effect: GoingEffect }[];
 
-  // Each key's count of `attempt.returned` facts since its latest `retry` entry, because a returned
-  // attempt writes no history entry. A key with no returns is left out.
-  readonly returned: Readonly<Record<string, number>>;
+  // Each key's returns since its latest `retry` entry, because a returned attempt writes no history
+  // entry. A key with no returns is left out.
+  readonly returned: Readonly<Record<string, KeyReturns>>;
 
   // Runs every microtask the flow queues, and every microtask those queue. The evaluator passes it
   // in, because a pure lib can't reach the runtime's queue.
   readonly drain: () => Promise<void> | void;
+}
+
+export interface KeyReturns {
+  readonly count: number;
+
+  // null for a return the store recorded no reason for
+  readonly lastReason: ReturnReason | null;
 }
 
 export interface Evaluation {
@@ -127,47 +136,6 @@ export type EvaluationVerdict =
   | { readonly kind: 'hold'; readonly reason: string; readonly key: string | null }
   | { readonly kind: 'end'; readonly reason: string; readonly value?: unknown };
 
-// `held` and `asked` in `key-reused`: the effect the key already names and the one the flow asked
-// for, each `step <name>`, `filing` or `report <name>`
-export type FlowFault =
-  | { readonly kind: 'threw'; readonly message: string }
+export type TimedRequest = z.output<typeof timedRequestSchema>;
 
-  // set by the server, never by `evaluate`
-  | { readonly kind: 'timed-out'; readonly limitMs: number }
-
-  // pending after the drain with no handle or message pending
-  | { readonly kind: 'foreign-await' }
-  | {
-      readonly kind: 'key-reused';
-      readonly key: string;
-      readonly held: string;
-      readonly asked: string;
-    }
-  | {
-      readonly kind: 'input-refused';
-      readonly key: string;
-      readonly step: string;
-      readonly issues: readonly string[];
-    }
-  | {
-      readonly kind: 'report-refused';
-      readonly key: string;
-      readonly report: string;
-      readonly issues: readonly string[];
-    }
-
-  // the item's fields
-  | { readonly kind: 'fields-refused'; readonly issues: readonly string[] }
-  | { readonly kind: 'continues-unknown'; readonly key: string; readonly continues: string }
-
-  // its worker can't continue
-  | { readonly kind: 'cannot-continue'; readonly key: string; readonly recipe: string }
-
-  // set by the refresh loop, which knows the version's item types
-  | { readonly kind: 'unknown-item-type'; readonly key: string; readonly filedType: string }
-
-  // set by the refresh loop: the filed item's fields
-  | { readonly kind: 'filing-refused'; readonly key: string; readonly issues: readonly string[] }
-
-  // from the explorer alone: every run settled, and the flow neither ended, held nor asked for more
-  | { readonly kind: 'stuck'; readonly path: readonly string[] };
+export type FlowFault = z.output<typeof flowFaultSchema>;

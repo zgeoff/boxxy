@@ -33,10 +33,10 @@ middleware chain refuses a call, the server records `call.refused` and skips the
 [access checks and delegated calls](system/access-control.md) before changing this boundary.
 
 With `item.file`, the caller gets confirmation of a new filing once the server commits the item and
-its filing fact. If middleware accepts the call and the key exists, the server returns
-`filed: false` even without a live version. To file a new key, the server needs a live version and
-must route the item successfully. Evaluate outside the write transaction. Discard results if the
-item's change count differs from what refresh read. See
+its filing fact. If middleware accepts the call, the fields hold no `body` key and the key exists,
+the server returns `filed: false` even without a live version. To file a new key, the server needs a
+live version and must route the item successfully. Evaluate outside the write transaction. Discard
+results if the item's change count differs from what refresh read. See
 [flow selection and replay](work/flow-replay.md).
 
 Dispatch claims stored wanted runs. It reserves seats and records the attempt and its claim fact in

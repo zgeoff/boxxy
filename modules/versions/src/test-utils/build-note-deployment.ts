@@ -21,6 +21,9 @@ export interface NoteDeploymentOptions {
 
   // true: the `writer` worker can continue an earlier run's session
   readonly canContinue?: boolean;
+
+  // the draft recipe's budget of returns; the kit's default when left out
+  readonly returnedMax?: number;
 }
 
 // The source of one CommonJS deployment for the fake bundler: a `writing` plug-in with a `draft`
@@ -43,7 +46,7 @@ const draftV1 = kit.defineRecipe(draft, {
   name: 'draft-v1',
   worker: writer,
   settings: { prompt: ${JSON.stringify(options.prompt ?? 'prompts/draft.md')} },
-  attempts: 2,
+  attempts: 2,${options.returnedMax === undefined ? '' : `\n  returnedMax: ${options.returnedMax},`}
   timeoutMinutes: null,
 });
 const write = kit.defineFlow({

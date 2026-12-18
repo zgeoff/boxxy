@@ -1,5 +1,6 @@
 export { buildStartRequest } from './attempts/build-start-request.ts';
 export { cancelRun } from './attempts/cancel-run.ts';
+export { readAttempt } from './attempts/read-attempt.ts';
 export { retryRun } from './attempts/retry-run.ts';
 export { runAttemptTick } from './attempts/run-attempt-tick.ts';
 export { runForgets } from './attempts/run-forgets.ts';
@@ -8,6 +9,7 @@ export { writeRetry } from './attempts/write-retry.ts';
 export { claimNext } from './claims/claim-next.ts';
 export { collectRecipeRanWith } from './evaluations/collect-recipe-ran-with.ts';
 export { collectWantedRuns } from './evaluations/collect-wanted-runs.ts';
+export { createEvaluationTimeouts } from './evaluations/create-evaluation-timeouts.ts';
 export { runRefresh } from './evaluations/run-refresh.ts';
 export { writeEvaluation } from './evaluations/write-evaluation.ts';
 export { closeItem } from './items/close-item.ts';
@@ -73,6 +75,7 @@ export type {
   ItemEnd,
   ItemsRead,
   ItemWrite,
+  KeyReturns,
   OutboxCursor,
   OutboxReader,
   PoolBackoff,

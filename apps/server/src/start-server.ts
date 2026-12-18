@@ -1,3 +1,4 @@
+import { readAttempt } from '@boxxy/dispatch';
 import { createSubprocessHost } from '@boxxy/evaluator-subprocess';
 import { createVersions } from '@boxxy/versions';
 import { systemClock, toExactOptional } from '@zgeoff/std';
@@ -36,6 +37,14 @@ export async function startServer(parts: ServerParts): Promise<RunningServer> {
   if (refusals.length > 0) {
     throw new Error(`the server can't start: ${refusals.join('; ')}`);
   }
+
+  const dispatchMs = parts.loopIntervals?.dispatchMs ?? dispatchIntervalMs;
+  const sendMs = parts.loopIntervals?.sendMs ?? sendIntervalMs;
+
+  invariant(
+    dispatchMs > 0 && sendMs > 0,
+    'a loop rest of 0 ms or less would run its loop flat out',
+  );
 
   const clock = systemClock;
   const log = writeLogLine;
@@ -96,11 +105,7 @@ export async function startServer(parts: ServerParts): Promise<RunningServer> {
     functions: new Map(parts.plugins.flatMap((plugin) => Object.entries(plugin.functions))),
     clock,
     readTimeoutMinutes: async (attemptId) => {
-      const attempt = await parts.store.withTransaction((transaction) =>
-        transaction.readAttempt(attemptId),
-      );
-
-      invariant(attempt, `the store holds no attempt ${attemptId}`);
+      const attempt = await readAttempt(parts.store, attemptId);
 
       const version = findVersion(attempt.version);
       const recipe = version?.manifest.recipes.find((each) => each.name === attempt.recipe);
@@ -132,25 +137,17 @@ export async function startServer(parts: ServerParts): Promise<RunningServer> {
 
   const stops = [
     startLoop(
-      { name: 'dispatch', runPass: dispatcher.runPass, intervalMs: dispatchIntervalMs },
+      { name: 'dispatch', runPass: dispatcher.runPass, intervalMs: dispatchMs },
       clock,
       log,
     ),
-    startLoop(
-      { name: 'outbox sender', runPass: sendOutbox, intervalMs: sendIntervalMs },
-      clock,
-      log,
-    ),
-    startLoop(
-      { name: 'try ends', runPass: tries.runPass, intervalMs: dispatchIntervalMs },
-      clock,
-      log,
-    ),
+    startLoop({ name: 'outbox sender', runPass: sendOutbox, intervalMs: sendMs }, clock, log),
+    startLoop({ name: 'try ends', runPass: tries.runPass, intervalMs: dispatchMs }, clock, log),
     startLoop(
       {
         name: 'draft expiry',
         runPass: makeExpiryPass({ store: parts.store, drafts, clock }),
-        intervalMs: dispatchIntervalMs,
+        intervalMs: dispatchMs,
       },
       clock,
       log,

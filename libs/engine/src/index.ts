@@ -1,5 +1,8 @@
 export { describeThrown } from './describe-thrown.ts';
+export { flowFaultSchema } from './faults/flow-fault-schema.ts';
+export { formatFault } from './faults/format-fault.ts';
 export { evaluate } from './evaluate.ts';
+export { findBodyInFields } from './find-body-in-fields.ts';
 export { collectPlaces } from './places/collect-places.ts';
 export { isMatched } from './places/is-matched.ts';
 export { route } from './route.ts';
@@ -12,11 +15,13 @@ export type {
   FlowFault,
   GoingEffect,
   Intent,
+  KeyReturns,
   OrderedRun,
   Result,
   RouteInput,
   Routed,
   RunPlace,
+  TimedRequest,
 } from './types.ts';
 
 export type {

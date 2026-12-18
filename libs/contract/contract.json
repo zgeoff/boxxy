@@ -2023,7 +2023,7 @@
       },
       "~mcp/tool": {
         "name": "boxxy_item_edit",
-        "description": "Changes a live item's title, body or fields, and returns the item's key with what changed. Use it to correct or add to an item after it is filed. To send a flow a message, use boxxy_item_send. The fields you pass replace the old fields whole, and it refuses fields the item type's schema refuses and an item that has ended."
+        "description": "Changes a live item's title, body or fields, and returns the item's key with what changed. Use it to correct or add to an item after it is filed. To send a flow a message, use boxxy_item_send. The fields you pass replace the old fields whole. Put the item's text in body. It refuses fields the item type's schema refuses, fields with a body key, and an item that has ended."
       }
     },
     "input": [
@@ -2041,6 +2041,7 @@
             "minLength": 1
           },
           "body": {
+            "description": "The item's text, its one body, such as 'Logins loop after a password reset.'. Omit it to file an item with no text, or to keep the text on an edit. Fields with a body key are refused.",
             "type": "string"
           },
           "fields": {
@@ -2109,7 +2110,7 @@
         }
       },
       "fields_refused": {
-        "message": "The item type's schema refuses the fields.",
+        "message": "The item type's schema refuses the fields, or the fields hold a body key, whose text belongs in the top-level body.",
         "data": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "type": "object",
@@ -2203,7 +2204,7 @@
       },
       "~mcp/tool": {
         "name": "boxxy_item_file",
-        "description": "Files an item of an item type with a title and fields, and returns the item's key and whether this call filed it. Use it to give boxxy new work, with a stable key of your own, such as idea/login-loop, so a repeat of the call files nothing. To change an item already filed, use boxxy_item_edit. It refuses fields that the item type's schema refuses."
+        "description": "Files an item of an item type with a title and fields, and returns the item's key and whether this call filed it. Use it to give boxxy new work, with a stable key of your own, such as idea/login-loop, so a repeat of the call files nothing. To change an item already filed, use boxxy_item_edit. Put the item's text in body. It refuses fields that the item type's schema refuses, and fields with a body key."
       }
     },
     "input": [
@@ -2226,6 +2227,7 @@
             "minLength": 1
           },
           "body": {
+            "description": "The item's text, its one body, such as 'Logins loop after a password reset.'. Omit it to file an item with no text, or to keep the text on an edit. Fields with a body key are refused.",
             "type": "string"
           },
           "fields": {
@@ -2289,7 +2291,7 @@
         }
       },
       "fields_refused": {
-        "message": "The item type's schema refuses the fields.",
+        "message": "The item type's schema refuses the fields, or the fields hold a body key, whose text belongs in the top-level body.",
         "data": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "type": "object",
@@ -2877,7 +2879,7 @@
       },
       "~mcp/tool": {
         "name": "boxxy_item_why",
-        "description": "Says why an item is where it is: the version and flow that evaluated it, the fact that caused that evaluation, the keys it read, its verdict, the messages it waits on, and each wanted run with its state, its pool, the runs ahead of it and each full limit it counts in. Use it when an item seems stuck or a run has not started. To get the item's whole history, use boxxy_history_pull. It reads what boxxy stored when it decided, and evaluates nothing."
+        "description": "Says why an item is where it is: the version and flow that evaluated it, the fact that caused that evaluation, the keys it read, its verdict, the faults it found, the messages it waits on, and each wanted run with its state, its pool, the runs ahead of it and each full limit it counts in. Use it when an item seems stuck or a run has not started. To get the item's whole history, use boxxy_history_pull. It reads what boxxy stored when it decided, and evaluates nothing."
       }
     },
     "input": [
@@ -2984,14 +2986,55 @@
                     "required": ["name", "max", "held"],
                     "additionalProperties": false
                   }
+                },
+                "returned": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": ["capacity", "host-unavailable", "usage-limit", "lost"],
+                      "description": "Why the attempt ended through no fault of the work."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The reason of the run's newest return since its latest retry, such as `host-unavailable`; null when it has none, or when the store recorded no reason for it."
                 }
               },
-              "required": ["key", "state", "pool", "ahead", "limits"],
+              "required": ["key", "state", "pool", "ahead", "limits", "returned"],
               "additionalProperties": false
             }
+          },
+          "faults": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "description": "The kind of fault, such as `timed-out` or `threw`."
+                },
+                "message": {
+                  "type": "string",
+                  "description": "What went wrong, such as `the route passed the 100 ms limit`."
+                }
+              },
+              "required": ["kind", "message"],
+              "additionalProperties": false
+            },
+            "description": "Each fault of that evaluation, which holds the item with `flow fault`."
           }
         },
-        "required": ["version", "flow", "trigger", "reads", "verdict", "awaits", "wanted"],
+        "required": [
+          "version",
+          "flow",
+          "trigger",
+          "reads",
+          "verdict",
+          "awaits",
+          "wanted",
+          "faults"
+        ],
         "additionalProperties": false
       }
     ],
@@ -3229,7 +3272,7 @@
       },
       "~mcp/tool": {
         "name": "boxxy_run_retry",
-        "description": "Reopens an item's used-up run key with a fresh budget of attempts, and returns the item and the key. Use it after you fix what made every attempt under the key fail. To find an item's run keys, use boxxy_item_why. It refuses a key that still has attempts left, and an item that has ended."
+        "description": "Reopens the run key an item is held on with a fresh budget of attempts, and returns the item and the key. Use it after you fix what held the item, such as a key whose attempts all failed or a key the flow named when it held. To find the key, use boxxy_item_why. It refuses a key the item isn't held on, and an item that has ended."
       }
     },
     "input": [
@@ -3357,7 +3400,7 @@
         }
       },
       "key_not_used_up": {
-        "message": "The run under that key has attempts left, so it needs no retry.",
+        "message": "The item is not held on that key, so the run needs no retry.",
         "data": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "type": "object",
@@ -3423,7 +3466,7 @@
       },
       "~mcp/tool": {
         "name": "boxxy_try_file",
-        "description": "Files a try item on a draft, and returns the try's id and the try item's key. Pass type, title and fields to file a new item that runs from its first step, or pass from and at to copy a past item's history up to its first attempt under at, so the draft's flow runs that step again. Use it to try a deployment change on real work beside the live version. To compare the try's runs with the past ones, use boxxy_try_get. A copy refuses a key the draft's flow doesn't ask for after the copied history, and a key whose run continues another run's session. A try item never becomes real work."
+        "description": "Files a try item on a draft, and returns the try's id and the try item's key. Pass type, title and fields to file a new item that runs from its first step, or pass from and at to copy a past item's history up to its first attempt under at, so the draft's flow runs that step again. Use it to try a deployment change on real work beside the live version. To compare the try's runs with the past ones, use boxxy_try_get. A new item's text goes in body, and fields with a body key are refused. A copy refuses a past item whose stored fields hold a body key, a key the draft's flow doesn't ask for after the copied history, and a key whose run continues another run's session. A try item never becomes real work."
       }
     },
     "input": [
@@ -3448,6 +3491,7 @@
                 "minLength": 1
               },
               "body": {
+                "description": "The item's text, its one body, such as 'Logins loop after a password reset.'. Omit it to file an item with no text, or to keep the text on an edit. Fields with a body key are refused.",
                 "type": "string"
               },
               "fields": {
@@ -3563,7 +3607,7 @@
         }
       },
       "fields_refused": {
-        "message": "The item type's schema refuses the fields.",
+        "message": "The item type's schema refuses the fields, or the fields hold a body key, whose text belongs in the top-level body.",
         "data": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "type": "object",

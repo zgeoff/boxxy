@@ -1,4 +1,10 @@
-import type { EvaluationVerdict, FlowFault, GoingEffect, ManifestMatch } from '@boxxy/engine';
+import type {
+  EvaluationVerdict,
+  FlowFault,
+  GoingEffect,
+  KeyReturns,
+  ManifestMatch,
+} from '@boxxy/engine';
 import type { Match, SortKey } from '@boxxy/kit';
 import type {
   Fact,
@@ -7,6 +13,7 @@ import type {
   ItemFiled,
   ItemVersion,
   RanWith,
+  ReturnReason,
   Settled,
   Touched,
   Usage,
@@ -138,6 +145,9 @@ export interface StoreTransaction {
   // the item's stored evaluation, without its filings and faults; null before its first
   readonly readEvaluation: (item: string) => Promise<EvaluationRead | null>;
 
+  // the faults of the item's stored evaluation; empty before its first
+  readonly readFaults: (item: string) => Promise<readonly FlowFault[]>;
+
   // Adds 1 to the item's change count, which starts at 1 for an item the store has never counted.
   readonly addChange: (item: string) => Promise<void>;
 
@@ -197,9 +207,9 @@ export interface StoreTransaction {
   // sequences, as entries that need no fact of their own. Counts no change.
   readonly writeCopiedHistory: (write: CopiedHistoryWrite) => Promise<void>;
 
-  // Each key's count of attempts returned since its latest `retry` entry. A key with none is
-  // left out.
-  readonly readReturnCounts: (item: string) => Promise<Readonly<Record<string, number>>>;
+  // Each key's count of attempts returned since its latest `retry` entry, with the newest return's
+  // reason. A key with none is left out.
+  readonly readReturns: (item: string) => Promise<Readonly<Record<string, KeyReturns>>>;
 
   readonly removeWantedRun: (item: string, key: string) => Promise<void>;
 
@@ -287,7 +297,8 @@ export type AttemptState =
   // settled after a `cancel` entry under its key
   | 'cancelled';
 
-export type ReturnReason = 'capacity' | 'host-unavailable' | 'usage-limit' | 'lost';
+export type { KeyReturns } from '@boxxy/engine';
+export type { ReturnReason } from '@boxxy/model';
 
 export interface StoredAttempt {
   readonly attemptId: string;

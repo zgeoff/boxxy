@@ -42,6 +42,9 @@ export interface ServerParts {
   // The public door, whose admin serves the owner's `auth.*` procedures and whose token check
   // refuses them to a token the door issued. Left out, each of them answers `auth_not_configured`.
   readonly authDoor?: AuthDoor;
+
+  // for a local install whose tests can't wait on the usual rests between passes
+  readonly loopIntervals?: Readonly<{ dispatchMs: number; sendMs: number }>;
 }
 
 // What a plug-in's `/server` entry returns. The kit's `Plugin` is what a deployment imports.

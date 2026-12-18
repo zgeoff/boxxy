@@ -2,6 +2,7 @@ import {
   buildStartRequest,
   claimNext,
   collectRecipeRanWith,
+  createEvaluationTimeouts,
   runAttemptTick,
   runForgets,
   runRefresh,
@@ -44,6 +45,9 @@ export interface Dispatcher {
 export function createDispatcher(dependencies: DispatcherDependencies): Dispatcher {
   const versions = dependencies.versions;
   const findVersion = versions.find;
+
+  // the evaluations in a row that ran out of time, which a restart forgets
+  const timeouts = createEvaluationTimeouts();
 
   // the attempts whose forget has not answered yet, which a later pass does not call again
   const unansweredForgets = new Set<string>();
@@ -206,6 +210,7 @@ export function createDispatcher(dependencies: DispatcherDependencies): Dispatch
             live,
             findVersion,
             ranWith: collectRecipeRanWith,
+            timeouts,
             now: dependencies.clock.now(),
           });
         });

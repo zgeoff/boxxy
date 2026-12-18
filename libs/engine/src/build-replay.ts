@@ -5,13 +5,14 @@ import type { AttemptEntry } from './collect-key-records.ts';
 import { collectKeyRecords } from './collect-key-records.ts';
 import { describeThrown } from './describe-thrown.ts';
 import { formatIssues } from './format-issues.ts';
-import { pickVerdict } from './pick-verdict.ts';
+import { findRetryKey, pickVerdict } from './pick-verdict.ts';
 import type {
   EvaluateInput,
   Evaluation,
   FlowFault,
   GoingEffect,
   Intent,
+  KeyReturns,
   StartIntent,
 } from './types.ts';
 
@@ -50,7 +51,7 @@ export function buildReplay(input: EvaluateInput): Replay {
   );
 
   // a map, so a key such as `constructor` never reads a prototype's value
-  const returnedCounts = new Map(Object.entries(input.returned));
+  const returns = new Map(Object.entries(input.returned));
   const effects = new Map<string, string>();
   const handles = new Map<string, Run<unknown>>();
 
@@ -61,9 +62,11 @@ export function buildReplay(input: EvaluateInput): Replay {
 
   const cancelled = new Set<string>();
   const reads = new Set<string>();
-
-  // the hold reason of each used-up key: its attempts or its returns
   const usedUpReasons = new Map<string, string>();
+
+  // the keys a hold may name to retry: a key the retry call accepts, whose run holds a kept result
+  // and has no attempt going
+  const keptKeys = new Set<string>();
 
   const faults: (FlowFault | null)[] = [];
   const reportParses: Promise<void>[] = [];
@@ -122,13 +125,18 @@ export function buildReplay(input: EvaluateInput): Replay {
     const kept = findKept(attempts, recipe);
     const spent = countSpent(attempts, recipe);
 
+    // a going attempt would land after the retry and take its place
+    if (kept !== null && key !== '' && !goingEffects.has(key)) {
+      keptKeys.add(key);
+    }
+
     const runState = pickRunState({
       kept: kept !== null,
       cancelled: record?.cancelled ?? false,
       going: goingEffects.has(key),
       spent,
       attempts: recipe.attempts,
-      returned: returnedCounts.get(key) ?? 0,
+      returned: returns.get(key)?.count ?? 0,
       returnedMax: recipe.returnedMax,
     });
 
@@ -156,9 +164,7 @@ export function buildReplay(input: EvaluateInput): Replay {
       }
 
       if (runState === 'used-up') {
-        const reason = spent >= recipe.attempts ? 'attempts used up' : 'returns used up';
-
-        usedUpReasons.set(key, reason);
+        usedUpReasons.set(key, toUsedUpReason(spent >= recipe.attempts, returns.get(key)));
       }
 
       starts.push({
@@ -367,6 +373,7 @@ export function buildReplay(input: EvaluateInput): Replay {
     const allFaults = [
       ...faults.filter((fault) => fault !== null),
       ...collectOutcomeFaults(outcome, counts.pendingHandles + awaits.size),
+      ...collectRetryFaults(outcome, keptKeys),
     ];
 
     if (allFaults.length > 0) {
@@ -507,6 +514,16 @@ function collectContinuesFaults(check: ContinuesCheck): FlowFault[] {
   return [];
 }
 
+function toUsedUpReason(isAttemptsSpent: boolean, keyReturns: KeyReturns | undefined): string {
+  if (isAttemptsSpent) {
+    return 'attempts used up';
+  }
+
+  const reason = keyReturns?.lastReason ?? null;
+
+  return reason === null ? 'returns used up' : `returns used up: ${reason}`;
+}
+
 // The engine sets this registered key on each handle that holds a result, to the history sequence
 // of the entry that gave it. The kit's `first` reads it to pick the result that landed first.
 const LANDED_AT = Symbol.for('boxxy.run.landed-at');
@@ -558,4 +575,12 @@ function collectOutcomeFaults(outcome: FlowOutcome, pendingHandles: number): Flo
   }
 
   return [];
+}
+
+// A retry sets aside a kept result, so a hold that names a key with none, such as a typo or a run
+// still going, would offer a retry that changes nothing.
+function collectRetryFaults(outcome: FlowOutcome, keptKeys: ReadonlySet<string>): FlowFault[] {
+  const key = outcome.kind === 'returned' ? findRetryKey(outcome.returned) : undefined;
+
+  return key === undefined || keptKeys.has(key) ? [] : [{ kind: 'retry-without-result', key }];
 }

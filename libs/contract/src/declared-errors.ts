@@ -9,7 +9,7 @@ export const declaredErrors = {
   item_ended: buildErrorMapItem('refused', 'The item has ended.', 'boxxy item list'),
   fields_refused: buildErrorMapItem(
     'usage',
-    "The item type's schema refuses the fields.",
+    "The item type's schema refuses the fields, or the fields hold a body key, whose text belongs in the top-level body.",
     'boxxy item file --help',
   ),
   message_unknown: buildErrorMapItem(
@@ -29,7 +29,7 @@ export const declaredErrors = {
   ),
   key_not_used_up: buildErrorMapItem(
     'refused',
-    'The run under that key has attempts left, so it needs no retry.',
+    'The item is not held on that key, so the run needs no retry.',
     'boxxy why --help',
   ),
   build_failed: buildErrorMapItem('usage', 'The deployment files fail to build.', 'boxxy check'),

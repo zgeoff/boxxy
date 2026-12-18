@@ -92,11 +92,24 @@ concurrent result or return. A settlement that commits first stands. Keep the se
 commits the attempt's end.
 
 Replay counts settlements without a kept result toward `attempts` and counts returns against a
-configured `returnedMax`. To retry a run, you need a stored hold on the used-up key. `run.retry`
-returns `key_not_used_up` for a known key without an eligible hold and `run_not_found` for an
-unknown key. A retry resets both budgets and keeps earlier attempts. If replay wants the run again,
-the run gets a new wanted time when it enters the queue. Check history and return counts as well as
-the verdict, because an old hold can remain visible after the owner reopens the key.
+configured `returnedMax`. Once a key's returns reach `returnedMax`, replay stops wanting the run.
+When the flow returns no verdict and has nothing else to wait for, replay holds the item on its
+first used-up key, as [flow replay](./flow-replay.md#verdicts-and-intents) says. A hold on a key
+whose returns ran out names the reason of the key's newest return, such as
+`returns used up: host-unavailable`, so the owner knows what to fix before a retry. When the store
+recorded no reason for that return, the hold reads `returns used up` alone. See
+[scheduling](./scheduling.md#claim-order) for the reason that `item.why` shows while the run still
+waits.
+
+To retry a run, you need a stored hold on its key: replay holds on a used-up key, and a flow holds
+on the key it names with `hold(reason, { retry: key })`. In a flow, name the key when a person can
+fix what caused its result, such as a merge that a repo setting refused. Replay faults with
+`retry-without-result` when the named key's run holds no kept result, such as a key the flow never
+started or a run still going. `run.retry` returns `key_not_used_up` for a known key without an
+eligible hold and `run_not_found` for an unknown key. A retry resets both budgets, keeps earlier
+attempts, and sets aside the key's kept result. If replay wants the run again, the run gets a new
+wanted time when it enters the queue. Check history and return counts as well as the verdict,
+because an old hold can remain visible after the owner reopens the key.
 
 ## Agent sessions
 

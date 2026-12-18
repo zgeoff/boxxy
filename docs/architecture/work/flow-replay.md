@@ -28,16 +28,35 @@ to drafts and how they replay copied history.
 ## The filed flow
 
 During filing, use the flow named in the item type or pick one from the item's key, title and parsed
-fields. Check the fields against the item type first, then against the chosen flow's input. Both
-checks run synchronously during filing. Keep the submitted fields in storage so replay can parse
-them under the version it runs. During replay, both checks can await refinements. For `item.file`, a
-failed schema check returns `fields_refused`. A missing item type, route result with the wrong shape
-or failed evaluator also stops filing before the item and its `item.filed` fact can commit.
+fields. An item has one body, its top-level `body`, so routing first refuses fields that hold a
+`body` key, whatever the item type's schema allows, with an issue that names the top-level `body`.
+Then check the fields against the item type, then against the chosen flow's input. These checks run
+synchronously during filing. Keep the submitted fields in storage so replay can parse them under the
+version it runs. During replay, the schema checks can await refinements. For `item.file` and
+`try.file`, a refused `body` key or a failed schema check returns `fields_refused`. A try that
+copies a past item whose stored fields hold a `body` key returns `fields_refused` before routing,
+with a message that asks for a fresh try with the text in the top-level `body`, which `boxxy try`
+takes as `--body`. `item.edit` refuses new fields with a `body` key the same way, before the item
+type's schema parses them. A flow's filing of a new item whose fields hold a `body` key fails
+routing, so refresh holds the filing item with a `filing-refused` fault and files nothing.
+`item.why` returns that fault in `faults`, with a message that names the filing's key and its issue.
+A missing item type, route result with the wrong shape or failed evaluator also stops filing before
+the item and its `item.filed` fact can commit.
+
+The server sends a route that passes the
+[evaluator's time limit](../deployment/evaluator-isolation.md#evaluator-failures) again, because a
+loaded host can time out a route that has nothing wrong with it. A filing stops sending once its
+evaluator requests have timed out 3 times in all, so the retries add at most 2 sends to one filing,
+however many requests a copy sends. A route that still times out, or fails in any way other than a
+schema refusal, refuses the filing with `BAD_REQUEST` and a one-line message that describes the
+fault, such as `the route passed the 100 ms limit`. `item.file`, a try filing and a copy filing all
+route this way.
 
 When a caller passes a key that's already in use to `item.file`, the server returns `filed: false`
-before routing, even without a live version. A new key requires a live version. Check the key again
-in the filing transaction so two callers cannot create separate items under it while routing runs
-outside the transaction.
+before routing, even without a live version, unless the fields hold a `body` key, which it refuses
+first. `try.file` of a new item also refuses a `body` key before it needs a live version. A new key
+requires a live version. Check the key again in the filing transaction so two callers cannot create
+separate items under it while routing runs outside the transaction.
 
 An edit can change the inputs to the stored flow. For items on live, Boxxy can replay the flow with
 different code when it runs a new live version. Preserve the stored choice across both changes. If
@@ -46,12 +65,12 @@ a fault. Refresh skips a pinned item whose version is unavailable.
 
 ## Keys and recorded results
 
-Replay starts with the current item, ordered history, open attempts and filings, and counts of
-returned attempts. Keep a key tied to the same step name, filing or named report across history,
-open attempts and filings, and calls in the same evaluation. If the flow reuses a key for a
-different effect, replay faults with `key-reused`. If the flow repeats a start for the same step and
-key within one evaluation, replay returns the first handle. The flow reads the result through that
-promise.
+Replay starts with the current item, ordered history, open attempts and filings, and each key's
+count of returned attempts with the reason of its newest return. Keep a key tied to the same step
+name, filing or named report across history, open attempts and filings, and calls in the same
+evaluation. If the flow reuses a key for a different effect, replay faults with `key-reused`. If the
+flow repeats a start for the same step and key within one evaluation, replay returns the first
+handle. The flow reads the result through that promise.
 
 On replay, clear attempts and cancellation before the latest retry from the run's state. Count
 returns toward the run's budget from that retry. Keep the recorded effect for the key. Replay
@@ -100,19 +119,35 @@ first pass for each wait that ended. Stopping the server ends each watch.
 ## Verdicts and intents
 
 `item.close` ends the item in the same transaction that records the close. If replay sees a close
-entry in its history, it returns that end before running the flow. An explicit hold can still leave
-wanted runs. If filing checks pass, refresh applies an explicit end with its other valid intents and
-no wanted runs. Exclude the starts covered by cancel intents from the wanted set. Without an
-explicit verdict, replay waits if it sees a wanted or going start, an open filing request or a
-pending message read. When nothing is left to wait for, replay holds and includes the first
+entry in its history, it returns that end before running the flow. An explicit hold names the key a
+person may [retry](./attempts.md#cancellation-and-retry) when the flow passes one, and can still
+leave wanted runs. If filing checks pass, refresh applies an explicit end with its other valid
+intents and no wanted runs. Exclude the starts covered by cancel intents from the wanted set.
+Without an explicit verdict, replay waits if it sees a wanted or going start, an open filing request
+or a pending message read. When nothing is left to wait for, replay holds and includes the first
 exhausted run key in the verdict if there is one.
 
 If replay refuses an input, finds a conflicting key or otherwise faults, discard all intents and
-hold the item. The engine also faults if the flow stays pending after its promises have had a chance
-to settle and the flow has no pending handle or message read. Keep the keys the flow read and the
-names it waited on even when replay faults. Refresh can also hold without applying intents when
+hold the item with reason `flow fault`. A timeout holds the item only once it repeats, as the next
+paragraph says. The engine also faults if the flow stays pending after its promises have had a
+chance to settle and the flow has no pending handle or message read. Keep the keys the flow read and
+the names it waited on even when replay faults. Refresh can also hold without applying intents when
 child filing or live placement fails, or when a copied item would need a session that belongs to the
 original.
+
+Refresh retries an evaluation in which an evaluator request passed its time limit. Three requests
+count: the flow replay (`evaluate`), a child's filing route (`route`) and the live placement
+(`order`). An evaluation can pass the limit on a loaded machine with nothing wrong in its flow.
+Refresh writes nothing for it, so the item stays stale and the next dispatch pass evaluates it again
+with no one acting on it. Refresh counts each item's timed-out evaluations in a row, whichever
+request timed out. When the count reaches `maxEvaluatorTimeouts` in
+`modules/dispatch/src/constants.ts`, refresh stores the last evaluation's hold with reason
+`flow fault`, so a flow that times out every time still ends held and an owner sees it. An
+evaluation that finishes in time starts the count again, and a fault of any other kind holds the
+item at once. The server counts the timeouts in memory, so a restart starts the count again.
+
+Refresh stores the faults of the evaluation it writes. A timeout fault holds the limit and the name
+of the request that passed it. [`boxxy why`](./scheduling.md#claim-order) shows each stored fault.
 
 Bind a filing intent to the item that holds its key, even if that item has ended or the new filing
 fields would fail routing. Refuse the binding if the holder is outside the parent's try or if a live

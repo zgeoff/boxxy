@@ -7,14 +7,22 @@ owner closes the held essay, and it ends with the reason the owner gave.
 
 - hold: an essay of more than 2000 words gets a `refused` outline, and its flow holds with the
   reason `outline refused: …`. It wants no run.
+- faults: an item held with `flow fault` shows each fault in `why` as its kind and message, and the
+  `--human` form adds one `Fault · <kind> · <message>` line per fault. A newline in a thrown message
+  prints there as `\u000a`, so the fault stays on its line. A hold of the flow's own, such as the
+  outline's, shows `faults: []`. The example's flows never fault. To drive one, add a branch to a
+  flow in `examples/deployment` that throws or loops forever on one field value, `draft put` the
+  example, run `try` with `--type` and that value in `--fields`, then undo the branch, and read the
+  hold with `wait`. A throw holds at once. A loop times out each evaluation, and the item holds at
+  the third timeout in a row, within a few seconds.
 - close: `item close` ends the held essay, and the record gains its `item.ended` fact with the
   owner's reason.
 - forget: dispatch keeps the held essay's settled outline attempt until the owner closes the essay,
   then forgets it. Read the attempt's `forgotten_at` before and after the close, with the `sqlite3`
   command in [carry-item](feature-carry-item.md).
-- retry: `run retry` on the outline's key answers `key_not_used_up`, because the flow holds on its
-  own and the outline used none of its budget. You can't drive it to a new outline, because the
-  outline's rule refuses the same essay again.
+- retry: the flow's hold names `outline/1`, so `why --human` lists it as `held · boxxy run retry`.
+  Retry it with `run retry`. Retried unchanged, the essay is refused and holds again. After
+  `item edit` sets `words` to 2000 or fewer, a retry outlines it, and the essay ends `published`.
 
 ## How a user reaches it
 

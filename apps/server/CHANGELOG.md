@@ -1,5 +1,154 @@
 # Changelog
 
+## [0.11.1](https://github.com/zgeoff/boxxy/compare/@boxxy/server@0.11.0...@boxxy/server@0.11.1) (2026-12-18)
+
+### Bug Fixes
+
+- **dispatch:** retry a filing's timed-out route, and format its faults
+  ([#573](https://github.com/zgeoff/boxxy/issues/573))
+  ([74486cb](https://github.com/zgeoff/boxxy/commit/74486cb26de5dd3177ef92aee3fa4af673ebf9e4))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/auth-oauth bumped to 0.11.1
+    - @boxxy/auth-token bumped to 0.11.1
+    - @boxxy/bundler-bun bumped to 0.11.1
+    - @boxxy/contract bumped to 0.11.1
+    - @boxxy/dispatch bumped to 0.11.1
+    - @boxxy/engine bumped to 0.11.1
+    - @boxxy/evaluator-subprocess bumped to 0.11.1
+    - @boxxy/kit bumped to 0.11.1
+    - @boxxy/model bumped to 0.11.1
+    - @boxxy/store-sqlite bumped to 0.11.1
+    - @boxxy/versions bumped to 0.11.1
+
+## [0.11.0](https://github.com/zgeoff/boxxy/compare/@boxxy/server@0.10.2...@boxxy/server@0.11.0) (2026-12-18)
+
+### ⚠ BREAKING CHANGES
+
+- **dispatch:** name the last return reason in holds and item.why
+
+### Features
+
+- **dispatch:** name the last return reason in holds and item.why
+  ([df83f25](https://github.com/zgeoff/boxxy/commit/df83f2552537765c70da608a1e954e14cc146f17))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/auth-oauth bumped to 0.11.0
+    - @boxxy/auth-token bumped to 0.11.0
+    - @boxxy/bundler-bun bumped to 0.11.0
+    - @boxxy/contract bumped to 0.11.0
+    - @boxxy/dispatch bumped to 0.11.0
+    - @boxxy/engine bumped to 0.11.0
+    - @boxxy/evaluator-subprocess bumped to 0.11.0
+    - @boxxy/kit bumped to 0.11.0
+    - @boxxy/model bumped to 0.11.0
+    - @boxxy/store-sqlite bumped to 0.11.0
+    - @boxxy/versions bumped to 0.11.0
+
+## [0.10.2](https://github.com/zgeoff/boxxy/compare/@boxxy/server@0.10.1...@boxxy/server@0.10.2) (2026-12-18)
+
+### Bug Fixes
+
+- refuse a body key in an item's fields
+  ([f95a4e7](https://github.com/zgeoff/boxxy/commit/f95a4e70ae1478c0cdf6c624e0cef1f0704c6848))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/auth-oauth bumped to 0.10.2
+    - @boxxy/auth-token bumped to 0.10.2
+    - @boxxy/bundler-bun bumped to 0.10.2
+    - @boxxy/contract bumped to 0.10.2
+    - @boxxy/dispatch bumped to 0.10.2
+    - @boxxy/engine bumped to 0.10.2
+    - @boxxy/evaluator-subprocess bumped to 0.10.2
+    - @boxxy/kit bumped to 0.10.2
+    - @boxxy/model bumped to 0.10.2
+    - @boxxy/store-sqlite bumped to 0.10.2
+    - @boxxy/versions bumped to 0.10.2
+
+## [0.10.1](https://github.com/zgeoff/boxxy/compare/@boxxy/server@0.10.0...@boxxy/server@0.10.1) (2026-12-18)
+
+### Miscellaneous Chores
+
+- **@boxxy/server:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/auth-oauth bumped to 0.10.1
+    - @boxxy/auth-token bumped to 0.10.1
+    - @boxxy/bundler-bun bumped to 0.10.1
+    - @boxxy/contract bumped to 0.10.1
+    - @boxxy/dispatch bumped to 0.10.1
+    - @boxxy/engine bumped to 0.10.1
+    - @boxxy/evaluator-subprocess bumped to 0.10.1
+    - @boxxy/kit bumped to 0.10.1
+    - @boxxy/model bumped to 0.10.1
+    - @boxxy/store-sqlite bumped to 0.10.1
+    - @boxxy/versions bumped to 0.10.1
+
+## [0.10.0](https://github.com/zgeoff/boxxy/compare/@boxxy/server@0.9.17...@boxxy/server@0.10.0) (2026-12-17)
+
+### ⚠ BREAKING CHANGES
+
+- **dispatch:** retry a timed-out route or placement, and show faults
+  ([#562](https://github.com/zgeoff/boxxy/issues/562))
+
+### Bug Fixes
+
+- **dispatch:** retry a timed-out route or placement, and show faults
+  ([#562](https://github.com/zgeoff/boxxy/issues/562))
+  ([ade86a4](https://github.com/zgeoff/boxxy/commit/ade86a4de1a8f76950c32323e5959a35f68ab464))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/auth-oauth bumped to 0.10.0
+    - @boxxy/auth-token bumped to 0.10.0
+    - @boxxy/bundler-bun bumped to 0.10.0
+    - @boxxy/contract bumped to 0.10.0
+    - @boxxy/dispatch bumped to 0.10.0
+    - @boxxy/engine bumped to 0.10.0
+    - @boxxy/evaluator-subprocess bumped to 0.10.0
+    - @boxxy/kit bumped to 0.10.0
+    - @boxxy/model bumped to 0.10.0
+    - @boxxy/store-sqlite bumped to 0.10.0
+    - @boxxy/versions bumped to 0.10.0
+
+## [0.9.17](https://github.com/zgeoff/boxxy/compare/@boxxy/server@0.9.16...@boxxy/server@0.9.17) (2026-12-17)
+
+### Bug Fixes
+
+- **dispatch:** retry an item evaluation that ran out of time
+  ([#559](https://github.com/zgeoff/boxxy/issues/559))
+  ([e2a48a0](https://github.com/zgeoff/boxxy/commit/e2a48a0fd6d9bdcc256ae3688800c81d1e9f7881))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/auth-oauth bumped to 0.9.17
+    - @boxxy/auth-token bumped to 0.9.17
+    - @boxxy/bundler-bun bumped to 0.9.17
+    - @boxxy/contract bumped to 0.9.17
+    - @boxxy/dispatch bumped to 0.9.17
+    - @boxxy/engine bumped to 0.9.17
+    - @boxxy/evaluator-subprocess bumped to 0.9.17
+    - @boxxy/kit bumped to 0.9.17
+    - @boxxy/model bumped to 0.9.17
+    - @boxxy/store-sqlite bumped to 0.9.17
+    - @boxxy/versions bumped to 0.9.17
+
 ## [0.9.16](https://github.com/zgeoff/boxxy/compare/@boxxy/server@0.9.15...@boxxy/server@0.9.16) (2026-12-15)
 
 ### Features

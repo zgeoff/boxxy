@@ -1,3 +1,4 @@
+import type { KeyReturns } from '@boxxy/engine';
 import type { HistoryEntry } from '@boxxy/model';
 import type { EvaluationRead, StoredAttempt, StoredItem, StoredWantedRun } from '../types.ts';
 
@@ -16,8 +17,8 @@ export interface RunRetryState {
   // the item's open attempts
   readonly attempts: readonly StoredAttempt[];
 
-  // each of the item's keys with its count of attempts returned since its latest `retry` entry
-  readonly returnCounts: Readonly<Record<string, number>>;
+  // each of the item's keys with its attempts returned since its latest `retry` entry
+  readonly returns: Readonly<Record<string, KeyReturns>>;
 }
 
 export type RunRetryPick =
@@ -27,9 +28,9 @@ export type RunRetryPick =
   | { readonly kind: 'run-not-found' }
   | { readonly kind: 'not-used-up' };
 
-// A person retries a key that the item's stored verdict holds on because its budget ran out. The
-// verdict stays until the next refresh, so a key whose newest attempt or retry entry is a `retry`,
-// with no attempt returned since, is retried already.
+// A person retries the key the stored verdict holds on. The verdict stays until the next refresh,
+// so a key whose newest attempt or retry entry is a `retry`, with no attempt returned since, is
+// retried already.
 export function pickRunRetry(state: RunRetryState): RunRetryPick {
   const item = state.item;
 
@@ -49,8 +50,8 @@ export function pickRunRetry(state: RunRetryState): RunRetryPick {
   );
 
   // A key is a name the flow chooses, so it may name an inherited property, such as `toString`.
-  const returned = Object.hasOwn(state.returnCounts, state.key)
-    ? (state.returnCounts[state.key] ?? 0)
+  const returned = Object.hasOwn(state.returns, state.key)
+    ? (state.returns[state.key]?.count ?? 0)
     : 0;
 
   const isRetried = newest?.kind === 'retry' && returned === 0;

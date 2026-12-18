@@ -1,5 +1,6 @@
 import { match } from 'ts-pattern';
 import type { BoxxyClient } from '../types.ts';
+import { formatOneLine } from './format-one-line.ts';
 import { formatVerdict } from './format-verdict.ts';
 
 type Why = Awaited<ReturnType<BoxxyClient['item']['why']>>;
@@ -13,13 +14,23 @@ export function formatWhy(why: Why): string {
     lines.push(`  Waiting for messages · ${why.awaits.join(', ')}`);
   }
 
+  for (const fault of why.faults) {
+    lines.push(`  Fault · ${formatOneLine(fault.kind)} · ${formatOneLine(fault.message)}`);
+  }
+
   return lines.length === 0 ? heading : [heading, '', ...lines].join('\n');
 }
 
 function formatRun(run: Why['wanted'][number]): string {
+  const state = formatState(run);
+
+  return run.returned === null ? state : `${state} · last returned ${run.returned}`;
+}
+
+function formatState(run: Why['wanted'][number]): string {
   return match(run.state)
     .with('going', () => 'running')
-    .with('used-up', () => 'out of attempts')
+    .with('used-up', () => 'held · boxxy run retry')
     .with('wanted', () => {
       const queue = run.pool === null ? 'no matching pool' : 'queued';
       const ahead = run.ahead === null ? [] : [`${run.ahead} ahead`];
