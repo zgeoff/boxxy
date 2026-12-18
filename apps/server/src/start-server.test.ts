@@ -11,6 +11,7 @@ import {
 } from '@boxxy/kit';
 import { hostFunction, hostReporter } from '@boxxy/kit/server';
 import type { Delivery } from '@boxxy/kit/server';
+import type { StartOutcome } from '@boxxy/model';
 import { createSQLiteStore } from '@boxxy/store-sqlite';
 import { createTestStoreDatabase } from '@boxxy/store-sqlite/test-utils/create-test-store-database';
 import { buildNoteDeployment } from '@boxxy/versions/test-utils/build-note-deployment';
@@ -52,6 +53,9 @@ async function setupTest() {
   const stampTimeouts: (number | null)[] = [];
   const deliveries: Delivery[] = [];
 
+  // the writer's answers to its starts, read when the test starts the server
+  const writerStarts: StartOutcome[] = [];
+
   const buildParts = (
     middleware: readonly Middleware[],
     sinks = [sink],
@@ -65,7 +69,7 @@ async function setupTest() {
     plugins: [
       {
         plugin: definePlugin({ name: 'writing', workers: [writer] }),
-        hosts: { writer: createScriptedWorker({ starts: [], readings: [] }) },
+        hosts: { writer: createScriptedWorker({ starts: writerStarts, readings: [] }) },
         functions: {},
         sinks,
       },
@@ -146,6 +150,7 @@ async function setupTest() {
 
   return {
     sink,
+    writerStarts,
     stampRuns,
     stampTries,
     stampTimeouts,
@@ -1131,7 +1136,9 @@ test('it explains an item held on a key whose attempts ran out', async () => {
     reads: ['stamp/1'],
     verdict: { kind: 'hold', reason: expect.any(String), key: 'stamp/1' },
     awaits: [],
-    wanted: [{ key: 'stamp/1', state: 'used-up', pool: null, ahead: null, limits: [] }],
+    wanted: [
+      { key: 'stamp/1', state: 'used-up', pool: null, ahead: null, limits: [], returned: null },
+    ],
     faults: [],
   });
 });
@@ -1182,6 +1189,42 @@ test('it explains an item held by a flow fault with the kind and message of each
       },
     ],
   });
+});
+
+test('it names the reason of the newest return beside a run that waits, in item.why', async () => {
+  const ctx = await setupTest();
+
+  ctx.writerStarts.push({ kind: 'refused', cause: 'host-unavailable', reason: 'the clone failed' });
+
+  const server = await ctx.start([]);
+
+  const owner = server.client('owner');
+
+  await owner.versions.put({
+    commit: '4be1c0de',
+    files: { 'deployment.js': buildNoteDeployment(), 'prompts/draft.md': 'Draft the note.' },
+  });
+
+  await owner.item.file({ type: 'note', key: 'note-1', title: 'A note', fields: { brief: 'Hi' } });
+
+  const why = await waitFor(async () => {
+    const read = await owner.item.why({ item: 'note-1' });
+
+    expect(read.wanted[0]?.returned).toBe('host-unavailable');
+
+    return read;
+  });
+
+  expect(why.wanted).toStrictEqual([
+    {
+      key: 'draft/1',
+      state: 'wanted',
+      pool: 'all',
+      ahead: 0,
+      limits: [],
+      returned: 'host-unavailable',
+    },
+  ]);
 });
 
 test('it runs a used-up key again after a retry, and records who retried it', async () => {

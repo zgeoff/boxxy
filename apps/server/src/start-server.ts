@@ -1,3 +1,4 @@
+import { readAttempt } from '@boxxy/dispatch';
 import { createSubprocessHost } from '@boxxy/evaluator-subprocess';
 import { createVersions } from '@boxxy/versions';
 import { systemClock, toExactOptional } from '@zgeoff/std';
@@ -104,11 +105,7 @@ export async function startServer(parts: ServerParts): Promise<RunningServer> {
     functions: new Map(parts.plugins.flatMap((plugin) => Object.entries(plugin.functions))),
     clock,
     readTimeoutMinutes: async (attemptId) => {
-      const attempt = await parts.store.withTransaction((transaction) =>
-        transaction.readAttempt(attemptId),
-      );
-
-      invariant(attempt, `the store holds no attempt ${attemptId}`);
+      const attempt = await readAttempt(parts.store, attemptId);
 
       const version = findVersion(attempt.version);
       const recipe = version?.manifest.recipes.find((each) => each.name === attempt.recipe);

@@ -2991,9 +2991,22 @@
                     "required": ["name", "max", "held"],
                     "additionalProperties": false
                   }
+                },
+                "returned": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": ["capacity", "host-unavailable", "usage-limit", "lost"],
+                      "description": "Why the attempt ended through no fault of the work."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The reason of the run's newest return since its latest retry, such as `host-unavailable`; null when it has none, or when the store recorded no reason for it."
                 }
               },
-              "required": ["key", "state", "pool", "ahead", "limits"],
+              "required": ["key", "state", "pool", "ahead", "limits", "returned"],
               "additionalProperties": false
             }
           },

@@ -1341,12 +1341,25 @@
                 "pool": {
                   "type": ["string", "null"]
                 },
+                "returned": {
+                  "anyOf": [
+                    {
+                      "description": "Why the attempt ended through no fault of the work.",
+                      "enum": ["capacity", "host-unavailable", "usage-limit", "lost"],
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The reason of the run's newest return since its latest retry, such as `host-unavailable`; null when it has none, or when the store recorded no reason for it."
+                },
                 "state": {
                   "enum": ["wanted", "going", "used-up"],
                   "type": "string"
                 }
               },
-              "required": ["key", "state", "pool", "ahead", "limits"],
+              "required": ["key", "state", "pool", "ahead", "limits", "returned"],
               "type": "object"
             },
             "type": "array"
