@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.11.0](https://github.com/zgeoff/boxxy/compare/@boxxy/model@0.10.2...@boxxy/model@0.11.0) (2026-12-18)
+
+
+### ⚠ BREAKING CHANGES
+
+* **dispatch:** name the last return reason in holds and item.why
+
+### Features
+
+* **dispatch:** name the last return reason in holds and item.why ([df83f25](https://github.com/zgeoff/boxxy/commit/df83f2552537765c70da608a1e954e14cc146f17))
+
 ## [0.10.2](https://github.com/zgeoff/boxxy/compare/@boxxy/model@0.10.1...@boxxy/model@0.10.2) (2026-12-18)
 
 ### Miscellaneous Chores

@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.11.0](https://github.com/zgeoff/boxxy/compare/@boxxy/contract@0.10.2...@boxxy/contract@0.11.0) (2026-12-18)
+
+
+### ⚠ BREAKING CHANGES
+
+* **dispatch:** name the last return reason in holds and item.why
+
+### Features
+
+* **dispatch:** name the last return reason in holds and item.why ([df83f25](https://github.com/zgeoff/boxxy/commit/df83f2552537765c70da608a1e954e14cc146f17))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @boxxy/model bumped to 0.11.0
+
 ## [0.10.2](https://github.com/zgeoff/boxxy/compare/@boxxy/contract@0.10.1...@boxxy/contract@0.10.2) (2026-12-18)
 
 ### Bug Fixes
