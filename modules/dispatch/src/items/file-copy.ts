@@ -1,6 +1,7 @@
 import { findBodyInFields } from '@boxxy/engine';
 import type { Evaluation, Evaluator, FlowFault } from '@boxxy/engine';
 import type { HistoryEntry } from '@boxxy/model';
+import { match } from 'ts-pattern';
 import { toUnscopedEntry } from '../evaluations/to-unscoped-entry.ts';
 import type { DispatchStore, FiledBy, StoredItem } from '../types.ts';
 import { isRouteTimedOut } from '../utils/is-route-timed-out.ts';
@@ -103,49 +104,49 @@ export async function fileCopy(input: FileCopyInput): Promise<Copied> {
 
   const move = pickReplayMove(evaluation, input.at);
 
-  if (move.kind === 'refuse') {
-    return { kind: 'refused', itemType: past.type, fault: move.fault };
-  }
+  return match(move)
+    .returnType<Promise<Copied>>()
+    .with({ kind: 'refuse' }, (refused) =>
+      Promise.resolve({ kind: 'refused', itemType: past.type, fault: refused.fault }),
+    )
+    .with({ kind: 'not-wanted' }, () => Promise.resolve({ kind: 'not-wanted' }))
+    .with({ kind: 'continue' }, async (continued) => {
+      const chain = await readChainStart(input, continued.continues, evaluateAt);
 
-  if (move.kind === 'not-wanted') {
-    return { kind: 'not-wanted' };
-  }
+      return chain.kind === 'refused'
+        ? { kind: 'refused', itemType: past.type, fault: chain.fault }
+        : { kind: 'continues', continues: continued.continues, first: chain.first };
+    })
+    .with({ kind: 'start' }, async () => {
+      await input.store.withTransaction(async (transaction) => {
+        await writeFiling(transaction, {
+          item: {
+            key: input.key,
+            type: past.type,
+            title: past.title,
+            body: past.body,
+            fields: past.fields,
+            version: { kind: 'pinned', version: input.version },
+            flow,
+            filedBy: input.filedBy,
+            try: input.try,
+            filedAt: input.now,
+            copy: { from: input.from, at: input.at, through: cut.through, rerun: cut.recorded },
+          },
+          version: input.version,
+        });
 
-  if (move.kind === 'continue') {
-    const chain = await readChainStart(input, move.continues, evaluateAt);
+        await transaction.writeCopiedHistory({
+          item: input.key,
+          from: input.from,
+          through: cut.through,
+          unscope: past.try,
+        });
+      });
 
-    return chain.kind === 'refused'
-      ? { kind: 'refused', itemType: past.type, fault: chain.fault }
-      : { kind: 'continues', continues: move.continues, first: chain.first };
-  }
-
-  await input.store.withTransaction(async (transaction) => {
-    await writeFiling(transaction, {
-      item: {
-        key: input.key,
-        type: past.type,
-        title: past.title,
-        body: past.body,
-        fields: past.fields,
-        version: { kind: 'pinned', version: input.version },
-        flow,
-        filedBy: input.filedBy,
-        try: input.try,
-        filedAt: input.now,
-        copy: { from: input.from, at: input.at, through: cut.through, rerun: cut.recorded },
-      },
-      version: input.version,
-    });
-
-    await transaction.writeCopiedHistory({
-      item: input.key,
-      from: input.from,
-      through: cut.through,
-      unscope: past.try,
-    });
-  });
-
-  return { kind: 'filed', flow };
+      return { kind: 'filed', flow };
+    })
+    .exhaustive();
 }
 
 function toItemBase(key: string, past: StoredItem) {

@@ -30,6 +30,7 @@ import { buildSourceBundler } from '@boxxy/versions/test-utils/build-source-bund
 import { buildSourceFiles } from '@boxxy/versions/test-utils/build-source-files';
 import { createInProcessHost } from '@boxxy/versions/test-utils/create-in-process-host';
 import { createScriptedEvaluator } from '@boxxy/versions/test-utils/create-scripted-evaluator';
+import type { ScriptedAnswer } from '@boxxy/versions/test-utils/create-scripted-evaluator';
 import invariant from 'tiny-invariant';
 import { createSQLiteStore } from '../create-sqlite-store.ts';
 import { createTestStoreDatabase } from '../test-utils/create-test-store-database.ts';
@@ -714,7 +715,7 @@ test("#fileCopy refuses with the replay's timeout when its route already timed o
   expect(item).toBeNull();
 });
 
-test('#fileCopy sends a replay that threw once, and files nothing', async () => {
+test('#fileCopy sends a replay that timed out again, stops once it throws, and files nothing', async () => {
   const ctx = await setupTest();
   const live = await ctx.putLive();
 
@@ -722,7 +723,9 @@ test('#fileCopy sends a replay that threw once, and files nothing', async () => 
   await ctx.refresh(live, 2000);
   await ctx.claim(3000);
 
-  const scripted = createScriptedEvaluator(ctx.versions, { evaluate: ['threw', 'pass-through'] });
+  const scripted = createScriptedEvaluator(ctx.versions, {
+    evaluate: ['timed-out', 'threw', 'pass-through'],
+  });
 
   const copied = await fileCopy({
     store: ctx.store,
@@ -738,7 +741,7 @@ test('#fileCopy sends a replay that threw once, and files nothing', async () => 
 
   expect({ copied, replays: scripted.readSendCount('evaluate') }).toStrictEqual({
     copied: { kind: 'not-wanted' },
-    replays: 1,
+    replays: 2,
   });
 
   const item = await ctx.readItem('try/t_1');
@@ -796,7 +799,16 @@ test("#fileCopy names the chain's first key when a replay at an earlier run of t
   expect(copied).toStrictEqual({ kind: 'continues', continues: 'draft/2', first: 'draft/1' });
 });
 
-test("#fileCopy refuses with the timed-out fault when the replay at an earlier run of the session's chain times out 3 times", async () => {
+test.each<[string, readonly ScriptedAnswer[]]>([
+  [
+    'a replay at an earlier run of the chain times out 3 times',
+    ['pass-through', 'timed-out', 'timed-out', 'timed-out'],
+  ],
+  [
+    'its own replay times out twice and one at an earlier run of the chain times out once',
+    ['timed-out', 'timed-out', 'pass-through', 'timed-out'],
+  ],
+])('#fileCopy refuses with the timed-out fault when %s', async (_case, evaluate) => {
   const ctx = await setupTest();
 
   const live = await ctx.putLive({
@@ -819,9 +831,7 @@ test("#fileCopy refuses with the timed-out fault when the replay at an earlier r
   await ctx.refresh(live, 5000);
   await ctx.claim(6000);
 
-  const scripted = createScriptedEvaluator(ctx.versions, {
-    evaluate: ['pass-through', 'timed-out', 'timed-out', 'timed-out'],
-  });
+  const scripted = createScriptedEvaluator(ctx.versions, { evaluate });
 
   const copied = await fileCopy({
     store: ctx.store,
@@ -843,6 +853,10 @@ test("#fileCopy refuses with the timed-out fault when the replay at an earlier r
     },
     replays: 4,
   });
+
+  const item = await ctx.readItem('try/t_1');
+
+  expect(item).toBeNull();
 });
 
 test('#runRefresh gives a filed item wanted runs with a pool and sort key from the live version', async () => {

@@ -22,7 +22,7 @@ export function buildFilingRefusal(
   }
 
   const lines = `The item type ${itemType} files no item: ${formatFault(fault)}`
-    .split(/[\n\r\u2028\u2029]/u)
+    .split(/[\n\v\f\r\u0085\u2028\u2029]/u)
     .map((line) => line.trim())
     .filter((line) => line !== '');
 

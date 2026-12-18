@@ -39,6 +39,9 @@ test.each([
   { breaks: 'a carriage return', message: 'Invalid configuration\rProvide a default' },
   { breaks: 'a CRLF', message: 'Invalid configuration\r\nProvide a default' },
   { breaks: 'a line separator', message: 'Invalid configuration\u2028Provide a default' },
+  { breaks: 'a vertical tab', message: 'Invalid configuration\vProvide a default' },
+  { breaks: 'a form feed', message: 'Invalid configuration\fProvide a default' },
+  { breaks: 'a next-line character', message: 'Invalid configuration\u0085Provide a default' },
 ])(
   'it refuses a route that threw a message broken by $breaks with a message on one line',
   (row) => {
