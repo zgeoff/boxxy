@@ -120,4 +120,5 @@ a matching pull request, cleanup closes the request only after deleting the bran
 
 The store keeps the item, history and facts when the server restarts. The server loses the draft and
 its pending expiry and cleanup work, so an unwritten hold or unfinished external cleanup does not
-resume on restart.
+resume on restart. It saves no draft version, so a try on a draft gets an error that the version is
+gone, and the owner can submit the draft again.

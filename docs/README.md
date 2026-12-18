@@ -7,7 +7,8 @@
 - Find caller identity, read and write scopes, and delegated calls under
   [access control](./architecture/system/access-control.md).
 - See how boxxy hashes, admits and keeps
-  [deployment versions](./architecture/deployment/versions.md) in memory.
+  [deployment versions](./architecture/deployment/versions.md), and how it loads them again after a
+  restart.
 - Read what deployment code can access, how the server handles evaluator failures and what the host
   must isolate for drafts in
   [evaluator isolation](./architecture/deployment/evaluator-isolation.md).
