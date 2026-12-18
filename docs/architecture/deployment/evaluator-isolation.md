@@ -49,17 +49,19 @@ The server runs one request at a time per version's evaluator. The server keeps 
 the child so it can kill the child on timeout even during a synchronous loop. The server gives
 startup and version checks more time than ordinary requests. After a timeout or exit, the evaluator
 host can start a replacement with the same bundle for the next request. The caller receives the
-failure. The evaluator host never retries the failed request. A command that fails to start, exits
-before the evaluator is ready, or ends by a signal fails the request with a message that says so.
+failure. The evaluator host never retries the failed request: the operation that sent it decides
+whether to send it again, as the next paragraph says. A command that fails to start, exits before
+the evaluator is ready, or ends by a signal fails the request with a message that says so.
 
 Keep the failure in the operation that requested the evaluation. If a version check encounters a
 load failure or times out, the server refuses the submission. If replay fails to load during item
 refresh, the server holds the item with a flow fault and produces no intents. Item refresh handles a
 timeout of its own requests as [Flow replay](../work/flow-replay.md#verdicts-and-intents) says. If a
 filing route or pool ordering fails in another way during refresh, the server holds the item with a
-flow fault. If routing fails when a person files an item, the server refuses the filing. If parsing
-fails, the server rejects the value, including a reported outcome that would otherwise settle an
-attempt as successful.
+flow fault. A person's filing handles a timeout of its route as
+[Flow replay](../work/flow-replay.md#the-filed-flow) says, and a copy filing handles a timeout of
+its replays as [Tries](../work/tries.md#reruns) says. If parsing fails, the server rejects the
+value, including a reported outcome that would otherwise settle an attempt as successful.
 
 When a request throws or the child cannot send its reply as data, the child reports the failure if
 it can still reply. The child keeps serving requests after logging an unhandled rejection that

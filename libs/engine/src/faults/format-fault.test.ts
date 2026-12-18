@@ -4,6 +4,8 @@ import { formatFault } from './format-fault.ts';
 
 test.each<[FlowFault, string]>([
   [{ kind: 'threw', message: 'the press broke' }, 'the press broke'],
+  [{ kind: 'threw', message: '' }, 'the code threw with no message'],
+  [{ kind: 'threw', message: '  ' }, 'the code threw with no message'],
   [
     { kind: 'timed-out', limitMs: 100, request: 'evaluate' },
     'the flow replay passed the 100 ms limit',

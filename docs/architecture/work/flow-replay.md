@@ -43,6 +43,15 @@ routing, so refresh holds the filing item with a `filing-refused` fault and file
 A missing item type, route result with the wrong shape or failed evaluator also stops filing before
 the item and its `item.filed` fact can commit.
 
+The server sends a route that passes the
+[evaluator's time limit](../deployment/evaluator-isolation.md#evaluator-failures) again, because a
+loaded host can time out a route that has nothing wrong with it. A filing stops sending once its
+evaluator requests have timed out 3 times in all, so the retries add at most 2 sends to one filing,
+however many requests a copy sends. A route that still times out, or fails in any way other than a
+schema refusal, refuses the filing with `BAD_REQUEST` and a one-line message that describes the
+fault, such as `the route passed the 100 ms limit`. `item.file`, a try filing and a copy filing all
+route this way.
+
 When a caller passes a key that's already in use to `item.file`, the server returns `filed: false`
 before routing, even without a live version, unless the fields hold a `body` key, which it refuses
 first. `try.file` of a new item also refuses a `body` key before it needs a live version. A new key
@@ -131,7 +140,7 @@ count: the flow replay (`evaluate`), a child's filing route (`route`) and the li
 (`order`). An evaluation can pass the limit on a loaded machine with nothing wrong in its flow.
 Refresh writes nothing for it, so the item stays stale and the next dispatch pass evaluates it again
 with no one acting on it. Refresh counts each item's timed-out evaluations in a row, whichever
-request timed out. When the count reaches `maxEvaluationTimeouts` in
+request timed out. When the count reaches `maxEvaluatorTimeouts` in
 `modules/dispatch/src/constants.ts`, refresh stores the last evaluation's hold with reason
 `flow fault`, so a flow that times out every time still ends held and an owner sees it. An
 evaluation that finishes in time starts the count again, and a fault of any other kind holds the

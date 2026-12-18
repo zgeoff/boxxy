@@ -52,7 +52,11 @@ server routes the copy with the past item's current type, title, body and fields
 string when the body is absent. The server then replays that history on the draft without carrying
 over open attempts from the past item. A run that was racing the selected run can start again if
 replay requests it. Before filing, require a claim in the source and a wanted start at the cut.
-Refuse the rerun at the selected key if replay faults, ends the item or cancels the key.
+Refuse the rerun at the selected key if replay faults, ends the item or cancels the key. The server
+sends a replay that passes the evaluator's time limit again, and counts its timeouts with the
+route's, as [Flow replay](./flow-replay.md#the-filed-flow) says. That holds for the replays that
+follow a session chain back too. When the copy's third timeout comes, the server refuses the rerun
+with it.
 
 The store commits the filing and its history together. When the store copies entries, it keeps their
 sequence and references to past attempts without writing new facts for them. When the source is a

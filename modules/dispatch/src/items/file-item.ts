@@ -2,7 +2,9 @@ import type { Evaluator, FlowFault } from '@boxxy/engine';
 import type { ItemVersion } from '@boxxy/model';
 import type { DispatchStore, FiledBy } from '../types.ts';
 import { getVersionHash } from '../utils/get-version-hash.ts';
+import { isRouteTimedOut } from '../utils/is-route-timed-out.ts';
 import { writeFiling } from '../utils/write-filing.ts';
+import { makeTimeoutRetry } from './make-timeout-retry.ts';
 
 export interface FileItemInput {
   readonly store: DispatchStore;
@@ -35,8 +37,7 @@ export type Filed =
   | { readonly kind: 'refused'; readonly fault: FlowFault };
 
 // Routes the item in the evaluator of its version, outside any store transaction, then files it with
-// the flow the route picked and writes `item.filed`, in one transaction. A route that refuses or
-// throws files nothing.
+// the flow the route picked and writes `item.filed`, in one transaction.
 export async function fileItem(input: FileItemInput): Promise<Filed> {
   const isHeld = await input.store.withTransaction(
     async (transaction) => (await transaction.readItem(input.item.key)) !== null,
@@ -47,11 +48,9 @@ export async function fileItem(input: FileItemInput): Promise<Filed> {
   }
 
   const version = getVersionHash(input.version, input.live);
+  const request = { version, item: { ...input.item, body: input.item.body ?? '' } };
 
-  const routed = await input.evaluator.route({
-    version,
-    item: { ...input.item, body: input.item.body ?? '' },
-  });
+  const routed = await makeTimeoutRetry()(() => input.evaluator.route(request), isRouteTimedOut);
 
   if (!routed.ok) {
     return { kind: 'refused', fault: routed.failure };
