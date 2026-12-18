@@ -1,3 +1,4 @@
+import { appendFile } from 'node:fs/promises';
 import path from 'node:path';
 import { WringerError, createWringer, findOwnValue, local } from '@wringer/core';
 import type { Endpoints, Wringer } from '@wringer/core';
@@ -102,6 +103,31 @@ export const verifyRegistry: Wringer = createWringer({ name: 'boxxy-verify' })
     },
   })
   .command({
+    path: ['boxxy', 'pitch'],
+    summary:
+      "Append one pitch to the file that the example server's feed reads, and print the line it wrote; the feed delivers it within a second",
+    effect: 'write',
+    args: z.strictObject({
+      pitch: z.string().min(1).describe("The pitch's ID, which no earlier pitch used"),
+      topic: z.string().min(1),
+      words: z.number().int().positive().optional(),
+    }),
+    data: z.unknown(),
+    run: async (args, ctx) => {
+      const line = {
+        pitchID: args.pitch,
+        topic: args.topic,
+        ...(args.words === undefined ? {} : { words: args.words }),
+      };
+
+      const file = path.join(readEndpoint(ctx.endpoints, 'folder'), 'pitches.jsonl');
+
+      await appendFile(file, `${JSON.stringify(line)}\n`);
+
+      return line;
+    },
+  })
+  .command({
     path: ['boxxy', 'record'],
     summary:
       'Show the facts the JSONL sink wrote to the record file in this run, oldest first; --item keeps only the facts about one item',
@@ -166,6 +192,12 @@ export const verifyRegistry: Wringer = createWringer({ name: 'boxxy-verify' })
       name: 'watch-awaiting',
       summary:
         'The owner watches the items that await a message, and sees each one start and stop waiting',
+      area: 'Items',
+    },
+    {
+      name: 'pitch-source',
+      summary:
+        "A writer's pitch reaches the server through a plug-in's feed, and a source files an essay for it",
       area: 'Items',
     },
     {
