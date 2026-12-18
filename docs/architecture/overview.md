@@ -44,6 +44,10 @@ one transaction, so a worker starts from a committed claim. Dispatch uses the li
 [scheduling policy](work/scheduling.md) and the recipe from the version that produced the run. See
 how dispatch calls a worker and reconciles its reply in [attempts](work/attempts.md).
 
+A plug-in can also start a feed, which hands outside events to the server. The server fires the live
+deployment's sources on each event and files the items they return, with the same route and write as
+a caller's filing and with no middleware. See [item sources](work/item-sources.md).
+
 ## Processes
 
 ```mermaid
@@ -58,8 +62,8 @@ flowchart LR
     Hosts -->|According to worker| External[Commands or agent sessions]
 ```
 
-In the server install, wire the store, middleware and plug-in hosts into one server process. Hosted
-functions run in that process. The evaluator child processes run deployment code and return
+In the server install, wire the store, middleware, plug-in hosts and feeds into one server process.
+Hosted functions run in that process. The evaluator child processes run deployment code and return
 decisions over IPC. Keep attempt effects behind a worker host, and follow
 [evaluator isolation](deployment/evaluator-isolation.md) before enabling drafts.
 

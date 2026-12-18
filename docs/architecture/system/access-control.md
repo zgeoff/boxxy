@@ -122,6 +122,13 @@ serves `item.watch` on `/rpc` only, because an MCP tool call must end. See
 [flow replay](../work/flow-replay.md#watching-the-items-that-await-a-message) for what the watch
 sends.
 
+## Feed deliveries
+
+A plug-in's feed delivers events to the server without a call, so a delivery passes no middleware
+and has no caller. The feed is code that the server install supplies, as a worker's host is. The
+items a delivery files record the source that filed them in `filedBy`, so the owner can tell them
+from the items a caller filed. See [item sources](../work/item-sources.md).
+
 ## Refusal records
 
 If middleware refuses a call, the call exceeds the depth limit or the chain ends without a caller,

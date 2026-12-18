@@ -35,9 +35,10 @@ without including the implementation.
 
 The server sends the bundle and the names of installed plug-in capabilities, then sends the data
 needed for each request. The evaluator runs deployment flow code, deployment schema callbacks,
-routing and pool ordering for the server. The evaluator replays the flow from a snapshot of work
-item state. The server handles writes and dispatch. Keep deployment callbacks in the evaluator,
-including validation of values from callers and workers.
+routing, pool ordering and the sources that turn a feed's payload into filings for the server. The
+evaluator replays the flow from a snapshot of work item state. The server handles writes and
+dispatch. Keep deployment callbacks in the evaluator, including validation of values from callers
+and workers.
 
 Even when the evaluator reuses the child process, it loads the bundle into a fresh context and
 checks the bundle again. Keep replay inputs explicit. The context starts without timers, `fetch` or
@@ -53,7 +54,11 @@ failure. The evaluator host never retries the failed request: the operation that
 whether to send it again, as the next paragraph says. A command that fails to start, exits before
 the evaluator is ready, or ends by a signal fails the request with a message that says so.
 
-Keep the failure in the operation that requested the evaluation. If a version check encounters a
+Keep the failure in the operation that requested the evaluation. When the child exits or cannot load
+the bundle during a route, an order, a replay or a source, the server records an `evaluator-lost`
+fault, which a flow that threw never produces. A source fired for a delivery that times out goes
+through the route's retry, and a delivery whose evaluator was lost answers `retry` to the feed, as
+[item sources](../work/item-sources.md#failures-and-answers) says. If a version check encounters a
 load failure or times out, the server refuses the submission. If replay fails to load during item
 refresh, the server holds the item with a flow fault and produces no intents. Item refresh handles a
 timeout of its own requests as [Flow replay](../work/flow-replay.md#verdicts-and-intents) says. If a

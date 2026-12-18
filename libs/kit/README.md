@@ -53,7 +53,10 @@ export const reviewFlow = defineFlow({
 
 ## Features
 
-- **[Checks](../../docs/architecture/deployment/versions.md):** Find declaration faults.
+- **[Checks](../../docs/architecture/deployment/versions.md):** Find declaration faults, such as a
+  source on an event that no plug-in feeds.
+- **[Sources](../../docs/architecture/work/item-sources.md):** Declare an event on a plug-in and a
+  source on it, and let the plug-in's `/server` entry feed the event with a `Feed`.
 
 ## Documentation
 

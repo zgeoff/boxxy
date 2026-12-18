@@ -19,15 +19,12 @@
   cancellation, retries and session resumption.
 - See how boxxy pins work to a draft, reruns it with copied history and recorded inputs, and handles
   [try expiry, comparison and cleanup](./architecture/work/tries.md).
+- See how a plug-in's feed hands events to the live deployment's
+  [item sources](./architecture/work/item-sources.md), which file items from them.
 - See how boxxy links [facts](./architecture/records/facts-and-delivery.md) to history and changes,
   and how sinks and reporters track progress and retry.
 - Trace [attempt usage](./architecture/records/attempt-usage.md) from worker readings and resumed
   sessions to settlement facts and try comparisons.
-
-## Designs
-
-- See how plug-ins will feed events to a deployment's [item sources](./design/item-sources.md),
-  which file items from them.
 
 ## Decisions
 
@@ -47,3 +44,4 @@
 - [Operators set credential scope in the server config](./decisions/0019-credential-scope-in-server-config.md).
 - [boxxy keeps its own flow engine](./decisions/0020-boxxy-keeps-its-own-flow-engine.md).
 - [Server middleware names and checks each caller](./decisions/0021-server-middleware-names-and-checks-callers.md).
+- [A feed resends, and the server keeps no queue of events](./decisions/0022-a-feed-resends-and-the-server-keeps-no-queue.md).
