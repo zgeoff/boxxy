@@ -395,6 +395,7 @@ function toFilingFault(key: string, fault: FlowFault): FlowFault {
       { kind: 'cannot-continue' },
       { kind: 'unknown-item-type' },
       { kind: 'filing-refused' },
+      { kind: 'retry-without-result' },
       { kind: 'stuck' },
       (other) => ({ kind: 'filing-refused', key, issues: [other.kind] }),
     )

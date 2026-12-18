@@ -41,6 +41,13 @@ export function pickVerdict(
     : { kind: 'hold', reason: usedUp[1], key: usedUp[0] };
 }
 
+// the key a returned hold names to retry
+export function findRetryKey(returned: unknown): string | undefined {
+  const parsed = verdictSchema.safeParse(returned);
+
+  return parsed.success && parsed.data.kind === 'hold' ? parsed.data.retry : undefined;
+}
+
 function toEvaluationVerdict(verdict: z.output<typeof verdictSchema>): EvaluationVerdict {
   return match(verdict)
     .returnType<EvaluationVerdict>()

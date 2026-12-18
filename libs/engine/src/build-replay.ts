@@ -5,7 +5,7 @@ import type { AttemptEntry } from './collect-key-records.ts';
 import { collectKeyRecords } from './collect-key-records.ts';
 import { describeThrown } from './describe-thrown.ts';
 import { formatIssues } from './format-issues.ts';
-import { pickVerdict } from './pick-verdict.ts';
+import { findRetryKey, pickVerdict } from './pick-verdict.ts';
 import type {
   EvaluateInput,
   Evaluation,
@@ -65,6 +65,9 @@ export function buildReplay(input: EvaluateInput): Replay {
   // the hold reason of each used-up key: its attempts or its returns
   const usedUpReasons = new Map<string, string>();
 
+  // the keys whose run holds a kept result, the only keys a hold may name to retry
+  const keptKeys = new Set<string>();
+
   const faults: (FlowFault | null)[] = [];
   const reportParses: Promise<void>[] = [];
   const counts = { pendingHandles: 0, openFilings: 0 };
@@ -121,6 +124,10 @@ export function buildReplay(input: EvaluateInput): Replay {
     const attempts = record?.attempts ?? [];
     const kept = findKept(attempts, recipe);
     const spent = countSpent(attempts, recipe);
+
+    if (kept !== null) {
+      keptKeys.add(key);
+    }
 
     const runState = pickRunState({
       kept: kept !== null,
@@ -367,6 +374,7 @@ export function buildReplay(input: EvaluateInput): Replay {
     const allFaults = [
       ...faults.filter((fault) => fault !== null),
       ...collectOutcomeFaults(outcome, counts.pendingHandles + awaits.size),
+      ...collectRetryFaults(outcome, keptKeys),
     ];
 
     if (allFaults.length > 0) {
@@ -558,4 +566,12 @@ function collectOutcomeFaults(outcome: FlowOutcome, pendingHandles: number): Flo
   }
 
   return [];
+}
+
+// A retry sets aside a kept result, so a hold that names a key with none, such as a typo or a run
+// still going, would offer a retry that changes nothing.
+function collectRetryFaults(outcome: FlowOutcome, keptKeys: ReadonlySet<string>): FlowFault[] {
+  const key = outcome.kind === 'returned' ? findRetryKey(outcome.returned) : undefined;
+
+  return key === undefined || keptKeys.has(key) ? [] : [{ kind: 'retry-without-result', key }];
 }

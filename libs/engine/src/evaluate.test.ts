@@ -831,6 +831,60 @@ test('it holds on the key the flow names to retry', async () => {
   });
 });
 
+test('it faults when a hold names a key to retry that never ran', async () => {
+  const ctx = setupTest();
+
+  const flow = defineFlow({
+    name: 'write',
+    input: z.object({ brief: z.string() }),
+    steps: { draft: ctx.draft },
+    recipes: { draft: ctx.draftV1 },
+    run() {
+      return hold('nothing drafted', { retry: 'draft/9' });
+    },
+  });
+
+  const evaluation = await ctx.evaluateFlow({ flow, history: [] });
+
+  expect(evaluation).toStrictEqual({
+    intents: [],
+    verdict: { kind: 'hold', reason: 'flow fault', key: null },
+    reads: [],
+    awaits: [],
+    faults: [{ kind: 'retry-without-result', key: 'draft/9' }],
+  });
+});
+
+test('it faults when a hold names a key to retry whose run is still going', async () => {
+  const ctx = setupTest();
+
+  const flow = defineFlow({
+    name: 'write',
+    input: z.object({ brief: z.string() }),
+    steps: { draft: ctx.draft },
+    recipes: { draft: ctx.draftV1 },
+    run(item, steps) {
+      void steps.draft.start('draft/1', { brief: item.fields.brief });
+
+      return hold('draft going', { retry: 'draft/1' });
+    },
+  });
+
+  const evaluation = await ctx.evaluateFlow({
+    flow,
+    history: [],
+    going: [{ key: 'draft/1', effect: { kind: 'step', step: 'draft' } }],
+  });
+
+  expect(evaluation).toStrictEqual({
+    intents: [],
+    verdict: { kind: 'hold', reason: 'flow fault', key: null },
+    reads: ['draft/1'],
+    awaits: [],
+    faults: [{ kind: 'retry-without-result', key: 'draft/1' }],
+  });
+});
+
 test('it wants a key with a kept result again after a retry', async () => {
   const ctx = setupTest();
 
