@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { declaredErrors } from '../declared-errors.ts';
 import { buildProcedure } from '../procedure-builder/build-procedure.ts';
 import {
+  bodyInputSchema,
   countSchema,
   fieldsSchema,
   itemKeySchema,
@@ -87,7 +88,7 @@ const tryFreshSchema = z.strictObject({
   draft: draftIDSchema,
   type: z.string().min(1).describe('The item type to file on the draft.'),
   title: z.string().min(1),
-  body: z.string().optional(),
+  body: bodyInputSchema,
   fields: fieldsSchema,
 });
 

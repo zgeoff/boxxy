@@ -710,6 +710,198 @@ test('it refuses a filing whose fields the item type refuses', async () => {
   });
 });
 
+test('it refuses a filing with a body in its fields, names the top-level body, and stores no item', async () => {
+  const ctx = await setupTest();
+  const server = await ctx.start([]);
+
+  const owner = server.client('owner');
+
+  await owner.versions.put({
+    commit: '4be1c0de',
+    files: { 'deployment.js': buildStampDeployment() },
+  });
+
+  const refusal = await owner.item
+    .file({
+      type: 'memo',
+      key: 'memo/1',
+      title: 'Stamp',
+      fields: { text: 'hi', body: 'The memo to stamp.' },
+    })
+    .catch((error: unknown) => error);
+
+  const read = await owner.item.get({ item: 'memo/1' }).catch((error: unknown) => error);
+
+  expect({ refusal, read }).toMatchObject({
+    refusal: {
+      code: 'fields_refused',
+      message: expect.stringContaining(
+        "fields.body: put the item's text in the top-level body field",
+      ),
+    },
+    read: { code: 'item_not_found' },
+  });
+});
+
+test('it refuses a repeat filing with a body in its fields under a key already filed', async () => {
+  const ctx = await setupTest();
+  const server = await ctx.start([]);
+
+  const owner = server.client('owner');
+
+  await owner.versions.put({
+    commit: '4be1c0de',
+    files: { 'deployment.js': buildStampDeployment() },
+  });
+
+  await owner.item.file({ type: 'memo', key: 'memo/1', title: 'Stamp', fields: { text: 'hi' } });
+
+  const again = owner.item.file({
+    type: 'memo',
+    key: 'memo/1',
+    title: 'Stamp',
+    fields: { text: 'hi', body: 'The memo to stamp.' },
+  });
+
+  expect(again).rejects.toMatchObject({
+    code: 'fields_refused',
+    message: expect.stringContaining('fields.body: put the item'),
+  });
+});
+
+test('it refuses an edit with a body in its fields, names the top-level body, and keeps the fields', async () => {
+  const ctx = await setupTest();
+  const server = await ctx.start([]);
+
+  const owner = server.client('owner');
+
+  await owner.versions.put({
+    commit: '4be1c0de',
+    files: {
+      'deployment.js': buildStampDeployment({
+        run: "async (item, steps, tools) => { await tools.messages.next('goAhead'); return kit.end('done'); }",
+      }),
+    },
+  });
+
+  await owner.item.file({
+    type: 'memo',
+    key: 'memo/1',
+    title: 'Stamp',
+    body: 'The memo to stamp.',
+    fields: { text: 'hi' },
+  });
+
+  const refusal = await owner.item
+    .edit({ item: 'memo/1', fields: { text: 'hi', body: 'The new text.' } })
+    .catch((error: unknown) => error);
+
+  expect(refusal).toMatchObject({
+    code: 'fields_refused',
+    message: expect.stringContaining(
+      "fields.body: put the item's text in the top-level body field",
+    ),
+    data: { next: 'boxxy item edit --help' },
+  });
+
+  const read = await owner.item.get({ item: 'memo/1' });
+
+  expect(read).toStrictEqual({
+    item: 'memo/1',
+    type: 'memo',
+    title: 'Stamp',
+    body: 'The memo to stamp.',
+    fields: { text: 'hi' },
+    live: true,
+  });
+});
+
+test.each([
+  {
+    fields: { text: 4, body: 'The new text.' },
+    message:
+      "The item type memo refuses the fields: fields.body: put the item's text in the top-level body field, the item's one body",
+  },
+  {
+    fields: { text: 4 },
+    message: expect.stringMatching(/^The item type memo refuses the fields: value\.text: /u),
+  },
+])(
+  'it refuses an edit of fields $fields with the body issue first, else the schema issue',
+  async (row) => {
+    const ctx = await setupTest();
+    const server = await ctx.start([]);
+
+    const owner = server.client('owner');
+
+    await owner.versions.put({
+      commit: '4be1c0de',
+      files: {
+        'deployment.js': buildStampDeployment({
+          run: "async (item, steps, tools) => { await tools.messages.next('goAhead'); return kit.end('done'); }",
+        }),
+      },
+    });
+
+    await owner.item.file({ type: 'memo', key: 'memo/1', title: 'Stamp', fields: { text: 'hi' } });
+
+    const edited = owner.item.edit({ item: 'memo/1', fields: row.fields });
+
+    expect(edited).rejects.toMatchObject({
+      code: 'fields_refused',
+      message: row.message,
+      data: { next: 'boxxy item edit --help' },
+    });
+  },
+);
+
+test('it holds a flow that files an item with a body in its fields, and stores no such item', async () => {
+  const ctx = await setupTest();
+  const server = await ctx.start([]);
+
+  const owner = server.client('owner');
+
+  await owner.versions.put({
+    commit: '4be1c0de',
+    files: {
+      'deployment.js': buildStampDeployment({
+        run: "async (item, steps, tools) => { if (item.key !== 'memo/1') { return kit.end('done'); } await tools.items.file('memo', 'part/1', { title: 'Part', fields: { text: 'hi', body: 'The part.' } }); return kit.end('done'); }",
+      }),
+    },
+  });
+
+  await owner.item.file({ type: 'memo', key: 'memo/1', title: 'Stamp', fields: { text: 'hi' } });
+
+  const why = await waitFor(async () => {
+    const read = await owner.item.why({ item: 'memo/1' });
+
+    expect(read.verdict).toMatchObject({ kind: 'hold', reason: 'flow fault' });
+
+    return read;
+  });
+
+  const part = await owner.item.get({ item: 'part/1' }).catch((error: unknown) => error);
+
+  expect(why).toStrictEqual({
+    version: expect.any(String),
+    flow: 'stamp',
+    trigger: expect.any(Number),
+    reads: ['part/1'],
+    verdict: { kind: 'hold', reason: 'flow fault', key: null },
+    awaits: [],
+    wanted: [],
+    faults: [
+      {
+        kind: 'filing-refused',
+        message:
+          "the filing part/1 was refused: fields.body: put the item's text in the top-level body field, the item's one body",
+      },
+    ],
+  });
+
+  expect(part).toMatchObject({ code: 'item_not_found' });
+});
+
 test('it refuses a filing before any version is live', async () => {
   const ctx = await setupTest();
   const server = await ctx.start([]);

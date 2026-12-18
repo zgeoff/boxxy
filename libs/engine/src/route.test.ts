@@ -86,6 +86,35 @@ test('it faults with fields-refused when the item type schema refuses the fields
   });
 });
 
+test('it faults with fields-refused that names the top-level body when the fields hold a body, even where the schema lets the key through', () => {
+  const ctx = setupTest();
+
+  const bug = defineItemType({
+    name: 'bug',
+    schema: z.looseObject({ repo: z.string() }),
+    flow: ctx.quickFlow,
+  });
+
+  const routed = route({
+    itemType: bug,
+    item: {
+      key: 'bug-1',
+      type: 'bug',
+      title: 'A bug',
+      body: '',
+      fields: { repo: 'acme/web', body: 'The login page loops.' },
+    },
+  });
+
+  expect(routed).toStrictEqual({
+    ok: false,
+    failure: {
+      kind: 'fields-refused',
+      issues: ["fields.body: put the item's text in the top-level body field, the item's one body"],
+    },
+  });
+});
+
 test('it faults with fields-refused when the picked flow input refuses the fields', () => {
   const acmeFlow = defineFlow({
     name: 'acme',

@@ -4,6 +4,7 @@ import { definePlugin, defineStep, defineWorker } from '@boxxy/kit';
 import type { StartOutcome } from '@boxxy/model';
 import { createSQLiteStore } from '@boxxy/store-sqlite';
 import { createTestStoreDatabase } from '@boxxy/store-sqlite/test-utils/create-test-store-database';
+import { seedBodyInFields } from '@boxxy/store-sqlite/test-utils/seed-body-in-fields';
 import { buildNoteDeployment } from '@boxxy/versions/test-utils/build-note-deployment';
 import { buildSourceBundler } from '@boxxy/versions/test-utils/build-source-bundler';
 import { createORPCClient } from '@orpc/client';
@@ -104,6 +105,7 @@ async function setupTest() {
 
   return {
     owner,
+    sqlite,
     requests: worker.requests,
 
     // The server stops and starts again on the same store, so it keeps no version from before.
@@ -311,6 +313,63 @@ test("it refuses a copy at a key the draft's flow does not ask for, and files no
       code: 'try_key_not_wanted',
       message: "The draft's flow does not ask for draft/2 after the copied history.",
       data: expect.objectContaining({ next: 'boxxy history pull note-1' }),
+    }),
+    tries: [],
+  });
+});
+
+test('it refuses a new try with a body in its fields before any version is live, names the top-level body, and files nothing', async () => {
+  const ctx = await setupTest();
+
+  const draft = await ctx.putDraft(
+    "async (item, steps) => { const one = await steps.draft.start('draft/1', { brief: item.fields.brief }); return kit.end('drafted', one.value); }",
+  );
+
+  const refusal = await ctx.owner.try
+    .file({
+      draft: draft.draft,
+      type: 'note',
+      title: 'A note',
+      fields: { brief: 'tides', body: 'The note on tides.' },
+    })
+    .catch((error: unknown) => error);
+
+  const tries = await ctx.readTryItems();
+
+  expect({ refusal, tries }).toStrictEqual({
+    refusal: expect.objectContaining({
+      code: 'fields_refused',
+      message:
+        "The item type note refuses the fields: fields.body: put the item's text in the top-level body field, the item's one body",
+    }),
+    tries: [],
+  });
+});
+
+test('it refuses a copy of a past item whose stored fields hold a body, names a fresh try, and files nothing', async () => {
+  const ctx = await setupTest();
+
+  const run =
+    "async (item, steps) => { const one = await steps.draft.start('draft/1', { brief: item.fields.brief }); return kit.end('drafted', one.value); }";
+
+  await ctx.seed.pastItem(run);
+
+  seedBodyInFields(ctx.sqlite, { item: 'note-1', body: 'The note on tides.' });
+
+  const draft = await ctx.putDraft(run);
+
+  const refusal = await ctx.owner.try
+    .file({ draft: draft.draft, from: 'note-1', at: 'draft/1' })
+    .catch((error: unknown) => error);
+
+  const tries = await ctx.readTryItems();
+
+  expect({ refusal, tries }).toStrictEqual({
+    refusal: expect.objectContaining({
+      code: 'fields_refused',
+      message:
+        "The past item note-1 holds its text in fields.body, which no item filed now may hold, so a try can't copy it. File a fresh try on the draft with the text in the top-level body field: --body on boxxy try.",
+      data: expect.objectContaining({ next: 'boxxy try --help' }),
     }),
     tries: [],
   });
