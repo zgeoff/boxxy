@@ -62,29 +62,40 @@ test('#checkBundle reports a bundle that throws while it loads as a failed load'
   expect(checked).toStrictEqual({ kind: 'load-failed', message: 'broken' });
 });
 
-test.each([
-  ['a plug-in of the bundle declares', 'plugins: [links], sources: [fix]', []],
-  [
-    'no plug-in of the bundle declares',
-    'plugins: [], sources: [fix]',
-    [{ kind: 'source-never-fires', source: 'fix-link', event: 'link-broken' }],
-  ],
-])(
-  '#checkBundle counts a source on an event that %s as fed or not',
-  async (_title, wiring, faults) => {
-    const bundle = new TextEncoder().encode(
-      [
-        "const { z } = require('zod');",
-        "const kit = require('@boxxy/kit');",
-        "const linkBroken = { kind: 'event', name: 'link-broken', payload: z.object({ linkID: z.string() }) };",
-        "const links = kit.definePlugin({ name: 'links', events: [linkBroken] });",
-        "const fix = kit.defineSource({ name: 'fix-link', on: linkBroken, file: () => [] });",
-        `module.exports = { default: kit.defineDeployment({ ${wiring}, limits: [], pools: [] }) };`,
-      ].join('\n'),
-    );
+function setupTest() {
+  return {
+    check: (wiring: string) =>
+      checkBundle(
+        new TextEncoder().encode(
+          [
+            "const { z } = require('zod');",
+            "const kit = require('@boxxy/kit');",
+            "const linkBroken = { kind: 'event', name: 'link-broken', payload: z.object({ linkID: z.string() }) };",
+            "const links = kit.definePlugin({ name: 'links', events: [linkBroken] });",
+            "const fix = kit.defineSource({ name: 'fix-link', on: linkBroken, file: () => [] });",
+            `module.exports = { default: kit.defineDeployment({ ${wiring}, limits: [], pools: [] }) };`,
+          ].join('\n'),
+        ),
+      ),
+  };
+}
 
-    const checked = await checkBundle(bundle);
+test('#checkBundle counts an event that a plug-in of the bundle declares as fed', async () => {
+  const ctx = setupTest();
 
-    expect(checked).toStrictEqual({ kind: 'checked', faults, bindings: [] });
-  },
-);
+  const checked = await ctx.check('plugins: [links], sources: [fix]');
+
+  expect(checked).toStrictEqual({ kind: 'checked', faults: [], bindings: [] });
+});
+
+test('#checkBundle refuses a source on an event that no plug-in of the bundle declares', async () => {
+  const ctx = setupTest();
+
+  const checked = await ctx.check('plugins: [], sources: [fix]');
+
+  expect(checked).toStrictEqual({
+    kind: 'checked',
+    faults: [{ kind: 'source-never-fires', source: 'fix-link', event: 'link-broken' }],
+    bindings: [],
+  });
+});
