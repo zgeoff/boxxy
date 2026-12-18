@@ -78,6 +78,7 @@
       },
       "devDependencies": {
         "@zgeoff/rig": "catalog:",
+        "@zgeoff/testing": "catalog:",
         "tiny-invariant": "catalog:",
       },
     },
@@ -180,6 +181,7 @@
       },
       "devDependencies": {
         "@boxxy/testing": "workspace:*",
+        "@zgeoff/testing": "catalog:",
         "tiny-invariant": "catalog:",
       },
     },
