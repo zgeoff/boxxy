@@ -96,3 +96,21 @@ test('it faults a filing with an empty key as threw', () => {
     failure: { kind: 'threw', message: expect.stringContaining('returned no list of filings') },
   });
 });
+
+test.each([
+  ['a function', () => ({ pick: () => 1 })],
+  ['a bigint', () => ({ count: 1n })],
+])('it faults a filing whose fields hold %s as threw', (_name, makeFields) => {
+  const ctx = setupTest();
+
+  const source = defineSource({
+    name: 'fix-link',
+    on: ctx.linkBroken,
+    file: () => [{ key: 'fix/1', type: 'fix', title: 'Fix', fields: makeFields() }],
+  });
+
+  expect(fire({ source, at: 'now', payload: { linkID: 'l4' }, live: [] })).toMatchObject({
+    ok: false,
+    failure: { kind: 'threw', message: expect.stringContaining('returned no list of filings') },
+  });
+});

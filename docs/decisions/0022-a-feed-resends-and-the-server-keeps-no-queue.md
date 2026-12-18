@@ -27,4 +27,3 @@ Read [how the server runs item sources](../architecture/work/item-sources.md).
 | Option                                                     | Why not                                                                                        |
 | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
 | Store each event and its position in boxxy                 | It adds a table, a cursor and a cleanup, and keeps a second copy of what the outside system holds. |
-| Give a source the whole open items instead of their keys   | No source needs more than the keys, and the whole items would tie sources to the item shape.   |

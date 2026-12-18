@@ -54,7 +54,8 @@ For each source the server:
    delivery filed.
 2. Fires the source in the evaluator. The evaluator parses the payload with the event's schema
    before it calls `file`, and checks that `file` returned a list of filings. A failed parse is
-   `payload-refused`. A throw or a malformed return counts as `file` throwing.
+   `payload-refused`. A throw or a malformed return, such as a filing whose `fields` hold more than
+   JSON data, counts as `file` throwing.
 3. Skips each filing whose key the store holds, whether or not that item has ended, and routes the
    rest outside the transaction, as a person's filing is.
 4. Writes the whole batch in one transaction. It checks each key again, so a key that a person filed
@@ -76,8 +77,9 @@ fits. `retry` wins over `refused`, and `refused` over `filed`.
 
 - **`retry`:** no version is live, an evaluator request timed out, the evaluator was lost, or the
   store failed. A lost evaluator is the `evaluator-lost` fault, kept apart from a flow that threw.
-- **`refused`:** the payload failed its schema, `file` threw or returned a malformed list, a filing
-  named an unknown item type, or a route failed another way.
+- **`refused`:** the payload can't be sent to the evaluator, because it holds a value that can't be
+  cloned, such as a function, or the payload failed its schema, `file` threw or returned a malformed
+  list, a filing named an unknown item type, or a route failed another way.
 - **`filed`:** every source ran. It holds no items when none were new or no source waits on the
   event.
 
@@ -100,6 +102,6 @@ start.
 ## What the server keeps
 
 The server stores no event, no feed position and no state for a source. `live` comes from the items
-in the store, found through the `filedBy` field of the filing fact, so the change adds no migration.
-A feed that needs a position keeps it itself. After a restart the feed sends again, and the sources
-file nothing for payloads they have seen.
+in the store: the open items whose `filed_by` column names the source. A feed that needs a position
+keeps it itself. After a restart the feed sends again, and the sources file nothing for payloads
+they have seen.

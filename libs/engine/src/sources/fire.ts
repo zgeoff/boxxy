@@ -13,12 +13,13 @@ export function fire(input: FireInput): Result<readonly Filing[], FlowFault> {
   }
 }
 
+// `fields` holds JSON data, so the evaluator's reply clones and the store writes it
 const filingShape = z.object({
   key: z.string().min(1),
   type: z.string(),
   title: z.string(),
   body: z.string().optional(),
-  fields: z.record(z.string(), z.unknown()),
+  fields: z.record(z.string(), z.json()),
 });
 
 const filingsSchema = z.array(filingShape);

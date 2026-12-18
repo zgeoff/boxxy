@@ -2,6 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import type { EvaluatorRequest } from '@boxxy/engine';
 import { buildNoteDeployment } from '@boxxy/versions/test-utils/build-note-deployment';
 import { systemClock } from '@zgeoff/std';
+import { createFakeClock } from '@zgeoff/testing/clock';
 import { createSubprocessHost } from './create-subprocess-host.ts';
 import type { EvaluatorCommandPaths } from './create-subprocess-host.ts';
 
@@ -383,4 +384,38 @@ test('it runs the file of a source in the evaluator process', async () => {
       value: [{ key: 'note/Hi', type: 'note', title: 'A note', fields: { brief: 'Hi' } }],
     },
   });
+});
+
+test('it leaves no timer behind for a request the channel cannot send, and answers the next request', async () => {
+  const ctx = setupTest();
+  const clock = createFakeClock();
+  const host = createSubprocessHost({ clock });
+
+  const evaluator = host.start({
+    bundle: new TextEncoder().encode(buildNoteDeployment({ sources: [] })),
+    installed: { workers: ['writer'], functions: [], processes: [], reporters: [], events: [] },
+  });
+
+  onTestFinished(() => {
+    evaluator.stop();
+  });
+
+  const unsendable = evaluator.request({
+    kind: 'fire',
+    request: {
+      version: 'b3c1',
+      source: 'note-source',
+      at: '2026-12-19T10:00:00.000Z',
+      payload: { send: () => 1 },
+      live: [],
+    },
+  });
+
+  await expect(unsendable).rejects.toThrow();
+
+  const pendingAfter = clock.countPending();
+
+  const next = await evaluator.request(ctx.evaluateRequest);
+
+  expect({ pendingAfter, next: next.kind }).toStrictEqual({ pendingAfter: 0, next: 'evaluated' });
 });

@@ -70,6 +70,14 @@ async function runDelivery(
   payload: unknown,
 ): Promise<Delivered> {
   try {
+    if (!isCloneable(payload)) {
+      const reason = 'the payload holds a value that cannot be sent to the evaluator';
+
+      dependencies.log(`event ${event}: ${reason}`);
+
+      return { kind: 'refused', reason };
+    }
+
     const version = dependencies.live.find();
 
     if (version === null) {
@@ -101,6 +109,17 @@ async function runDelivery(
     dependencies.log(`event ${event}: ${reason}`);
 
     return { kind: 'retry', reason };
+  }
+}
+
+// The evaluator's channel clones each payload, and a payload it cannot clone fails every send.
+function isCloneable(payload: unknown): boolean {
+  try {
+    structuredClone(payload);
+
+    return true;
+  } catch {
+    return false;
   }
 }
 

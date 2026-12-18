@@ -1,6 +1,7 @@
 import { formatFault } from '@boxxy/engine';
 import type { Evaluator, FlowFault } from '@boxxy/engine';
 import type { Filing } from '@boxxy/kit';
+import invariant from 'tiny-invariant';
 import type { DispatchStore } from '../types.ts';
 import { isTimedOut } from '../utils/is-timed-out.ts';
 import { writeFiling } from '../utils/write-filing.ts';
@@ -95,9 +96,7 @@ export async function fileSourced(input: FileSourcedInput): Promise<Sourced> {
 
       const flow = routes.get(filing.key);
 
-      if (flow === undefined) {
-        continue;
-      }
+      invariant(flow !== undefined, `the filing ${filing.key} has no route`);
 
       await writeFiling(transaction, {
         item: {

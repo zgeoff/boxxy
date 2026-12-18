@@ -40,6 +40,9 @@ async function setupTest() {
   const fireAnswers: ('timed-out' | 'lost')[] = [];
   const fireRequests: EvaluatorRequest[] = [];
 
+  // work that runs once, before the next route request reaches the evaluator
+  let beforeRoute: (() => Promise<void>) | null = null;
+
   const host: EvaluatorHost = {
     start: (load) => {
       const process = inProcessHost.start(load);
@@ -47,6 +50,14 @@ async function setupTest() {
       return {
         stop: process.stop,
         request: (request) => {
+          if (request.kind === 'route' && beforeRoute !== null) {
+            const work = beforeRoute;
+
+            beforeRoute = null;
+
+            return work().then(() => process.request(request));
+          }
+
           if (request.kind !== 'fire') {
             return process.request(request);
           }
@@ -126,6 +137,9 @@ async function setupTest() {
     logs,
     fireAnswers,
     fireRequests,
+    beforeRoute: (work: () => Promise<void>) => {
+      beforeRoute = work;
+    },
     putLive,
     deliver: (payload: unknown, event = 'note-reported') => deliverer.deliver(event, payload),
     failStore: () => {
@@ -529,4 +543,35 @@ test('it runs one delivery at a time, so the second sees what the first filed', 
     { kind: 'filed', items: ['note/one'] },
     { kind: 'filed', items: [] },
   ]);
+});
+
+test('it answers refused for a payload that cannot be cloned, and sends the evaluator nothing', async () => {
+  const ctx = await setupTest();
+
+  await ctx.putLive([{ name: 'note-source', file: ctx.sources.fileNote }]);
+
+  const answer = await ctx.deliver({ brief: 'Hi', send: () => 1 });
+
+  expect({ answer, requests: ctx.fireRequests.length }).toStrictEqual({
+    answer: {
+      kind: 'refused',
+      reason: 'the payload holds a value that cannot be sent to the evaluator',
+    },
+    requests: 0,
+  });
+});
+
+test('it files nothing under a key that a person files while the filings are routed', async () => {
+  const ctx = await setupTest();
+  const version = await ctx.putLive([{ name: 'note-source', file: ctx.sources.fileNote }]);
+
+  ctx.beforeRoute(() => ctx.filePerson(version.hash, 'note/Hi'));
+
+  const answer = await ctx.deliver({ brief: 'Hi' });
+  const items = await ctx.readItems();
+
+  expect({ answer, filedBy: items.map((item) => item.filedBy) }).toStrictEqual({
+    answer: { kind: 'filed', items: [] },
+    filedBy: [{ by: 'person', who: 'tester' }],
+  });
 });
