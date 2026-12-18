@@ -18,6 +18,7 @@ import type { DispatchStore, StoreTransaction } from '@boxxy/dispatch';
 import { buildMockStartRequest } from '@boxxy/dispatch/test-utils/build-mock-start-request';
 import { buildMockUsage } from '@boxxy/dispatch/test-utils/build-mock-usage';
 import { createScriptedWorker } from '@boxxy/dispatch/test-utils/create-scripted-worker';
+import type { ScriptedWorker } from '@boxxy/dispatch/test-utils/create-scripted-worker';
 import type { Evaluator, EvaluatorHost, FlowFault, TimedRequest, Version } from '@boxxy/engine';
 import { definePool } from '@boxxy/kit';
 import type { ItemVersion } from '@boxxy/model';
@@ -27,6 +28,7 @@ import { buildNoteDeployment } from '@boxxy/versions/test-utils/build-note-deplo
 import { buildSourceBundler } from '@boxxy/versions/test-utils/build-source-bundler';
 import { buildSourceFiles } from '@boxxy/versions/test-utils/build-source-files';
 import { createInProcessHost } from '@boxxy/versions/test-utils/create-in-process-host';
+import { createScriptedEvaluator } from '@boxxy/versions/test-utils/create-scripted-evaluator';
 import invariant from 'tiny-invariant';
 import { createSQLiteStore } from '../create-sqlite-store.ts';
 import { createTestStoreDatabase } from '../test-utils/create-test-store-database.ts';
@@ -152,44 +154,6 @@ async function setupTest() {
         try: item.try ?? null,
         now: item.now,
       }),
-
-    scriptTimeouts: (
-      request: 'route' | 'evaluate',
-      script: readonly ('timed-out' | 'answered')[],
-    ) => {
-      const pending = [...script];
-      const timedOut: FlowFault = { kind: 'timed-out', limitMs: 100, request };
-      let sends = 0;
-
-      const isTimedOut = (called: 'route' | 'evaluate') => {
-        if (called !== request) {
-          return false;
-        }
-
-        sends += 1;
-
-        return pending.shift() === 'timed-out';
-      };
-
-      const evaluator: Pick<Evaluator, 'route' | 'evaluate'> = {
-        route: (routed) =>
-          isTimedOut('route')
-            ? Promise.resolve({ ok: false, failure: timedOut })
-            : versions.route(routed),
-        evaluate: (evaluated) =>
-          isTimedOut('evaluate')
-            ? Promise.resolve({
-                intents: [],
-                verdict: { kind: 'hold', reason: 'flow fault', key: null },
-                reads: [],
-                awaits: [],
-                faults: [timedOut],
-              })
-            : versions.evaluate(evaluated),
-      };
-
-      return { evaluator, readSendCount: () => sends };
-    },
 
     // from now on, the evaluator host answers each item evaluation as a bundle that failed to load
     failLoads: (message: string) => {
@@ -421,35 +385,23 @@ async function setupTest() {
     readEvaluation: (item: string) => read((transaction) => transaction.readEvaluation(item)),
     readOpenAttempts,
 
-    settleOpenAttempt: async (now: number) => {
-      const worker = createScriptedWorker({
-        starts: [{ kind: 'started', session: 'ses_1', recorded: {} }],
-        readings: [
-          { kind: 'done', outcome: 'drafted', value: { text: 'Hello' }, usage: buildMockUsage() },
-        ],
+    tickOpenAttempt: async (worker: ScriptedWorker, now: number) => {
+      const [attempt] = await readOpenAttempts();
+
+      invariant(attempt !== undefined, 'the store holds no open attempt');
+
+      await runAttemptTick({
+        store,
+        worker,
+        attempt,
+        timeoutMinutes: null,
+        now,
+        plugin: 'writing',
+        pluginSettings: {},
+        readStartRequest: () =>
+          Promise.resolve(buildMockStartRequest({ attemptId: attempt.attemptId })),
+        parseOutcome: (_attempt, _outcome, value) => Promise.resolve({ ok: true, value }),
       });
-
-      const tick = async () => {
-        const [attempt] = await readOpenAttempts();
-
-        invariant(attempt !== undefined, 'the store holds no open attempt');
-
-        await runAttemptTick({
-          store,
-          worker,
-          attempt,
-          timeoutMinutes: null,
-          now,
-          plugin: 'writing',
-          pluginSettings: {},
-          readStartRequest: () =>
-            Promise.resolve(buildMockStartRequest({ attemptId: attempt.attemptId })),
-          parseOutcome: (_attempt, _outcome, value) => Promise.resolve({ ok: true, value }),
-        });
-      };
-
-      await tick();
-      await tick();
     },
     readItem: (key: string) => read((transaction) => transaction.readItem(key)),
     readItems: () => read((transaction) => transaction.readItems({})),
@@ -546,11 +498,11 @@ test('#fileItem files the item with one item.filed when its route times out twic
   const ctx = await setupTest();
   const live = await ctx.putLive();
 
-  const scripted = ctx.scriptTimeouts('route', ['timed-out', 'timed-out']);
+  const scripted = createScriptedEvaluator(ctx.versions, { route: ['timed-out', 'timed-out'] });
 
   const filed = await fileItem({
     store: ctx.store,
-    evaluator: scripted.evaluator,
+    evaluator: scripted,
     item: {
       key: 'note-1',
       type: 'note',
@@ -596,11 +548,13 @@ test('#fileItem files nothing and refuses with the timed-out fault when its rout
   const ctx = await setupTest();
   const live = await ctx.putLive();
 
-  const scripted = ctx.scriptTimeouts('route', ['timed-out', 'timed-out', 'timed-out']);
+  const scripted = createScriptedEvaluator(ctx.versions, {
+    route: ['timed-out', 'timed-out', 'timed-out'],
+  });
 
   const filed = await fileItem({
     store: ctx.store,
-    evaluator: scripted.evaluator,
+    evaluator: scripted,
     item: {
       key: 'note-1',
       type: 'note',
@@ -615,7 +569,7 @@ test('#fileItem files nothing and refuses with the timed-out fault when its rout
     now: 1000,
   });
 
-  expect({ filed, routes: scripted.readSendCount() }).toStrictEqual({
+  expect({ filed, routes: scripted.readSendCount('route') }).toStrictEqual({
     filed: { kind: 'refused', fault: { kind: 'timed-out', limitMs: 100, request: 'route' } },
     routes: 3,
   });
@@ -635,11 +589,13 @@ test.each(['route', 'evaluate'] as const)(
     await ctx.refresh(live, 2000);
     await ctx.claim(3000);
 
-    const scripted = ctx.scriptTimeouts(request, ['timed-out', 'timed-out']);
+    const scripted = createScriptedEvaluator(ctx.versions, {
+      [request]: ['timed-out', 'timed-out'],
+    });
 
     const copied = await fileCopy({
       store: ctx.store,
-      evaluator: scripted.evaluator,
+      evaluator: scripted,
       key: 'try/t_1',
       from: 'note-1',
       at: 'draft/1',
@@ -669,11 +625,13 @@ test.each(['route', 'evaluate'] as const)(
     await ctx.refresh(live, 2000);
     await ctx.claim(3000);
 
-    const scripted = ctx.scriptTimeouts(request, ['timed-out', 'timed-out', 'timed-out']);
+    const scripted = createScriptedEvaluator(ctx.versions, {
+      [request]: ['timed-out', 'timed-out', 'timed-out'],
+    });
 
     const copied = await fileCopy({
       store: ctx.store,
-      evaluator: scripted.evaluator,
+      evaluator: scripted,
       key: 'try/t_1',
       from: 'note-1',
       at: 'draft/1',
@@ -695,6 +653,77 @@ test.each(['route', 'evaluate'] as const)(
   },
 );
 
+test("#fileCopy refuses with the replay's timeout when its route already timed out twice", async () => {
+  const ctx = await setupTest();
+  const live = await ctx.putLive();
+
+  await ctx.file(live, { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 });
+  await ctx.refresh(live, 2000);
+  await ctx.claim(3000);
+
+  const scripted = createScriptedEvaluator(ctx.versions, {
+    route: ['timed-out', 'timed-out'],
+    evaluate: ['timed-out'],
+  });
+
+  const copied = await fileCopy({
+    store: ctx.store,
+    evaluator: scripted,
+    key: 'try/t_1',
+    from: 'note-1',
+    at: 'draft/1',
+    version: live.hash,
+    filedBy: { by: 'person', who: 'tester' },
+    try: 't_1',
+    now: 4000,
+  });
+
+  expect({ copied, replays: scripted.readSendCount('evaluate') }).toStrictEqual({
+    copied: {
+      kind: 'refused',
+      itemType: 'note',
+      fault: { kind: 'timed-out', limitMs: 100, request: 'evaluate' },
+    },
+    replays: 1,
+  });
+
+  const item = await ctx.readItem('try/t_1');
+
+  expect(item).toBeNull();
+});
+
+test('#fileCopy sends a replay that threw once, and files nothing', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.putLive();
+
+  await ctx.file(live, { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 });
+  await ctx.refresh(live, 2000);
+  await ctx.claim(3000);
+
+  const scripted = createScriptedEvaluator(ctx.versions, { evaluate: ['threw', 'answered'] });
+
+  const copied = await fileCopy({
+    store: ctx.store,
+    evaluator: scripted,
+    key: 'try/t_1',
+    from: 'note-1',
+    at: 'draft/1',
+    version: live.hash,
+    filedBy: { by: 'person', who: 'tester' },
+    try: 't_1',
+    now: 4000,
+  });
+
+  expect({ copied, replays: scripted.readSendCount('evaluate') }).toStrictEqual({
+    copied: { kind: 'not-wanted' },
+    replays: 1,
+  });
+
+  const item = await ctx.readItem('try/t_1');
+
+  expect(item).toBeNull();
+});
+
 test("#fileCopy names the chain's first key when a replay at an earlier run of the chain times out twice and then answers", async () => {
   const ctx = await setupTest();
 
@@ -703,26 +732,36 @@ test("#fileCopy names the chain's first key when a replay at an earlier run of t
     run: "async (item, steps) => { const one = steps.draft.start('draft/1', { brief: item.fields.brief }); const two = steps.draft.start('draft/2', { brief: 'again' }, { continues: 'draft/1' }); const three = steps.draft.start('draft/3', { brief: 'once more' }, { continues: 'draft/2' }); await Promise.all([one, two, three]); }",
   });
 
+  const worker = createScriptedWorker({
+    starts: [
+      { kind: 'started', session: 'ses_1', recorded: {} },
+      { kind: 'started', session: 'ses_2', recorded: {} },
+    ],
+    readings: [
+      { kind: 'done', outcome: 'drafted', value: { text: 'Hello' }, usage: buildMockUsage() },
+      { kind: 'done', outcome: 'drafted', value: { text: 'Hello again' }, usage: buildMockUsage() },
+    ],
+  });
+
   await ctx.file(live, { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 });
   await ctx.refresh(live, 2000);
   await ctx.claim(3000);
-  await ctx.settleOpenAttempt(4000);
+  await ctx.tickOpenAttempt(worker, 4000);
+  await ctx.tickOpenAttempt(worker, 4000);
   await ctx.refresh(live, 5000);
   await ctx.claim(6000);
-  await ctx.settleOpenAttempt(7000);
+  await ctx.tickOpenAttempt(worker, 7000);
+  await ctx.tickOpenAttempt(worker, 7000);
   await ctx.refresh(live, 8000);
   await ctx.claim(9000);
 
-  const scripted = ctx.scriptTimeouts('evaluate', [
-    'answered',
-    'timed-out',
-    'timed-out',
-    'answered',
-  ]);
+  const scripted = createScriptedEvaluator(ctx.versions, {
+    evaluate: ['answered', 'timed-out', 'timed-out', 'answered'],
+  });
 
   const copied = await fileCopy({
     store: ctx.store,
-    evaluator: scripted.evaluator,
+    evaluator: scripted,
     key: 'try/t_1',
     from: 'note-1',
     at: 'draft/3',
@@ -743,23 +782,28 @@ test("#fileCopy refuses with the timed-out fault when the replay at an earlier r
     run: "async (item, steps) => { const one = steps.draft.start('draft/1', { brief: item.fields.brief }); const two = steps.draft.start('draft/2', { brief: 'again' }, { continues: 'draft/1' }); await Promise.all([one, two]); }",
   });
 
+  const worker = createScriptedWorker({
+    starts: [{ kind: 'started', session: 'ses_1', recorded: {} }],
+    readings: [
+      { kind: 'done', outcome: 'drafted', value: { text: 'Hello' }, usage: buildMockUsage() },
+    ],
+  });
+
   await ctx.file(live, { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 });
   await ctx.refresh(live, 2000);
   await ctx.claim(3000);
-  await ctx.settleOpenAttempt(4000);
+  await ctx.tickOpenAttempt(worker, 4000);
+  await ctx.tickOpenAttempt(worker, 4000);
   await ctx.refresh(live, 5000);
   await ctx.claim(6000);
 
-  const scripted = ctx.scriptTimeouts('evaluate', [
-    'answered',
-    'timed-out',
-    'timed-out',
-    'timed-out',
-  ]);
+  const scripted = createScriptedEvaluator(ctx.versions, {
+    evaluate: ['answered', 'timed-out', 'timed-out', 'timed-out'],
+  });
 
   const copied = await fileCopy({
     store: ctx.store,
-    evaluator: scripted.evaluator,
+    evaluator: scripted,
     key: 'try/t_1',
     from: 'note-1',
     at: 'draft/2',

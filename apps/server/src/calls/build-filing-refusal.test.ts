@@ -62,12 +62,26 @@ test('it refuses a route that threw with BAD_REQUEST and the message it threw', 
   });
 });
 
-test('it refuses fields the item type refuses with the declared fields_refused', () => {
-  const ctx = setupTest();
-  const refusal = ctx.buildRefusal({ kind: 'fields-refused', issues: ['fields.text: Required'] });
+test('it refuses an item type whose name holds a line break with a message on one line', () => {
+  const refusal = buildFilingRefusal(
+    'memo\nextra',
+    { kind: 'unknown-item-type', key: 'memo/1', filedType: 'memo\nextra' },
+    (options) => new ORPCError('fields_refused', { message: options.message }),
+  );
 
   expect(refusal).toMatchObject({
-    code: 'fields_refused',
-    message: 'The item type memo refuses the fields: fields.text: Required',
+    code: 'BAD_REQUEST',
+    message:
+      'The item type memo extra files no item: the filing memo/1 names the item type memo extra, which the version lacks',
+  });
+});
+
+test('it refuses a route that threw with no message with a message that says it threw', () => {
+  const ctx = setupTest();
+  const refusal = ctx.buildRefusal({ kind: 'threw', message: '' });
+
+  expect(refusal).toMatchObject({
+    code: 'BAD_REQUEST',
+    message: 'The item type memo files no item: the code threw with no message',
   });
 });

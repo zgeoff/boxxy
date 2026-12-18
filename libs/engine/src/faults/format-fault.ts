@@ -5,7 +5,9 @@ import type { FlowFault } from '../types.ts';
 export function formatFault(fault: FlowFault): string {
   return match(fault)
     .returnType<string>()
-    .with({ kind: 'threw' }, (threw) => threw.message)
+    .with({ kind: 'threw' }, (threw) =>
+      threw.message.trim() === '' ? 'the code threw with no message' : threw.message,
+    )
     .with({ kind: 'timed-out' }, (timedOut) => {
       const request = match(timedOut.request)
         .with('evaluate', () => 'the flow replay')

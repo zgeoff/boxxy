@@ -37,8 +37,7 @@ export type Filed =
   | { readonly kind: 'refused'; readonly fault: FlowFault };
 
 // Routes the item in the evaluator of its version, outside any store transaction, then files it with
-// the flow the route picked and writes `item.filed`, in one transaction. A route that fails files
-// nothing.
+// the flow the route picked and writes `item.filed`, in one transaction.
 export async function fileItem(input: FileItemInput): Promise<Filed> {
   const isHeld = await input.store.withTransaction(
     async (transaction) => (await transaction.readItem(input.item.key)) !== null,
