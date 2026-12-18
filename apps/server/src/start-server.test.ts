@@ -426,7 +426,6 @@ test('it refuses every draft with a declared error while its configuration refus
 
   const put = server.client('owner').draft.put({
     files: { 'deployment.js': buildNoteDeployment(), 'prompts/draft.md': 'Draft the note.' },
-    baseCommit: '4be1c0de',
   });
 
   expect(put).rejects.toMatchObject({
@@ -442,7 +441,7 @@ test('it refuses a call made through call.boxxy more than 4 calls deep', async (
   const server = await ctx.start([
     async (call, next) => {
       if (call.name === 'draft.put') {
-        await call.boxxy.draft.put({ files: {}, baseCommit: '4be1c0de' });
+        await call.boxxy.draft.put({ files: {} });
       }
 
       return next();
@@ -451,7 +450,7 @@ test('it refuses a call made through call.boxxy more than 4 calls deep', async (
 
   const refusal = await server
     .client('owner')
-    .draft.put({ files: {}, baseCommit: '4be1c0de' })
+    .draft.put({ files: {} })
     .catch((error: unknown) => error);
 
   const facts = await ctx.readFacts();
@@ -476,7 +475,7 @@ test('it records the caller a middleware names through call.as on what that call
       if (call.name === 'versions.put') {
         const asAuditor = call.as('auditor');
 
-        await asAuditor.draft.put({ files: {}, baseCommit: '4be1c0de' }).catch(() => null);
+        await asAuditor.draft.put({ files: {} }).catch(() => null);
       }
 
       return next();
@@ -510,7 +509,7 @@ test('it sends each fact the server writes to the sinks the plug-ins bring', asy
 
   await server
     .client(null)
-    .draft.put({ files: {}, baseCommit: '4be1c0de' })
+    .draft.put({ files: {} })
     .catch(() => null);
 
   await waitFor(() => {
@@ -536,7 +535,7 @@ test('it logs the reason a sink answers retry with once, however many passes it 
 
   await server
     .client(null)
-    .draft.put({ files: {}, baseCommit: '4be1c0de' })
+    .draft.put({ files: {} })
     .catch(() => null);
 
   await waitFor(() => {
@@ -1562,7 +1561,6 @@ test("it lists each caller's own drafts once its configuration accepts drafts", 
 
   const put = await server.client('owner').draft.put({
     files: { 'deployment.js': buildStampDeployment() },
-    baseCommit: '4be1c0de',
   });
 
   const own = await server.client('owner').draft.list({});
@@ -1579,6 +1577,43 @@ test("it lists each caller's own drafts once its configuration accepts drafts", 
   });
 });
 
+test('it puts a draft from an older client that still sends a base commit, and ignores the commit', async () => {
+  const ctx = await setupTest();
+
+  const inputs: unknown[] = [];
+
+  const server = await ctx.start(
+    [
+      (call, next) => {
+        if (call.name === 'draft.put') {
+          inputs.push(call.input);
+        }
+
+        return next();
+      },
+    ],
+    undefined,
+    [],
+    { drafts: 'accepted' },
+  );
+
+  const files = { 'deployment.js': buildStampDeployment() };
+  const olderInput = { files, baseCommit: '4be1c0de' };
+
+  const put = await server.client('owner').draft.put(olderInput);
+  const own = await server.client('owner').draft.list({});
+
+  expect({ inputs, put, own }).toStrictEqual({
+    inputs: [{ files }],
+    put: {
+      draft: expect.stringMatching(/^d_/u),
+      version: expect.stringMatching(/^[0-9a-f]{64}$/u),
+      expiresAt: expect.any(String),
+    },
+    own: { drafts: [put] },
+  });
+});
+
 test('it refuses a draft past the most drafts before it builds the files', async () => {
   const ctx = await setupTest();
   const server = await ctx.start([], undefined, [], { drafts: 'accepted' });
@@ -1588,13 +1623,11 @@ test('it refuses a draft past the most drafts before it builds the files', async
   for (const index of Array.from({ length: 20 }, (_, offset) => offset)) {
     await owner.draft.put({
       files: { 'deployment.js': `${buildStampDeployment()}\n// draft ${index}\n` },
-      baseCommit: '4be1c0de',
     });
   }
 
   const put = owner.draft.put({
     files: { 'deployment.js': 'module.exports = (' },
-    baseCommit: '4be1c0de',
   });
 
   expect(put).rejects.toMatchObject({ code: 'draft_limit_reached' });
@@ -1606,7 +1639,6 @@ test("it refuses a try on another caller's draft", async () => {
 
   const draft = await server.client('owner').draft.put({
     files: { 'deployment.js': buildStampDeployment() },
-    baseCommit: '4be1c0de',
   });
 
   const tried = server
@@ -1629,7 +1661,6 @@ test('it refuses a try that copies an item the store does not hold', async () =>
 
   const draft = await owner.draft.put({
     files: { 'deployment.js': buildStampDeployment() },
-    baseCommit: '4be1c0de',
   });
 
   const tried = owner.try.file({ draft: draft.draft, from: 'memo/1', at: 'stamp/1' });
@@ -1668,7 +1699,6 @@ test("it runs a try item on its draft's code with the try's id, then ends the tr
         run: "async (item, steps) => { const stamped = await steps.stamp.start('stamp/1', { text: item.fields.text + '?' }); return kit.end('stamped', stamped.value); }",
       }),
     },
-    baseCommit: '4be1c0de',
   });
 
   const filed = await owner.try.file({
@@ -1730,7 +1760,6 @@ test('it calls an endTry that threw again on a later pass, and holds up no other
 
   const draft = await owner.draft.put({
     files: { 'deployment.js': buildStampDeployment() },
-    baseCommit: '4be1c0de',
   });
 
   const filed = await owner.try.file({

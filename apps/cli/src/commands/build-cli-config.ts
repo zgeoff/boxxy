@@ -48,20 +48,10 @@ export function buildCLIConfig(local: LocalCommands, streams: StreamCommands) {
 
   const draftPut: Extra = {
     description: getDescription(contract.draft.put),
-    args: {
-      'base-commit': {
-        type: 'string',
-        required: true,
-        description: 'The commit the working tree is based on',
-      },
-    },
+    args: {},
     run: async (context) => {
       const files = await local.readFiles();
-
-      const output = await context.client.draft.put({
-        files,
-        baseCommit: String(context.values['base-commit']),
-      });
+      const output = await context.client.draft.put({ files });
 
       return { kind: 'ok', output };
     },

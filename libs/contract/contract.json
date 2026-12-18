@@ -1623,14 +1623,9 @@
               "type": "string"
             },
             "description": "The deployment's files: path to text."
-          },
-          "baseCommit": {
-            "type": "string",
-            "minLength": 1,
-            "description": "The commit the working tree is based on."
           }
         },
-        "required": ["files", "baseCommit"]
+        "required": ["files"]
       }
     ],
     "output": [

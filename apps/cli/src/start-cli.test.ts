@@ -524,7 +524,7 @@ test('it prints a declared error from the server with its next command, and exit
 test.each([
   [
     'draft put',
-    ['draft', 'put', '--base-commit', '4be1c0de'],
+    ['draft', 'put'],
     (record: (input: unknown) => void) => ({
       draft: {
         put: implement(contract).draft.put.handler((options) => {
@@ -534,7 +534,7 @@ test.each([
         }),
       },
     }),
-    { files: { 'deployment.ts': 'export default {};' }, baseCommit: '4be1c0de' },
+    { files: { 'deployment.ts': 'export default {};' } },
     { draft: 'd_7c1e', version: 'b3a9', expiresAt: '2026-03-03T10:15:00Z' },
   ],
   [
@@ -954,6 +954,73 @@ test.each([
     stdout: output,
     stderr: '',
     received: [input],
+  });
+});
+
+test('it sends the server only the working tree files in the body of `boxxy draft put`', async () => {
+  const ctx = setupTest();
+  const bodies: Promise<unknown>[] = [];
+
+  const standIn = startStandInServer(
+    {
+      draft: {
+        put: implement(contract).draft.put.handler(() => ({
+          draft: 'd_7c1e',
+          version: 'b3a9',
+          expiresAt: '2026-03-03T10:15:00Z',
+        })),
+      },
+    },
+    (request) => {
+      bodies.push(request.clone().json());
+    },
+  );
+
+  await Bun.write(path.join(ctx.root, 'deployment.ts'), 'export default {};');
+
+  const result = await ctx.run(['draft', 'put'], standIn.url);
+
+  const stdout: unknown = JSON.parse(result.stdout);
+
+  expect({ ...result, stdout, bodies: await Promise.all(bodies) }).toStrictEqual({
+    exitCode: 0,
+    stdout: { draft: 'd_7c1e', version: 'b3a9', expiresAt: '2026-03-03T10:15:00Z' },
+    stderr: '',
+    bodies: [{ json: { files: { 'deployment.ts': 'export default {};' } } }],
+  });
+});
+
+test('it refuses `boxxy draft put --base-commit` as a usage error that names the flag', async () => {
+  const ctx = setupTest();
+  const received: unknown[] = [];
+
+  const standIn = startStandInServer({
+    draft: {
+      put: implement(contract).draft.put.handler((options) => {
+        received.push(options.input);
+
+        return { draft: 'd_7c1e', version: 'b3a9', expiresAt: '2026-03-03T10:15:00Z' };
+      }),
+    },
+  });
+
+  await Bun.write(path.join(ctx.root, 'deployment.ts'), 'export default {};');
+
+  const result = await ctx.run(['draft', 'put', '--base-commit', '4be1c0de'], standIn.url);
+
+  const stderr: unknown = JSON.parse(result.stderr);
+
+  expect({ ...result, stderr, received }).toStrictEqual({
+    exitCode: 2,
+    stdout: '',
+    stderr: {
+      error: {
+        kind: 'usage',
+        message: '--base-commit: The command takes no such flag.',
+        issues: [{ flag: '--base-commit', message: 'The command takes no such flag.' }],
+      },
+    },
+    received: [],
   });
 });
 
