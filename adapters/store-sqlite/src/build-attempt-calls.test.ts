@@ -265,6 +265,8 @@ test('it starts a claimed attempt and stores what the worker recorded', async ()
     recipe: 'build-v1',
     try: false,
     version: 'v-hash-1',
+    worker: 'agent',
+    function: null,
     attempt: 1,
     input: { spec: 'Fix the parser' },
     pool: 'all',

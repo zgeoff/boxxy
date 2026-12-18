@@ -21,6 +21,7 @@ test('it opens a store that holds the migrated tables', async () => {
     { name: 'outbox' },
     { name: 'outbox_cursors' },
     { name: 'items' },
+    { name: 'versions' },
   ]);
 });
 

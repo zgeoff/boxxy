@@ -22,6 +22,7 @@ import { readUnloggedEntries } from './outbox/read-unlogged-entries.ts';
 import { parseJSON } from './parse-json.ts';
 import { parseTextBag } from './parse-text-bag.ts';
 import type { StoreTables } from './types.ts';
+import { buildVersionCalls } from './versions/build-version-calls.ts';
 import { writeChange } from './write-change.ts';
 
 // The opener owns the handle: the store neither migrates nor closes it.
@@ -235,6 +236,7 @@ function buildTransaction(db: Kysely<StoreTables>): StoreTransaction {
     ...buildHistoryCalls(db),
     ...buildItemCalls(db),
     ...buildOutboxCalls(db),
+    ...buildVersionCalls(db),
   };
 }
 

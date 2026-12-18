@@ -2,7 +2,9 @@ export { buildStartRequest } from './attempts/build-start-request.ts';
 export { cancelRun } from './attempts/cancel-run.ts';
 export { readAttempt } from './attempts/read-attempt.ts';
 export { retryRun } from './attempts/retry-run.ts';
+export { shouldReturnLostVersion } from './attempts/should-return-lost-version.ts';
 export { runAttemptTick } from './attempts/run-attempt-tick.ts';
+export { runLostVersionReturn } from './attempts/run-lost-version-return.ts';
 export { runForgets } from './attempts/run-forgets.ts';
 export { writeCancel } from './attempts/write-cancel.ts';
 export { writeRetry } from './attempts/write-retry.ts';
@@ -26,7 +28,14 @@ export { writeSinkBatch } from './outbox/write-sink-batch.ts';
 export type { StartRequestInput } from './attempts/build-start-request.ts';
 export type { Cancelled, RunCancelInput } from './attempts/cancel-run.ts';
 export type { Retried, RunRetryInput } from './attempts/retry-run.ts';
+export type { LostVersionInput } from './attempts/should-return-lost-version.ts';
 export type { AttemptTickInput } from './attempts/run-attempt-tick.ts';
+
+export type {
+  LostVersionReturnInput,
+  LostVersionReturned,
+} from './attempts/run-lost-version-return.ts';
+
 export type { ForgetFailure, ForgetsInput } from './attempts/run-forgets.ts';
 export type { CancelInput } from './attempts/write-cancel.ts';
 export type { RetryInput } from './attempts/write-retry.ts';
@@ -66,6 +75,7 @@ export type {
   FieldBag,
   ForgetFailureWrite,
   ForgettableAttempt,
+  KeptVersion,
   ForgottenWrite,
   FiledBy,
   GoingKey,

@@ -249,6 +249,8 @@ async function readStoredAttempt(
     recipe: row.recipe,
     try: row.try === 1,
     version: row.version,
+    worker: row.worker,
+    function: row.function,
     attempt: row.attempt,
     input: parseJSON(row.input),
     pool: row.pool,

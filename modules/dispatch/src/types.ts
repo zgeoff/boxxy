@@ -4,6 +4,7 @@ import type {
   GoingEffect,
   KeyReturns,
   ManifestMatch,
+  SavedVersion,
 } from '@boxxy/engine';
 import type { Match, SortKey } from '@boxxy/kit';
 import type {
@@ -242,6 +243,17 @@ export interface StoreTransaction {
   // version than the one with this hash.
   readonly writeLiveChange: (version: string) => Promise<void>;
 
+  // Saves the version and marks it live, and marks the version that was live as not live. A version
+  // saved already keeps its row and becomes the live one.
+  readonly writeLiveVersion: (version: SavedVersion) => Promise<void>;
+
+  // each saved version that is live or that an open attempt was claimed under
+  readonly readKeptVersions: () => Promise<readonly KeptVersion[]>;
+
+  // Removes each saved version that is not live and that no open attempt was claimed under, and
+  // returns their hashes.
+  readonly removeUnusedVersions: () => Promise<readonly string[]>;
+
   // the keys of the open items whose change count moved past their stored evaluation, oldest filing
   // first
   readonly readStaleItems: () => Promise<readonly string[]>;
@@ -298,6 +310,12 @@ export type AttemptState =
   | 'cancelled';
 
 export type { KeyReturns } from '@boxxy/engine';
+
+export interface KeptVersion {
+  readonly version: SavedVersion;
+  readonly live: boolean;
+}
+
 export type { ReturnReason } from '@boxxy/model';
 
 export interface StoredAttempt {
@@ -314,6 +332,12 @@ export interface StoredAttempt {
 
   // the hash of the version the attempt was claimed under
   readonly version: string;
+
+  // the worker the claim named; null for an attempt claimed before the store kept it
+  readonly worker: string | null;
+
+  // the function or process the claim's recipe runs; null for any other worker
+  readonly function: string | null;
 
   // the display number
   readonly attempt: number;
