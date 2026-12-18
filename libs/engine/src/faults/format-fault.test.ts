@@ -44,6 +44,10 @@ test.each<[FlowFault, string]>([
     "the run draft/2 continues a session, which recipe draft-v1 can't",
   ],
   [
+    { kind: 'retry-without-result', key: 'ship/1' },
+    'the hold names ship/1 to retry, a run that holds no result',
+  ],
+  [
     { kind: 'unknown-item-type', key: 'child/1', filedType: 'memo' },
     'the filing child/1 names the item type memo, which the version lacks',
   ],

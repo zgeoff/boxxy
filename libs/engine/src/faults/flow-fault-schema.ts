@@ -59,6 +59,9 @@ export const flowFaultSchema = z.discriminatedUnion('kind', [
   // set by the refresh loop: the filed item's fields
   z.object({ kind: z.literal('filing-refused'), key: z.string(), issues: textsSchema }).readonly(),
 
+  // a hold named a key to retry whose run holds no kept result
+  z.object({ kind: z.literal('retry-without-result'), key: z.string() }).readonly(),
+
   // from the explorer alone: every run settled, and the flow neither ended, held nor asked for more
   z.object({ kind: z.literal('stuck'), path: textsSchema }).readonly(),
 ]);

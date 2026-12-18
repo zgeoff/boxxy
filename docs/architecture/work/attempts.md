@@ -92,11 +92,15 @@ concurrent result or return. A settlement that commits first stands. Keep the se
 commits the attempt's end.
 
 Replay counts settlements without a kept result toward `attempts` and counts returns against a
-configured `returnedMax`. To retry a run, you need a stored hold on the used-up key. `run.retry`
-returns `key_not_used_up` for a known key without an eligible hold and `run_not_found` for an
-unknown key. A retry resets both budgets and keeps earlier attempts. If replay wants the run again,
-the run gets a new wanted time when it enters the queue. Check history and return counts as well as
-the verdict, because an old hold can remain visible after the owner reopens the key.
+configured `returnedMax`. To retry a run, you need a stored hold on its key: replay holds on a
+used-up key, and a flow holds on the key it names with `hold(reason, { retry: key })`. In a flow,
+name the key when a person can fix what caused its result, such as a merge that a repo setting
+refused. Replay faults with `retry-without-result` when the named key's run holds no kept result,
+such as a key the flow never started or a run still going. `run.retry` returns `key_not_used_up` for
+a known key without an eligible hold and `run_not_found` for an unknown key. A retry resets both
+budgets, keeps earlier attempts, and sets aside the key's kept result. If replay wants the run
+again, the run gets a new wanted time when it enters the queue. Check history and return counts as
+well as the verdict, because an old hold can remain visible after the owner reopens the key.
 
 ## Agent sessions
 

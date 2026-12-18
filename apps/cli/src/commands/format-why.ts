@@ -24,7 +24,7 @@ export function formatWhy(why: Why): string {
 function formatRun(run: Why['wanted'][number]): string {
   return match(run.state)
     .with('going', () => 'running')
-    .with('used-up', () => 'out of attempts')
+    .with('used-up', () => 'held · boxxy run retry')
     .with('wanted', () => {
       const queue = run.pool === null ? 'no matching pool' : 'queued';
       const ahead = run.ahead === null ? [] : [`${run.ahead} ahead`];

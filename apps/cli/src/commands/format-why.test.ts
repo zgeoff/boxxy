@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { formatWhy } from './format-why.ts';
 
-test('it explains a hold when the run has used up its attempts', () => {
+test('it names the retry for the key a hold names', () => {
   const output = formatWhy({
     flow: 'print',
     version: 'abc',
@@ -13,7 +13,7 @@ test('it explains a hold when the run has used up its attempts', () => {
     faults: [],
   });
 
-  expect(output).toStrictEqual('print · hold · press jammed\n\n  proof   out of attempts');
+  expect(output).toStrictEqual('print · hold · press jammed\n\n  proof   held · boxxy run retry');
 });
 
 test('it distinguishes full limits from missing placement and pending messages', () => {

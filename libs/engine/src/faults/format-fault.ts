@@ -58,6 +58,10 @@ export function formatFault(fault: FlowFault): string {
       (refused) => `the filing ${refused.key} was refused: ${refused.issues.join('; ')}`,
     )
     .with(
+      { kind: 'retry-without-result' },
+      (retry) => `the hold names ${retry.key} to retry, a run that holds no result`,
+    )
+    .with(
       { kind: 'stuck' },
       (stuck) => `every run settled and the flow did nothing more, after ${stuck.path.join(', ')}`,
     )

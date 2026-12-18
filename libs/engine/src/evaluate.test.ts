@@ -788,6 +788,202 @@ test('it wants a used-up key again after a retry', async () => {
   });
 });
 
+test('it holds on the key the flow names to retry', async () => {
+  const ctx = setupTest();
+
+  const flow = defineFlow({
+    name: 'write',
+    input: z.object({ brief: z.string() }),
+    steps: { draft: ctx.draft },
+    recipes: { draft: ctx.draftV1 },
+    async run(item, steps) {
+      const drafted = await steps.draft.start('draft/1', { brief: item.fields.brief });
+
+      return hold(`draft ${drafted.outcome}`, { retry: 'draft/1' });
+    },
+  });
+
+  const evaluation = await ctx.evaluateFlow({
+    flow,
+    history: [
+      {
+        kind: 'attempt',
+        sequence: 1,
+        key: 'draft/1',
+        step: 'draft',
+        recipe: 'draft-v1',
+        version: 'version-a',
+        attemptId: 'attempt-a',
+        attempt: 1,
+        input: { brief: 'Say hello' },
+        settled: { kind: 'done', outcome: 'drafted' },
+        value: { text: 'No.' },
+      },
+    ],
+  });
+
+  expect(evaluation).toStrictEqual({
+    intents: [],
+    verdict: { kind: 'hold', reason: 'draft drafted', key: 'draft/1' },
+    reads: ['draft/1'],
+    awaits: [],
+    faults: [],
+  });
+});
+
+test('it faults when a hold names a key to retry that never ran', async () => {
+  const ctx = setupTest();
+
+  const flow = defineFlow({
+    name: 'write',
+    input: z.object({ brief: z.string() }),
+    steps: { draft: ctx.draft },
+    recipes: { draft: ctx.draftV1 },
+    run() {
+      return hold('nothing drafted', { retry: 'draft/9' });
+    },
+  });
+
+  const evaluation = await ctx.evaluateFlow({ flow, history: [] });
+
+  expect(evaluation).toStrictEqual({
+    intents: [],
+    verdict: { kind: 'hold', reason: 'flow fault', key: null },
+    reads: [],
+    awaits: [],
+    faults: [{ kind: 'retry-without-result', key: 'draft/9' }],
+  });
+});
+
+test('it faults when a hold names a key to retry whose run is still going', async () => {
+  const ctx = setupTest();
+
+  const flow = defineFlow({
+    name: 'write',
+    input: z.object({ brief: z.string() }),
+    steps: { draft: ctx.draft },
+    recipes: { draft: ctx.draftV1 },
+    run(item, steps) {
+      void steps.draft.start('draft/1', { brief: item.fields.brief });
+
+      return hold('draft going', { retry: 'draft/1' });
+    },
+  });
+
+  const evaluation = await ctx.evaluateFlow({
+    flow,
+    history: [],
+    going: [{ key: 'draft/1', effect: { kind: 'step', step: 'draft' } }],
+  });
+
+  expect(evaluation).toStrictEqual({
+    intents: [],
+    verdict: { kind: 'hold', reason: 'flow fault', key: null },
+    reads: ['draft/1'],
+    awaits: [],
+    faults: [{ kind: 'retry-without-result', key: 'draft/1' }],
+  });
+});
+
+test('it faults when a hold names a key with a kept result and an attempt going', async () => {
+  const ctx = setupTest();
+
+  const flow = defineFlow({
+    name: 'write',
+    input: z.object({ brief: z.string() }),
+    steps: { draft: ctx.draft },
+    recipes: { draft: ctx.draftV1 },
+    async run(item, steps) {
+      const drafted = await steps.draft.start('draft/1', { brief: item.fields.brief });
+
+      return hold(`draft ${drafted.outcome}`, { retry: 'draft/1' });
+    },
+  });
+
+  const evaluation = await ctx.evaluateFlow({
+    flow,
+    history: [
+      {
+        kind: 'attempt',
+        sequence: 1,
+        key: 'draft/1',
+        step: 'draft',
+        recipe: 'draft-v1',
+        version: 'version-a',
+        attemptId: 'attempt-a',
+        attempt: 1,
+        input: { brief: 'Say hello' },
+        settled: { kind: 'done', outcome: 'drafted' },
+        value: { text: 'No.' },
+      },
+    ],
+    going: [{ key: 'draft/1', effect: { kind: 'step', step: 'draft' } }],
+  });
+
+  expect(evaluation).toStrictEqual({
+    intents: [],
+    verdict: { kind: 'hold', reason: 'flow fault', key: null },
+    reads: ['draft/1'],
+    awaits: [],
+    faults: [{ kind: 'retry-without-result', key: 'draft/1' }],
+  });
+});
+
+test('it wants a key with a kept result again after a retry', async () => {
+  const ctx = setupTest();
+
+  const flow = defineFlow({
+    name: 'write',
+    input: z.object({ brief: z.string() }),
+    steps: { draft: ctx.draft },
+    recipes: { draft: ctx.draftV1 },
+    async run(item, steps) {
+      const drafted = await steps.draft.start('draft/1', { brief: item.fields.brief });
+
+      return hold(`draft ${drafted.outcome}`, { retry: 'draft/1' });
+    },
+  });
+
+  const evaluation = await ctx.evaluateFlow({
+    flow,
+    history: [
+      {
+        kind: 'attempt',
+        sequence: 1,
+        key: 'draft/1',
+        step: 'draft',
+        recipe: 'draft-v1',
+        version: 'version-a',
+        attemptId: 'attempt-a',
+        attempt: 1,
+        input: { brief: 'Say hello' },
+        settled: { kind: 'done', outcome: 'drafted' },
+        value: { text: 'No.' },
+      },
+      { kind: 'retry', sequence: 2, key: 'draft/1' },
+    ],
+  });
+
+  expect(evaluation).toStrictEqual({
+    intents: [
+      {
+        kind: 'start',
+        key: 'draft/1',
+        step: 'draft',
+        recipe: 'draft-v1',
+        state: 'wanted',
+        input: { brief: 'Say hello' },
+        continues: null,
+        fields: {},
+      },
+    ],
+    verdict: { kind: 'waiting' },
+    reads: ['draft/1'],
+    awaits: [],
+    faults: [],
+  });
+});
+
 test('it holds with returns used up when a key reaches its recipe returnedMax', async () => {
   const ctx = setupTest();
 

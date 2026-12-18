@@ -239,8 +239,10 @@ export interface FlowTools<Reports extends ReportSchemas, Messages extends Messa
   };
 }
 
+// A hold's `retry` names the key a person may retry once they fix the cause, such as a merge that a
+// setting refused.
 export type Verdict =
-  | { readonly kind: 'hold'; readonly reason: string }
+  | { readonly kind: 'hold'; readonly reason: string; readonly retry?: string }
   | { readonly kind: 'end'; readonly reason: string; readonly value?: unknown };
 
 // boxxy's own facts about a flow's items, by fact type, to the reporters that follow them

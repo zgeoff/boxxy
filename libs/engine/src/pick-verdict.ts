@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { EvaluationVerdict, StartIntent } from './types.ts';
 
 const verdictSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('hold'), reason: z.string() }),
+  z.object({ kind: z.literal('hold'), reason: z.string(), retry: z.string().optional() }),
   z.object({ kind: z.literal('end'), reason: z.string(), value: z.unknown().optional() }),
 ]);
 
@@ -41,10 +41,21 @@ export function pickVerdict(
     : { kind: 'hold', reason: usedUp[1], key: usedUp[0] };
 }
 
+// the key a returned hold names to retry
+export function findRetryKey(returned: unknown): string | undefined {
+  const parsed = verdictSchema.safeParse(returned);
+
+  return parsed.success && parsed.data.kind === 'hold' ? parsed.data.retry : undefined;
+}
+
 function toEvaluationVerdict(verdict: z.output<typeof verdictSchema>): EvaluationVerdict {
   return match(verdict)
     .returnType<EvaluationVerdict>()
-    .with({ kind: 'hold' }, (held) => ({ kind: 'hold', reason: held.reason, key: null }))
+    .with({ kind: 'hold' }, (held) => ({
+      kind: 'hold',
+      reason: held.reason,
+      key: held.retry ?? null,
+    }))
     .with({ kind: 'end' }, (ended) =>
       ended.value === undefined
         ? { kind: 'end', reason: ended.reason }

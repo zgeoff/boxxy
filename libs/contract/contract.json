@@ -3262,7 +3262,7 @@
       },
       "~mcp/tool": {
         "name": "boxxy_run_retry",
-        "description": "Reopens an item's used-up run key with a fresh budget of attempts, and returns the item and the key. Use it after you fix what made every attempt under the key fail. To find an item's run keys, use boxxy_item_why. It refuses a key that still has attempts left, and an item that has ended."
+        "description": "Reopens the run key an item is held on with a fresh budget of attempts, and returns the item and the key. Use it after you fix what held the item, such as a key whose attempts all failed or a key the flow named when it held. To find the key, use boxxy_item_why. It refuses a key the item isn't held on, and an item that has ended."
       }
     },
     "input": [
@@ -3390,7 +3390,7 @@
         }
       },
       "key_not_used_up": {
-        "message": "The run under that key has attempts left, so it needs no retry.",
+        "message": "The item is not held on that key, so the run needs no retry.",
         "data": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "type": "object",
