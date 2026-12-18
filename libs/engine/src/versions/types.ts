@@ -39,6 +39,15 @@ export interface Version {
   readonly deploymentFiles: readonly DeploymentFileRef[];
 }
 
+// What the server stores of a version to load it again after a restart: the built bundle, never the
+// source, and the recipe files. Everything else a `Version` holds comes from checking the bundle
+// again.
+export interface SavedVersion {
+  readonly hash: string;
+  readonly bundle: Uint8Array;
+  readonly files: ReadonlyMap<string, string>;
+}
+
 export type PutFault =
   | Fault
   | { readonly kind: 'build-failed'; readonly messages: readonly string[] }
@@ -53,7 +62,7 @@ export interface Versions {
   // against.
   readonly put: (source: VersionSource) => Promise<Result<Version, readonly PutFault[]>>;
 
-  // null once the bundle is no longer stored
+  // null when the server holds no version under the hash, such as a draft version after a restart
   readonly find: (hash: string) => Version | null;
 }
 

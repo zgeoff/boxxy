@@ -2,6 +2,7 @@ import type { StoreTransaction, StoredAttempt } from '@boxxy/dispatch';
 import { usageSchema } from '@boxxy/model';
 import type { Kysely, Selectable } from 'kysely';
 import { z } from 'zod';
+import { openAttemptStates } from './constants.ts';
 import { parseJSON } from './parse-json.ts';
 import { parseTextBag } from './parse-text-bag.ts';
 import type { StoreTables } from './types.ts';
@@ -24,8 +25,6 @@ type AttemptCalls = Pick<
   | 'removePoolBackoff'
 >;
 
-const openStates = ['starting', 'reconciling', 'running', 'closing'] as const;
-
 // The store's calls on attempts and pool back-offs, inside one transaction.
 export function buildAttemptCalls(db: Kysely<StoreTables>): AttemptCalls {
   return {
@@ -43,7 +42,7 @@ export function buildAttemptCalls(db: Kysely<StoreTables>): AttemptCalls {
       const every = db
         .selectFrom('attempts')
         .selectAll()
-        .where('state', 'in', openStates)
+        .where('state', 'in', openAttemptStates)
         .orderBy('claimed_at')
         .orderBy('attempt_id');
 
@@ -89,14 +88,14 @@ export function buildAttemptCalls(db: Kysely<StoreTables>): AttemptCalls {
         ])
         .where('attempts.forgotten_at', 'is', null)
         .where('items.state', '=', 'ended')
-        .where('attempts.state', 'not in', openStates)
+        .where('attempts.state', 'not in', openAttemptStates)
         .where(
           'attempts.item',
           'not in',
           db
             .selectFrom('attempts as open')
             .select('open.item')
-            .where('open.state', 'in', openStates),
+            .where('open.state', 'in', openAttemptStates),
         )
         .orderBy('attempts.claimed_at')
         .orderBy('attempts.attempt_id')
@@ -249,6 +248,8 @@ async function readStoredAttempt(
     recipe: row.recipe,
     try: row.try === 1,
     version: row.version,
+    worker: row.worker,
+    function: row.function,
     attempt: row.attempt,
     input: parseJSON(row.input),
     pool: row.pool,

@@ -27,6 +27,7 @@ import { createFunctionWorker } from './plugins/create-function-worker.ts';
 import { createTryEnds } from './tries/create-try-ends.ts';
 import type { RunningServer, ServerParts } from './types.ts';
 import { createLiveVersion } from './versions/create-live-version.ts';
+import { loadSavedVersions } from './versions/load-saved-versions.ts';
 import { createAwaitingFeed } from './watch/create-awaiting-feed.ts';
 
 // Starts the server with the parts the server install picks, or throws at start-up with each part
@@ -63,6 +64,20 @@ export async function startServer(parts: ServerParts): Promise<RunningServer> {
     installed: collectInstalled(parts.plugins),
     judges: parts.plugins,
     acceptsDrafts: parts.config.drafts === 'accepted',
+    writeLive: (version) =>
+      parts.store.withTransaction((transaction) => transaction.writeLiveVersion(version)),
+  });
+
+  // before the listener answers a call and before any loop starts, so no pass finds an open attempt
+  // whose saved version is not loaded yet
+  await loadSavedVersions({
+    store: parts.store,
+    versions,
+    live,
+    reporters: parts.plugins.flatMap((plugin) =>
+      Object.values(plugin.reporters ?? {}).map((reporter) => reporter.reporter.name),
+    ),
+    log,
   });
 
   const tries = createTryEnds({ store: parts.store, plugins: parts.plugins, log });

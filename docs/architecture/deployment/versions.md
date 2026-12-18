@@ -3,8 +3,10 @@
 boxxy identifies a deployment version by a hash of its executable bundle and the source text it
 keeps for recipes. The server checks each version against its hosted plug-ins and any live contracts
 before admitting it. When a commit submission passes, the server makes the version live. When a
-draft submission passes, a try can pin the version. The server keeps admitted versions in memory so
-work can still use the version by hash after the live version changes.
+draft submission passes, a try can pin the version. The server keeps admitted versions loaded so
+work can still use the version by hash after the live version changes. It stores each committed
+version while that version is live, an open attempt was claimed under it, or a hosted reporter has
+yet to be offered a fact that was decided under it, and loads those versions again after a restart.
 
 ```mermaid
 flowchart LR
@@ -13,7 +15,8 @@ flowchart LR
     install["Installed plug-ins"] --> checks
     live["Live contracts"] --> checks
     checks --> retained["Version retained by hash"]
-    retained -->|Commit submission| current["Live version"]
+    retained -->|Commit submission| saved["Saved in the store"]
+    saved --> current["Live version"]
     retained -->|If registration succeeds| draft["Draft registration"]
     current --> live
 ```
@@ -61,16 +64,17 @@ directly assigned flow and tests potential pool matches for declared step and re
 the check passes, boxxy decides routes and ordering at runtime.
 
 The server admits commit and draft submissions one at a time so it can check each submission against
-the latest accepted commit, even when puts overlap. Until the server accepts a commit after startup,
-it has no live contracts to compare. For each step or flow you keep by name in the submission, the
-server compares the output schemas of declared outcomes and incoming messages. Keep those schemas
-able to describe values in item history. In those schemas, add optional fields without defaults
-because history can lack those fields. The server refuses a removed outcome or message on a retained
-step or flow. If you drop the whole step or flow, the server skips that comparison. The server
-compares the JSON Schema it can derive from the declarations, so a pass covers only what that
-representation expresses.
+the latest accepted commit, even when puts overlap. Until the server has a live version, it has no
+live contracts to compare. A new install has none until its first commit, and a restart restores the
+saved live version. For each step or flow you keep by name in the submission, the server compares
+the output schemas of declared outcomes and incoming messages. Keep those schemas able to describe
+values in item history. In those schemas, add optional fields without defaults because history can
+lack those fields. The server refuses a removed outcome or message on a retained step or flow. If
+you drop the whole step or flow, the server skips that comparison. The server compares the JSON
+Schema it can derive from the declarations, so a pass covers only what that representation
+expresses.
 
-## Versions in memory
+## Versions in memory and in the store
 
 The server keeps a manifest of checked declarations, the recipe files and an evaluator handle per
 admitted hash. After a submission passes admission, the server reuses any entry it holds for the
@@ -81,8 +85,56 @@ toward the draft limit. If the last slot fills while a draft is building, regist
 after the server has retained its version.
 
 Ordinary items use the live version during evaluation. A try uses the version at its pinned hash
-during evaluation, and an attempt uses its recorded version. When the server restarts, it clears the
-version table and the live reference. Calls that need a missing version return
-`SERVICE_UNAVAILABLE`. Dispatch waits for a live version before refreshing or claiming work, and it
-leaves an open attempt alone if its recorded hash is missing. Restore a needed hash with a
-submission that passes admission and produces that hash.
+during evaluation, and an attempt uses its recorded version.
+
+### What the store keeps
+
+The store keeps a version while it is live, an open attempt was claimed under it, or a hosted
+reporter has yet to be offered a fact decided under it. A row holds the hash, the built bundle, the
+recipe files and whether the version is live. It holds the built bundle and never the source,
+because a rebuild after a plug-in upgrade can resolve other plug-in declarations and give another
+hash. The manifest and the deployment file references come from checking the bundle again, and the
+store keeps no commit label.
+
+When a commit submission passes admission, the server saves the version and marks it live in one
+transaction, and only then makes it live in memory. If the save fails, the put fails and the
+previous version stays live, in memory and in the store. The server saves no draft version. A draft
+version that a commit later submits is saved then.
+
+### Loading again after a restart
+
+Before the server answers a call and before any background pass starts, it loads the saved live
+version, each saved version that an open attempt was claimed under, and each saved version of a fact
+that a hosted reporter's cursor has not passed. For each, the server starts an evaluator on the
+saved bundle and runs the same check as a put against the installed plug-ins and recipe judges, with
+no live contracts to compare, so an older version loads beside a newer one. The version keeps its
+saved hash and recipe files, and the server never recomputes the hash from a rebuild. The saved live
+version becomes the live version, and the next put compares its contracts against it.
+
+A version that fails to load is logged on one line with its hash and the reason, and the server
+still starts. When the saved live version fails to load, the server has no live version until the
+next put, and calls that need one return `SERVICE_UNAVAILABLE`.
+
+After the load, the server deletes each saved version that is not live, that no open attempt was
+claimed under, and that no hosted reporter has yet to be offered a fact of. A reporter is offered
+each `item.held` and `item.ended` fact and each report the flow sent to it, except a try's facts.
+The server deletes only at start, never during a put or a dispatch pass, so nothing removes a
+version that is about to be used. A version that failed to load keeps its row while it is live, an
+open attempt uses it or such a fact needs it.
+
+The server does not keep drafts across a restart, because draft expiry lives in memory too. A try on
+a draft gets an error that the version is gone, and the owner can submit the draft again.
+
+### An attempt whose version is not loaded
+
+Dispatch waits for a live version before refreshing or claiming work. With a live version, it
+returns an open attempt whose recorded version the server has not loaded, for example because a
+server upgrade removed the plug-in that the version needs. The dispatch pass asks the attempt's
+worker to stop the attempt. A stop that fails, times out or finds no hosted worker is logged and
+does not keep the seat held. The return then follows the usual path, as
+[attempts](../work/attempts.md#returning-an-attempt-whose-version-the-server-lost) describes. The
+work the attempt did may run again.
+
+With no live version, dispatch leaves such an attempt alone, because the server may still be waiting
+for its first put, and a return would throw away good work. An attempt that was open before the
+store gained saved versions has none saved, so dispatch returns it once a live version exists.

@@ -3,8 +3,8 @@ import type { ItemVersion } from '@boxxy/model';
 import { ORPCError } from '@orpc/server';
 import type { CallDependencies } from './types.ts';
 
-// The version a call runs on: the live one, or a pinned one the server still keeps. Versions live
-// only in the server's memory, so after a restart a call that needs one fails until the next put.
+// The version a call runs on: the live one, or a pinned one the server still keeps. A restart loses
+// a draft's version, and loses the live one only when its saved copy failed to load.
 export function getCallVersion(dependencies: CallDependencies, version: ItemVersion): Version {
   const found =
     version.kind === 'live'

@@ -8,6 +8,7 @@ import { dispatchTablesMigration } from './dispatch-tables-migration.ts';
 import { forgetsMigration } from './forgets-migration.ts';
 import { itemsMigration } from './items-migration.ts';
 import { outboxMigration } from './outbox-migration.ts';
+import { versionsMigration } from './versions-migration.ts';
 
 // Kysely's SQLite adapter reports no transactional DDL, so its Migrator opens no transaction; the
 // runner opens one itself, around every migration and its record.
@@ -41,6 +42,7 @@ const migrations = {
   '0004-copies': copiesMigration,
   '0005-forgets': forgetsMigration,
   '0006-awaits-through': awaitsThroughMigration,
+  '0007-versions': versionsMigration,
 };
 
 async function runMigrator(db: Kysely<unknown>): Promise<void> {
