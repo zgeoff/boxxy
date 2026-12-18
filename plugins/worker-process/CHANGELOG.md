@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.11.1](https://github.com/zgeoff/boxxy/compare/@boxxy/worker-process@0.11.0...@boxxy/worker-process@0.11.1) (2026-12-18)
+
+### Miscellaneous Chores
+
+- **@boxxy/worker-process:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/kit bumped to 0.11.1
+    - @boxxy/model bumped to 0.11.1
+    - @boxxy/worker-agent-sdk bumped to 0.11.1
+
 ## [0.11.0](https://github.com/zgeoff/boxxy/compare/@boxxy/worker-process@0.10.2...@boxxy/worker-process@0.11.0) (2026-12-18)
 
 ### Miscellaneous Chores
