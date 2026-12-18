@@ -1,4 +1,4 @@
-import { itemEditedSchema } from '@boxxy/model';
+import { itemEditedSchema, returnReasonSchema } from '@boxxy/model';
 import { eventIterator } from '@orpc/contract';
 import { z } from 'zod';
 import { declaredErrors } from '../declared-errors.ts';
@@ -23,6 +23,11 @@ const wantedRunSchema = z.object({
   pool: z.string().nullable(),
   ahead: countSchema.nullable(),
   limits: z.array(limitSchema),
+  returned: returnReasonSchema
+    .nullable()
+    .describe(
+      "The reason of the run's newest return since its latest retry, such as `host-unavailable`; null when it has none, or when the store recorded no reason for it.",
+    ),
 });
 
 const whyFaultSchema = z.object({

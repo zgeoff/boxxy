@@ -15,6 +15,7 @@ export type {
   FlowFault,
   GoingEffect,
   Intent,
+  KeyReturns,
   OrderedRun,
   Result,
   RouteInput,

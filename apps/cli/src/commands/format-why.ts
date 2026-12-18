@@ -22,6 +22,12 @@ export function formatWhy(why: Why): string {
 }
 
 function formatRun(run: Why['wanted'][number]): string {
+  const state = formatState(run);
+
+  return run.returned === null ? state : `${state} · last returned ${run.returned}`;
+}
+
+function formatState(run: Why['wanted'][number]): string {
   return match(run.state)
     .with('going', () => 'running')
     .with('used-up', () => 'held · boxxy run retry')

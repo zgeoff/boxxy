@@ -35,6 +35,8 @@ export {
   runCancelledSchema,
   type RunRetried,
   runRetriedSchema,
+  type ReturnReason,
+  returnReasonSchema,
   type RunWanted,
   runWantedSchema,
   type VersionLoaded,

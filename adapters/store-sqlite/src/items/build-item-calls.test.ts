@@ -6,6 +6,7 @@ import {
   editItem,
   fileItem,
   readWhy,
+  retryRun,
   runRefresh,
   writeCancel,
   writeDraftExpiry,
@@ -25,6 +26,7 @@ import { createInProcessHost } from '@boxxy/versions/test-utils/create-in-proces
 import invariant from 'tiny-invariant';
 import { createSQLiteStore } from '../create-sqlite-store.ts';
 import { createTestStoreDatabase } from '../test-utils/create-test-store-database.ts';
+import { seedReturnedAttempt } from '../test-utils/seed-returned-attempt.ts';
 
 async function setupTest() {
   const sqlite = await createTestStoreDatabase();
@@ -63,6 +65,11 @@ async function setupTest() {
   let transactions = 0;
   const timeouts = createEvaluationTimeouts();
 
+  const policy = {
+    limits: [],
+    pools: [definePool({ name: 'all', takes: {}, order: () => [] })],
+  };
+
   const buildRefresh = (live: Version, now: number) => ({
     store,
     evaluator: versions,
@@ -90,6 +97,13 @@ async function setupTest() {
     invariant(put.ok, 'the put was refused');
 
     return put.value;
+  };
+
+  // the refresh loop until no item is stale, as the server's loop runs it
+  const refreshAll = async (live: Version, now: number) => {
+    for (let stale = 1; stale > 0;) {
+      stale = await runRefresh(buildRefresh(live, now));
+    }
   };
 
   return {
@@ -154,12 +168,7 @@ async function setupTest() {
 
     refresh: (live: Version, now: number) => runRefresh(buildRefresh(live, now)),
 
-    // the refresh loop until no item is stale, as the server's loop runs it
-    refreshAll: async (live: Version, now: number) => {
-      for (let stale = 1; stale > 0;) {
-        stale = await runRefresh(buildRefresh(live, now));
-      }
-    },
+    refreshAll,
 
     // the refresh loop, with a store that counts each stored evaluation, and an evaluator that runs
     // `during` before it answers the item's first evaluation
@@ -366,13 +375,23 @@ async function setupTest() {
     readTransactionCount: () => transactions,
 
     // takes the first wanted run into a `starting` attempt
-    claim: (now: number) =>
+    claim: (nowMs: number) =>
       claimNext({
         store,
-        policy: { limits: [], pools: [definePool({ name: 'all', takes: {}, order: () => [] })] },
+        policy,
         readWorkerPlugin: () => ({ plugin: 'writing', settings: {} }),
-        now,
+        now: nowMs,
       }),
+
+    seed: {
+      returnedAttempt: (nowMs: number) => seedReturnedAttempt(store, { nowMs }),
+    },
+
+    retry: (item: string, key: string, live: Version, nowMs: number) =>
+      retryRun({ store, item, key, by: 'owner', live: live.hash, now: nowMs }),
+
+    // the whole why of an item, with runs placed in the one pool
+    readPlacedWhy: (item: string) => readWhy({ store, key: item, policy }),
 
     readEvaluation: (item: string) => read((transaction) => transaction.readEvaluation(item)),
     readOpenAttempts: () => read((transaction) => transaction.readOpenAttempts()),
@@ -1771,5 +1790,161 @@ test('#runRefresh keeps a try item held when its draft expires and a message lan
   expect({ verdict: evaluation?.verdict, wanted }).toStrictEqual({
     verdict: { kind: 'hold', reason: 'draft expired', key: null },
     wanted: [],
+  });
+});
+
+test('#runRefresh holds an item whose run used up its returns, naming the newest return reason', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.putLive({ returnedMax: 2 });
+
+  await ctx.file(live, { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 });
+  await ctx.refreshAll(live, 1000);
+  await ctx.seed.returnedAttempt(1000);
+  await ctx.refreshAll(live, 1000);
+  await ctx.seed.returnedAttempt(1_000_000);
+  await ctx.refreshAll(live, 1_001_000);
+
+  const evaluation = await ctx.readEvaluation('note-1');
+
+  const stored = { verdict: evaluation?.verdict, wanted: await ctx.readWantedRuns() };
+
+  expect(stored).toStrictEqual({
+    verdict: { kind: 'hold', reason: 'returns used up: host-unavailable', key: 'draft/1' },
+    wanted: [],
+  });
+});
+
+test('#retryRun reopens a key that used up its returns', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.putLive({ returnedMax: 2 });
+
+  await ctx.file(live, { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 });
+  await ctx.refreshAll(live, 1000);
+  await ctx.seed.returnedAttempt(1000);
+  await ctx.refreshAll(live, 1000);
+  await ctx.seed.returnedAttempt(1_000_000);
+  await ctx.refreshAll(live, 1_000_000);
+
+  const retried = await ctx.retry('note-1', 'draft/1', live, 5_000_000);
+
+  expect(retried).toStrictEqual({ kind: 'retried' });
+});
+
+test('#retryRun reopens a key whose returns ran out again after an earlier retry', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.putLive({ returnedMax: 2 });
+
+  await ctx.file(live, { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 });
+  await ctx.refreshAll(live, 1000);
+  await ctx.seed.returnedAttempt(1000);
+  await ctx.refreshAll(live, 1000);
+  await ctx.seed.returnedAttempt(1_000_000);
+  await ctx.refreshAll(live, 1_000_000);
+  await ctx.retry('note-1', 'draft/1', live, 5_000_000);
+  await ctx.refreshAll(live, 5_000_000);
+  await ctx.seed.returnedAttempt(10_000_000);
+  await ctx.refreshAll(live, 10_000_000);
+  await ctx.seed.returnedAttempt(11_000_000);
+  await ctx.refreshAll(live, 11_000_000);
+
+  const retried = await ctx.retry('note-1', 'draft/1', live, 20_000_000);
+
+  expect(retried).toStrictEqual({ kind: 'retried' });
+});
+
+test('#claimNext takes the run of a key reopened after its returns ran out again', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.putLive({ returnedMax: 2 });
+
+  await ctx.file(live, { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 });
+  await ctx.refreshAll(live, 1000);
+  await ctx.seed.returnedAttempt(1000);
+  await ctx.refreshAll(live, 1000);
+  await ctx.seed.returnedAttempt(1_000_000);
+  await ctx.refreshAll(live, 1_000_000);
+  await ctx.retry('note-1', 'draft/1', live, 5_000_000);
+  await ctx.refreshAll(live, 5_000_000);
+  await ctx.seed.returnedAttempt(10_000_000);
+  await ctx.refreshAll(live, 10_000_000);
+  await ctx.seed.returnedAttempt(11_000_000);
+  await ctx.refreshAll(live, 11_000_000);
+  await ctx.retry('note-1', 'draft/1', live, 20_000_000);
+  await ctx.refreshAll(live, 20_000_000);
+
+  const claimed = await ctx.claim(20_000_000);
+
+  expect(claimed).toStrictEqual({
+    kind: 'claimed',
+    attemptId: expect.any(String),
+    item: 'note-1',
+    key: 'draft/1',
+    pool: 'all',
+  });
+});
+
+test('#readWhy names the reason of the newest return of a run that waits after it', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.putLive({ returnedMax: 2 });
+
+  await ctx.file(live, { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 });
+  await ctx.refreshAll(live, 1000);
+  await ctx.seed.returnedAttempt(1000);
+  await ctx.refreshAll(live, 1000);
+
+  const why = await ctx.readPlacedWhy('note-1');
+
+  expect(why).toStrictEqual({
+    kind: 'why',
+    evaluation: {
+      version: live.hash,
+      flow: 'write',
+      trigger: expect.any(Number),
+      verdict: { kind: 'waiting' },
+      reads: ['draft/1'],
+      awaits: [],
+    },
+    wanted: [
+      {
+        key: 'draft/1',
+        state: 'wanted',
+        pool: 'all',
+        ahead: 0,
+        limits: [],
+        returned: 'host-unavailable',
+      },
+    ],
+    faults: [],
+  });
+});
+
+test('#readWhy names no return for a run with none since its retry', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.putLive({ returnedMax: 2 });
+
+  await ctx.file(live, { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 });
+  await ctx.refreshAll(live, 1000);
+  await ctx.seed.returnedAttempt(1000);
+  await ctx.refreshAll(live, 1000);
+  await ctx.seed.returnedAttempt(1_000_000);
+  await ctx.refreshAll(live, 1_000_000);
+  await ctx.retry('note-1', 'draft/1', live, 5_000_000);
+  await ctx.refreshAll(live, 5_000_000);
+
+  const why = await ctx.readPlacedWhy('note-1');
+
+  expect(why).toStrictEqual({
+    kind: 'why',
+    evaluation: {
+      version: live.hash,
+      flow: 'write',
+      trigger: expect.any(Number),
+      verdict: { kind: 'waiting' },
+      reads: ['draft/1'],
+      awaits: [],
+    },
+    wanted: [
+      { key: 'draft/1', state: 'wanted', pool: 'all', ahead: 0, limits: [], returned: null },
+    ],
+    faults: [],
   });
 });

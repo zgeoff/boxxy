@@ -1077,8 +1077,22 @@ test('it shows running and queued steps with --human', async () => {
         verdict: { kind: 'waiting' },
         awaits: [],
         wanted: [
-          { key: 'draft/quick', state: 'going', pool: 'writing', ahead: null, limits: [] },
-          { key: 'draft/careful', state: 'wanted', pool: 'writing', ahead: 3, limits: [] },
+          {
+            key: 'draft/quick',
+            state: 'going',
+            pool: 'writing',
+            ahead: null,
+            limits: [],
+            returned: null,
+          },
+          {
+            key: 'draft/careful',
+            state: 'wanted',
+            pool: 'writing',
+            ahead: 3,
+            limits: [],
+            returned: 'host-unavailable',
+          },
         ],
         faults: [],
       })),
@@ -1089,7 +1103,8 @@ test('it shows running and queued steps with --human', async () => {
 
   expect(result).toStrictEqual({
     exitCode: 0,
-    stdout: 'essay · waiting\n\n  draft/quick     running\n  draft/careful   queued · 3 ahead\n',
+    stdout:
+      'essay · waiting\n\n  draft/quick     running\n  draft/careful   queued · 3 ahead · last returned host-unavailable\n',
     stderr: '',
   });
 });

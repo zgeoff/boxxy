@@ -1,5 +1,6 @@
 export { buildStartRequest } from './attempts/build-start-request.ts';
 export { cancelRun } from './attempts/cancel-run.ts';
+export { readAttempt } from './attempts/read-attempt.ts';
 export { retryRun } from './attempts/retry-run.ts';
 export { runAttemptTick } from './attempts/run-attempt-tick.ts';
 export { runForgets } from './attempts/run-forgets.ts';
@@ -74,6 +75,7 @@ export type {
   ItemEnd,
   ItemsRead,
   ItemWrite,
+  KeyReturns,
   OutboxCursor,
   OutboxReader,
   PoolBackoff,

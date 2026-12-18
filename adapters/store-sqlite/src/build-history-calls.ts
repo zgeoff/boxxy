@@ -1,6 +1,6 @@
-import type { HistoryWrite, StoreTransaction } from '@boxxy/dispatch';
+import type { HistoryWrite, KeyReturns, StoreTransaction } from '@boxxy/dispatch';
 import type { HistoryEntry } from '@boxxy/model';
-import { settledSchema } from '@boxxy/model';
+import { returnReasonSchema, settledSchema } from '@boxxy/model';
 import { sql } from 'kysely';
 import type { Kysely } from 'kysely';
 import invariant from 'tiny-invariant';
@@ -13,7 +13,7 @@ import { writeHistoryRow } from './write-history-row.ts';
 
 type HistoryCalls = Pick<
   StoreTransaction,
-  'writeHistoryEntry' | 'readHistory' | 'readClaimCut' | 'writeCopiedHistory' | 'readReturnCounts'
+  'writeHistoryEntry' | 'readHistory' | 'readClaimCut' | 'writeCopiedHistory' | 'readReturns'
 >;
 
 // The store's calls on an item's history, inside one transaction.
@@ -85,8 +85,9 @@ export function buildHistoryCalls(db: Kysely<StoreTables>): HistoryCalls {
     },
 
     // An attempt returned after the key's latest retry has a history sequence at its return no lower
-    // than the retry entry's.
-    readReturnCounts: async (item) => {
+    // than the retry entry's. A key's claims return in attempt-number order, so the highest holds the
+    // newest reason, which an older row may lack.
+    readReturns: async (item) => {
       const retries = await db
         .selectFrom('history')
         .select(['key', (eb) => eb.fn.max('sequence').as('sequence')])
@@ -97,12 +98,13 @@ export function buildHistoryCalls(db: Kysely<StoreTables>): HistoryCalls {
 
       const returned = await db
         .selectFrom('attempts')
-        .select(['key', 'history_at_return'])
+        .select(['key', 'history_at_return', 'return_reason'])
         .where('item', '=', item)
         .where('state', '=', 'returned')
+        .orderBy('attempt')
         .execute();
 
-      const counts = new Map<string, number>();
+      const returns = new Map<string, KeyReturns>();
 
       for (const attempt of returned) {
         const retry = retries.find((row) => row.key === attempt.key)?.sequence ?? 0;
@@ -113,11 +115,17 @@ export function buildHistoryCalls(db: Kysely<StoreTables>): HistoryCalls {
         );
 
         if (attempt.history_at_return >= retry) {
-          counts.set(attempt.key, (counts.get(attempt.key) ?? 0) + 1);
+          returns.set(attempt.key, {
+            count: (returns.get(attempt.key)?.count ?? 0) + 1,
+            lastReason:
+              attempt.return_reason === null
+                ? null
+                : returnReasonSchema.parse(attempt.return_reason),
+          });
         }
       }
 
-      return Object.fromEntries(counts);
+      return Object.fromEntries(returns);
     },
   };
 }
