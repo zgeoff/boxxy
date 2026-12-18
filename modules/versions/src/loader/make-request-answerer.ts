@@ -11,10 +11,10 @@ import type {
   RouteRequest,
   Routed,
 } from '@boxxy/engine';
-import { collectPlaces, evaluate, fire, route } from '@boxxy/engine';
+import { collectPlaces, collectUnknownFields, evaluate, fire, route } from '@boxxy/engine';
 import type { CheckedDeployment, Contracts, Filing } from '@boxxy/kit';
 import { checkDeployment } from '@boxxy/kit';
-import { match } from 'ts-pattern';
+import { P, match } from 'ts-pattern';
 import type { z } from 'zod';
 import { buildManifest } from './build-manifest.ts';
 import { collectDeploymentFiles } from './collect-deployment-files.ts';
@@ -161,6 +161,12 @@ async function readParsed(
     return { ok: false, failure: [schema] };
   }
 
+  const unknown = collectRefusedKeys(checked, request);
+
+  if (unknown.length > 0) {
+    return { ok: false, failure: unknown };
+  }
+
   try {
     const parsed = await schema.safeParseAsync(request.value);
 
@@ -210,6 +216,19 @@ function pickSchema(checked: CheckedDeployment, request: ParseRequest): z.ZodTyp
     .exhaustive();
 }
 
+// the issues for each top-level key of new fields that the item type's schema would drop
+function collectRefusedKeys(checked: CheckedDeployment, request: ParseRequest): string[] {
+  return match(request)
+    .returnType<string[]>()
+    .with({ kind: 'fields' }, (fields) => {
+      const itemType = checked.itemTypes.get(fields.itemType);
+
+      return itemType === undefined ? [] : collectUnknownFields(itemType.schema, fields.value);
+    })
+    .with({ kind: P.union('settings', 'outcome', 'message') }, () => [])
+    .exhaustive();
+}
+
 function pickRoute(checked: CheckedDeployment, request: RouteRequest): Result<Routed, FlowFault> {
   const itemType = checked.itemTypes.get(request.item.type);
 
@@ -220,7 +239,11 @@ function pickRoute(checked: CheckedDeployment, request: RouteRequest): Result<Ro
     };
   }
 
-  return route({ itemType, item: request.item });
+  return route({
+    itemType,
+    item: request.item,
+    refuseUnknownFields: request.refuseUnknownFields,
+  });
 }
 
 function pickFiling(

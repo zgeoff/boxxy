@@ -213,6 +213,34 @@ test("it keeps each step's outcome schemas for a start in JSON Schema draft-07",
   });
 });
 
+test('it closes the root of the fields JSON Schema of an item type whose schema drops unknown keys', async () => {
+  const ctx = setupTest();
+
+  const put = await ctx.versions.put({
+    commit: '4be1c0de',
+    files: buildSourceFiles({
+      'deployment.js': buildNoteDeployment(),
+      'prompts/draft.md': 'Draft the note.',
+    }),
+  });
+
+  invariant(put.ok, 'the put was refused');
+
+  expect(put.value.manifest.itemTypes).toStrictEqual([
+    {
+      name: 'note',
+      flow: 'write',
+      fields: {
+        $schema: 'https://json-schema.org/draft/2020-12/schema',
+        type: 'object',
+        properties: { brief: { type: 'string' } },
+        required: ['brief'],
+        additionalProperties: false,
+      },
+    },
+  ]);
+});
+
 test('it keeps the settings of each reporter binding in the manifest', async () => {
   const ctx = setupTest();
 
@@ -816,6 +844,14 @@ test.each([
     { ok: true, value: { brief: 'Say hello' } },
   ],
   [
+    'fields with a key the item type would drop',
+    { kind: 'fields', itemType: 'note', value: { brief: 'Say hello', title: 'A note' } },
+    {
+      ok: false,
+      failure: ['fields.title: the item type has no field title; pass title beside fields'],
+    },
+  ],
+  [
     'a message',
     { kind: 'message', flow: 'write', message: 'nudge', value: { note: 'Shorter.' } },
     { ok: true, value: { note: 'Shorter.' } },
@@ -841,14 +877,32 @@ test.each([
 test.each([
   [
     'the flow of its item type',
-    'note',
-    { brief: 'Say hello' },
+    { type: 'note', fields: { brief: 'Say hello' } },
+    true,
+    { ok: true, value: { flow: 'write' } },
+  ],
+  [
+    'fields-refused for a key its schema would drop, on a new filing',
+    { type: 'note', fields: { brief: 'Say hello', owner: 'ops' } },
+    true,
+    {
+      ok: false,
+      failure: {
+        kind: 'fields-refused',
+        issues: ['fields.owner: the item type has no field owner'],
+      },
+    },
+  ],
+  [
+    'the flow of its item type for a key its schema would drop, on a copy or a child filing',
+    { type: 'note', fields: { brief: 'Say hello', owner: 'ops' } },
+    false,
     { ok: true, value: { flow: 'write' } },
   ],
   [
     'fields-refused for fields its schema refuses',
-    'note',
-    { brief: 3 },
+    { type: 'note', fields: { brief: 3 } },
+    true,
     {
       ok: false,
       failure: {
@@ -859,11 +913,11 @@ test.each([
   ],
   [
     'threw for an item type the version lacks',
-    'bug',
-    { brief: 'Say hello' },
+    { type: 'bug', fields: { brief: 'Say hello' } },
+    true,
     { ok: false, failure: { kind: 'threw', message: 'the version has no item type bug' } },
   ],
-] as const)('it routes an item to %s', async (_name, type, fields, expected) => {
+] as const)('it routes an item to %s', async (_name, filed, refuseUnknownFields, expected) => {
   const ctx = setupTest();
 
   const put = await ctx.versions.put({
@@ -878,7 +932,8 @@ test.each([
 
   const routed = await ctx.versions.route({
     version: put.value.hash,
-    item: { key: 'note-1', type, title: 'A note', body: '', fields },
+    item: { key: 'note-1', title: 'A note', body: '', ...filed },
+    refuseUnknownFields,
   });
 
   expect(routed).toStrictEqual(expected);
@@ -947,6 +1002,7 @@ test('it names the request in the fault of each evaluate, route and order that t
   const routed = await ctx.versions.route({
     version: put.value.hash,
     item: { key: 'note-1', type: 'note', title: 'A note', body: '', fields: { brief: 'Hi' } },
+    refuseUnknownFields: true,
   });
 
   const ordered = await ctx.versions.order({

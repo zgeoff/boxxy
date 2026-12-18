@@ -73,7 +73,12 @@ export async function fileCopy(input: FileCopyInput): Promise<Copied> {
   }
 
   const retry = makeTimeoutRetry();
-  const route = { version: input.version, item: toItemBase(input.key, past) };
+
+  const route = {
+    version: input.version,
+    item: toItemBase(input.key, past),
+    refuseUnknownFields: false,
+  };
 
   const routed = await retry(() => input.evaluator.route(route), isRouteTimedOut);
 

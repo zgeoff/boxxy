@@ -43,6 +43,19 @@ routing, so refresh holds the filing item with a `filing-refused` fault and file
 A missing item type, route result with the wrong shape or failed evaluator also stops filing before
 the item and its `item.filed` fact can commit.
 
+A caller's own write refuses each top-level field that the item type's schema would drop, as a
+`z.object` drops a key outside its shape. `item.file`, `item.edit` and a `try.file` that files a new
+item each refuse such fields with `fields_refused`, one issue per field, such as
+`fields.owner: the item type has no field owner`, once the fields hold no `body` key, which the
+`body` check refuses first. When the field is `title`, the issue adds that the call takes it beside
+`fields`. A schema that keeps or refuses unknown keys, such as a `z.looseObject` or a
+`z.strictObject`, decides for itself. A try's copy of a past item, a flow's filing of a child item
+and replay never check for a dropped field, so an item stored with one keeps running, and the
+field's value never reaches the flow. To match the refusal, the manifest closes the root of an item
+type's fields JSON Schema with `additionalProperties: false` when the schema drops unknown keys,
+unless the root is a `$ref` or the JSON Schema refers to its own root. Each nested object keeps what
+its own schema says.
+
 The server sends a route that passes the
 [evaluator's time limit](../deployment/evaluator-isolation.md#evaluator-failures) again, because a
 loaded host can time out a route that has nothing wrong with it. A filing stops sending once its

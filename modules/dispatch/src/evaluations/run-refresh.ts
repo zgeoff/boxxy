@@ -363,6 +363,7 @@ async function runFilingRoutes(
     const routed = await input.evaluator.route({
       version: version.hash,
       item: { ...filing.filing, key: filing.stored, body: filing.filing.body ?? '' },
+      refuseUnknownFields: false,
     });
 
     if (!routed.ok) {

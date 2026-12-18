@@ -1,9 +1,11 @@
+export { collectUnknownFields } from './fields/collect-unknown-fields.ts';
+export { isDroppingUnknownKeys } from './fields/is-dropping-unknown-keys.ts';
 export { describeThrown } from './describe-thrown.ts';
 export { flowFaultSchema } from './faults/flow-fault-schema.ts';
 export { formatFault } from './faults/format-fault.ts';
 export { evaluate } from './evaluate.ts';
 export { fire } from './sources/fire.ts';
-export { findBodyInFields } from './find-body-in-fields.ts';
+export { findBodyInFields } from './fields/find-body-in-fields.ts';
 export { collectPlaces } from './places/collect-places.ts';
 export { isMatched } from './places/is-matched.ts';
 export { route } from './route.ts';
