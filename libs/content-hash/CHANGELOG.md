@@ -2,10 +2,9 @@
 
 ## [0.10.1](https://github.com/zgeoff/boxxy/compare/@boxxy/content-hash@0.10.0...@boxxy/content-hash@0.10.1) (2026-12-18)
 
-
 ### Miscellaneous Chores
 
-* **@boxxy/content-hash:** Synchronize boxxy versions
+- **@boxxy/content-hash:** Synchronize boxxy versions
 
 ## [0.10.0](https://github.com/zgeoff/boxxy/compare/@boxxy/content-hash@0.9.17...@boxxy/content-hash@0.10.0) (2026-12-17)
 
