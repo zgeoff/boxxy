@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.12.0](https://github.com/zgeoff/boxxy/compare/@boxxy/store-sqlite@0.11.2...@boxxy/store-sqlite@0.12.0) (2026-12-18)
+
+
+### ⚠ BREAKING CHANGES
+
+* **server:** run item sources on events from plug-ins ([#583](https://github.com/zgeoff/boxxy/issues/583))
+
+### Features
+
+* **server:** run item sources on events from plug-ins ([#583](https://github.com/zgeoff/boxxy/issues/583)) ([6780d4a](https://github.com/zgeoff/boxxy/commit/6780d4a14e0fc8bc7a31f0b506444c019f72b174))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @boxxy/dispatch bumped to 0.12.0
+    * @boxxy/engine bumped to 0.12.0
+    * @boxxy/kit bumped to 0.12.0
+    * @boxxy/model bumped to 0.12.0
+  * devDependencies
+    * @boxxy/versions bumped to 0.12.0
+
 ## [0.11.2](https://github.com/zgeoff/boxxy/compare/@boxxy/store-sqlite@0.11.1...@boxxy/store-sqlite@0.11.2) (2026-12-18)
 
 ### Miscellaneous Chores
