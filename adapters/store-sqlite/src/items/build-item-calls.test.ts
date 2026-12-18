@@ -65,6 +65,7 @@ async function setupTest() {
     installed: { workers: ['writer'], functions: [], processes: [], reporters: ['notify'] },
     judges: [],
     acceptsDrafts: false,
+    writeLive: () => Promise.resolve(),
   });
 
   const read = <T>(work: (transaction: StoreTransaction) => Promise<T>) =>

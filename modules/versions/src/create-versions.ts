@@ -11,10 +11,11 @@ import type {
   Result,
   Routed,
   RunPlace,
+  SavedVersion,
   Version,
   Versions,
 } from '@boxxy/engine';
-import { buildVersion } from '@boxxy/engine';
+import { buildVersion, describeThrown } from '@boxxy/engine';
 import { collectRecipeRefusals } from '@boxxy/kit';
 import type { RecipeJudge } from '@boxxy/kit';
 import type { Bundler } from '@boxxy/model';
@@ -34,6 +35,32 @@ export interface VersionsDependencies {
   // true once the server install says its sandbox denies each evaluator the network and the host's
   // files; until then a put refuses every draft, which is code nobody reviewed
   readonly acceptsDrafts: boolean;
+
+  // Saves the version and marks it live in one transaction, and rejects when the save fails. A put
+  // of a commit calls it before the version becomes live, and a put that fails to save fails.
+  readonly writeLive: (version: SavedVersion) => Promise<void>;
+}
+
+export interface Reloaded {
+  // the saved live version, loaded; null when none was saved or it did not load
+  readonly live: Version | null;
+
+  // each version that did not load, with a one-line reason
+  readonly failures: readonly { readonly hash: string; readonly reason: string }[];
+}
+
+export interface ReloadInput {
+  readonly saved: readonly SavedVersion[];
+
+  // the hash of the saved version that was live; null when none was
+  readonly liveHash: string | null;
+}
+
+export interface VersionsReload {
+  // Loads each saved version under its saved hash and recipe files, checked as a put checks it but
+  // against no live contracts, since an older version loads beside a newer one. Makes the saved live
+  // version the one the next put compares against. Run it before the first request.
+  readonly reload: (input: ReloadInput) => Promise<Reloaded>;
 }
 
 interface StoredVersion {
@@ -41,9 +68,11 @@ interface StoredVersion {
   readonly evaluator: EvaluatorProcess;
 }
 
-// Keeps each version in memory with its evaluator. A commit that passes becomes the live version. A
-// draft that passes is kept beside it, and never goes live.
-export function createVersions(dependencies: VersionsDependencies): Versions & Evaluator {
+// Keeps each version in memory with its evaluator. A commit that passes is saved, and then becomes
+// the live version. A draft that passes is kept beside it, is never saved, and never goes live.
+export function createVersions(
+  dependencies: VersionsDependencies,
+): Versions & Evaluator & VersionsReload {
   const stored = new Map<string, StoredVersion>();
 
   let live: Version | null = null;
@@ -125,6 +154,17 @@ export function createVersions(dependencies: VersionsDependencies): Versions & E
       files: [...files.value].toSorted(([left], [right]) => (left < right ? -1 : 1)),
     });
 
+    // The save comes before the version goes in memory, so a failed save leaves the live version
+    // where it was.
+    if (source.commit !== null) {
+      try {
+        await dependencies.writeLive({ hash, bundle: built.value.bundle, files: files.value });
+      } catch (error) {
+        evaluator.stop();
+        throw error;
+      }
+    }
+
     if (stored.has(hash)) {
       evaluator.stop();
     } else {
@@ -148,8 +188,69 @@ export function createVersions(dependencies: VersionsDependencies): Versions & E
     return { ok: true, value: version };
   };
 
+  const reloadVersion = async (saved: SavedVersion): Promise<string | null> => {
+    const evaluator = dependencies.host.start({
+      bundle: saved.bundle,
+      installed: dependencies.installed,
+    });
+
+    try {
+      const reply = await evaluator.request({ kind: 'check', live: null });
+
+      const checked = pickChecked(reply);
+
+      if (!checked.ok) {
+        evaluator.stop();
+
+        return JSON.stringify(checked.failure);
+      }
+
+      const refusals = collectRecipeRefusals(checked.value.manifest.recipes, dependencies.judges);
+
+      if (refusals.length > 0) {
+        evaluator.stop();
+
+        return JSON.stringify(refusals);
+      }
+
+      stored.set(saved.hash, {
+        version: {
+          hash: saved.hash,
+          manifest: checked.value.manifest,
+          files: saved.files,
+          deploymentFiles: checked.value.deploymentFiles,
+        },
+        evaluator,
+      });
+
+      return null;
+    } catch (error) {
+      evaluator.stop();
+
+      return JSON.stringify(describeThrown(error));
+    }
+  };
+
+  const reload: VersionsReload['reload'] = async (input) => {
+    const failures: { hash: string; reason: string }[] = [];
+
+    for (const saved of input.saved) {
+      const reason = await reloadVersion(saved);
+
+      if (reason !== null) {
+        failures.push({ hash: saved.hash, reason });
+      }
+    }
+
+    live = input.liveHash === null ? null : (stored.get(input.liveHash)?.version ?? null);
+
+    return { live, failures };
+  };
+
   return {
     put: putInTurn,
+
+    reload,
 
     find: (hash) => stored.get(hash)?.version ?? null,
 
