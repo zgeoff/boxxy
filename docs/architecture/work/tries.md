@@ -33,11 +33,12 @@ the server records the draft because concurrent puts can compete for the last sl
 it enables drafts.
 
 Before a draft's deadline, the server lists and accepts it for the owner who put it. The server
-requires a live version for `try.file`, even with the draft loaded, because refresh and claims
-depend on live policy. The server uses the draft to route the fresh or copied item. Routing can
-reject the item's fields or fail to find a route. On a successful filing, the server gives the root
-its own `try/<try id>` key. Tries on the same draft share its version and deadline and keep separate
-histories.
+requires a live version to file a try, even with the draft loaded, because refresh and claims depend
+on live policy. It refuses fields that hold a `body` key before it looks for that version, as
+[flow selection and replay](flow-replay.md) says. The server uses the draft to route the fresh or
+copied item. Routing can reject the item's fields or fail to find a route. On a successful filing,
+the server gives the root its own `try/<try id>` key. Tries on the same draft share its version and
+deadline and keep separate histories.
 
 Child items inherit the parent's pin and try ID. Refresh prefixes child filing keys with the try ID
 for storage and refuses to bind an item outside that try, even if it holds the prefixed key. Keep
