@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.10.2](https://github.com/zgeoff/boxxy/compare/@boxxy/kit@0.10.1...@boxxy/kit@0.10.2) (2026-12-18)
+
+
+### Miscellaneous Chores
+
+* **@boxxy/kit:** Synchronize boxxy versions
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @boxxy/model bumped to 0.10.2
+
 ## [0.10.1](https://github.com/zgeoff/boxxy/compare/@boxxy/kit@0.10.0...@boxxy/kit@0.10.1) (2026-12-18)
 
 ### Features
