@@ -24,6 +24,11 @@
 - Trace [attempt usage](./architecture/records/attempt-usage.md) from worker readings and resumed
   sessions to settlement facts and try comparisons.
 
+## Designs
+
+- See how plug-ins will feed events to a deployment's [item sources](./design/item-sources.md),
+  which file items from them.
+
 ## Decisions
 
 - [Claims live in the boxxy store](./decisions/0001-claims-live-in-the-boxxy-store.md).
