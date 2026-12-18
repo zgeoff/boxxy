@@ -980,8 +980,12 @@ test('it sends the server only the working tree files in the body of `boxxy draf
 
   const result = await ctx.run(['draft', 'put'], standIn.url);
 
-  expect({ exitCode: result.exitCode, bodies: await Promise.all(bodies) }).toStrictEqual({
+  const stdout: unknown = JSON.parse(result.stdout);
+
+  expect({ ...result, stdout, bodies: await Promise.all(bodies) }).toStrictEqual({
     exitCode: 0,
+    stdout: { draft: 'd_7c1e', version: 'b3a9', expiresAt: '2026-03-03T10:15:00Z' },
+    stderr: '',
     bodies: [{ json: { files: { 'deployment.ts': 'export default {};' } } }],
   });
 });
