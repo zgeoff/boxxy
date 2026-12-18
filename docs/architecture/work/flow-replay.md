@@ -100,11 +100,12 @@ first pass for each wait that ended. Stopping the server ends each watch.
 ## Verdicts and intents
 
 `item.close` ends the item in the same transaction that records the close. If replay sees a close
-entry in its history, it returns that end before running the flow. An explicit hold can still leave
-wanted runs. If filing checks pass, refresh applies an explicit end with its other valid intents and
-no wanted runs. Exclude the starts covered by cancel intents from the wanted set. Without an
-explicit verdict, replay waits if it sees a wanted or going start, an open filing request or a
-pending message read. When nothing is left to wait for, replay holds and includes the first
+entry in its history, it returns that end before running the flow. An explicit hold names the key a
+person may [retry](./attempts.md#cancellation-and-retry) when the flow passes one, and can still
+leave wanted runs. If filing checks pass, refresh applies an explicit end with its other valid
+intents and no wanted runs. Exclude the starts covered by cancel intents from the wanted set.
+Without an explicit verdict, replay waits if it sees a wanted or going start, an open filing request
+or a pending message read. When nothing is left to wait for, replay holds and includes the first
 exhausted run key in the verdict if there is one.
 
 If replay refuses an input, finds a conflicting key or otherwise faults, discard all intents and

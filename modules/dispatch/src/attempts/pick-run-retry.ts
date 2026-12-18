@@ -27,9 +27,9 @@ export type RunRetryPick =
   | { readonly kind: 'run-not-found' }
   | { readonly kind: 'not-used-up' };
 
-// A person retries a key that the item's stored verdict holds on because its budget ran out. The
-// verdict stays until the next refresh, so a key whose newest attempt or retry entry is a `retry`,
-// with no attempt returned since, is retried already.
+// A person retries the key the stored verdict holds on. The verdict stays until the next refresh,
+// so a key whose newest attempt or retry entry is a `retry`, with no attempt returned since, is
+// retried already.
 export function pickRunRetry(state: RunRetryState): RunRetryPick {
   const item = state.item;
 

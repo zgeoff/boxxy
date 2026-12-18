@@ -16,6 +16,21 @@ test('it explains a hold when the run has used up its attempts', () => {
   expect(output).toStrictEqual('print · hold · press jammed\n\n  proof   out of attempts');
 });
 
+test('it names the retry for a hold on a key with a kept result', () => {
+  const output = formatWhy({
+    flow: 'print',
+    version: 'abc',
+    trigger: 3,
+    reads: [],
+    awaits: [],
+    verdict: { kind: 'hold', reason: 'ship refused', key: 'ship/1' },
+    wanted: [],
+    faults: [],
+  });
+
+  expect(output).toStrictEqual('print · hold · ship refused\n\n  Retry · ship/1 · boxxy run retry');
+});
+
 test('it distinguishes full limits from missing placement and pending messages', () => {
   const output = formatWhy({
     flow: 'print',

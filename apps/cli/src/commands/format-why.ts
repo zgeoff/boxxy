@@ -14,6 +14,12 @@ export function formatWhy(why: Why): string {
     lines.push(`  Waiting for messages · ${why.awaits.join(', ')}`);
   }
 
+  const retryKey = why.verdict?.kind === 'hold' ? why.verdict['key'] : null;
+
+  if (typeof retryKey === 'string' && !why.wanted.some((run) => run.key === retryKey)) {
+    lines.push(`  Retry · ${formatOneLine(retryKey)} · boxxy run retry`);
+  }
+
   for (const fault of why.faults) {
     lines.push(`  Fault · ${formatOneLine(fault.kind)} · ${formatOneLine(fault.message)}`);
   }

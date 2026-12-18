@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { EvaluationVerdict, StartIntent } from './types.ts';
 
 const verdictSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('hold'), reason: z.string() }),
+  z.object({ kind: z.literal('hold'), reason: z.string(), retry: z.string().optional() }),
   z.object({ kind: z.literal('end'), reason: z.string(), value: z.unknown().optional() }),
 ]);
 
@@ -44,7 +44,11 @@ export function pickVerdict(
 function toEvaluationVerdict(verdict: z.output<typeof verdictSchema>): EvaluationVerdict {
   return match(verdict)
     .returnType<EvaluationVerdict>()
-    .with({ kind: 'hold' }, (held) => ({ kind: 'hold', reason: held.reason, key: null }))
+    .with({ kind: 'hold' }, (held) => ({
+      kind: 'hold',
+      reason: held.reason,
+      key: held.retry ?? null,
+    }))
     .with({ kind: 'end' }, (ended) =>
       ended.value === undefined
         ? { kind: 'end', reason: ended.reason }

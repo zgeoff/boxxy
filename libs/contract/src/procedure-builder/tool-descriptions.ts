@@ -37,7 +37,7 @@ export const toolDescriptions = {
   // null: the call streams until the caller ends it, and an MCP tool call must end
   'item.watch': null,
   'run.retry':
-    "Reopens an item's used-up run key with a fresh budget of attempts, and returns the item and the key. Use it after you fix what made every attempt under the key fail. To find an item's run keys, use boxxy_item_why. It refuses a key that still has attempts left, and an item that has ended.",
+    "Reopens the run key an item is held on with a fresh budget of attempts, and returns the item and the key. Use it after you fix what held the item, such as a key whose attempts all failed or a key the flow named when it held. To find the key, use boxxy_item_why. It refuses a key the item isn't held on, and an item that has ended.",
   'run.cancel':
     "Cancels an item's run under a key, and returns the item and the key. Use it to stop a run you no longer want. To end the whole item, use boxxy_item_close, and to find an item's run keys, use boxxy_item_why. It refuses an item that has ended.",
   'versions.put':
