@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.11.1](https://github.com/zgeoff/boxxy/compare/@boxxy/versions@0.11.0...@boxxy/versions@0.11.1) (2026-12-18)
+
+
+### Bug Fixes
+
+* **dispatch:** retry a filing's timed-out route, and format its faults ([#573](https://github.com/zgeoff/boxxy/issues/573)) ([74486cb](https://github.com/zgeoff/boxxy/commit/74486cb26de5dd3177ef92aee3fa4af673ebf9e4))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @boxxy/content-hash bumped to 0.11.1
+    * @boxxy/engine bumped to 0.11.1
+    * @boxxy/kit bumped to 0.11.1
+    * @boxxy/model bumped to 0.11.1
+
 ## [0.11.0](https://github.com/zgeoff/boxxy/compare/@boxxy/versions@0.10.2...@boxxy/versions@0.11.0) (2026-12-18)
 
 ### ⚠ BREAKING CHANGES
