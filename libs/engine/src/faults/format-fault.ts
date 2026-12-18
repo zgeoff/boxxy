@@ -13,6 +13,7 @@ export function formatFault(fault: FlowFault): string {
         .with('evaluate', () => 'the flow replay')
         .with('route', () => 'the route')
         .with('order', () => 'the placement')
+        .with('fire', () => 'the source')
         .with(null, () => 'an evaluator request')
         .exhaustive();
 
@@ -63,6 +64,11 @@ export function formatFault(fault: FlowFault): string {
       { kind: 'retry-without-result' },
       (retry) => `the hold names ${retry.key} to retry, a run that holds no result`,
     )
+    .with(
+      { kind: 'payload-refused' },
+      (refused) => `the source ${refused.source} refuses the payload: ${refused.issues.join('; ')}`,
+    )
+    .with({ kind: 'evaluator-lost' }, (lost) => `the evaluator was lost: ${lost.message}`)
     .with(
       { kind: 'stuck' },
       (stuck) => `every run settled and the flow did nothing more, after ${stuck.path.join(', ')}`,

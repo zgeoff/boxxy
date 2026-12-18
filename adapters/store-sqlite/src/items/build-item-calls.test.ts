@@ -15,7 +15,7 @@ import {
   writeMessage,
   writeRetry,
 } from '@boxxy/dispatch';
-import type { DispatchStore, StoreTransaction } from '@boxxy/dispatch';
+import type { DispatchStore, FiledBy, StoreTransaction } from '@boxxy/dispatch';
 import { buildMockStartRequest } from '@boxxy/dispatch/test-utils/build-mock-start-request';
 import { buildMockUsage } from '@boxxy/dispatch/test-utils/build-mock-usage';
 import { createScriptedWorker } from '@boxxy/dispatch/test-utils/create-scripted-worker';
@@ -62,7 +62,13 @@ async function setupTest() {
   const versions = createVersions({
     bundler: buildSourceBundler(),
     host,
-    installed: { workers: ['writer'], functions: [], processes: [], reporters: ['notify'] },
+    installed: {
+      workers: ['writer'],
+      functions: [],
+      processes: [],
+      reporters: ['notify'],
+      events: [],
+    },
     judges: [],
     acceptsDrafts: false,
   });
@@ -165,7 +171,7 @@ async function setupTest() {
         item: { key: item.key, type: 'note', title: 'A note', body: null, fields: item.fields },
         version: item.version ?? { kind: 'live' },
         live: live.hash,
-        filedBy: { by: 'person', who: 'tester' },
+        filedBy: item.filedBy ?? { by: 'person', who: 'tester' },
         try: item.try ?? null,
         now: item.now,
       }),
@@ -425,6 +431,8 @@ async function setupTest() {
     },
     readItem: (key: string) => read((transaction) => transaction.readItem(key)),
     readItems: () => read((transaction) => transaction.readItems({})),
+    readItemsOf: (source: string) =>
+      read((transaction) => transaction.readItems({ live: true, source })),
     readHistory: (item: string) => read((transaction) => transaction.readHistory(item)),
     readStaleItems: () => read((transaction) => transaction.readStaleItems()),
     readAwaitingItems: () => read((transaction) => transaction.readAwaitingItems()),
@@ -439,6 +447,7 @@ interface FiledNote {
   readonly fields: Readonly<Record<string, unknown>>;
   readonly version?: ItemVersion;
   readonly try?: string;
+  readonly filedBy?: FiledBy;
   readonly now: number;
 }
 
@@ -1290,7 +1299,7 @@ test('#runRefresh counts the timeouts of different requests in one row, and hold
   });
 });
 
-test('#runRefresh holds at once an item whose version fails to load', async () => {
+test('#runRefresh holds at once an item whose version fails to load, with the evaluator lost', async () => {
   const ctx = await setupTest();
   const live = await ctx.putLive();
 
@@ -1304,7 +1313,7 @@ test('#runRefresh holds at once an item whose version fails to load', async () =
 
   expect(why).toStrictEqual({
     verdict: { kind: 'hold', reason: 'flow fault', key: null },
-    faults: [{ kind: 'threw', message: 'the bundle failed to load' }],
+    faults: [{ kind: 'evaluator-lost', message: 'the bundle failed to load' }],
   });
 });
 
@@ -2320,4 +2329,36 @@ test('#readWhy names no return for a run with none since its retry', async () =>
     ],
     faults: [],
   });
+});
+
+test('#readItems with a source reads the open items that source filed, oldest filing first', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.putLive();
+
+  const mine: FiledBy = { by: 'source', source: 'note-source' };
+
+  await ctx.file(live, { key: 'note/b', fields: { brief: 'b' }, filedBy: mine, now: 2000 });
+  await ctx.file(live, { key: 'note/a', fields: { brief: 'a' }, filedBy: mine, now: 1000 });
+  await ctx.file(live, { key: 'note/c', fields: { brief: 'c' }, filedBy: mine, now: 3000 });
+
+  await ctx.file(live, {
+    key: 'note/other',
+    fields: { brief: 'o' },
+    filedBy: { by: 'source', source: 'other-source' },
+    now: 1500,
+  });
+
+  await ctx.file(live, { key: 'note/person', fields: { brief: 'p' }, now: 1600 });
+
+  await closeItem({
+    store: ctx.store,
+    key: 'note/c',
+    reason: 'Not needed.',
+    live: live.hash,
+    now: 4000,
+  });
+
+  const items = await ctx.readItemsOf('note-source');
+
+  expect(items.map((item) => item.key)).toStrictEqual(['note/a', 'note/b']);
 });

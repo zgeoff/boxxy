@@ -52,6 +52,11 @@ schema refusal, refuses the filing with `BAD_REQUEST` and a one-line message tha
 fault, such as `the route passed the 100 ms limit`. `item.file`, a try filing and a copy filing all
 route this way.
 
+A source's filing goes through the same route and the same write of `item.filed`, with
+`filedBy: { by: 'source', source }`, and the item then follows the live version like one a person
+files. A route that loses its evaluator refuses the filing with an `evaluator-lost` fault, where a
+route that throws refuses it with `threw`. See [item sources](./item-sources.md).
+
 When a caller passes a key that's already in use to `item.file`, the server returns `filed: false`
 before routing, even without a live version, unless the fields hold a `body` key, which it refuses
 first. `try.file` of a new item also refuses a `body` key before it needs a live version. A new key

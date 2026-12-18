@@ -2,6 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import type { EvaluatorRequest } from '@boxxy/engine';
 import { buildNoteDeployment } from '@boxxy/versions/test-utils/build-note-deployment';
 import { systemClock } from '@zgeoff/std';
+import { createFakeClock } from '@zgeoff/testing/clock';
 import { createSubprocessHost } from './create-subprocess-host.ts';
 import type { EvaluatorCommandPaths } from './create-subprocess-host.ts';
 
@@ -11,7 +12,7 @@ function setupTest() {
   const startEvaluator = (deployment: string) => {
     const evaluator = host.start({
       bundle: new TextEncoder().encode(deployment),
-      installed: { workers: ['writer'], functions: [], processes: [], reporters: [] },
+      installed: { workers: ['writer'], functions: [], processes: [], reporters: [], events: [] },
     });
 
     onTestFinished(() => {
@@ -111,7 +112,7 @@ test('it runs the evaluator after the command prefix, which it hands the runtime
         run: "async () => kit.hold(kit.hold.constructor('return String(process.env.BOXXY_TEST_MARK)')())",
       }),
     ),
-    installed: { workers: ['writer'], functions: [], processes: [], reporters: [] },
+    installed: { workers: ['writer'], functions: [], processes: [], reporters: [], events: [] },
   });
 
   onTestFinished(() => {
@@ -145,7 +146,7 @@ test('it fails a request whose command cannot start', async () => {
 
   const evaluator = host.start({
     bundle: new TextEncoder().encode(buildNoteDeployment()),
-    installed: { workers: ['writer'], functions: [], processes: [], reporters: [] },
+    installed: { workers: ['writer'], functions: [], processes: [], reporters: [], events: [] },
   });
 
   onTestFinished(() => {
@@ -169,7 +170,7 @@ test('it fails a request whose command exits before the evaluator is ready', asy
 
   const evaluator = host.start({
     bundle: new TextEncoder().encode(buildNoteDeployment()),
-    installed: { workers: ['writer'], functions: [], processes: [], reporters: [] },
+    installed: { workers: ['writer'], functions: [], processes: [], reporters: [], events: [] },
   });
 
   onTestFinished(() => {
@@ -336,4 +337,85 @@ test('it starts no evaluator for a request made after a stop', async () => {
   const reply = await evaluator.request({ kind: 'check', live: null });
 
   expect(reply).toStrictEqual({ kind: 'load-failed', message: 'the evaluator was stopped' });
+});
+
+test('it runs the file of a source in the evaluator process', async () => {
+  const host = createSubprocessHost({ clock: systemClock });
+
+  const evaluator = host.start({
+    bundle: new TextEncoder().encode(
+      buildNoteDeployment({
+        sources: [
+          {
+            name: 'note-source',
+            file: '(fired) => [{ key: "note/" + fired.payload.brief, type: "note", title: "A note", fields: { brief: fired.payload.brief } }]',
+          },
+        ],
+      }),
+    ),
+    installed: {
+      workers: ['writer'],
+      functions: [],
+      processes: [],
+      reporters: [],
+      events: ['note-reported'],
+    },
+  });
+
+  onTestFinished(() => {
+    evaluator.stop();
+  });
+
+  const reply = await evaluator.request({
+    kind: 'fire',
+    request: {
+      version: 'b3c1',
+      source: 'note-source',
+      at: '2026-12-19T10:00:00.000Z',
+      payload: { brief: 'Hi' },
+      live: [],
+    },
+  });
+
+  expect(reply).toStrictEqual({
+    kind: 'fired',
+    result: {
+      ok: true,
+      value: [{ key: 'note/Hi', type: 'note', title: 'A note', fields: { brief: 'Hi' } }],
+    },
+  });
+});
+
+test('it leaves no timer behind for a request the channel cannot send, and answers the next request', async () => {
+  const ctx = setupTest();
+  const clock = createFakeClock();
+  const host = createSubprocessHost({ clock });
+
+  const evaluator = host.start({
+    bundle: new TextEncoder().encode(buildNoteDeployment({ sources: [] })),
+    installed: { workers: ['writer'], functions: [], processes: [], reporters: [], events: [] },
+  });
+
+  onTestFinished(() => {
+    evaluator.stop();
+  });
+
+  const unsendable = evaluator.request({
+    kind: 'fire',
+    request: {
+      version: 'b3c1',
+      source: 'note-source',
+      at: '2026-12-19T10:00:00.000Z',
+      payload: { send: () => 1 },
+      live: [],
+    },
+  });
+
+  expect(unsendable).rejects.toThrow();
+
+  const pendingAfter = clock.countPending();
+
+  const next = await evaluator.request(ctx.evaluateRequest);
+
+  expect({ pendingAfter, next: next.kind }).toStrictEqual({ pendingAfter: 0, next: 'evaluated' });
 });

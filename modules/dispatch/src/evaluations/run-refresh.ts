@@ -21,6 +21,7 @@ import type { EvaluationTimeouts } from './create-evaluation-timeouts.ts';
 import { findSessionHold } from './find-session-hold.ts';
 import { pickTimeoutMove } from './pick-timeout-move.ts';
 import { runPlacing } from './run-placing.ts';
+import { toFilingFault } from './to-filing-fault.ts';
 import { toScopedKey } from './to-scoped-key.ts';
 import { toUnscopedEntry } from './to-unscoped-entry.ts';
 import { toUnscopedKey } from './to-unscoped-key.ts';
@@ -372,34 +373,6 @@ async function runFilingRoutes(
   }
 
   return { ok: true, value: routes };
-}
-
-// A route that ran out of time keeps its own fault, so refresh evaluates the item again. Any other
-// fault of the route refuses the filing.
-function toFilingFault(key: string, fault: FlowFault): FlowFault {
-  return match(fault)
-    .returnType<FlowFault>()
-    .with({ kind: 'timed-out' }, (timedOut) => timedOut)
-    .with({ kind: 'fields-refused' }, (refused) => ({
-      kind: 'filing-refused',
-      key,
-      issues: refused.issues,
-    }))
-    .with({ kind: 'threw' }, (threw) => ({ kind: 'filing-refused', key, issues: [threw.message] }))
-    .with(
-      { kind: 'foreign-await' },
-      { kind: 'key-reused' },
-      { kind: 'input-refused' },
-      { kind: 'report-refused' },
-      { kind: 'continues-unknown' },
-      { kind: 'cannot-continue' },
-      { kind: 'unknown-item-type' },
-      { kind: 'filing-refused' },
-      { kind: 'retry-without-result' },
-      { kind: 'stuck' },
-      (other) => ({ kind: 'filing-refused', key, issues: [other.kind] }),
-    )
-    .exhaustive();
 }
 
 function buildHeld(evaluation: Evaluation, fault: FlowFault): Evaluation {

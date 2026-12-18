@@ -1,7 +1,8 @@
 import type { Middleware, ServerPlugin } from '../types.ts';
 
 // Each reason the server install's parts can't start: an empty middleware list, a name two
-// plug-ins declare, and a worker, function or reporter a plug-in declares and doesn't host.
+// plug-ins declare, a worker, function or reporter a plug-in declares and doesn't host, and an
+// event whose declaration and feed differ.
 export function collectStartRefusals(
   plugins: readonly ServerPlugin[],
   middleware: readonly Middleware[],
@@ -21,6 +22,10 @@ export function collectStartRefusals(
       plugins.map((plugin) => [plugin, plugin.plugin.reporters ?? []]),
     ),
     ...collectDuplicates(
+      'event',
+      plugins.map((plugin) => [plugin, plugin.plugin.events ?? []]),
+    ),
+    ...collectDuplicates(
       'sink',
       plugins.map((plugin) => [plugin, plugin.sinks ?? []]),
     ),
@@ -28,6 +33,7 @@ export function collectStartRefusals(
       ...collectUnhosted(plugin, 'worker', plugin.plugin.workers ?? [], plugin.hosts),
       ...collectUnhosted(plugin, 'function', plugin.plugin.functions ?? [], plugin.functions),
       ...collectUnhosted(plugin, 'reporter', plugin.plugin.reporters ?? [], plugin.reporters ?? {}),
+      ...collectUnfed(plugin),
     ]),
   ];
 }
@@ -66,4 +72,19 @@ function collectUnhosted(
       (named) =>
         `the plug-in ${plugin.plugin.name} declares the ${part} ${named.name} and hosts none`,
     );
+}
+
+// The events a plug-in declares and the feeds it gives must be the same names.
+function collectUnfed(plugin: ServerPlugin): readonly string[] {
+  const feeds = plugin.feeds ?? {};
+  const declared = (plugin.plugin.events ?? []).map((event) => event.name);
+
+  return [
+    ...declared
+      .filter((name) => !Object.hasOwn(feeds, name))
+      .map((name) => `the plug-in ${plugin.plugin.name} declares the event ${name} and feeds none`),
+    ...Object.keys(feeds)
+      .filter((name) => !declared.includes(name))
+      .map((name) => `the plug-in ${plugin.plugin.name} feeds the event ${name} and declares none`),
+  ];
 }

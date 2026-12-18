@@ -8,6 +8,8 @@
   it
 - [watch-awaiting](feature-watch-awaiting.md): The owner watches the items that await a message, and
   sees each one start and stop waiting
+- [pitch-source](feature-pitch-source.md): A writer's pitch reaches the server through a plug-in's
+  feed, and a source files an essay for it
 
 ## Drafts and tries
 

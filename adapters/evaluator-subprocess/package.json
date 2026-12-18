@@ -37,6 +37,7 @@
   },
   "devDependencies": {
     "@zgeoff/rig": "catalog:",
+    "@zgeoff/testing": "catalog:",
     "tiny-invariant": "catalog:"
   },
   "engines": {

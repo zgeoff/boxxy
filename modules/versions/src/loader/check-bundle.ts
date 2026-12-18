@@ -60,6 +60,7 @@ function collectDeclaredInstalled(deployment: Deployment): Installed {
     functions: plugins.flatMap((plugin) => plugin.functions ?? []).map((part) => part.name),
     processes: plugins.flatMap((plugin) => plugin.processes ?? []).map((part) => part.name),
     reporters: plugins.flatMap((plugin) => plugin.reporters ?? []).map((part) => part.name),
+    events: plugins.flatMap((plugin) => plugin.events ?? []).map((part) => part.name),
   };
 }
 

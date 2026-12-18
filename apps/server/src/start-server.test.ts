@@ -10,7 +10,7 @@ import {
   defineWorker,
 } from '@boxxy/kit';
 import { hostFunction, hostReporter } from '@boxxy/kit/server';
-import type { Delivery } from '@boxxy/kit/server';
+import type { Delivered, Delivery, Feed } from '@boxxy/kit/server';
 import type { StartOutcome } from '@boxxy/model';
 import { createSQLiteStore } from '@boxxy/store-sqlite';
 import { createTestStoreDatabase } from '@boxxy/store-sqlite/test-utils/create-test-store-database';
@@ -109,6 +109,45 @@ async function setupTest() {
     ],
   });
 
+  // what the feeds did, in order, as `start <event>` and `stop <event>`
+  const feedSteps: string[] = [];
+
+  const feedDelivers = new Map<string, (payload: unknown) => Promise<Delivered>>();
+
+  // a feed that records its steps and keeps the `deliver` it was given; `throws` fails its start
+  const buildFeed = (event: string, throws = false): Feed => ({
+    start: (deliver) => {
+      feedSteps.push(`start ${event}`);
+
+      if (throws) {
+        throw new Error(`the ${event} feed can't start`);
+      }
+
+      feedDelivers.set(event, deliver);
+
+      return {
+        stop: () => {
+          feedSteps.push(`stop ${event}`);
+
+          return Promise.resolve();
+        },
+      };
+    },
+  });
+
+  // The plug-in that declares the `note-reported` event: `fed` gives it a feed, `failing` a feed
+  // whose start throws, and `unfed` none.
+  const buildNotingPlugin = (feed: 'fed' | 'failing' | 'unfed' = 'fed'): ServerPlugin => ({
+    plugin: definePlugin({
+      name: 'noting',
+      events: [{ kind: 'event', name: 'note-reported', payload: z.object({ brief: z.string() }) }],
+    }),
+    hosts: {},
+    functions: {},
+    feeds:
+      feed === 'unfed' ? {} : { 'note-reported': buildFeed('note-reported', feed === 'failing') },
+  });
+
   // The test's first middleware names the caller its client sends in this header, and names none for
   // a client that sends no header.
   const callerHeader = 'x-test-caller';
@@ -155,6 +194,10 @@ async function setupTest() {
     stampTries,
     stampTimeouts,
     deliveries,
+    feedSteps,
+    feedDelivers,
+    buildFeed,
+    buildNotingPlugin,
     buildParts,
     start,
     readFacts: () =>
@@ -1966,4 +2009,169 @@ test('it ends an open watch when the server stops', async () => {
   const ended = await next;
 
   expect(ended).toStrictEqual({ done: true, value: undefined });
+});
+
+test('it hands each feed a deliver that files the items of the live version sources', async () => {
+  const ctx = await setupTest();
+  const server = await ctx.start([], undefined, [ctx.buildNotingPlugin()]);
+
+  const owner = server.client('owner');
+
+  await owner.versions.put({
+    commit: '4be1c0de',
+    files: {
+      'deployment.js': buildNoteDeployment({
+        sources: [
+          {
+            name: 'note-source',
+            file: '(fired) => [{ key: "note/" + fired.payload.brief, type: "note", title: "A note", fields: { brief: fired.payload.brief } }]',
+          },
+        ],
+      }),
+      'prompts/draft.md': 'Draft the note.',
+    },
+  });
+
+  const answer = await ctx.feedDelivers.get('note-reported')?.({ brief: 'Hi' });
+  const item = await owner.item.get({ item: 'note/Hi' });
+
+  expect({ answer, item }).toMatchObject({
+    answer: { kind: 'filed', items: ['note/Hi'] },
+    item: { item: 'note/Hi', live: true },
+  });
+});
+
+test('it never fires the source of a draft', async () => {
+  const ctx = await setupTest();
+
+  const server = await ctx.start([], undefined, [ctx.buildNotingPlugin()], {
+    drafts: 'accepted',
+  });
+
+  const owner = server.client('owner');
+
+  await owner.versions.put({
+    commit: '4be1c0de',
+    files: { 'deployment.js': buildNoteDeployment(), 'prompts/draft.md': 'Draft the note.' },
+  });
+
+  await owner.draft.put({
+    files: {
+      'deployment.js': buildNoteDeployment({
+        sources: [
+          {
+            name: 'note-source',
+            file: '() => [{ key: "note/x", type: "note", title: "X", fields: { brief: "x" } }]',
+          },
+        ],
+      }),
+      'prompts/draft.md': 'Draft the note.',
+    },
+  });
+
+  const answer = await ctx.feedDelivers.get('note-reported')?.({ brief: 'Hi' });
+  const items = await owner.item.list({});
+
+  expect({ answer, items: items.items }).toStrictEqual({
+    answer: { kind: 'filed', items: [] },
+    items: [],
+  });
+});
+
+test('it refuses a version whose source waits on an event that no feed sends', async () => {
+  const ctx = await setupTest();
+  const server = await ctx.start([]);
+
+  const put = server.client('owner').versions.put({
+    commit: '4be1c0de',
+    files: {
+      'deployment.js': buildNoteDeployment({
+        sources: [{ name: 'note-source', file: '() => []' }],
+      }),
+      'prompts/draft.md': 'Draft the note.',
+    },
+  });
+
+  expect(put).rejects.toMatchObject({
+    code: 'version_refused',
+    message: expect.stringContaining(
+      '{"kind":"source-never-fires","source":"note-source","event":"note-reported"}',
+    ),
+  });
+});
+
+test('it fails the start with the throw of a feed, and stops the feeds that started before it', async () => {
+  const ctx = await setupTest();
+
+  const first: ServerPlugin = {
+    plugin: definePlugin({
+      name: 'first',
+      events: [{ kind: 'event', name: 'first-event', payload: z.object({}) }],
+    }),
+    hosts: {},
+    functions: {},
+    feeds: { 'first-event': ctx.buildFeed('first-event') },
+  };
+
+  const failing = ctx.buildNotingPlugin('failing');
+
+  const starting = startServer(
+    ctx.buildParts([(_call, next) => next()], undefined, [first, failing]),
+  );
+
+  expect(starting).rejects.toThrow("the note-reported feed can't start");
+
+  await starting.catch(() => null);
+
+  expect(ctx.feedSteps).toStrictEqual([
+    'start first-event',
+    'start note-reported',
+    'stop first-event',
+  ]);
+});
+
+test('it refuses to start when a plug-in declares an event and feeds none', async () => {
+  const ctx = await setupTest();
+
+  const starting = startServer(
+    ctx.buildParts([(_call, next) => next()], undefined, [ctx.buildNotingPlugin('unfed')]),
+  );
+
+  expect(starting).rejects.toThrow(
+    "the server can't start: the plug-in noting declares the event note-reported and feeds none",
+  );
+});
+
+test('it stops each feed before the server stops, and finishes the delivery in hand', async () => {
+  const ctx = await setupTest();
+  const server = await ctx.start([], undefined, [ctx.buildNotingPlugin()]);
+
+  await server.client('owner').versions.put({
+    commit: '4be1c0de',
+    files: {
+      'deployment.js': buildNoteDeployment({
+        sources: [
+          {
+            name: 'note-source',
+            file: '(fired) => [{ key: "note/" + fired.payload.brief, type: "note", title: "A note", fields: { brief: fired.payload.brief } }]',
+          },
+        ],
+      }),
+      'prompts/draft.md': 'Draft the note.',
+    },
+  });
+
+  const deliver = ctx.feedDelivers.get('note-reported');
+  const inHand = deliver?.({ brief: 'Hi' });
+
+  await server.stop();
+
+  const after = await deliver?.({ brief: 'Later' });
+  const answered = await inHand;
+
+  expect({ steps: ctx.feedSteps, answered, after }).toStrictEqual({
+    steps: ['start note-reported', 'stop note-reported'],
+    answered: { kind: 'filed', items: ['note/Hi'] },
+    after: { kind: 'retry', reason: 'the server is stopping' },
+  });
 });

@@ -39,7 +39,7 @@ function setupTest() {
     host
       .start({
         bundle,
-        installed: { workers: ['writer'], functions: [], processes: [], reporters: [] },
+        installed: { workers: ['writer'], functions: [], processes: [], reporters: [], events: [] },
       })
       .request({ kind: 'check', live: null });
 

@@ -203,7 +203,15 @@ function createChildEvaluator(load: EvaluatorLoad, options: SubprocessHostOption
         settle({ kind: 'timed-out', limitMs });
       }, limitMs);
 
-      writeToChild({ kind: 'request', id, request });
+      try {
+        writeToChild({ kind: 'request', id, request });
+      } catch (error) {
+        // a request the channel cannot send settles no other request as timed out
+        cancelTimer();
+
+        pending = null;
+        throw error;
+      }
 
       const answered = await reply.promise;
 

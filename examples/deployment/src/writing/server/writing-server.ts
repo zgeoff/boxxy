@@ -1,6 +1,6 @@
 import type { Plugin } from '@boxxy/kit';
 import { hostFunction } from '@boxxy/kit/server';
-import type { FunctionBody, ProcessBody } from '@boxxy/kit/server';
+import type { Feed, FunctionBody, ProcessBody } from '@boxxy/kit/server';
 import { hostProcess } from '@boxxy/worker-process/server';
 import { z } from 'zod';
 import {
@@ -10,20 +10,24 @@ import {
   quickDraftFunction,
   writingPlugin,
 } from '../writing-plugin.ts';
+import { createPitchFeed } from './create-pitch-feed.ts';
+import type { PitchFeedOptions } from './create-pitch-feed.ts';
 
 // The shape the server takes from a plug-in's server entry.
 export interface WritingServerPlugin {
   readonly plugin: Plugin;
   readonly hosts: Readonly<Record<string, never>>;
   readonly functions: Readonly<Record<string, FunctionBody>>;
+  readonly feeds: Readonly<Record<string, Feed>>;
 }
 
-// The writing plug-in's functions. Pass `writingProcesses` to the process worker's `processes` in
+// The writing plug-in's functions, and its feed of pitches. Pass `writingProcesses` to the process worker's `processes` in
 // the server install, because its `proc` worker runs every process body.
-export function writingServer(): WritingServerPlugin {
+export function writingServer(pitches: PitchFeedOptions): WritingServerPlugin {
   return {
     plugin: writingPlugin,
     hosts: {},
+    feeds: { 'pitch-received': createPitchFeed(pitches) },
     functions: {
       [outlineFunction.name]: hostFunction(outlineFunction, (input, ctx) =>
         Promise.resolve(buildOutline(input, ctx.settings.maxWords)),

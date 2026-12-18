@@ -1,4 +1,4 @@
-import type { AnyFlow, AnyItemType, Filing, ItemBase, SortKey } from '@boxxy/kit';
+import type { AnyFlow, AnyItemType, AnySource, Filing, ItemBase, SortKey } from '@boxxy/kit';
 import type { HistoryEntry, ReturnReason } from '@boxxy/model';
 import type { z } from 'zod';
 import type { flowFaultSchema, timedRequestSchema } from './faults/flow-fault-schema.ts';
@@ -139,3 +139,12 @@ export type EvaluationVerdict =
 export type TimedRequest = z.output<typeof timedRequestSchema>;
 
 export type FlowFault = z.output<typeof flowFaultSchema>;
+
+export interface FireInput {
+  readonly source: AnySource;
+  readonly at: string;
+
+  // as the feed gave it, which the source's event schema parses first
+  readonly payload: unknown;
+  readonly live: readonly string[];
+}

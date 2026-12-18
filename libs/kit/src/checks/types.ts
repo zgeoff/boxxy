@@ -53,6 +53,9 @@ export interface CheckInput {
 
   // the names of the reporters the server can host
   readonly reporters: readonly string[];
+
+  // the names of the events the server's plug-ins feed
+  readonly events: readonly string[];
 }
 
 // The deployment with every name resolved. A deployment's own step takes the place of a plug-in's
@@ -83,7 +86,8 @@ export type DuplicateOf =
   | 'worker'
   | 'function'
   | 'process'
-  | 'reporter';
+  | 'reporter'
+  | 'event';
 
 export type Fault =
   | { readonly kind: 'duplicate'; readonly of: DuplicateOf; readonly name: string }
@@ -130,4 +134,7 @@ export type Fault =
       readonly issues: readonly string[];
     }
   | { readonly kind: 'no-pool'; readonly flow: string; readonly handle: string }
-  | { readonly kind: 'imports-server-package'; readonly module: string };
+  | { readonly kind: 'imports-server-package'; readonly module: string }
+
+  // `event` is null for a schedule, which nothing runs
+  | { readonly kind: 'source-never-fires'; readonly source: string; readonly event: string | null };

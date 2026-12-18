@@ -54,11 +54,14 @@ process worker. After the evaluator accepts the declarations, the first server p
 the recipe's worker, function or process can refuse the recipe.
 
 When boxxy checks declarations, it catches duplicates, invalid plug-in settings and unbound reports.
-To extend a plug-in step, declare a step with the same name whose input and outcome JSON Schemas
-pass the base contract check. Recipes and flows resolve to the extended step by name, including
-recipes and flows that came from the plug-in. The check compares item fields with the input of a
-directly assigned flow and tests potential pool matches for declared step and recipe pairs. After
-the check passes, boxxy decides routes and ordering at runtime.
+A source on an event that no plug-in feeds, or on a schedule, fails with `source-never-fires`, for a
+draft as for a commit. For admission, the evaluator reads the events the server's plug-ins feed from
+the server install. See [item sources](../work/item-sources.md). To extend a plug-in step, declare a
+step with the same name whose input and outcome JSON Schemas pass the base contract check. Recipes
+and flows resolve to the extended step by name, including recipes and flows that came from the
+plug-in. The check compares item fields with the input of a directly assigned flow and tests
+potential pool matches for declared step and recipe pairs. After the check passes, boxxy decides
+routes and ordering at runtime.
 
 The server admits commit and draft submissions one at a time so it can check each submission against
 the latest accepted commit, even when puts overlap. Until the server accepts a commit after startup,
@@ -72,13 +75,13 @@ representation expresses.
 
 ## Versions in memory
 
-The server keeps a manifest of checked declarations, the recipe files and an evaluator handle per
-admitted hash. After a submission passes admission, the server reuses any entry it holds for the
-resulting hash. You can make a retained draft version live by submitting it as a commit. The server
-keeps the old version in memory when it replaces the live version. When a draft registration
-expires, the server keeps the draft version in memory. The server counts unexpired registrations
-toward the draft limit. If the last slot fills while a draft is building, registration can fail
-after the server has retained its version.
+The server keeps a manifest of checked declarations, including each source and its event, the recipe
+files and an evaluator handle per admitted hash. After a submission passes admission, the server
+reuses any entry it holds for the resulting hash. You can make a retained draft version live by
+submitting it as a commit. The server keeps the old version in memory when it replaces the live
+version. When a draft registration expires, the server keeps the draft version in memory. The server
+counts unexpired registrations toward the draft limit. If the last slot fills while a draft is
+building, registration can fail after the server has retained its version.
 
 Ordinary items use the live version during evaluation. A try uses the version at its pinned hash
 during evaluation, and an attempt uses its recorded version. When the server restarts, it clears the

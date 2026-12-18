@@ -12,6 +12,7 @@ test.each<[FlowFault, string]>([
   ],
   [{ kind: 'timed-out', limitMs: 100, request: 'route' }, 'the route passed the 100 ms limit'],
   [{ kind: 'timed-out', limitMs: 100, request: 'order' }, 'the placement passed the 100 ms limit'],
+  [{ kind: 'timed-out', limitMs: 100, request: 'fire' }, 'the source passed the 100 ms limit'],
   [
     { kind: 'timed-out', limitMs: 100, request: null },
     'an evaluator request passed the 100 ms limit',
@@ -52,6 +53,14 @@ test.each<[FlowFault, string]>([
   [
     { kind: 'unknown-item-type', key: 'child/1', filedType: 'memo' },
     'the filing child/1 names the item type memo, which the version lacks',
+  ],
+  [
+    { kind: 'payload-refused', source: 'fix-link', issues: ['linkID: Required', 'checkID: Bad'] },
+    'the source fix-link refuses the payload: linkID: Required; checkID: Bad',
+  ],
+  [
+    { kind: 'evaluator-lost', message: 'the evaluator exited with code 1' },
+    'the evaluator was lost: the evaluator exited with code 1',
   ],
   [
     { kind: 'stuck', path: ['draft/1', 'review/1'] },

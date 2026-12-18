@@ -17,7 +17,7 @@ export default defineBench({
 
     const evaluator = host.start({
       bundle: new TextEncoder().encode(buildNoteDeployment({ run: refreshFlow })),
-      installed: { workers: ['writer'], functions: [], processes: [], reporters: [] },
+      installed: { workers: ['writer'], functions: [], processes: [], reporters: [], events: [] },
     });
 
     const checked = await evaluator.request({ kind: 'check', live: null });

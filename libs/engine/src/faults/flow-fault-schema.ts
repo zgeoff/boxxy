@@ -3,7 +3,7 @@ import { z } from 'zod';
 const textsSchema = z.array(z.string()).readonly();
 
 // an evaluator request that can pass its time limit while the server refreshes an item
-export const timedRequestSchema = z.enum(['evaluate', 'route', 'order']);
+export const timedRequestSchema = z.enum(['evaluate', 'route', 'order', 'fire']);
 
 // `held` and `asked` in `key-reused`: the effect the key already names and the one the flow asked
 // for, each `step <name>`, `filing` or `report <name>`
@@ -61,6 +61,14 @@ export const flowFaultSchema = z.discriminatedUnion('kind', [
 
   // a hold named a key to retry whose run holds no kept result
   z.object({ kind: z.literal('retry-without-result'), key: z.string() }).readonly(),
+
+  // a source refused the payload an event carried
+  z
+    .object({ kind: z.literal('payload-refused'), source: z.string(), issues: textsSchema })
+    .readonly(),
+
+  // the evaluator exited, couldn't start, or couldn't load the bundle
+  z.object({ kind: z.literal('evaluator-lost'), message: z.string() }).readonly(),
 
   // from the explorer alone: every run settled, and the flow neither ended, held nor asked for more
   z.object({ kind: z.literal('stuck'), path: textsSchema }).readonly(),
