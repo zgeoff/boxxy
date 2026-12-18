@@ -61,3 +61,22 @@ test('it counts a return with no recorded reason, and names no reason for it', a
 
   expect(returns).toStrictEqual({ 'draft/1': { count: 1, lastReason: null } });
 });
+
+test('it names no reason for a key whose newest return has none, after a return that has one', async () => {
+  const ctx = await setupTest();
+
+  ctx.sqlite.run(
+    `INSERT INTO attempts (attempt_id, item, item_type, flow, "try", key, step, attempt, recipe,
+      version, pool, state, input, return_reason, wanted_at, claimed_at, history_at_claim)
+    VALUES ('at-1', 'note-1', 'note', 'write', 0, 'draft/1', 'draft', 1, 'draft-v1', 'v-1', 'all',
+      'returned', '{}', 'lost', 1000, 2000, 0),
+      ('at-2', 'note-1', 'note', 'write', 0, 'draft/1', 'draft', 2, 'draft-v1', 'v-1', 'all',
+      'returned', '{}', NULL, 3000, 4000, 0)`,
+  );
+
+  await ctx.migrate();
+
+  const returns = await ctx.readReturns('note-1');
+
+  expect(returns).toStrictEqual({ 'draft/1': { count: 2, lastReason: null } });
+});

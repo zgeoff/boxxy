@@ -514,8 +514,6 @@ function collectContinuesFaults(check: ContinuesCheck): FlowFault[] {
   return [];
 }
 
-// A key whose returns ran out names the reason of its newest return, so the owner sees what to fix
-// before a retry.
 function toUsedUpReason(isAttemptsSpent: boolean, keyReturns: KeyReturns | undefined): string {
   if (isAttemptsSpent) {
     return 'attempts used up';

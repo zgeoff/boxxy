@@ -173,10 +173,10 @@ test('it names the reason of the newest return of a key with an attempt open aga
   ]);
 });
 
-test('it lists the key a hold verdict names as used up, with its newest return reason', () => {
+test('it lists the key a hold verdict names as used up, with its newest return reason from the store', () => {
   const states = collectWantedStates({
     item: 'bx-1',
-    verdict: { kind: 'hold', reason: 'returns used up: capacity', key: 'build/1' },
+    verdict: { kind: 'hold', reason: 'returns used up', key: 'build/1' },
     runs: [],
     attempts: [],
     seatCounts: new Map(),

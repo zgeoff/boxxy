@@ -1060,10 +1060,23 @@ test('it holds with returns used up and no reason when the newest return has non
     returned: { 'draft/1': { count: 1, lastReason: null } },
   });
 
-  expect(evaluation.verdict).toStrictEqual({
-    kind: 'hold',
-    reason: 'returns used up',
-    key: 'draft/1',
+  expect(evaluation).toStrictEqual({
+    intents: [
+      {
+        kind: 'start',
+        key: 'draft/1',
+        step: 'draft',
+        recipe: 'draft-once',
+        state: 'used-up',
+        input: { brief: 'Say hello' },
+        continues: null,
+        fields: {},
+      },
+    ],
+    verdict: { kind: 'hold', reason: 'returns used up', key: 'draft/1' },
+    reads: ['draft/1'],
+    awaits: [],
+    faults: [],
   });
 });
 
