@@ -2,10 +2,9 @@
 
 ## [0.11.1](https://github.com/zgeoff/boxxy/compare/@boxxy/auth-token@0.11.0...@boxxy/auth-token@0.11.1) (2026-12-18)
 
-
 ### Miscellaneous Chores
 
-* **@boxxy/auth-token:** Synchronize boxxy versions
+- **@boxxy/auth-token:** Synchronize boxxy versions
 
 ## [0.11.0](https://github.com/zgeoff/boxxy/compare/@boxxy/auth-token@0.10.2...@boxxy/auth-token@0.11.0) (2026-12-18)
 
