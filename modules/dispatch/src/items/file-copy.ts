@@ -1,10 +1,13 @@
 import { findBodyInFields } from '@boxxy/engine';
-import type { Evaluation, Evaluator, FlowFault } from '@boxxy/engine';
+import type { Evaluation, Evaluator, FlowFault, Result } from '@boxxy/engine';
 import type { HistoryEntry } from '@boxxy/model';
 import { toUnscopedEntry } from '../evaluations/to-unscoped-entry.ts';
 import type { DispatchStore, FiledBy, StoredItem } from '../types.ts';
+import { isRouteTimedOut } from '../utils/is-route-timed-out.ts';
+import { isTimedOut } from '../utils/is-timed-out.ts';
 import { writeFiling } from '../utils/write-filing.ts';
 import { findWantedStart } from './find-wanted-start.ts';
+import { makeTimeoutRetry } from './make-timeout-retry.ts';
 
 export interface FileCopyInput {
   readonly store: DispatchStore;
@@ -42,7 +45,7 @@ export type Copied =
 
 // Files a try item that copies the past item's history up to the first claim under `at`, once the
 // draft's flow, evaluated over that history, asks for a fresh run under `at`. The route and the
-// evaluations run outside any store transaction, and a refusal files nothing.
+// evaluations run outside any store transaction.
 export async function fileCopy(input: FileCopyInput): Promise<Copied> {
   const read = await input.store.withTransaction(async (transaction) => {
     const past = await transaction.readItem(input.from);
@@ -68,10 +71,10 @@ export async function fileCopy(input: FileCopyInput): Promise<Copied> {
     return { kind: 'body-in-fields' };
   }
 
-  const routed = await input.evaluator.route({
-    version: input.version,
-    item: toItemBase(input.key, past),
-  });
+  const retry = makeTimeoutRetry();
+  const route = { version: input.version, item: toItemBase(input.key, past) };
+
+  const routed = await retry(() => input.evaluator.route(route), isRouteTimedOut);
 
   if (!routed.ok) {
     return { kind: 'refused', itemType: past.type, fault: routed.failure };
@@ -80,17 +83,29 @@ export async function fileCopy(input: FileCopyInput): Promise<Copied> {
   const flow = routed.value.flow;
 
   // A past try's filing keys carry its scope, which the copy drops, as the refresh drops its own.
-  const evaluateAt = (history: readonly HistoryEntry[]) =>
-    input.evaluator.evaluate({
+  const evaluateAt = (history: readonly HistoryEntry[]) => {
+    const request = {
       version: input.version,
       flow,
       item: toItemBase(input.key, past),
       history: history.map((entry) => toUnscopedEntry(past.try, entry)),
       going: [],
       returned: {},
-    });
+    };
+
+    return retry(
+      () => input.evaluator.evaluate(request),
+      (evaluation) => findTimeout(evaluation) !== undefined,
+    );
+  };
 
   const evaluation = await evaluateAt(cut.history);
+
+  const timeout = findTimeout(evaluation);
+
+  if (timeout !== undefined) {
+    return { kind: 'refused', itemType: past.type, fault: timeout };
+  }
 
   const start = findWantedStart(evaluation, input.at);
 
@@ -101,7 +116,11 @@ export async function fileCopy(input: FileCopyInput): Promise<Copied> {
   if (start.continues !== null) {
     const first = await readChainStart(input, start.continues, evaluateAt);
 
-    return { kind: 'continues', continues: start.continues, first };
+    if (!first.ok) {
+      return { kind: 'refused', itemType: past.type, fault: first.failure };
+    }
+
+    return { kind: 'continues', continues: start.continues, first: first.value };
   }
 
   await input.store.withTransaction(async (transaction) => {
@@ -137,13 +156,17 @@ function toItemBase(key: string, past: StoredItem) {
   return { key, type: past.type, title: past.title, body: past.body ?? '', fields: past.fields };
 }
 
+function findTimeout(evaluation: Evaluation): FlowFault | undefined {
+  return evaluation.faults.find((fault) => isTimedOut(fault));
+}
+
 // The first key of the chain of sessions that ends at the key, each run's `continues` read over the
 // history up to its first claim. A flow can order two runs both ways, so the walk stops at a repeat.
 async function readChainStart(
   input: FileCopyInput,
   key: string,
   evaluateAt: (history: readonly HistoryEntry[]) => Promise<Evaluation>,
-): Promise<string> {
+): Promise<Result<string, FlowFault>> {
   const seen = new Set<string>();
 
   let first = key;
@@ -158,19 +181,25 @@ async function readChainStart(
     );
 
     if (cut === null) {
-      return first;
+      return { ok: true, value: first };
     }
 
     const evaluation = await evaluateAt(cut.history);
 
+    const timeout = findTimeout(evaluation);
+
+    if (timeout !== undefined) {
+      return { ok: false, failure: timeout };
+    }
+
     const continues = findWantedStart(evaluation, current)?.continues ?? null;
 
     if (continues === null) {
-      return first;
+      return { ok: true, value: first };
     }
 
     first = continues;
   }
 
-  return first;
+  return { ok: true, value: first };
 }

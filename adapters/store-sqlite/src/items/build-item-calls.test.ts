@@ -4,8 +4,10 @@ import {
   closeItem,
   createEvaluationTimeouts,
   editItem,
+  fileCopy,
   fileItem,
   readWhy,
+  runAttemptTick,
   runRefresh,
   writeCancel,
   writeDraftExpiry,
@@ -13,6 +15,9 @@ import {
   writeRetry,
 } from '@boxxy/dispatch';
 import type { DispatchStore, StoreTransaction } from '@boxxy/dispatch';
+import { buildMockStartRequest } from '@boxxy/dispatch/test-utils/build-mock-start-request';
+import { buildMockUsage } from '@boxxy/dispatch/test-utils/build-mock-usage';
+import { createScriptedWorker } from '@boxxy/dispatch/test-utils/create-scripted-worker';
 import type { Evaluator, EvaluatorHost, FlowFault, TimedRequest, Version } from '@boxxy/engine';
 import { definePool } from '@boxxy/kit';
 import type { ItemVersion } from '@boxxy/model';
@@ -61,6 +66,8 @@ async function setupTest() {
     store.withTransaction(work);
 
   let transactions = 0;
+  let routes = 0;
+  const readOpenAttempts = () => read((transaction) => transaction.readOpenAttempts());
   const timeouts = createEvaluationTimeouts();
 
   const buildRefresh = (live: Version, now: number) => ({
@@ -146,6 +153,80 @@ async function setupTest() {
         try: item.try ?? null,
         now: item.now,
       }),
+
+    fileTimingOut: (live: Version, item: FiledNote, timeoutCount: number) => {
+      let left = timeoutCount;
+
+      const evaluator: Pick<Evaluator, 'route'> = {
+        route: (request) => {
+          routes += 1;
+
+          if (left === 0) {
+            return versions.route(request);
+          }
+
+          left -= 1;
+
+          return Promise.resolve({
+            ok: false,
+            failure: { kind: 'timed-out', limitMs: 100, request: 'route' },
+          });
+        },
+      };
+
+      return fileItem({
+        store,
+        evaluator,
+        item: { key: item.key, type: 'note', title: 'A note', body: null, fields: item.fields },
+        version: { kind: 'live' },
+        live: live.hash,
+        filedBy: { by: 'person', who: 'tester' },
+        try: null,
+        now: item.now,
+      });
+    },
+
+    copyTimingOut: (
+      version: Version,
+      copy: CopiedNote,
+      request: 'route' | 'evaluate',
+      script: readonly ('timed-out' | 'answered')[],
+    ) => {
+      const pending = [...script];
+      const timedOut: FlowFault = { kind: 'timed-out', limitMs: 100, request };
+
+      const isTimedOut = (called: 'route' | 'evaluate') =>
+        called === request && pending.shift() === 'timed-out';
+
+      const evaluator: Pick<Evaluator, 'route' | 'evaluate'> = {
+        route: (routed) =>
+          isTimedOut('route')
+            ? Promise.resolve({ ok: false, failure: timedOut })
+            : versions.route(routed),
+        evaluate: (evaluated) =>
+          isTimedOut('evaluate')
+            ? Promise.resolve({
+                intents: [],
+                verdict: { kind: 'hold', reason: 'flow fault', key: null },
+                reads: [],
+                awaits: [],
+                faults: [timedOut],
+              })
+            : versions.evaluate(evaluated),
+      };
+
+      return fileCopy({
+        store,
+        evaluator,
+        key: 'try/t_1',
+        from: copy.from,
+        at: copy.at,
+        version: version.hash,
+        filedBy: { by: 'person', who: 'tester' },
+        try: 't_1',
+        now: copy.nowMs,
+      });
+    },
 
     // from now on, the evaluator host answers each item evaluation as a bundle that failed to load
     failLoads: (message: string) => {
@@ -375,7 +456,39 @@ async function setupTest() {
       }),
 
     readEvaluation: (item: string) => read((transaction) => transaction.readEvaluation(item)),
-    readOpenAttempts: () => read((transaction) => transaction.readOpenAttempts()),
+    readOpenAttempts,
+    readRouteCount: () => routes,
+
+    settleOpenAttempt: async (now: number) => {
+      const worker = createScriptedWorker({
+        starts: [{ kind: 'started', session: 'ses_1', recorded: {} }],
+        readings: [
+          { kind: 'done', outcome: 'drafted', value: { text: 'Hello' }, usage: buildMockUsage() },
+        ],
+      });
+
+      const tick = async () => {
+        const [attempt] = await readOpenAttempts();
+
+        invariant(attempt !== undefined, 'the store holds no open attempt');
+
+        await runAttemptTick({
+          store,
+          worker,
+          attempt,
+          timeoutMinutes: null,
+          now,
+          plugin: 'writing',
+          pluginSettings: {},
+          readStartRequest: () =>
+            Promise.resolve(buildMockStartRequest({ attemptId: attempt.attemptId })),
+          parseOutcome: (_attempt, _outcome, value) => Promise.resolve({ ok: true, value }),
+        });
+      };
+
+      await tick();
+      await tick();
+    },
     readItem: (key: string) => read((transaction) => transaction.readItem(key)),
     readItems: () => read((transaction) => transaction.readItems({})),
     readHistory: (item: string) => read((transaction) => transaction.readHistory(item)),
@@ -385,6 +498,12 @@ async function setupTest() {
     readFacts: () =>
       read((transaction) => transaction.readFacts({ after: 0, through: null, limit: 100 })),
   };
+}
+
+interface CopiedNote {
+  readonly from: string;
+  readonly at: string;
+  readonly nowMs: number;
 }
 
 interface FiledNote {
@@ -465,6 +584,176 @@ test('#fileItem files nothing when the item type refuses the fields', async () =
   const item = await ctx.readItem('note-1');
 
   expect(item).toBeNull();
+});
+
+test('#fileItem files the item with one item.filed when its route times out twice and then routes', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.putLive();
+
+  const filed = await ctx.fileTimingOut(
+    live,
+    { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 },
+    2,
+  );
+
+  expect(filed).toStrictEqual({ kind: 'filed', flow: 'write' });
+
+  const item = await ctx.readItem('note-1');
+
+  invariant(item !== null, 'the filing stored no item');
+
+  expect(item.flow).toBe('write');
+
+  const facts = await ctx.readFacts();
+
+  expect(facts).toStrictEqual([
+    {
+      sequence: 1,
+      type: 'item.filed',
+      item: 'note-1',
+      at: '1970-01-01T00:00:01.000Z',
+      version: live.hash,
+      try: false,
+      itemType: 'note',
+      flow: 'write',
+      filedBy: { by: 'person', who: 'tester' },
+      runsOn: 'live',
+      copyOf: null,
+    },
+  ]);
+});
+
+test('#fileItem files nothing and refuses with the timed-out fault when its route times out 3 times', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.putLive();
+
+  const filed = await ctx.fileTimingOut(
+    live,
+    { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 },
+    3,
+  );
+
+  expect({ filed, routes: ctx.readRouteCount() }).toStrictEqual({
+    filed: { kind: 'refused', fault: { kind: 'timed-out', limitMs: 100, request: 'route' } },
+    routes: 3,
+  });
+
+  const facts = await ctx.readFacts();
+
+  expect(facts).toStrictEqual([]);
+});
+
+test.each(['route', 'evaluate'] as const)(
+  '#fileCopy files the copy when its %s times out twice and then answers',
+  async (request) => {
+    const ctx = await setupTest();
+    const live = await ctx.putLive();
+
+    await ctx.file(live, { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 });
+    await ctx.refresh(live, 2000);
+    await ctx.claim(3000);
+
+    const copied = await ctx.copyTimingOut(
+      live,
+      { from: 'note-1', at: 'draft/1', nowMs: 4000 },
+      request,
+      ['timed-out', 'timed-out'],
+    );
+
+    expect(copied).toStrictEqual({ kind: 'filed', flow: 'write' });
+
+    const item = await ctx.readItem('try/t_1');
+
+    invariant(item !== null, 'the copy was not stored');
+
+    expect(item.copy).toStrictEqual({ from: 'note-1', at: 'draft/1', through: 0, rerun: null });
+  },
+);
+
+test.each(['route', 'evaluate'] as const)(
+  '#fileCopy files nothing and refuses with the timed-out fault when its %s times out 3 times',
+  async (request) => {
+    const ctx = await setupTest();
+    const live = await ctx.putLive();
+
+    await ctx.file(live, { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 });
+    await ctx.refresh(live, 2000);
+    await ctx.claim(3000);
+
+    const copied = await ctx.copyTimingOut(
+      live,
+      { from: 'note-1', at: 'draft/1', nowMs: 4000 },
+      request,
+      ['timed-out', 'timed-out', 'timed-out'],
+    );
+
+    expect(copied).toStrictEqual({
+      kind: 'refused',
+      itemType: 'note',
+      fault: { kind: 'timed-out', limitMs: 100, request },
+    });
+
+    const item = await ctx.readItem('try/t_1');
+
+    expect(item).toBeNull();
+  },
+);
+
+test("#fileCopy names the chain's first key when a replay at an earlier run of the chain times out twice and then answers", async () => {
+  const ctx = await setupTest();
+
+  const live = await ctx.putLive({
+    canContinue: true,
+    run: "async (item, steps) => { const one = steps.draft.start('draft/1', { brief: item.fields.brief }); const two = steps.draft.start('draft/2', { brief: 'again' }, { continues: 'draft/1' }); const three = steps.draft.start('draft/3', { brief: 'once more' }, { continues: 'draft/2' }); await Promise.all([one, two, three]); }",
+  });
+
+  await ctx.file(live, { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 });
+  await ctx.refresh(live, 2000);
+  await ctx.claim(3000);
+  await ctx.settleOpenAttempt(4000);
+  await ctx.refresh(live, 5000);
+  await ctx.claim(6000);
+  await ctx.settleOpenAttempt(7000);
+  await ctx.refresh(live, 8000);
+  await ctx.claim(9000);
+
+  const copied = await ctx.copyTimingOut(
+    live,
+    { from: 'note-1', at: 'draft/3', nowMs: 10_000 },
+    'evaluate',
+    ['answered', 'timed-out', 'timed-out', 'answered'],
+  );
+
+  expect(copied).toStrictEqual({ kind: 'continues', continues: 'draft/2', first: 'draft/1' });
+});
+
+test("#fileCopy refuses with the timed-out fault when the replay at an earlier run of the session's chain times out 3 times", async () => {
+  const ctx = await setupTest();
+
+  const live = await ctx.putLive({
+    canContinue: true,
+    run: "async (item, steps) => { const one = steps.draft.start('draft/1', { brief: item.fields.brief }); const two = steps.draft.start('draft/2', { brief: 'again' }, { continues: 'draft/1' }); await Promise.all([one, two]); }",
+  });
+
+  await ctx.file(live, { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 });
+  await ctx.refresh(live, 2000);
+  await ctx.claim(3000);
+  await ctx.settleOpenAttempt(4000);
+  await ctx.refresh(live, 5000);
+  await ctx.claim(6000);
+
+  const copied = await ctx.copyTimingOut(
+    live,
+    { from: 'note-1', at: 'draft/2', nowMs: 7000 },
+    'evaluate',
+    ['answered', 'timed-out', 'timed-out', 'timed-out'],
+  );
+
+  expect(copied).toStrictEqual({
+    kind: 'refused',
+    itemType: 'note',
+    fault: { kind: 'timed-out', limitMs: 100, request: 'evaluate' },
+  });
 });
 
 test('#runRefresh gives a filed item wanted runs with a pool and sort key from the live version', async () => {
