@@ -66,7 +66,6 @@ async function setupTest() {
     store.withTransaction(work);
 
   let transactions = 0;
-  let routes = 0;
   const readOpenAttempts = () => read((transaction) => transaction.readOpenAttempts());
   const timeouts = createEvaluationTimeouts();
 
@@ -154,49 +153,23 @@ async function setupTest() {
         now: item.now,
       }),
 
-    fileTimingOut: (live: Version, item: FiledNote, timeoutCount: number) => {
-      let left = timeoutCount;
-
-      const evaluator: Pick<Evaluator, 'route'> = {
-        route: (request) => {
-          routes += 1;
-
-          if (left === 0) {
-            return versions.route(request);
-          }
-
-          left -= 1;
-
-          return Promise.resolve({
-            ok: false,
-            failure: { kind: 'timed-out', limitMs: 100, request: 'route' },
-          });
-        },
-      };
-
-      return fileItem({
-        store,
-        evaluator,
-        item: { key: item.key, type: 'note', title: 'A note', body: null, fields: item.fields },
-        version: { kind: 'live' },
-        live: live.hash,
-        filedBy: { by: 'person', who: 'tester' },
-        try: null,
-        now: item.now,
-      });
-    },
-
-    copyTimingOut: (
-      version: Version,
-      copy: CopiedNote,
+    scriptTimeouts: (
       request: 'route' | 'evaluate',
       script: readonly ('timed-out' | 'answered')[],
     ) => {
       const pending = [...script];
       const timedOut: FlowFault = { kind: 'timed-out', limitMs: 100, request };
+      let sends = 0;
 
-      const isTimedOut = (called: 'route' | 'evaluate') =>
-        called === request && pending.shift() === 'timed-out';
+      const isTimedOut = (called: 'route' | 'evaluate') => {
+        if (called !== request) {
+          return false;
+        }
+
+        sends += 1;
+
+        return pending.shift() === 'timed-out';
+      };
 
       const evaluator: Pick<Evaluator, 'route' | 'evaluate'> = {
         route: (routed) =>
@@ -215,17 +188,7 @@ async function setupTest() {
             : versions.evaluate(evaluated),
       };
 
-      return fileCopy({
-        store,
-        evaluator,
-        key: 'try/t_1',
-        from: copy.from,
-        at: copy.at,
-        version: version.hash,
-        filedBy: { by: 'person', who: 'tester' },
-        try: 't_1',
-        now: copy.nowMs,
-      });
+      return { evaluator, readSendCount: () => sends };
     },
 
     // from now on, the evaluator host answers each item evaluation as a bundle that failed to load
@@ -457,7 +420,6 @@ async function setupTest() {
 
     readEvaluation: (item: string) => read((transaction) => transaction.readEvaluation(item)),
     readOpenAttempts,
-    readRouteCount: () => routes,
 
     settleOpenAttempt: async (now: number) => {
       const worker = createScriptedWorker({
@@ -498,12 +460,6 @@ async function setupTest() {
     readFacts: () =>
       read((transaction) => transaction.readFacts({ after: 0, through: null, limit: 100 })),
   };
-}
-
-interface CopiedNote {
-  readonly from: string;
-  readonly at: string;
-  readonly nowMs: number;
 }
 
 interface FiledNote {
@@ -590,11 +546,24 @@ test('#fileItem files the item with one item.filed when its route times out twic
   const ctx = await setupTest();
   const live = await ctx.putLive();
 
-  const filed = await ctx.fileTimingOut(
-    live,
-    { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 },
-    2,
-  );
+  const scripted = ctx.scriptTimeouts('route', ['timed-out', 'timed-out']);
+
+  const filed = await fileItem({
+    store: ctx.store,
+    evaluator: scripted.evaluator,
+    item: {
+      key: 'note-1',
+      type: 'note',
+      title: 'A note',
+      body: null,
+      fields: { brief: 'Say hello' },
+    },
+    version: { kind: 'live' },
+    live: live.hash,
+    filedBy: { by: 'person', who: 'tester' },
+    try: null,
+    now: 1000,
+  });
 
   expect(filed).toStrictEqual({ kind: 'filed', flow: 'write' });
 
@@ -627,13 +596,26 @@ test('#fileItem files nothing and refuses with the timed-out fault when its rout
   const ctx = await setupTest();
   const live = await ctx.putLive();
 
-  const filed = await ctx.fileTimingOut(
-    live,
-    { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 },
-    3,
-  );
+  const scripted = ctx.scriptTimeouts('route', ['timed-out', 'timed-out', 'timed-out']);
 
-  expect({ filed, routes: ctx.readRouteCount() }).toStrictEqual({
+  const filed = await fileItem({
+    store: ctx.store,
+    evaluator: scripted.evaluator,
+    item: {
+      key: 'note-1',
+      type: 'note',
+      title: 'A note',
+      body: null,
+      fields: { brief: 'Say hello' },
+    },
+    version: { kind: 'live' },
+    live: live.hash,
+    filedBy: { by: 'person', who: 'tester' },
+    try: null,
+    now: 1000,
+  });
+
+  expect({ filed, routes: scripted.readSendCount() }).toStrictEqual({
     filed: { kind: 'refused', fault: { kind: 'timed-out', limitMs: 100, request: 'route' } },
     routes: 3,
   });
@@ -653,12 +635,19 @@ test.each(['route', 'evaluate'] as const)(
     await ctx.refresh(live, 2000);
     await ctx.claim(3000);
 
-    const copied = await ctx.copyTimingOut(
-      live,
-      { from: 'note-1', at: 'draft/1', nowMs: 4000 },
-      request,
-      ['timed-out', 'timed-out'],
-    );
+    const scripted = ctx.scriptTimeouts(request, ['timed-out', 'timed-out']);
+
+    const copied = await fileCopy({
+      store: ctx.store,
+      evaluator: scripted.evaluator,
+      key: 'try/t_1',
+      from: 'note-1',
+      at: 'draft/1',
+      version: live.hash,
+      filedBy: { by: 'person', who: 'tester' },
+      try: 't_1',
+      now: 4000,
+    });
 
     expect(copied).toStrictEqual({ kind: 'filed', flow: 'write' });
 
@@ -680,12 +669,19 @@ test.each(['route', 'evaluate'] as const)(
     await ctx.refresh(live, 2000);
     await ctx.claim(3000);
 
-    const copied = await ctx.copyTimingOut(
-      live,
-      { from: 'note-1', at: 'draft/1', nowMs: 4000 },
-      request,
-      ['timed-out', 'timed-out', 'timed-out'],
-    );
+    const scripted = ctx.scriptTimeouts(request, ['timed-out', 'timed-out', 'timed-out']);
+
+    const copied = await fileCopy({
+      store: ctx.store,
+      evaluator: scripted.evaluator,
+      key: 'try/t_1',
+      from: 'note-1',
+      at: 'draft/1',
+      version: live.hash,
+      filedBy: { by: 'person', who: 'tester' },
+      try: 't_1',
+      now: 4000,
+    });
 
     expect(copied).toStrictEqual({
       kind: 'refused',
@@ -717,12 +713,24 @@ test("#fileCopy names the chain's first key when a replay at an earlier run of t
   await ctx.refresh(live, 8000);
   await ctx.claim(9000);
 
-  const copied = await ctx.copyTimingOut(
-    live,
-    { from: 'note-1', at: 'draft/3', nowMs: 10_000 },
-    'evaluate',
-    ['answered', 'timed-out', 'timed-out', 'answered'],
-  );
+  const scripted = ctx.scriptTimeouts('evaluate', [
+    'answered',
+    'timed-out',
+    'timed-out',
+    'answered',
+  ]);
+
+  const copied = await fileCopy({
+    store: ctx.store,
+    evaluator: scripted.evaluator,
+    key: 'try/t_1',
+    from: 'note-1',
+    at: 'draft/3',
+    version: live.hash,
+    filedBy: { by: 'person', who: 'tester' },
+    try: 't_1',
+    now: 10_000,
+  });
 
   expect(copied).toStrictEqual({ kind: 'continues', continues: 'draft/2', first: 'draft/1' });
 });
@@ -742,12 +750,24 @@ test("#fileCopy refuses with the timed-out fault when the replay at an earlier r
   await ctx.refresh(live, 5000);
   await ctx.claim(6000);
 
-  const copied = await ctx.copyTimingOut(
-    live,
-    { from: 'note-1', at: 'draft/2', nowMs: 7000 },
-    'evaluate',
-    ['answered', 'timed-out', 'timed-out', 'timed-out'],
-  );
+  const scripted = ctx.scriptTimeouts('evaluate', [
+    'answered',
+    'timed-out',
+    'timed-out',
+    'timed-out',
+  ]);
+
+  const copied = await fileCopy({
+    store: ctx.store,
+    evaluator: scripted.evaluator,
+    key: 'try/t_1',
+    from: 'note-1',
+    at: 'draft/2',
+    version: live.hash,
+    filedBy: { by: 'person', who: 'tester' },
+    try: 't_1',
+    now: 7000,
+  });
 
   expect(copied).toStrictEqual({
     kind: 'refused',

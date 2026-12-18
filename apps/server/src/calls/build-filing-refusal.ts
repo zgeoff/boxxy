@@ -21,7 +21,7 @@ export function buildFilingRefusal(
     });
   }
 
-  const reason = formatFault(fault).replaceAll(/\s*\n\s*/gu, ' ');
+  const reason = formatFault(fault).replaceAll(/\s*[\n\r\u2028\u2029]+\s*/gu, ' ');
 
   return new ORPCError('BAD_REQUEST', {
     message: `The item type ${itemType} files no item: ${reason}`,

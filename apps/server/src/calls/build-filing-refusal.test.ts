@@ -34,19 +34,23 @@ test('it refuses a copy replay that timed out with BAD_REQUEST and a message tha
   });
 });
 
-test('it refuses a route that threw a message of several lines with a message on one line', () => {
-  const ctx = setupTest();
+test.each([
+  { breaks: 'a line feed', message: 'Invalid configuration\n  Provide a default' },
+  { breaks: 'a carriage return', message: 'Invalid configuration\rProvide a default' },
+  { breaks: 'a CRLF', message: 'Invalid configuration\r\nProvide a default' },
+  { breaks: 'a line separator', message: 'Invalid configuration\u2028Provide a default' },
+])(
+  'it refuses a route that threw a message broken by $breaks with a message on one line',
+  (row) => {
+    const ctx = setupTest();
+    const refusal = ctx.buildRefusal({ kind: 'threw', message: row.message });
 
-  const refusal = ctx.buildRefusal({
-    kind: 'threw',
-    message: 'Invalid configuration\n  Provide a default',
-  });
-
-  expect(refusal).toMatchObject({
-    code: 'BAD_REQUEST',
-    message: 'The item type memo files no item: Invalid configuration Provide a default',
-  });
-});
+    expect(refusal).toMatchObject({
+      code: 'BAD_REQUEST',
+      message: 'The item type memo files no item: Invalid configuration Provide a default',
+    });
+  },
+);
 
 test('it refuses a route that threw with BAD_REQUEST and the message it threw', () => {
   const ctx = setupTest();
