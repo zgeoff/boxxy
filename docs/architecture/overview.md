@@ -68,8 +68,8 @@ decisions over IPC. Keep attempt effects behind a worker host, and follow
 The SQLite work store holds items and replay history, the latest evaluations and wanted runs,
 attempts, seats and pool backoffs. It also holds the outbox and its delivery cursors. The store
 rolls back a settlement history write without a matching fact. It also holds each deployment version
-that is live or that an open attempt was claimed under. See
-[facts and delivery](records/facts-and-delivery.md).
+that is live, that an open attempt was claimed under, or that a hosted reporter has yet to be
+offered a fact of. See [facts and delivery](records/facts-and-delivery.md).
 
 The optional OAuth adapter stores credentials and grants in SQLite. The agent worker keeps session
 records and worktrees on disk so it can resume with the same files on a later attempt and account
@@ -78,10 +78,10 @@ for that attempt's [usage](records/attempt-usage.md). It keeps them until dispat
 ends.
 
 The server keeps drafts and try cleanup tracking in memory. It stores each committed version while
-the version is live or an open attempt was claimed under it, and loads those versions again at
-start, before it answers a call. After a restart, refresh and claims resume on the saved live
-version with no put. Dispatch returns an open attempt whose version failed to load. See
-[deployment versions](deployment/versions.md).
+the version is live, an open attempt was claimed under it, or a hosted reporter has yet to be
+offered a fact decided under it, and loads those versions again at start, before it answers a call.
+After a restart, refresh and claims resume on the saved live version with no put. Dispatch returns
+an open attempt whose version failed to load. See [deployment versions](deployment/versions.md).
 
 ## Background passes
 

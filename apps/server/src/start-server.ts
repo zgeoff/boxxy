@@ -70,7 +70,15 @@ export async function startServer(parts: ServerParts): Promise<RunningServer> {
 
   // before the listener answers a call and before any loop starts, so no pass finds an open attempt
   // whose saved version is not loaded yet
-  await loadSavedVersions({ store: parts.store, versions, live, log });
+  await loadSavedVersions({
+    store: parts.store,
+    versions,
+    live,
+    reporters: parts.plugins.flatMap((plugin) =>
+      Object.values(plugin.reporters ?? {}).map((reporter) => reporter.reporter.name),
+    ),
+    log,
+  });
 
   const tries = createTryEnds({ store: parts.store, plugins: parts.plugins, log });
   const drafts = createDrafts();

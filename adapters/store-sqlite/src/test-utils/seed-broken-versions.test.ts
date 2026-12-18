@@ -19,7 +19,7 @@ async function setupTest() {
         }),
       ),
     readBundles: async () => {
-      const kept = await store.withTransaction((transaction) => transaction.readKeptVersions());
+      const kept = await store.withTransaction((transaction) => transaction.readKeptVersions([]));
 
       return kept.map((each) => new TextDecoder().decode(each.version.bundle));
     },

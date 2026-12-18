@@ -105,8 +105,8 @@ async function setupTest() {
 
             return transaction.readOpenAttempts(item);
           },
-          readKeptVersions: async () => {
-            const kept = await transaction.readKeptVersions();
+          readKeptVersions: async (reporters) => {
+            const kept = await transaction.readKeptVersions(reporters);
 
             // A pass that starts before the load ends has the time to read the open attempts.
             for (let turn = 0; turn < 200; turn += 1) {
@@ -117,12 +117,10 @@ async function setupTest() {
 
             return kept;
           },
-          removeUnusedVersions: async () => {
-            const removed = await transaction.removeUnusedVersions();
+          removeUnusedVersions: async (reporters) => {
+            await transaction.removeUnusedVersions(reporters);
 
             order.reloaded = true;
-
-            return removed;
           },
           writeLiveVersion: (version) =>
             order.failWrites
@@ -131,6 +129,9 @@ async function setupTest() {
         }),
       ),
   };
+
+  // while true, the reporter answers retry to each delivery
+  const reporterDown = { value: false };
 
   const buildParts = (
     middleware: readonly Middleware[],
@@ -181,6 +182,10 @@ async function setupTest() {
         },
         reporters: {
           notify: hostReporter(notify, (delivery) => {
+            if (reporterDown.value) {
+              return Promise.resolve({ kind: 'retry', reason: 'the channel is down' });
+            }
+
             deliveries.push(delivery);
 
             return Promise.resolve({ kind: 'delivered' });
@@ -236,6 +241,7 @@ async function setupTest() {
     stampTries,
     stampTimeouts,
     deliveries,
+    reporterDown,
     buildParts,
     start,
     readFacts: () =>
@@ -2395,6 +2401,57 @@ test('it removes at start each saved version that is neither live nor the versio
   expect({ savedBefore, savedAfter: ctx.readSavedHashes() }).toStrictEqual({
     savedBefore: [putA.hash, putB.hash, putC.hash].toSorted(),
     savedAfter: [putA.hash, putC.hash].toSorted(),
+  });
+});
+
+test('it keeps the version of a fact that a hosted reporter has yet to be offered, and offers it after a restart', async () => {
+  const ctx = await setupTest();
+
+  ctx.reporterDown.value = true;
+
+  const first = await ctx.start([]);
+
+  const owner = first.client('owner');
+
+  const sendReport =
+    "async (item, steps, tools) => { tools.reports.status.send('status/1', { text: item.fields.text }); await tools.messages.next('goAhead'); return kit.end('done'); }";
+
+  const putA = await owner.versions.put({
+    commit: '4be1c0de',
+    files: { 'deployment.js': buildStampDeployment({ run: sendReport }) },
+  });
+
+  await owner.item.file({ type: 'memo', key: 'memo/1', title: 'Stamp', fields: { text: 'hi' } });
+
+  await waitFor(async () => {
+    const facts = await ctx.readFacts();
+
+    expect(facts.some((fact) => fact.type === 'report.sent')).toBe(true);
+  });
+
+  const putB = await owner.versions.put({
+    commit: '5cd2e0ef',
+    files: {
+      'deployment.js': buildStampDeployment({ run: sendReport.replace('done', 'finished') }),
+    },
+  });
+
+  await first.stop();
+
+  ctx.reporterDown.value = false;
+
+  await ctx.start([]);
+
+  await waitFor(() => {
+    expect(ctx.deliveries).toHaveLength(1);
+  });
+
+  expect({
+    saved: ctx.readSavedHashes(),
+    delivered: ctx.deliveries.map((each) => each.kind),
+  }).toStrictEqual({
+    saved: [putA.hash, putB.hash].toSorted(),
+    delivered: ['report'],
   });
 });
 

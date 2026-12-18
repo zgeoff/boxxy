@@ -247,12 +247,12 @@ export interface StoreTransaction {
   // saved already keeps its row and becomes the live one.
   readonly writeLiveVersion: (version: SavedVersion) => Promise<void>;
 
-  // each saved version that is live or that an open attempt was claimed under
-  readonly readKeptVersions: () => Promise<readonly KeptVersion[]>;
+  // Each saved version that is live, that an open attempt was claimed under, or that a fact was
+  // decided under which one of the named reporters has yet to pass.
+  readonly readKeptVersions: (reporters: readonly string[]) => Promise<readonly KeptVersion[]>;
 
-  // Removes each saved version that is not live and that no open attempt was claimed under, and
-  // returns their hashes.
-  readonly removeUnusedVersions: () => Promise<readonly string[]>;
+  // Removes each saved version that none of those three holds.
+  readonly removeUnusedVersions: (reporters: readonly string[]) => Promise<void>;
 
   // the keys of the open items whose change count moved past their stored evaluation, oldest filing
   // first

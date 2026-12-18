@@ -164,10 +164,8 @@ export function createDispatcher(dependencies: DispatcherDependencies): Dispatch
       }, stopDeadlineMs);
     });
 
-    const call = port.stop(attempt);
-
     try {
-      return await Promise.race([call, deadline]);
+      return await Promise.race([port.stop(attempt), deadline]);
     } finally {
       cancel?.();
     }
@@ -199,11 +197,13 @@ export function createDispatcher(dependencies: DispatcherDependencies): Dispatch
   const runTick = async (attempt: StoredAttempt, live: Version | null): Promise<void> => {
     const version = findVersion(attempt.version);
 
-    if (version === null) {
-      if (shouldReturnLostVersion({ liveLoaded: live !== null, versionLoaded: false })) {
-        await runLostVersion(attempt);
-      }
+    if (shouldReturnLostVersion({ liveLoaded: live !== null, versionLoaded: version !== null })) {
+      await runLostVersion(attempt);
 
+      return;
+    }
+
+    if (version === null) {
       return;
     }
 

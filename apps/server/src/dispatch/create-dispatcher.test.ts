@@ -607,6 +607,29 @@ test('it returns the attempt and logs the failure when its worker stop throws', 
   });
 });
 
+test('it returns the attempt and leaves no deadline timer behind when its worker stop throws at once', async () => {
+  const ctx = await setupTest();
+  const open = await ctx.seed.openAttempt();
+
+  const restarted = {
+    ...createScriptedWorker({ starts: [], readings: [] }),
+    stop: (): never => {
+      throw new Error('the host is down');
+    },
+  };
+
+  const next = await ctx.restartOnAnotherVersion(restarted);
+
+  const timersBefore = ctx.clock.countPending();
+
+  await next.dispatcher.runPass();
+
+  expect({
+    state: await ctx.readAttemptState(open.attempt.attemptId),
+    timersLeft: ctx.clock.countPending() - timersBefore,
+  }).toStrictEqual({ state: 'returned', timersLeft: 0 });
+});
+
 test('it returns the attempt once the deadline passes on a worker stop that never answers', async () => {
   const ctx = await setupTest();
   const open = await ctx.seed.openAttempt();

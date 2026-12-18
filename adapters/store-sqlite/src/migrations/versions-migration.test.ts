@@ -47,7 +47,7 @@ async function setupTest() {
     readOpenAttempts: () =>
       createSQLiteStore(sqlite).withTransaction((transaction) => transaction.readOpenAttempts()),
     readKeptVersions: () =>
-      createSQLiteStore(sqlite).withTransaction((transaction) => transaction.readKeptVersions()),
+      createSQLiteStore(sqlite).withTransaction((transaction) => transaction.readKeptVersions([])),
     writeLiveVersion: () =>
       createSQLiteStore(sqlite).withTransaction((transaction) =>
         transaction.writeLiveVersion({

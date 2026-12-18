@@ -5,8 +5,8 @@ keeps for recipes. The server checks each version against its hosted plug-ins an
 before admitting it. When a commit submission passes, the server makes the version live. When a
 draft submission passes, a try can pin the version. The server keeps admitted versions loaded so
 work can still use the version by hash after the live version changes. It stores each committed
-version while that version is live or an open attempt was claimed under it, and loads those versions
-again after a restart.
+version while that version is live, an open attempt was claimed under it, or a hosted reporter has
+yet to be offered a fact that was decided under it, and loads those versions again after a restart.
 
 ```mermaid
 flowchart LR
@@ -103,21 +103,23 @@ version that a commit later submits is saved then.
 ### Loading again after a restart
 
 Before the server answers a call and before any background pass starts, it loads the saved live
-version and each saved version that an open attempt was claimed under. For each, the server starts
-an evaluator on the saved bundle and runs the same check as a put against the installed plug-ins and
-recipe judges, with no live contracts to compare, so an older version loads beside a newer one. The
-version keeps its saved hash and recipe files, and the server never recomputes the hash from a
-rebuild. The saved live version becomes the live version, and the next put compares its contracts
-against it.
+version, each saved version that an open attempt was claimed under, and each saved version of a fact
+that a hosted reporter's cursor has not passed. For each, the server starts an evaluator on the
+saved bundle and runs the same check as a put against the installed plug-ins and recipe judges, with
+no live contracts to compare, so an older version loads beside a newer one. The version keeps its
+saved hash and recipe files, and the server never recomputes the hash from a rebuild. The saved live
+version becomes the live version, and the next put compares its contracts against it.
 
 A version that fails to load is logged on one line with its hash and the reason, and the server
 still starts. When the saved live version fails to load, the server has no live version until the
 next put, and calls that need one return `SERVICE_UNAVAILABLE`.
 
-After the load, the server deletes each saved version that is not live and that no open attempt was
-claimed under. It deletes only at start, never during a put or a dispatch pass, so nothing removes a
-version that is about to be used. A version that failed to load keeps its row while it is live or an
-open attempt uses it.
+After the load, the server deletes each saved version that is not live, that no open attempt was
+claimed under, and that no hosted reporter has yet to be offered a fact of. A reporter is offered
+each `item.held` and `item.ended` fact and each report the flow sent to it, except a try's facts.
+The server deletes only at start, never during a put or a dispatch pass, so nothing removes a
+version that is about to be used. A version that failed to load keeps its row while it is live, an
+open attempt uses it or such a fact needs it.
 
 The server does not keep drafts across a restart, because draft expiry lives in memory too. A try on
 a draft gets an error that the version is gone, and the owner can submit the draft again.
