@@ -13,6 +13,10 @@ export const outboxBatchSize = 100;
 // how long a connection may send nothing before the server closes it, as Bun counts it
 export const idleTimeoutSeconds = 10;
 
+// how long one filing call may wait on the evaluator, its queue and its retries included; it ends
+// well inside the idle timeout, so the caller gets the refusal before the connection closes
+export const filingBudgetMs = (idleTimeoutSeconds - 2) * 1000;
+
 // the path the contract's procedures are served under, which the CLI calls
 export const rpcPrefix = '/rpc';
 

@@ -5,8 +5,10 @@ import type { AnyORPCError } from '@orpc/server';
 import { toExactOptional } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
+import { filingBudgetMs } from '../constants.ts';
 import { buildFilingRefusal } from './build-filing-refusal.ts';
 import type { ServedImplementer } from './build-served-implementer.ts';
+import { createDeadlineEvaluator } from './create-deadline-evaluator.ts';
 import { getCallVersion } from './get-call-version.ts';
 import type { CallDependencies, Serve } from './types.ts';
 
@@ -90,7 +92,7 @@ export function buildItemRouter(
 
           const filed = await fileItem({
             store,
-            evaluator: dependencies.versions,
+            evaluator: createDeadlineEvaluator(dependencies.versions, filingBudgetMs),
             item: {
               key: input.key,
               type: input.type,
