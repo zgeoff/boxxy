@@ -51,8 +51,8 @@ the child so it can kill the child on timeout even during a synchronous loop. Th
 startup and version checks more time than ordinary requests. After a timeout or exit, the evaluator
 host can start a replacement with the same bundle for the next request. The caller receives the
 failure. The evaluator host never retries the failed request: the operation that sent it decides
-whether to send it again, as the next paragraph says. A command that fails to start, exits before
-the evaluator is ready, or ends by a signal fails the request with a message that says so.
+whether to send it again. A command that fails to start, exits before the evaluator is ready, or
+ends by a signal fails the request with a message that says so.
 
 Keep the failure in the operation that requested the evaluation. When the child exits or cannot load
 the bundle during a route, an order, a replay or a source, the server records an `evaluator-lost`

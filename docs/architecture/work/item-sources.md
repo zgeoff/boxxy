@@ -75,12 +75,12 @@ the event, and stops no other source.
 The server answers a delivery once every source has committed or failed, with the first answer that
 fits. `retry` wins over `refused`, and `refused` over `filed`.
 
-- **`retry`:** no version is live, an evaluator request timed out, the evaluator was lost, or the
+- `retry` means no version is live, an evaluator request timed out, the evaluator was lost, or the
   store failed. A lost evaluator is the `evaluator-lost` fault, kept apart from a flow that threw.
-- **`refused`:** the payload can't be sent to the evaluator, because it holds a value that can't be
-  cloned, such as a function, or the payload failed its schema, `file` threw or returned a malformed
-  list, a filing named an unknown item type, or a route failed another way.
-- **`filed`:** every source ran. It holds no items when none were new or no source waits on the
+- `refused` means the payload can't be sent to the evaluator because it holds a value that can't be
+  cloned, such as a function. It also means the payload failed its schema, `file` threw or returned
+  a malformed list, a filing named an unknown item type, or a route failed another way.
+- `filed` means every source ran. It holds no items when none were new or no source waits on the
   event.
 
 The server logs each source that failed, with the event, the source and the reason, and leaves the

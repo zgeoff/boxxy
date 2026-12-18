@@ -6,8 +6,8 @@
 
 ## Decision
 
-Let a plug-in's feed hand each event to the server with `deliver`, and answer `filed`, `retry` or
-`refused`. When the answer is `retry`, the feed sends the payload again later. The server stores no
+Let a plug-in's feed hand each event to the server with `deliver`. The server answers `filed`,
+`retry` or `refused`, and the feed sends the payload again later when the answer is `retry`. The server stores no
 event, no feed position and no state for a source. A source learns which items it has open from the
 store, through the keys of its open items.
 
@@ -24,6 +24,6 @@ Read [how the server runs item sources](../architecture/work/item-sources.md).
 
 ## Rejected alternatives
 
-| Option                                                     | Why not                                                                                        |
-| ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| Store each event and its position in boxxy                 | It adds a table, a cursor and a cleanup, and keeps a second copy of what the outside system holds. |
+| Option                                     | Why not                                                                                            |
+| ------------------------------------------ | -------------------------------------------------------------------------------------------------- |
+| Store each event and its position in boxxy | It adds a table, a cursor and a cleanup, and keeps a second copy of what the outside system holds. |
