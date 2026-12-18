@@ -100,6 +100,16 @@ test('it faults a filing with an empty key as threw', () => {
 test.each([
   ['a function', () => ({ pick: () => 1 })],
   ['a bigint', () => ({ count: 1n })],
+  [
+    'a cycle',
+    () => {
+      const link: Record<string, unknown> = {};
+
+      link['self'] = link;
+
+      return { link };
+    },
+  ],
 ])('it faults a filing whose fields hold %s as threw', (_name, makeFields) => {
   const ctx = setupTest();
 
@@ -111,6 +121,23 @@ test.each([
 
   expect(fire({ source, at: 'now', payload: { linkID: 'l4' }, live: [] })).toMatchObject({
     ok: false,
-    failure: { kind: 'threw', message: expect.stringContaining('returned no list of filings') },
+    failure: { kind: 'threw' },
+  });
+});
+
+test('it drops an undefined field and keeps the rest of the filing', () => {
+  const ctx = setupTest();
+
+  const source = defineSource({
+    name: 'fix-link',
+    on: ctx.linkBroken,
+    file: () => [
+      { key: 'fix/1', type: 'fix', title: 'Fix', fields: { page: 'setup', words: undefined } },
+    ],
+  });
+
+  expect(fire({ source, at: 'now', payload: { linkID: 'l4' }, live: [] })).toStrictEqual({
+    ok: true,
+    value: [{ key: 'fix/1', type: 'fix', title: 'Fix', fields: { page: 'setup' } }],
   });
 });

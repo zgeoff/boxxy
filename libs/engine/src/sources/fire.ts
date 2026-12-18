@@ -13,13 +13,14 @@ export function fire(input: FireInput): Result<readonly Filing[], FlowFault> {
   }
 }
 
-// `fields` holds JSON data, so the evaluator's reply clones and the store writes it
+const fieldsSchema = z.record(z.string(), z.unknown());
+
 const filingShape = z.object({
   key: z.string().min(1),
   type: z.string(),
   title: z.string(),
   body: z.string().optional(),
-  fields: z.record(z.string(), z.json()),
+  fields: fieldsSchema.transform((fields) => toJSONFields(fields)),
 });
 
 const filingsSchema = z.array(filingShape);
@@ -75,6 +76,21 @@ function formatPayloadIssues(issues: readonly z.core.$ZodIssue[]): string[] {
 
     return path === '' ? issue.message : `${path}: ${issue.message}`;
   });
+}
+
+// The JSON data the store would write, so the evaluator's reply clones. A value JSON can't hold
+// throws here, where it faults the source, and an undefined field drops out.
+function toJSONFields(fields: Readonly<Record<string, unknown>>): Record<string, unknown> {
+  const text = JSON.stringify(fields, (key, value: unknown) => {
+    // JSON.stringify drops a function without a word
+    if (typeof value === 'function') {
+      throw new TypeError(`the filing's field ${key} holds a function`);
+    }
+
+    return value;
+  });
+
+  return fieldsSchema.parse(JSON.parse(text));
 }
 
 function toFiling(filing: z.output<typeof filingShape>): Filing {
