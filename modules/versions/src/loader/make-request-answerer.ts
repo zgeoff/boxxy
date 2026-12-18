@@ -161,10 +161,10 @@ async function readParsed(
     return { ok: false, failure: [schema] };
   }
 
-  const unknown = collectRefusedKeys(checked, request);
+  const droppedFieldIssues = collectDroppedFieldIssues(checked, request);
 
-  if (unknown.length > 0) {
-    return { ok: false, failure: unknown };
+  if (droppedFieldIssues.length > 0) {
+    return { ok: false, failure: droppedFieldIssues };
   }
 
   try {
@@ -217,7 +217,7 @@ function pickSchema(checked: CheckedDeployment, request: ParseRequest): z.ZodTyp
 }
 
 // the issues for each top-level key of new fields that the item type's schema would drop
-function collectRefusedKeys(checked: CheckedDeployment, request: ParseRequest): string[] {
+function collectDroppedFieldIssues(checked: CheckedDeployment, request: ParseRequest): string[] {
   return match(request)
     .returnType<string[]>()
     .with({ kind: 'fields' }, (fields) => {

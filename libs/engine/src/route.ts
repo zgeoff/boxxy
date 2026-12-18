@@ -26,12 +26,12 @@ function pickRoute(input: RouteInput): Result<Routed, FlowFault> {
     return { ok: false, failure: { kind: 'fields-refused', issues: [misplaced] } };
   }
 
-  const unknown = input.refuseUnknownFields
+  const droppedFieldIssues = input.refuseUnknownFields
     ? collectUnknownFields(input.itemType.schema, input.item.fields)
     : [];
 
-  if (unknown.length > 0) {
-    return { ok: false, failure: { kind: 'fields-refused', issues: unknown } };
+  if (droppedFieldIssues.length > 0) {
+    return { ok: false, failure: { kind: 'fields-refused', issues: droppedFieldIssues } };
   }
 
   const typed = input.itemType.schema.safeParse(structuredClone(input.item.fields));

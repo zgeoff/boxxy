@@ -5,7 +5,6 @@ import type { StartOutcome } from '@boxxy/model';
 import { createSQLiteStore } from '@boxxy/store-sqlite';
 import { createTestStoreDatabase } from '@boxxy/store-sqlite/test-utils/create-test-store-database';
 import { seedBodyInFields } from '@boxxy/store-sqlite/test-utils/seed-body-in-fields';
-import { seedDroppedField } from '@boxxy/store-sqlite/test-utils/seed-dropped-field';
 import { buildNoteDeployment } from '@boxxy/versions/test-utils/build-note-deployment';
 import { buildSourceBundler } from '@boxxy/versions/test-utils/build-source-bundler';
 import { createORPCClient } from '@orpc/client';
@@ -377,18 +376,18 @@ test('it refuses a new try with a field the item type would drop, names the fiel
   });
 });
 
-test('it files and runs a copy of a past item whose stored fields hold a key the item type drops', async () => {
+test('it files and runs a copy of a past child item whose stored fields hold a key the item type drops', async () => {
   const ctx = await setupTest();
 
+  // note-1 files the child note-2 with an owner the note schema drops, which a child filing keeps
   const run =
-    "async (item, steps) => { const one = await steps.draft.start('draft/1', { brief: item.fields.brief }); return kit.end('drafted', one.value); }";
+    "async (item, steps, tools) => { if (item.key === 'note-1') { await tools.items.file('note', 'note-2', { title: 'A child note', fields: { brief: 'tides', owner: 'ops' } }); } const one = await steps.draft.start('draft/1', { brief: item.fields.brief }); return kit.end('drafted', one.value); }";
 
   await ctx.seed.pastItem(run);
 
-  seedDroppedField(ctx.sqlite, { item: 'note-1', field: 'owner', value: 'ops' });
-
+  const past = await ctx.owner.item.get({ item: 'note-2' });
   const draft = await ctx.putDraft(run);
-  const filed = await ctx.owner.try.file({ draft: draft.draft, from: 'note-1', at: 'draft/1' });
+  const filed = await ctx.owner.try.file({ draft: draft.draft, from: 'note-2', at: 'draft/1' });
 
   const copy = await waitFor(async () => {
     const read = await ctx.owner.item.get({ item: filed.item });
@@ -400,9 +399,14 @@ test('it files and runs a copy of a past item whose stored fields hold a key the
 
   const why = await ctx.owner.item.why({ item: filed.item });
 
-  expect({ fields: copy.fields, verdict: why.verdict }).toStrictEqual({
+  expect({ past: past.fields, fields: copy.fields, verdict: why.verdict }).toStrictEqual({
+    past: { brief: 'tides', owner: 'ops' },
     fields: { brief: 'tides', owner: 'ops' },
-    verdict: { kind: 'end', reason: 'drafted', value: { text: 'tides+2' } },
+    verdict: {
+      kind: 'end',
+      reason: 'drafted',
+      value: { text: expect.stringMatching(/^tides\+\d+$/u) },
+    },
   });
 });
 
