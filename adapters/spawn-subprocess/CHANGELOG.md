@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.10.1](https://github.com/zgeoff/boxxy/compare/@boxxy/spawn-subprocess@0.10.0...@boxxy/spawn-subprocess@0.10.1) (2026-12-18)
+
+### Miscellaneous Chores
+
+- **@boxxy/spawn-subprocess:** Synchronize boxxy versions
+
 ## [0.10.0](https://github.com/zgeoff/boxxy/compare/@boxxy/spawn-subprocess@0.9.17...@boxxy/spawn-subprocess@0.10.0) (2026-12-17)
 
 ### Miscellaneous Chores

@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.10.1](https://github.com/zgeoff/boxxy/compare/@boxxy/engine@0.10.0...@boxxy/engine@0.10.1) (2026-12-18)
+
+### Features
+
+- **kit:** let a flow's hold name the key a person may retry
+  ([#569](https://github.com/zgeoff/boxxy/issues/569))
+  ([4fec768](https://github.com/zgeoff/boxxy/commit/4fec768a8b87a8c1835e250c3908034be1313547))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/content-hash bumped to 0.10.1
+    - @boxxy/kit bumped to 0.10.1
+    - @boxxy/model bumped to 0.10.1
+
 ## [0.10.0](https://github.com/zgeoff/boxxy/compare/@boxxy/engine@0.9.17...@boxxy/engine@0.10.0) (2026-12-17)
 
 ### ⚠ BREAKING CHANGES
