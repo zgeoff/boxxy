@@ -33,7 +33,7 @@ test('it outlines a new essay first', async () => {
   });
 });
 
-test('it holds an essay whose outline is refused', async () => {
+test('it holds an essay whose outline is refused, on the outline to retry', async () => {
   const item = {
     key: 'essay-2',
     type: 'essay',
@@ -51,7 +51,7 @@ test('it holds an essay whose outline is refused', async () => {
   expect(evaluation.verdict).toStrictEqual({
     kind: 'hold',
     reason: 'outline refused: too long',
-    key: null,
+    key: 'outline/1',
   });
 });
 

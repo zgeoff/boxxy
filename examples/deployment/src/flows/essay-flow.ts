@@ -36,7 +36,8 @@ const carefulDraftV1 = defineRecipe(draft, {
 const toFile = { via: jsonlFile, settings: {} };
 
 // Outlines the essay, races a quick draft against a careful one, and files a proofread item for
-// the draft that landed first. A refused outline holds the essay for its owner.
+// the draft that landed first. A refused outline holds the essay for its owner, who can edit the
+// essay and retry the outline.
 export const essayFlow = defineFlow({
   name: 'essay',
   input: z.object({ topic: z.string().min(1), words: z.number().int().positive() }),
@@ -51,7 +52,7 @@ export const essayFlow = defineFlow({
     const outlined = await steps.outline.start('outline/1', { topic, words: item.fields.words });
 
     if (outlined.outcome === 'refused') {
-      return hold(`outline refused: ${outlined.value.reason}`);
+      return hold(`outline refused: ${outlined.value.reason}`, { retry: 'outline/1' });
     }
 
     const sections = outlined.value.sections;

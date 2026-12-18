@@ -14,12 +14,6 @@ export function formatWhy(why: Why): string {
     lines.push(`  Waiting for messages · ${why.awaits.join(', ')}`);
   }
 
-  const retryKey = why.verdict?.kind === 'hold' ? why.verdict['key'] : null;
-
-  if (typeof retryKey === 'string' && !why.wanted.some((run) => run.key === retryKey)) {
-    lines.push(`  Retry · ${formatOneLine(retryKey)} · boxxy run retry`);
-  }
-
   for (const fault of why.faults) {
     lines.push(`  Fault · ${formatOneLine(fault.kind)} · ${formatOneLine(fault.message)}`);
   }
@@ -30,7 +24,7 @@ export function formatWhy(why: Why): string {
 function formatRun(run: Why['wanted'][number]): string {
   return match(run.state)
     .with('going', () => 'running')
-    .with('used-up', () => 'out of attempts')
+    .with('used-up', () => 'held · boxxy run retry')
     .with('wanted', () => {
       const queue = run.pool === null ? 'no matching pool' : 'queued';
       const ahead = run.ahead === null ? [] : [`${run.ahead} ahead`];
