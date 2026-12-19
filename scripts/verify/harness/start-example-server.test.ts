@@ -57,24 +57,9 @@ async function setupTest() {
   const callTool = (client: MCPClientName, tool: string, args: Record<string, unknown>) =>
     runMCP(signIn(client), (session) => runMCPTool(session, tool, args));
 
-  // the record file's facts, once one of the type given is among them
-  const readFactsOnce = (type: string) =>
-    waitFor(
-      async () => {
-        const lines = await readLines(path.join(folder, 'record.jsonl'), undefined);
+  const readRecord = () => readLines(path.join(folder, 'record.jsonl'), undefined);
 
-        const facts = z.array(z.looseObject({ type: z.string() })).parse(lines);
-
-        if (!facts.some((fact) => fact.type === type)) {
-          throw new Error(`the record holds no ${type} yet`);
-        }
-
-        return facts;
-      },
-      { intervalMs: 100, label: `the record to hold ${type}` },
-    );
-
-  return { server, boxxy, readSettledVerdict, listTools, callTool, readFactsOnce };
+  return { server, boxxy, readSettledVerdict, listTools, callTool, readRecord };
 }
 
 test('it carries a filed essay through its outline, a draft race and a proofread item to its end', async () => {
@@ -245,12 +230,25 @@ test("it refuses the read-only client's filing as a tool error, and records the 
     fields: { text: 'Print the reef charts?' },
   });
 
-  const facts = await ctx.readFactsOnce('call.refused');
+  // the outbox writes the refusal to the record on its next pass, so the read waits for it
+  const refusal = z.looseObject({ type: z.literal('call.refused') });
+  const refusals = z.array(refusal).min(1);
 
-  expect({
-    refused,
-    refusals: facts.filter((fact) => fact.type === 'call.refused'),
-  }).toStrictEqual({
+  const refusalsSchema = z
+    .array(z.looseObject({ type: z.string() }))
+    .transform((facts) => facts.filter((fact) => fact.type === 'call.refused'))
+    .pipe(refusals);
+
+  const read = await waitFor(
+    async () => {
+      const facts = await ctx.readRecord();
+
+      return refusalsSchema.parse(facts);
+    },
+    { intervalMs: 100, label: 'the record to hold call.refused' },
+  );
+
+  expect({ refused, refusals: read }).toStrictEqual({
     refused: {
       client: 'service:verify-reader',
       tool: 'boxxy_item_file',
