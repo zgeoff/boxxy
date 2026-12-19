@@ -566,8 +566,9 @@ test("it lists the live version's item types with boxxy_item_types, each with it
   const textSchema = z.object({ type: z.literal('text'), text: z.string() });
   const resultSchema = z.object({ content: z.tuple([textSchema]) });
   const [content] = resultSchema.parse(called).content;
+  const listed: unknown = JSON.parse(content.text);
 
-  expect(JSON.parse(content.text)).toStrictEqual({
+  expect(listed).toStrictEqual({
     version: put.hash,
     types: [
       {
@@ -636,8 +637,9 @@ test.each([
     const textSchema = z.object({ type: z.literal('text'), text: z.string() });
     const errorSchema = z.object({ content: z.tuple([textSchema]), isError: z.literal(true) });
     const [content] = errorSchema.parse(called).content;
+    const refusal: unknown = JSON.parse(content.text);
 
-    expect(JSON.parse(content.text)).toStrictEqual({
+    expect(refusal).toStrictEqual({
       defined: true,
       code,
       message: expect.stringMatching(message),
