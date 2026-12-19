@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.12.1](https://github.com/zgeoff/boxxy/compare/@boxxy/server@0.12.0...@boxxy/server@0.12.1) (2026-12-19)
+
+
+### Bug Fixes
+
+* refuse a filed or edited field the item type would drop ([b358cdb](https://github.com/zgeoff/boxxy/commit/b358cdbcb1593a9e5eaa32e26e79dd14db8c808f))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @boxxy/auth-oauth bumped to 0.12.1
+    * @boxxy/auth-token bumped to 0.12.1
+    * @boxxy/bundler-bun bumped to 0.12.1
+    * @boxxy/contract bumped to 0.12.1
+    * @boxxy/dispatch bumped to 0.12.1
+    * @boxxy/engine bumped to 0.12.1
+    * @boxxy/evaluator-subprocess bumped to 0.12.1
+    * @boxxy/kit bumped to 0.12.1
+    * @boxxy/model bumped to 0.12.1
+    * @boxxy/store-sqlite bumped to 0.12.1
+    * @boxxy/versions bumped to 0.12.1
+
 ## [0.12.0](https://github.com/zgeoff/boxxy/compare/@boxxy/server@0.11.2...@boxxy/server@0.12.0) (2026-12-18)
 
 ### ⚠ BREAKING CHANGES

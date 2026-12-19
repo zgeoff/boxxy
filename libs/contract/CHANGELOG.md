@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.12.1](https://github.com/zgeoff/boxxy/compare/@boxxy/contract@0.12.0...@boxxy/contract@0.12.1) (2026-12-19)
+
+
+### Bug Fixes
+
+* refuse a filed or edited field the item type would drop ([b358cdb](https://github.com/zgeoff/boxxy/commit/b358cdbcb1593a9e5eaa32e26e79dd14db8c808f))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @boxxy/model bumped to 0.12.1
+
 ## [0.12.0](https://github.com/zgeoff/boxxy/compare/@boxxy/contract@0.11.2...@boxxy/contract@0.12.0) (2026-12-18)
 
 ### Miscellaneous Chores
