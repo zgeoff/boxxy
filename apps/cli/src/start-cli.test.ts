@@ -427,6 +427,20 @@ test('it says in the help of plan that the server refuses every plan', async () 
   });
 });
 
+test('it says in the help of draft put that it sends the working tree, and names the local check', async () => {
+  const ctx = setupTest();
+
+  const result = await ctx.run(['draft', 'put', '--help'], null);
+
+  expect(result).toStrictEqual({
+    exitCode: 0,
+    stdout: expect.stringMatching(
+      /^Sends the working tree's files to the server, .* Run boxxy check first/u,
+    ),
+    stderr: '',
+  });
+});
+
 test('it calls the server in a working tree whose package.json is not JSON', async () => {
   const ctx = setupTest();
 

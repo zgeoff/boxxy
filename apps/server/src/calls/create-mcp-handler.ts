@@ -1,18 +1,19 @@
 import { McpServer, createMcpHandler as createSDKHandler } from '@modelcontextprotocol/server';
 import { McpRegistrar, getMcpToolMeta } from '@orpc/mcp';
-import { ORPCError } from '@orpc/server';
+import { DEFAULT_ERROR_STATUS, ORPCError } from '@orpc/server';
 import invariant from 'tiny-invariant';
 import packageJSON from '../../package.json' with { type: 'json' };
 import type { RunningServer } from '../types.ts';
+import { buildMCPRefusal } from './build-mcp-refusal.ts';
 import type { ServedRouter } from './build-served-router.ts';
 
 interface MCPHandler extends Pick<RunningServer, 'serveMCP'> {
   readonly close: () => Promise<void>;
 }
 
-// Serves each served procedure with tool metadata through the same router as `/rpc`. The SDK's close
-// neither waits for a tool call in flight nor stops an accepted request from starting one, so close
-// refuses each tool call that starts after it begins, and waits for the rest.
+// Serves each procedure with tool metadata through the `/rpc` router. The SDK's close neither waits
+// for a tool call in flight nor stops a request it accepted from starting one, so close refuses
+// each tool call that starts after it begins, and waits for the rest.
 export function createMCPHandler(router: ServedRouter): MCPHandler {
   const calls = new Set<Promise<unknown>>();
 
@@ -32,6 +33,16 @@ export function createMCPHandler(router: ServedRouter): MCPHandler {
 
         try {
           return await call;
+        } catch (error) {
+          const refusal = buildMCPRefusal(error);
+
+          if (refusal === null) {
+            throw error;
+          }
+
+          // answered here, so the handler doesn't check the data again and put the CLI's `next`
+          // back; a declared code has no status of its own, so the handler would send the default
+          return { status: DEFAULT_ERROR_STATUS, headers: {}, body: refusal };
         } finally {
           calls.delete(call);
         }

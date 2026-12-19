@@ -188,7 +188,7 @@ export function buildLoopRouter(
                 )
                 .with({ kind: 'body-in-fields' }, () =>
                   options.errors.fields_refused({
-                    message: `The past item ${input.from} holds its text in fields.body, which no item filed now may hold, so a try can't copy it. File a fresh try on the draft with the text in the top-level body field: --body on boxxy try.`,
+                    message: `The past item ${input.from} holds its text in fields.body, which no item filed now may hold, so a try can't copy it. File a fresh try on the draft with the text in the top-level body input.`,
                     data: { next: 'boxxy try --help' },
                   }),
                 )
@@ -201,13 +201,13 @@ export function buildLoopRouter(
                 )
                 .with({ kind: 'not-wanted' }, () =>
                   options.errors.try_key_not_wanted({
-                    message: `The draft's flow does not ask for ${input.at} after the copied history.`,
+                    message: `The draft's flow does not ask for ${input.at} after the history copied from ${input.from}.`,
                     data: { next: `boxxy history pull ${input.from}` },
                   }),
                 )
                 .with({ kind: 'continues' }, (continues) =>
                   options.errors.try_key_continues({
-                    message: `The run at ${input.at} continues ${continues.continues}'s session, which a copy can't carry.`,
+                    message: `The run at ${input.at} continues ${continues.continues}'s session, which a copy can't carry. To try that session, copy ${input.from} at ${continues.first}, its first run, on the draft ${input.draft}.`,
                     data: {
                       next: `boxxy try --draft ${input.draft} --from ${input.from} --at ${continues.first}`,
                     },

@@ -310,7 +310,7 @@ test("it refuses a copy at a key the draft's flow does not ask for, and files no
   expect({ refusal, tries }).toStrictEqual({
     refusal: expect.objectContaining({
       code: 'try_key_not_wanted',
-      message: "The draft's flow does not ask for draft/2 after the copied history.",
+      message: "The draft's flow does not ask for draft/2 after the history copied from note-1.",
       data: expect.objectContaining({ next: 'boxxy history pull note-1' }),
     }),
     tries: [],
@@ -432,7 +432,7 @@ test('it refuses a copy of a past item whose stored fields hold a body, names a 
     refusal: expect.objectContaining({
       code: 'fields_refused',
       message:
-        "The past item note-1 holds its text in fields.body, which no item filed now may hold, so a try can't copy it. File a fresh try on the draft with the text in the top-level body field: --body on boxxy try.",
+        "The past item note-1 holds its text in fields.body, which no item filed now may hold, so a try can't copy it. File a fresh try on the draft with the text in the top-level body input.",
       data: expect.objectContaining({ next: 'boxxy try --help' }),
     }),
     tries: [],
@@ -480,7 +480,7 @@ test("it refuses a copy at a key whose run continues another run's session, and 
   expect({ refusal, tries }).toStrictEqual({
     refusal: expect.objectContaining({
       code: 'try_key_continues',
-      message: "The run at draft/3 continues draft/2's session, which a copy can't carry.",
+      message: `The run at draft/3 continues draft/2's session, which a copy can't carry. To try that session, copy note-1 at draft/1, its first run, on the draft ${draft.draft}.`,
       data: expect.objectContaining({
         next: `boxxy try --draft ${draft.draft} --from note-1 --at draft/1`,
       }),

@@ -83,7 +83,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": null
       },
       "call_refused": {
         "message": "The server refused the call.",
@@ -111,7 +112,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": null
       },
       "client_name_taken": {
         "message": "A client already has that name.",
@@ -139,7 +141,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": null
       },
       "client_refused": {
         "message": "The public door refuses the client's name or redirect URIs.",
@@ -167,7 +170,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": null
       },
       "door_token_refused": {
         "message": "A token the public door issued can't manage the door's sign-in. Call with the install's owner token.",
@@ -195,7 +199,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": null
       },
       "owner_only": {
         "message": "Only the owner manages the public door's sign-in.",
@@ -223,7 +228,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": null
       }
     }
   },
@@ -293,7 +299,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": null
       },
       "call_refused": {
         "message": "The server refused the call.",
@@ -321,7 +328,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": null
       },
       "door_token_refused": {
         "message": "A token the public door issued can't manage the door's sign-in. Call with the install's owner token.",
@@ -349,7 +357,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": null
       },
       "owner_only": {
         "message": "Only the owner manages the public door's sign-in.",
@@ -377,7 +386,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": null
       }
     }
   },
@@ -464,7 +474,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": null
       },
       "call_refused": {
         "message": "The server refused the call.",
@@ -492,7 +503,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": null
       },
       "door_token_refused": {
         "message": "A token the public door issued can't manage the door's sign-in. Call with the install's owner token.",
@@ -520,7 +532,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": null
       },
       "owner_only": {
         "message": "Only the owner manages the public door's sign-in.",
@@ -548,7 +561,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": null
       }
     }
   },
@@ -643,7 +657,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": null
       },
       "call_refused": {
         "message": "The server refused the call.",
@@ -671,7 +686,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": null
       },
       "door_token_refused": {
         "message": "A token the public door issued can't manage the door's sign-in. Call with the install's owner token.",
@@ -699,7 +715,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": null
       },
       "owner_only": {
         "message": "Only the owner manages the public door's sign-in.",
@@ -727,7 +744,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": null
       }
     }
   },
@@ -796,7 +814,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": null
       },
       "call_refused": {
         "message": "The server refused the call.",
@@ -824,7 +843,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": null
       },
       "door_token_refused": {
         "message": "A token the public door issued can't manage the door's sign-in. Call with the install's owner token.",
@@ -852,7 +872,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": null
       },
       "owner_only": {
         "message": "Only the owner manages the public door's sign-in.",
@@ -880,7 +901,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": null
       }
     }
   },
@@ -949,7 +971,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": null
       },
       "call_refused": {
         "message": "The server refused the call.",
@@ -977,7 +1000,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": null
       },
       "door_token_refused": {
         "message": "A token the public door issued can't manage the door's sign-in. Call with the install's owner token.",
@@ -1005,7 +1029,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": null
       },
       "owner_only": {
         "message": "Only the owner manages the public door's sign-in.",
@@ -1033,7 +1058,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": null
       }
     }
   },
@@ -1046,7 +1072,11 @@
       },
       "~mcp/tool": {
         "name": "boxxy_build",
-        "description": "Builds the deployment in the working tree, and returns the hash of the bundle the files build to. Use it to see whether the working tree builds before you check it, plan it or put a draft. To see every fault as well, use boxxy_check. It runs on your machine and sends nothing to the server."
+        "description": "Builds the deployment in the working tree, and returns the hash of the bundle the files build to. Use it to see whether the working tree builds before you check it, plan it or put a draft. To see every fault as well, use boxxy_check. It runs on your machine and sends nothing to the server.",
+        "annotations": {
+          "readOnlyHint": true,
+          "openWorldHint": false
+        }
       }
     },
     "input": [
@@ -1097,7 +1127,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": null
       },
       "call_refused": {
         "message": "The server refused the call.",
@@ -1125,7 +1156,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": null
       }
     }
   },
@@ -1138,7 +1170,11 @@
       },
       "~mcp/tool": {
         "name": "boxxy_check",
-        "description": "Builds the working tree and checks the deployment, and returns the hash of the bundle, every fault of the build and the check, and every report and fact binding of every flow with its reporter. Use it before you plan or put a draft, so you can fix every fault at once. To build only, use boxxy_build. It runs on your machine, and returns a null version when the files don't build."
+        "description": "Builds the working tree and checks the deployment, and returns the hash of the bundle, every fault of the build and the check, and every report and fact binding of every flow with its reporter. Use it before you plan or put a draft, so you can fix every fault at once. To build only, use boxxy_build. It runs on your machine, and returns a null version when the files don't build.",
+        "annotations": {
+          "readOnlyHint": true,
+          "openWorldHint": false
+        }
       }
     },
     "input": [
@@ -1233,7 +1269,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": null
       }
     }
   },
@@ -1258,7 +1295,7 @@
             "additionalProperties": {
               "type": "string"
             },
-            "description": "The deployment's files: path to text."
+            "description": "The deployment's files: each file's path to its text, with the entry at deployment.ts."
           },
           "sample": {
             "type": "integer",
@@ -1454,7 +1491,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": null
       },
       "call_refused": {
         "message": "The server refused the call.",
@@ -1482,7 +1520,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": null
       },
       "draft_refused": {
         "message": "The draft fails the build or the check.",
@@ -1510,7 +1549,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": "boxxy_draft_put"
       }
     }
   },
@@ -1523,7 +1563,11 @@
       },
       "~mcp/tool": {
         "name": "boxxy_draft_list",
-        "description": "Lists your own drafts that have not expired, each with its id, its version hash and when it expires. Use it to find a draft's id, or when boxxy_draft_put refuses a put because the server holds too many drafts. To put a new draft, use boxxy_draft_put. It never lists another caller's drafts."
+        "description": "Lists your own drafts that have not expired, each with its id, its version hash and when it expires. Use it to find a draft's id, or when boxxy_draft_put refuses a put because the server holds too many drafts. To put a new draft, use boxxy_draft_put. It never lists another caller's drafts.",
+        "annotations": {
+          "readOnlyHint": true,
+          "openWorldHint": false
+        }
       }
     },
     "input": [
@@ -1593,7 +1637,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": null
       }
     }
   },
@@ -1606,7 +1651,13 @@
       },
       "~mcp/tool": {
         "name": "boxxy_draft_put",
-        "description": "Sends the working tree's files to the server, which builds and checks them into a draft, and returns the draft's id, its version hash and when it expires. Use it before you file a try with boxxy_try_file. It refuses files that fail the build or the check, so run boxxy_check first, and refuses a put while the server holds 20 drafts. A draft never changes, and expires 24 hours after the put."
+        "description": "Builds and checks the deployment's files into a draft, and returns the draft's id, its version hash and when it expires. Use it before you file a try with boxxy_try_file. Pass files as a map from each file's path to its text. It refuses files that fail the build or the check, and the refusal lists each fault of the one that refused them. It refuses a put while the server holds 20 drafts. A draft never changes, and expires 24 hours after the put.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
       }
     },
     "input": [
@@ -1622,7 +1673,7 @@
             "additionalProperties": {
               "type": "string"
             },
-            "description": "The deployment's files: path to text."
+            "description": "The deployment's files: each file's path to its text, with the entry at deployment.ts."
           }
         },
         "required": ["files"]
@@ -1677,7 +1728,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": null
       },
       "draft_limit_reached": {
         "message": "The server already holds 20 drafts, the most it loads.",
@@ -1705,7 +1757,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": "boxxy_draft_list"
       },
       "draft_refused": {
         "message": "The draft fails the build or the check.",
@@ -1733,7 +1786,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": "boxxy_draft_put"
       }
     }
   },
@@ -1746,7 +1800,11 @@
       },
       "~mcp/tool": {
         "name": "boxxy_history_pull",
-        "description": "Returns an item and its history entries with their values, in sequence order, to save as a test fixture. Use it to test a changed flow against a real item's history. To see why an item is where it is now, use boxxy_item_why."
+        "description": "Returns an item and its history entries with their values, in sequence order, to save as a test fixture. Use it to test a changed flow against a real item's history. To see why an item is where it is now, use boxxy_item_why.",
+        "annotations": {
+          "readOnlyHint": true,
+          "openWorldHint": false
+        }
       }
     },
     "input": [
@@ -1792,7 +1850,7 @@
                   "type": "string"
                 },
                 "additionalProperties": {},
-                "description": "The item's fields, as its item type's schema parsed them."
+                "description": "The item's fields, as they were filed or last edited."
               }
             },
             "required": ["key", "type", "title", "body", "fields"],
@@ -1849,7 +1907,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": null
       },
       "item_not_found": {
         "message": "No item has that key.",
@@ -1877,7 +1936,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": "boxxy_item_list"
       }
     }
   },
@@ -1890,7 +1950,13 @@
       },
       "~mcp/tool": {
         "name": "boxxy_item_close",
-        "description": "Closes a live item with a one-sentence reason, and returns the item's key. Use it when the work is no longer wanted. To stop one run and keep the item, use boxxy_run_cancel. It refuses an item that has ended."
+        "description": "Closes a live item with a one-sentence reason, and returns the item's key. Use it when the work is no longer wanted. To stop one run and keep the item, use boxxy_run_cancel. It refuses an item that has ended.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
       }
     },
     "input": [
@@ -1954,7 +2020,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": null
       },
       "item_ended": {
         "message": "The item has ended.",
@@ -1982,7 +2049,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": "boxxy_item_list"
       },
       "item_not_found": {
         "message": "No item has that key.",
@@ -2010,7 +2078,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": "boxxy_item_list"
       }
     }
   },
@@ -2023,7 +2092,13 @@
       },
       "~mcp/tool": {
         "name": "boxxy_item_edit",
-        "description": "Changes a live item's title, body or fields, and returns the item's key with what changed. Use it to correct or add to an item after it is filed. To send a flow a message, use boxxy_item_send. The fields you pass replace the old fields whole. Put the item's text in body. It refuses fields the item type's schema refuses or would drop, fields with a body key, and an item that has ended."
+        "description": "Changes a live item's title, body or fields, and returns the item's key with what changed. Use it to correct or add to an item after it is filed. To send a flow a message, use boxxy_item_send. The fields you pass replace the old fields whole. Put the item's text in body, never in fields. It refuses fields the item type's schema refuses or would drop, fields with a body key, and an item that has ended.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
       }
     },
     "input": [
@@ -2041,7 +2116,7 @@
             "minLength": 1
           },
           "body": {
-            "description": "The item's text, its one body, such as 'Logins loop after a password reset.'. Omit it to file an item with no text, or to keep the text on an edit. Fields with a body key are refused.",
+            "description": "The item's text, which the item's flow reads as its body, such as 'Logins loop after a password reset.'. It never goes in fields: fields with a body key are refused. Omit it to file an item with no text, or to keep the text on an edit.",
             "type": "string"
           },
           "fields": {
@@ -2107,7 +2182,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": null
       },
       "fields_refused": {
         "message": "The item type's schema refuses the fields, or the fields hold a body key, whose text belongs in the top-level body.",
@@ -2135,7 +2211,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": "boxxy_item_file"
       },
       "item_ended": {
         "message": "The item has ended.",
@@ -2163,7 +2240,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": "boxxy_item_list"
       },
       "item_not_found": {
         "message": "No item has that key.",
@@ -2191,7 +2269,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": "boxxy_item_list"
       }
     }
   },
@@ -2204,7 +2283,13 @@
       },
       "~mcp/tool": {
         "name": "boxxy_item_file",
-        "description": "Files an item of an item type with a title and fields, and returns the item's key and whether this call filed it. Use it to give boxxy new work, with a stable key of your own, such as idea/login-loop, so a repeat of the call files nothing. To change an item already filed, use boxxy_item_edit. Put the item's text in body. It refuses fields that the item type's schema refuses or would drop, naming each dropped key, and fields with a body key."
+        "description": "Files an item of an item type with a title and fields, and returns the item's key and whether this call filed it. Use it to give boxxy new work, with a stable key of your own, such as idea/login-loop, so a repeat of the call files nothing. To change an item already filed, use boxxy_item_edit. Put the item's text in body, never in fields. It refuses fields that the item type's schema refuses or would drop, naming each dropped key, and fields with a body key.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
       }
     },
     "input": [
@@ -2227,7 +2312,7 @@
             "minLength": 1
           },
           "body": {
-            "description": "The item's text, its one body, such as 'Logins loop after a password reset.'. Omit it to file an item with no text, or to keep the text on an edit. Fields with a body key are refused.",
+            "description": "The item's text, which the item's flow reads as its body, such as 'Logins loop after a password reset.'. It never goes in fields: fields with a body key are refused. Omit it to file an item with no text, or to keep the text on an edit.",
             "type": "string"
           },
           "fields": {
@@ -2236,7 +2321,7 @@
               "type": "string"
             },
             "additionalProperties": {},
-            "description": "The fields the item type's schema parses."
+            "description": "The fields the item type's schema parses. The item's text goes in body, never here."
           }
         },
         "required": ["type", "key", "title", "fields"]
@@ -2288,7 +2373,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": null
       },
       "fields_refused": {
         "message": "The item type's schema refuses the fields, or the fields hold a body key, whose text belongs in the top-level body.",
@@ -2316,7 +2402,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": "boxxy_item_file"
       }
     }
   },
@@ -2329,7 +2416,11 @@
       },
       "~mcp/tool": {
         "name": "boxxy_item_get",
-        "description": "Returns one item by its key, with its item type, title, body, fields and whether it is live. Use it when you know the item's key. To find items by item type, or by whether they are live, use boxxy_item_list. To see why an item is where it is, use boxxy_item_why."
+        "description": "Returns one item by its key, with its item type, title, body, fields and whether it is live. Use it when you know the item's key. To find items by item type, or by whether they are live, use boxxy_item_list. To see why an item is where it is, use boxxy_item_why.",
+        "annotations": {
+          "readOnlyHint": true,
+          "openWorldHint": false
+        }
       }
     },
     "input": [
@@ -2372,7 +2463,7 @@
               "type": "string"
             },
             "additionalProperties": {},
-            "description": "The item's fields, as its item type's schema parsed them."
+            "description": "The item's fields, as they were filed or last edited."
           },
           "live": {
             "type": "boolean",
@@ -2410,7 +2501,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": null
       },
       "item_not_found": {
         "message": "No item has that key.",
@@ -2438,7 +2530,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": "boxxy_item_list"
       }
     }
   },
@@ -2451,7 +2544,11 @@
       },
       "~mcp/tool": {
         "name": "boxxy_item_list",
-        "description": "Lists items, each with its key, item type, title and whether it is live. Use it to find an item's key. To read one item with its body and fields, use boxxy_item_get. It never returns bodies or fields."
+        "description": "Lists items, each with its key, item type, title and whether it is live. Use it to find an item's key. To read one item with its body and fields, use boxxy_item_get. It never returns bodies or fields.",
+        "annotations": {
+          "readOnlyHint": true,
+          "openWorldHint": false
+        }
       }
     },
     "input": [
@@ -2534,7 +2631,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": null
       }
     }
   },
@@ -2547,7 +2645,13 @@
       },
       "~mcp/tool": {
         "name": "boxxy_item_send",
-        "description": "Sends a message, such as a go-ahead, to an item's flow, and returns the record sequence of the received message. Use it to answer a report that asks for a reply, or to tell a flow something it receives. To change the item's own title or fields, use boxxy_item_edit. It refuses a message name the item's flow doesn't receive, a value its schema refuses, and an item that has ended."
+        "description": "Sends a message, such as a go-ahead, to an item's flow, and returns the record sequence of the received message. Use it to answer a report that asks for a reply, or to tell a flow something it receives. To change the item's own title or fields, use boxxy_item_edit. It refuses a message name the item's flow doesn't receive, a value its schema refuses, and an item that has ended.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
       }
     },
     "input": [
@@ -2623,7 +2727,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": null
       },
       "item_ended": {
         "message": "The item has ended.",
@@ -2651,7 +2756,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": "boxxy_item_list"
       },
       "item_not_found": {
         "message": "No item has that key.",
@@ -2679,7 +2785,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": "boxxy_item_list"
       },
       "message_refused": {
         "message": "The flow's schema for the message refuses the value.",
@@ -2707,7 +2814,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": "boxxy_item_why"
       },
       "message_unknown": {
         "message": "The item's flow receives no message of that name.",
@@ -2735,7 +2843,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": "boxxy_item_why"
       }
     }
   },
@@ -2866,7 +2975,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": null
       }
     }
   },
@@ -2879,7 +2989,11 @@
       },
       "~mcp/tool": {
         "name": "boxxy_item_why",
-        "description": "Says why an item is where it is: the version and flow that evaluated it, the fact that caused that evaluation, the keys it read, its verdict, the faults it found, the messages it waits on, and each wanted run with its state, its pool, the runs ahead of it and each full limit it counts in. Use it when an item seems stuck or a run has not started. To get the item's whole history, use boxxy_history_pull. It reads what boxxy stored when it decided, and evaluates nothing."
+        "description": "Says why an item is where it is: the version and flow that evaluated it, the fact that caused that evaluation, the keys it read, its verdict, the faults it found, the messages it waits on, and each wanted run with its state, its pool, the runs ahead of it and each full limit it counts in. Use it when an item seems stuck or a run has not started. To get the item's whole history, use boxxy_history_pull. It reads what boxxy stored when it decided, and evaluates nothing.",
+        "annotations": {
+          "readOnlyHint": true,
+          "openWorldHint": false
+        }
       }
     },
     "input": [
@@ -2950,6 +3064,7 @@
                   "enum": ["wanted", "going", "used-up"]
                 },
                 "pool": {
+                  "description": "The pool that takes the run; null when no pool takes it.",
                   "type": ["string", "null"]
                 },
                 "ahead": {
@@ -2962,7 +3077,8 @@
                     {
                       "type": "null"
                     }
-                  ]
+                  ],
+                  "description": "How many fresh runs in the run's pool rank ahead of it and fit under the limits; null when the run is going or used up, or has no pool."
                 },
                 "limits": {
                   "type": "array",
@@ -2985,7 +3101,8 @@
                     },
                     "required": ["name", "max", "held"],
                     "additionalProperties": false
-                  }
+                  },
+                  "description": "Each full limit that counts the run while it waits; empty otherwise."
                 },
                 "returned": {
                   "anyOf": [
@@ -3065,7 +3182,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": null
       },
       "item_not_found": {
         "message": "No item has that key.",
@@ -3093,7 +3211,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": "boxxy_item_list"
       }
     }
   },
@@ -3106,7 +3225,13 @@
       },
       "~mcp/tool": {
         "name": "boxxy_run_cancel",
-        "description": "Cancels an item's run under a key, and returns the item and the key. Use it to stop a run you no longer want. To end the whole item, use boxxy_item_close, and to find an item's run keys, use boxxy_item_why. It refuses an item that has ended."
+        "description": "Cancels an item's run under a key, and returns the item and the key. Use it to stop a run you no longer want. To end the whole item, use boxxy_item_close, and to find an item's run keys, use boxxy_item_why. It refuses an item that has ended.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
       }
     },
     "input": [
@@ -3175,7 +3300,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": null
       },
       "item_ended": {
         "message": "The item has ended.",
@@ -3203,7 +3329,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": "boxxy_item_list"
       },
       "item_not_found": {
         "message": "No item has that key.",
@@ -3231,7 +3358,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": "boxxy_item_list"
       },
       "run_not_found": {
         "message": "The item has no run under that key.",
@@ -3259,7 +3387,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": "boxxy_item_why"
       }
     }
   },
@@ -3272,7 +3401,13 @@
       },
       "~mcp/tool": {
         "name": "boxxy_run_retry",
-        "description": "Reopens the run key an item is held on with a fresh budget of attempts, and returns the item and the key. Use it after you fix what held the item, such as a key whose attempts all failed or a key the flow named when it held. To find the key, use boxxy_item_why. It refuses a key the item isn't held on, and an item that has ended."
+        "description": "Reopens the run key an item is held on with a fresh budget of attempts, and returns the item and the key. Use it after you fix what held the item, such as a key whose attempts all failed or a key the flow named when it held. To find the key, use boxxy_item_why. It refuses a key the item isn't held on, and an item that has ended.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
       }
     },
     "input": [
@@ -3341,7 +3476,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": null
       },
       "item_ended": {
         "message": "The item has ended.",
@@ -3369,7 +3505,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": "boxxy_item_list"
       },
       "item_not_found": {
         "message": "No item has that key.",
@@ -3397,7 +3534,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": "boxxy_item_list"
       },
       "key_not_used_up": {
         "message": "The item is not held on that key, so the run needs no retry.",
@@ -3425,7 +3563,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": "boxxy_item_why"
       },
       "run_not_found": {
         "message": "The item has no run under that key.",
@@ -3453,7 +3592,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": "boxxy_item_why"
       }
     }
   },
@@ -3466,7 +3606,13 @@
       },
       "~mcp/tool": {
         "name": "boxxy_try_file",
-        "description": "Files a try item on a draft, and returns the try's id and the try item's key. Pass type, title and fields to file a new item that runs from its first step, or pass from and at to copy a past item's history up to its first attempt under at, so the draft's flow runs that step again. Use it to try a deployment change on real work beside the live version. To compare the try's runs with the past ones, use boxxy_try_get. A new item's text goes in body, and fields with a body key, or a key the item type's schema would drop, are refused. A copy refuses a past item whose stored fields hold a body key, a key the draft's flow doesn't ask for after the copied history, and a key whose run continues another run's session. A try item never becomes real work."
+        "description": "Files a try item on a draft, and returns the try's id and the try item's key. Pass type, title and fields to file a new item that runs from its first step, or pass from and at to copy a past item's history up to its first attempt under at, so the draft's flow runs that step again. Use it to try a deployment change on real work beside the live version. To compare the try's runs with the past ones, use boxxy_try_get. A new item's text goes in body, and fields with a body key, or a key the item type's schema would drop, are refused. A copy refuses a past item whose stored fields hold a body key, a key the draft's flow doesn't ask for after the copied history, and a key whose run continues another run's session. A try item never becomes real work.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
       }
     },
     "input": [
@@ -3491,7 +3637,7 @@
                 "minLength": 1
               },
               "body": {
-                "description": "The item's text, its one body, such as 'Logins loop after a password reset.'. Omit it to file an item with no text, or to keep the text on an edit. Fields with a body key are refused.",
+                "description": "The item's text, which the item's flow reads as its body, such as 'Logins loop after a password reset.'. It never goes in fields: fields with a body key are refused. Omit it to file an item with no text, or to keep the text on an edit.",
                 "type": "string"
               },
               "fields": {
@@ -3576,7 +3722,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": null
       },
       "draft_not_found": {
         "message": "No draft has that id, or the draft has expired.",
@@ -3604,7 +3751,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": "boxxy_draft_list"
       },
       "fields_refused": {
         "message": "The item type's schema refuses the fields, or the fields hold a body key, whose text belongs in the top-level body.",
@@ -3632,7 +3780,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": "boxxy_item_file"
       },
       "item_not_found": {
         "message": "No item has that key.",
@@ -3660,7 +3809,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": "boxxy_item_list"
       },
       "try_key_continues": {
         "message": "The run at that key continues another run's session, which a copy can't carry.",
@@ -3688,7 +3838,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": "boxxy_try_file"
       },
       "try_key_not_wanted": {
         "message": "The draft's flow does not ask for a run under that key after the copied history.",
@@ -3716,7 +3867,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": "boxxy_history_pull"
       }
     }
   },
@@ -3729,7 +3881,11 @@
       },
       "~mcp/tool": {
         "name": "boxxy_try_get",
-        "description": "Returns a try: how it was filed, whether its item is live and its verdict, each run it settled with its input, outcome, usage and minutes, and, for each key the copied past item settled too, the past run's input, outcome, usage and minutes and the paths where the two values differ. Use it to judge a try of a deployment change against the past run. To file a try, use boxxy_try_file. It reads the record, and evaluates nothing."
+        "description": "Returns a try: how it was filed, whether its item is live and its verdict, each run it settled with its input, outcome, usage and minutes, and, for each key the copied past item settled too, the past run's input, outcome, usage and minutes and the paths where the two values differ. Use it to judge a try of a deployment change against the past run. To file a try, use boxxy_try_file. It reads the record, and evaluates nothing.",
+        "annotations": {
+          "readOnlyHint": true,
+          "openWorldHint": false
+        }
       }
     },
     "input": [
@@ -4121,7 +4277,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": null
       },
       "item_not_found": {
         "message": "No item has that key.",
@@ -4149,7 +4306,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": "boxxy_item_list"
       }
     }
   },
@@ -4162,7 +4320,13 @@
       },
       "~mcp/tool": {
         "name": "boxxy_versions_put",
-        "description": "Builds and checks a deployment commit's files, stores them as a version, and returns the version's hash and its manifest of item types, limits and pools. Use it to load a deployment commit as a version. To try a change without loading it, put a draft with boxxy_draft_put. It refuses files that fail the build or the check, and then stores nothing."
+        "description": "Builds and checks a deployment commit's files, stores them as a version, and returns the version's hash and its manifest of item types, limits and pools. Use it to load a deployment commit as a version. To try a change without loading it, put a draft with boxxy_draft_put. It refuses files that fail the build or the check, and then stores nothing.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
       }
     },
     "input": [
@@ -4183,7 +4347,7 @@
             "additionalProperties": {
               "type": "string"
             },
-            "description": "The deployment's files: path to text."
+            "description": "The deployment's files: each file's path to its text, with the entry at deployment.ts."
           }
         },
         "required": ["commit", "files"]
@@ -4235,7 +4399,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": null
       },
       "version_refused": {
         "message": "The commit fails the build or the check.",
@@ -4263,7 +4428,8 @@
           },
           "required": ["next", "family"],
           "additionalProperties": false
-        }
+        },
+        "tool": "boxxy_draft_put"
       }
     }
   }

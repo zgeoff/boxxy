@@ -13,7 +13,9 @@ import {
 
 const filesSchema = z
   .record(z.string(), z.string())
-  .describe("The deployment's files: path to text.");
+  .describe(
+    "The deployment's files: each file's path to its text, with the entry at deployment.ts.",
+  );
 
 // The kit owns a fault's full shape; the contract reads its kind.
 const faultSchema = z.looseObject({ kind: z.string() });
@@ -26,7 +28,7 @@ const flowItemSchema = z.object({
   type: z.string().describe("The item's item type."),
   title: z.string(),
   body: z.string(),
-  fields: fieldsSchema.describe("The item's fields, as its item type's schema parsed them."),
+  fields: fieldsSchema.describe("The item's fields, as they were filed or last edited."),
 });
 
 const historyOutputSchema = z.object({
