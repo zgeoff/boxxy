@@ -11,9 +11,10 @@ and ends as `published` once that item ends.
   `fields_refused`, whose message names the top-level body field, and store nothing. They refuse a
   top-level field that the essay's schema would drop, such as `title` or `owner`, with
   `fields_refused` too, one issue per field, and store nothing.
-- item types: `item types` lists each item type of the live version, such as `essay`, with the flow
-  it runs and the JSON Schema of its fields. `item file` of an item type the live version lacks
-  answers `item_type_unknown`, whose next command is `boxxy item types`, and stores nothing.
+- item types: `item types` lists each item type of the live version, such as `essay` and `memo`,
+  with the flow it runs and the JSON Schema of its fields. `item file` of an item type the live
+  version lacks answers `item_type_unknown`, whose next command is `boxxy item types`, and stores
+  nothing.
 - outline: the `outline` step runs on the `fn` worker, and its outline holds three sections.
 - draft race: `draft/quick` runs on the `fn` worker and `draft/careful` on the process worker, as a
   command of its own. The flow takes the draft that landed first, and cancels the other when it is
@@ -39,8 +40,8 @@ and ends as `published` once that item ends.
 
 ```wringer
 bun verify boxxy run -- item types
-bun verify boxxy run -- item file --type memo --key memo-unknown --title Unknown --fields '{"topic":"Tides"}'
-bun verify boxxy run -- item get memo-unknown
+bun verify boxxy run -- item file --type nope --key nope-unknown --title Unknown --fields '{"topic":"Tides"}'
+bun verify boxxy run -- item get nope-unknown
 bun verify boxxy run -- item file --type essay --key essay-tides --title Tides --fields '{"topic":"Tides","words":800}'
 bun verify boxxy wait essay-tides
 bun verify boxxy run -- history pull essay-tides
@@ -56,7 +57,7 @@ bun verify boxxy run -- item get essay-oceans
 ```
 
 - `item types` shows `essay` with its flow and the schema of `topic` and `words`.
-- `item file` of `memo-unknown` names an item type the example lacks, and answers
+- `item file` of `nope-unknown` names an item type the example lacks, and answers
   `item_type_unknown`. `item get` answers `item_not_found`.
 - `item file` files the essay. Use a key no earlier check used.
 - `wait` shows the essay's verdict once its flow settles, with the keys it read.
