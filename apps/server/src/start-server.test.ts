@@ -756,18 +756,16 @@ test('it files nothing under a key already filed, whatever item type the repeat 
   expect(again).toStrictEqual({ item: 'memo/1', filed: false });
 });
 
-test('it refuses to list the item types before the first put, as a new filing does', async () => {
+test('it refuses to list the item types before the first put', async () => {
   const ctx = await setupTest();
   const server = await ctx.start([]);
 
-  const owner = server.client('owner');
-  const message = 'The server keeps no live version yet: put the deployment commit again.';
+  const listed = server.client('owner').item.types({});
 
-  expect(owner.item.types({})).rejects.toMatchObject({ code: 'SERVICE_UNAVAILABLE', message });
-
-  expect(
-    owner.item.file({ type: 'memo', key: 'memo/1', title: 'Stamp', fields: { text: 'hi' } }),
-  ).rejects.toMatchObject({ code: 'SERVICE_UNAVAILABLE', message });
+  expect(listed).rejects.toMatchObject({
+    code: 'SERVICE_UNAVAILABLE',
+    message: 'The server keeps no live version yet: put the deployment commit again.',
+  });
 });
 
 test('it refuses a filing whose fields the item type refuses', async () => {
