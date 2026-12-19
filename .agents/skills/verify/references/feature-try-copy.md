@@ -25,7 +25,7 @@ again from that step. `try get` then shows each run beside the essay's own run u
 
 ## How a user reaches it
 
-- The owner runs `boxxy draft put --base-commit <commit>` in the deployment's repo, then
+- The owner runs `boxxy draft put` in the deployment's repo, then
   `boxxy try --draft <draft> --from <essay> --at <key>`, then `boxxy try get <try>`.
 - An agent session calls the `boxxy_try_file` MCP tool with the same parameters. Can't be driven:
   `bun verify` runs only the CLI, so the server's tests cover the tool's listed schema and its
@@ -36,7 +36,7 @@ again from that step. `try get` then shows each run beside the essay's own run u
 ```wringer
 bun verify boxxy run -- item file --type essay --key essay-moon --title Moon --fields '{"topic":"The moon","words":600}'
 bun verify boxxy wait essay-moon
-bun verify boxxy run --example -- draft put --base-commit example
+bun verify boxxy run --example -- draft put
 ```
 
 - File and wait for a past essay first, under a key no earlier check used.

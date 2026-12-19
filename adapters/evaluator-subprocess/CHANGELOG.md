@@ -1,5 +1,129 @@
 # Changelog
 
+## [0.12.1](https://github.com/zgeoff/boxxy/compare/@boxxy/evaluator-subprocess@0.12.0...@boxxy/evaluator-subprocess@0.12.1) (2026-12-19)
+
+### Miscellaneous Chores
+
+- **@boxxy/evaluator-subprocess:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/engine bumped to 0.12.1
+    - @boxxy/versions bumped to 0.12.1
+
+## [0.12.0](https://github.com/zgeoff/boxxy/compare/@boxxy/evaluator-subprocess@0.11.2...@boxxy/evaluator-subprocess@0.12.0) (2026-12-18)
+
+### ⚠ BREAKING CHANGES
+
+- **server:** run item sources on events from plug-ins
+  ([#583](https://github.com/zgeoff/boxxy/issues/583))
+
+### Features
+
+- **server:** run item sources on events from plug-ins
+  ([#583](https://github.com/zgeoff/boxxy/issues/583))
+  ([6780d4a](https://github.com/zgeoff/boxxy/commit/6780d4a14e0fc8bc7a31f0b506444c019f72b174))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/engine bumped to 0.12.0
+    - @boxxy/versions bumped to 0.12.0
+
+## [0.11.2](https://github.com/zgeoff/boxxy/compare/@boxxy/evaluator-subprocess@0.11.1...@boxxy/evaluator-subprocess@0.11.2) (2026-12-18)
+
+### Miscellaneous Chores
+
+- **@boxxy/evaluator-subprocess:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/engine bumped to 0.11.2
+    - @boxxy/versions bumped to 0.11.2
+
+## [0.11.1](https://github.com/zgeoff/boxxy/compare/@boxxy/evaluator-subprocess@0.11.0...@boxxy/evaluator-subprocess@0.11.1) (2026-12-18)
+
+### Miscellaneous Chores
+
+- **@boxxy/evaluator-subprocess:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/engine bumped to 0.11.1
+    - @boxxy/versions bumped to 0.11.1
+
+## [0.11.0](https://github.com/zgeoff/boxxy/compare/@boxxy/evaluator-subprocess@0.10.2...@boxxy/evaluator-subprocess@0.11.0) (2026-12-18)
+
+### Miscellaneous Chores
+
+- **@boxxy/evaluator-subprocess:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/engine bumped to 0.11.0
+    - @boxxy/versions bumped to 0.11.0
+
+## [0.10.2](https://github.com/zgeoff/boxxy/compare/@boxxy/evaluator-subprocess@0.10.1...@boxxy/evaluator-subprocess@0.10.2) (2026-12-18)
+
+### Miscellaneous Chores
+
+- **@boxxy/evaluator-subprocess:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/engine bumped to 0.10.2
+    - @boxxy/versions bumped to 0.10.2
+
+## [0.10.1](https://github.com/zgeoff/boxxy/compare/@boxxy/evaluator-subprocess@0.10.0...@boxxy/evaluator-subprocess@0.10.1) (2026-12-18)
+
+### Miscellaneous Chores
+
+- **@boxxy/evaluator-subprocess:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/engine bumped to 0.10.1
+    - @boxxy/versions bumped to 0.10.1
+
+## [0.10.0](https://github.com/zgeoff/boxxy/compare/@boxxy/evaluator-subprocess@0.9.17...@boxxy/evaluator-subprocess@0.10.0) (2026-12-17)
+
+### Miscellaneous Chores
+
+- **@boxxy/evaluator-subprocess:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/engine bumped to 0.10.0
+    - @boxxy/versions bumped to 0.10.0
+
+## [0.9.17](https://github.com/zgeoff/boxxy/compare/@boxxy/evaluator-subprocess@0.9.16...@boxxy/evaluator-subprocess@0.9.17) (2026-12-17)
+
+### Miscellaneous Chores
+
+- **@boxxy/evaluator-subprocess:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/engine bumped to 0.9.17
+    - @boxxy/versions bumped to 0.9.17
+
 ## [0.9.16](https://github.com/zgeoff/boxxy/compare/@boxxy/evaluator-subprocess@0.9.15...@boxxy/evaluator-subprocess@0.9.16) (2026-12-15)
 
 ### Miscellaneous Chores

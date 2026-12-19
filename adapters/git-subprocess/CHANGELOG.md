@@ -1,5 +1,59 @@
 # Changelog
 
+## [0.12.1](https://github.com/zgeoff/boxxy/compare/@boxxy/git-subprocess@0.12.0...@boxxy/git-subprocess@0.12.1) (2026-12-19)
+
+### Miscellaneous Chores
+
+- **@boxxy/git-subprocess:** Synchronize boxxy versions
+
+## [0.12.0](https://github.com/zgeoff/boxxy/compare/@boxxy/git-subprocess@0.11.2...@boxxy/git-subprocess@0.12.0) (2026-12-18)
+
+### Miscellaneous Chores
+
+- **@boxxy/git-subprocess:** Synchronize boxxy versions
+
+## [0.11.2](https://github.com/zgeoff/boxxy/compare/@boxxy/git-subprocess@0.11.1...@boxxy/git-subprocess@0.11.2) (2026-12-18)
+
+### Miscellaneous Chores
+
+- **@boxxy/git-subprocess:** Synchronize boxxy versions
+
+## [0.11.1](https://github.com/zgeoff/boxxy/compare/@boxxy/git-subprocess@0.11.0...@boxxy/git-subprocess@0.11.1) (2026-12-18)
+
+### Miscellaneous Chores
+
+- **@boxxy/git-subprocess:** Synchronize boxxy versions
+
+## [0.11.0](https://github.com/zgeoff/boxxy/compare/@boxxy/git-subprocess@0.10.2...@boxxy/git-subprocess@0.11.0) (2026-12-18)
+
+### Miscellaneous Chores
+
+- **@boxxy/git-subprocess:** Synchronize boxxy versions
+
+## [0.10.2](https://github.com/zgeoff/boxxy/compare/@boxxy/git-subprocess@0.10.1...@boxxy/git-subprocess@0.10.2) (2026-12-18)
+
+### Miscellaneous Chores
+
+- **@boxxy/git-subprocess:** Synchronize boxxy versions
+
+## [0.10.1](https://github.com/zgeoff/boxxy/compare/@boxxy/git-subprocess@0.10.0...@boxxy/git-subprocess@0.10.1) (2026-12-18)
+
+### Miscellaneous Chores
+
+- **@boxxy/git-subprocess:** Synchronize boxxy versions
+
+## [0.10.0](https://github.com/zgeoff/boxxy/compare/@boxxy/git-subprocess@0.9.17...@boxxy/git-subprocess@0.10.0) (2026-12-17)
+
+### Miscellaneous Chores
+
+- **@boxxy/git-subprocess:** Synchronize boxxy versions
+
+## [0.9.17](https://github.com/zgeoff/boxxy/compare/@boxxy/git-subprocess@0.9.16...@boxxy/git-subprocess@0.9.17) (2026-12-17)
+
+### Miscellaneous Chores
+
+- **@boxxy/git-subprocess:** Synchronize boxxy versions
+
 ## [0.9.16](https://github.com/zgeoff/boxxy/compare/@boxxy/git-subprocess@0.9.15...@boxxy/git-subprocess@0.9.16) (2026-12-15)
 
 ### Miscellaneous Chores

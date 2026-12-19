@@ -16,9 +16,12 @@ import type {
 import { writeCancelEntry } from '../utils/write-cancel-entry.ts';
 import { writeFiling } from '../utils/write-filing.ts';
 import { writeItemEnded } from '../utils/write-item-ended.ts';
-import type { UnplacedRun } from './collect-wanted-runs.ts';
 import { collectWantedRuns } from './collect-wanted-runs.ts';
+import type { EvaluationTimeouts } from './create-evaluation-timeouts.ts';
 import { findSessionHold } from './find-session-hold.ts';
+import { pickTimeoutMove } from './pick-timeout-move.ts';
+import { runPlacing } from './run-placing.ts';
+import { toFilingFault } from './to-filing-fault.ts';
 import { toScopedKey } from './to-scoped-key.ts';
 import { toUnscopedEntry } from './to-unscoped-entry.ts';
 import { toUnscopedKey } from './to-unscoped-key.ts';
@@ -37,6 +40,9 @@ export interface RefreshInput {
   // what each recipe of a version fixes for an attempt, by recipe name
   readonly ranWith: (version: Version) => Readonly<Record<string, RecipeRanWith>>;
 
+  // the timed-out evaluations of each item in a row; one for the life of the dispatcher
+  readonly timeouts: EvaluationTimeouts;
+
   // ms since the epoch
   readonly now: number;
 }
@@ -51,6 +57,9 @@ export async function runRefresh(input: RefreshInput): Promise<number> {
     return transaction.readStaleItems();
   });
 
+  // an item that closed or ended after a timeout is stale no more, so its count is no use
+  input.timeouts.keepOnly(stale);
+
   for (const key of stale) {
     await runItemRefresh(input, key);
   }
@@ -59,8 +68,8 @@ export async function runRefresh(input: RefreshInput): Promise<number> {
 }
 
 // Evaluates the item again while it stays stale: when its change count moved during the
-// evaluation, or its own write added entries. A pinned item whose version is gone, or a try item
-// held by its draft's expiry, stays stale.
+// evaluation, or its own write added entries. A pinned item whose version is gone, a try item held
+// by its draft's expiry, or an item whose evaluator request just timed out stays stale.
 async function runItemRefresh(input: RefreshInput, key: string): Promise<void> {
   for (;;) {
     const state = await input.store.withTransaction((transaction) =>
@@ -82,9 +91,26 @@ async function runItemRefresh(input: RefreshInput, key: string): Promise<void> {
 
     const refresh = await runEvaluation(input, state, version);
 
-    await input.store.withTransaction((transaction) =>
+    const move = pickTimeoutMove(refresh.evaluation.faults, input.timeouts.read(key));
+
+    if (move === 'retry') {
+      input.timeouts.record(key);
+
+      return;
+    }
+
+    if (move === 'write') {
+      input.timeouts.clear(key);
+    }
+
+    const written = await input.store.withTransaction((transaction) =>
       writeRefresh(transaction, refresh, input.now),
     );
+
+    // An edit during the evaluation discards the hold, and leaves the count at its limit.
+    if (written) {
+      input.timeouts.clear(key);
+    }
   }
 }
 
@@ -98,7 +124,7 @@ interface RefreshState {
   readonly cause: number;
   readonly history: readonly HistoryEntry[];
   readonly going: readonly GoingKey[];
-  readonly returned: Readonly<Record<string, number>>;
+  readonly returned: Awaited<ReturnType<StoreTransaction['readReturns']>>;
   readonly wantedTimes: readonly WantedTime[];
 
   // each key the item has filed under, as the store holds them
@@ -137,7 +163,7 @@ async function readRefreshState(
     cause,
     history: await transaction.readHistory(key),
     going: await transaction.readGoing(key),
-    returned: await transaction.readReturnCounts(key),
+    returned: await transaction.readReturns(key),
     wantedTimes: await transaction.readWantedTimes(key),
     filings: await transaction.readFilings(key),
   };
@@ -222,7 +248,7 @@ async function runEvaluation(
     now: input.now,
   });
 
-  const wanted = await runPlacing(input, state.item, unplaced);
+  const wanted = await runPlacing(input.evaluator, input.live, state.item, unplaced);
 
   if (!wanted.ok) {
     return { ...unwritten, evaluation: buildHeld(evaluation, wanted.failure) };
@@ -337,30 +363,17 @@ async function runFilingRoutes(
     const routed = await input.evaluator.route({
       version: version.hash,
       item: { ...filing.filing, key: filing.stored, body: filing.filing.body ?? '' },
+      refuseUnknownFields: false,
     });
 
     if (!routed.ok) {
-      return {
-        ok: false,
-        failure: { kind: 'filing-refused', key: filing.key, issues: collectIssues(routed.failure) },
-      };
+      return { ok: false, failure: toFilingFault(filing.key, routed.failure) };
     }
 
     routes.set(filing.stored, routed.value.flow);
   }
 
   return { ok: true, value: routes };
-}
-
-function collectIssues(fault: FlowFault): readonly string[] {
-  return match(fault)
-    .returnType<readonly string[]>()
-    .with({ kind: 'fields-refused' }, (refused) => refused.issues)
-    .with({ kind: 'threw' }, (threw) => [threw.message])
-    .with({ kind: 'timed-out' }, (timedOut) => [
-      `the route passed the ${timedOut.limitMs} ms limit`,
-    ])
-    .otherwise((other) => [other.kind]);
 }
 
 function buildHeld(evaluation: Evaluation, fault: FlowFault): Evaluation {
@@ -373,54 +386,14 @@ function buildHeld(evaluation: Evaluation, fault: FlowFault): Evaluation {
   };
 }
 
-// Places each run in the live version's evaluator.
-async function runPlacing(
-  input: RefreshInput,
-  item: StoredItem,
-  runs: readonly UnplacedRun[],
-): Promise<Result<WantedRun[], FlowFault>> {
-  if (runs.length === 0) {
-    return { ok: true, value: [] };
-  }
-
-  const places = await input.evaluator.order({
-    version: input.live.hash,
-    runs: runs.map((run) => ({
-      fields: run.fields,
-      view: {
-        item: item.fields,
-        step: run.step,
-        recipe: run.recipe,
-        wantedAt: run.wantedAt,
-        filedAt: item.filedAt,
-      },
-    })),
-  });
-
-  if (!places.ok) {
-    return places;
-  }
-
-  return {
-    ok: true,
-    value: runs.map((run, index) => {
-      const place = places.value[index];
-
-      invariant(place !== undefined, `the evaluator placed no run ${run.key}`);
-
-      return { ...run, pool: place.pool, sortKey: place.sortKey };
-    }),
-  };
-}
-
 // One store transaction, written only while the item stays open and stale at the change count read
 // before the evaluation. Each entry it writes under a key the flow read counts a change, which
-// leaves the item stale for the next evaluation.
+// leaves the item stale for the next evaluation. Answers whether it wrote.
 async function writeRefresh(
   transaction: StoreTransaction,
   refresh: Refresh,
   now: number,
-): Promise<void> {
+): Promise<boolean> {
   const item = refresh.state.item;
 
   const changes = await transaction.readChanges(item.key);
@@ -432,7 +405,7 @@ async function writeRefresh(
     evaluated === refresh.state.changes ||
     current?.ended !== null
   ) {
-    return;
+    return false;
   }
 
   // A filing binds to an item filed under its key since the check, and that item could run outside
@@ -440,7 +413,7 @@ async function writeRefresh(
   const held = await readHeldItems(transaction, refresh.unheld);
 
   if (held.size > 0) {
-    return;
+    return false;
   }
 
   // The stored reads decide which of the entries below count a change, so they go in first.
@@ -475,6 +448,8 @@ async function writeRefresh(
       now,
     });
   }
+
+  return true;
 }
 
 // A filing stays bound to its key for the life of the item, so an evaluation that faults or files

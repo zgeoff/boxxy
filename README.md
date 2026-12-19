@@ -109,7 +109,7 @@ outline. Run these commands from your deployment's root.
 $ boxxy check
 {"version":"f4ad","faults":[],"bindings":[]}
 
-$ boxxy draft put --base-commit "$(git rev-parse HEAD)"
+$ boxxy draft put
 {"draft":"d_7c1e","version":"f4ad","expiresAt":"2026-12-14T12:00:00Z"}
 
 $ boxxy try --draft d_7c1e --from octopuses --at draft/quick

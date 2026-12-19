@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import type { EvaluatorHost, EvaluatorLoad, EvaluatorReply, EvaluatorRequest } from '@boxxy/engine';
 import { definePlugin, defineWorker } from '@boxxy/kit';
 import type { HistoryEntry } from '@boxxy/model';
 import invariant from 'tiny-invariant';
@@ -10,12 +11,36 @@ import { buildSourceFiles } from './test-utils/build-source-files.ts';
 import { createInProcessHost } from './test-utils/create-in-process-host.ts';
 
 function setupTest() {
-  const host = createInProcessHost();
+  const inProcessHost = createInProcessHost();
+
+  // true once every later evaluate, route and order request is answered as timed out
+  let isTimingOut = false;
+
+  const host = {
+    ...inProcessHost,
+    start: (load: EvaluatorLoad) => {
+      const process = inProcessHost.start(load);
+
+      return {
+        stop: process.stop,
+        request: (request: EvaluatorRequest) =>
+          isTimingOut && ['evaluate', 'route', 'order'].includes(request.kind)
+            ? Promise.resolve({ kind: 'timed-out', limitMs: 100 } satisfies EvaluatorReply)
+            : process.request(request),
+      };
+    },
+  } satisfies EvaluatorHost;
 
   const versions = createVersions({
     bundler: buildSourceBundler(),
     host,
-    installed: { workers: ['writer'], functions: [], processes: [], reporters: ['notify'] },
+    installed: {
+      workers: ['writer'],
+      functions: [],
+      processes: [],
+      reporters: ['notify'],
+      events: [],
+    },
     judges: [],
     acceptsDrafts: false,
   });
@@ -24,12 +49,68 @@ function setupTest() {
   const accepting = createVersions({
     bundler: buildSourceBundler(),
     host,
-    installed: { workers: ['writer'], functions: [], processes: [], reporters: ['notify'] },
+    installed: {
+      workers: ['writer'],
+      functions: [],
+      processes: [],
+      reporters: ['notify'],
+      events: [],
+    },
     judges: [],
     acceptsDrafts: true,
   });
 
-  return { host, versions, accepting };
+  // puts a live version whose one source `note-source` files with `file` as its source text, on a
+  // server that feeds `note-reported`, and gives that version and a call to fire the source
+  const putSourced = async (file: string, sourcedHost: EvaluatorHost = inProcessHost) => {
+    const sourced = createVersions({
+      bundler: buildSourceBundler(),
+      host: sourcedHost,
+      installed: {
+        workers: ['writer'],
+        functions: [],
+        processes: [],
+        reporters: [],
+        events: ['note-reported'],
+      },
+      judges: [],
+      acceptsDrafts: false,
+    });
+
+    const put = await sourced.put({
+      commit: '4be1c0de',
+      files: buildSourceFiles({
+        'deployment.js': buildNoteDeployment({ sources: [{ name: 'note-source', file }] }),
+        'prompts/draft.md': 'Draft the note.',
+      }),
+    });
+
+    invariant(put.ok, 'the put was refused');
+
+    return {
+      put: put.value,
+      fire: (payload: unknown, live: readonly string[] = []) =>
+        sourced.fire({
+          version: put.value.hash,
+          source: 'note-source',
+          at: '2026-12-19T10:00:00.000Z',
+          payload,
+          live,
+        }),
+    };
+  };
+
+  return {
+    host,
+    versions,
+    accepting,
+    putSourced,
+
+    // from now on, the host answers each evaluate, route and order request as timed out at 100 ms
+    timeOutRequests: () => {
+      isTimingOut = true;
+    },
+  };
 }
 
 test('it returns the hash and manifest of a commit that builds and passes the check', async () => {
@@ -64,6 +145,7 @@ test('it returns the hash and manifest of a commit that builds and passes the ch
         reporters: [],
         limits: [{ name: 'drafts', max: 2, counts: { worker: ['writer'] } }],
         pools: [{ name: 'all', takes: { step: ['draft'] } }],
+        sources: [],
         pluginSettings: {},
         contracts: {
           steps: {
@@ -129,6 +211,34 @@ test("it keeps each step's outcome schemas for a start in JSON Schema draft-07",
       },
     },
   });
+});
+
+test('it closes the root of the fields JSON Schema of an item type whose schema drops unknown keys', async () => {
+  const ctx = setupTest();
+
+  const put = await ctx.versions.put({
+    commit: '4be1c0de',
+    files: buildSourceFiles({
+      'deployment.js': buildNoteDeployment(),
+      'prompts/draft.md': 'Draft the note.',
+    }),
+  });
+
+  invariant(put.ok, 'the put was refused');
+
+  expect(put.value.manifest.itemTypes).toStrictEqual([
+    {
+      name: 'note',
+      flow: 'write',
+      fields: {
+        $schema: 'https://json-schema.org/draft/2020-12/schema',
+        type: 'object',
+        properties: { brief: { type: 'string' } },
+        required: ['brief'],
+        additionalProperties: false,
+      },
+    },
+  ]);
 });
 
 test('it keeps the settings of each reporter binding in the manifest', async () => {
@@ -216,7 +326,7 @@ test('it returns the kit faults of a deployment that fails the check, and stops 
   const versions = createVersions({
     bundler: buildSourceBundler(),
     host: ctx.host,
-    installed: { workers: [], functions: [], processes: [], reporters: [] },
+    installed: { workers: [], functions: [], processes: [], reporters: [], events: [] },
     judges: [],
     acceptsDrafts: false,
   });
@@ -242,7 +352,7 @@ test('it returns the refusal of the plug-in that hosts a recipe worker, and keep
   const versions = createVersions({
     bundler: buildSourceBundler(),
     host: ctx.host,
-    installed: { workers: ['writer'], functions: [], processes: [], reporters: [] },
+    installed: { workers: ['writer'], functions: [], processes: [], reporters: [], events: [] },
     judges: [
       {
         plugin: definePlugin({ name: 'writing', workers: [writer] }),
@@ -734,6 +844,14 @@ test.each([
     { ok: true, value: { brief: 'Say hello' } },
   ],
   [
+    'fields with a key the item type would drop',
+    { kind: 'fields', itemType: 'note', value: { brief: 'Say hello', title: 'A note' } },
+    {
+      ok: false,
+      failure: ['fields.title: the item type has no field title; pass title beside fields'],
+    },
+  ],
+  [
     'a message',
     { kind: 'message', flow: 'write', message: 'nudge', value: { note: 'Shorter.' } },
     { ok: true, value: { note: 'Shorter.' } },
@@ -759,14 +877,32 @@ test.each([
 test.each([
   [
     'the flow of its item type',
-    'note',
-    { brief: 'Say hello' },
+    { type: 'note', fields: { brief: 'Say hello' } },
+    true,
+    { ok: true, value: { flow: 'write' } },
+  ],
+  [
+    'fields-refused for a key its schema would drop, on a new filing',
+    { type: 'note', fields: { brief: 'Say hello', owner: 'ops' } },
+    true,
+    {
+      ok: false,
+      failure: {
+        kind: 'fields-refused',
+        issues: ['fields.owner: the item type has no field owner'],
+      },
+    },
+  ],
+  [
+    'the flow of its item type for a key its schema would drop, on a copy or a child filing',
+    { type: 'note', fields: { brief: 'Say hello', owner: 'ops' } },
+    false,
     { ok: true, value: { flow: 'write' } },
   ],
   [
     'fields-refused for fields its schema refuses',
-    'note',
-    { brief: 3 },
+    { type: 'note', fields: { brief: 3 } },
+    true,
     {
       ok: false,
       failure: {
@@ -777,11 +913,11 @@ test.each([
   ],
   [
     'threw for an item type the version lacks',
-    'bug',
-    { brief: 'Say hello' },
+    { type: 'bug', fields: { brief: 'Say hello' } },
+    true,
     { ok: false, failure: { kind: 'threw', message: 'the version has no item type bug' } },
   ],
-] as const)('it routes an item to %s', async (_name, type, fields, expected) => {
+] as const)('it routes an item to %s', async (_name, filed, refuseUnknownFields, expected) => {
   const ctx = setupTest();
 
   const put = await ctx.versions.put({
@@ -796,7 +932,8 @@ test.each([
 
   const routed = await ctx.versions.route({
     version: put.value.hash,
-    item: { key: 'note-1', type, title: 'A note', body: '', fields },
+    item: { key: 'note-1', title: 'A note', body: '', ...filed },
+    refuseUnknownFields,
   });
 
   expect(routed).toStrictEqual(expected);
@@ -835,5 +972,205 @@ test('it orders each run with the pool of the version that takes it', async () =
       { pool: 'all', sortKey: [2000] },
       { pool: null, sortKey: null },
     ],
+  });
+});
+
+test('it names the request in the fault of each evaluate, route and order that times out', async () => {
+  const ctx = setupTest();
+
+  const put = await ctx.versions.put({
+    commit: '4be1c0de',
+    files: buildSourceFiles({
+      'deployment.js': buildNoteDeployment(),
+      'prompts/draft.md': 'Draft the note.',
+    }),
+  });
+
+  invariant(put.ok, 'the put was refused');
+
+  ctx.timeOutRequests();
+
+  const evaluation = await ctx.versions.evaluate({
+    version: put.value.hash,
+    flow: 'write',
+    item: { key: 'note-1', type: 'note', title: 'A note', body: '', fields: { brief: 'Hi' } },
+    history: [],
+    going: [],
+    returned: {},
+  });
+
+  const routed = await ctx.versions.route({
+    version: put.value.hash,
+    item: { key: 'note-1', type: 'note', title: 'A note', body: '', fields: { brief: 'Hi' } },
+    refuseUnknownFields: true,
+  });
+
+  const ordered = await ctx.versions.order({
+    version: put.value.hash,
+    runs: [
+      {
+        fields: { step: 'draft' },
+        view: { item: {}, step: 'draft', recipe: 'draft-v1', wantedAt: 2000, filedAt: 500 },
+      },
+    ],
+  });
+
+  expect({ faults: evaluation.faults, routed, ordered }).toStrictEqual({
+    faults: [{ kind: 'timed-out', limitMs: 100, request: 'evaluate' }],
+    routed: { ok: false, failure: { kind: 'timed-out', limitMs: 100, request: 'route' } },
+    ordered: { ok: false, failure: { kind: 'timed-out', limitMs: 100, request: 'order' } },
+  });
+});
+
+test('it lists each source with its event in the manifest of a version', async () => {
+  const setup = setupTest();
+
+  const sourced = await setup.putSourced('() => []');
+
+  expect(sourced.put.manifest.sources).toStrictEqual([
+    { name: 'note-source', event: 'note-reported' },
+  ]);
+});
+
+test('it refuses a put whose source waits on an event that no plug-in feeds', async () => {
+  const versions = createVersions({
+    bundler: buildSourceBundler(),
+    host: createInProcessHost(),
+    installed: { workers: ['writer'], functions: [], processes: [], reporters: [], events: [] },
+    judges: [],
+    acceptsDrafts: false,
+  });
+
+  const put = await versions.put({
+    commit: '4be1c0de',
+    files: buildSourceFiles({
+      'deployment.js': buildNoteDeployment({
+        sources: [{ name: 'note-source', file: '() => []' }],
+      }),
+      'prompts/draft.md': 'Draft the note.',
+    }),
+  });
+
+  expect(put).toStrictEqual({
+    ok: false,
+    failure: [{ kind: 'source-never-fires', source: 'note-source', event: 'note-reported' }],
+  });
+});
+
+test('it returns the filings of a source that gets the parsed payload, the time and its live keys', async () => {
+  const setup = setupTest();
+
+  const sourced = await setup.putSourced(
+    '(fired) => [{ key: "note/" + fired.payload.brief + "/" + fired.at + "/" + fired.live.join("+"), type: "note", title: "A note", fields: { brief: fired.payload.brief } }]',
+  );
+
+  const fired = await sourced.fire({ brief: 'Hi' }, ['note/a', 'note/b']);
+
+  expect(fired).toStrictEqual({
+    ok: true,
+    value: [
+      {
+        key: 'note/Hi/2026-12-19T10:00:00.000Z/note/a+note/b',
+        type: 'note',
+        title: 'A note',
+        fields: { brief: 'Hi' },
+      },
+    ],
+  });
+});
+
+test('it faults a payload that fails the schema of the event as payload-refused', async () => {
+  const setup = setupTest();
+
+  const sourced = await setup.putSourced('() => []');
+  const fired = await sourced.fire({ brief: 3 });
+
+  expect(fired).toStrictEqual({
+    ok: false,
+    failure: {
+      kind: 'payload-refused',
+      source: 'note-source',
+      issues: ['brief: Invalid input: expected string, received number'],
+    },
+  });
+});
+
+test('it faults a source that throws as threw', async () => {
+  const setup = setupTest();
+
+  const sourced = await setup.putSourced('() => { throw new Error("the press broke"); }');
+  const fired = await sourced.fire({ brief: 'Hi' });
+
+  expect(fired).toStrictEqual({
+    ok: false,
+    failure: { kind: 'threw', message: 'the press broke' },
+  });
+});
+
+test.each([
+  ['a value that is no list', '() => "none"'],
+  ['a filing with no type', '() => [{ key: "note/1", title: "A note", fields: {} }]'],
+  ['a promise', 'async () => []'],
+])('it faults a source that returns %s as threw', async (_name, file) => {
+  const setup = setupTest();
+
+  const sourced = await setup.putSourced(file);
+  const fired = await sourced.fire({ brief: 'Hi' });
+
+  expect(fired).toMatchObject({
+    ok: false,
+    failure: { kind: 'threw', message: expect.stringContaining('returned no list of filings') },
+  });
+});
+
+test('it faults a fire that passes the limit as timed-out', async () => {
+  const setup = setupTest();
+  const inProcessHost = createInProcessHost();
+
+  const sourced = await setup.putSourced('() => []', {
+    start: (load) => {
+      const process = inProcessHost.start(load);
+
+      return {
+        stop: process.stop,
+        request: (request) =>
+          request.kind === 'fire'
+            ? Promise.resolve({ kind: 'timed-out', limitMs: 100 })
+            : process.request(request),
+      };
+    },
+  });
+
+  const fired = await sourced.fire({ brief: 'Hi' });
+
+  expect(fired).toStrictEqual({
+    ok: false,
+    failure: { kind: 'timed-out', limitMs: 100, request: 'fire' },
+  });
+});
+
+test('it faults a fire that a lost evaluator answers as evaluator-lost', async () => {
+  const setup = setupTest();
+  const inProcessHost = createInProcessHost();
+
+  const sourced = await setup.putSourced('() => []', {
+    start: (load) => {
+      const process = inProcessHost.start(load);
+
+      return {
+        stop: process.stop,
+        request: (request) =>
+          request.kind === 'fire'
+            ? Promise.resolve({ kind: 'load-failed', message: 'the evaluator exited with code 1' })
+            : process.request(request),
+      };
+    },
+  });
+
+  const fired = await sourced.fire({ brief: 'Hi' });
+
+  expect(fired).toStrictEqual({
+    ok: false,
+    failure: { kind: 'evaluator-lost', message: 'the evaluator exited with code 1' },
   });
 });

@@ -3,7 +3,7 @@ import type { Effect, ProcedureName } from '@boxxy/contract';
 import type { DispatchStore } from '@boxxy/dispatch';
 import type { SubprocessHostOptions } from '@boxxy/evaluator-subprocess';
 import type { JudgedRecipe, Plugin } from '@boxxy/kit';
-import type { FunctionBody, ProcessBody, ReporterPort } from '@boxxy/kit/server';
+import type { Feed, FunctionBody, ProcessBody, ReporterPort } from '@boxxy/kit/server';
 import type { Bundler, FactSink, WorkerPort } from '@boxxy/model';
 import type { AuthInfo } from '@modelcontextprotocol/server';
 import type { RouterClient } from '@orpc/server';
@@ -42,6 +42,9 @@ export interface ServerParts {
   // The public door, whose admin serves the owner's `auth.*` procedures and whose token check
   // refuses them to a token the door issued. Left out, each of them answers `auth_not_configured`.
   readonly authDoor?: AuthDoor;
+
+  // for a local install whose tests can't wait on the usual rests between passes
+  readonly loopIntervals?: Readonly<{ dispatchMs: number; sendMs: number }>;
 }
 
 // What a plug-in's `/server` entry returns. The kit's `Plugin` is what a deployment imports.
@@ -61,6 +64,10 @@ export interface ServerPlugin {
 
   // one per reporter name the declaration holds
   readonly reporters?: Readonly<Record<string, ReporterPort>>;
+
+  // one per event name the declaration holds; the server starts each once it serves, and stops each
+  // before anything else
+  readonly feeds?: Readonly<Record<string, Feed>>;
 
   // the record's sinks; the sender keeps one cursor per sink name
   readonly sinks?: readonly FactSink[];

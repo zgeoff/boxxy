@@ -30,6 +30,7 @@ export function buildMockVersion(overrides: MockVersionOverrides = {}): Version 
       reporters: [],
       limits: [],
       pools: [{ name: 'all', takes: {} }],
+      sources: [],
       pluginSettings: {},
       contracts: {
         steps: {

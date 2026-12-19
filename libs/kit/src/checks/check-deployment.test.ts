@@ -16,9 +16,22 @@ import { defineSource } from '../sources/define-source.ts';
 import { schedule } from '../sources/schedule.ts';
 import { defineStep } from '../steps/define-step.ts';
 import { extendStep } from '../steps/extend-step.ts';
-import type { AnyFlow, AnyItemType, Deployment } from '../types.ts';
+import type {
+  AnyEvent,
+  AnyFlow,
+  AnyItemType,
+  Deployment,
+  Plugin,
+  SourceTrigger,
+} from '../types.ts';
 import { defineWorker } from '../workers/define-worker.ts';
 import { checkDeployment } from './check-deployment.ts';
+
+interface SourcesDeploymentOptions {
+  // the `link-broken` event when left out
+  readonly on?: SourceTrigger;
+  readonly plugins?: readonly Plugin[];
+}
 
 test('it resolves a clean deployment into its maps by name and its contracts', () => {
   const check = defineStep({
@@ -33,10 +46,17 @@ test('it resolves a clean deployment into its maps by name and its contracts', (
     settings: z.object({ maxWords: z.number() }),
   });
 
+  const articleDrafted = {
+    kind: 'event',
+    name: 'article-drafted',
+    payload: z.object({ title: z.string() }),
+  } as const satisfies AnyEvent;
+
   const writing = definePlugin({
     name: 'writing',
     steps: [check],
     functions: [lengthCheck],
+    events: [articleDrafted],
     settings: z.object({ tone: z.string() }),
   });
 
@@ -65,7 +85,7 @@ test('it resolves a clean deployment into its maps by name and its contracts', (
 
   const weekly = defineSource({
     name: 'weekly-article',
-    on: schedule('0 9 * * 1', { timezone: 'Europe/London' }),
+    on: articleDrafted,
     file: () => [],
   });
 
@@ -92,6 +112,7 @@ test('it resolves a clean deployment into its maps by name and its contracts', (
       functions: ['length-check'],
       processes: [],
       reporters: [],
+      events: ['article-drafted'],
     }),
   ).toStrictEqual({
     ok: true,
@@ -186,6 +207,7 @@ test('it returns every fault it finds at once', () => {
       functions: [],
       processes: [],
       reporters: [],
+      events: [],
     }),
   ).toStrictEqual({
     ok: false,
@@ -218,6 +240,7 @@ test('it faults two declarations of one name as a duplicate', () => {
       functions: [],
       processes: [],
       reporters: [],
+      events: [],
     }),
   ).toStrictEqual({ ok: false, failure: [{ kind: 'duplicate', of: 'step', name: 'check' }] });
 });
@@ -238,6 +261,7 @@ test('it faults two plug-ins of one name as a duplicate', () => {
       functions: [],
       processes: [],
       reporters: [],
+      events: [],
     }),
   ).toStrictEqual({ ok: false, failure: [{ kind: 'duplicate', of: 'plugin', name: 'writing' }] });
 });
@@ -263,6 +287,7 @@ test('it takes one declaration that two plug-ins list as one', () => {
       functions: [],
       processes: [],
       reporters: [],
+      events: [],
     }),
   ).toStrictEqual({ ok: true, value: expect.any(Object) });
 });
@@ -304,6 +329,7 @@ test('it faults a live outcome field that the deployment removes as outcome-narr
       functions: [],
       processes: [],
       reporters: [],
+      events: [],
     }),
   ).toStrictEqual({
     ok: false,
@@ -346,6 +372,7 @@ test('it faults a live outcome that the deployment removes as outcome-narrowed',
       functions: [],
       processes: [],
       reporters: [],
+      events: [],
     }),
   ).toStrictEqual({
     ok: false,
@@ -386,6 +413,7 @@ test('it takes a live step that gains an outcome and an optional outcome field',
       functions: [],
       processes: [],
       reporters: [],
+      events: [],
     }),
   ).toStrictEqual({ ok: true, value: expect.any(Object) });
 });
@@ -420,6 +448,7 @@ test('it faults a new required field on a live outcome as outcome-field-required
       functions: [],
       processes: [],
       reporters: [],
+      events: [],
     }),
   ).toStrictEqual({
     ok: false,
@@ -458,6 +487,7 @@ test('it takes back the contracts it returned as the live contracts', () => {
     functions: [],
     processes: [],
     reporters: [],
+    events: [],
   };
 
   const first = checkDeployment(input);
@@ -505,6 +535,7 @@ test('it faults a message that a live flow receives and the deployment narrows a
       functions: [],
       processes: [],
       reporters: [],
+      events: [],
     }),
   ).toStrictEqual({
     ok: false,
@@ -552,6 +583,7 @@ test('it takes a message that a live flow receives and the deployment widens', (
       functions: [],
       processes: [],
       reporters: [],
+      events: [],
     }),
   ).toStrictEqual({ ok: true, value: expect.any(Object) });
 });
@@ -586,6 +618,7 @@ test('it faults a live flow whose receives the deployment leaves out as receives
       functions: [],
       processes: [],
       reporters: [],
+      events: [],
     }),
   ).toStrictEqual({
     ok: false,
@@ -621,6 +654,7 @@ test('it faults an extension that narrows its base inside one schema type as ext
       functions: [],
       processes: [],
       reporters: [],
+      events: [],
     }),
   ).toStrictEqual({
     ok: false,
@@ -668,6 +702,7 @@ test('it faults an extension that narrows a field behind a recursive reference a
       functions: [],
       processes: [],
       reporters: [],
+      events: [],
     }),
   ).toStrictEqual({
     ok: false,
@@ -705,6 +740,7 @@ test('it puts an extension that only adds in the place of its base', () => {
       functions: [],
       processes: [],
       reporters: [],
+      events: [],
     }),
   ).toStrictEqual({
     ok: true,
@@ -741,6 +777,7 @@ test('it faults an item type field that boxxy reserves as reserved-field', () =>
       functions: [],
       processes: [],
       reporters: [],
+      events: [],
     }),
   ).toStrictEqual({
     ok: false,
@@ -777,6 +814,7 @@ test('it takes an item type whose fields boxxy does not reserve', () => {
       functions: [],
       processes: [],
       reporters: [],
+      events: [],
     }),
   ).toStrictEqual({ ok: true, value: expect.any(Object) });
 });
@@ -819,6 +857,7 @@ test.each([
       functions: [],
       processes: [],
       reporters: [],
+      events: [],
     }),
   ).toStrictEqual(row.expected);
 });
@@ -870,6 +909,7 @@ test.each([
       functions: row.functions,
       processes: [],
       reporters: [],
+      events: [],
     }),
   ).toStrictEqual(row.expected);
 });
@@ -912,6 +952,7 @@ test.each([
       functions: [],
       processes: row.processes,
       reporters: [],
+      events: [],
     }),
   ).toStrictEqual(row.expected);
 });
@@ -958,6 +999,7 @@ test.each([
         functions: [],
         processes: [],
         reporters: row.reporters,
+        events: [],
       }),
     ).toStrictEqual(row.expected);
   },
@@ -991,6 +1033,7 @@ test('it faults a fact binding to a reporter the server lacks as unknown-reporte
       functions: [],
       processes: [],
       reporters: ['chat'],
+      events: [],
     }),
   ).toStrictEqual({
     ok: false,
@@ -1024,6 +1067,7 @@ test('it faults a report that the flow binds to no reporter as report-unbound', 
       functions: [],
       processes: [],
       reporters: [],
+      events: [],
     }),
   ).toStrictEqual({
     ok: false,
@@ -1060,6 +1104,7 @@ test('it takes a flow that binds each report to a reporter', () => {
       functions: [],
       processes: [],
       reporters: ['chat'],
+      events: [],
     }),
   ).toStrictEqual({ ok: true, value: expect.any(Object) });
 });
@@ -1095,6 +1140,7 @@ test('it faults an item type whose constant flow needs a field it types otherwis
       functions: [],
       processes: [],
       reporters: [],
+      events: [],
     }),
   ).toStrictEqual({
     ok: false,
@@ -1133,6 +1179,7 @@ test('it takes an item type whose fields hold what its constant flow reads', () 
       functions: [],
       processes: [],
       reporters: [],
+      events: [],
     }),
   ).toStrictEqual({ ok: true, value: expect.any(Object) });
 });
@@ -1174,6 +1221,7 @@ test.each([
       functions: [],
       processes: [],
       reporters: [],
+      events: [],
     }),
   ).toStrictEqual(row.expected);
 });
@@ -1208,6 +1256,7 @@ test.each([
       functions: [],
       processes: [],
       reporters: [],
+      events: [],
     }),
   ).toStrictEqual({
     ok: false,
@@ -1234,6 +1283,7 @@ test('it gives a plug-in named like a built-in object member only the settings t
       functions: [],
       processes: [],
       reporters: [],
+      events: [],
     }),
   ).toStrictEqual({
     ok: true,
@@ -1270,6 +1320,7 @@ test('it faults two steps of one name that only recipes name as a duplicate', ()
       functions: [],
       processes: [],
       reporters: [],
+      events: [],
     }),
   ).toStrictEqual({ ok: false, failure: [{ kind: 'duplicate', of: 'step', name: 'draft' }] });
 });
@@ -1302,6 +1353,7 @@ test('it returns the faults of a duplicate declaration beside the duplicate', ()
       functions: [],
       processes: [],
       reporters: [],
+      events: [],
     }),
   ).toStrictEqual({
     ok: false,
@@ -1351,6 +1403,7 @@ test('it binds a plug-in flow and recipe to the step the deployment extends', ()
     functions: [],
     processes: [],
     reporters: [],
+    events: [],
   });
 
   invariant(checked.ok);
@@ -1422,6 +1475,7 @@ test.each([
         functions: [],
         processes: [],
         reporters: [],
+        events: [],
       }),
     ).toStrictEqual(row.expected);
   },
@@ -1474,6 +1528,7 @@ test('it faults a flow handle that no pool takes for an item type that routes th
       functions: [],
       processes: [],
       reporters: [],
+      events: [],
     }),
   ).toStrictEqual({ ok: false, failure: [{ kind: 'no-pool', flow: 'fix', handle: 'build' }] });
 });
@@ -1528,6 +1583,7 @@ test('it takes a flow handle that a pool takes for each item type, and resolves 
       functions: [],
       processes: [],
       reporters: [],
+      events: [],
     }),
   ).toStrictEqual({
     ok: true,
@@ -1577,9 +1633,146 @@ test('it faults an optional live outcome field that gains a default as outcome-n
       functions: [],
       processes: [],
       reporters: [],
+      events: [],
     }),
   ).toStrictEqual({
     ok: false,
     failure: [{ kind: 'outcome-narrowed', step: 'check', outcome: 'passed', path: 'note' }],
+  });
+});
+
+function setupTest() {
+  const linkBroken = {
+    kind: 'event',
+    name: 'link-broken',
+    payload: z.object({ linkID: z.string() }),
+  } as const satisfies AnyEvent;
+
+  const buildSourcesDeployment = (options: SourcesDeploymentOptions) =>
+    defineDeployment({
+      name: 'main',
+      plugins: options.plugins ?? [],
+      sources: [defineSource({ name: 'fix-link', on: options.on ?? linkBroken, file: () => [] })],
+      limits: [],
+      pools: [],
+    });
+
+  return { linkBroken, buildSourcesDeployment };
+}
+
+test('it faults a source on an event that no hosted plug-in feeds as source-never-fires', () => {
+  const ctx = setupTest();
+  const deployment = ctx.buildSourcesDeployment({});
+
+  expect(
+    checkDeployment({
+      deployment,
+      live: null,
+      workers: [],
+      functions: [],
+      processes: [],
+      reporters: [],
+      events: [],
+    }),
+  ).toStrictEqual({
+    ok: false,
+    failure: [{ kind: 'source-never-fires', source: 'fix-link', event: 'link-broken' }],
+  });
+});
+
+test('it accepts a source on an event that a hosted plug-in feeds', () => {
+  const ctx = setupTest();
+  const deployment = ctx.buildSourcesDeployment({});
+
+  const checked = checkDeployment({
+    deployment,
+    live: null,
+    workers: [],
+    functions: [],
+    processes: [],
+    reporters: [],
+    events: ['link-broken'],
+  });
+
+  expect(checked.ok).toBe(true);
+});
+
+test('it faults a source that a plug-in declares on an event that nothing feeds', () => {
+  const ctx = setupTest();
+
+  const links = definePlugin({
+    name: 'links',
+    sources: [defineSource({ name: 'plugin-fix', on: ctx.linkBroken, file: () => [] })],
+  });
+
+  const deployment = ctx.buildSourcesDeployment({ plugins: [links] });
+
+  expect(
+    checkDeployment({
+      deployment,
+      live: null,
+      workers: [],
+      functions: [],
+      processes: [],
+      reporters: [],
+      events: [],
+    }),
+  ).toStrictEqual({
+    ok: false,
+    failure: [
+      { kind: 'source-never-fires', source: 'plugin-fix', event: 'link-broken' },
+      { kind: 'source-never-fires', source: 'fix-link', event: 'link-broken' },
+    ],
+  });
+});
+
+test('it faults a source on a schedule as source-never-fires with no event', () => {
+  const ctx = setupTest();
+
+  const deployment = ctx.buildSourcesDeployment({
+    on: schedule('0 9 * * 1', { timezone: 'Europe/London' }),
+  });
+
+  expect(
+    checkDeployment({
+      deployment,
+      live: null,
+      workers: [],
+      functions: [],
+      processes: [],
+      reporters: [],
+      events: ['link-broken'],
+    }),
+  ).toStrictEqual({
+    ok: false,
+    failure: [{ kind: 'source-never-fires', source: 'fix-link', event: null }],
+  });
+});
+
+test('it faults two plug-ins that declare one event as a duplicate', () => {
+  const ctx = setupTest();
+  const sameEvent = { ...ctx.linkBroken };
+
+  const deployment = ctx.buildSourcesDeployment({
+    on: ctx.linkBroken,
+    plugins: [
+      definePlugin({ name: 'links', events: [ctx.linkBroken] }),
+      definePlugin({ name: 'mirror', events: [sameEvent] }),
+    ],
+  });
+
+  expect(
+    checkDeployment({
+      deployment,
+      live: null,
+      workers: [],
+      functions: [],
+      processes: [],
+      reporters: [],
+      events: ['link-broken'],
+    }),
+  ).toStrictEqual({
+    ok: false,
+    failure: [{ kind: 'duplicate', of: 'event', name: 'link-broken' }],
   });
 });

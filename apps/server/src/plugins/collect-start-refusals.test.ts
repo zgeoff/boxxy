@@ -97,3 +97,97 @@ test('it refuses a sink name that one plug-in declares twice', () => {
     'the sink warehouse is declared by the plug-ins warehouse, warehouse',
   ]);
 });
+
+function setupTest() {
+  return {
+    linkBroken: {
+      kind: 'event',
+      name: 'link-broken',
+      payload: z.object({ linkID: z.string() }),
+    } as const,
+    idleFeed: { start: () => ({ stop: () => Promise.resolve() }) },
+  };
+}
+
+test('it takes a plug-in whose feeds are the events it declares', () => {
+  const ctx = setupTest();
+
+  expect(
+    collectStartRefusals(
+      [
+        {
+          plugin: definePlugin({ name: 'links', events: [ctx.linkBroken] }),
+          hosts: {},
+          functions: {},
+          feeds: { 'link-broken': ctx.idleFeed },
+        },
+      ],
+      [(_call, next) => next()],
+    ),
+  ).toStrictEqual([]);
+});
+
+test('it refuses an event that two plug-ins declare', () => {
+  const ctx = setupTest();
+
+  const refusals = collectStartRefusals(
+    [
+      {
+        plugin: definePlugin({ name: 'links', events: [ctx.linkBroken] }),
+        hosts: {},
+        functions: {},
+        feeds: { 'link-broken': ctx.idleFeed },
+      },
+      {
+        plugin: definePlugin({ name: 'mirror', events: [ctx.linkBroken] }),
+        hosts: {},
+        functions: {},
+        feeds: { 'link-broken': ctx.idleFeed },
+      },
+    ],
+    [(_call, next) => next()],
+  );
+
+  expect(refusals).toStrictEqual([
+    'the event link-broken is declared by the plug-ins links, mirror',
+  ]);
+});
+
+test('it refuses an event that a plug-in declares and feeds none', () => {
+  const ctx = setupTest();
+
+  const refusals = collectStartRefusals(
+    [
+      {
+        plugin: definePlugin({ name: 'links', events: [ctx.linkBroken] }),
+        hosts: {},
+        functions: {},
+      },
+    ],
+    [(_call, next) => next()],
+  );
+
+  expect(refusals).toStrictEqual([
+    'the plug-in links declares the event link-broken and feeds none',
+  ]);
+});
+
+test('it refuses a feed whose event the plug-in does not declare', () => {
+  const ctx = setupTest();
+
+  const refusals = collectStartRefusals(
+    [
+      {
+        plugin: definePlugin({ name: 'links' }),
+        hosts: {},
+        functions: {},
+        feeds: { 'link-broken': ctx.idleFeed },
+      },
+    ],
+    [(_call, next) => next()],
+  );
+
+  expect(refusals).toStrictEqual([
+    'the plug-in links feeds the event link-broken and declares none',
+  ]);
+});

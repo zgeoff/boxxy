@@ -12,7 +12,9 @@ import {
 
 const filesSchema = z
   .record(z.string(), z.string())
-  .describe("The deployment's files: path to text.");
+  .describe(
+    "The deployment's files: each file's path to its text, with the entry at deployment.ts.",
+  );
 
 // The kit owns a fault's full shape; the contract reads its kind.
 const faultSchema = z.looseObject({ kind: z.string() });
@@ -25,7 +27,7 @@ const flowItemSchema = z.object({
   type: z.string().describe("The item's item type."),
   title: z.string(),
   body: z.string(),
-  fields: fieldsSchema.describe("The item's fields, as its item type's schema parsed them."),
+  fields: fieldsSchema.describe("The item's fields, as they were filed or last edited."),
 });
 
 const historyOutputSchema = z.object({
@@ -65,10 +67,7 @@ const planOutputSchema = z.object({
   faults: z.array(itemFaultSchema),
 });
 
-const draftPutInputSchema = z.object({
-  files: filesSchema,
-  baseCommit: z.string().min(1).describe('The commit the working tree is based on.'),
-});
+const draftPutInputSchema = z.object({ files: filesSchema });
 
 const draftSchema = z.object({
   draft: z.string(),
@@ -97,7 +96,12 @@ const tryFileInputSchema = z
       .optional()
       .describe('For a new item, required: the item type to file on the draft.'),
     title: z.string().min(1).optional().describe("For a new item, required: the item's title."),
-    body: z.string().optional().describe("For a new item, optional: the item's body."),
+    body: z
+      .string()
+      .optional()
+      .describe(
+        "For a new item, optional: the item's text, which the item's flow reads as its body. It never goes in fields: fields with a body key are refused.",
+      ),
     fields: fieldsSchema
       .optional()
       .describe(
@@ -283,7 +287,6 @@ export const loopContract = {
   },
 };
 
-// A key sent as undefined counts as sent, so it can't slip a parameter of the other form past.
 function pickTryForm(input: Readonly<Record<string, unknown>>): 'fresh' | 'copy' | null {
   const isGiven = (key: string) => input[key] !== undefined;
   const hasFresh = ['type', 'title', 'body', 'fields'].some((key) => key in input);

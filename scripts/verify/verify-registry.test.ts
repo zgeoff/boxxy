@@ -359,3 +359,27 @@ test('#boxxy record fails when the record file cannot be read', async () => {
 
   expect(ctx.runCommand('boxxy record', {}, { ...ctx.endpoints, folder })).rejects.toThrow();
 });
+
+test('#boxxy pitch appends the pitch to the file the feed reads, and the source files its essay', async () => {
+  const ctx = await setupTest();
+
+  const printed = await ctx.runCommand(
+    'boxxy pitch',
+    { pitch: 'p1', topic: 'Tides', words: 700 },
+    ctx.endpoints,
+  );
+
+  // the feed reads the file every 50 ms, so the essay may not exist yet
+  const answer = await waitFor(
+    () => ctx.runCommand('boxxy wait', { item: 'pitch/Tides/p1' }, ctx.endpoints),
+    { intervalMs: 100, label: 'the essay of the pitch' },
+  );
+
+  expect({
+    printed,
+    verdict: z.looseObject({ verdict: z.unknown() }).parse(answer).verdict,
+  }).toStrictEqual({
+    printed: { pitchID: 'p1', topic: 'Tides', words: 700 },
+    verdict: expect.objectContaining({ kind: 'end', reason: 'published' }),
+  });
+});

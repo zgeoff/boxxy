@@ -1,4 +1,5 @@
-import type { EvaluationVerdict } from '@boxxy/engine';
+import type { EvaluationVerdict, KeyReturns } from '@boxxy/engine';
+import type { ReturnReason } from '@boxxy/model';
 import type { Policy, StoredAttempt, StoredWantedRun } from '../types.ts';
 import { collectFullLimits } from '../utils/collect-full-limits.ts';
 import { compareWantedRuns } from '../utils/compare-wanted-runs.ts';
@@ -16,6 +17,9 @@ export interface WantedStatesInput {
   // the seats held, by limit name
   readonly seatCounts: ReadonlyMap<string, number>;
   readonly policy: Policy;
+
+  // each of the item's keys with its attempts returned since its latest `retry` entry
+  readonly returns: Readonly<Record<string, KeyReturns>>;
 }
 
 // `ahead` and `limits` describe a run that waits: the fresh runs its pool's claim takes before it,
@@ -30,6 +34,9 @@ export interface WantedState {
     readonly max: number;
     readonly held: number;
   }[];
+
+  // the reason of the key's newest return since its latest `retry` entry; null with no return
+  readonly returned: ReturnReason | null;
 }
 
 // The item's runs as the store holds them: each wanted run, each key with an attempt open, and the
@@ -47,11 +54,21 @@ export function collectWantedStates(input: WantedStatesInput): WantedState[] {
       pool: attempt.pool,
       ahead: null,
       limits: [],
+      returned: findLastReason(input.returns, attempt.key),
     }));
 
   const usedUp: WantedState[] =
     input.verdict.kind === 'hold' && input.verdict.key !== null
-      ? [{ key: input.verdict.key, state: 'used-up', pool: null, ahead: null, limits: [] }]
+      ? [
+          {
+            key: input.verdict.key,
+            state: 'used-up',
+            pool: null,
+            ahead: null,
+            limits: [],
+            returned: findLastReason(input.returns, input.verdict.key),
+          },
+        ]
       : [];
 
   return [...wanted, ...going, ...usedUp];
@@ -78,5 +95,20 @@ function buildWaiting(input: WantedStatesInput, run: StoredWantedRun): WantedSta
     }),
   );
 
-  return { key: run.key, state: 'wanted', pool: run.pool, ahead, limits };
+  return {
+    key: run.key,
+    state: 'wanted',
+    pool: run.pool,
+    ahead,
+    limits,
+    returned: findLastReason(input.returns, run.key),
+  };
+}
+
+// A key is a name the flow chooses, so it may name an inherited property, such as `toString`.
+function findLastReason(
+  returns: Readonly<Record<string, KeyReturns>>,
+  key: string,
+): ReturnReason | null {
+  return Object.hasOwn(returns, key) ? (returns[key]?.lastReason ?? null) : null;
 }

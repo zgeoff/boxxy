@@ -4,6 +4,7 @@ import { definePlugin, defineStep, defineWorker } from '@boxxy/kit';
 import type { StartOutcome } from '@boxxy/model';
 import { createSQLiteStore } from '@boxxy/store-sqlite';
 import { createTestStoreDatabase } from '@boxxy/store-sqlite/test-utils/create-test-store-database';
+import { seedBodyInFields } from '@boxxy/store-sqlite/test-utils/seed-body-in-fields';
 import { buildNoteDeployment } from '@boxxy/versions/test-utils/build-note-deployment';
 import { buildSourceBundler } from '@boxxy/versions/test-utils/build-source-bundler';
 import { createORPCClient } from '@orpc/client';
@@ -104,6 +105,7 @@ async function setupTest() {
 
   return {
     owner,
+    sqlite,
     requests: worker.requests,
 
     // Calls one MCP tool as a client the middleware names the owner, and answers the JSON-RPC
@@ -156,7 +158,6 @@ async function setupTest() {
           'deployment.js': buildNoteDeployment({ run, canContinue: true }),
           'prompts/draft.md': 'Draft the note.',
         },
-        baseCommit: '4be1c0de',
       }),
     readHistory: (item: string) =>
       store.withTransaction((transaction) => transaction.readHistory(item)),
@@ -342,8 +343,130 @@ test("it refuses a copy at a key the draft's flow does not ask for, and files no
   expect({ refusal, tries }).toStrictEqual({
     refusal: expect.objectContaining({
       code: 'try_key_not_wanted',
-      message: "The draft's flow does not ask for draft/2 after the copied history.",
+      message: "The draft's flow does not ask for draft/2 after the history copied from note-1.",
       data: expect.objectContaining({ next: 'boxxy history pull note-1' }),
+    }),
+    tries: [],
+  });
+});
+
+test('it refuses a new try with a body in its fields before any version is live, names the top-level body, and files nothing', async () => {
+  const ctx = await setupTest();
+
+  const draft = await ctx.putDraft(
+    "async (item, steps) => { const one = await steps.draft.start('draft/1', { brief: item.fields.brief }); return kit.end('drafted', one.value); }",
+  );
+
+  const refusal = await ctx.owner.try
+    .file({
+      draft: draft.draft,
+      type: 'note',
+      title: 'A note',
+      fields: { brief: 'tides', body: 'The note on tides.' },
+    })
+    .catch((error: unknown) => error);
+
+  const tries = await ctx.readTryItems();
+
+  expect({ refusal, tries }).toStrictEqual({
+    refusal: expect.objectContaining({
+      code: 'fields_refused',
+      message:
+        "The item type note refuses the fields: fields.body: put the item's text in the top-level body field, the item's one body",
+    }),
+    tries: [],
+  });
+});
+
+test('it refuses a new try with a field the item type would drop, names the field, and files nothing', async () => {
+  const ctx = await setupTest();
+
+  const run =
+    "async (item, steps) => { const one = await steps.draft.start('draft/1', { brief: item.fields.brief }); return kit.end('drafted', one.value); }";
+
+  await ctx.seed.pastItem(run);
+
+  const draft = await ctx.putDraft(run);
+
+  const refusal = await ctx.owner.try
+    .file({
+      draft: draft.draft,
+      type: 'note',
+      title: 'A note',
+      fields: { brief: 'tides', owner: 'ops' },
+    })
+    .catch((error: unknown) => error);
+
+  const tries = await ctx.readTryItems();
+
+  expect({ refusal, tries }).toStrictEqual({
+    refusal: expect.objectContaining({
+      code: 'fields_refused',
+      message:
+        'The item type note refuses the fields: fields.owner: the item type has no field owner',
+    }),
+    tries: [],
+  });
+});
+
+test('it files and runs a copy of a past child item whose stored fields hold a key the item type drops', async () => {
+  const ctx = await setupTest();
+
+  // note-1 files the child note-2 with an owner the note schema drops, which a child filing keeps
+  const run =
+    "async (item, steps, tools) => { if (item.key === 'note-1') { await tools.items.file('note', 'note-2', { title: 'A child note', fields: { brief: 'tides', owner: 'ops' } }); } const one = await steps.draft.start('draft/1', { brief: item.fields.brief }); return kit.end('drafted', one.value); }";
+
+  await ctx.seed.pastItem(run);
+
+  const past = await ctx.owner.item.get({ item: 'note-2' });
+  const draft = await ctx.putDraft(run);
+  const filed = await ctx.owner.try.file({ draft: draft.draft, from: 'note-2', at: 'draft/1' });
+
+  const copy = await waitFor(async () => {
+    const read = await ctx.owner.item.get({ item: filed.item });
+
+    expect(read.live).toBe(false);
+
+    return read;
+  });
+
+  const why = await ctx.owner.item.why({ item: filed.item });
+
+  expect({ past: past.fields, fields: copy.fields, verdict: why.verdict }).toStrictEqual({
+    past: { brief: 'tides', owner: 'ops' },
+    fields: { brief: 'tides', owner: 'ops' },
+    verdict: {
+      kind: 'end',
+      reason: 'drafted',
+      value: { text: expect.stringMatching(/^tides\+\d+$/u) },
+    },
+  });
+});
+
+test('it refuses a copy of a past item whose stored fields hold a body, names a fresh try, and files nothing', async () => {
+  const ctx = await setupTest();
+
+  const run =
+    "async (item, steps) => { const one = await steps.draft.start('draft/1', { brief: item.fields.brief }); return kit.end('drafted', one.value); }";
+
+  await ctx.seed.pastItem(run);
+
+  seedBodyInFields(ctx.sqlite, { item: 'note-1', body: 'The note on tides.' });
+
+  const draft = await ctx.putDraft(run);
+
+  const refusal = await ctx.owner.try
+    .file({ draft: draft.draft, from: 'note-1', at: 'draft/1' })
+    .catch((error: unknown) => error);
+
+  const tries = await ctx.readTryItems();
+
+  expect({ refusal, tries }).toStrictEqual({
+    refusal: expect.objectContaining({
+      code: 'fields_refused',
+      message:
+        "The past item note-1 holds its text in fields.body, which no item filed now may hold, so a try can't copy it. File a fresh try on the draft with the text in the top-level body input.",
+      data: expect.objectContaining({ next: 'boxxy try --help' }),
     }),
     tries: [],
   });
@@ -390,7 +513,7 @@ test("it refuses a copy at a key whose run continues another run's session, and 
   expect({ refusal, tries }).toStrictEqual({
     refusal: expect.objectContaining({
       code: 'try_key_continues',
-      message: "The run at draft/3 continues draft/2's session, which a copy can't carry.",
+      message: `The run at draft/3 continues draft/2's session, which a copy can't carry. To try that session, copy note-1 at draft/1, its first run, on the draft ${draft.draft}.`,
       data: expect.objectContaining({
         next: `boxxy try --draft ${draft.draft} --from note-1 --at draft/1`,
       }),
@@ -563,7 +686,6 @@ test('it refuses a copy before the server keeps a live version again after a res
       'deployment.js': buildNoteDeployment({ run, canContinue: true }),
       'prompts/draft.md': 'Draft the note.',
     },
-    baseCommit: '4be1c0de',
   });
 
   const refusal = await owner.try

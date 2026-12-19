@@ -33,14 +33,16 @@ the server records the draft because concurrent puts can compete for the last sl
 it enables drafts.
 
 Before a draft's deadline, the server lists and accepts it for the owner who put it. The server
-requires a live version for `try.file`, even with the draft loaded, because refresh and claims
-depend on live policy. `try.file` takes one flat input that lists both forms' parameters at its top
-level, so an MCP client shows each one: `type`, `title`, `fields` and an optional `body` file a
-fresh item, and `from` and `at` copy a past item. The contract refuses an input that mixes the two
-forms or completes neither, and its error names each form's parameters. The server uses the draft to
-route the fresh or copied item. Routing can reject the item's fields or fail to find a route. On a
-successful filing, the server gives the root its own `try/<try id>` key. Tries on the same draft
-share its version and deadline and keep separate histories.
+requires a live version to file a try, even with the draft loaded, because refresh and claims depend
+on live policy. `try.file` takes one flat input that lists both forms' parameters at its top level,
+so an MCP client shows each one: `type`, `title`, `fields` and an optional `body` file a fresh item,
+and `from` and `at` copy a past item. The contract refuses an input that mixes the two forms or
+completes neither, and its error names each form's parameters. The server refuses fields that hold a
+`body` key before it looks for the live version, as [flow selection and replay](flow-replay.md)
+says. The server uses the draft to route the fresh or copied item. Routing can reject the item's
+fields or fail to find a route. On a successful filing, the server gives the root its own
+`try/<try id>` key. Tries on the same draft share its version and deadline and keep separate
+histories.
 
 Child items inherit the parent's pin and try ID. Refresh prefixes child filing keys with the try ID
 for storage and refuses to bind an item outside that try, even if it holds the prefixed key. Keep
@@ -54,7 +56,11 @@ server routes the copy with the past item's current type, title, body and fields
 string when the body is absent. The server then replays that history on the draft without carrying
 over open attempts from the past item. A run that was racing the selected run can start again if
 replay requests it. Before filing, require a claim in the source and a wanted start at the cut.
-Refuse the rerun at the selected key if replay faults, ends the item or cancels the key.
+Refuse the rerun at the selected key if replay faults, ends the item or cancels the key. The server
+sends a replay that passes the evaluator's time limit again, and counts its timeouts with the
+route's, as [Flow replay](./flow-replay.md#the-filed-flow) says. That holds for the replays that
+follow a session chain back too. When the copy's third timeout comes, the server refuses the rerun
+with it.
 
 The store commits the filing and its history together. When the store copies entries, it keeps their
 sequence and references to past attempts without writing new facts for them. When the source is a

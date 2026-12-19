@@ -239,8 +239,10 @@ export interface FlowTools<Reports extends ReportSchemas, Messages extends Messa
   };
 }
 
+// A hold's `retry` names the key a person may retry once they fix the cause, such as a merge that a
+// setting refused.
 export type Verdict =
-  | { readonly kind: 'hold'; readonly reason: string }
+  | { readonly kind: 'hold'; readonly reason: string; readonly retry?: string }
   | { readonly kind: 'end'; readonly reason: string; readonly value?: unknown };
 
 // boxxy's own facts about a flow's items, by fact type, to the reporters that follow them
@@ -328,12 +330,19 @@ export interface EventTrigger<Payload extends z.ZodType> {
 
 export type SourceTrigger = ScheduleTrigger | EventTrigger<z.ZodType>;
 
+export type AnyEvent = EventTrigger<z.ZodType>;
+
 // `at` is the firing time as an ISO 8601 string, as the record writes each time, so a source can
-// key and title its filings by it
+// key and title its filings by it. `live` holds the key of each open item that this source filed,
+// oldest filing first.
 export type Fired<Trigger extends SourceTrigger> =
   Trigger extends EventTrigger<infer Payload>
-    ? { readonly at: string; readonly payload: z.output<Payload> }
-    : { readonly at: string };
+    ? {
+        readonly at: string;
+        readonly live: readonly string[];
+        readonly payload: z.output<Payload>;
+      }
+    : { readonly at: string; readonly live: readonly string[] };
 
 export interface Source<Trigger extends SourceTrigger> {
   readonly name: string;
@@ -460,6 +469,9 @@ export interface Plugin {
   readonly flows?: readonly AnyFlow[];
   readonly itemTypes?: readonly AnyItemType[];
   readonly sources?: readonly AnySource[];
+
+  // the events its server part feeds
+  readonly events?: readonly AnyEvent[];
 
   // the schema of the settings a deployment gives this plug-in
   readonly settings?: z.ZodType;

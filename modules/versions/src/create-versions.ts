@@ -16,7 +16,7 @@ import type {
 } from '@boxxy/engine';
 import { buildVersion } from '@boxxy/engine';
 import { collectRecipeRefusals } from '@boxxy/kit';
-import type { RecipeJudge } from '@boxxy/kit';
+import type { Filing, RecipeJudge } from '@boxxy/kit';
 import type { Bundler } from '@boxxy/model';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
@@ -174,6 +174,12 @@ export function createVersions(dependencies: VersionsDependencies): Versions & E
       return toRouted(reply);
     },
 
+    fire: async (request) => {
+      const reply = await getStored(request.version).evaluator.request({ kind: 'fire', request });
+
+      return toFired(reply);
+    },
+
     order: async (request) => {
       const reply = await getStored(request.version).evaluator.request({ kind: 'order', request });
 
@@ -207,6 +213,7 @@ function pickChecked(reply: EvaluatorReply): Result<Checked, readonly PutFault[]
       { kind: 'parsed' },
       { kind: 'routed' },
       { kind: 'ordered' },
+      { kind: 'fired' },
       (other) => failOnReply('a check', other.kind),
     )
     .exhaustive();
@@ -217,16 +224,17 @@ function failOnReply(request: string, kind: string): never {
   throw new Error(`${request} answered ${kind}`);
 }
 
-// A killed evaluation and a version that no longer loads each hold the item, as a fault does.
+// A killed evaluation and a version that no longer loads each come back as a held evaluation, as a
+// fault does. Dispatch decides whether to write it.
 function toEvaluation(reply: EvaluatorReply): Evaluation {
   return match(reply)
     .returnType<Evaluation>()
     .with({ kind: 'evaluated' }, (evaluated) => evaluated.evaluation)
     .with({ kind: 'timed-out' }, (timedOut) =>
-      buildHeld({ kind: 'timed-out', limitMs: timedOut.limitMs }),
+      buildHeld({ kind: 'timed-out', limitMs: timedOut.limitMs, request: 'evaluate' }),
     )
     .with({ kind: 'load-failed' }, (failed) =>
-      buildHeld({ kind: 'threw', message: failed.message }),
+      buildHeld({ kind: 'evaluator-lost', message: failed.message }),
     )
     .with(
       { kind: 'checked' },
@@ -234,6 +242,7 @@ function toEvaluation(reply: EvaluatorReply): Evaluation {
       { kind: 'parsed' },
       { kind: 'routed' },
       { kind: 'ordered' },
+      { kind: 'fired' },
       (other) => failOnReply('an evaluation', other.kind),
     )
     .exhaustive();
@@ -264,6 +273,7 @@ function toParsed(reply: EvaluatorReply): Result<unknown, readonly string[]> {
       { kind: 'evaluated' },
       { kind: 'routed' },
       { kind: 'ordered' },
+      { kind: 'fired' },
       (other) => failOnReply('a parse', other.kind),
     )
     .exhaustive();
@@ -276,11 +286,11 @@ function toRouted(reply: EvaluatorReply): Result<Routed, FlowFault> {
     .with({ kind: 'routed' }, (routed) => routed.result)
     .with({ kind: 'timed-out' }, (timedOut) => ({
       ok: false,
-      failure: { kind: 'timed-out', limitMs: timedOut.limitMs },
+      failure: { kind: 'timed-out', limitMs: timedOut.limitMs, request: 'route' },
     }))
     .with({ kind: 'load-failed' }, (failed) => ({
       ok: false,
-      failure: { kind: 'threw', message: failed.message },
+      failure: { kind: 'evaluator-lost', message: failed.message },
     }))
     .with(
       { kind: 'checked' },
@@ -288,7 +298,32 @@ function toRouted(reply: EvaluatorReply): Result<Routed, FlowFault> {
       { kind: 'evaluated' },
       { kind: 'parsed' },
       { kind: 'ordered' },
+      { kind: 'fired' },
       (other) => failOnReply('a route', other.kind),
+    )
+    .exhaustive();
+}
+
+function toFired(reply: EvaluatorReply): Result<readonly Filing[], FlowFault> {
+  return match(reply)
+    .returnType<Result<readonly Filing[], FlowFault>>()
+    .with({ kind: 'fired' }, (fired) => fired.result)
+    .with({ kind: 'timed-out' }, (timedOut) => ({
+      ok: false,
+      failure: { kind: 'timed-out', limitMs: timedOut.limitMs, request: 'fire' },
+    }))
+    .with({ kind: 'load-failed' }, (failed) => ({
+      ok: false,
+      failure: { kind: 'evaluator-lost', message: failed.message },
+    }))
+    .with(
+      { kind: 'checked' },
+      { kind: 'refused' },
+      { kind: 'evaluated' },
+      { kind: 'parsed' },
+      { kind: 'routed' },
+      { kind: 'ordered' },
+      (other) => failOnReply('a fire', other.kind),
     )
     .exhaustive();
 }
@@ -299,11 +334,11 @@ function toOrdered(reply: EvaluatorReply): Result<readonly RunPlace[], FlowFault
     .with({ kind: 'ordered' }, (ordered) => ordered.result)
     .with({ kind: 'timed-out' }, (timedOut) => ({
       ok: false,
-      failure: { kind: 'timed-out', limitMs: timedOut.limitMs },
+      failure: { kind: 'timed-out', limitMs: timedOut.limitMs, request: 'order' },
     }))
     .with({ kind: 'load-failed' }, (failed) => ({
       ok: false,
-      failure: { kind: 'threw', message: failed.message },
+      failure: { kind: 'evaluator-lost', message: failed.message },
     }))
     .with(
       { kind: 'checked' },
@@ -311,6 +346,7 @@ function toOrdered(reply: EvaluatorReply): Result<readonly RunPlace[], FlowFault
       { kind: 'evaluated' },
       { kind: 'parsed' },
       { kind: 'routed' },
+      { kind: 'fired' },
       (other) => failOnReply('an order', other.kind),
     )
     .exhaustive();

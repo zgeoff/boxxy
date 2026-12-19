@@ -35,7 +35,7 @@
     },
     "adapters/auth-oauth": {
       "name": "@boxxy/auth-oauth",
-      "version": "0.9.16",
+      "version": "0.12.1",
       "dependencies": {
         "@zgeoff/kysely-bun-sqlite": "catalog:",
         "@zgeoff/mcp-auth": "catalog:",
@@ -53,11 +53,11 @@
     },
     "adapters/auth-token": {
       "name": "@boxxy/auth-token",
-      "version": "0.9.16",
+      "version": "0.12.1",
     },
     "adapters/bundler-bun": {
       "name": "@boxxy/bundler-bun",
-      "version": "0.9.16",
+      "version": "0.12.1",
       "dependencies": {
         "@boxxy/model": "workspace:*",
       },
@@ -69,7 +69,7 @@
     },
     "adapters/evaluator-subprocess": {
       "name": "@boxxy/evaluator-subprocess",
-      "version": "0.9.16",
+      "version": "0.12.1",
       "dependencies": {
         "@boxxy/engine": "workspace:*",
         "@boxxy/versions": "workspace:*",
@@ -78,22 +78,24 @@
       },
       "devDependencies": {
         "@zgeoff/rig": "catalog:",
+        "@zgeoff/testing": "catalog:",
         "tiny-invariant": "catalog:",
       },
     },
     "adapters/git-subprocess": {
       "name": "@boxxy/git-subprocess",
-      "version": "0.9.16",
+      "version": "0.12.1",
     },
     "adapters/spawn-subprocess": {
       "name": "@boxxy/spawn-subprocess",
-      "version": "0.9.16",
+      "version": "0.12.1",
     },
     "adapters/store-sqlite": {
       "name": "@boxxy/store-sqlite",
-      "version": "0.9.16",
+      "version": "0.12.1",
       "dependencies": {
         "@boxxy/dispatch": "workspace:*",
+        "@boxxy/engine": "workspace:*",
         "@boxxy/kit": "workspace:*",
         "@boxxy/model": "workspace:*",
         "@zgeoff/kysely-bun-sqlite": "catalog:",
@@ -104,7 +106,6 @@
         "zod": "catalog:",
       },
       "devDependencies": {
-        "@boxxy/engine": "workspace:*",
         "@boxxy/versions": "workspace:*",
         "@zgeoff/rig": "catalog:",
         "@zgeoff/testing": "catalog:",
@@ -118,7 +119,7 @@
     },
     "apps/cli": {
       "name": "@boxxy/cli",
-      "version": "0.9.16",
+      "version": "0.12.1",
       "bin": {
         "boxxy": "./src/main.ts",
       },
@@ -144,7 +145,7 @@
     },
     "apps/server": {
       "name": "@boxxy/server",
-      "version": "0.9.16",
+      "version": "0.12.1",
       "dependencies": {
         "@boxxy/auth-oauth": "workspace:*",
         "@boxxy/auth-token": "workspace:*",
@@ -180,19 +181,20 @@
       },
       "devDependencies": {
         "@boxxy/testing": "workspace:*",
+        "@zgeoff/testing": "catalog:",
         "tiny-invariant": "catalog:",
       },
     },
     "libs/content-hash": {
       "name": "@boxxy/content-hash",
-      "version": "0.9.16",
+      "version": "0.12.1",
       "dependencies": {
         "zod": "catalog:",
       },
     },
     "libs/contract": {
       "name": "@boxxy/contract",
-      "version": "0.9.16",
+      "version": "0.12.1",
       "dependencies": {
         "@boxxy/model": "workspace:*",
         "@orpc/contract": "catalog:",
@@ -207,7 +209,7 @@
     },
     "libs/engine": {
       "name": "@boxxy/engine",
-      "version": "0.9.16",
+      "version": "0.12.1",
       "dependencies": {
         "@boxxy/content-hash": "workspace:*",
         "@boxxy/kit": "workspace:*",
@@ -218,7 +220,7 @@
     },
     "libs/kit": {
       "name": "@boxxy/kit",
-      "version": "0.9.16",
+      "version": "0.12.1",
       "dependencies": {
         "@boxxy/model": "workspace:*",
         "zod": "catalog:",
@@ -229,14 +231,14 @@
     },
     "libs/model": {
       "name": "@boxxy/model",
-      "version": "0.9.16",
+      "version": "0.12.1",
       "dependencies": {
         "zod": "catalog:",
       },
     },
     "libs/prompt-template": {
       "name": "@boxxy/prompt-template",
-      "version": "0.9.16",
+      "version": "0.12.1",
       "dependencies": {
         "liquidjs": "catalog:",
         "tiny-invariant": "catalog:",
@@ -244,7 +246,7 @@
     },
     "modules/dispatch": {
       "name": "@boxxy/dispatch",
-      "version": "0.9.16",
+      "version": "0.12.1",
       "dependencies": {
         "@boxxy/content-hash": "workspace:*",
         "@boxxy/engine": "workspace:*",
@@ -257,7 +259,7 @@
     },
     "modules/versions": {
       "name": "@boxxy/versions",
-      "version": "0.9.16",
+      "version": "0.12.1",
       "dependencies": {
         "@boxxy/content-hash": "workspace:*",
         "@boxxy/engine": "workspace:*",
@@ -271,7 +273,7 @@
     },
     "packages/testing": {
       "name": "@boxxy/testing",
-      "version": "0.9.16",
+      "version": "0.12.1",
       "dependencies": {
         "@boxxy/engine": "workspace:*",
         "@boxxy/kit": "workspace:*",
@@ -285,7 +287,7 @@
     },
     "plugins/github": {
       "name": "@boxxy/github",
-      "version": "0.9.16",
+      "version": "0.12.1",
       "dependencies": {
         "@boxxy/kit": "workspace:*",
         "@boxxy/model": "workspace:*",
@@ -312,7 +314,7 @@
     },
     "plugins/reporter-jsonl": {
       "name": "@boxxy/reporter-jsonl",
-      "version": "0.9.16",
+      "version": "0.12.1",
       "dependencies": {
         "@boxxy/kit": "workspace:*",
         "@boxxy/model": "workspace:*",
@@ -325,7 +327,7 @@
     },
     "plugins/sink-jsonl": {
       "name": "@boxxy/sink-jsonl",
-      "version": "0.9.16",
+      "version": "0.12.1",
       "dependencies": {
         "@boxxy/kit": "workspace:*",
         "@boxxy/model": "workspace:*",
@@ -337,7 +339,7 @@
     },
     "plugins/worker-agent-sdk": {
       "name": "@boxxy/worker-agent-sdk",
-      "version": "0.9.16",
+      "version": "0.12.1",
       "dependencies": {
         "@anthropic-ai/claude-agent-sdk": "catalog:",
         "@boxxy/kit": "workspace:*",
@@ -354,7 +356,7 @@
     },
     "plugins/worker-process": {
       "name": "@boxxy/worker-process",
-      "version": "0.9.16",
+      "version": "0.12.1",
       "dependencies": {
         "@boxxy/kit": "workspace:*",
         "@boxxy/model": "workspace:*",
@@ -382,9 +384,9 @@
     "@types/bun": "1.4.5",
     "@wringer/core": "0.8.0",
     "@wringer/gunshi": "0.8.0",
-    "@zgeoff/agent-hooks": "0.3.22",
+    "@zgeoff/agent-hooks": "0.3.24",
     "@zgeoff/bun-test-extended": "0.2.4",
-    "@zgeoff/chex": "0.10.5",
+    "@zgeoff/chex": "0.10.9",
     "@zgeoff/commitlint-config": "0.1.2",
     "@zgeoff/diet": "0.3.13",
     "@zgeoff/format-codemod": "0.4.2",
@@ -392,8 +394,8 @@
     "@zgeoff/mcp-auth": "0.5.5",
     "@zgeoff/orpc-cli": "0.5.0",
     "@zgeoff/oxfmt-config": "0.1.2",
-    "@zgeoff/oxlint-config": "0.16.12",
-    "@zgeoff/rig": "0.3.20",
+    "@zgeoff/oxlint-config": "0.16.13",
+    "@zgeoff/rig": "0.3.21",
     "@zgeoff/std": "0.8.2",
     "@zgeoff/testing": "0.5.8",
     "elysia": "2.0.0-rc.7",
@@ -962,11 +964,11 @@
 
     "@wringer/gunshi": ["@wringer/gunshi@0.8.0", "", { "dependencies": { "@zgeoff/gunshi-schema": "0.2.0", "gunshi": "1.0.0-rc.13", "tiny-invariant": "1.3.3", "ts-pattern": "5.9.2" }, "peerDependencies": { "@wringer/core": "0.8.0", "zod": "^4.0.0" }, "bin": { "wringer-gunshi": "src/wringer-gunshi.ts" } }, "sha512-Jjh2iCPTLIBv8hcoG9pMohL7RpwwOk5J0qkAcekDYK5j2oUuMEMCdCbXA/5avU3tWoJU90PFx1tPLuMxf7Be4A=="],
 
-    "@zgeoff/agent-hooks": ["@zgeoff/agent-hooks@0.3.22", "", { "bin": { "agent-hooks": "dist/cli.js" } }, "sha512-XUB+zDUPdEeuf/kEFSNuszwYrdH154XTCQH1g0GfpJZmwCdnuJ1+cQbeLSveFdIZ3sc7ntJofzewBq465/9P9Q=="],
+    "@zgeoff/agent-hooks": ["@zgeoff/agent-hooks@0.3.24", "", { "bin": { "agent-hooks": "dist/cli.js" } }, "sha512-M7dB1v/T7RM/aOukwJHE0MQhStl4k0rAps6yhPN3KEfh/RKKUpAj0PVjzQRYmhH2kBaEa5JnVhJkdzrCqjbUkg=="],
 
     "@zgeoff/bun-test-extended": ["@zgeoff/bun-test-extended@0.2.4", "", { "dependencies": { "jest-extended": "7.0.0", "jest-matcher-utils": "30.5.2" } }, "sha512-pjHhfUFSQVOG97CPobmUJ3v1xbigRe5DOD+7VDoe5IIYvAOMkctmkHznj4EKKnZSpQp0b3/jqvYuzIFrpeaZMw=="],
 
-    "@zgeoff/chex": ["@zgeoff/chex@0.10.5", "", { "dependencies": { "@zgeoff/std": "0.8.2", "oxc-parser": "0.162.0", "ts-pattern": "5.9.2", "yaml": "2.9.1" }, "bin": { "chex": "src/cli.ts" } }, "sha512-g5PItbheqOzLrArYAQ4e4Ctx93Zvx5SKi/yQVaQrkjmwH7g1dRj+BX2eICtY02IasL8iB7sqSWmX+fgHXkRr4g=="],
+    "@zgeoff/chex": ["@zgeoff/chex@0.10.9", "", { "dependencies": { "@zgeoff/commitlint-config": "0.1.2", "@zgeoff/std": "0.8.2", "oxc-parser": "0.162.0", "ts-pattern": "5.9.2", "yaml": "2.9.1" }, "bin": { "chex": "src/cli.ts" } }, "sha512-6UZT2WsOnfJ1J4aHZJo/P/XCNKgXnOwHMORmGaX8otkLC+ClfLmjHoG2enOizKgXfcWepsM8Ymns3pyQzrmsWg=="],
 
     "@zgeoff/commitlint-config": ["@zgeoff/commitlint-config@0.1.2", "", { "peerDependencies": { "@commitlint/cli": ">=21.0.0" } }, "sha512-D5OJIMD4wBDJ4ad1z8LubHoRQNYDRtwu3LCGZj9m2TLmnpLuuN82/myTx6U7pBSteUGpqH19EJhTIthLCi1Vvg=="],
 
@@ -984,9 +986,9 @@
 
     "@zgeoff/oxfmt-config": ["@zgeoff/oxfmt-config@0.1.2", "", { "peerDependencies": { "oxfmt": ">=0.56.0" } }, "sha512-sQFTsnBrHpOAaiV5z1gG2iZidnaqMkfj8a+tcOBCwv154SodhB1g15/APrNjQpZTxdYTxkCpet0bYtaRi3WIOw=="],
 
-    "@zgeoff/oxlint-config": ["@zgeoff/oxlint-config@0.16.12", "", { "dependencies": { "@stylistic/eslint-plugin": "6.1.0", "oxc-parser": "0.162.0" }, "peerDependencies": { "oxlint": ">=1.78.0" } }, "sha512-CRobgu26Og2r1JyBoKgJI+H60kTpChQrK6x1bBbWfSEJzpu6z3DEHTxqZmHvZoR+X0jU05rbd+03NdG373fxWg=="],
+    "@zgeoff/oxlint-config": ["@zgeoff/oxlint-config@0.16.13", "", { "dependencies": { "@stylistic/eslint-plugin": "6.1.0", "oxc-parser": "0.162.0" }, "peerDependencies": { "oxlint": ">=1.78.0" } }, "sha512-WJcXDv+ccI9l0mRLkSmKNTnDr2PJ1oOvH9X6B2DhPbOt3BZR62yK6+ITFRY9lCiK+DJOwaR5sgoZoWe4Cliufg=="],
 
-    "@zgeoff/rig": ["@zgeoff/rig@0.3.20", "", { "dependencies": { "@zgeoff/diet": "0.3.13", "@zgeoff/std": "0.8.2", "gunshi": "1.0.0-rc.13", "tiny-invariant": "1.3.3", "ts-pattern": "5.9.2", "zod": "4.6.7" }, "bin": { "rig": "src/cli.ts" } }, "sha512-gnqgPRT4uMSjzx0rU4HS7S6GZyiR67dQJrDP5XblEwVx5Jrsw9gpf/6eibHam1kp6W2QsouDOnctU9HRhBdXsg=="],
+    "@zgeoff/rig": ["@zgeoff/rig@0.3.21", "", { "dependencies": { "@zgeoff/diet": "0.3.13", "@zgeoff/std": "0.8.2", "gunshi": "1.0.0-rc.13", "tiny-invariant": "1.3.3", "ts-pattern": "5.9.2", "zod": "4.6.7" }, "bin": { "rig": "src/cli.ts" } }, "sha512-/jFolOwj2IWIlyiXhFKO/YrSm664grx7IQ+IPgUBk5zTpFX3YHVJPYB+yGn1sSufunkpwzcy85l80BxVN5WR8A=="],
 
     "@zgeoff/std": ["@zgeoff/std@0.8.2", "", {}, "sha512-3GwQndxinmtbsNq8VWFFYSgtcYgBtg5PjPUNw9XyZXFqpyulndaxYaGrHr36VCN92l0NtbxDDzcnCTpflDYKFQ=="],
 

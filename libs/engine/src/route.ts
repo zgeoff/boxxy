@@ -1,6 +1,8 @@
 import type { AnyItemType, RouteView } from '@boxxy/kit';
 import { z } from 'zod';
 import { describeThrown } from './describe-thrown.ts';
+import { collectDroppedFieldIssues } from './fields/collect-dropped-field-issues.ts';
+import { findBodyInFields } from './fields/find-body-in-fields.ts';
 import { formatIssues } from './format-issues.ts';
 import type { FlowFault, Result, RouteInput, Routed } from './types.ts';
 
@@ -18,6 +20,20 @@ export function route(input: RouteInput): Result<Routed, FlowFault> {
 const routedFlowSchema = z.object({ name: z.string(), input: z.instanceof(z.ZodObject) });
 
 function pickRoute(input: RouteInput): Result<Routed, FlowFault> {
+  const misplaced = findBodyInFields(input.item.fields);
+
+  if (misplaced !== null) {
+    return { ok: false, failure: { kind: 'fields-refused', issues: [misplaced] } };
+  }
+
+  const droppedFieldIssues = input.refuseUnknownFields
+    ? collectDroppedFieldIssues(input.itemType.schema, input.item.fields)
+    : [];
+
+  if (droppedFieldIssues.length > 0) {
+    return { ok: false, failure: { kind: 'fields-refused', issues: droppedFieldIssues } };
+  }
+
   const typed = input.itemType.schema.safeParse(structuredClone(input.item.fields));
 
   if (!typed.success) {

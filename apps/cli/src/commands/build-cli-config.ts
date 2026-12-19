@@ -47,21 +47,12 @@ export function buildCLIConfig(local: LocalCommands, streams: StreamCommands) {
   };
 
   const draftPut: Extra = {
-    description: getDescription(contract.draft.put),
-    args: {
-      'base-commit': {
-        type: 'string',
-        required: true,
-        description: 'The commit the working tree is based on',
-      },
-    },
+    description:
+      "Sends the working tree's files to the server, which builds and checks them into a draft, and returns the draft's id, its version hash and when it expires. Run boxxy check first, so you can fix every fault at once. The server refuses a put while it holds 20 drafts. A draft never changes, and expires 24 hours after the put.",
+    args: {},
     run: async (context) => {
       const files = await local.readFiles();
-
-      const output = await context.client.draft.put({
-        files,
-        baseCommit: String(context.values['base-commit']),
-      });
+      const output = await context.client.draft.put({ files });
 
       return { kind: 'ok', output };
     },

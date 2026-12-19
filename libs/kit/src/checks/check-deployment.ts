@@ -4,6 +4,7 @@ import type {
   AnyItemType,
   AnyPool,
   AnyRecipe,
+  AnySource,
   AnyStep,
   Deployment,
   Match,
@@ -89,6 +90,11 @@ export function checkDeployment(input: CheckInput): Result<CheckedDeployment, re
     ...recipes.all.flatMap((recipe) => collectUnknownWorkers(recipe, input)),
     ...flows.all.flatMap((flow) => collectReporterFaults(flow, input.reporters)),
     ...itemTypes.all.flatMap((itemType) => collectRouteMismatches(itemType)),
+    ...collectByName(
+      'event',
+      plugins.map((plugin) => plugin.events),
+    ).faults,
+    ...sources.all.flatMap((source) => collectNeverFires(source, input.events)),
     ...settings.faults,
     ...collectNoPools(flows.all, itemTypes.all, deployment.pools),
   ];
@@ -443,6 +449,17 @@ function collectRouteMismatches(itemType: AnyItemType): readonly Fault[] {
       path: narrowing.path,
     }),
   );
+}
+
+// A schedule has no runner yet, and an event that no hosted plug-in feeds never arrives.
+function collectNeverFires(source: AnySource, fed: readonly string[]): readonly Fault[] {
+  if (source.on.kind === 'schedule') {
+    return [{ kind: 'source-never-fires', source: source.name, event: null }];
+  }
+
+  return fed.includes(source.on.name)
+    ? []
+    : [{ kind: 'source-never-fires', source: source.name, event: source.on.name }];
 }
 
 // A pool's `version` and `item` matches never disqualify it. The check runs no route, so a flow that
