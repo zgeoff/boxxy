@@ -75,6 +75,7 @@ export async function fileSourced(input: FileSourcedInput): Promise<Sourced> {
         input.evaluator.route({
           version: input.version,
           item: { ...filing, body: filing.body ?? '' },
+          refuseUnknownFields: false,
         }),
       (answer) => !answer.ok && isTimedOut(answer.failure),
     );
