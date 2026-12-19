@@ -13,7 +13,7 @@ again from that step. `try get` then shows each run beside the essay's own run u
 - fresh: `try` with `--type`, `--title` and `--fields` files a try item that runs the draft's flow
   from its first step, with no copied history.
 - forms: `try` with flags from both forms, or with one form short of a flag, exits with a usage
-  error whose issue names each form's flags, and files nothing.
+  error whose issue names each form's parameters, and files nothing.
 - comparison: `try get` prints a `filed` line, then a `settled` line for each run the try settled,
   then a `state` line. A `compared` line follows each `settled` line whose key the essay settled
   too, with the essay's own run under that key.

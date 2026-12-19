@@ -87,33 +87,32 @@ const tryFormsMessage =
 // One object with every parameter at its top level, because a model's tool client reads only the
 // top-level properties and the Anthropic API refuses a top-level anyOf. The form check runs even
 // when a field fails, so the error for a mixed input always names both forms.
-const tryFileInputSchema = z
-  .strictObject({
-    draft: draftIDSchema,
-    type: z
-      .string()
-      .min(1)
-      .optional()
-      .describe('For a new item, required: the item type to file on the draft.'),
-    title: z.string().min(1).optional().describe("For a new item, required: the item's title."),
-    body: z
-      .string()
-      .optional()
-      .describe(
-        "For a new item, optional: the item's text, which the item's flow reads as its body. It never goes in fields: fields with a body key are refused.",
-      ),
-    fields: fieldsSchema
-      .optional()
-      .describe(
-        "For a new item, required: the item's fields, as its item type's schema takes them.",
-      ),
-    from: itemKeySchema.optional().describe('For a copy, required: the past item to copy.'),
-    at: z
-      .string()
-      .min(1)
-      .optional()
-      .describe('For a copy, required: the key whose first attempt the copy starts before.'),
-  })
+const tryFileParametersSchema = z.strictObject({
+  draft: draftIDSchema,
+  type: z
+    .string()
+    .min(1)
+    .optional()
+    .describe('For a new item, required: the item type to file on the draft.'),
+  title: z.string().min(1).optional().describe("For a new item, required: the item's title."),
+  body: z
+    .string()
+    .optional()
+    .describe(
+      "For a new item, optional: the item's text, which the item's flow reads as its body. It never goes in fields: fields with a body key are refused.",
+    ),
+  fields: fieldsSchema
+    .optional()
+    .describe("For a new item, required: the item's fields, as its item type's schema takes them."),
+  from: itemKeySchema.optional().describe('For a copy, required: the past item to copy.'),
+  at: z
+    .string()
+    .min(1)
+    .optional()
+    .describe('For a copy, required: the key whose first attempt the copy starts before.'),
+});
+
+const tryFileInputSchema = tryFileParametersSchema
   .superRefine(
     (input, ctx) => {
       if (pickTryForm(input) === null) {
@@ -123,24 +122,15 @@ const tryFileInputSchema = z
     { when: (payload) => typeof payload.value === 'object' && payload.value !== null },
   )
   .transform((input, ctx) => {
-    if (input.from !== undefined && input.at !== undefined) {
-      return { form: 'copy' as const, draft: input.draft, from: input.from, at: input.at };
+    const form = pickTryForm(input);
+
+    if (form === null) {
+      ctx.addIssue({ code: 'custom', message: tryFormsMessage });
+
+      return z.NEVER;
     }
 
-    if (input.type !== undefined && input.title !== undefined && input.fields !== undefined) {
-      return {
-        form: 'fresh' as const,
-        draft: input.draft,
-        type: input.type,
-        title: input.title,
-        body: input.body,
-        fields: input.fields,
-      };
-    }
-
-    ctx.addIssue({ code: 'custom', message: tryFormsMessage });
-
-    return z.NEVER;
+    return form;
   });
 
 const tryFiledSchema = z.object({
@@ -287,17 +277,28 @@ export const loopContract = {
   },
 };
 
-function pickTryForm(input: Readonly<Record<string, unknown>>): 'fresh' | 'copy' | null {
-  const isGiven = (key: string) => input[key] !== undefined;
+function pickTryForm(input: z.output<typeof tryFileParametersSchema>) {
   const hasFresh = ['type', 'title', 'body', 'fields'].some((key) => key in input);
   const hasCopy = ['from', 'at'].some((key) => key in input);
 
-  if (['type', 'title', 'fields'].every((key) => isGiven(key)) && !hasCopy) {
-    return 'fresh';
+  if (
+    !hasCopy &&
+    input.type !== undefined &&
+    input.title !== undefined &&
+    input.fields !== undefined
+  ) {
+    return {
+      form: 'fresh' as const,
+      draft: input.draft,
+      type: input.type,
+      title: input.title,
+      body: input.body,
+      fields: input.fields,
+    };
   }
 
-  if (['from', 'at'].every((key) => isGiven(key)) && !hasFresh) {
-    return 'copy';
+  if (!hasFresh && input.from !== undefined && input.at !== undefined) {
+    return { form: 'copy' as const, draft: input.draft, from: input.from, at: input.at };
   }
 
   return null;
