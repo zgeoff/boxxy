@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
+import { LATEST_PROTOCOL_VERSION } from '@modelcontextprotocol/client';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { z } from 'zod';
@@ -537,7 +538,10 @@ test("#boxxy mcp call shows an unknown message's refusal as the tool's error res
   expect(sent).toStrictEqual({
     client: 'service:verify-agent',
     tool: 'boxxy_item_send',
-    result: { content: [{ type: 'text', text: expect.any(String) }], isError: true },
+    result: {
+      content: [{ type: 'text', text: expect.stringContaining('"code":"message_unknown"') }],
+      isError: true,
+    },
   });
 });
 
@@ -609,5 +613,33 @@ test('#mcp fails when the public door does not answer', async () => {
 
   expect(ctx.runCheck('mcp', { ...ctx.endpoints, mcp })).rejects.toMatchObject({
     code: 'check-failed',
+  });
+});
+
+test('#mcp fails when the server at the door lists no tool', async () => {
+  const ctx = await setupTest();
+
+  const toolless = Bun.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    fetch: () =>
+      Response.json({
+        jsonrpc: '2.0',
+        id: 0,
+        result: {
+          protocolVersion: LATEST_PROTOCOL_VERSION,
+          capabilities: {},
+          serverInfo: { name: 'toolless', version: '0.0.0' },
+        },
+      }),
+  });
+
+  registerTestCleanup(() => toolless.stop(true));
+
+  const mcp = `${toolless.url.origin}/mcp`;
+
+  expect(ctx.runCheck('mcp', { ...ctx.endpoints, mcp })).rejects.toMatchObject({
+    code: 'check-failed',
+    message: expect.stringContaining('lists no tool'),
   });
 });

@@ -57,6 +57,8 @@ bun verify boxxy record
 
 ## Gotchas
 
+- The record can lag a tool call by a moment, because the outbox delivers each fact on its own loop.
+  When a fact is missing, read the record again before you call it lost.
 - A `why` read right after a send can still show `waiting`: `why` reads the stored evaluation of the
   last dispatch pass.
 - The first evaluator calls of a fresh run can time out, and the tool's error result names the

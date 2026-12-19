@@ -2,6 +2,7 @@ import { appendFile } from 'node:fs/promises';
 import path from 'node:path';
 import { WringerError, createWringer, findOwnValue, local } from '@wringer/core';
 import type { Endpoints, Wringer } from '@wringer/core';
+import { isRecord } from '@zgeoff/std';
 import { z } from 'zod';
 import { exampleFolder } from './harness/constants.ts';
 import { runBoxxy, runBoxxyWatch, spawnCommand } from './harness/run-boxxy.ts';
@@ -214,7 +215,14 @@ export const verifyRegistry: Wringer = createWringer({ name: 'boxxy-verify' })
     data: z.null(),
     timeoutMs: 10_000,
     run: async (_input, ctx) => {
-      await runMCPChecked(ctx, 'agent', readMCPTools);
+      const listed = await runMCPChecked(ctx, 'agent', readMCPTools);
+
+      // the SDK answers an empty list, with no request, to a server that advertises no tools
+      if (listed.tools.length === 0) {
+        throw new WringerError('check-failed', {
+          message: 'the door signed in, but lists no tool',
+        });
+      }
 
       return null;
     },
@@ -400,17 +408,16 @@ async function runMCPChecked<T>(
   }
 }
 
-const toolArgumentsSchema = z.record(z.string(), z.unknown());
-
-// the tool's arguments, or a usage error for text that isn't one JSON object
+// The tool's arguments as the JSON gave them, own keys and all, or a usage error for text that
+// isn't one JSON object.
 function readToolArguments(text: string): Record<string, unknown> {
-  const parsed = toolArgumentsSchema.safeParse(readPrinted(text));
+  const parsed = readPrinted(text);
 
-  if (!parsed.success) {
+  if (!isRecord(parsed)) {
     throw new WringerError('usage', {
       message: `--arguments takes one JSON object, such as '{"item":"memo-1"}'; it got ${text}`,
     });
   }
 
-  return parsed.data;
+  return parsed;
 }
