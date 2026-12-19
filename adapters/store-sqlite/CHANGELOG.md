@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.13.0](https://github.com/zgeoff/boxxy/compare/@boxxy/store-sqlite@0.12.1...@boxxy/store-sqlite@0.13.0) (2026-12-19)
+
+### ⚠ BREAKING CHANGES
+
+- show each awaited message's schema and report in item.why
+
+### Features
+
+- show each awaited message's schema and report in item.why
+  ([95a84e5](https://github.com/zgeoff/boxxy/commit/95a84e5f6961092f7f2dca0325393d2734c4fd95))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/dispatch bumped to 0.13.0
+    - @boxxy/engine bumped to 0.13.0
+    - @boxxy/kit bumped to 0.13.0
+    - @boxxy/model bumped to 0.13.0
+  - devDependencies
+    - @boxxy/versions bumped to 0.13.0
+
 ## [0.12.1](https://github.com/zgeoff/boxxy/compare/@boxxy/store-sqlite@0.12.0...@boxxy/store-sqlite@0.12.1) (2026-12-19)
 
 ### Miscellaneous Chores
