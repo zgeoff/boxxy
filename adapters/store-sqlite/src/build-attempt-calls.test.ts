@@ -174,7 +174,7 @@ async function setupTest() {
     evaluateItem: async (item: string) => {
       const inputs = await store.withTransaction(async (transaction) => ({
         history: await transaction.readHistory(item),
-        returned: await transaction.readReturnCounts(item),
+        returned: await transaction.readReturns(item),
       }));
 
       return evaluate({
@@ -372,22 +372,28 @@ test('it frees the seats of a returned attempt and writes no history entry', asy
   expect(stored).toStrictEqual({ seats: new Map(), history: [] });
 });
 
-test('it holds the item with returns used up once its returns reach the recipe returnedMax', async () => {
+test('it holds the item naming the newest return reason once its returns reach the recipe returnedMax', async () => {
   const ctx = await setupTest();
   const first = await ctx.seed.runningAttempt('bx-1', 1000);
 
   await ctx.tick(createScriptedWorker({ starts: [], readings: [{ kind: 'gone' }] }), first, 2000);
-  await ctx.seed.wantedAgain('bx-1');
 
-  const second = await ctx.seed.runningAttempt('bx-1', 3000);
+  const second = await ctx.seed.claimedAttempt('bx-1', 3000);
 
-  await ctx.tick(createScriptedWorker({ starts: [], readings: [{ kind: 'gone' }] }), second, 4000);
+  await ctx.tick(
+    createScriptedWorker({
+      starts: [{ kind: 'refused', cause: 'host-unavailable', reason: 'the clone failed' }],
+      readings: [],
+    }),
+    second,
+    4000,
+  );
 
   const evaluation = await ctx.evaluateItem('bx-1');
 
   expect(evaluation.verdict).toStrictEqual({
     kind: 'hold',
-    reason: 'returns used up',
+    reason: 'returns used up: host-unavailable',
     key: 'build/1',
   });
 });

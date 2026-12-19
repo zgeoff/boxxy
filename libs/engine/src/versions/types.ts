@@ -1,9 +1,10 @@
-import type { Contracts, Fault, ItemBase, JsonSchema } from '@boxxy/kit';
+import type { Contracts, Fault, Filing, ItemBase, JsonSchema } from '@boxxy/kit';
 import type { HistoryEntry } from '@boxxy/model';
 import type {
   Evaluation,
   FlowFault,
   GoingEffect,
+  KeyReturns,
   OrderedRun,
   Result,
   Routed,
@@ -69,6 +70,25 @@ export interface Evaluator {
   // puts each run in the version's first pool that takes it, with that pool's `order` for it, in
   // the live version's process
   readonly order: (request: OrderRequest) => Promise<Result<readonly RunPlace[], FlowFault>>;
+
+  // calls the source's `file` in that version's process, with the payload parsed by its event's
+  // schema
+  readonly fire: (request: FireRequest) => Promise<Result<readonly Filing[], FlowFault>>;
+}
+
+export interface FireRequest {
+  // the version whose source runs
+  readonly version: string;
+  readonly source: string;
+
+  // ISO 8601
+  readonly at: string;
+
+  // as the feed gave it
+  readonly payload: unknown;
+
+  // the key of each open item the source filed, oldest filing first
+  readonly live: readonly string[];
 }
 
 export interface RouteRequest {
@@ -77,6 +97,10 @@ export interface RouteRequest {
 
   // `fields` as filed
   readonly item: ItemBase;
+
+  // refuses a top-level field the item type's schema would drop: true for a caller's own new
+  // filing, false for a copy and a child filing, so items and flows that ran before keep running
+  readonly refuseUnknownFields: boolean;
 }
 
 export interface OrderRequest {
@@ -93,7 +117,7 @@ export interface EvaluateRequest {
   readonly item: ItemBase;
   readonly history: readonly HistoryEntry[];
   readonly going: readonly { readonly key: string; readonly effect: GoingEffect }[];
-  readonly returned: Readonly<Record<string, number>>;
+  readonly returned: Readonly<Record<string, KeyReturns>>;
 }
 
 export type ParseRequest =
@@ -114,7 +138,9 @@ export type ParseRequest =
       readonly version: string;
       readonly kind: 'fields';
       readonly itemType: string;
-      readonly value: unknown;
+
+      // refused with an issue for each top-level key the item type's schema would drop
+      readonly value: Readonly<Record<string, unknown>>;
     }
   | {
       readonly version: string;
@@ -162,6 +188,9 @@ export interface DeploymentManifest {
   }[];
   readonly pools: readonly { readonly name: string; readonly takes: ManifestMatch }[];
 
+  // each source and the event it waits on
+  readonly sources: readonly { readonly name: string; readonly event: string }[];
+
   // each plug-in's settings as its settings schema parsed them, by plug-in name
   readonly pluginSettings: Readonly<Record<string, unknown>>;
   readonly contracts: Contracts;
@@ -184,12 +213,14 @@ export interface ManifestMatch {
   readonly item?: Readonly<Record<string, readonly (string | number | boolean)[]>>;
 }
 
-// the names of the workers, functions, processes and reporters the server install hosts
+// the names of the workers, functions, processes and reporters the server install hosts, and of the
+// events its feeds send
 export interface Installed {
   readonly workers: readonly string[];
   readonly functions: readonly string[];
   readonly processes: readonly string[];
   readonly reporters: readonly string[];
+  readonly events: readonly string[];
 }
 
 // Starts the evaluator for one version. Adapters: a child process on Bun, wired by the server; an
@@ -214,7 +245,8 @@ export type EvaluatorRequest =
   | { readonly kind: 'evaluate'; readonly request: EvaluateRequest }
   | { readonly kind: 'parse'; readonly request: ParseRequest }
   | { readonly kind: 'route'; readonly request: RouteRequest }
-  | { readonly kind: 'order'; readonly request: OrderRequest };
+  | { readonly kind: 'order'; readonly request: OrderRequest }
+  | { readonly kind: 'fire'; readonly request: FireRequest };
 
 export type EvaluatorReply =
   | {
@@ -229,6 +261,7 @@ export type EvaluatorReply =
   | { readonly kind: 'parsed'; readonly result: Result<unknown, readonly string[]> }
   | { readonly kind: 'routed'; readonly result: Result<Routed, FlowFault> }
   | { readonly kind: 'ordered'; readonly result: Result<readonly RunPlace[], FlowFault> }
+  | { readonly kind: 'fired'; readonly result: Result<readonly Filing[], FlowFault> }
 
   // the bundle threw while it loaded, or gave no deployment
   | { readonly kind: 'load-failed'; readonly message: string }

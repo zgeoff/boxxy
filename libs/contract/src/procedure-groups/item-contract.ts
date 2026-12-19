@@ -1,10 +1,11 @@
-import { itemEditedSchema } from '@boxxy/model';
+import { itemEditedSchema, returnReasonSchema } from '@boxxy/model';
 import { eventIterator } from '@orpc/contract';
 import { z } from 'zod';
 import { declaredErrors } from '../declared-errors.ts';
 import { buildCLIDescription } from '../procedure-builder/build-cli-description.ts';
 import { buildProcedure } from '../procedure-builder/build-procedure.ts';
 import {
+  bodyInputSchema,
   countSchema,
   fieldsSchema,
   itemKeySchema,
@@ -41,9 +42,25 @@ const limitSchema = z.object({ name: z.string(), max: countSchema, held: countSc
 const wantedRunSchema = z.object({
   key: z.string(),
   state: z.enum(['wanted', 'going', 'used-up']),
-  pool: z.string().nullable(),
-  ahead: countSchema.nullable(),
-  limits: z.array(limitSchema),
+  pool: z.string().nullable().describe('The pool that takes the run; null when no pool takes it.'),
+  ahead: countSchema
+    .nullable()
+    .describe(
+      "How many fresh runs in the run's pool rank ahead of it and fit under the limits; null when the run is going or used up, or has no pool.",
+    ),
+  limits: z
+    .array(limitSchema)
+    .describe('Each full limit that counts the run while it waits; empty otherwise.'),
+  returned: returnReasonSchema
+    .nullable()
+    .describe(
+      "The reason of the run's newest return since its latest retry, such as `host-unavailable`; null when it has none, or when the store recorded no reason for it.",
+    ),
+});
+
+const whyFaultSchema = z.object({
+  kind: z.string().describe('The kind of fault, such as `timed-out` or `threw`.'),
+  message: z.string().describe('What went wrong, such as `the route passed the 100 ms limit`.'),
 });
 
 const watchedReportSchema = z.object({
@@ -77,6 +94,9 @@ const whyOutputSchema = z.object({
   verdict: verdictSchema,
   awaits: z.array(awaitedSchema).describe('The messages the flow waits on.'),
   wanted: z.array(wantedRunSchema),
+  faults: z
+    .array(whyFaultSchema)
+    .describe('Each fault of that evaluation, which holds the item with `flow fault`.'),
 });
 
 const watchEventSchema = z.discriminatedUnion('kind', [
@@ -103,8 +123,10 @@ export const itemContract = {
         type: z.string().min(1).describe('The item type to file.'),
         key: z.string().min(1).describe("The caller's stable key: a repeat files nothing."),
         title: z.string().min(1),
-        body: z.string().optional(),
-        fields: fieldsSchema.describe("The fields the item type's schema parses."),
+        body: bodyInputSchema,
+        fields: fieldsSchema.describe(
+          "The fields the item type's schema parses. The item's text goes in body, never here.",
+        ),
       }),
     )
     .output(
@@ -162,7 +184,7 @@ export const itemContract = {
       z.object({
         item: itemKeySchema,
         title: z.string().min(1).optional(),
-        body: z.string().optional(),
+        body: bodyInputSchema,
         fields: fieldsSchema.optional().describe('The whole new fields, which replace the old.'),
       }),
     )

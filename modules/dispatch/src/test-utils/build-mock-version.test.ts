@@ -26,6 +26,7 @@ test('it builds a version with the overrides given, the manifest merged part by 
       reporters: [],
       limits: [],
       pools: [{ name: 'all', takes: {} }],
+      sources: [],
       pluginSettings: { agents: { pin: 'a1' } },
       contracts: {
         steps: {

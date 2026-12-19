@@ -1,5 +1,149 @@
 # Changelog
 
+## [0.12.1](https://github.com/zgeoff/boxxy/compare/@boxxy/cli@0.12.0...@boxxy/cli@0.12.1) (2026-12-19)
+
+### Miscellaneous Chores
+
+- **@boxxy/cli:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/bundler-bun bumped to 0.12.1
+    - @boxxy/contract bumped to 0.12.1
+    - @boxxy/engine bumped to 0.12.1
+    - @boxxy/model bumped to 0.12.1
+    - @boxxy/versions bumped to 0.12.1
+
+## [0.12.0](https://github.com/zgeoff/boxxy/compare/@boxxy/cli@0.11.2...@boxxy/cli@0.12.0) (2026-12-18)
+
+### Miscellaneous Chores
+
+- **@boxxy/cli:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/bundler-bun bumped to 0.12.0
+    - @boxxy/contract bumped to 0.12.0
+    - @boxxy/engine bumped to 0.12.0
+    - @boxxy/model bumped to 0.12.0
+    - @boxxy/versions bumped to 0.12.0
+
+## [0.11.2](https://github.com/zgeoff/boxxy/compare/@boxxy/cli@0.11.1...@boxxy/cli@0.11.2) (2026-12-18)
+
+### Bug Fixes
+
+- **contract:** drop the base commit that draft.put ignores
+  ([ed1b939](https://github.com/zgeoff/boxxy/commit/ed1b939d185a578271bc8ea6107d5dbf7b62b0db))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/bundler-bun bumped to 0.11.2
+    - @boxxy/contract bumped to 0.11.2
+    - @boxxy/engine bumped to 0.11.2
+    - @boxxy/model bumped to 0.11.2
+    - @boxxy/versions bumped to 0.11.2
+
+## [0.11.1](https://github.com/zgeoff/boxxy/compare/@boxxy/cli@0.11.0...@boxxy/cli@0.11.1) (2026-12-18)
+
+### Miscellaneous Chores
+
+- **@boxxy/cli:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/bundler-bun bumped to 0.11.1
+    - @boxxy/contract bumped to 0.11.1
+    - @boxxy/engine bumped to 0.11.1
+    - @boxxy/model bumped to 0.11.1
+    - @boxxy/versions bumped to 0.11.1
+
+## [0.11.0](https://github.com/zgeoff/boxxy/compare/@boxxy/cli@0.10.2...@boxxy/cli@0.11.0) (2026-12-18)
+
+### ⚠ BREAKING CHANGES
+
+- **dispatch:** name the last return reason in holds and item.why
+
+### Features
+
+- **dispatch:** name the last return reason in holds and item.why
+  ([df83f25](https://github.com/zgeoff/boxxy/commit/df83f2552537765c70da608a1e954e14cc146f17))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/bundler-bun bumped to 0.11.0
+    - @boxxy/contract bumped to 0.11.0
+    - @boxxy/engine bumped to 0.11.0
+    - @boxxy/model bumped to 0.11.0
+    - @boxxy/versions bumped to 0.11.0
+
+## [0.10.2](https://github.com/zgeoff/boxxy/compare/@boxxy/cli@0.10.1...@boxxy/cli@0.10.2) (2026-12-18)
+
+### Bug Fixes
+
+- refuse a body key in an item's fields
+  ([f95a4e7](https://github.com/zgeoff/boxxy/commit/f95a4e70ae1478c0cdf6c624e0cef1f0704c6848))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/bundler-bun bumped to 0.10.2
+    - @boxxy/contract bumped to 0.10.2
+    - @boxxy/engine bumped to 0.10.2
+    - @boxxy/model bumped to 0.10.2
+    - @boxxy/versions bumped to 0.10.2
+
+## [0.10.1](https://github.com/zgeoff/boxxy/compare/@boxxy/cli@0.10.0...@boxxy/cli@0.10.1) (2026-12-18)
+
+### Features
+
+- **kit:** let a flow's hold name the key a person may retry
+  ([#569](https://github.com/zgeoff/boxxy/issues/569))
+  ([4fec768](https://github.com/zgeoff/boxxy/commit/4fec768a8b87a8c1835e250c3908034be1313547))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/bundler-bun bumped to 0.10.1
+    - @boxxy/contract bumped to 0.10.1
+    - @boxxy/engine bumped to 0.10.1
+    - @boxxy/model bumped to 0.10.1
+    - @boxxy/versions bumped to 0.10.1
+
+## [0.10.0](https://github.com/zgeoff/boxxy/compare/@boxxy/cli@0.9.17...@boxxy/cli@0.10.0) (2026-12-17)
+
+### ⚠ BREAKING CHANGES
+
+- **dispatch:** retry a timed-out route or placement, and show faults
+  ([#562](https://github.com/zgeoff/boxxy/issues/562))
+
+### Bug Fixes
+
+- **dispatch:** retry a timed-out route or placement, and show faults
+  ([#562](https://github.com/zgeoff/boxxy/issues/562))
+  ([ade86a4](https://github.com/zgeoff/boxxy/commit/ade86a4de1a8f76950c32323e5959a35f68ab464))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/bundler-bun bumped to 0.10.0
+    - @boxxy/contract bumped to 0.10.0
+    - @boxxy/engine bumped to 0.10.0
+    - @boxxy/model bumped to 0.10.0
+    - @boxxy/versions bumped to 0.10.0
+
 ## [0.9.17](https://github.com/zgeoff/boxxy/compare/@boxxy/cli@0.9.16...@boxxy/cli@0.9.17) (2026-12-17)
 
 ### Miscellaneous Chores

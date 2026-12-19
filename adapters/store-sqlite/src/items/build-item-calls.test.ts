@@ -4,15 +4,23 @@ import {
   closeItem,
   createEvaluationTimeouts,
   editItem,
+  fileCopy,
   fileItem,
+  readWhy,
+  retryRun,
+  runAttemptTick,
   runRefresh,
   writeCancel,
   writeDraftExpiry,
   writeMessage,
   writeRetry,
 } from '@boxxy/dispatch';
-import type { DispatchStore, StoreTransaction } from '@boxxy/dispatch';
-import type { Evaluator, EvaluatorHost, FlowFault, Version } from '@boxxy/engine';
+import type { DispatchStore, FiledBy, StoreTransaction } from '@boxxy/dispatch';
+import { buildMockStartRequest } from '@boxxy/dispatch/test-utils/build-mock-start-request';
+import { buildMockUsage } from '@boxxy/dispatch/test-utils/build-mock-usage';
+import { createScriptedWorker } from '@boxxy/dispatch/test-utils/create-scripted-worker';
+import type { ScriptedWorker } from '@boxxy/dispatch/test-utils/create-scripted-worker';
+import type { Evaluator, EvaluatorHost, FlowFault, TimedRequest, Version } from '@boxxy/engine';
 import { definePool } from '@boxxy/kit';
 import type { ItemVersion } from '@boxxy/model';
 import { createVersions } from '@boxxy/versions';
@@ -21,9 +29,12 @@ import { buildNoteDeployment } from '@boxxy/versions/test-utils/build-note-deplo
 import { buildSourceBundler } from '@boxxy/versions/test-utils/build-source-bundler';
 import { buildSourceFiles } from '@boxxy/versions/test-utils/build-source-files';
 import { createInProcessHost } from '@boxxy/versions/test-utils/create-in-process-host';
+import { createScriptedEvaluator } from '@boxxy/versions/test-utils/create-scripted-evaluator';
+import type { ScriptedAnswer } from '@boxxy/versions/test-utils/create-scripted-evaluator';
 import invariant from 'tiny-invariant';
 import { createSQLiteStore } from '../create-sqlite-store.ts';
 import { createTestStoreDatabase } from '../test-utils/create-test-store-database.ts';
+import { seedReturnedAttempt } from '../test-utils/seed-returned-attempt.ts';
 
 async function setupTest() {
   const sqlite = await createTestStoreDatabase();
@@ -51,7 +62,13 @@ async function setupTest() {
   const versions = createVersions({
     bundler: buildSourceBundler(),
     host,
-    installed: { workers: ['writer'], functions: [], processes: [], reporters: ['notify'] },
+    installed: {
+      workers: ['writer'],
+      functions: [],
+      processes: [],
+      reporters: ['notify'],
+      events: [],
+    },
     judges: [],
     acceptsDrafts: false,
   });
@@ -60,7 +77,13 @@ async function setupTest() {
     store.withTransaction(work);
 
   let transactions = 0;
+  const readOpenAttempts = () => read((transaction) => transaction.readOpenAttempts());
   const timeouts = createEvaluationTimeouts();
+
+  const policy = {
+    limits: [],
+    pools: [definePool({ name: 'all', takes: {}, order: () => [] })],
+  };
 
   const buildRefresh = (live: Version, now: number) => ({
     store,
@@ -91,11 +114,18 @@ async function setupTest() {
     return put.value;
   };
 
+  // the refresh loop until no item is stale, as the server's loop runs it
+  const refreshAll = async (live: Version, now: number) => {
+    for (let stale = 1; stale > 0;) {
+      stale = await runRefresh(buildRefresh(live, now));
+    }
+  };
+
   return {
     store,
     versions,
     timeouts,
-    timedOut: { kind: 'timed-out', limitMs: 100 } satisfies FlowFault,
+    timedOut: { kind: 'timed-out', limitMs: 100, request: 'evaluate' } satisfies FlowFault,
     query: (statement: string) => sqlite.query(statement).all(),
 
     // a live version whose flow starts `draft/1` and waits, unless `options` gives another `run`
@@ -116,6 +146,24 @@ async function setupTest() {
         }`,
       }),
 
+    // a live version whose `parent` note files one child note and starts `draft/1` in one
+    // evaluation, so its refresh routes the child and places the run; the child ends at once
+    putFilingDraftingLive: () =>
+      putLive({
+        run: `async (item, steps, tools) => {
+          if (item.fields.brief !== 'parent') {
+            return kit.end('child done');
+          }
+
+          const child = tools.items.file('note', 'child/1', { title: 'Child', fields: { brief: 'child' } });
+          const drafted = steps.draft.start('draft/1', { brief: item.fields.brief });
+
+          await Promise.all([child, drafted]);
+
+          return kit.end('parent done');
+        }`,
+      }),
+
     file: (live: Version, item: FiledNote) =>
       fileItem({
         store,
@@ -123,7 +171,7 @@ async function setupTest() {
         item: { key: item.key, type: 'note', title: 'A note', body: null, fields: item.fields },
         version: item.version ?? { kind: 'live' },
         live: live.hash,
-        filedBy: { by: 'person', who: 'tester' },
+        filedBy: item.filedBy ?? { by: 'person', who: 'tester' },
         try: item.try ?? null,
         now: item.now,
       }),
@@ -135,12 +183,7 @@ async function setupTest() {
 
     refresh: (live: Version, now: number) => runRefresh(buildRefresh(live, now)),
 
-    // the refresh loop until no item is stale, as the server's loop runs it
-    refreshAll: async (live: Version, now: number) => {
-      for (let stale = 1; stale > 0;) {
-        stale = await runRefresh(buildRefresh(live, now));
-      }
-    },
+    refreshAll,
 
     // the refresh loop, with a store that counts each stored evaluation, and an evaluator that runs
     // `during` before it answers the item's first evaluation
@@ -215,6 +258,62 @@ async function setupTest() {
       return stale;
     },
 
+    // one refresh per request, where an evaluator answers the first call of that request in its
+    // refresh as timed out, and answers every other call as the versions do
+    refreshTimingOutEach: async (
+      live: Version,
+      nowMs: number,
+      requests: readonly TimedRequest[],
+    ) => {
+      for (const request of requests) {
+        let isTimingOut = true;
+        const timedOut: FlowFault = { kind: 'timed-out', limitMs: 100, request };
+
+        // true once, for the first call of the request that times out in this refresh
+        const isTimedOut = (called: TimedRequest) => {
+          if (!isTimingOut || called !== request) {
+            return false;
+          }
+
+          isTimingOut = false;
+
+          return true;
+        };
+
+        const evaluator: Pick<Evaluator, 'evaluate' | 'route' | 'order'> = {
+          evaluate: (evaluated) =>
+            isTimedOut('evaluate')
+              ? Promise.resolve({
+                  intents: [],
+                  verdict: { kind: 'hold', reason: 'flow fault', key: null },
+                  reads: [],
+                  awaits: [],
+                  faults: [timedOut],
+                })
+              : versions.evaluate(evaluated),
+          route: (routed) =>
+            isTimedOut('route')
+              ? Promise.resolve({ ok: false, failure: timedOut })
+              : versions.route(routed),
+          order: (ordered) =>
+            isTimedOut('order')
+              ? Promise.resolve({ ok: false, failure: timedOut })
+              : versions.order(ordered),
+        };
+
+        await runRefresh({ ...buildRefresh(live, nowMs), evaluator });
+      }
+    },
+
+    // the item's stored evaluation and faults, as `item.why` reads them
+    readWhy: async (key: string) => {
+      const why = await readWhy({ store, key, policy: { limits: [], pools: [] } });
+
+      invariant(why.kind === 'why', `the store holds no item ${key}`);
+
+      return { verdict: why.evaluation.verdict, faults: why.faults };
+    },
+
     // one refresh, where an evaluator times out on every evaluation and runs `during` before it
     // answers the `at`th; answers how many evaluations ran
     refreshTimingOut: async (
@@ -239,7 +338,7 @@ async function setupTest() {
             verdict: { kind: 'hold', reason: 'flow fault', key: null },
             reads: [],
             awaits: [],
-            faults: [{ kind: 'timed-out', limitMs: 100 }],
+            faults: [{ kind: 'timed-out', limitMs: 100, request: 'evaluate' }],
           };
         },
       };
@@ -291,18 +390,49 @@ async function setupTest() {
     readTransactionCount: () => transactions,
 
     // takes the first wanted run into a `starting` attempt
-    claim: (now: number) =>
+    claim: (nowMs: number) =>
       claimNext({
         store,
-        policy: { limits: [], pools: [definePool({ name: 'all', takes: {}, order: () => [] })] },
+        policy,
         readWorkerPlugin: () => ({ plugin: 'writing', settings: {} }),
-        now,
+        now: nowMs,
       }),
 
+    seed: {
+      returnedAttempt: (nowMs: number) => seedReturnedAttempt(store, { nowMs }),
+    },
+
+    retry: (item: string, key: string, live: Version, nowMs: number) =>
+      retryRun({ store, item, key, by: 'owner', live: live.hash, now: nowMs }),
+
+    // the whole why of an item, with runs placed in the one pool
+    readPlacedWhy: (item: string) => readWhy({ store, key: item, policy }),
+
     readEvaluation: (item: string) => read((transaction) => transaction.readEvaluation(item)),
-    readOpenAttempts: () => read((transaction) => transaction.readOpenAttempts()),
+    readOpenAttempts,
+
+    tickOpenAttempt: async (worker: ScriptedWorker, nowMs: number) => {
+      const [attempt] = await readOpenAttempts();
+
+      invariant(attempt !== undefined, 'the store holds no open attempt');
+
+      await runAttemptTick({
+        store,
+        worker,
+        attempt,
+        timeoutMinutes: null,
+        now: nowMs,
+        plugin: 'writing',
+        pluginSettings: {},
+        readStartRequest: () =>
+          Promise.resolve(buildMockStartRequest({ attemptId: attempt.attemptId })),
+        parseOutcome: (_attempt, _outcome, value) => Promise.resolve({ ok: true, value }),
+      });
+    },
     readItem: (key: string) => read((transaction) => transaction.readItem(key)),
     readItems: () => read((transaction) => transaction.readItems({})),
+    readItemsOf: (source: string) =>
+      read((transaction) => transaction.readItems({ live: true, source })),
     readHistory: (item: string) => read((transaction) => transaction.readHistory(item)),
     readStaleItems: () => read((transaction) => transaction.readStaleItems()),
     readAwaitingItems: (item?: string) =>
@@ -318,6 +448,7 @@ interface FiledNote {
   readonly fields: Readonly<Record<string, unknown>>;
   readonly version?: ItemVersion;
   readonly try?: string;
+  readonly filedBy?: FiledBy;
   readonly now: number;
 }
 
@@ -389,6 +520,351 @@ test('#fileItem files nothing when the item type refuses the fields', async () =
   });
 
   const item = await ctx.readItem('note-1');
+
+  expect(item).toBeNull();
+});
+
+test('#fileItem files the item with one item.filed when its route times out twice and then routes', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.putLive();
+
+  const scripted = createScriptedEvaluator(ctx.versions, { route: ['timed-out', 'timed-out'] });
+
+  const filed = await fileItem({
+    store: ctx.store,
+    evaluator: scripted,
+    item: {
+      key: 'note-1',
+      type: 'note',
+      title: 'A note',
+      body: null,
+      fields: { brief: 'Say hello' },
+    },
+    version: { kind: 'live' },
+    live: live.hash,
+    filedBy: { by: 'person', who: 'tester' },
+    try: null,
+    now: 1000,
+  });
+
+  expect(filed).toStrictEqual({ kind: 'filed', flow: 'write' });
+
+  const item = await ctx.readItem('note-1');
+
+  invariant(item !== null, 'the filing stored no item');
+
+  expect(item.flow).toBe('write');
+
+  const facts = await ctx.readFacts();
+
+  expect(facts).toStrictEqual([
+    {
+      sequence: 1,
+      type: 'item.filed',
+      item: 'note-1',
+      at: '1970-01-01T00:00:01.000Z',
+      version: live.hash,
+      try: false,
+      itemType: 'note',
+      flow: 'write',
+      filedBy: { by: 'person', who: 'tester' },
+      runsOn: 'live',
+      copyOf: null,
+    },
+  ]);
+});
+
+test('#fileItem files nothing and refuses with the timed-out fault when its route times out 3 times', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.putLive();
+
+  const scripted = createScriptedEvaluator(ctx.versions, {
+    route: ['timed-out', 'timed-out', 'timed-out'],
+  });
+
+  const filed = await fileItem({
+    store: ctx.store,
+    evaluator: scripted,
+    item: {
+      key: 'note-1',
+      type: 'note',
+      title: 'A note',
+      body: null,
+      fields: { brief: 'Say hello' },
+    },
+    version: { kind: 'live' },
+    live: live.hash,
+    filedBy: { by: 'person', who: 'tester' },
+    try: null,
+    now: 1000,
+  });
+
+  expect({ filed, routes: scripted.readSendCount('route') }).toStrictEqual({
+    filed: { kind: 'refused', fault: { kind: 'timed-out', limitMs: 100, request: 'route' } },
+    routes: 3,
+  });
+
+  const facts = await ctx.readFacts();
+
+  expect(facts).toStrictEqual([]);
+});
+
+test.each(['route', 'evaluate'] as const)(
+  '#fileCopy files the copy when its %s times out twice and then answers',
+  async (request) => {
+    const ctx = await setupTest();
+    const live = await ctx.putLive();
+
+    await ctx.file(live, { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 });
+    await ctx.refresh(live, 2000);
+    await ctx.claim(3000);
+
+    const scripted = createScriptedEvaluator(ctx.versions, {
+      [request]: ['timed-out', 'timed-out'],
+    });
+
+    const copied = await fileCopy({
+      store: ctx.store,
+      evaluator: scripted,
+      key: 'try/t_1',
+      from: 'note-1',
+      at: 'draft/1',
+      version: live.hash,
+      filedBy: { by: 'person', who: 'tester' },
+      try: 't_1',
+      now: 4000,
+    });
+
+    expect(copied).toStrictEqual({ kind: 'filed', flow: 'write' });
+
+    const item = await ctx.readItem('try/t_1');
+
+    invariant(item !== null, 'the copy was not stored');
+
+    expect(item.copy).toStrictEqual({ from: 'note-1', at: 'draft/1', through: 0, rerun: null });
+  },
+);
+
+test.each(['route', 'evaluate'] as const)(
+  '#fileCopy files nothing and refuses with the timed-out fault when its %s times out 3 times',
+  async (request) => {
+    const ctx = await setupTest();
+    const live = await ctx.putLive();
+
+    await ctx.file(live, { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 });
+    await ctx.refresh(live, 2000);
+    await ctx.claim(3000);
+
+    const scripted = createScriptedEvaluator(ctx.versions, {
+      [request]: ['timed-out', 'timed-out', 'timed-out'],
+    });
+
+    const copied = await fileCopy({
+      store: ctx.store,
+      evaluator: scripted,
+      key: 'try/t_1',
+      from: 'note-1',
+      at: 'draft/1',
+      version: live.hash,
+      filedBy: { by: 'person', who: 'tester' },
+      try: 't_1',
+      now: 4000,
+    });
+
+    expect({ copied, sends: scripted.readSendCount(request) }).toStrictEqual({
+      copied: {
+        kind: 'refused',
+        itemType: 'note',
+        fault: { kind: 'timed-out', limitMs: 100, request },
+      },
+      sends: 3,
+    });
+
+    const item = await ctx.readItem('try/t_1');
+
+    expect(item).toBeNull();
+  },
+);
+
+test("#fileCopy refuses with the replay's timeout when its route already timed out twice", async () => {
+  const ctx = await setupTest();
+  const live = await ctx.putLive();
+
+  await ctx.file(live, { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 });
+  await ctx.refresh(live, 2000);
+  await ctx.claim(3000);
+
+  const scripted = createScriptedEvaluator(ctx.versions, {
+    route: ['timed-out', 'timed-out'],
+    evaluate: ['timed-out'],
+  });
+
+  const copied = await fileCopy({
+    store: ctx.store,
+    evaluator: scripted,
+    key: 'try/t_1',
+    from: 'note-1',
+    at: 'draft/1',
+    version: live.hash,
+    filedBy: { by: 'person', who: 'tester' },
+    try: 't_1',
+    now: 4000,
+  });
+
+  expect({ copied, replays: scripted.readSendCount('evaluate') }).toStrictEqual({
+    copied: {
+      kind: 'refused',
+      itemType: 'note',
+      fault: { kind: 'timed-out', limitMs: 100, request: 'evaluate' },
+    },
+    replays: 1,
+  });
+
+  const item = await ctx.readItem('try/t_1');
+
+  expect(item).toBeNull();
+});
+
+test('#fileCopy sends a replay that timed out again, stops once it throws, and files nothing', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.putLive();
+
+  await ctx.file(live, { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 });
+  await ctx.refresh(live, 2000);
+  await ctx.claim(3000);
+
+  const scripted = createScriptedEvaluator(ctx.versions, {
+    evaluate: ['timed-out', 'threw', 'pass-through'],
+  });
+
+  const copied = await fileCopy({
+    store: ctx.store,
+    evaluator: scripted,
+    key: 'try/t_1',
+    from: 'note-1',
+    at: 'draft/1',
+    version: live.hash,
+    filedBy: { by: 'person', who: 'tester' },
+    try: 't_1',
+    now: 4000,
+  });
+
+  expect({ copied, replays: scripted.readSendCount('evaluate') }).toStrictEqual({
+    copied: { kind: 'not-wanted' },
+    replays: 2,
+  });
+
+  const item = await ctx.readItem('try/t_1');
+
+  expect(item).toBeNull();
+});
+
+test("#fileCopy names the chain's first key when a replay at an earlier run of the chain times out twice and then answers", async () => {
+  const ctx = await setupTest();
+
+  const live = await ctx.putLive({
+    canContinue: true,
+    run: "async (item, steps) => { const one = steps.draft.start('draft/1', { brief: item.fields.brief }); const two = steps.draft.start('draft/2', { brief: 'again' }, { continues: 'draft/1' }); const three = steps.draft.start('draft/3', { brief: 'once more' }, { continues: 'draft/2' }); await Promise.all([one, two, three]); }",
+  });
+
+  const worker = createScriptedWorker({
+    starts: [
+      { kind: 'started', session: 'ses_1', recorded: {} },
+      { kind: 'started', session: 'ses_2', recorded: {} },
+    ],
+    readings: [
+      { kind: 'done', outcome: 'drafted', value: { text: 'Hello' }, usage: buildMockUsage() },
+      { kind: 'done', outcome: 'drafted', value: { text: 'Hello again' }, usage: buildMockUsage() },
+    ],
+  });
+
+  await ctx.file(live, { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 });
+  await ctx.refresh(live, 2000);
+  await ctx.claim(3000);
+  await ctx.tickOpenAttempt(worker, 4000);
+  await ctx.tickOpenAttempt(worker, 4000);
+  await ctx.refresh(live, 5000);
+  await ctx.claim(6000);
+  await ctx.tickOpenAttempt(worker, 7000);
+  await ctx.tickOpenAttempt(worker, 7000);
+  await ctx.refresh(live, 8000);
+  await ctx.claim(9000);
+
+  const scripted = createScriptedEvaluator(ctx.versions, {
+    evaluate: ['pass-through', 'timed-out', 'timed-out', 'pass-through'],
+  });
+
+  const copied = await fileCopy({
+    store: ctx.store,
+    evaluator: scripted,
+    key: 'try/t_1',
+    from: 'note-1',
+    at: 'draft/3',
+    version: live.hash,
+    filedBy: { by: 'person', who: 'tester' },
+    try: 't_1',
+    now: 10_000,
+  });
+
+  expect(copied).toStrictEqual({ kind: 'continues', continues: 'draft/2', first: 'draft/1' });
+});
+
+test.each<[string, readonly ScriptedAnswer[]]>([
+  [
+    'a replay at an earlier run of the chain times out 3 times',
+    ['pass-through', 'timed-out', 'timed-out', 'timed-out'],
+  ],
+  [
+    'its own replay times out twice and one at an earlier run of the chain times out once',
+    ['timed-out', 'timed-out', 'pass-through', 'timed-out'],
+  ],
+])('#fileCopy refuses with the timed-out fault when %s', async (_case, evaluate) => {
+  const ctx = await setupTest();
+
+  const live = await ctx.putLive({
+    canContinue: true,
+    run: "async (item, steps) => { const one = steps.draft.start('draft/1', { brief: item.fields.brief }); const two = steps.draft.start('draft/2', { brief: 'again' }, { continues: 'draft/1' }); await Promise.all([one, two]); }",
+  });
+
+  const worker = createScriptedWorker({
+    starts: [{ kind: 'started', session: 'ses_1', recorded: {} }],
+    readings: [
+      { kind: 'done', outcome: 'drafted', value: { text: 'Hello' }, usage: buildMockUsage() },
+    ],
+  });
+
+  await ctx.file(live, { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 });
+  await ctx.refresh(live, 2000);
+  await ctx.claim(3000);
+  await ctx.tickOpenAttempt(worker, 4000);
+  await ctx.tickOpenAttempt(worker, 4000);
+  await ctx.refresh(live, 5000);
+  await ctx.claim(6000);
+
+  const scripted = createScriptedEvaluator(ctx.versions, { evaluate });
+
+  const copied = await fileCopy({
+    store: ctx.store,
+    evaluator: scripted,
+    key: 'try/t_1',
+    from: 'note-1',
+    at: 'draft/2',
+    version: live.hash,
+    filedBy: { by: 'person', who: 'tester' },
+    try: 't_1',
+    now: 7000,
+  });
+
+  expect({ copied, replays: scripted.readSendCount('evaluate') }).toStrictEqual({
+    copied: {
+      kind: 'refused',
+      itemType: 'note',
+      fault: { kind: 'timed-out', limitMs: 100, request: 'evaluate' },
+    },
+    replays: 4,
+  });
+
+  const item = await ctx.readItem('try/t_1');
 
   expect(item).toBeNull();
 });
@@ -573,9 +1049,13 @@ test('#runRefresh evaluates a try parent again over its open scoped filing with 
 
   await ctx.refreshAll(live, 4000);
 
-  expect(
-    ctx.query("SELECT verdict, faults, filings FROM item_evaluations WHERE item = 'note-1'"),
-  ).toStrictEqual([{ verdict: '{"kind":"waiting"}', faults: '[]', filings: '["try-7/child/1"]' }]);
+  expect({
+    why: await ctx.readWhy('note-1'),
+    filings: ctx.query("SELECT filings FROM item_evaluations WHERE item = 'note-1'"),
+  }).toStrictEqual({
+    why: { verdict: { kind: 'waiting' }, faults: [] },
+    filings: [{ filings: '["try-7/child/1"]' }],
+  });
 });
 
 test('#runRefresh keeps a try step whose key starts with the try id going after its claim', async () => {
@@ -656,9 +1136,9 @@ test('#runRefresh writes nothing for an evaluation that ran out of time, and eva
 
   await ctx.refreshAll(live, 3000);
 
-  expect(
-    ctx.query("SELECT verdict, faults FROM item_evaluations WHERE item = 'note-1'"),
-  ).toStrictEqual([{ verdict: '{"kind":"waiting"}', faults: '[]' }]);
+  const why = await ctx.readWhy('note-1');
+
+  expect(why).toStrictEqual({ verdict: { kind: 'waiting' }, faults: [] });
 });
 
 test('#runRefresh holds an item whose evaluation ran out of time 3 times in a row', async () => {
@@ -668,14 +1148,12 @@ test('#runRefresh holds an item whose evaluation ran out of time 3 times in a ro
   await ctx.file(live, { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 });
   await ctx.refreshFaulting(live, 2000, [ctx.timedOut, ctx.timedOut, ctx.timedOut]);
 
-  expect(
-    ctx.query("SELECT verdict, faults FROM item_evaluations WHERE item = 'note-1'"),
-  ).toStrictEqual([
-    {
-      verdict: '{"kind":"hold","reason":"flow fault","key":null}',
-      faults: '[{"kind":"timed-out","limitMs":100}]',
-    },
-  ]);
+  const why = await ctx.readWhy('note-1');
+
+  expect(why).toStrictEqual({
+    verdict: { kind: 'hold', reason: 'flow fault', key: null },
+    faults: [{ kind: 'timed-out', limitMs: 100, request: 'evaluate' }],
+  });
 
   const staleItems = await ctx.readStaleItems();
 
@@ -692,9 +1170,9 @@ test('#runRefresh counts only the timeouts in a row, so an evaluation that finis
   await ctx.store.withTransaction((transaction) => transaction.writeLiveChange('other'));
   await ctx.refreshFaulting(live, 4000, [ctx.timedOut, ctx.timedOut]);
 
-  expect(
-    ctx.query("SELECT verdict, faults FROM item_evaluations WHERE item = 'note-1'"),
-  ).toStrictEqual([{ verdict: '{"kind":"waiting"}', faults: '[]' }]);
+  const why = await ctx.readWhy('note-1');
+
+  expect(why).toStrictEqual({ verdict: { kind: 'waiting' }, faults: [] });
 });
 
 test('#runRefresh keeps the timeout count when an edit discards the hold it wrote for the third', async () => {
@@ -741,10 +1219,88 @@ test('#runRefresh forgets the timeouts of an item that closes before its next ev
 
   await ctx.refresh(live, 4000);
 
-  expect(ctx.timeouts.record('note-1')).toBe(1);
+  expect(ctx.timeouts.read('note-1')).toBe(0);
 });
 
-test('#runRefresh holds at once an item whose version fails to load', async () => {
+test.each(['evaluate', 'route', 'order'] as const)(
+  '#runRefresh writes nothing when its %s request ran out of time, and evaluates the item again',
+  async (request) => {
+    const ctx = await setupTest();
+    const live = await ctx.putFilingDraftingLive();
+
+    await ctx.file(live, { key: 'note-1', fields: { brief: 'parent' }, now: 1000 });
+    await ctx.refreshTimingOutEach(live, 2000, [request]);
+
+    const afterTimeout = {
+      evaluation: await ctx.readEvaluation('note-1'),
+      staleItems: await ctx.readStaleItems(),
+    };
+
+    await ctx.refreshAll(live, 3000);
+
+    expect({
+      afterTimeout,
+      why: await ctx.readWhy('note-1'),
+      staleItems: await ctx.readStaleItems(),
+    }).toStrictEqual({
+      afterTimeout: { evaluation: null, staleItems: ['note-1'] },
+      why: { verdict: { kind: 'waiting' }, faults: [] },
+      staleItems: [],
+    });
+  },
+);
+
+test.each(['evaluate', 'route', 'order'] as const)(
+  '#runRefresh holds an item whose %s request ran out of time 3 times in a row, and why shows the fault',
+  async (request) => {
+    const ctx = await setupTest();
+    const live = await ctx.putFilingDraftingLive();
+
+    await ctx.file(live, { key: 'note-1', fields: { brief: 'parent' }, now: 1000 });
+    await ctx.refreshTimingOutEach(live, 2000, [request, request, request]);
+
+    expect({
+      why: await ctx.readWhy('note-1'),
+      staleItems: await ctx.readStaleItems(),
+    }).toStrictEqual({
+      why: {
+        verdict: { kind: 'hold', reason: 'flow fault', key: null },
+        faults: [{ kind: 'timed-out', limitMs: 100, request }],
+      },
+      staleItems: [],
+    });
+  },
+);
+
+test('#runRefresh counts the timeouts of different requests in one row, and holds at the third', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.putFilingDraftingLive();
+
+  await ctx.file(live, { key: 'note-1', fields: { brief: 'parent' }, now: 1000 });
+  await ctx.refreshTimingOutEach(live, 2000, ['evaluate', 'route']);
+
+  const afterSecond = {
+    evaluation: await ctx.readEvaluation('note-1'),
+    staleItems: await ctx.readStaleItems(),
+  };
+
+  await ctx.refreshTimingOutEach(live, 3000, ['order']);
+
+  expect({
+    afterSecond,
+    why: await ctx.readWhy('note-1'),
+    staleItems: await ctx.readStaleItems(),
+  }).toStrictEqual({
+    afterSecond: { evaluation: null, staleItems: ['note-1'] },
+    why: {
+      verdict: { kind: 'hold', reason: 'flow fault', key: null },
+      faults: [{ kind: 'timed-out', limitMs: 100, request: 'order' }],
+    },
+    staleItems: [],
+  });
+});
+
+test('#runRefresh holds at once an item whose version fails to load, with the evaluator lost', async () => {
   const ctx = await setupTest();
   const live = await ctx.putLive();
 
@@ -754,14 +1310,12 @@ test('#runRefresh holds at once an item whose version fails to load', async () =
 
   await ctx.refresh(live, 2000);
 
-  expect(
-    ctx.query("SELECT verdict, faults FROM item_evaluations WHERE item = 'note-1'"),
-  ).toStrictEqual([
-    {
-      verdict: '{"kind":"hold","reason":"flow fault","key":null}',
-      faults: '[{"kind":"threw","message":"the bundle failed to load"}]',
-    },
-  ]);
+  const why = await ctx.readWhy('note-1');
+
+  expect(why).toStrictEqual({
+    verdict: { kind: 'hold', reason: 'flow fault', key: null },
+    faults: [{ kind: 'evaluator-lost', message: 'the bundle failed to load' }],
+  });
 });
 
 test('#runRefresh holds a parent whose filing the item type refuses, and files nothing', async () => {
@@ -774,15 +1328,18 @@ test('#runRefresh holds a parent whose filing the item type refuses, and files n
   await ctx.file(live, { key: 'note-1', fields: { brief: 'parent' }, now: 1000 });
   await ctx.refreshAll(live, 2000);
 
-  expect(
-    ctx.query("SELECT verdict, faults FROM item_evaluations WHERE item = 'note-1'"),
-  ).toStrictEqual([
-    {
-      verdict: '{"kind":"hold","reason":"flow fault","key":null}',
-      faults:
-        '[{"kind":"filing-refused","key":"child/1","issues":["fields.brief: Invalid input: expected string, received number"]}]',
-    },
-  ]);
+  const why = await ctx.readWhy('note-1');
+
+  expect(why).toStrictEqual({
+    verdict: { kind: 'hold', reason: 'flow fault', key: null },
+    faults: [
+      {
+        kind: 'filing-refused',
+        key: 'child/1',
+        issues: ['fields.brief: Invalid input: expected string, received number'],
+      },
+    ],
+  });
 
   const child = await ctx.readItem('child/1');
 
@@ -805,16 +1362,22 @@ test('#runRefresh holds a try parent whose filing key a live item holds, and bin
 
   await ctx.refreshAll(live, 2000);
 
-  expect(
-    ctx.query("SELECT verdict, faults, filings FROM item_evaluations WHERE item = 'note-1'"),
-  ).toStrictEqual([
-    {
-      verdict: '{"kind":"hold","reason":"flow fault","key":null}',
-      faults:
-        '[{"kind":"filing-refused","key":"child/1","issues":["the item trial/child/1 runs outside the try of the item that files it"]}]',
-      filings: '[]',
+  expect({
+    why: await ctx.readWhy('note-1'),
+    filings: ctx.query("SELECT filings FROM item_evaluations WHERE item = 'note-1'"),
+  }).toStrictEqual({
+    why: {
+      verdict: { kind: 'hold', reason: 'flow fault', key: null },
+      faults: [
+        {
+          kind: 'filing-refused',
+          key: 'child/1',
+          issues: ['the item trial/child/1 runs outside the try of the item that files it'],
+        },
+      ],
     },
-  ]);
+    filings: [{ filings: '[]' }],
+  });
 });
 
 test('#runRefresh binds a filing to the ended item that holds its key, whatever the filing fields', async () => {
@@ -932,14 +1495,15 @@ test('#runRefresh keeps a filing bound to its key through an evaluation that fau
 
   await ctx.refreshAll(live, 6000);
 
-  expect(
-    ctx.query("SELECT faults, filings FROM item_evaluations WHERE item = 'note-1'"),
-  ).toStrictEqual([
-    {
-      faults: '[{"kind":"key-reused","key":"same","held":"filing","asked":"step draft"}]',
-      filings: '["same"]',
-    },
-  ]);
+  const why = await ctx.readWhy('note-1');
+
+  expect({
+    faults: why.faults,
+    filings: ctx.query("SELECT filings FROM item_evaluations WHERE item = 'note-1'"),
+  }).toStrictEqual({
+    faults: [{ kind: 'key-reused', key: 'same', held: 'filing', asked: 'step draft' }],
+    filings: [{ filings: '["same"]' }],
+  });
 });
 
 test('#runRefresh writes each report entry with report.sent, and evaluates the item again until it writes none', async () => {
@@ -1659,4 +2223,196 @@ test('#runRefresh keeps a try item held when its draft expires and a message lan
     verdict: { kind: 'hold', reason: 'draft expired', key: null },
     wanted: [],
   });
+});
+
+test('#runRefresh holds an item whose run used up its returns, naming the newest return reason', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.putLive({ returnedMax: 2 });
+
+  await ctx.file(live, { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 });
+  await ctx.refreshAll(live, 1000);
+  await ctx.seed.returnedAttempt(1000);
+  await ctx.refreshAll(live, 1000);
+  await ctx.seed.returnedAttempt(1_000_000);
+  await ctx.refreshAll(live, 1_001_000);
+
+  const evaluation = await ctx.readEvaluation('note-1');
+
+  const stored = { verdict: evaluation?.verdict, wanted: await ctx.readWantedRuns() };
+
+  expect(stored).toStrictEqual({
+    verdict: { kind: 'hold', reason: 'returns used up: host-unavailable', key: 'draft/1' },
+    wanted: [],
+  });
+});
+
+test('#retryRun reopens a key that used up its returns', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.putLive({ returnedMax: 2 });
+
+  await ctx.file(live, { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 });
+  await ctx.refreshAll(live, 1000);
+  await ctx.seed.returnedAttempt(1000);
+  await ctx.refreshAll(live, 1000);
+  await ctx.seed.returnedAttempt(1_000_000);
+  await ctx.refreshAll(live, 1_000_000);
+
+  const retried = await ctx.retry('note-1', 'draft/1', live, 5_000_000);
+
+  expect(retried).toStrictEqual({ kind: 'retried' });
+});
+
+test('#retryRun reopens a key whose returns ran out again after an earlier retry', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.putLive({ returnedMax: 2 });
+
+  await ctx.file(live, { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 });
+  await ctx.refreshAll(live, 1000);
+  await ctx.seed.returnedAttempt(1000);
+  await ctx.refreshAll(live, 1000);
+  await ctx.seed.returnedAttempt(1_000_000);
+  await ctx.refreshAll(live, 1_000_000);
+  await ctx.retry('note-1', 'draft/1', live, 5_000_000);
+  await ctx.refreshAll(live, 5_000_000);
+  await ctx.seed.returnedAttempt(10_000_000);
+  await ctx.refreshAll(live, 10_000_000);
+  await ctx.seed.returnedAttempt(11_000_000);
+  await ctx.refreshAll(live, 11_000_000);
+
+  const retried = await ctx.retry('note-1', 'draft/1', live, 20_000_000);
+
+  expect(retried).toStrictEqual({ kind: 'retried' });
+});
+
+test('#claimNext takes the run of a key reopened after its returns ran out again', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.putLive({ returnedMax: 2 });
+
+  await ctx.file(live, { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 });
+  await ctx.refreshAll(live, 1000);
+  await ctx.seed.returnedAttempt(1000);
+  await ctx.refreshAll(live, 1000);
+  await ctx.seed.returnedAttempt(1_000_000);
+  await ctx.refreshAll(live, 1_000_000);
+  await ctx.retry('note-1', 'draft/1', live, 5_000_000);
+  await ctx.refreshAll(live, 5_000_000);
+  await ctx.seed.returnedAttempt(10_000_000);
+  await ctx.refreshAll(live, 10_000_000);
+  await ctx.seed.returnedAttempt(11_000_000);
+  await ctx.refreshAll(live, 11_000_000);
+  await ctx.retry('note-1', 'draft/1', live, 20_000_000);
+  await ctx.refreshAll(live, 20_000_000);
+
+  const claimed = await ctx.claim(20_000_000);
+
+  expect(claimed).toStrictEqual({
+    kind: 'claimed',
+    attemptId: expect.any(String),
+    item: 'note-1',
+    key: 'draft/1',
+    pool: 'all',
+  });
+});
+
+test('#readWhy names the reason of the newest return of a run that waits after it', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.putLive({ returnedMax: 2 });
+
+  await ctx.file(live, { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 });
+  await ctx.refreshAll(live, 1000);
+  await ctx.seed.returnedAttempt(1000);
+  await ctx.refreshAll(live, 1000);
+
+  const why = await ctx.readPlacedWhy('note-1');
+
+  expect(why).toStrictEqual({
+    kind: 'why',
+    itemVersion: { kind: 'live' },
+    evaluation: {
+      version: live.hash,
+      flow: 'write',
+      trigger: expect.any(Number),
+      verdict: { kind: 'waiting' },
+      reads: ['draft/1'],
+      awaits: [],
+    },
+    awaiting: [],
+    wanted: [
+      {
+        key: 'draft/1',
+        state: 'wanted',
+        pool: 'all',
+        ahead: 0,
+        limits: [],
+        returned: 'host-unavailable',
+      },
+    ],
+    faults: [],
+  });
+});
+
+test('#readWhy names no return for a run with none since its retry', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.putLive({ returnedMax: 2 });
+
+  await ctx.file(live, { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 });
+  await ctx.refreshAll(live, 1000);
+  await ctx.seed.returnedAttempt(1000);
+  await ctx.refreshAll(live, 1000);
+  await ctx.seed.returnedAttempt(1_000_000);
+  await ctx.refreshAll(live, 1_000_000);
+  await ctx.retry('note-1', 'draft/1', live, 5_000_000);
+  await ctx.refreshAll(live, 5_000_000);
+
+  const why = await ctx.readPlacedWhy('note-1');
+
+  expect(why).toStrictEqual({
+    kind: 'why',
+    itemVersion: { kind: 'live' },
+    evaluation: {
+      version: live.hash,
+      flow: 'write',
+      trigger: expect.any(Number),
+      verdict: { kind: 'waiting' },
+      reads: ['draft/1'],
+      awaits: [],
+    },
+    awaiting: [],
+    wanted: [
+      { key: 'draft/1', state: 'wanted', pool: 'all', ahead: 0, limits: [], returned: null },
+    ],
+    faults: [],
+  });
+});
+
+test('#readItems with a source reads the open items that source filed, oldest filing first', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.putLive();
+
+  const mine: FiledBy = { by: 'source', source: 'note-source' };
+
+  await ctx.file(live, { key: 'note/b', fields: { brief: 'b' }, filedBy: mine, now: 2000 });
+  await ctx.file(live, { key: 'note/a', fields: { brief: 'a' }, filedBy: mine, now: 1000 });
+  await ctx.file(live, { key: 'note/c', fields: { brief: 'c' }, filedBy: mine, now: 3000 });
+
+  await ctx.file(live, {
+    key: 'note/other',
+    fields: { brief: 'o' },
+    filedBy: { by: 'source', source: 'other-source' },
+    now: 1500,
+  });
+
+  await ctx.file(live, { key: 'note/person', fields: { brief: 'p' }, now: 1600 });
+
+  await closeItem({
+    store: ctx.store,
+    key: 'note/c',
+    reason: 'Not needed.',
+    live: live.hash,
+    now: 4000,
+  });
+
+  const items = await ctx.readItemsOf('note-source');
+
+  expect(items.map((item) => item.key)).toStrictEqual(['note/a', 'note/b']);
 });

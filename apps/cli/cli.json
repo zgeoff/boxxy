@@ -212,7 +212,7 @@
       "usage": "boxxy draft list"
     },
     "draft put": {
-      "usage": "boxxy draft put --base-commit <string>"
+      "usage": "boxxy draft put"
     },
     "history pull": {
       "flags": [
@@ -258,7 +258,7 @@
               },
               "fields": {
                 "additionalProperties": {},
-                "description": "The item's fields, as its item type's schema parsed them.",
+                "description": "The item's fields, as they were filed or last edited.",
                 "propertyNames": {
                   "type": "string"
                 },
@@ -348,6 +348,7 @@
           "type": "string"
         },
         {
+          "description": "The item's text, which the item's flow reads as its body, such as 'Logins loop after a password reset.'. It never goes in fields: fields with a body key are refused. Omit it to file an item with no text, or to keep the text on an edit.",
           "field": "body",
           "flag": "body",
           "fromFile": false,
@@ -424,6 +425,7 @@
           "type": "string"
         },
         {
+          "description": "The item's text, which the item's flow reads as its body, such as 'Logins loop after a password reset.'. It never goes in fields: fields with a body key are refused. Omit it to file an item with no text, or to keep the text on an edit.",
           "field": "body",
           "flag": "body",
           "fromFile": false,
@@ -433,7 +435,7 @@
           "type": "string"
         },
         {
-          "description": "The fields the item type's schema parses.",
+          "description": "The fields the item type's schema parses. The item's text goes in body, never here.",
           "field": "fields",
           "flag": "fields",
           "fromFile": false,
@@ -485,7 +487,7 @@
           },
           "fields": {
             "additionalProperties": {},
-            "description": "The item's fields, as its item type's schema parsed them.",
+            "description": "The item's fields, as they were filed or last edited.",
             "propertyNames": {
               "type": "string"
             },
@@ -758,6 +760,7 @@
           "type": "string"
         },
         {
+          "description": "The item's text, which the item's flow reads as its body, such as 'Logins loop after a password reset.'. It never goes in fields: fields with a body key are refused. Omit it to file an item with no text, or to keep the text on an edit.",
           "field": "body",
           "flag": "body",
           "fromFile": false,
@@ -1191,7 +1194,7 @@
           "type": "string"
         },
         {
-          "description": "The deployment's files: path to text.",
+          "description": "The deployment's files: each file's path to its text, with the entry at deployment.ts.",
           "field": "files",
           "flag": "files",
           "fromFile": false,
@@ -1294,6 +1297,25 @@
             },
             "type": "array"
           },
+          "faults": {
+            "description": "Each fault of that evaluation, which holds the item with `flow fault`.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "kind": {
+                  "description": "The kind of fault, such as `timed-out` or `threw`.",
+                  "type": "string"
+                },
+                "message": {
+                  "description": "What went wrong, such as `the route passed the 100 ms limit`.",
+                  "type": "string"
+                }
+              },
+              "required": ["kind", "message"],
+              "type": "object"
+            },
+            "type": "array"
+          },
           "flow": {
             "type": "string"
           },
@@ -1337,12 +1359,14 @@
                     {
                       "type": "null"
                     }
-                  ]
+                  ],
+                  "description": "How many fresh runs in the run's pool rank ahead of it and fit under the limits; null when the run is going or used up, or has no pool."
                 },
                 "key": {
                   "type": "string"
                 },
                 "limits": {
+                  "description": "Each full limit that counts the run while it waits; empty otherwise.",
                   "items": {
                     "additionalProperties": false,
                     "properties": {
@@ -1366,20 +1390,43 @@
                   "type": "array"
                 },
                 "pool": {
+                  "description": "The pool that takes the run; null when no pool takes it.",
                   "type": ["string", "null"]
+                },
+                "returned": {
+                  "anyOf": [
+                    {
+                      "description": "Why the attempt ended through no fault of the work.",
+                      "enum": ["capacity", "host-unavailable", "usage-limit", "lost"],
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The reason of the run's newest return since its latest retry, such as `host-unavailable`; null when it has none, or when the store recorded no reason for it."
                 },
                 "state": {
                   "enum": ["wanted", "going", "used-up"],
                   "type": "string"
                 }
               },
-              "required": ["key", "state", "pool", "ahead", "limits"],
+              "required": ["key", "state", "pool", "ahead", "limits", "returned"],
               "type": "object"
             },
             "type": "array"
           }
         },
-        "required": ["version", "flow", "trigger", "reads", "verdict", "awaits", "wanted"],
+        "required": [
+          "version",
+          "flow",
+          "trigger",
+          "reads",
+          "verdict",
+          "awaits",
+          "wanted",
+          "faults"
+        ],
         "type": "object"
       },
       "path": "item.why",

@@ -3,7 +3,7 @@ import { itemFiledSchema } from '@boxxy/model';
 import type { ItemVersion } from '@boxxy/model';
 import { isRecord } from '@zgeoff/std';
 import { sql } from 'kysely';
-import type { Kysely, Selectable } from 'kysely';
+import type { ExpressionBuilder, Kysely, Selectable } from 'kysely';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { parseJSON } from '../parse-json.ts';
@@ -80,6 +80,10 @@ export function buildItemCalls(db: Kysely<StoreTables>): ItemCalls {
         const state = read.live ? 'open' : 'ended';
 
         query = query.where('state', '=', state);
+      }
+
+      if (read.source !== undefined) {
+        query = query.where(buildSourceFilter(read.source));
       }
 
       const rows = await query.execute();
@@ -279,6 +283,16 @@ function toItemEnd(row: Selectable<StoreTables['items']>): StoredItem['ended'] {
   );
 
   return { reason: row.end_reason, value: parseJSON(row.end_value) };
+}
+
+// the items whose `filed_by` is the source of this name
+function buildSourceFilter(source: string) {
+  return (eb: ExpressionBuilder<StoreTables, 'items'>) => {
+    const by = eb.fn('json_extract', ['filed_by', eb.val('$.by')]);
+    const name = eb.fn('json_extract', ['filed_by', eb.val('$.source')]);
+
+    return eb.and([eb(by, '=', 'source'), eb(name, '=', source)]);
+  };
 }
 
 const filingsSchema = z.array(z.string());

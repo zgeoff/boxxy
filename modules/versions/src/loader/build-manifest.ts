@@ -1,6 +1,7 @@
 import type { DeploymentManifest, ManifestMatch } from '@boxxy/engine';
 import type { CheckedDeployment, Match } from '@boxxy/kit';
 import { z } from 'zod';
+import { buildFieldsSchema } from './build-fields-schema.ts';
 import { collectBindings } from './collect-bindings.ts';
 
 export function buildManifest(checked: CheckedDeployment): DeploymentManifest {
@@ -10,7 +11,7 @@ export function buildManifest(checked: CheckedDeployment): DeploymentManifest {
     itemTypes: [...checked.itemTypes.values()].map((itemType) => ({
       name: itemType.name,
       flow: itemType.flow?.name ?? null,
-      fields: z.toJSONSchema(itemType.schema, { io: 'input', unrepresentable: 'any' }),
+      fields: buildFieldsSchema(itemType.schema),
     })),
     recipes: [...checked.recipes.values()].map((recipe) => ({
       name: recipe.name,
@@ -30,6 +31,9 @@ export function buildManifest(checked: CheckedDeployment): DeploymentManifest {
       counts: toManifestMatch(limit.counts),
     })),
     pools: checked.pools.map((pool) => ({ name: pool.name, takes: toManifestMatch(pool.takes) })),
+    sources: [...checked.sources.values()].flatMap((source) =>
+      source.on.kind === 'event' ? [{ name: source.name, event: source.on.name }] : [],
+    ),
     pluginSettings: Object.fromEntries(checked.settings),
     contracts: checked.contracts,
     startOutcomes: Object.fromEntries(

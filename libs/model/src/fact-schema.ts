@@ -149,12 +149,16 @@ export const attemptClaimedSchema = buildEnvelopeSchema('attempt.claimed')
 
 export type AttemptClaimed = z.output<typeof attemptClaimedSchema>;
 
+export const returnReasonSchema = z
+  .enum(['capacity', 'host-unavailable', 'usage-limit', 'lost'])
+  .describe('Why the attempt ended through no fault of the work.');
+
+export type ReturnReason = z.output<typeof returnReasonSchema>;
+
 export const attemptReturnedSchema = buildEnvelopeSchema('attempt.returned')
   .extend({
     attempt: attemptRefSchema.describe('The attempt that ended.'),
-    reason: z
-      .enum(['capacity', 'host-unavailable', 'usage-limit', 'lost'])
-      .describe('Why the attempt ended through no fault of the work.'),
+    reason: returnReasonSchema,
     usage: usageSchema
       .nullable()
       .describe('What the attempt spent before it ended; null when it never started.'),

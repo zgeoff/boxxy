@@ -1,3 +1,4 @@
+import type { FlowFault } from '@boxxy/engine';
 import type { ItemVersion } from '@boxxy/model';
 import type { AwaitingItem, DispatchStore, EvaluationRead, Policy } from '../types.ts';
 import type { WantedState } from './collect-wanted-states.ts';
@@ -22,12 +23,15 @@ export type Why =
       // an ended item awaits none
       readonly awaiting: readonly AwaitingItem[];
       readonly wanted: WantedState[];
+
+      // the faults of the stored evaluation
+      readonly faults: readonly FlowFault[];
     }
   | { readonly kind: 'not-found' };
 
 // Reads why the item is where it is from stored data alone, in one store transaction: its stored
-// evaluation, the messages it awaits, and each of its runs with the runs ahead of it and each full
-// limit that counts it. It evaluates nothing.
+// evaluation, the messages it awaits, and each of its runs with the runs ahead of it, each full
+// limit that counts it and its newest return's reason. It evaluates nothing.
 export function readWhy(input: WhyInput): Promise<Why> {
   return input.store.withTransaction(async (transaction) => {
     const item = await transaction.readItem(input.key);
@@ -55,10 +59,12 @@ export function readWhy(input: WhyInput): Promise<Why> {
       attempts: await transaction.readOpenAttempts(),
       seatCounts: await transaction.readSeatCounts(),
       policy: input.policy,
+      returns: await transaction.readReturns(item.key),
     });
 
     const awaiting = await transaction.readAwaitingItems(item.key);
+    const faults = await transaction.readFaults(item.key);
 
-    return { kind: 'why', itemVersion: item.version, evaluation, awaiting, wanted };
+    return { kind: 'why', itemVersion: item.version, evaluation, awaiting, wanted, faults };
   });
 }

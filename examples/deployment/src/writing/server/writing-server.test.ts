@@ -6,7 +6,11 @@ import invariant from 'tiny-invariant';
 import { writingProcesses, writingServer } from './writing-server.ts';
 
 function setupTest() {
-  const server = writingServer();
+  const server = writingServer({
+    path: '/tmp/boxxy-test/pitches.jsonl',
+    pollMs: 1000,
+    log: () => {},
+  });
 
   const context = {
     signal: new AbortController().signal,

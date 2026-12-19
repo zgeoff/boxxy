@@ -26,23 +26,28 @@ delivery outside the store.
 
 ## From a request to a claim
 
-The CLI and MCP tools share the served API, except that `item.watch` has no MCP tool. Before
-executing a procedure, the server validates its input against the contract and runs middleware. A
-streamed procedure, such as `item.watch`, passes both once, when the caller connects. When the
-middleware chain refuses a call, the server records `call.refused` and skips the procedure. See
+The CLI and MCP tools share the served API, except that `item.watch`, `deployment.plan` and the
+`auth.*` procedures have no MCP tool. Before executing a procedure, the server validates its input
+against the contract and runs middleware. A streamed procedure, such as `item.watch`, passes both
+once, when the caller connects. When the middleware chain refuses a call, the server records
+`call.refused` and skips the procedure. See
 [access checks and delegated calls](system/access-control.md) before changing this boundary.
 
 With `item.file`, the caller gets confirmation of a new filing once the server commits the item and
-its filing fact. If middleware accepts the call and the key exists, the server returns
-`filed: false` even without a live version. To file a new key, the server needs a live version and
-must route the item successfully. Evaluate outside the write transaction. Discard results if the
-item's change count differs from what refresh read. See
+its filing fact. If middleware accepts the call, the fields hold no `body` key and the key exists,
+the server returns `filed: false` even without a live version. To file a new key, the server needs a
+live version and must route the item successfully. Evaluate outside the write transaction. Discard
+results if the item's change count differs from what refresh read. See
 [flow selection and replay](work/flow-replay.md).
 
 Dispatch claims stored wanted runs. It reserves seats and records the attempt and its claim fact in
 one transaction, so a worker starts from a committed claim. Dispatch uses the live version's
 [scheduling policy](work/scheduling.md) and the recipe from the version that produced the run. See
 how dispatch calls a worker and reconciles its reply in [attempts](work/attempts.md).
+
+A plug-in can also start a feed, which hands outside events to the server. The server fires the live
+deployment's sources on each event and files the items they return, with the same route and write as
+a caller's filing and with no middleware. See [item sources](work/item-sources.md).
 
 ## Processes
 
@@ -58,8 +63,8 @@ flowchart LR
     Hosts -->|According to worker| External[Commands or agent sessions]
 ```
 
-In the server install, wire the store, middleware and plug-in hosts into one server process. Hosted
-functions run in that process. The evaluator child processes run deployment code and return
+In the server install, wire the store, middleware, plug-in hosts and feeds into one server process.
+Hosted functions run in that process. The evaluator child processes run deployment code and return
 decisions over IPC. Keep attempt effects behind a worker host, and follow
 [evaluator isolation](deployment/evaluator-isolation.md) before enabling drafts.
 

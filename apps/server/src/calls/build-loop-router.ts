@@ -1,4 +1,5 @@
 import { fileCopy, fileItem } from '@boxxy/dispatch';
+import { findBodyInFields } from '@boxxy/engine';
 import type { AnyORPCError } from '@orpc/server';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
@@ -148,6 +149,15 @@ export function buildLoopRouter(
             const tryID = `t_${crypto.randomUUID().replaceAll('-', '').slice(0, 12)}`;
             const key = `try/${tryID}`;
 
+            // checked before the live version, so a try with misplaced text hears where it belongs
+            const misplaced = 'type' in input ? findBodyInFields(input.fields) : null;
+
+            if ('type' in input && misplaced !== null) {
+              throw options.errors.fields_refused({
+                message: `The item type ${input.type} refuses the fields: ${misplaced}`,
+              });
+            }
+
             // dispatch refreshes and claims nothing until the server keeps a live version again
             const live = getCallVersion(dependencies, { kind: 'live' });
 
@@ -176,6 +186,12 @@ export function buildLoopRouter(
                     data: { next: `boxxy history pull ${input.from}` },
                   }),
                 )
+                .with({ kind: 'body-in-fields' }, () =>
+                  options.errors.fields_refused({
+                    message: `The past item ${input.from} holds its text in fields.body, which no item filed now may hold, so a try can't copy it. File a fresh try on the draft with the text in the top-level body input.`,
+                    data: { next: 'boxxy try --help' },
+                  }),
+                )
                 .with({ kind: 'refused' }, (refused) =>
                   buildFilingRefusal(
                     refused.itemType,
@@ -185,13 +201,13 @@ export function buildLoopRouter(
                 )
                 .with({ kind: 'not-wanted' }, () =>
                   options.errors.try_key_not_wanted({
-                    message: `The draft's flow does not ask for ${input.at} after the copied history.`,
+                    message: `The draft's flow does not ask for ${input.at} after the history copied from ${input.from}.`,
                     data: { next: `boxxy history pull ${input.from}` },
                   }),
                 )
                 .with({ kind: 'continues' }, (continues) =>
                   options.errors.try_key_continues({
-                    message: `The run at ${input.at} continues ${continues.continues}'s session, which a copy can't carry.`,
+                    message: `The run at ${input.at} continues ${continues.continues}'s session, which a copy can't carry. To try that session, copy ${input.from} at ${continues.first}, its first run, on the draft ${input.draft}.`,
                     data: {
                       next: `boxxy try --draft ${input.draft} --from ${input.from} --at ${continues.first}`,
                     },

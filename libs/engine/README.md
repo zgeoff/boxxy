@@ -26,7 +26,8 @@ bun add @boxxy/engine
 ```ts
 import { evaluate, route } from '@boxxy/engine';
 
-const routed = route({ item, itemType });
+// true for a caller's own new filing, false for a copy or a child filing
+const routed = route({ item, itemType, refuseUnknownFields: true });
 
 const evaluation = await evaluate({
   flow,

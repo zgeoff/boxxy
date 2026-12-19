@@ -3,10 +3,11 @@ import type { AnySchema, ErrorMapItem } from '@orpc/contract';
 import { z } from 'zod';
 import { procedures } from './constants.ts';
 import { contract } from './contract.ts';
+import { findDeclaredErrorTool } from './find-declared-error-tool.ts';
 import { findErrorMap } from './find-error-map.ts';
 
 // The contract as sorted JSON that ends in a newline: each procedure's metadata, the JSON Schema of
-// its input and output, and each declared error's message and data schema.
+// its input and output, and each declared error's message, data schema and MCP tool.
 export function buildContractSnapshot(): string {
   const snapshot = Object.fromEntries(
     Object.keys(procedures)
@@ -23,6 +24,7 @@ export function buildContractSnapshot(): string {
               {
                 message: item?.message ?? null,
                 data: item?.data === undefined ? null : buildJSONSchema(item.data, 'output'),
+                tool: findDeclaredErrorTool(code) ?? null,
               },
             ]),
         );

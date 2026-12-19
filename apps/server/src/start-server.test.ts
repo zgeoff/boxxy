@@ -10,7 +10,8 @@ import {
   defineWorker,
 } from '@boxxy/kit';
 import { hostFunction, hostReporter } from '@boxxy/kit/server';
-import type { Delivery } from '@boxxy/kit/server';
+import type { Delivered, Delivery, Feed } from '@boxxy/kit/server';
+import type { StartOutcome } from '@boxxy/model';
 import { createSQLiteStore } from '@boxxy/store-sqlite';
 import { createTestStoreDatabase } from '@boxxy/store-sqlite/test-utils/create-test-store-database';
 import { buildNoteDeployment } from '@boxxy/versions/test-utils/build-note-deployment';
@@ -52,6 +53,9 @@ async function setupTest() {
   const stampTimeouts: (number | null)[] = [];
   const deliveries: Delivery[] = [];
 
+  // the writer's answers to its starts, read when the test starts the server
+  const writerStarts: StartOutcome[] = [];
+
   const buildParts = (
     middleware: readonly Middleware[],
     sinks = [sink],
@@ -65,7 +69,7 @@ async function setupTest() {
     plugins: [
       {
         plugin: definePlugin({ name: 'writing', workers: [writer] }),
-        hosts: { writer: createScriptedWorker({ starts: [], readings: [] }) },
+        hosts: { writer: createScriptedWorker({ starts: writerStarts, readings: [] }) },
         functions: {},
         sinks,
       },
@@ -103,6 +107,45 @@ async function setupTest() {
         },
       },
     ],
+  });
+
+  // what the feeds did, in order, as `start <event>` and `stop <event>`
+  const feedSteps: string[] = [];
+
+  const feedDelivers = new Map<string, (payload: unknown) => Promise<Delivered>>();
+
+  // a feed that records its steps and keeps the `deliver` it was given; `throws` fails its start
+  const buildFeed = (event: string, throws = false): Feed => ({
+    start: (deliver) => {
+      feedSteps.push(`start ${event}`);
+
+      if (throws) {
+        throw new Error(`the ${event} feed can't start`);
+      }
+
+      feedDelivers.set(event, deliver);
+
+      return {
+        stop: () => {
+          feedSteps.push(`stop ${event}`);
+
+          return Promise.resolve();
+        },
+      };
+    },
+  });
+
+  // The plug-in that declares the `note-reported` event: `fed` gives it a feed, `failing` a feed
+  // whose start throws, and `unfed` none.
+  const buildNotingPlugin = (feed: 'fed' | 'failing' | 'unfed' = 'fed'): ServerPlugin => ({
+    plugin: definePlugin({
+      name: 'noting',
+      events: [{ kind: 'event', name: 'note-reported', payload: z.object({ brief: z.string() }) }],
+    }),
+    hosts: {},
+    functions: {},
+    feeds:
+      feed === 'unfed' ? {} : { 'note-reported': buildFeed('note-reported', feed === 'failing') },
   });
 
   // The test's first middleware names the caller its client sends in this header, and names none for
@@ -146,10 +189,15 @@ async function setupTest() {
 
   return {
     sink,
+    writerStarts,
     stampRuns,
     stampTries,
     stampTimeouts,
     deliveries,
+    feedSteps,
+    feedDelivers,
+    buildFeed,
+    buildNotingPlugin,
     buildParts,
     start,
     readFacts: () =>
@@ -421,7 +469,6 @@ test('it refuses every draft with a declared error while its configuration refus
 
   const put = server.client('owner').draft.put({
     files: { 'deployment.js': buildNoteDeployment(), 'prompts/draft.md': 'Draft the note.' },
-    baseCommit: '4be1c0de',
   });
 
   expect(put).rejects.toMatchObject({
@@ -437,7 +484,7 @@ test('it refuses a call made through call.boxxy more than 4 calls deep', async (
   const server = await ctx.start([
     async (call, next) => {
       if (call.name === 'draft.put') {
-        await call.boxxy.draft.put({ files: {}, baseCommit: '4be1c0de' });
+        await call.boxxy.draft.put({ files: {} });
       }
 
       return next();
@@ -446,7 +493,7 @@ test('it refuses a call made through call.boxxy more than 4 calls deep', async (
 
   const refusal = await server
     .client('owner')
-    .draft.put({ files: {}, baseCommit: '4be1c0de' })
+    .draft.put({ files: {} })
     .catch((error: unknown) => error);
 
   const facts = await ctx.readFacts();
@@ -471,7 +518,7 @@ test('it records the caller a middleware names through call.as on what that call
       if (call.name === 'versions.put') {
         const asAuditor = call.as('auditor');
 
-        await asAuditor.draft.put({ files: {}, baseCommit: '4be1c0de' }).catch(() => null);
+        await asAuditor.draft.put({ files: {} }).catch(() => null);
       }
 
       return next();
@@ -505,7 +552,7 @@ test('it sends each fact the server writes to the sinks the plug-ins bring', asy
 
   await server
     .client(null)
-    .draft.put({ files: {}, baseCommit: '4be1c0de' })
+    .draft.put({ files: {} })
     .catch(() => null);
 
   await waitFor(() => {
@@ -531,7 +578,7 @@ test('it logs the reason a sink answers retry with once, however many passes it 
 
   await server
     .client(null)
-    .draft.put({ files: {}, baseCommit: '4be1c0de' })
+    .draft.put({ files: {} })
     .catch(() => null);
 
   await waitFor(() => {
@@ -710,6 +757,293 @@ test('it refuses a filing whose fields the item type refuses', async () => {
   });
 });
 
+test('it refuses a filing with a body in its fields, names the top-level body, and stores no item', async () => {
+  const ctx = await setupTest();
+  const server = await ctx.start([]);
+
+  const owner = server.client('owner');
+
+  await owner.versions.put({
+    commit: '4be1c0de',
+    files: { 'deployment.js': buildStampDeployment() },
+  });
+
+  const refusal = await owner.item
+    .file({
+      type: 'memo',
+      key: 'memo/1',
+      title: 'Stamp',
+      fields: { text: 'hi', body: 'The memo to stamp.' },
+    })
+    .catch((error: unknown) => error);
+
+  const read = await owner.item.get({ item: 'memo/1' }).catch((error: unknown) => error);
+
+  expect({ refusal, read }).toMatchObject({
+    refusal: {
+      code: 'fields_refused',
+      message: expect.stringContaining(
+        "fields.body: put the item's text in the top-level body field",
+      ),
+    },
+    read: { code: 'item_not_found' },
+  });
+});
+
+test('it refuses a filing with a title in its fields, which the item type would drop, says to pass it beside the fields, and stores no item', async () => {
+  const ctx = await setupTest();
+  const server = await ctx.start([]);
+
+  const owner = server.client('owner');
+
+  await owner.versions.put({
+    commit: '4be1c0de',
+    files: { 'deployment.js': buildStampDeployment() },
+  });
+
+  const refusal = await owner.item
+    .file({ type: 'memo', key: 'memo/1', title: 'Stamp', fields: { text: 'hi', title: 'Stamp' } })
+    .catch((error: unknown) => error);
+
+  const read = await owner.item.get({ item: 'memo/1' }).catch((error: unknown) => error);
+
+  expect({ refusal, read }).toMatchObject({
+    refusal: {
+      code: 'fields_refused',
+      message:
+        'The item type memo refuses the fields: fields.title: the item type has no field title; pass title beside fields',
+    },
+    read: { code: 'item_not_found' },
+  });
+});
+
+test('it refuses an edit with a field the item type would drop, names the field, and keeps the fields', async () => {
+  const ctx = await setupTest();
+  const server = await ctx.start([]);
+
+  const owner = server.client('owner');
+
+  await owner.versions.put({
+    commit: '4be1c0de',
+    files: {
+      'deployment.js': buildStampDeployment({
+        run: "async (item, steps, tools) => { await tools.messages.next('goAhead'); return kit.end('done'); }",
+      }),
+    },
+  });
+
+  await owner.item.file({ type: 'memo', key: 'memo/1', title: 'Stamp', fields: { text: 'hi' } });
+
+  const refusal = await owner.item
+    .edit({ item: 'memo/1', fields: { text: 'hi', owner: 'ops' } })
+    .catch((error: unknown) => error);
+
+  const read = await owner.item.get({ item: 'memo/1' });
+
+  expect({ refusal, fields: read.fields }).toMatchObject({
+    refusal: {
+      code: 'fields_refused',
+      message:
+        'The item type memo refuses the fields: fields.owner: the item type has no field owner',
+      data: { next: 'boxxy item edit --help' },
+    },
+    fields: { text: 'hi' },
+  });
+});
+
+test("it files and runs a flow's child item whose fields hold a key the item type drops", async () => {
+  const ctx = await setupTest();
+  const server = await ctx.start([]);
+
+  const owner = server.client('owner');
+
+  await owner.versions.put({
+    commit: '4be1c0de',
+    files: {
+      'deployment.js': buildStampDeployment({
+        run: "async (item, steps, tools) => { if (item.key !== 'memo/1') { return kit.end('done'); } await tools.items.file('memo', 'part/1', { title: 'Part', fields: { text: 'hi', owner: 'ops' } }); return kit.end('done'); }",
+      }),
+    },
+  });
+
+  await owner.item.file({ type: 'memo', key: 'memo/1', title: 'Stamp', fields: { text: 'hi' } });
+
+  const part = await waitFor(async () => {
+    const read = await owner.item.get({ item: 'part/1' });
+
+    expect(read.live).toBe(false);
+
+    return read;
+  });
+
+  const why = await owner.item.why({ item: 'part/1' });
+
+  expect({ fields: part.fields, verdict: why.verdict, faults: why.faults }).toStrictEqual({
+    fields: { text: 'hi', owner: 'ops' },
+    verdict: { kind: 'end', reason: 'done' },
+    faults: [],
+  });
+});
+
+test('it refuses a repeat filing with a body in its fields under a key already filed', async () => {
+  const ctx = await setupTest();
+  const server = await ctx.start([]);
+
+  const owner = server.client('owner');
+
+  await owner.versions.put({
+    commit: '4be1c0de',
+    files: { 'deployment.js': buildStampDeployment() },
+  });
+
+  await owner.item.file({ type: 'memo', key: 'memo/1', title: 'Stamp', fields: { text: 'hi' } });
+
+  const again = owner.item.file({
+    type: 'memo',
+    key: 'memo/1',
+    title: 'Stamp',
+    fields: { text: 'hi', body: 'The memo to stamp.' },
+  });
+
+  expect(again).rejects.toMatchObject({
+    code: 'fields_refused',
+    message: expect.stringContaining('fields.body: put the item'),
+  });
+});
+
+test('it refuses an edit with a body in its fields, names the top-level body, and keeps the fields', async () => {
+  const ctx = await setupTest();
+  const server = await ctx.start([]);
+
+  const owner = server.client('owner');
+
+  await owner.versions.put({
+    commit: '4be1c0de',
+    files: {
+      'deployment.js': buildStampDeployment({
+        run: "async (item, steps, tools) => { await tools.messages.next('goAhead'); return kit.end('done'); }",
+      }),
+    },
+  });
+
+  await owner.item.file({
+    type: 'memo',
+    key: 'memo/1',
+    title: 'Stamp',
+    body: 'The memo to stamp.',
+    fields: { text: 'hi' },
+  });
+
+  const refusal = await owner.item
+    .edit({ item: 'memo/1', fields: { text: 'hi', body: 'The new text.' } })
+    .catch((error: unknown) => error);
+
+  expect(refusal).toMatchObject({
+    code: 'fields_refused',
+    message: expect.stringContaining(
+      "fields.body: put the item's text in the top-level body field",
+    ),
+    data: { next: 'boxxy item edit --help' },
+  });
+
+  const read = await owner.item.get({ item: 'memo/1' });
+
+  expect(read).toStrictEqual({
+    item: 'memo/1',
+    type: 'memo',
+    title: 'Stamp',
+    body: 'The memo to stamp.',
+    fields: { text: 'hi' },
+    live: true,
+  });
+});
+
+test.each([
+  {
+    fields: { text: 4, body: 'The new text.' },
+    message:
+      "The item type memo refuses the fields: fields.body: put the item's text in the top-level body field, the item's one body",
+  },
+  {
+    fields: { text: 4 },
+    message: expect.stringMatching(/^The item type memo refuses the fields: value\.text: /u),
+  },
+])(
+  'it refuses an edit of fields $fields with the body issue first, else the schema issue',
+  async (row) => {
+    const ctx = await setupTest();
+    const server = await ctx.start([]);
+
+    const owner = server.client('owner');
+
+    await owner.versions.put({
+      commit: '4be1c0de',
+      files: {
+        'deployment.js': buildStampDeployment({
+          run: "async (item, steps, tools) => { await tools.messages.next('goAhead'); return kit.end('done'); }",
+        }),
+      },
+    });
+
+    await owner.item.file({ type: 'memo', key: 'memo/1', title: 'Stamp', fields: { text: 'hi' } });
+
+    const edited = owner.item.edit({ item: 'memo/1', fields: row.fields });
+
+    expect(edited).rejects.toMatchObject({
+      code: 'fields_refused',
+      message: row.message,
+      data: { next: 'boxxy item edit --help' },
+    });
+  },
+);
+
+test('it holds a flow that files an item with a body in its fields, and stores no such item', async () => {
+  const ctx = await setupTest();
+  const server = await ctx.start([]);
+
+  const owner = server.client('owner');
+
+  await owner.versions.put({
+    commit: '4be1c0de',
+    files: {
+      'deployment.js': buildStampDeployment({
+        run: "async (item, steps, tools) => { if (item.key !== 'memo/1') { return kit.end('done'); } await tools.items.file('memo', 'part/1', { title: 'Part', fields: { text: 'hi', body: 'The part.' } }); return kit.end('done'); }",
+      }),
+    },
+  });
+
+  await owner.item.file({ type: 'memo', key: 'memo/1', title: 'Stamp', fields: { text: 'hi' } });
+
+  const why = await waitFor(async () => {
+    const read = await owner.item.why({ item: 'memo/1' });
+
+    expect(read.verdict).toMatchObject({ kind: 'hold', reason: 'flow fault' });
+
+    return read;
+  });
+
+  const part = await owner.item.get({ item: 'part/1' }).catch((error: unknown) => error);
+
+  expect(why).toStrictEqual({
+    version: expect.any(String),
+    flow: 'stamp',
+    trigger: expect.any(Number),
+    reads: ['part/1'],
+    verdict: { kind: 'hold', reason: 'flow fault', key: null },
+    awaits: [],
+    wanted: [],
+    faults: [
+      {
+        kind: 'filing-refused',
+        message:
+          "the filing part/1 was refused: fields.body: put the item's text in the top-level body field, the item's one body",
+      },
+    ],
+  });
+
+  expect(part).toMatchObject({ code: 'item_not_found' });
+});
+
 test('it refuses a filing before any version is live', async () => {
   const ctx = await setupTest();
   const server = await ctx.start([]);
@@ -878,7 +1212,6 @@ test("it shows in item.why the message schema of the try item's draft, which ite
         run: "async (item, steps, tools) => { await tools.messages.next('goAhead'); return kit.end('done'); }",
       }),
     },
-    baseCommit: '4be1c0de',
   });
 
   const filed = await owner.try.file({
@@ -1120,8 +1453,95 @@ test('it explains an item held on a key whose attempts ran out', async () => {
     reads: ['stamp/1'],
     verdict: { kind: 'hold', reason: expect.any(String), key: 'stamp/1' },
     awaits: [],
-    wanted: [{ key: 'stamp/1', state: 'used-up', pool: null, ahead: null, limits: [] }],
+    wanted: [
+      { key: 'stamp/1', state: 'used-up', pool: null, ahead: null, limits: [], returned: null },
+    ],
+    faults: [],
   });
+});
+
+test('it explains an item held by a flow fault with the kind and message of each fault', async () => {
+  const ctx = await setupTest();
+  const server = await ctx.start([]);
+
+  const owner = server.client('owner');
+
+  await owner.versions.put({
+    commit: '4be1c0de',
+    files: {
+      'deployment.js': buildStampDeployment({
+        run: "async (item, steps) => { await Promise.all([steps.stamp.start('stamp/1', { text: 1 }), steps.stamp.start('stamp/2', { text: 2 })]); }",
+      }),
+    },
+  });
+
+  await owner.item.file({ type: 'memo', key: 'memo/1', title: 'Stamp', fields: { text: 'hi' } });
+
+  const why = await waitFor(async () => {
+    const read = await owner.item.why({ item: 'memo/1' });
+
+    expect(read.verdict.kind).toBe('hold');
+
+    return read;
+  });
+
+  expect(why).toStrictEqual({
+    version: expect.any(String),
+    flow: 'stamp',
+    trigger: expect.any(Number),
+    reads: ['stamp/1', 'stamp/2'],
+    verdict: { kind: 'hold', reason: 'flow fault', key: null },
+    awaits: [],
+    wanted: [],
+    faults: [
+      {
+        kind: 'input-refused',
+        message:
+          'the input of step stamp under stamp/1 was refused: input.text: Invalid input: expected string, received number',
+      },
+      {
+        kind: 'input-refused',
+        message:
+          'the input of step stamp under stamp/2 was refused: input.text: Invalid input: expected string, received number',
+      },
+    ],
+  });
+});
+
+test('it names the reason of the newest return beside a run that waits, in item.why', async () => {
+  const ctx = await setupTest();
+
+  ctx.writerStarts.push({ kind: 'refused', cause: 'host-unavailable', reason: 'the clone failed' });
+
+  const server = await ctx.start([]);
+
+  const owner = server.client('owner');
+
+  await owner.versions.put({
+    commit: '4be1c0de',
+    files: { 'deployment.js': buildNoteDeployment(), 'prompts/draft.md': 'Draft the note.' },
+  });
+
+  await owner.item.file({ type: 'note', key: 'note-1', title: 'A note', fields: { brief: 'Hi' } });
+
+  const why = await waitFor(async () => {
+    const read = await owner.item.why({ item: 'note-1' });
+
+    expect(read.wanted[0]?.returned).toBe('host-unavailable');
+
+    return read;
+  });
+
+  expect(why.wanted).toStrictEqual([
+    {
+      key: 'draft/1',
+      state: 'wanted',
+      pool: 'all',
+      ahead: 0,
+      limits: [],
+      returned: 'host-unavailable',
+    },
+  ]);
 });
 
 test('it runs a used-up key again after a retry, and records who retried it', async () => {
@@ -1459,7 +1879,6 @@ test("it lists each caller's own drafts once its configuration accepts drafts", 
 
   const put = await server.client('owner').draft.put({
     files: { 'deployment.js': buildStampDeployment() },
-    baseCommit: '4be1c0de',
   });
 
   const own = await server.client('owner').draft.list({});
@@ -1476,6 +1895,43 @@ test("it lists each caller's own drafts once its configuration accepts drafts", 
   });
 });
 
+test('it puts a draft from an older client that still sends a base commit, and ignores the commit', async () => {
+  const ctx = await setupTest();
+
+  const inputs: unknown[] = [];
+
+  const server = await ctx.start(
+    [
+      (call, next) => {
+        if (call.name === 'draft.put') {
+          inputs.push(call.input);
+        }
+
+        return next();
+      },
+    ],
+    undefined,
+    [],
+    { drafts: 'accepted' },
+  );
+
+  const files = { 'deployment.js': buildStampDeployment() };
+  const olderInput = { files, baseCommit: '4be1c0de' };
+
+  const put = await server.client('owner').draft.put(olderInput);
+  const own = await server.client('owner').draft.list({});
+
+  expect({ inputs, put, own }).toStrictEqual({
+    inputs: [{ files }],
+    put: {
+      draft: expect.stringMatching(/^d_/u),
+      version: expect.stringMatching(/^[0-9a-f]{64}$/u),
+      expiresAt: expect.any(String),
+    },
+    own: { drafts: [put] },
+  });
+});
+
 test('it refuses a draft past the most drafts before it builds the files', async () => {
   const ctx = await setupTest();
   const server = await ctx.start([], undefined, [], { drafts: 'accepted' });
@@ -1485,13 +1941,11 @@ test('it refuses a draft past the most drafts before it builds the files', async
   for (const index of Array.from({ length: 20 }, (_, offset) => offset)) {
     await owner.draft.put({
       files: { 'deployment.js': `${buildStampDeployment()}\n// draft ${index}\n` },
-      baseCommit: '4be1c0de',
     });
   }
 
   const put = owner.draft.put({
     files: { 'deployment.js': 'module.exports = (' },
-    baseCommit: '4be1c0de',
   });
 
   expect(put).rejects.toMatchObject({ code: 'draft_limit_reached' });
@@ -1503,7 +1957,6 @@ test("it refuses a try on another caller's draft", async () => {
 
   const draft = await server.client('owner').draft.put({
     files: { 'deployment.js': buildStampDeployment() },
-    baseCommit: '4be1c0de',
   });
 
   const tried = server
@@ -1526,7 +1979,6 @@ test('it refuses a try that copies an item the store does not hold', async () =>
 
   const draft = await owner.draft.put({
     files: { 'deployment.js': buildStampDeployment() },
-    baseCommit: '4be1c0de',
   });
 
   const tried = owner.try.file({ draft: draft.draft, from: 'memo/1', at: 'stamp/1' });
@@ -1565,7 +2017,6 @@ test("it runs a try item on its draft's code with the try's id, then ends the tr
         run: "async (item, steps) => { const stamped = await steps.stamp.start('stamp/1', { text: item.fields.text + '?' }); return kit.end('stamped', stamped.value); }",
       }),
     },
-    baseCommit: '4be1c0de',
   });
 
   const filed = await owner.try.file({
@@ -1627,7 +2078,6 @@ test('it calls an endTry that threw again on a later pass, and holds up no other
 
   const draft = await owner.draft.put({
     files: { 'deployment.js': buildStampDeployment() },
-    baseCommit: '4be1c0de',
   });
 
   const filed = await owner.try.file({
@@ -1834,4 +2284,169 @@ test('it ends an open watch when the server stops', async () => {
   const ended = await next;
 
   expect(ended).toStrictEqual({ done: true, value: undefined });
+});
+
+test('it hands each feed a deliver that files the items of the live version sources', async () => {
+  const ctx = await setupTest();
+  const server = await ctx.start([], undefined, [ctx.buildNotingPlugin()]);
+
+  const owner = server.client('owner');
+
+  await owner.versions.put({
+    commit: '4be1c0de',
+    files: {
+      'deployment.js': buildNoteDeployment({
+        sources: [
+          {
+            name: 'note-source',
+            file: '(fired) => [{ key: "note/" + fired.payload.brief, type: "note", title: "A note", fields: { brief: fired.payload.brief } }]',
+          },
+        ],
+      }),
+      'prompts/draft.md': 'Draft the note.',
+    },
+  });
+
+  const answer = await ctx.feedDelivers.get('note-reported')?.({ brief: 'Hi' });
+  const item = await owner.item.get({ item: 'note/Hi' });
+
+  expect({ answer, item }).toMatchObject({
+    answer: { kind: 'filed', items: ['note/Hi'] },
+    item: { item: 'note/Hi', live: true },
+  });
+});
+
+test('it never fires the source of a draft', async () => {
+  const ctx = await setupTest();
+
+  const server = await ctx.start([], undefined, [ctx.buildNotingPlugin()], {
+    drafts: 'accepted',
+  });
+
+  const owner = server.client('owner');
+
+  await owner.versions.put({
+    commit: '4be1c0de',
+    files: { 'deployment.js': buildNoteDeployment(), 'prompts/draft.md': 'Draft the note.' },
+  });
+
+  await owner.draft.put({
+    files: {
+      'deployment.js': buildNoteDeployment({
+        sources: [
+          {
+            name: 'note-source',
+            file: '() => [{ key: "note/x", type: "note", title: "X", fields: { brief: "x" } }]',
+          },
+        ],
+      }),
+      'prompts/draft.md': 'Draft the note.',
+    },
+  });
+
+  const answer = await ctx.feedDelivers.get('note-reported')?.({ brief: 'Hi' });
+  const items = await owner.item.list({});
+
+  expect({ answer, items: items.items }).toStrictEqual({
+    answer: { kind: 'filed', items: [] },
+    items: [],
+  });
+});
+
+test('it refuses a version whose source waits on an event that no feed sends', async () => {
+  const ctx = await setupTest();
+  const server = await ctx.start([]);
+
+  const put = server.client('owner').versions.put({
+    commit: '4be1c0de',
+    files: {
+      'deployment.js': buildNoteDeployment({
+        sources: [{ name: 'note-source', file: '() => []' }],
+      }),
+      'prompts/draft.md': 'Draft the note.',
+    },
+  });
+
+  expect(put).rejects.toMatchObject({
+    code: 'version_refused',
+    message: expect.stringContaining(
+      '{"kind":"source-never-fires","source":"note-source","event":"note-reported"}',
+    ),
+  });
+});
+
+test('it fails the start with the throw of a feed, and stops the feeds that started before it', async () => {
+  const ctx = await setupTest();
+
+  const first: ServerPlugin = {
+    plugin: definePlugin({
+      name: 'first',
+      events: [{ kind: 'event', name: 'first-event', payload: z.object({}) }],
+    }),
+    hosts: {},
+    functions: {},
+    feeds: { 'first-event': ctx.buildFeed('first-event') },
+  };
+
+  const failing = ctx.buildNotingPlugin('failing');
+
+  const starting = startServer(
+    ctx.buildParts([(_call, next) => next()], undefined, [first, failing]),
+  );
+
+  expect(starting).rejects.toThrow("the note-reported feed can't start");
+
+  await starting.catch(() => null);
+
+  expect(ctx.feedSteps).toStrictEqual([
+    'start first-event',
+    'start note-reported',
+    'stop first-event',
+  ]);
+});
+
+test('it refuses to start when a plug-in declares an event and feeds none', async () => {
+  const ctx = await setupTest();
+
+  const starting = startServer(
+    ctx.buildParts([(_call, next) => next()], undefined, [ctx.buildNotingPlugin('unfed')]),
+  );
+
+  expect(starting).rejects.toThrow(
+    "the server can't start: the plug-in noting declares the event note-reported and feeds none",
+  );
+});
+
+test('it stops each feed before the server stops, and finishes the delivery in hand', async () => {
+  const ctx = await setupTest();
+  const server = await ctx.start([], undefined, [ctx.buildNotingPlugin()]);
+
+  await server.client('owner').versions.put({
+    commit: '4be1c0de',
+    files: {
+      'deployment.js': buildNoteDeployment({
+        sources: [
+          {
+            name: 'note-source',
+            file: '(fired) => [{ key: "note/" + fired.payload.brief, type: "note", title: "A note", fields: { brief: fired.payload.brief } }]',
+          },
+        ],
+      }),
+      'prompts/draft.md': 'Draft the note.',
+    },
+  });
+
+  const deliver = ctx.feedDelivers.get('note-reported');
+  const inHand = deliver?.({ brief: 'Hi' });
+
+  await server.stop();
+
+  const after = await deliver?.({ brief: 'Later' });
+  const answered = await inHand;
+
+  expect({ steps: ctx.feedSteps, answered, after }).toStrictEqual({
+    steps: ['start note-reported', 'stop note-reported'],
+    answered: { kind: 'filed', items: ['note/Hi'] },
+    after: { kind: 'retry', reason: 'the server is stopping' },
+  });
 });

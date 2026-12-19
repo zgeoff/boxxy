@@ -1,5 +1,6 @@
 export { buildStartRequest } from './attempts/build-start-request.ts';
 export { cancelRun } from './attempts/cancel-run.ts';
+export { readAttempt } from './attempts/read-attempt.ts';
 export { retryRun } from './attempts/retry-run.ts';
 export { runAttemptTick } from './attempts/run-attempt-tick.ts';
 export { runForgets } from './attempts/run-forgets.ts';
@@ -16,6 +17,7 @@ export { collectAwaitingChanges } from './items/collect-awaiting-changes.ts';
 export { editItem } from './items/edit-item.ts';
 export { fileCopy } from './items/file-copy.ts';
 export { fileItem } from './items/file-item.ts';
+export { fileSourced } from './items/file-sourced.ts';
 export { writeDraftExpiry } from './items/write-draft-expiry.ts';
 export { readWhy } from './items/read-why.ts';
 export { writeMessage } from './items/write-message.ts';
@@ -40,6 +42,7 @@ export type { Why, WhyInput } from './items/read-why.ts';
 export type { EditItemInput, Edited } from './items/edit-item.ts';
 export type { Copied, FileCopyInput } from './items/file-copy.ts';
 export type { Filed, FileItemInput } from './items/file-item.ts';
+export type { FileSourcedInput, Sourced } from './items/file-sourced.ts';
 export type { DraftExpiryInput } from './items/write-draft-expiry.ts';
 export type { MessageInput, MessageWritten } from './items/write-message.ts';
 export type { DeliveryBindingsInput } from './outbox/collect-delivery-bindings.ts';
@@ -74,6 +77,7 @@ export type {
   ItemEnd,
   ItemsRead,
   ItemWrite,
+  KeyReturns,
   OutboxCursor,
   OutboxReader,
   PoolBackoff,

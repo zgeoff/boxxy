@@ -92,7 +92,7 @@ test('it holds a filed essay whose outline is refused', async () => {
   expect(verdict).toStrictEqual({
     kind: 'hold',
     reason: 'outline refused: 9000 words is more than one outline holds (2000)',
-    key: null,
+    key: 'outline/1',
   });
 });
 

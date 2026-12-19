@@ -1,5 +1,110 @@
 # Changelog
 
+## [0.12.1](https://github.com/zgeoff/boxxy/compare/@boxxy/kit@0.12.0...@boxxy/kit@0.12.1) (2026-12-19)
+
+### Miscellaneous Chores
+
+- **@boxxy/kit:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/model bumped to 0.12.1
+
+## [0.12.0](https://github.com/zgeoff/boxxy/compare/@boxxy/kit@0.11.2...@boxxy/kit@0.12.0) (2026-12-18)
+
+### ⚠ BREAKING CHANGES
+
+- **server:** run item sources on events from plug-ins
+  ([#583](https://github.com/zgeoff/boxxy/issues/583))
+
+### Features
+
+- **server:** run item sources on events from plug-ins
+  ([#583](https://github.com/zgeoff/boxxy/issues/583))
+  ([6780d4a](https://github.com/zgeoff/boxxy/commit/6780d4a14e0fc8bc7a31f0b506444c019f72b174))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/model bumped to 0.12.0
+
+## [0.11.2](https://github.com/zgeoff/boxxy/compare/@boxxy/kit@0.11.1...@boxxy/kit@0.11.2) (2026-12-18)
+
+### Miscellaneous Chores
+
+- **@boxxy/kit:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/model bumped to 0.11.2
+
+## [0.11.1](https://github.com/zgeoff/boxxy/compare/@boxxy/kit@0.11.0...@boxxy/kit@0.11.1) (2026-12-18)
+
+### Miscellaneous Chores
+
+- **@boxxy/kit:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/model bumped to 0.11.1
+
+## [0.11.0](https://github.com/zgeoff/boxxy/compare/@boxxy/kit@0.10.2...@boxxy/kit@0.11.0) (2026-12-18)
+
+### Miscellaneous Chores
+
+- **@boxxy/kit:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/model bumped to 0.11.0
+
+## [0.10.2](https://github.com/zgeoff/boxxy/compare/@boxxy/kit@0.10.1...@boxxy/kit@0.10.2) (2026-12-18)
+
+### Miscellaneous Chores
+
+- **@boxxy/kit:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/model bumped to 0.10.2
+
+## [0.10.1](https://github.com/zgeoff/boxxy/compare/@boxxy/kit@0.10.0...@boxxy/kit@0.10.1) (2026-12-18)
+
+### Features
+
+- **kit:** let a flow's hold name the key a person may retry
+  ([#569](https://github.com/zgeoff/boxxy/issues/569))
+  ([4fec768](https://github.com/zgeoff/boxxy/commit/4fec768a8b87a8c1835e250c3908034be1313547))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/model bumped to 0.10.1
+
+## [0.10.0](https://github.com/zgeoff/boxxy/compare/@boxxy/kit@0.9.17...@boxxy/kit@0.10.0) (2026-12-17)
+
+### Miscellaneous Chores
+
+- **@boxxy/kit:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/model bumped to 0.10.0
+
 ## [0.9.17](https://github.com/zgeoff/boxxy/compare/@boxxy/kit@0.9.16...@boxxy/kit@0.9.17) (2026-12-17)
 
 ### Miscellaneous Chores

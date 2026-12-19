@@ -2,6 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { join } from 'node:path';
 import { createPublicDoor } from '@boxxy/auth-oauth';
 import { authorizeTestClient } from '@boxxy/auth-oauth/test-utils/authorize-test-client';
+import { declaredErrors, findDeclaredErrorTool } from '@boxxy/contract';
 import { createScriptedWorker } from '@boxxy/dispatch/test-utils/create-scripted-worker';
 import { definePlugin, defineWorker } from '@boxxy/kit';
 import { createSQLiteStore } from '@boxxy/store-sqlite';
@@ -113,6 +114,7 @@ async function setupTest() {
 
       return z.object({ result: z.unknown() }).parse(body).result;
     },
+
     readFacts: () =>
       store.withTransaction((transaction) =>
         transaction.readFacts({ after: 0, through: null, limit: 100 }),
@@ -409,4 +411,114 @@ test('it refuses a tool call that starts after it begins to stop', async () => {
 
   expect(JSON.parse(data.replace(/^data: /u, ''))).toMatchObject({ result: { isError: true } });
   expect(reached).toStrictEqual([]);
+});
+
+test('it lists each tool with the hints of its effect, and no tool reaches an open world', async () => {
+  const ctx = await setupTest();
+  const reader = await ctx.signIn(['read']);
+  const listed = await ctx.sendMCP(reader.token, 'tools/list', {});
+
+  const annotatedTool = z.object({ name: z.string(), annotations: z.unknown() });
+  const toolList = z.object({ tools: z.array(annotatedTool) });
+
+  const annotations = Object.fromEntries(
+    toolList.parse(listed).tools.map((tool) => [tool.name, tool.annotations]),
+  );
+
+  const read = { readOnlyHint: true, openWorldHint: false };
+  const write = { readOnlyHint: false, openWorldHint: false };
+
+  expect(annotations).toStrictEqual({
+    boxxy_history_pull: read,
+    boxxy_draft_list: read,
+    boxxy_try_get: read,
+    boxxy_item_get: read,
+    boxxy_item_list: read,
+    boxxy_item_why: read,
+    boxxy_item_file: { ...write, destructiveHint: false, idempotentHint: true },
+    boxxy_item_send: { ...write, destructiveHint: false, idempotentHint: false },
+    boxxy_item_edit: { ...write, destructiveHint: true, idempotentHint: true },
+    boxxy_item_close: { ...write, destructiveHint: true, idempotentHint: true },
+    boxxy_run_retry: { ...write, destructiveHint: false, idempotentHint: false },
+    boxxy_run_cancel: { ...write, destructiveHint: true, idempotentHint: true },
+    boxxy_draft_put: { ...write, destructiveHint: false, idempotentHint: false },
+    boxxy_try_file: { ...write, destructiveHint: false, idempotentHint: false },
+    boxxy_versions_put: { ...write, destructiveHint: true, idempotentHint: true },
+  });
+});
+
+test('it names only listed tools, in each description and as each declared error next step', async () => {
+  const ctx = await setupTest();
+  const reader = await ctx.signIn(['read']);
+  const listed = await ctx.sendMCP(reader.token, 'tools/list', {});
+
+  const describedTool = z.object({ name: z.string(), description: z.string() });
+  const tools = z.object({ tools: z.array(describedTool) }).parse(listed).tools;
+
+  const names = new Set(tools.map((tool) => tool.name));
+
+  const named = tools.flatMap((tool) =>
+    [...tool.description.matchAll(/boxxy_\w+/gu)].map((match) => `${tool.name}: ${match[0]}`),
+  );
+
+  const errorTools = Object.keys(declaredErrors).flatMap((code) => {
+    const tool = findDeclaredErrorTool(code);
+
+    return tool === null || tool === undefined ? [] : [`${code}: ${tool}`];
+  });
+
+  expect(named.length).toBeGreaterThan(0);
+  expect(named.filter((entry) => !names.has(entry.split(': ')[1] ?? ''))).toStrictEqual([]);
+  expect(errorTools.filter((entry) => !names.has(entry.split(': ')[1] ?? ''))).toStrictEqual([]);
+});
+
+test('it names a tool as a refused tool call next step, and the CLI command over /rpc', async () => {
+  const ctx = await setupTest();
+  const writer = await ctx.signIn(['read', 'write']);
+
+  const called = await ctx.sendMCP(writer.token, 'tools/call', {
+    name: 'boxxy_item_send',
+    arguments: { item: 'note/404', message: 'answer', value: 'yes' },
+  });
+
+  const textSchema = z.object({ type: z.literal('text'), text: z.string() });
+  const errorSchema = z.object({ content: z.tuple([textSchema]), isError: z.literal(true) });
+  const [content] = errorSchema.parse(called).content;
+  const refusal: unknown = JSON.parse(content.text);
+
+  expect(refusal).toStrictEqual({
+    defined: true,
+    code: 'item_not_found',
+    message: expect.any(String),
+    data: { next: 'boxxy_item_list', family: 'refused' },
+  });
+
+  expect(
+    ctx.client(writer.token).item.send({ item: 'note/404', message: 'answer', value: 'yes' }),
+  ).rejects.toMatchObject({
+    code: 'item_not_found',
+    data: { next: 'boxxy item list', family: 'refused' },
+  });
+});
+
+test('it leaves next out of a refused tool call when no tool helps', async () => {
+  const ctx = await setupTest();
+  const reader = await ctx.signIn(['read']);
+
+  const called = await ctx.sendMCP(reader.token, 'tools/call', {
+    name: 'boxxy_item_file',
+    arguments: { type: 'note', key: 'note/1', title: 'Draft a note', fields: { brief: 'tea' } },
+  });
+
+  const textSchema = z.object({ type: z.literal('text'), text: z.string() });
+  const errorSchema = z.object({ content: z.tuple([textSchema]), isError: z.literal(true) });
+  const [content] = errorSchema.parse(called).content;
+  const refusal: unknown = JSON.parse(content.text);
+
+  expect(refusal).toStrictEqual({
+    defined: true,
+    code: 'call_refused',
+    message: expect.stringContaining('the token holds no write scope'),
+    data: { family: 'refused' },
+  });
 });

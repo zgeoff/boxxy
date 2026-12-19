@@ -1,5 +1,6 @@
 import { closeItem, editItem, fileItem, readWhy, writeMessage } from '@boxxy/dispatch';
 import type { Policy, StoredItem } from '@boxxy/dispatch';
+import { findBodyInFields, formatFault } from '@boxxy/engine';
 import type { Version } from '@boxxy/engine';
 import type { JsonSchema } from '@boxxy/kit';
 import type { AnyORPCError } from '@orpc/server';
@@ -44,6 +45,23 @@ export function buildItemRouter(
     return item;
   };
 
+  // the issues the item type's schema, in the item's version, finds in new fields
+  const readFieldsIssues = async (
+    item: StoredItem,
+    fields: Readonly<Record<string, unknown>>,
+  ): Promise<readonly string[]> => {
+    const version = getCallVersion(dependencies, item.version);
+
+    const parsed = await dependencies.versions.parse({
+      version: version.hash,
+      kind: 'fields',
+      itemType: item.type,
+      value: fields,
+    });
+
+    return parsed.ok ? [] : parsed.failure;
+  };
+
   return {
     file: implementer.item.file.handler((options) =>
       serve({
@@ -53,6 +71,15 @@ export function buildItemRouter(
         refuse: options.errors.call_refused,
         answer: async (caller) => {
           const input = options.input;
+
+          // checked before the key, so a repeat with misplaced text hears where the text belongs
+          const misplaced = findBodyInFields(input.fields);
+
+          if (misplaced !== null) {
+            throw options.errors.fields_refused({
+              message: `The item type ${input.type} refuses the fields: ${misplaced}`,
+            });
+          }
 
           // a key already filed answers before the route, which needs a live version
           const held = await store.withTransaction((transaction) =>
@@ -232,18 +259,15 @@ export function buildItemRouter(
           const item = await readOpenItem(input.item, options.errors);
 
           if (input.fields !== undefined) {
-            const version = getCallVersion(dependencies, item.version);
+            const misplaced = findBodyInFields(input.fields);
 
-            const parsed = await dependencies.versions.parse({
-              version: version.hash,
-              kind: 'fields',
-              itemType: item.type,
-              value: input.fields,
-            });
+            const issues =
+              misplaced === null ? await readFieldsIssues(item, input.fields) : [misplaced];
 
-            if (!parsed.ok) {
+            if (issues.length > 0) {
               throw options.errors.fields_refused({
-                message: `The item type ${item.type} refuses the fields: ${parsed.failure.join('; ')}`,
+                message: `The item type ${item.type} refuses the fields: ${issues.join('; ')}`,
+                data: { next: 'boxxy item edit --help' },
               });
             }
           }
@@ -329,6 +353,10 @@ export function buildItemRouter(
                   awaited.message,
                 ),
                 report: awaited.report,
+              })),
+              faults: found.faults.map((fault) => ({
+                kind: fault.kind,
+                message: formatFault(fault),
               })),
               wanted: found.wanted.map((state) => ({ ...state, limits: [...state.limits] })),
             }))

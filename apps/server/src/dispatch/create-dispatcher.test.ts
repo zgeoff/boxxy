@@ -42,7 +42,7 @@ async function setupTest() {
   const versionsInput = {
     bundler: buildSourceBundler(),
     host: createInProcessHost(),
-    installed: { workers: ['writer'], functions: [], processes: [], reporters: [] },
+    installed: { workers: ['writer'], functions: [], processes: [], reporters: [], events: [] },
     judges: [],
     acceptsDrafts: true,
   };

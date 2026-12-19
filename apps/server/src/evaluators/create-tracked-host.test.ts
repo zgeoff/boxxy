@@ -29,7 +29,7 @@ test('it stops at the end only the evaluators still going, once each', () => {
 
   const load = {
     bundle: new Uint8Array(),
-    installed: { workers: [], functions: [], processes: [], reporters: [] },
+    installed: { workers: [], functions: [], processes: [], reporters: [], events: [] },
   };
 
   const first = ctx.tracked.host.start(load);

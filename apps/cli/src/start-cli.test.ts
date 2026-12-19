@@ -427,6 +427,20 @@ test('it says in the help of plan that the server refuses every plan', async () 
   });
 });
 
+test('it says in the help of draft put that it sends the working tree, and names the local check', async () => {
+  const ctx = setupTest();
+
+  const result = await ctx.run(['draft', 'put', '--help'], null);
+
+  expect(result).toStrictEqual({
+    exitCode: 0,
+    stdout: expect.stringMatching(
+      /^Sends the working tree's files to the server, .* Run boxxy check first/u,
+    ),
+    stderr: '',
+  });
+});
+
 test('it calls the server in a working tree whose package.json is not JSON', async () => {
   const ctx = setupTest();
 
@@ -524,7 +538,7 @@ test('it prints a declared error from the server with its next command, and exit
 test.each([
   [
     'draft put',
-    ['draft', 'put', '--base-commit', '4be1c0de'],
+    ['draft', 'put'],
     (record: (input: unknown) => void) => ({
       draft: {
         put: implement(contract).draft.put.handler((options) => {
@@ -534,7 +548,7 @@ test.each([
         }),
       },
     }),
-    { files: { 'deployment.ts': 'export default {};' }, baseCommit: '4be1c0de' },
+    { files: { 'deployment.ts': 'export default {};' } },
     { draft: 'd_7c1e', version: 'b3a9', expiresAt: '2026-03-03T10:15:00Z' },
   ],
   [
@@ -915,6 +929,7 @@ test.each([
             verdict: { kind: 'waiting' },
             awaits: [],
             wanted: [],
+            faults: [],
           };
         }),
       },
@@ -928,6 +943,7 @@ test.each([
       verdict: { kind: 'waiting' },
       awaits: [],
       wanted: [],
+      faults: [],
     },
   ],
 ])('it sends `boxxy %s` to its procedure on the server, and prints the answer', async (...row) => {
@@ -952,6 +968,73 @@ test.each([
     stdout: output,
     stderr: '',
     received: [input],
+  });
+});
+
+test('it sends the server only the working tree files in the body of `boxxy draft put`', async () => {
+  const ctx = setupTest();
+  const bodies: Promise<unknown>[] = [];
+
+  const standIn = startStandInServer(
+    {
+      draft: {
+        put: implement(contract).draft.put.handler(() => ({
+          draft: 'd_7c1e',
+          version: 'b3a9',
+          expiresAt: '2026-03-03T10:15:00Z',
+        })),
+      },
+    },
+    (request) => {
+      bodies.push(request.clone().json());
+    },
+  );
+
+  await Bun.write(path.join(ctx.root, 'deployment.ts'), 'export default {};');
+
+  const result = await ctx.run(['draft', 'put'], standIn.url);
+
+  const stdout: unknown = JSON.parse(result.stdout);
+
+  expect({ ...result, stdout, bodies: await Promise.all(bodies) }).toStrictEqual({
+    exitCode: 0,
+    stdout: { draft: 'd_7c1e', version: 'b3a9', expiresAt: '2026-03-03T10:15:00Z' },
+    stderr: '',
+    bodies: [{ json: { files: { 'deployment.ts': 'export default {};' } } }],
+  });
+});
+
+test('it refuses `boxxy draft put --base-commit` as a usage error that names the flag', async () => {
+  const ctx = setupTest();
+  const received: unknown[] = [];
+
+  const standIn = startStandInServer({
+    draft: {
+      put: implement(contract).draft.put.handler((options) => {
+        received.push(options.input);
+
+        return { draft: 'd_7c1e', version: 'b3a9', expiresAt: '2026-03-03T10:15:00Z' };
+      }),
+    },
+  });
+
+  await Bun.write(path.join(ctx.root, 'deployment.ts'), 'export default {};');
+
+  const result = await ctx.run(['draft', 'put', '--base-commit', '4be1c0de'], standIn.url);
+
+  const stderr: unknown = JSON.parse(result.stderr);
+
+  expect({ ...result, stderr, received }).toStrictEqual({
+    exitCode: 2,
+    stdout: '',
+    stderr: {
+      error: {
+        kind: 'usage',
+        message: '--base-commit: The command takes no such flag.',
+        issues: [{ flag: '--base-commit', message: 'The command takes no such flag.' }],
+      },
+    },
+    received: [],
   });
 });
 
@@ -1075,9 +1158,24 @@ test('it shows running and queued steps with --human', async () => {
         verdict: { kind: 'waiting' },
         awaits: [],
         wanted: [
-          { key: 'draft/quick', state: 'going', pool: 'writing', ahead: null, limits: [] },
-          { key: 'draft/careful', state: 'wanted', pool: 'writing', ahead: 3, limits: [] },
+          {
+            key: 'draft/quick',
+            state: 'going',
+            pool: 'writing',
+            ahead: null,
+            limits: [],
+            returned: null,
+          },
+          {
+            key: 'draft/careful',
+            state: 'wanted',
+            pool: 'writing',
+            ahead: 3,
+            limits: [],
+            returned: 'host-unavailable',
+          },
         ],
+        faults: [],
       })),
     },
   });
@@ -1086,7 +1184,8 @@ test('it shows running and queued steps with --human', async () => {
 
   expect(result).toStrictEqual({
     exitCode: 0,
-    stdout: 'essay · waiting\n\n  draft/quick     running\n  draft/careful   queued · 3 ahead\n',
+    stdout:
+      'essay · waiting\n\n  draft/quick     running\n  draft/careful   queued · 3 ahead · last returned host-unavailable\n',
     stderr: '',
   });
 });

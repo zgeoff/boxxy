@@ -35,9 +35,10 @@ without including the implementation.
 
 The server sends the bundle and the names of installed plug-in capabilities, then sends the data
 needed for each request. The evaluator runs deployment flow code, deployment schema callbacks,
-routing and pool ordering for the server. The evaluator replays the flow from a snapshot of work
-item state. The server handles writes and dispatch. Keep deployment callbacks in the evaluator,
-including validation of values from callers and workers.
+routing, pool ordering and the sources that turn a feed's payload into filings for the server. The
+evaluator replays the flow from a snapshot of work item state. The server handles writes and
+dispatch. Keep deployment callbacks in the evaluator, including validation of values from callers
+and workers.
 
 Even when the evaluator reuses the child process, it loads the bundle into a fresh context and
 checks the bundle again. Keep replay inputs explicit. The context starts without timers, `fetch` or
@@ -49,21 +50,23 @@ The server runs one request at a time per version's evaluator. The server keeps 
 the child so it can kill the child on timeout even during a synchronous loop. The server gives
 startup and version checks more time than ordinary requests. After a timeout or exit, the evaluator
 host can start a replacement with the same bundle for the next request. The caller receives the
-failure. The evaluator host never retries the failed request. A command that fails to start, exits
-before the evaluator is ready, or ends by a signal fails the request with a message that says so.
+failure. The evaluator host never retries the failed request: the operation that sent it decides
+whether to send it again. A command that fails to start, exits before the evaluator is ready, or
+ends by a signal fails the request with a message that says so.
 
-Keep the failure in the operation that requested the evaluation. If a version check encounters a
+Keep the failure in the operation that requested the evaluation. When the child exits or cannot load
+the bundle during a route, an order, a replay or a source, the server records an `evaluator-lost`
+fault, which a flow that threw never produces. A source fired for a delivery that times out goes
+through the route's retry, and a delivery whose evaluator was lost answers `retry` to the feed, as
+[item sources](../work/item-sources.md#failures-and-answers) says. If a version check encounters a
 load failure or times out, the server refuses the submission. If replay fails to load during item
-refresh, the server holds the item with a flow fault and produces no intents. If replay times out
-during item refresh, the first two timeouts in a row write nothing and the item stays stale, so the
-next dispatch pass evaluates it again. An evaluation can pass the time limit on a loaded machine
-with nothing wrong in its flow, and a held item stays held. The server holds the item with a flow
-fault at the third timeout in a row, so a flow that times out every time still ends held and an
-owner sees it. The limit is `maxEvaluationTimeouts` in `modules/dispatch/src/constants.ts`. The
-server counts the timeouts in memory, so a restart starts the count again. The server stops filing
-if routing fails and holds the item during refresh if pool ordering fails. If parsing fails, the
-server rejects the value, including a reported outcome that would otherwise settle an attempt as
-successful.
+refresh, the server holds the item with a flow fault and produces no intents. Item refresh handles a
+timeout of its own requests as [Flow replay](../work/flow-replay.md#verdicts-and-intents) says. If a
+filing route or pool ordering fails in another way during refresh, the server holds the item with a
+flow fault. A person's filing handles a timeout of its route as
+[Flow replay](../work/flow-replay.md#the-filed-flow) says, and a copy filing handles a timeout of
+its replays as [Tries](../work/tries.md#reruns) says. If parsing fails, the server rejects the
+value, including a reported outcome that would otherwise settle an attempt as successful.
 
 When a request throws or the child cannot send its reply as data, the child reports the failure if
 it can still reply. The child keeps serving requests after logging an unhandled rejection that

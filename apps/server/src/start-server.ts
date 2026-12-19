@@ -1,3 +1,4 @@
+import { readAttempt } from '@boxxy/dispatch';
 import { createSubprocessHost } from '@boxxy/evaluator-subprocess';
 import { createVersions } from '@boxxy/versions';
 import { systemClock, toExactOptional } from '@zgeoff/std';
@@ -16,6 +17,10 @@ import { createDispatcher } from './dispatch/create-dispatcher.ts';
 import { createDrafts } from './drafts/create-drafts.ts';
 import { makeExpiryPass } from './drafts/make-expiry-pass.ts';
 import { createTrackedHost } from './evaluators/create-tracked-host.ts';
+import { createDeliverer } from './feeds/create-deliverer.ts';
+import type { Deliverer } from './feeds/create-deliverer.ts';
+import { startFeeds } from './feeds/start-feeds.ts';
+import type { RunningFeeds } from './feeds/start-feeds.ts';
 import { startLoop } from './loops/start-loop.ts';
 import { makeBindingsReader } from './outbox/make-bindings-reader.ts';
 import { makeOutboxPass } from './outbox/make-outbox-pass.ts';
@@ -104,11 +109,7 @@ export async function startServer(parts: ServerParts): Promise<RunningServer> {
     functions: new Map(parts.plugins.flatMap((plugin) => Object.entries(plugin.functions))),
     clock,
     readTimeoutMinutes: async (attemptId) => {
-      const attempt = await parts.store.withTransaction((transaction) =>
-        transaction.readAttempt(attemptId),
-      );
-
-      invariant(attempt, `the store holds no attempt ${attemptId}`);
+      const attempt = await readAttempt(parts.store, attemptId);
 
       const version = findVersion(attempt.version);
       const recipe = version?.manifest.recipes.find((each) => each.name === attempt.recipe);
@@ -157,22 +158,49 @@ export async function startServer(parts: ServerParts): Promise<RunningServer> {
     ),
   ];
 
+  const stopServing = async (): Promise<void> => {
+    // An open watch keeps its response open, and the listener's stop waits for every response.
+    awaiting.close();
+
+    await listener.stop();
+    await mcp.close();
+    await Promise.all(stops.map((stop) => stop()));
+
+    evaluators.stopAll();
+  };
+
+  // The feeds start last, once the server can answer what they deliver.
+  const deliverer = createDeliverer({ store: parts.store, evaluator: versions, live, clock, log });
+
+  const feeds = await startFeedsOrStop(parts.plugins, deliverer, log, stopServing);
+
   return {
     url: listener.url.origin,
     serveMCP: mcp.serveMCP,
     stop: async () => {
-      // An open watch keeps its response open, and the listener's stop waits for every response.
-      awaiting.close();
+      await feeds.stop();
 
-      await listener.stop();
-      await mcp.close();
-      await Promise.all(stops.map((stop) => stop()));
-
-      evaluators.stopAll();
+      await stopServing();
     },
   };
 }
 
 function writeLogLine(line: string): void {
   process.stderr.write(`${line}\n`);
+}
+
+// A feed that fails to start stops the server, which the caller then never gets.
+async function startFeedsOrStop(
+  plugins: ServerParts['plugins'],
+  deliverer: Deliverer,
+  log: (line: string) => void,
+  stopServing: () => Promise<void>,
+): Promise<RunningFeeds> {
+  try {
+    return await startFeeds(plugins, deliverer, log);
+  } catch (error) {
+    await stopServing();
+
+    throw error;
+  }
 }
