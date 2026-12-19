@@ -90,3 +90,129 @@ test('it fails on a dev dependency, which a consumer never installs', () => {
     'src/x.ts imports @acme/testing, which the manifest lists in no dependency field',
   ]);
 });
+
+test('it reads no import from a string or a comment that quotes a name after from', () => {
+  const ctx = setupTest();
+
+  const files = [
+    {
+      path: 'src/loop.ts',
+      text: [
+        "// copied from 'upstream' with changes",
+        'const note = "copy from \'alpha\' first";',
+        "// import { b } from 'beta';",
+        "/* export * from 'gamma'; */",
+      ].join('\n'),
+    },
+  ];
+
+  expect(collectUnresolvedImports(ctx.manifest, files)).toStrictEqual([]);
+});
+
+test('it reads the imports of a source that starts with a shebang', () => {
+  const ctx = setupTest();
+  const files = [{ path: 'src/cli.ts', text: "#!/usr/bin/env bun\nimport { a } from 'alpha';\n" }];
+
+  expect(collectUnresolvedImports(ctx.manifest, files)).toStrictEqual([
+    'src/cli.ts imports alpha, which the manifest lists in no dependency field',
+  ]);
+});
+
+test('it reads type-only imports, which a consumer type check still resolves', () => {
+  const ctx = setupTest();
+
+  const files = [
+    {
+      path: 'src/types.ts',
+      text: [
+        "import type { A } from 'alpha';",
+        "import type Beta from 'beta';",
+        "import { type C } from 'gamma';",
+        "export type { D } from 'delta';",
+        "export type * from 'epsilon';",
+        "export { type Élément } from 'zeta';",
+        "export { type 'kebab-name' as Kebab } from 'eta';",
+        'export type Shape = { type: string };',
+      ].join('\n'),
+    },
+  ];
+
+  expect(collectUnresolvedImports(ctx.manifest, files)).toStrictEqual([
+    'src/types.ts imports alpha, which the manifest lists in no dependency field',
+    'src/types.ts imports beta, which the manifest lists in no dependency field',
+    'src/types.ts imports delta, which the manifest lists in no dependency field',
+    'src/types.ts imports epsilon, which the manifest lists in no dependency field',
+    'src/types.ts imports eta, which the manifest lists in no dependency field',
+    'src/types.ts imports gamma, which the manifest lists in no dependency field',
+    'src/types.ts imports zeta, which the manifest lists in no dependency field',
+  ]);
+});
+
+test('it reads a type query, an import-equals require and a template literal import', () => {
+  const ctx = setupTest();
+
+  const files = [
+    {
+      path: 'src/a.ts',
+      text: [
+        "export type Shape = import('alpha').Shape;",
+        "import type Beta = require('beta');",
+        'const gamma = await import(`gamma`);',
+      ].join('\n'),
+    },
+  ];
+
+  expect(collectUnresolvedImports(ctx.manifest, files)).toStrictEqual([
+    'src/a.ts imports alpha, which the manifest lists in no dependency field',
+    'src/a.ts imports beta, which the manifest lists in no dependency field',
+    'src/a.ts imports gamma, which the manifest lists in no dependency field',
+  ]);
+});
+
+test('it names a source that does not parse', () => {
+  const ctx = setupTest();
+  const files = [{ path: 'src/broken.ts', text: "import { a from 'alpha';\n" }];
+
+  expect(collectUnresolvedImports(ctx.manifest, files)).toStrictEqual([
+    expect.stringMatching(/^src\/broken\.ts does not parse: /u),
+  ]);
+});
+
+test('it reads a value import of an export named type', () => {
+  const ctx = setupTest();
+
+  const files = [
+    {
+      path: 'src/a.ts',
+      text: [
+        "import { type as kind } from 'alpha';",
+        "import { type as /* note */ sort } from 'beta';",
+      ].join('\n'),
+    },
+  ];
+
+  expect(collectUnresolvedImports(ctx.manifest, files)).toStrictEqual([
+    'src/a.ts imports alpha, which the manifest lists in no dependency field',
+    'src/a.ts imports beta, which the manifest lists in no dependency field',
+  ]);
+});
+
+test('it reads a source whose block starts with a local type alias', () => {
+  const ctx = setupTest();
+
+  const files = [
+    {
+      path: 'src/a.ts',
+      text: [
+        "import { a } from 'alpha';",
+        'export function f() {',
+        '  type Key = keyof typeof a;',
+        '}',
+      ].join('\n'),
+    },
+  ];
+
+  expect(collectUnresolvedImports(ctx.manifest, files)).toStrictEqual([
+    'src/a.ts imports alpha, which the manifest lists in no dependency field',
+  ]);
+});

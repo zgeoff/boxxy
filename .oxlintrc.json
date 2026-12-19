@@ -158,6 +158,13 @@
             "reason": "only the verify CLI imports wringer, and it lives in scripts/verify/, outside every package"
           },
           {
+            "name": "oxc-parser",
+            "modules": ["oxc-parser"],
+            "from": ["packages"],
+            "allow": [],
+            "reason": "only the pack script parses source, and it lives in scripts/pack/, outside every package"
+          },
+          {
             "name": "domain-io",
             "modules": ["node:fs", "node:child_process", "node:net", "node:http", "node:https"],
             "from": ["domain"],
