@@ -2,18 +2,16 @@
 
 ## [0.12.1](https://github.com/zgeoff/boxxy/compare/@boxxy/evaluator-subprocess@0.12.0...@boxxy/evaluator-subprocess@0.12.1) (2026-12-19)
 
-
 ### Miscellaneous Chores
 
-* **@boxxy/evaluator-subprocess:** Synchronize boxxy versions
-
+- **@boxxy/evaluator-subprocess:** Synchronize boxxy versions
 
 ### Dependencies
 
-* The following workspace dependencies were updated
-  * dependencies
-    * @boxxy/engine bumped to 0.12.1
-    * @boxxy/versions bumped to 0.12.1
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/engine bumped to 0.12.1
+    - @boxxy/versions bumped to 0.12.1
 
 ## [0.12.0](https://github.com/zgeoff/boxxy/compare/@boxxy/evaluator-subprocess@0.11.2...@boxxy/evaluator-subprocess@0.12.0) (2026-12-18)
 
