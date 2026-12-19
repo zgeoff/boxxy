@@ -27,9 +27,10 @@ again from that step. `try get` then shows each run beside the essay's own run u
 
 - The owner runs `boxxy draft put` in the deployment's repo, then
   `boxxy try --draft <draft> --from <essay> --at <key>`, then `boxxy try get <try>`.
-- An agent session calls the `boxxy_try_file` MCP tool with the same parameters. Can't be driven:
-  `bun verify` runs only the CLI, so the server's tests cover the tool's listed schema and its
-  calls.
+- An agent session calls the `boxxy_try_file` MCP tool with the same parameters. Drive it with
+  `bun verify boxxy mcp call boxxy_try_file`, as [mcp-tools](feature-mcp-tools.md) says. A draft
+  belongs to the caller that put it, so the agent client puts its own draft with `boxxy_draft_put`,
+  with the example's files as `files`. A try on the owner's draft gets `draft_not_found`.
 
 ## How to drive it
 

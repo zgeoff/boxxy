@@ -2,11 +2,23 @@ import { appendFile } from 'node:fs/promises';
 import path from 'node:path';
 import { WringerError, createWringer, findOwnValue, local } from '@wringer/core';
 import type { Endpoints, Wringer } from '@wringer/core';
+import { isRecord } from '@zgeoff/std';
 import { z } from 'zod';
 import { exampleFolder } from './harness/constants.ts';
+import { readLines } from './harness/read-lines.ts';
 import { runBoxxy, runBoxxyWatch, spawnCommand } from './harness/run-boxxy.ts';
 import type { Exec } from './harness/run-boxxy.ts';
+import { readMCPTools, runMCP, runMCPTool } from './harness/run-mcp.ts';
+import type { MCPClientName, MCPSession } from './harness/run-mcp.ts';
 
+const clientSchema = z
+  .enum(['agent', 'reader'])
+  .default('agent')
+  .describe(
+    'The service client to sign in as: agent holds the read and write scopes, reader the read scope only',
+  );
+
+const toolsSchema = z.array(z.unknown());
 const wordsSchema = z.array(z.string()).min(1);
 const eventsSchema = z.array(z.unknown());
 const watchedSchema = z.object({ exitCode: z.number(), events: eventsSchema, stderr: z.string() });
@@ -27,7 +39,11 @@ export const verifyRegistry: Wringer = createWringer({ name: 'boxxy-verify' })
       env: { BOXXY_VERIFY_DIR: ctx.runDirectory },
       ready: (line) =>
         line['event'] === 'listening'
-          ? { boxxy: String(line['boxxy']), folder: String(line['folder']) }
+          ? {
+              boxxy: String(line['boxxy']),
+              mcp: String(line['mcp']),
+              folder: String(line['folder']),
+            }
           : null,
     }),
   })
@@ -147,6 +163,36 @@ export const verifyRegistry: Wringer = createWringer({ name: 'boxxy-verify' })
     run: (args, ctx) =>
       readLines(path.join(readEndpoint(ctx.endpoints, 'folder'), 'reports.jsonl'), args.item),
   })
+  .command({
+    path: ['boxxy', 'mcp', 'tools'],
+    summary:
+      "Sign in at the local server's public door as a service client, and show each tool that `tools/list` serves it, with its description, schemas and annotations",
+    effect: 'read',
+    args: z.strictObject({ client: clientSchema }),
+    data: z.strictObject({ client: z.string(), tools: toolsSchema }),
+    run: (args, ctx) => runMCPChecked(ctx, args.client, readMCPTools),
+  })
+  .command({
+    path: ['boxxy', 'mcp', 'call'],
+    summary:
+      "Sign in at the local server's public door as a service client, call the MCP tool given with --arguments, and show the tool's result; a tool's error result, such as a refusal, is the command's data",
+    effect: 'write',
+    positionals: ['tool'],
+    args: z.strictObject({
+      tool: z.string().min(1).describe("The tool's name, such as boxxy_item_file"),
+      arguments: z.string().default('{}').describe("The tool's arguments, as one JSON object"),
+      client: clientSchema,
+    }),
+    data: z.strictObject({ client: z.string(), tool: z.string(), result: z.unknown() }),
+    run: async (args, ctx) => {
+      const toolArgs = readToolArguments(args.arguments);
+      const callTool = (session: MCPSession) => runMCPTool(session, args.tool, toolArgs);
+
+      const called = await runMCPChecked(ctx, args.client, callTool);
+
+      return called;
+    },
+  })
 
   // the server answers the CLI as the owner, with the example deployment live
   .check({
@@ -160,6 +206,26 @@ export const verifyRegistry: Wringer = createWringer({ name: 'boxxy-verify' })
         readEndpoint(ctx.endpoints, 'boxxy'),
         ['item', 'list'],
       );
+
+      return null;
+    },
+  })
+
+  // the public door signs in the agent client, and the server lists its tools to it
+  .check({
+    name: 'mcp',
+    input: z.strictObject({}),
+    data: z.null(),
+    timeoutMs: 10_000,
+    run: async (_input, ctx) => {
+      const listed = await runMCPChecked(ctx, 'agent', readMCPTools);
+
+      // the SDK answers an empty list, with no request, to a server that advertises no tools
+      if (listed.tools.length === 0) {
+        throw new WringerError('check-failed', {
+          message: 'the door signed in, but lists no tool',
+        });
+      }
 
       return null;
     },
@@ -186,6 +252,12 @@ export const verifyRegistry: Wringer = createWringer({ name: 'boxxy-verify' })
       name: 'auth-admin',
       summary:
         "The owner registers a public client, enrolls a passkey, and lists and revokes the door's grants",
+      area: 'Public door',
+    },
+    {
+      name: 'mcp-tools',
+      summary:
+        'A service client signs in at the public door, lists the MCP tools, files an item, reads why it waits and sends it a message',
       area: 'Public door',
     },
     {
@@ -281,35 +353,41 @@ async function waitForVerdict(ctx: WaitContext, item: string): Promise<unknown> 
   }
 }
 
-// A fact names its item, or null when it is about none, such as a refused `item list`; a report
-// names its item, and the reporter writes a bound fact under `fact`.
-const lineSchema = z.looseObject({
-  item: z.string().nullable().optional(),
-  fact: z.looseObject({ item: z.string().optional() }).optional(),
-});
-
-// each line of a JSON-lines file, or only those about the item; a file not written yet holds none
-async function readLines(file: string, item: string | undefined): Promise<unknown[]> {
-  const text = await Bun.file(file)
-    .text()
-    .catch((error: unknown) => {
-      if (isMissingFileError(error)) {
-        return '';
-      }
-
-      throw error;
-    });
-
-  const lines = text
-    .split('\n')
-    .filter((line) => line !== '')
-    .map((line) => lineSchema.parse(JSON.parse(line)));
-
-  return item === undefined
-    ? lines
-    : lines.filter((line) => (line.fact?.item ?? line.item) === item);
+interface MCPContext {
+  readonly endpoints: Endpoints;
+  readonly signal: AbortSignal;
 }
 
-function isMissingFileError(error: unknown): boolean {
-  return error instanceof Error && 'code' in error && error.code === 'ENOENT';
+// Fails the command with the SDK's message for a failed sign-in, a transport error, an unknown tool
+// or a result the SDK refuses. The end of the command's signal passes through as it is.
+async function runMCPChecked<T>(
+  ctx: MCPContext,
+  client: MCPClientName,
+  use: (session: MCPSession) => Promise<T>,
+): Promise<T> {
+  const signIn = { mcpURL: readEndpoint(ctx.endpoints, 'mcp'), client, signal: ctx.signal };
+
+  try {
+    return await runMCP(signIn, use);
+  } catch (error) {
+    ctx.signal.throwIfAborted();
+
+    throw new WringerError('check-failed', {
+      message: Error.isError(error) ? error.message : String(error),
+    });
+  }
+}
+
+// The tool's arguments as the JSON gave them, own keys and all, or a usage error for text that
+// isn't one JSON object.
+function readToolArguments(text: string): Record<string, unknown> {
+  const parsed = readPrinted(text);
+
+  if (!isRecord(parsed)) {
+    throw new WringerError('usage', {
+      message: `--arguments takes one JSON object, such as '{"item":"memo-1"}'; it got ${text}`,
+    });
+  }
+
+  return parsed;
 }

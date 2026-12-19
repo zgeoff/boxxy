@@ -144,6 +144,13 @@
             "reason": "only plugins/worker-agent-sdk runs an agent session; host it as the agent-session worker"
           },
           {
+            "name": "mcp-client",
+            "modules": ["@modelcontextprotocol/client"],
+            "from": ["packages"],
+            "allow": [],
+            "reason": "only the verify CLI signs in an MCP client, from scripts/verify/"
+          },
+          {
             "name": "wringer",
             "modules": ["@wringer/core", "@wringer/gunshi"],
             "from": ["packages"],

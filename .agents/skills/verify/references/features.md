@@ -20,6 +20,8 @@
 
 - [auth-admin](feature-auth-admin.md): The owner registers a public client, enrolls a passkey, and
   lists and revokes the door's grants
+- [mcp-tools](feature-mcp-tools.md): A service client signs in at the public door, lists the MCP
+  tools, files an item, reads why it waits and sends it a message
 
 ## Record
 

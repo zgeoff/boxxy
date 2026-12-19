@@ -9,17 +9,19 @@ caller only, and serves none of them as an MCP tool.
 - clients: `auth clients add` registers a client under a name and its redirect URIs,
   `auth clients list` shows it, and `auth clients remove` removes it.
 - enroll: `auth enroll` prints a one-time link and token that enroll one passkey, and `--human` says
-  to open the link in a browser now and enter the token. Can't be driven past the link: the local
-  server's door serves no enrollment page.
+  to open the link in a browser now and enter the token. The link opens the local door's enrollment
+  page. Can't be driven past the page: enrolling a passkey needs a browser authenticator, which a
+  verify run has none of.
 - grants: `auth grants list` shows the grants clients hold, and `auth grants revoke` revokes one.
-  Can't be driven: a grant needs a passkey sign-in in a browser, and the local server's door serves
-  no sign-in page, so the list stays empty.
+  Can't be driven: a grant needs a passkey sign-in with a browser authenticator, which a verify run
+  has none of, so the list stays empty.
 - refusals: the server refuses a second client of the same name and a client with a bad redirect
-  URI, and the CLI exits non-zero with the refusal and its next command. The server also refuses
-  another caller with `owner_only`, a token the door issued with `door_token_refused`, and every
-  `auth` command with `auth_not_configured` when it runs without a door. Can't be driven: the local
-  server knows only the owner's token, its door issues no token without a sign-in page, and it
-  always runs with a door.
+  URI, and the CLI exits non-zero with the refusal and its next command.
+- caller refusals: the server refuses another caller with `owner_only`, a token the door issued with
+  `door_token_refused`, and every `auth` command with `auth_not_configured` when it runs without a
+  door. Can't be driven: `boxxy run` runs the CLI with the owner's token only, `/mcp` serves no
+  `auth` command as a tool, and the local server always runs with a door. The door's service clients
+  drive `/mcp` in [mcp-tools](feature-mcp-tools.md).
 
 ## How a user reaches it
 
@@ -48,4 +50,4 @@ bun verify boxxy run -- auth grants list
 
 - A client name is unique in the run, so add each client under a name no earlier check used, or
   remove the earlier client first.
-- Each `enroll` makes a new link. The link's host is a stand-in, so it opens nothing.
+- Each `enroll` makes a new link, on the local door's loopback origin.
