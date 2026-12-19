@@ -68,6 +68,16 @@ test('it reads re-exports, side-effect imports and dynamic imports', () => {
   ]);
 });
 
+test('it reads no import from a list of strings that holds the word from', () => {
+  const ctx = setupTest();
+
+  const files = [
+    { path: 'src/a.ts', text: "const copied = ['from', 'at'].some((key) => key in input);\n" },
+  ];
+
+  expect(collectUnresolvedImports(ctx.manifest, files)).toStrictEqual([]);
+});
+
 test('it fails on a dev dependency, which a consumer never installs', () => {
   const manifest = JSON.stringify({
     name: '@acme/kettle',
