@@ -93,23 +93,33 @@ const tryFileParametersSchema = z.strictObject({
     .string()
     .min(1)
     .optional()
-    .describe('For a new item, required: the item type to file on the draft.'),
-  title: z.string().min(1).optional().describe("For a new item, required: the item's title."),
+    .describe('For a new item, required: the item type to file on the draft, such as `bug`.'),
+  title: z
+    .string()
+    .min(1)
+    .optional()
+    .describe("For a new item, required: the item's title, such as 'Retry the upload'."),
   body: z
     .string()
     .optional()
     .describe(
-      "For a new item, optional: the item's text, which the item's flow reads as its body. It never goes in fields: fields with a body key are refused.",
+      "For a new item, optional: the item's text, which the item's flow reads as its body, such as 'Logins loop after a password reset.'. It never goes in fields: fields with a body key are refused. Omit it to file the item with no text.",
     ),
   fields: fieldsSchema
     .optional()
-    .describe("For a new item, required: the item's fields, as its item type's schema takes them."),
-  from: itemKeySchema.optional().describe('For a copy, required: the past item to copy.'),
+    .describe(
+      'For a new item, required: the item\'s fields, as its item type\'s schema takes them, such as `{"repo":"widgets"}`.',
+    ),
+  from: itemKeySchema
+    .optional()
+    .describe('For a copy, required: the key of the past item to copy, such as `bug/login-loop`.'),
   at: z
     .string()
     .min(1)
     .optional()
-    .describe('For a copy, required: the key whose first attempt the copy starts before.'),
+    .describe(
+      'For a copy, required: the key whose first attempt the copy starts before, such as `build/1`.',
+    ),
 });
 
 const tryFileInputSchema = tryFileParametersSchema
