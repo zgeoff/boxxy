@@ -43,6 +43,13 @@ routing, so refresh holds the filing item with a `filing-refused` fault and file
 A missing item type, route result with the wrong shape or failed evaluator also stops filing before
 the item and its `item.filed` fact can commit.
 
+`item.file` checks the item type against the live version's manifest before it routes, and refuses a
+name the manifest lacks with `item_type_unknown`, whose next step is `item.types`. `item.types`
+returns the live version's hash and each of its item types, with the flow it runs, or null for an
+item type with a route, and the JSON Schema of its fields. It reads the manifest only and never
+calls the evaluator, so a flow that a route picks can still refuse fields that the listed schema
+takes. Before the first put, it fails as a new filing does.
+
 A caller's own write refuses each top-level field that the item type's schema would drop, as a
 `z.object` drops a key outside its shape. `item.file`, `item.edit` and a `try.file` that files a new
 item each refuse such fields with `fields_refused`, one issue per field, such as
@@ -72,9 +79,10 @@ route that throws refuses it with `threw`. See [item sources](./item-sources.md)
 
 When a caller passes a key that's already in use to `item.file`, the server returns `filed: false`
 before routing, even without a live version, unless the fields hold a `body` key, which it refuses
-first. `try.file` of a new item also refuses a `body` key before it needs a live version. A new key
-requires a live version. Check the key again in the filing transaction so two callers cannot create
-separate items under it while routing runs outside the transaction.
+first. `try.file` of a new item also refuses a `body` key before it needs a live version. The item
+type check comes after that answer, so a repeat that names another item type still gets
+`filed: false`. A new key requires a live version. Check the key again in the filing transaction so
+two callers cannot create separate items under it while routing runs outside the transaction.
 
 An edit can change the inputs to the stored flow. For items on live, Boxxy can replay the flow with
 different code when it runs a new live version. Preserve the stored choice across both changes. If

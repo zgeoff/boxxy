@@ -92,6 +92,12 @@ export function buildItemRouter(
 
           const live = getCallVersion(dependencies, { kind: 'live' });
 
+          if (!live.manifest.itemTypes.some((itemType) => itemType.name === input.type)) {
+            throw options.errors.item_type_unknown({
+              message: `The live version ${live.hash} has no item type ${input.type}.`,
+            });
+          }
+
           const filed = await fileItem({
             store,
             evaluator: dependencies.versions,
@@ -364,6 +370,28 @@ export function buildItemRouter(
               throw options.errors.item_not_found();
             })
             .exhaustive();
+        },
+      }),
+    ),
+
+    // the live version's manifest as it stands, with no call to the evaluator
+    types: implementer.item.types.handler((options) =>
+      serve({
+        name: 'item.types',
+        input: options.input,
+        context: options.context,
+        refuse: options.errors.call_refused,
+        answer: () => {
+          const live = getCallVersion(dependencies, { kind: 'live' });
+
+          return Promise.resolve({
+            version: live.hash,
+            types: live.manifest.itemTypes.map((itemType) => ({
+              name: itemType.name,
+              flow: itemType.flow,
+              fields: { ...itemType.fields },
+            })),
+          });
         },
       }),
     ),

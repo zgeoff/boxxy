@@ -20,8 +20,12 @@ export const declaredErrors = {
   fields_refused: buildErrorMapItem(
     'usage',
     "The item type's schema refuses the fields, or the fields hold a body key, whose text belongs in the top-level body.",
-    { command: 'boxxy item file --help', tool: 'boxxy_item_file' },
+    { command: 'boxxy item file --help', tool: 'boxxy_item_types' },
   ),
+  item_type_unknown: buildErrorMapItem('usage', 'The live version has no item type of that name.', {
+    command: 'boxxy item types',
+    tool: 'boxxy_item_types',
+  }),
   message_unknown: buildErrorMapItem('usage', "The item's flow receives no message of that name.", {
     command: 'boxxy item send --help',
     tool: 'boxxy_item_why',

@@ -28,6 +28,9 @@ export interface NoteDeploymentOptions {
   // the draft recipe's budget of returns; the kit's default when left out
   readonly returnedMax?: number;
 
+  // true: the `note` item type picks the `write` flow with a route, in place of naming it
+  readonly routed?: boolean;
+
   // Sources on the `note-reported` event, whose payload is `{ brief }`. Each `file` is JavaScript
   // source of a function with `kit` in scope. The `writing` plug-in then declares the event.
   readonly sources?: readonly { readonly name: string; readonly file: string }[];
@@ -65,7 +68,7 @@ const write = kit.defineFlow({
   receives: ${options.receives ?? '{ nudge: z.object({ note: z.string() }) }'},${options.reports === true ? '\n  reports: { status: z.object({ text: z.string() }) },\n  reporters: { status: { via: notify, settings: {} } },' : ''}
   run: ${options.run ?? "async (item, steps) => { await steps.draft.start('draft/1', { brief: item.fields.brief }); return kit.end('drafted'); }"},
 });
-const note = kit.defineItemType({ name: 'note', schema: z.object({ brief: z.string() }), flow: write });
+const note = kit.defineItemType({ name: 'note', schema: z.object({ brief: z.string() }), ${options.routed === true ? 'route: () => write' : 'flow: write'} });
 module.exports = {
   default: kit.defineDeployment({
     plugins: [writing],
