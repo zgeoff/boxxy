@@ -1,9 +1,7 @@
 import { expect, test } from 'bun:test';
-import path from 'node:path';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { z } from 'zod';
-import { readLines } from './read-lines.ts';
 import { runBoxxy, spawnCommand } from './run-boxxy.ts';
 import { readMCPTools, runMCP, runMCPTool } from './run-mcp.ts';
 import type { MCPClientName } from './run-mcp.ts';
@@ -57,9 +55,7 @@ async function setupTest() {
   const callTool = (client: MCPClientName, tool: string, args: Record<string, unknown>) =>
     runMCP(signIn(client), (session) => runMCPTool(session, tool, args));
 
-  const readRecord = () => readLines(path.join(folder, 'record.jsonl'), undefined);
-
-  return { server, boxxy, readSettledVerdict, listTools, callTool, readRecord };
+  return { server, boxxy, readSettledVerdict, listTools, callTool };
 }
 
 test('it carries a filed essay through its outline, a draft race and a proofread item to its end', async () => {
@@ -220,7 +216,7 @@ test("it shows the agent client that a filed memo awaits approve, with the memo'
   ]);
 });
 
-test("it refuses the read-only client's filing as a tool error, and records the refusal", async () => {
+test("it refuses the read-only client's filing as a tool error", async () => {
   const ctx = await setupTest();
 
   const refused = await ctx.callTool('reader', 'boxxy_item_file', {
@@ -230,33 +226,12 @@ test("it refuses the read-only client's filing as a tool error, and records the 
     fields: { text: 'Print the reef charts?' },
   });
 
-  // the outbox writes the refusal to the record on its next pass, so the read waits for it
-  const refusal = z.looseObject({ type: z.literal('call.refused') });
-  const refusals = z.array(refusal).min(1);
-
-  const refusalsSchema = z
-    .array(z.looseObject({ type: z.string() }))
-    .transform((facts) => facts.filter((fact) => fact.type === 'call.refused'))
-    .pipe(refusals);
-
-  const read = await waitFor(
-    async () => {
-      const facts = await ctx.readRecord();
-
-      return refusalsSchema.parse(facts);
+  expect(refused).toStrictEqual({
+    client: 'service:verify-reader',
+    tool: 'boxxy_item_file',
+    result: {
+      content: [{ type: 'text', text: expect.stringContaining('"code":"call_refused"') }],
+      isError: true,
     },
-    { intervalMs: 100, label: 'the record to hold call.refused' },
-  );
-
-  expect({ refused, refusals: read }).toStrictEqual({
-    refused: {
-      client: 'service:verify-reader',
-      tool: 'boxxy_item_file',
-      result: {
-        content: [{ type: 'text', text: expect.stringContaining('"code":"call_refused"') }],
-        isError: true,
-      },
-    },
-    refusals: [expect.objectContaining({ name: 'item.file', caller: 'service:verify-reader' })],
   });
 });

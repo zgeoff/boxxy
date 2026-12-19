@@ -670,3 +670,38 @@ test('#boxxy mcp tools signs in as the agent client when --client is left out', 
 
   expect(z.looseObject({ client: z.string() }).parse(listed).client).toBe('service:verify-agent');
 });
+
+test("#boxxy record shows the call.refused fact of the read-only client's refused filing", async () => {
+  const ctx = await setupTest();
+
+  await ctx.runCommand(
+    'boxxy mcp call',
+    {
+      tool: 'boxxy_item_file',
+      client: 'reader',
+      arguments: '{"type":"memo","key":"memo-reefs","title":"Reefs","fields":{"text":"Print?"}}',
+    },
+    ctx.endpoints,
+  );
+
+  // the outbox writes the refusal to the record on its next pass, so the read waits for it
+  const refusal = z.looseObject({ type: z.literal('call.refused') });
+
+  const refusalsSchema = z
+    .array(z.looseObject({ type: z.string() }))
+    .transform((facts) => facts.filter((fact) => fact.type === 'call.refused'))
+    .pipe(z.array(refusal).min(1));
+
+  const refusals = await waitFor(
+    async () => {
+      const facts = await ctx.runCommand('boxxy record', {}, ctx.endpoints);
+
+      return refusalsSchema.parse(facts);
+    },
+    { intervalMs: 100, label: 'the record to hold call.refused' },
+  );
+
+  expect(refusals).toStrictEqual([
+    expect.objectContaining({ item: null, name: 'item.file', caller: 'service:verify-reader' }),
+  ]);
+});
