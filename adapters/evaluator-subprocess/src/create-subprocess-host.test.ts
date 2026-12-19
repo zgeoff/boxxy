@@ -2,6 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import type { EvaluatorRequest } from '@boxxy/engine';
 import { buildNoteDeployment } from '@boxxy/versions/test-utils/build-note-deployment';
 import { systemClock } from '@zgeoff/std';
+import { waitFor } from '@zgeoff/testing';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { createSubprocessHost } from './create-subprocess-host.ts';
 import type { EvaluatorCommandPaths } from './create-subprocess-host.ts';
@@ -208,6 +209,79 @@ test('it kills an evaluation that passes the time limit, and answers the next re
   expect({ looping, next }).toMatchObject({
     looping: { kind: 'timed-out', limitMs: 100 },
     next: { kind: 'evaluated', evaluation: { verdict: { kind: 'hold', reason: 'answered' } } },
+  });
+});
+
+test('it fails an evaluator that is not ready within the 2000 ms load limit when the host was given no limits', async () => {
+  const clock = createFakeClock();
+
+  // the prefix runs `sleep` in place of the evaluator, so the evaluator never reports ready
+  const host = createSubprocessHost({ clock, commandPrefix: () => ['sh', '-c', 'exec sleep 30'] });
+
+  const evaluator = host.start({
+    bundle: new TextEncoder().encode(buildNoteDeployment()),
+    installed: { workers: ['writer'], functions: [], processes: [], reporters: [], events: [] },
+  });
+
+  onTestFinished(() => {
+    evaluator.stop();
+  });
+
+  const reply = evaluator.request({ kind: 'check', live: null });
+
+  await waitFor(() => {
+    if (clock.countPending() === 0) {
+      throw new Error('the host scheduled no load timer yet');
+    }
+  });
+
+  const dueMs = clock.readNextDueMs();
+
+  clock.advance(2000);
+
+  expect({ dueMs, reply: await reply }).toStrictEqual({
+    dueMs: 2000,
+    reply: { kind: 'timed-out', limitMs: 2000 },
+  });
+});
+
+test('it times a request out at the limit the host was given', async () => {
+  const clock = createFakeClock();
+  const host = createSubprocessHost({ clock, limits: { loadMs: 7000, requestMs: 300 } });
+
+  const evaluator = host.start({
+    bundle: new TextEncoder().encode(buildNoteDeployment({ run: 'async () => { for (;;) {} }' })),
+    installed: { workers: ['writer'], functions: [], processes: [], reporters: [], events: [] },
+  });
+
+  onTestFinished(() => {
+    evaluator.stop();
+  });
+
+  const pending = evaluator.request({
+    kind: 'evaluate',
+    request: {
+      version: 'b3c1',
+      flow: 'write',
+      item: { key: 'note-1', type: 'note', title: 'A note', body: '', fields: { brief: 'Hi' } },
+      history: [],
+      going: [],
+      returned: {},
+    },
+  });
+
+  // the request's timer starts once the evaluator is ready, which takes real time
+  await waitFor(() => {
+    if (!clock.delays.includes(300)) {
+      throw new Error('the host started no request timer yet');
+    }
+  });
+
+  clock.advance(300);
+
+  expect({ delays: clock.delays, reply: await pending }).toStrictEqual({
+    delays: [7000, 300],
+    reply: { kind: 'timed-out', limitMs: 300 },
   });
 });
 

@@ -20,19 +20,34 @@ export interface EvaluatorCommandPaths {
   readonly entry: string;
 }
 
+// how long an evaluator may take before the host kills it
+export interface EvaluatorLimits {
+  // to start and load its bundle, and to answer a check
+  readonly loadMs: number;
+
+  // to answer any other request
+  readonly requestMs: number;
+}
+
 export interface SubprocessHostOptions {
   readonly clock: Clock;
 
   // Returns the argv before `[runtime, entry]`, such as a `bwrap` call; the host calls it per spawn.
   // The command must keep its IPC file descriptor and environment, and end its child when killed.
   readonly commandPrefix?: (paths: EvaluatorCommandPaths) => readonly string[];
+
+  // Left out, an evaluator gets 2000 ms to load and 100 ms per request. For a local install whose
+  // tests run on a loaded host, where a cold evaluator can pass those limits.
+  readonly limits?: EvaluatorLimits;
 }
+
+const defaultLimits: EvaluatorLimits = { loadMs: loadLimitMs, requestMs: requestLimitMs };
 
 // Starts each evaluator as a child process with an empty environment, which gets only its bundle
 // and each request over its IPC channel. An evaluator answers one request at a time.
 export function createSubprocessHost(options: SubprocessHostOptions): EvaluatorHost {
   return {
-    start: (load) => createEvaluatorProcess(load, options),
+    start: (load) => createEvaluatorProcess(load, options, options.limits ?? defaultLimits),
   };
 }
 
@@ -53,6 +68,7 @@ const stoppedReply: EvaluatorReply = { kind: 'load-failed', message: 'the evalua
 function createEvaluatorProcess(
   load: EvaluatorLoad,
   options: SubprocessHostOptions,
+  limits: EvaluatorLimits,
 ): EvaluatorProcess {
   let child: ChildEvaluator | null = null;
   let isStopped = false;
@@ -66,7 +82,9 @@ function createEvaluatorProcess(
     // An evaluator that crashed is replaced as one that timed out is. The child is kept while it
     // starts, so a stop kills it.
     const current =
-      child === null || child.hasExited() ? createChildEvaluator(load, options) : child;
+      child === null || child.hasExited()
+        ? createChildEvaluator(load, options, limits.loadMs)
+        : child;
 
     child = current;
 
@@ -85,7 +103,7 @@ function createEvaluatorProcess(
     }
 
     // A check loads the deployment for the first time, so it gets a load's limit.
-    const limitMs = request.kind === 'check' ? loadLimitMs : requestLimitMs;
+    const limitMs = request.kind === 'check' ? limits.loadMs : limits.requestMs;
 
     const reply = await current.ask(request, limitMs);
 
@@ -123,7 +141,11 @@ function createEvaluatorProcess(
 
 const evaluatorEntry = path.join(import.meta.dir, 'run-evaluator.ts');
 
-function createChildEvaluator(load: EvaluatorLoad, options: SubprocessHostOptions): ChildEvaluator {
+function createChildEvaluator(
+  load: EvaluatorLoad,
+  options: SubprocessHostOptions,
+  loadMs: number,
+): ChildEvaluator {
   const paths: EvaluatorCommandPaths = { runtime: process.execPath, entry: evaluatorEntry };
   const prefix = options.commandPrefix?.(paths) ?? [];
   const ready = Promise.withResolvers<Readiness>();
@@ -178,8 +200,8 @@ function createChildEvaluator(load: EvaluatorLoad, options: SubprocessHostOption
 
   const waitForReady = async (): Promise<Readiness> => {
     const cancelTimer = options.clock.schedule(() => {
-      ready.resolve({ kind: 'failed', reply: { kind: 'timed-out', limitMs: loadLimitMs } });
-    }, loadLimitMs);
+      ready.resolve({ kind: 'failed', reply: { kind: 'timed-out', limitMs: loadMs } });
+    }, loadMs);
 
     const readiness = await ready.promise;
 

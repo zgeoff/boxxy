@@ -1,7 +1,7 @@
 import type { PublicDoor } from '@boxxy/auth-oauth';
 import type { Effect, ProcedureName } from '@boxxy/contract';
 import type { DispatchStore } from '@boxxy/dispatch';
-import type { SubprocessHostOptions } from '@boxxy/evaluator-subprocess';
+import type { EvaluatorLimits, SubprocessHostOptions } from '@boxxy/evaluator-subprocess';
 import type { JudgedRecipe, Plugin } from '@boxxy/kit';
 import type { Feed, FunctionBody, ProcessBody, ReporterPort } from '@boxxy/kit/server';
 import type { Bundler, FactSink, WorkerPort } from '@boxxy/model';
@@ -45,6 +45,10 @@ export interface ServerParts {
 
   // for a local install whose tests can't wait on the usual rests between passes
   readonly loopIntervals?: Readonly<{ dispatchMs: number; sendMs: number }>;
+
+  // for a local install whose tests run on a loaded host, where a cold evaluator can pass the usual
+  // limits; left out, the server keeps them
+  readonly evaluatorLimits?: EvaluatorLimits;
 }
 
 // What a plug-in's `/server` entry returns. The kit's `Plugin` is what a deployment imports.

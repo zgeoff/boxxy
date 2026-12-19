@@ -28,8 +28,9 @@ export function runBoxxy(
   ]);
 }
 
-// Runs `boxxy item watch --awaiting` as the owner for the time given, then presses Ctrl-C, as a
-// person ends the watch, and returns what the CLI printed. The signal kills a CLI that outlives it.
+// Runs `boxxy item watch --awaiting` as the owner for the time given once the watch can take a
+// Ctrl-C, then presses Ctrl-C, as a person ends the watch, and returns what the CLI printed. The
+// signal kills a CLI that outlives it.
 export async function runBoxxyWatch(
   url: string,
   forMs: number,
@@ -44,21 +45,59 @@ export async function runBoxxyWatch(
     signal,
   });
 
+  const output = Promise.all([
+    command.exited,
+    new Response(command.stdout).text(),
+    new Response(command.stderr).text(),
+  ]);
+
+  // On a loaded host the CLI can take longer than the whole watch to start, and a Ctrl-C before
+  // the watch catches it ends the CLI with 130 and no events.
+  await waitForInterruptHandler(command);
+
   const interrupt = setTimeout(() => {
     command.kill('SIGINT');
   }, forMs);
 
-  const [exitCode, stdout, stderr] = await Promise.all([
-    command.exited,
-    new Response(command.stdout).text(),
-    new Response(command.stderr).text(),
-  ]).finally(() => {
+  const [exitCode, stdout, stderr] = await output.finally(() => {
     clearTimeout(interrupt);
   });
 
   signal.throwIfAborted();
 
   return { exitCode, stdout, stderr };
+}
+
+const interruptPollMs = 20;
+
+// SIGINT is signal 2, so bit 1 of the caught-signal mask in `/proc/<pid>/status`.
+const interruptBit = 1n << 1n;
+
+// Waits until the process catches SIGINT, or exits. Where `/proc` is missing, such as on macOS, it
+// returns at once, and the watch's time counts from the spawn.
+async function waitForInterruptHandler(command: Bun.Subprocess): Promise<void> {
+  while (command.exitCode === null && command.signalCode === null) {
+    const mask = await readCaughtSignals(command.pid);
+
+    if (mask === null || (mask & interruptBit) !== 0n) {
+      return;
+    }
+
+    await Bun.sleep(interruptPollMs);
+  }
+}
+
+// the process's caught-signal mask, or null when the host has no `/proc` or the process is gone
+async function readCaughtSignals(pid: number): Promise<bigint | null> {
+  try {
+    const status = await Bun.file(`/proc/${pid}/status`).text();
+
+    const caught = /^SigCgt:\s*(?<mask>[0-9a-f]+)$/mu.exec(status)?.groups?.['mask'];
+
+    return caught === undefined ? null : BigInt(`0x${caught}`);
+  } catch {
+    return null;
+  }
 }
 
 // The signal kills the process, and then the call throws its reason. Bun.spawn throws a bare
