@@ -54,6 +54,12 @@ failure. The evaluator host never retries the failed request: the operation that
 whether to send it again. A command that fails to start, exits before the evaluator is ready, or
 ends by a signal fails the request with a message that says so.
 
+The two limits are in the subprocess host's
+[constants](../../../adapters/evaluator-subprocess/src/constants.ts). `startServer` takes
+`evaluatorLimits` to replace both, for a local install whose tests run on a loaded host, where a
+cold evaluator can pass the usual limits. The `bun verify` harness's example server raises them. A
+server install leaves them out, so it keeps the usual limits.
+
 Keep the failure in the operation that requested the evaluation. When the child exits or cannot load
 the bundle during a route, an order, a replay or a source, the server records an `evaluator-lost`
 fault, which a flow that threw never produces. A source fired for a delivery that times out goes

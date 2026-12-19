@@ -41,8 +41,9 @@ bun verify boxxy run -- item send --item memo-tides --message approve --value '{
 bun verify boxxy run -- item watch
 ```
 
-- `boxxy watch` runs the real CLI's watch, presses Ctrl-C after `--for-ms`, and shows each event the
-  CLI printed with its exit code.
+- `boxxy watch` runs the real CLI's watch, presses Ctrl-C `--for-ms` after the CLI can catch it, and
+  shows each event the CLI printed with its exit code. On a host without `/proc`, such as macOS, the
+  time counts from the CLI's start, so a slow start can end the watch with 130 and no events.
 - To see a change arrive live, run `bun verify boxxy watch --for-ms 8000` in the background, and
   file, send or close a memo while it runs.
 - `item watch` without `--awaiting` shows the usage error, so `bun verify` reports the command as

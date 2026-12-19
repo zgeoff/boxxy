@@ -13,8 +13,9 @@ owner closes the held essay, and it ends with the reason the owner gave.
   outline's, shows `faults: []`. The example's flows never fault. To drive one, add a branch to a
   flow in `examples/deployment` that throws or loops forever on one field value, `draft put` the
   example, run `try` with `--type` and that value in `--fields`, then undo the branch, and read the
-  hold with `wait`. A throw holds at once. A loop times out each evaluation, and the item holds at
-  the third timeout in a row, within a few seconds.
+  hold with `wait`. A throw holds at once. A loop times out each evaluation at the local server's
+  raised limit of 2000 ms, and the item holds at the third timeout in a row, within about ten
+  seconds.
 - close: `item close` ends the held essay, and the record gains its `item.ended` fact with the
   owner's reason.
 - forget: dispatch keeps the held essay's settled outline attempt until the owner closes the essay,

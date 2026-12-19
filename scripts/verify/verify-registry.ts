@@ -88,7 +88,7 @@ export const verifyRegistry: Wringer = createWringer({ name: 'boxxy-verify' })
   .command({
     path: ['boxxy', 'watch'],
     summary:
-      'Run `boxxy item watch --awaiting` as the owner for --for-ms, then press Ctrl-C, and show each event it printed with its exit code',
+      'Run `boxxy item watch --awaiting` as the owner for --for-ms once it can catch a Ctrl-C, then press Ctrl-C, and show each event it printed with its exit code',
     effect: 'read',
     args: z.strictObject({
       forMs: z

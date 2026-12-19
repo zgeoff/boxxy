@@ -161,6 +161,10 @@ async function startExample(folder: string, door: PublicDoor): Promise<RunningSe
     // the usual rests cost the essay test about 1.5 s of its 5 s budget; a tenth costs about 0.15 s
     loopIntervals: { dispatchMs: 20, sendMs: 100 },
 
+    // A cold evaluator on a loaded host, such as during the pre-push hook, can pass the usual 2000 ms
+    // load and 100 ms request limits, which refuses the example deployment or faults its flows.
+    evaluatorLimits: { loadMs: 10_000, requestMs: 2000 },
+
     // the owner's token names each CLI call's caller, and the door's middleware each tool call's
     middleware: [tokenAuth({ tokens: { owner: ownerToken } }), door.middleware],
     plugins: [

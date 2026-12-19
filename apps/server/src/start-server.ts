@@ -55,7 +55,11 @@ export async function startServer(parts: ServerParts): Promise<RunningServer> {
 
   const evaluators = createTrackedHost(
     createSubprocessHost(
-      toExactOptional({ clock, commandPrefix: parts.config.evaluatorCommandPrefix }),
+      toExactOptional({
+        clock,
+        commandPrefix: parts.config.evaluatorCommandPrefix,
+        limits: parts.evaluatorLimits,
+      }),
     ),
   );
 
