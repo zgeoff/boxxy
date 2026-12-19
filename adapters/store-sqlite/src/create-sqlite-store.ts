@@ -17,6 +17,7 @@ import { buildHistoryCalls } from './build-history-calls.ts';
 import { faultsVersion } from './evaluations/constants.ts';
 import { storedFaultsSchema } from './evaluations/stored-faults-schema.ts';
 import { buildItemCalls } from './items/build-item-calls.ts';
+import { parseSequenceBag } from './items/parse-sequence-bag.ts';
 import { buildOutboxCalls } from './outbox/build-outbox-calls.ts';
 import { readUnloggedEntries } from './outbox/read-unlogged-entries.ts';
 import { parseJSON } from './parse-json.ts';
@@ -329,12 +330,11 @@ async function writeClaim(db: Kysely<StoreTables>, claim: ClaimWrite): Promise<s
 }
 
 const awaitsSchema = z.array(z.string());
-const awaitsThroughSchema = z.record(z.string(), z.number());
 
 async function writeEvaluation(db: Kysely<StoreTables>, write: EvaluationWrite): Promise<void> {
   const before = await db
     .selectFrom('item_evaluations')
-    .select(['awaits', 'awaits_through'])
+    .select(['awaits', 'awaits_through', 'awaits_since'])
     .where('item', '=', write.item)
     .executeTakeFirst();
 
@@ -345,17 +345,26 @@ async function writeEvaluation(db: Kysely<StoreTables>, write: EvaluationWrite):
     .select((eb) => eb.fn.max('sequence').as('sequence'))
     .executeTakeFirst();
 
-  const through = collectAwaitsThrough({
-    awaits: awaitsSchema.parse(parseJSON(before?.awaits ?? '[]')),
-    through: awaitsThroughSchema.parse(parseJSON(before?.awaits_through ?? '{}')),
+  const awaits = awaitsSchema.parse(parseJSON(before?.awaits ?? '[]'));
+  const since = parseSequenceBag(before?.awaits_since ?? '{}');
+
+  const waits = collectWaits({
+    awaits,
+    through: parseSequenceBag(before?.awaits_through ?? '{}'),
+    since,
     next: write.evaluation.awaits,
+    renewed:
+      write.waits === 'carried'
+        ? new Set()
+        : await readRenewedWaits(db, write.item, since, write.evaluation.awaits),
     newestSequence: newestFact?.sequence ?? 0,
   });
 
   await db
     .updateTable('item_evaluations')
     .set({
-      awaits_through: JSON.stringify(through),
+      awaits_through: JSON.stringify(Object.fromEntries(waits.through)),
+      awaits_since: JSON.stringify(Object.fromEntries(waits.since)),
       evaluated_changes: write.changes,
       version: write.evaluation.version,
       flow: write.evaluation.flow,
@@ -401,30 +410,80 @@ async function writeEvaluation(db: Kysely<StoreTables>, write: EvaluationWrite):
   }
 }
 
-interface AwaitsThroughInput {
-  // the messages the stored evaluation awaits, and the bound each of its waits keeps
+interface WaitsInput {
+  // the messages the stored evaluation awaits, the bound each of its waits keeps, and the newest
+  // sequence before the evaluation that began each wait
   readonly awaits: readonly string[];
-  readonly through: Readonly<Record<string, number>>;
+  readonly through: ReadonlyMap<string, number>;
+  readonly since: ReadonlyMap<string, number>;
 
-  // the messages the new evaluation awaits
   readonly next: readonly string[];
+  readonly renewed: ReadonlySet<string>;
 
   // the newest outbox sequence before the new evaluation's own facts
   readonly newestSequence: number;
 }
 
-// The bound of each wait the new evaluation carries over from the stored one: the bound it had, or
-// else the newest sequence, which holds every report the evaluations before it sent. A wait the new
-// evaluation begins gets none, so its own report counts.
-function collectAwaitsThrough(input: AwaitsThroughInput): Record<string, number> {
-  // A Map, so a message named like an object's own property, such as `constructor`, finds no bound.
-  const through = new Map(Object.entries(input.through));
+interface Waits {
+  readonly through: ReadonlyMap<string, number>;
+  readonly since: ReadonlyMap<string, number>;
+}
 
-  return Object.fromEntries(
-    input.next
-      .filter((message) => input.awaits.includes(message))
-      .map((message) => [message, through.get(message) ?? input.newestSequence]),
+// A carried wait keeps its start, and the bound it had or else the newest sequence, which holds
+// every report the evaluations before it sent. A wait the new evaluation begins starts at the
+// newest sequence and gets no bound, so its own report counts.
+function collectWaits(input: WaitsInput): Waits {
+  const carried = new Set(
+    input.next.filter((message) => input.awaits.includes(message) && !input.renewed.has(message)),
   );
+
+  return {
+    through: new Map(
+      [...carried].map((message) => [message, input.through.get(message) ?? input.newestSequence]),
+    ),
+    since: new Map(
+      input.next.map((message) => [
+        message,
+        carried.has(message)
+          ? (input.since.get(message) ?? input.newestSequence)
+          : input.newestSequence,
+      ]),
+    ),
+  };
+}
+
+// Each message the item received after the wait on it began, so the flow read it and any wait on
+// that name now is a new one.
+async function readRenewedWaits(
+  db: Kysely<StoreTables>,
+  item: string,
+  since: ReadonlyMap<string, number>,
+  next: readonly string[],
+): Promise<ReadonlySet<string>> {
+  const renewed = new Set<string>();
+
+  const started = next.flatMap((message) => {
+    const sequence = since.get(message);
+
+    return sequence === undefined ? [] : [{ message, sequence }];
+  });
+
+  for (const wait of started) {
+    const received = await sql`
+      SELECT sequence FROM outbox
+      WHERE json_extract(fact, '$.item') = ${item}
+        AND json_extract(fact, '$.type') = 'message.received'
+        AND json_extract(fact, '$.name') = ${wait.message}
+        AND sequence > ${wait.sequence}
+      LIMIT 1
+    `.execute(db);
+
+    if (received.rows.length > 0) {
+      renewed.add(wait.message);
+    }
+  }
+
+  return renewed;
 }
 
 // Each item whose change count the transaction moved takes as its cause the transaction's first fact

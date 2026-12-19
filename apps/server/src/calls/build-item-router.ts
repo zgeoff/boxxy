@@ -1,12 +1,16 @@
 import { closeItem, editItem, fileItem, readWhy, writeMessage } from '@boxxy/dispatch';
 import type { Policy, StoredItem } from '@boxxy/dispatch';
 import { findBodyInFields, formatFault } from '@boxxy/engine';
+import type { Version } from '@boxxy/engine';
+import type { JsonSchema } from '@boxxy/kit';
 import type { AnyORPCError } from '@orpc/server';
 import { toExactOptional } from '@zgeoff/std';
+import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { buildFilingRefusal } from './build-filing-refusal.ts';
 import type { ServedImplementer } from './build-served-implementer.ts';
+import { findCallVersion } from './find-call-version.ts';
 import { getCallVersion } from './get-call-version.ts';
 import type { CallDependencies, Serve } from './types.ts';
 
@@ -146,8 +150,12 @@ export function buildItemRouter(
           });
 
           if (!parsed.ok) {
+            const schema = findMessageSchema(version, item.flow, input.message);
+
+            invariant(schema !== null, 'the manifest holds a schema for each message it receives');
+
             throw options.errors.message_refused({
-              message: `The flow ${item.flow} refuses the message ${input.message}: ${parsed.failure.join('; ')}`,
+              message: `The flow ${item.flow} refuses the message ${input.message}: ${parsed.failure.join('; ')}. It takes: ${JSON.stringify(schema)}`,
             });
           }
 
@@ -337,7 +345,15 @@ export function buildItemRouter(
             .with({ kind: 'why' }, (found) => ({
               ...found.evaluation,
               reads: [...found.evaluation.reads],
-              awaits: [...found.evaluation.awaits],
+              awaits: found.awaiting.map((awaited) => ({
+                message: awaited.message,
+                schema: findMessageSchema(
+                  findCallVersion(dependencies, found.itemVersion),
+                  found.evaluation.flow,
+                  awaited.message,
+                ),
+                report: awaited.report,
+              })),
               faults: found.faults.map((fault) => ({
                 kind: fault.kind,
                 message: formatFault(fault),
@@ -367,4 +383,22 @@ export function buildItemRouter(
       }),
     ),
   };
+}
+
+function findMessageSchema(
+  version: Version | null,
+  flow: string,
+  message: string,
+): JsonSchema | null {
+  if (version === null) {
+    return null;
+  }
+
+  const messages = Object.hasOwn(version.manifest.messageInputSchemas, flow)
+    ? version.manifest.messageInputSchemas[flow]
+    : undefined;
+
+  return messages !== undefined && Object.hasOwn(messages, message)
+    ? (messages[message] ?? null)
+    : null;
 }

@@ -119,6 +119,11 @@ export interface EvaluationWrite {
   readonly changes: number;
   readonly evaluation: StoredEvaluation;
 
+  // `evaluated`: the flow ran, so it read each message of a name it awaits again, and each such
+  // wait received since it began is a new one. `carried`: no flow ran, and each stored wait it
+  // still awaits keeps its start and its report.
+  readonly waits: 'evaluated' | 'carried';
+
   // every wanted run of the item; the write removes each stored one this list lacks
   readonly wanted: readonly WantedRun[];
 }
@@ -228,8 +233,9 @@ export interface StoreTransaction {
   readonly readItems: (read: ItemsRead) => Promise<readonly StoredItem[]>;
 
   // Each message each open item's stored evaluation awaits, oldest filing first, with the item's
-  // newest `report.sent` fact from the evaluation that began the wait or an earlier one.
-  readonly readAwaitingItems: () => Promise<readonly AwaitingItem[]>;
+  // newest `report.sent` fact from the evaluation that began the wait or an earlier one. With an
+  // item key, only that item's messages.
+  readonly readAwaitingItems: (item?: string) => Promise<readonly AwaitingItem[]>;
 
   // Writes the parts the edit gives, and adds 1 to the item's change count.
   readonly writeItemEdit: (edit: ItemEdit) => Promise<void>;

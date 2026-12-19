@@ -8,6 +8,9 @@ export interface NoteDeploymentOptions {
   // the outcomes of the `draft` step, as JavaScript source of zod shapes with `z` in scope
   readonly outcomes?: string;
 
+  // the `write` flow's `receives`, as JavaScript source of zod shapes with `z` in scope
+  readonly receives?: string;
+
   // JavaScript source run at the top of the module, such as a throw
   readonly preamble?: string;
 
@@ -59,7 +62,7 @@ const write = kit.defineFlow({
   input: z.object({ brief: z.string() }),
   steps: { draft },
   recipes: { draft: draftV1 },
-  receives: { nudge: z.object({ note: z.string() }) },${options.reports === true ? '\n  reports: { status: z.object({ text: z.string() }) },\n  reporters: { status: { via: notify, settings: {} } },' : ''}
+  receives: ${options.receives ?? '{ nudge: z.object({ note: z.string() }) }'},${options.reports === true ? '\n  reports: { status: z.object({ text: z.string() }) },\n  reporters: { status: { via: notify, settings: {} } },' : ''}
   run: ${options.run ?? "async (item, steps) => { await steps.draft.start('draft/1', { brief: item.fields.brief }); return kit.end('drafted'); }"},
 });
 const note = kit.defineItemType({ name: 'note', schema: z.object({ brief: z.string() }), flow: write });

@@ -14,6 +14,28 @@ import {
   verdictSchema,
 } from './item-schema.ts';
 
+// The JSON kinds, object first. `z.json()` would write `$ref: "#"`, which in a tool's input schema
+// points at the whole input. A record schema would copy the object and drop an own `__proto__` key.
+const messageValueSchema = z.union([
+  z
+    .unknown()
+    .refine((value) => {
+      if (typeof value !== 'object' || value === null) {
+        return false;
+      }
+
+      const prototype: unknown = Object.getPrototypeOf(value);
+
+      return prototype === Object.prototype || prototype === null;
+    })
+    .meta({ type: 'object' }),
+  z.array(z.unknown()),
+  z.string(),
+  z.number(),
+  z.boolean(),
+  z.null(),
+]);
+
 const itemSummarySchema = itemSchema.omit({ body: true, fields: true });
 const limitSchema = z.object({ name: z.string(), max: countSchema, held: countSchema });
 
@@ -41,6 +63,27 @@ const whyFaultSchema = z.object({
   message: z.string().describe('What went wrong, such as `the route passed the 100 ms limit`.'),
 });
 
+const watchedReportSchema = z.object({
+  key: z.string().describe('The key the flow sent the report under.'),
+  name: z.string().describe("The report's name in the flow."),
+  value: z.unknown().describe("The value as the report's schema parsed it."),
+});
+
+const awaitedSchema = z.object({
+  message: z.string().describe('The name to pass to boxxy_item_send.'),
+  schema: z
+    .record(z.string(), z.unknown())
+    .nullable()
+    .describe(
+      "The JSON Schema of the value boxxy_item_send takes for the message; null when the item's version holds no such message, such as when the server no longer keeps that version.",
+    ),
+  report: watchedReportSchema
+    .nullable()
+    .describe(
+      "The item's newest report before the wait began, which may ask about another message than this one; null when it sent none.",
+    ),
+});
+
 const whyOutputSchema = z.object({
   version: z.string(),
   flow: z.string(),
@@ -49,17 +92,11 @@ const whyOutputSchema = z.object({
   ),
   reads: keysSchema.describe('The keys that evaluation read.'),
   verdict: verdictSchema,
-  awaits: keysSchema.describe('The messages the flow waits on.'),
+  awaits: z.array(awaitedSchema).describe('The messages the flow waits on.'),
   wanted: z.array(wantedRunSchema),
   faults: z
     .array(whyFaultSchema)
     .describe('Each fault of that evaluation, which holds the item with `flow fault`.'),
-});
-
-const watchedReportSchema = z.object({
-  key: z.string().describe('The key the flow sent the report under.'),
-  name: z.string().describe("The report's name in the flow."),
-  value: z.unknown().describe("The value as the report's schema parsed it."),
 });
 
 const watchEventSchema = z.discriminatedUnion('kind', [
@@ -110,7 +147,9 @@ export const itemContract = {
       z.object({
         item: itemKeySchema,
         message: z.string().min(1).describe("The message's name in the flow's `receives`."),
-        value: z.unknown().describe("The value the flow's schema for the message parses."),
+        value: messageValueSchema.describe(
+          'The value in the shape the schema from boxxy_item_why shows: pass an object as an object, never as a string of JSON.',
+        ),
       }),
     )
     .output(

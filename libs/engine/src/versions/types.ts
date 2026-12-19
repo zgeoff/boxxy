@@ -198,6 +198,9 @@ export interface DeploymentManifest {
   // each step's outcome schemas in JSON Schema draft-07, by step and outcome, for a start's
   // `outcomes`
   readonly startOutcomes: Readonly<Record<string, Readonly<Record<string, JsonSchema>>>>;
+
+  // each flow's message schemas in JSON Schema as a sender writes the value, by flow and message
+  readonly messageInputSchemas: Readonly<Record<string, Readonly<Record<string, JsonSchema>>>>;
 }
 
 // a limit's or a pool's match, with each kit object named by its name

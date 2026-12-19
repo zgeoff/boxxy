@@ -430,6 +430,7 @@ async function writeRefresh(
       filings: collectFilings(refresh),
       faults: refresh.evaluation.faults,
     },
+    waits: 'evaluated',
     wanted: refresh.wanted,
   });
 

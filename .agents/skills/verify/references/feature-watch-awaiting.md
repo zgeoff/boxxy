@@ -11,6 +11,11 @@ report, then waits on an `approve` message.
   `approval/1` report.
 - start: a memo filed while a watch runs shows up as `waiting` at the end of the next dispatch pass.
 - stop: a sent `approve` message, or a close of the memo, prints `stopped` for the memo.
+- why: `boxxy why` on a waiting memo lists `approve`, the JSON Schema of its value, and the memo's
+  `approvalNeeded` report under `approval/1`. With `--human`, it prints the message with the
+  report's value.
+- refused send: `item send` with a value the schema refuses, such as a string, gets a refusal that
+  ends with the schema.
 - end: Ctrl-C ends the watch with success, and `--awaiting` left out is a usage error.
 - human: `--human` prints one readable line per event. Can't be driven: `boxxy watch` runs the watch
   in JSON only.
@@ -20,6 +25,7 @@ report, then waits on an `approve` message.
 ## How a user reaches it
 
 - The owner runs `boxxy item watch --awaiting`, and adds `--human` for one readable line per event.
+- The owner reads what a memo awaits with `boxxy why <item>`.
 - The owner files a memo with `boxxy item file`, answers it with `boxxy item send`, or ends it with
   `boxxy item close`.
 
@@ -28,6 +34,9 @@ report, then waits on an `approve` message.
 ```wringer
 bun verify boxxy run -- item file --type memo --key memo-tides --title 'Tides' --fields '{"text":"Print the tide tables?"}'
 bun verify boxxy watch --for-ms 2000
+bun verify boxxy run -- why memo-tides
+bun verify boxxy run -- why memo-tides --human
+bun verify boxxy run -- item send --item memo-tides --message approve --value '"yes"'
 bun verify boxxy run -- item send --item memo-tides --message approve --value '{"approved":true}'
 bun verify boxxy run -- item watch
 ```

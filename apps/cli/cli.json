@@ -599,7 +599,7 @@
           "type": "string"
         },
         {
-          "description": "The value the flow's schema for the message parses.",
+          "description": "The value in the shape the schema from boxxy_item_why shows: pass an object as an object, never as a string of JSON.",
           "field": "value",
           "flag": "value",
           "fromFile": false,
@@ -1246,7 +1246,56 @@
           "awaits": {
             "description": "The messages the flow waits on.",
             "items": {
-              "type": "string"
+              "additionalProperties": false,
+              "properties": {
+                "message": {
+                  "description": "The name to pass to boxxy_item_send.",
+                  "type": "string"
+                },
+                "report": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "key": {
+                          "description": "The key the flow sent the report under.",
+                          "type": "string"
+                        },
+                        "name": {
+                          "description": "The report's name in the flow.",
+                          "type": "string"
+                        },
+                        "value": {
+                          "description": "The value as the report's schema parsed it."
+                        }
+                      },
+                      "required": ["key", "name", "value"],
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The item's newest report before the wait began, which may ask about another message than this one; null when it sent none."
+                },
+                "schema": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": {},
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The JSON Schema of the value boxxy_item_send takes for the message; null when the item's version holds no such message, such as when the server no longer keeps that version."
+                }
+              },
+              "required": ["message", "schema", "report"],
+              "type": "object"
             },
             "type": "array"
           },

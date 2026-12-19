@@ -50,6 +50,7 @@ export function buildMockVersion(overrides: MockVersionOverrides = {}): Version 
           },
         },
       },
+      messageInputSchemas: {},
       ...overrides.manifest,
     },
   };

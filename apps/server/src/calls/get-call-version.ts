@@ -1,15 +1,13 @@
 import type { Version } from '@boxxy/engine';
 import type { ItemVersion } from '@boxxy/model';
 import { ORPCError } from '@orpc/server';
+import { findCallVersion } from './find-call-version.ts';
 import type { CallDependencies } from './types.ts';
 
 // The version a call runs on: the live one, or a pinned one the server still keeps. Versions live
 // only in the server's memory, so after a restart a call that needs one fails until the next put.
 export function getCallVersion(dependencies: CallDependencies, version: ItemVersion): Version {
-  const found =
-    version.kind === 'live'
-      ? dependencies.live.find()
-      : dependencies.versions.find(version.version);
+  const found = findCallVersion(dependencies, version);
 
   if (found === null) {
     throw new ORPCError('SERVICE_UNAVAILABLE', {

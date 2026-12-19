@@ -19,7 +19,34 @@ test.each([
     { awaiting: [], changes: [{ kind: 'stopped', item: 'memo-1', message: 'approve' }] },
   ],
   [
-    'nothing for a pair in both, and keeps its first report',
+    'nothing for a wait in both, with the same report',
+    [
+      {
+        item: 'memo-1',
+        message: 'approve',
+        report: { key: 'approval/1', name: 'approvalNeeded', value: 1 },
+      },
+    ],
+    [
+      {
+        item: 'memo-1',
+        message: 'approve',
+        report: { key: 'approval/1', name: 'approvalNeeded', value: 1 },
+      },
+    ],
+    {
+      awaiting: [
+        {
+          item: 'memo-1',
+          message: 'approve',
+          report: { key: 'approval/1', name: 'approvalNeeded', value: 1 },
+        },
+      ],
+      changes: [],
+    },
+  ],
+  [
+    'stopped then waiting with the new report when the item waits on the message again',
     [
       {
         item: 'memo-1',
@@ -39,10 +66,18 @@ test.each([
         {
           item: 'memo-1',
           message: 'approve',
-          report: { key: 'approval/1', name: 'approvalNeeded', value: 1 },
+          report: { key: 'approval/2', name: 'approvalNeeded', value: 2 },
         },
       ],
-      changes: [],
+      changes: [
+        { kind: 'stopped', item: 'memo-1', message: 'approve' },
+        {
+          kind: 'waiting',
+          item: 'memo-1',
+          message: 'approve',
+          report: { key: 'approval/2', name: 'approvalNeeded', value: 2 },
+        },
+      ],
     },
   ],
   [

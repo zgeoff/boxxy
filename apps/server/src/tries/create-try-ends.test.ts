@@ -47,6 +47,7 @@ test('it calls no endTry while the ended try item still has an attempt open', as
       item: 'try/t_1',
       changes: 1,
       evaluation: buildMockStoredEvaluation(),
+      waits: 'evaluated',
       wanted: [run],
     });
   });
@@ -77,6 +78,7 @@ test('it calls endTry once the ended try item has no attempt open', async () => 
       item: 'try/t_1',
       changes: 1,
       evaluation: buildMockStoredEvaluation(),
+      waits: 'evaluated',
       wanted: [run],
     });
   });

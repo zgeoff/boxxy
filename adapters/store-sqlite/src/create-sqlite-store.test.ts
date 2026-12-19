@@ -129,6 +129,7 @@ async function setupTest() {
           item: input.item,
           changes: 1,
           evaluation: buildMockStoredEvaluation(),
+          waits: 'evaluated',
           wanted: collectRun({ ...input, wantedTimes: [] }),
         });
       },
@@ -158,6 +159,7 @@ test('it reads back the wanted runs an evaluation wrote', async () => {
       item: 'bx-1',
       changes: 1,
       evaluation: buildMockStoredEvaluation({ version: 'v-hash-2' }),
+      waits: 'evaluated',
       wanted: [run],
     });
   });
@@ -205,6 +207,7 @@ test('it reads back a field named like an object property', async () => {
       item: 'bx-1',
       changes: 1,
       evaluation: buildMockStoredEvaluation(),
+      waits: 'evaluated',
       wanted: [buildMockWantedRun({ fields: Object.fromEntries([['__proto__', 'fast']]) })],
     });
   });
@@ -234,6 +237,7 @@ test('it stores the evaluation at the change count it was computed at', async ()
         filings: ['child/1'],
         faults: [{ kind: 'foreign-await' }],
       }),
+      waits: 'evaluated',
       wanted: [],
     });
   });
@@ -250,6 +254,7 @@ test('it stores the evaluation at the change count it was computed at', async ()
       reads: '["build/1"]',
       awaits: '["approval"]',
       awaits_through: '{}',
+      awaits_since: expect.stringMatching(/^\{"approval":\d+\}$/u),
       filings: '["child/1"]',
       faults: '{"version":2,"faults":[{"kind":"foreign-await"}]}',
       cause: null,
@@ -277,6 +282,7 @@ test('it reads back the stored evaluation without its filings and faults, and it
         filings: ['child/1'],
         faults: [{ kind: 'foreign-await' }],
       }),
+      waits: 'evaluated',
       wanted: [],
     });
   });
@@ -326,6 +332,7 @@ test.each<[string, unknown, FlowFault]>([
         item: 'bx-1',
         changes: 1,
         evaluation: buildMockStoredEvaluation(),
+        waits: 'evaluated',
         wanted: [],
       });
     });
@@ -386,6 +393,7 @@ test('it marks the wanted runs of an item stale once a change is counted', async
       item: 'bx-1',
       changes: 1,
       evaluation: buildMockStoredEvaluation(),
+      waits: 'evaluated',
       wanted: [buildMockWantedRun()],
     });
 
@@ -409,6 +417,7 @@ test('it writes a claim as a starting attempt with its seats, and removes the wa
       item: 'bx-1',
       changes: 1,
       evaluation: buildMockStoredEvaluation(),
+      waits: 'evaluated',
       wanted: [run],
     });
   });
@@ -514,6 +523,7 @@ test('it gives a key wanted again the display number after its newest attempt', 
       item: 'bx-1',
       changes: 2,
       evaluation: buildMockStoredEvaluation(),
+      waits: 'evaluated',
       wanted: [buildMockWantedRun({ key: 'build/1' })],
     }),
   );
@@ -853,6 +863,7 @@ test('#claimNext takes a waiting run first once an edit of its item lowers its s
     item: 'bx-2',
     changes: 2,
     evaluation: buildMockStoredEvaluation(),
+    waits: 'evaluated',
     wanted: ctx.collectRun({
       item: 'bx-2',
       key: 'build/1',
@@ -926,6 +937,7 @@ test('#writeEvaluation stores no wanted run for an item whose verdict is end', a
     item: 'bx-1',
     changes: 1,
     evaluation: buildMockStoredEvaluation({ verdict: { kind: 'end', reason: 'done' } }),
+    waits: 'evaluated',
     wanted: [buildMockWantedRun()],
   });
 
@@ -952,6 +964,7 @@ test('#writeEvaluation writes nothing when the change count moved', async () => 
     item: 'bx-1',
     changes: 1,
     evaluation: buildMockStoredEvaluation(),
+    waits: 'evaluated',
     wanted: [buildMockWantedRun()],
   });
 

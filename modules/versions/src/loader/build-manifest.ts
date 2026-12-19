@@ -47,6 +47,17 @@ export function buildManifest(checked: CheckedDeployment): DeploymentManifest {
         ),
       ]),
     ),
+    messageInputSchemas: Object.fromEntries(
+      flows.map((flow) => [
+        flow.name,
+        Object.fromEntries(
+          Object.entries(flow.receives ?? {}).map(([message, schema]) => [
+            message,
+            z.toJSONSchema(schema, { io: 'input', unrepresentable: 'any' }),
+          ]),
+        ),
+      ]),
+    ),
   };
 }
 

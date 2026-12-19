@@ -10,8 +10,10 @@ export function formatWhy(why: Why): string {
   const width = why.wanted.reduce((size, run) => Math.max(size, run.key.length), 0);
   const lines = why.wanted.map((run) => `  ${run.key.padEnd(width)}   ${formatRun(run)}`);
 
-  if (why.awaits.length > 0) {
-    lines.push(`  Waiting for messages · ${why.awaits.join(', ')}`);
+  for (const awaited of why.awaits) {
+    lines.push(
+      `  Waiting for message ${formatOneLine(awaited.message)} · ${formatReport(awaited.report)}`,
+    );
   }
 
   for (const fault of why.faults) {
@@ -39,4 +41,10 @@ function formatState(run: Why['wanted'][number]): string {
       return [queue, ...ahead, ...limits].join(' · ');
     })
     .exhaustive();
+}
+
+function formatReport(report: Why['awaits'][number]['report']): string {
+  return report === null
+    ? 'no report'
+    : formatOneLine(`${report.name}: ${JSON.stringify(report.value)}`);
 }

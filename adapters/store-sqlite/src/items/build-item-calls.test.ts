@@ -435,7 +435,8 @@ async function setupTest() {
       read((transaction) => transaction.readItems({ live: true, source })),
     readHistory: (item: string) => read((transaction) => transaction.readHistory(item)),
     readStaleItems: () => read((transaction) => transaction.readStaleItems()),
-    readAwaitingItems: () => read((transaction) => transaction.readAwaitingItems()),
+    readAwaitingItems: (item?: string) =>
+      read((transaction) => transaction.readAwaitingItems(item)),
     readWantedRuns: () => read((transaction) => transaction.readWantedRuns()),
     readFacts: () =>
       read((transaction) => transaction.readFacts({ after: 0, through: null, limit: 100 })),
@@ -1566,8 +1567,8 @@ test("#readAwaitingItems gives each message an open item awaits with the item's 
   ]);
 });
 
-test.each(['nudge', 'constructor'])(
-  '#readAwaitingItems keeps the report from when the wait on %s began after a later evaluation sends another',
+test.each(['nudge', 'constructor', '__proto__'])(
+  '#readAwaitingItems keeps the report from when the wait on %s began after later evaluations send others',
   async (message) => {
     const ctx = await setupTest();
 
@@ -1579,15 +1580,14 @@ test.each(['nudge', 'constructor'])(
     await ctx.file(live, { key: 'note-1', fields: { brief: 'asked' }, now: 1000 });
     await ctx.refreshAll(live, 2000);
 
-    await editItem({
-      store: ctx.store,
-      key: 'note-1',
-      fields: { brief: 'later' },
-      live: live.hash,
-      now: 3000,
-    });
+    for (const [brief, now] of [
+      ['later', 3000],
+      ['latest', 5000],
+    ] as const) {
+      await editItem({ store: ctx.store, key: 'note-1', fields: { brief }, live: live.hash, now });
 
-    await ctx.refreshAll(live, 4000);
+      await ctx.refreshAll(live, now + 1000);
+    }
 
     const awaiting = await ctx.readAwaitingItems();
 
@@ -1600,6 +1600,107 @@ test.each(['nudge', 'constructor'])(
     ]);
   },
 );
+
+test("#readAwaitingItems keeps a try item's report when its draft expires after a message it never read", async () => {
+  const ctx = await setupTest();
+
+  const live = await ctx.putLive({
+    reports: true,
+    run: "async (item, steps, tools) => { tools.reports.status.send('status/' + item.fields.brief, { text: item.fields.brief }); await tools.messages.next('nudge'); return kit.end('done'); }",
+  });
+
+  await ctx.file(live, {
+    key: 'note-1',
+    fields: { brief: 'asked' },
+    version: { kind: 'pinned', version: live.hash },
+    try: 'trial',
+    now: 1000,
+  });
+
+  await ctx.refreshAll(live, 2000);
+
+  await editItem({
+    store: ctx.store,
+    key: 'note-1',
+    fields: { brief: 'later' },
+    live: live.hash,
+    now: 3000,
+  });
+
+  await ctx.refreshAll(live, 4000);
+
+  await writeMessage({
+    store: ctx.store,
+    item: 'note-1',
+    name: 'nudge',
+    value: { note: 'go on' },
+    by: 'tester',
+    live: live.hash,
+    now: 5000,
+  });
+
+  await writeDraftExpiry({ store: ctx.store, tries: ['trial'], now: 6000 });
+
+  const awaiting = await ctx.readAwaitingItems();
+
+  expect(awaiting).toStrictEqual([
+    {
+      item: 'note-1',
+      message: 'nudge',
+      report: { key: 'status/asked', name: 'status', value: { text: 'asked' } },
+    },
+  ]);
+});
+
+test('#readAwaitingItems gives the newest report when the flow reads the message and waits on it again', async () => {
+  const ctx = await setupTest();
+
+  const live = await ctx.putLive({
+    reports: true,
+    run: "async (item, steps, tools) => { tools.reports.status.send('status/1', { text: 'first' }); await tools.messages.next('nudge'); tools.reports.status.send('status/2', { text: 'second' }); await tools.messages.next('nudge'); return kit.end('done'); }",
+  });
+
+  await ctx.file(live, { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 });
+  await ctx.refreshAll(live, 2000);
+
+  await writeMessage({
+    store: ctx.store,
+    item: 'note-1',
+    name: 'nudge',
+    value: { note: 'go on' },
+    by: 'tester',
+    live: live.hash,
+    now: 3000,
+  });
+
+  await ctx.refreshAll(live, 4000);
+
+  const awaiting = await ctx.readAwaitingItems();
+
+  expect(awaiting).toStrictEqual([
+    {
+      item: 'note-1',
+      message: 'nudge',
+      report: { key: 'status/2', name: 'status', value: { text: 'second' } },
+    },
+  ]);
+});
+
+test('#readAwaitingItems gives only the messages of the item it names', async () => {
+  const ctx = await setupTest();
+
+  const live = await ctx.putLive({
+    run: "async (item, steps, tools) => { await tools.messages.next('nudge'); return kit.end('done'); }",
+  });
+
+  await ctx.file(live, { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 });
+  await ctx.file(live, { key: 'note-2', fields: { brief: 'Say bye' }, now: 1000 });
+  await ctx.refreshAll(live, 2000);
+
+  const awaiting = await ctx.readAwaitingItems('note-2');
+
+  expect(awaiting).toStrictEqual([{ item: 'note-2', message: 'nudge', report: null }]);
+});
 
 test('#readAwaitingItems gives a null report for an awaiting item that sent none', async () => {
   const ctx = await setupTest();
@@ -2277,6 +2378,7 @@ test('#readWhy names the reason of the newest return of a run that waits after i
 
   expect(why).toStrictEqual({
     kind: 'why',
+    itemVersion: { kind: 'live' },
     evaluation: {
       version: live.hash,
       flow: 'write',
@@ -2285,6 +2387,7 @@ test('#readWhy names the reason of the newest return of a run that waits after i
       reads: ['draft/1'],
       awaits: [],
     },
+    awaiting: [],
     wanted: [
       {
         key: 'draft/1',
@@ -2316,6 +2419,7 @@ test('#readWhy names no return for a run with none since its retry', async () =>
 
   expect(why).toStrictEqual({
     kind: 'why',
+    itemVersion: { kind: 'live' },
     evaluation: {
       version: live.hash,
       flow: 'write',
@@ -2324,6 +2428,7 @@ test('#readWhy names no return for a run with none since its retry', async () =>
       reads: ['draft/1'],
       awaits: [],
     },
+    awaiting: [],
     wanted: [
       { key: 'draft/1', state: 'wanted', pool: 'all', ahead: 0, limits: [], returned: null },
     ],

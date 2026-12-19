@@ -56,7 +56,7 @@ export const tools = {
   },
   'item.send': {
     description:
-      "Sends a message, such as a go-ahead, to an item's flow, and returns the record sequence of the received message. Use it to answer a report that asks for a reply, or to tell a flow something it receives. To change the item's own title or fields, use boxxy_item_edit. It refuses a message name the item's flow doesn't receive, a value its schema refuses, and an item that has ended.",
+      "Sends a message, such as a go-ahead, to an item's flow, and returns the record sequence of the received message. Use it to answer a report that asks for a reply, or to tell a flow something it receives. boxxy_item_why lists each message the item awaits, with the schema of its value and the item's newest report before the wait began. To change the item's own title or fields, use boxxy_item_edit. It refuses a message name the item's flow doesn't receive, a value its schema refuses, and an item that has ended.",
     destructive: false,
     idempotent: false,
   },
@@ -82,7 +82,7 @@ export const tools = {
   },
   'item.why': {
     description:
-      "Says why an item is where it is: the version and flow that evaluated it, the fact that caused that evaluation, the keys it read, its verdict, the faults it found, the messages it waits on, and each wanted run with its state, its pool, the runs ahead of it and each full limit it counts in. Use it when an item seems stuck or a run has not started. To get the item's whole history, use boxxy_history_pull. It reads what boxxy stored when it decided, and evaluates nothing.",
+      "Says why an item is where it is: the version and flow that evaluated it, the fact that caused that evaluation, the keys it read, its verdict, the faults it found, each message it waits on with the JSON Schema of the value boxxy_item_send takes and the item's newest report before the wait began, and each wanted run with its state, its pool, the runs ahead of it and each full limit it counts in. Use it when an item seems stuck or a run has not started, and to read the question a flow asks before you answer it with boxxy_item_send. To get the item's whole history, use boxxy_history_pull. It reads what boxxy stored when it decided, and evaluates nothing.",
   },
 
   // null: the call streams until the caller ends it, and an MCP tool call must end

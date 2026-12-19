@@ -62,6 +62,7 @@ async function writeItemHold(
       filings: await transaction.readFilings(item.key),
       faults: [],
     },
+    waits: 'carried',
     wanted: [],
   });
 }
