@@ -5,6 +5,7 @@ import type { Endpoints, Wringer } from '@wringer/core';
 import { isRecord } from '@zgeoff/std';
 import { z } from 'zod';
 import { exampleFolder } from './harness/constants.ts';
+import { readLines } from './harness/read-lines.ts';
 import { runBoxxy, runBoxxyWatch, spawnCommand } from './harness/run-boxxy.ts';
 import type { Exec } from './harness/run-boxxy.ts';
 import { readMCPTools, runMCP, runMCPTool } from './harness/run-mcp.ts';
@@ -350,39 +351,6 @@ async function waitForVerdict(ctx: WaitContext, item: string): Promise<unknown> 
 
     await Bun.sleep(waitIntervalMs);
   }
-}
-
-// A fact names its item, or null when it is about none, such as a refused `item list`; a report
-// names its item, and the reporter writes a bound fact under `fact`.
-const lineSchema = z.looseObject({
-  item: z.string().nullable().optional(),
-  fact: z.looseObject({ item: z.string().optional() }).optional(),
-});
-
-// each line of a JSON-lines file, or only those about the item; a file not written yet holds none
-async function readLines(file: string, item: string | undefined): Promise<unknown[]> {
-  const text = await Bun.file(file)
-    .text()
-    .catch((error: unknown) => {
-      if (isMissingFileError(error)) {
-        return '';
-      }
-
-      throw error;
-    });
-
-  const lines = text
-    .split('\n')
-    .filter((line) => line !== '')
-    .map((line) => lineSchema.parse(JSON.parse(line)));
-
-  return item === undefined
-    ? lines
-    : lines.filter((line) => (line.fact?.item ?? line.item) === item);
-}
-
-function isMissingFileError(error: unknown): boolean {
-  return error instanceof Error && 'code' in error && error.code === 'ENOENT';
 }
 
 interface MCPContext {

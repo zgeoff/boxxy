@@ -3,6 +3,7 @@ import path from 'node:path';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { z } from 'zod';
+import { readLines } from './read-lines.ts';
 import { runBoxxy, spawnCommand } from './run-boxxy.ts';
 import { readMCPTools, runMCP, runMCPTool } from './run-mcp.ts';
 import type { MCPClientName } from './run-mcp.ts';
@@ -56,18 +57,13 @@ async function setupTest() {
   const callTool = (client: MCPClientName, tool: string, args: Record<string, unknown>) =>
     runMCP(signIn(client), (session) => runMCPTool(session, tool, args));
 
-  const factSchema = z.looseObject({ type: z.string() });
-
-  // the facts the record file holds, once one of the type given is among them
+  // the record file's facts, once one of the type given is among them
   const readFactsOnce = (type: string) =>
     waitFor(
       async () => {
-        const text = await Bun.file(path.join(folder, 'record.jsonl')).text();
+        const lines = await readLines(path.join(folder, 'record.jsonl'), undefined);
 
-        const facts = text
-          .split('\n')
-          .filter((line) => line !== '')
-          .map((line) => factSchema.parse(JSON.parse(line)));
+        const facts = z.array(z.looseObject({ type: z.string() })).parse(lines);
 
         if (!facts.some((fact) => fact.type === type)) {
           throw new Error(`the record holds no ${type} yet`);
@@ -168,11 +164,43 @@ test('it lets the owner register a client and get an enrollment link through the
   });
 });
 
-test("it signs the agent client in at the door, and the server lists its tools, files a memo and shows the memo's wait", async () => {
+test('it signs the agent client in at the door, and the server lists its tools to it', async () => {
   const ctx = await setupTest();
   const listed = await ctx.listTools('agent');
 
+  expect({
+    client: listed.client,
+    names: listed.tools.map((tool) => tool.name),
+  }).toStrictEqual({
+    client: 'service:verify-agent',
+    names: expect.arrayContaining(['boxxy_item_file', 'boxxy_item_why', 'boxxy_item_send']),
+  });
+});
+
+test("it files the agent client's memo through the door", async () => {
+  const ctx = await setupTest();
+
   const filed = await ctx.callTool('agent', 'boxxy_item_file', {
+    type: 'memo',
+    key: 'memo-tides',
+    title: 'Tides',
+    fields: { text: 'Print the tide tables?' },
+  });
+
+  expect(filed).toStrictEqual({
+    client: 'service:verify-agent',
+    tool: 'boxxy_item_file',
+    result: {
+      content: [{ type: 'text', text: expect.any(String) }],
+      structuredContent: { item: 'memo-tides', filed: true },
+    },
+  });
+});
+
+test("it shows the agent client that a filed memo awaits approve, with the memo's report", async () => {
+  const ctx = await setupTest();
+
+  await ctx.callTool('agent', 'boxxy_item_file', {
     type: 'memo',
     key: 'memo-tides',
     title: 'Tides',
@@ -194,24 +222,17 @@ test("it signs the agent client in at the door, and the server lists its tools, 
     { intervalMs: 100, label: 'memo-tides to await approve' },
   );
 
-  expect({
-    client: listed.client,
-    names: listed.tools.map((tool) => tool.name),
-    filed,
-    awaits: why.structuredContent.awaits,
-  }).toStrictEqual({
-    client: 'service:verify-agent',
-    names: expect.arrayContaining(['boxxy_item_file', 'boxxy_item_why', 'boxxy_item_send']),
-    filed: {
-      client: 'service:verify-agent',
-      tool: 'boxxy_item_file',
-      result: {
-        content: [{ type: 'text', text: expect.any(String) }],
-        structuredContent: { item: 'memo-tides', filed: true },
+  expect(why.structuredContent.awaits).toStrictEqual([
+    {
+      message: 'approve',
+      schema: expect.any(Object),
+      report: {
+        key: 'approval/1',
+        name: 'approvalNeeded',
+        value: { text: 'Print the tide tables?' },
       },
     },
-    awaits: [expect.objectContaining({ message: 'approve' })],
-  });
+  ]);
 });
 
 test("it refuses the read-only client's filing as a tool error, and records the refusal", async () => {

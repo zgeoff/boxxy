@@ -643,3 +643,30 @@ test('#mcp fails when the server at the door lists no tool', async () => {
     message: expect.stringContaining('lists no tool'),
   });
 });
+
+test.each([
+  { client: 'agent', caller: 'service:verify-agent' },
+  { client: 'reader', caller: 'service:verify-reader' },
+])(
+  '#boxxy mcp tools signs in as $caller for --client $client and lists the served tools',
+  async (row) => {
+    const ctx = await setupTest();
+    const listed = await ctx.runCommand('boxxy mcp tools', { client: row.client }, ctx.endpoints);
+
+    const named = z.looseObject({ name: z.string() });
+    const tools = z.object({ client: z.string(), tools: z.array(named) });
+    const parsed = tools.parse(listed);
+
+    expect({ client: parsed.client, names: parsed.tools.map((tool) => tool.name) }).toStrictEqual({
+      client: row.caller,
+      names: expect.arrayContaining(['boxxy_item_file', 'boxxy_item_why', 'boxxy_item_send']),
+    });
+  },
+);
+
+test('#boxxy mcp tools signs in as the agent client when --client is left out', async () => {
+  const ctx = await setupTest();
+  const listed = await ctx.runCommand('boxxy mcp tools', {}, ctx.endpoints);
+
+  expect(z.looseObject({ client: z.string() }).parse(listed).client).toBe('service:verify-agent');
+});

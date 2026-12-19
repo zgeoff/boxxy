@@ -125,13 +125,20 @@ async function openDoor(folder: string, origin: string, serveMCP: McpServe): Pro
     hostname: '127.0.0.1',
     dbPath: path.join(folder, 'auth.db'),
     trustForwardedFrom: [],
-    writeSecurityLine: () => {},
+    writeSecurityLine: (line) => {
+      process.stderr.write(`${line}\n`);
+    },
     onSweepError: (error) => {
-      throw error;
+      process.stderr.write(`the door's sweep failed: ${String(error)}\n`);
     },
     readPeer: () => '127.0.0.1',
     serveMCP,
-    serviceTokens: { file: serviceTokensFile, onReload: () => {} },
+    serviceTokens: {
+      file: serviceTokensFile,
+      onReload: (reload) => {
+        process.stderr.write(`${JSON.stringify({ event: 'service-tokens', ...reload })}\n`);
+      },
+    },
   });
 }
 
