@@ -5,8 +5,8 @@ export interface PackedSource {
   readonly text: string;
 }
 
-// A specifier holds only the characters of a package path, so `['from', 'at']` is no import of `, `.
-const importPattern = /(?:\bfrom\s*|\bimport\s*\(?\s*)['"](?<specifier>[\w@#~.:/-]+)['"]/gu;
+// A specifier holds no space or comma, so `['from', 'at']` is no import of `, `.
+const importPattern = /(?:\bfrom\s*|\bimport\s*\(?\s*)['"](?<specifier>[^'"\s,]+)['"]/gu;
 
 // The faults of a package whose shipped source imports a bare name that a consumer's install does
 // not bring: a dev dependency is never installed, and an optional peer counts as listed.
