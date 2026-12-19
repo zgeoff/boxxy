@@ -11,7 +11,9 @@ export function formatWhy(why: Why): string {
   const lines = why.wanted.map((run) => `  ${run.key.padEnd(width)}   ${formatRun(run)}`);
 
   for (const awaited of why.awaits) {
-    lines.push(`  Waiting for message ${awaited.message} · ${formatReport(awaited.report)}`);
+    lines.push(
+      `  Waiting for message ${formatOneLine(awaited.message)} · ${formatReport(awaited.report)}`,
+    );
   }
 
   for (const fault of why.faults) {
@@ -42,5 +44,7 @@ function formatState(run: Why['wanted'][number]): string {
 }
 
 function formatReport(report: Why['awaits'][number]['report']): string {
-  return report === null ? 'no report' : `${report.name}: ${JSON.stringify(report.value)}`;
+  return report === null
+    ? 'no report'
+    : formatOneLine(`${report.name}: ${JSON.stringify(report.value)}`);
 }

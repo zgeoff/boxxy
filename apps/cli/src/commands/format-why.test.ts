@@ -109,3 +109,30 @@ test('it shows the kind and message of each fault that holds the item, each on i
     ].join('\n'),
   );
 });
+
+test('it prints each control character in an awaited message and its report as its escape', () => {
+  const output = formatWhy({
+    flow: 'print',
+    version: 'abc',
+    trigger: 4,
+    reads: [],
+    awaits: [
+      {
+        message: 'approval\u007F',
+        schema: null,
+        report: { key: 'ask/1', name: 'question\u001B', value: { text: 'Colour\u007F?' } },
+      },
+    ],
+    verdict: { kind: 'waiting' },
+    wanted: [],
+    faults: [],
+  });
+
+  expect(output).toStrictEqual(
+    [
+      'print · waiting',
+      '',
+      `  Waiting for message ${String.raw`approval\u007f`} · ${String.raw`question\u001b: {"text":"Colour\u007f?"}`}`,
+    ].join('\n'),
+  );
+});

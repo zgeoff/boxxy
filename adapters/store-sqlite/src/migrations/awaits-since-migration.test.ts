@@ -27,7 +27,7 @@ async function setupTest() {
   };
 }
 
-test("it starts each wait stored before the migration at its evaluation's trigger", async () => {
+test("it starts each wait stored before the migration just before its evaluation's trigger", async () => {
   const ctx = await setupTest();
 
   ctx.sqlite.run(
@@ -40,7 +40,7 @@ test("it starts each wait stored before the migration at its evaluation's trigge
   await ctx.migrate();
 
   expect(ctx.readSince()).toStrictEqual([
-    { item: 'note-1', awaits_since: '{"approve":7,"__proto__":7}' },
+    { item: 'note-1', awaits_since: '{"approve":6,"__proto__":6}' },
     { item: 'note-2', awaits_since: '{}' },
     { item: 'note-3', awaits_since: null },
   ]);
