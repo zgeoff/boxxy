@@ -5,9 +5,6 @@ export interface PackedSource {
   readonly text: string;
 }
 
-// A specifier holds no space or comma, so `['from', 'at']` is no import of `, `.
-const importPattern = /(?:\bfrom\s*|\bimport\s*\(?\s*)['"](?<specifier>[^'"\s,]+)['"]/gu;
-
 // The faults of a package whose shipped source imports a bare name that a consumer's install does
 // not bring: a dev dependency is never installed, and an optional peer counts as listed.
 export function collectUnresolvedImports(
@@ -18,9 +15,7 @@ export function collectUnresolvedImports(
   const listed = collectListedNames(manifest);
 
   return sources.flatMap((source) =>
-    [...source.text.matchAll(importPattern)]
-      .map((match) => match.groups?.['specifier'])
-      .filter((specifier) => specifier !== undefined)
+    collectSpecifiers(source.text)
       .map((specifier) => toPackageName(specifier))
       .filter((name) => isBareName(name) && !listed.has(name))
       .toSorted()
@@ -55,6 +50,27 @@ function collectListedNames(manifest: unknown): Set<string> {
   }
 
   return names;
+}
+
+// Bun's parser reads only real imports, never a string or a comment that holds the word `from`,
+// but it drops a type-only import, which a consumer's type check still needs, and it refuses a
+// shebang. An inline `{ type as alias }` imports a value named `type`, so it keeps its name.
+const transpiler = new Bun.Transpiler({ loader: 'ts' });
+
+const shebangPattern = /^#!.*/u;
+const typeClausePattern = /\b(?<keyword>import|export)\s+type(?=\s*[{*])/gu;
+const typeDefaultPattern = /\bimport\s+type\s+(?=[\p{ID_Start}$_][\p{ID_Continue}$]*\s+from\b)/gu;
+const namedClausePattern = /\b(?:import|export)\s*\{[^}]*\}/gu;
+const inlineTypePattern = /(?<before>[{,]\s*)type\s+(?!as\b(?!\s*[,}]))(?=[\p{ID_Start}$_'"])/gu;
+
+function collectSpecifiers(text: string): string[] {
+  const untyped = text
+    .replace(shebangPattern, '')
+    .replaceAll(typeClausePattern, '$<keyword>')
+    .replaceAll(typeDefaultPattern, 'import ')
+    .replaceAll(namedClausePattern, (clause) => clause.replaceAll(inlineTypePattern, '$<before>'));
+
+  return transpiler.scanImports(untyped).map((entry) => entry.path);
 }
 
 function toPackageName(specifier: string): string {
