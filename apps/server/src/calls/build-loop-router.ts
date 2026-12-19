@@ -150,103 +150,106 @@ export function buildLoopRouter(
             const key = `try/${tryID}`;
 
             // checked before the live version, so a try with misplaced text hears where it belongs
-            const misplaced = 'type' in input ? findBodyInFields(input.fields) : null;
+            if (input.form === 'fresh') {
+              const misplaced = findBodyInFields(input.fields);
 
-            if ('type' in input && misplaced !== null) {
-              throw options.errors.fields_refused({
-                message: `The item type ${input.type} refuses the fields: ${misplaced}`,
-              });
+              if (misplaced !== null) {
+                throw options.errors.fields_refused({
+                  message: `The item type ${input.type} refuses the fields: ${misplaced}`,
+                });
+              }
             }
 
             // dispatch refreshes and claims nothing until the server keeps a live version again
             const live = getCallVersion(dependencies, { kind: 'live' });
 
-            if (!('type' in input)) {
-              const copied = await fileCopy({
-                store: dependencies.store,
-                evaluator: dependencies.versions,
-                key,
-                from: input.from,
-                at: input.at,
-                version: draft.version,
-                filedBy: { by: 'person', who: caller },
-                try: tryID,
-                now,
-              });
+            const refusal = await match(input)
+              .returnType<Promise<AnyORPCError | null>>()
+              .with({ form: 'copy' }, async (copy) => {
+                const copied = await fileCopy({
+                  store: dependencies.store,
+                  evaluator: dependencies.versions,
+                  key,
+                  from: copy.from,
+                  at: copy.at,
+                  version: draft.version,
+                  filedBy: { by: 'person', who: caller },
+                  try: tryID,
+                  now,
+                });
 
-              const refusal = match(copied)
-                .returnType<AnyORPCError | null>()
-                .with({ kind: 'filed' }, () => null)
-                .with({ kind: 'not-found' }, () =>
-                  options.errors.item_not_found({ message: `No item has the key ${input.from}.` }),
-                )
-                .with({ kind: 'not-run' }, () =>
-                  options.errors.try_key_not_wanted({
-                    message: `${input.from} never ran ${input.at}, so no copy cuts there.`,
-                    data: { next: `boxxy history pull ${input.from}` },
-                  }),
-                )
-                .with({ kind: 'body-in-fields' }, () =>
-                  options.errors.fields_refused({
-                    message: `The past item ${input.from} holds its text in fields.body, which no item filed now may hold, so a try can't copy it. File a fresh try on the draft with the text in the top-level body input.`,
-                    data: { next: 'boxxy try --help' },
-                  }),
-                )
-                .with({ kind: 'refused' }, (refused) =>
-                  buildFilingRefusal(
-                    refused.itemType,
-                    refused.fault,
-                    options.errors.fields_refused,
-                  ),
-                )
-                .with({ kind: 'not-wanted' }, () =>
-                  options.errors.try_key_not_wanted({
-                    message: `The draft's flow does not ask for ${input.at} after the history copied from ${input.from}.`,
-                    data: { next: `boxxy history pull ${input.from}` },
-                  }),
-                )
-                .with({ kind: 'continues' }, (continues) =>
-                  options.errors.try_key_continues({
-                    message: `The run at ${input.at} continues ${continues.continues}'s session, which a copy can't carry. To try that session, copy ${input.from} at ${continues.first}, its first run, on the draft ${input.draft}.`,
-                    data: {
-                      next: `boxxy try --draft ${input.draft} --from ${input.from} --at ${continues.first}`,
-                    },
-                  }),
-                )
-                .exhaustive();
+                return match(copied)
+                  .returnType<AnyORPCError | null>()
+                  .with({ kind: 'filed' }, () => null)
+                  .with({ kind: 'not-found' }, () =>
+                    options.errors.item_not_found({ message: `No item has the key ${copy.from}.` }),
+                  )
+                  .with({ kind: 'not-run' }, () =>
+                    options.errors.try_key_not_wanted({
+                      message: `${copy.from} never ran ${copy.at}, so no copy cuts there.`,
+                      data: { next: `boxxy history pull ${copy.from}` },
+                    }),
+                  )
+                  .with({ kind: 'body-in-fields' }, () =>
+                    options.errors.fields_refused({
+                      message: `The past item ${copy.from} holds its text in fields.body, which no item filed now may hold, so a try can't copy it. File a fresh try on the draft with the text in the top-level body input.`,
+                      data: { next: 'boxxy try --help' },
+                    }),
+                  )
+                  .with({ kind: 'refused' }, (refused) =>
+                    buildFilingRefusal(
+                      refused.itemType,
+                      refused.fault,
+                      options.errors.fields_refused,
+                    ),
+                  )
+                  .with({ kind: 'not-wanted' }, () =>
+                    options.errors.try_key_not_wanted({
+                      message: `The draft's flow does not ask for ${copy.at} after the history copied from ${copy.from}.`,
+                      data: { next: `boxxy history pull ${copy.from}` },
+                    }),
+                  )
+                  .with({ kind: 'continues' }, (continues) =>
+                    options.errors.try_key_continues({
+                      message: `The run at ${copy.at} continues ${continues.continues}'s session, which a copy can't carry. To try that session, copy ${copy.from} at ${continues.first}, its first run, on the draft ${copy.draft}.`,
+                      data: {
+                        next: `boxxy try --draft ${copy.draft} --from ${copy.from} --at ${continues.first}`,
+                      },
+                    }),
+                  )
+                  .exhaustive();
+              })
+              .with({ form: 'fresh' }, async (fresh) => {
+                const filed = await fileItem({
+                  store: dependencies.store,
+                  evaluator: dependencies.versions,
+                  item: {
+                    key,
+                    type: fresh.type,
+                    title: fresh.title,
+                    body: fresh.body ?? null,
+                    fields: fresh.fields,
+                  },
+                  version: { kind: 'pinned', version: draft.version },
+                  live: live.hash,
+                  filedBy: { by: 'person', who: caller },
+                  try: tryID,
+                  now,
+                });
 
-              if (refusal !== null) {
-                throw refusal;
-              }
+                if (filed.kind === 'refused') {
+                  return buildFilingRefusal(fresh.type, filed.fault, options.errors.fields_refused);
+                }
 
-              dependencies.drafts.addTry(draft, tryID);
-              dependencies.tries.add(tryID, key);
+                invariant(filed.kind === 'filed', `the new try item ${key} was already filed`);
 
-              return { try: tryID, item: key };
+                return null;
+              })
+              .exhaustive();
+
+            if (refusal !== null) {
+              throw refusal;
             }
-
-            const filed = await fileItem({
-              store: dependencies.store,
-              evaluator: dependencies.versions,
-              item: {
-                key,
-                type: input.type,
-                title: input.title,
-                body: input.body ?? null,
-                fields: input.fields,
-              },
-              version: { kind: 'pinned', version: draft.version },
-              live: live.hash,
-              filedBy: { by: 'person', who: caller },
-              try: tryID,
-              now,
-            });
-
-            if (filed.kind === 'refused') {
-              throw buildFilingRefusal(input.type, filed.fault, options.errors.fields_refused);
-            }
-
-            invariant(filed.kind === 'filed', `the new try item ${key} was already filed`);
 
             dependencies.drafts.addTry(draft, tryID);
             dependencies.tries.add(tryID, key);

@@ -730,21 +730,6 @@ test.each([
     { revoked: true },
   ],
   [
-    'try',
-    ['try', '--draft', 'd_7c1e', '--from', 'item-412', '--at', 'build/1'],
-    (record: (input: unknown) => void) => ({
-      try: {
-        file: implement(contract).try.file.handler((options) => {
-          record(options.input);
-
-          return { try: 't_91c2', item: 'try/t_91c2' };
-        }),
-      },
-    }),
-    { draft: 'd_7c1e', from: 'item-412', at: 'build/1' },
-    { try: 't_91c2', item: 'try/t_91c2' },
-  ],
-  [
     'item file',
     [
       'item',
@@ -968,6 +953,84 @@ test.each([
     stdout: output,
     stderr: '',
     received: [input],
+  });
+});
+
+test.each([
+  {
+    form: 'a copy',
+    argv: ['try', '--draft', 'd_7c1e', '--from', 'item-412', '--at', 'build/1'],
+    input: { form: 'copy', draft: 'd_7c1e', from: 'item-412', at: 'build/1' },
+  },
+  {
+    form: 'a new item',
+    argv: [
+      'try',
+      '--draft',
+      'd_7c1e',
+      '--type',
+      'bug',
+      '--title',
+      'Retry the upload',
+      '--fields',
+      '{"repo":"widgets"}',
+    ],
+    input: {
+      form: 'fresh',
+      draft: 'd_7c1e',
+      type: 'bug',
+      title: 'Retry the upload',
+      body: undefined,
+      fields: { repo: 'widgets' },
+    },
+  },
+  {
+    form: 'a new item with a body',
+    argv: [
+      'try',
+      '--draft',
+      'd_7c1e',
+      '--type',
+      'bug',
+      '--title',
+      'Retry the upload',
+      '--body',
+      'The upload stops at 99%.',
+      '--fields',
+      '{"repo":"widgets"}',
+    ],
+    input: {
+      form: 'fresh',
+      draft: 'd_7c1e',
+      type: 'bug',
+      title: 'Retry the upload',
+      body: 'The upload stops at 99%.',
+      fields: { repo: 'widgets' },
+    },
+  },
+])('it sends `boxxy try` for $form to try.file, and prints the try', async (row) => {
+  const ctx = setupTest();
+  const received: unknown[] = [];
+
+  const standIn = startStandInServer({
+    try: {
+      file: implement(contract).try.file.handler((options) => {
+        received.push(options.input);
+
+        return { try: 't_91c2', item: 'try/t_91c2' };
+      }),
+    },
+  });
+
+  const result = await ctx.run(row.argv, standIn.url);
+
+  const stdout: unknown = JSON.parse(result.stdout);
+
+  expect({ ...result, stdout, received }).toStrictEqual({
+    exitCode: 0,
+    stdout: { try: 't_91c2', item: 'try/t_91c2' },
+    stderr: '',
+    received: [row.input],
   });
 });
 

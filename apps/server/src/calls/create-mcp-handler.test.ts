@@ -178,6 +178,30 @@ test("it lists the JSON kinds, object first, as boxxy_item_send's value, with no
   });
 });
 
+test('it lists each boxxy_try_file parameter at the top level of its input schema', async () => {
+  const ctx = await setupTest();
+  const owner = await ctx.signIn(['read']);
+  const listed = await ctx.sendMCP(owner.token, 'tools/list', {});
+
+  const inputSchema = z.looseObject({ properties: z.record(z.string(), z.unknown()) });
+  const tool = z.object({ name: z.string(), inputSchema });
+  const tools = z.object({ tools: z.array(tool) }).parse(listed).tools;
+  const tryFile = tools.find((listedTool) => listedTool.name === 'boxxy_try_file');
+
+  invariant(tryFile !== undefined, 'the server lists boxxy_try_file');
+
+  const { properties, ...rest } = tryFile.inputSchema;
+
+  expect({ properties: Object.keys(properties).toSorted(), rest }).toStrictEqual({
+    properties: ['at', 'body', 'draft', 'fields', 'from', 'title', 'type'],
+    rest: {
+      type: 'object',
+      required: ['draft'],
+      additionalProperties: false,
+    },
+  });
+});
+
 test('it lists no auth tool, and refuses the auth procedures on /rpc to a token the door issued', async () => {
   const ctx = await setupTest();
   const owner = await ctx.signIn(['read', 'write']);

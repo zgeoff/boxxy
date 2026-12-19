@@ -229,18 +229,6 @@ test.each([
   ['item.file', { type: 'idea', key: 'idea/login-loop', fields: {} }],
   ['item.send', { item: '', message: 'goAhead', value: null }],
   ['deployment.plan', { files: {}, sample: -1 }],
-  ['try.file', { draft: 'd_7c1e', from: 'item-412' }],
-  [
-    'try.file',
-    {
-      draft: 'd_7c1e',
-      from: 'item-412',
-      at: 'build/1',
-      type: 'bug',
-      title: 'Retry the upload',
-      fields: {},
-    },
-  ],
   ['run.retry', { item: 'item-412' }],
   ['item.watch', { awaiting: false }],
   ['item.watch', {}],
@@ -256,6 +244,72 @@ test.each([
   expect(result).toStrictEqual({
     issues: expect.toBeArrayOfSize(1),
   });
+});
+
+test.each([
+  { way: 'only a draft', input: { draft: 'd_7c1e' } },
+  { way: 'a new item with no fields', input: { draft: 'd_7c1e', type: 'bug', title: 'Retry' } },
+  { way: 'a copy with no at', input: { draft: 'd_7c1e', from: 'item-412' } },
+  { way: 'a body on a copy', input: { draft: 'd_7c1e', from: 'item-412', at: 'b/1', body: '' } },
+  {
+    way: 'a type sent as undefined on a copy',
+    input: { draft: 'd_7c1e', from: 'item-412', at: 'b/1', type: undefined },
+  },
+  {
+    way: 'a new item and a from',
+    input: { draft: 'd_7c1e', type: 'bug', title: 'Retry', fields: {}, from: 'item-412' },
+  },
+  {
+    way: 'a new item and an at',
+    input: { draft: 'd_7c1e', type: 'bug', title: 'Retry', fields: {}, at: 'b/1' },
+  },
+  {
+    way: 'a new item and a from sent as undefined',
+    input: { draft: 'd_7c1e', type: 'bug', title: 'Retry', fields: {}, from: undefined },
+  },
+  {
+    way: 'both forms',
+    input: {
+      draft: 'd_7c1e',
+      type: 'bug',
+      title: 'Retry',
+      fields: {},
+      from: 'item-412',
+      at: 'b/1',
+    },
+  },
+])('it refuses a try.file input with $way, and names the parameters of each form', async (row) => {
+  const procedure = getProcedureContractOrThrow(contract, ['try', 'file']);
+  const [schema] = procedure['~orpc'].inputSchemas ?? [];
+
+  const result = await schema?.['~standard'].validate(row.input);
+
+  expect(result?.issues?.map((issue) => [issue.path, issue.message])).toStrictEqual([
+    [
+      [],
+      'Pass draft with either type, title and fields, and body if you like, to file a new item, or from and at to copy a past item. Pass no parameter from the other form.',
+    ],
+  ]);
+});
+
+test('it names the parameters of each form beside a field error in a try.file input that mixes them', async () => {
+  const procedure = getProcedureContractOrThrow(contract, ['try', 'file']);
+  const [schema] = procedure['~orpc'].inputSchemas ?? [];
+
+  const result = await schema?.['~standard'].validate({
+    draft: 'd_7c1e',
+    from: 'item-412',
+    at: 'b/1',
+    type: 42,
+  });
+
+  expect(result?.issues?.map((issue) => [issue.path, issue.message])).toStrictEqual([
+    [['type'], 'Invalid input: expected string, received number'],
+    [
+      [],
+      'Pass draft with either type, title and fields, and body if you like, to file a new item, or from and at to copy a past item. Pass no parameter from the other form.',
+    ],
+  ]);
 });
 
 test.each([
