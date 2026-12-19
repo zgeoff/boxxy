@@ -25,6 +25,7 @@ test('it streams waiting then stopped to a watch started before any pass for a w
       item: 'memo-1',
       changes: 1,
       evaluation: buildMockStoredEvaluation({ awaits: ['approve'] }),
+      waits: 'evaluated',
       wanted: [],
     });
   });
@@ -65,6 +66,7 @@ test('it hands a watch that fell behind the net change since its last read, with
       item: 'memo-1',
       changes: 1,
       evaluation: buildMockStoredEvaluation({ awaits: ['approve'] }),
+      waits: 'evaluated',
       wanted: [],
     });
   });
@@ -86,6 +88,7 @@ test('it hands a watch that fell behind the net change since its last read, with
       item: 'memo-2',
       changes: 1,
       evaluation: buildMockStoredEvaluation({ awaits: ['approve'] }),
+      waits: 'evaluated',
       wanted: [],
     });
   });

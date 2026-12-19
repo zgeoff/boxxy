@@ -1601,6 +1601,57 @@ test.each(['nudge', 'constructor', '__proto__'])(
   },
 );
 
+test("#readAwaitingItems keeps a try item's report when its draft expires after a message it never read", async () => {
+  const ctx = await setupTest();
+
+  const live = await ctx.putLive({
+    reports: true,
+    run: "async (item, steps, tools) => { tools.reports.status.send('status/' + item.fields.brief, { text: item.fields.brief }); await tools.messages.next('nudge'); return kit.end('done'); }",
+  });
+
+  await ctx.file(live, {
+    key: 'note-1',
+    fields: { brief: 'asked' },
+    version: { kind: 'pinned', version: live.hash },
+    try: 'trial',
+    now: 1000,
+  });
+
+  await ctx.refreshAll(live, 2000);
+
+  await editItem({
+    store: ctx.store,
+    key: 'note-1',
+    fields: { brief: 'later' },
+    live: live.hash,
+    now: 3000,
+  });
+
+  await ctx.refreshAll(live, 4000);
+
+  await writeMessage({
+    store: ctx.store,
+    item: 'note-1',
+    name: 'nudge',
+    value: { note: 'go on' },
+    by: 'tester',
+    live: live.hash,
+    now: 5000,
+  });
+
+  await writeDraftExpiry({ store: ctx.store, tries: ['trial'], now: 6000 });
+
+  const awaiting = await ctx.readAwaitingItems();
+
+  expect(awaiting).toStrictEqual([
+    {
+      item: 'note-1',
+      message: 'nudge',
+      report: { key: 'status/asked', name: 'status', value: { text: 'asked' } },
+    },
+  ]);
+});
+
 test('#readAwaitingItems gives the newest report when the flow reads the message and waits on it again', async () => {
   const ctx = await setupTest();
 

@@ -27,6 +27,7 @@ export async function seedOpenItems(store: DispatchStore, input: OpenItems): Pro
         item,
         changes: 1,
         evaluation: buildMockStoredEvaluation(),
+        waits: 'evaluated',
         wanted,
       });
     }

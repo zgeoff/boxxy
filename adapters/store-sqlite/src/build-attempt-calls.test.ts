@@ -73,6 +73,7 @@ async function setupTest() {
         item,
         changes,
         evaluation: buildMockStoredEvaluation(),
+        waits: 'evaluated',
         wanted: [buildMockWantedRun({ pool: 'all', ...run })],
       });
     });

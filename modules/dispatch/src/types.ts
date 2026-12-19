@@ -119,6 +119,11 @@ export interface EvaluationWrite {
   readonly changes: number;
   readonly evaluation: StoredEvaluation;
 
+  // `evaluated`: the flow ran, so it read each message of a name it awaits again, and each such
+  // wait received since it began is a new one. `carried`: no flow ran, and each stored wait it
+  // still awaits keeps its start and its report.
+  readonly waits: 'evaluated' | 'carried';
+
   // every wanted run of the item; the write removes each stored one this list lacks
   readonly wanted: readonly WantedRun[];
 }

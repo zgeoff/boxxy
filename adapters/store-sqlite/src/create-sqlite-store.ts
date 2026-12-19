@@ -353,7 +353,10 @@ async function writeEvaluation(db: Kysely<StoreTables>, write: EvaluationWrite):
     through: parseSequenceBag(before?.awaits_through ?? '{}'),
     since,
     next: write.evaluation.awaits,
-    renewed: await readRenewedWaits(db, write.item, since, write.evaluation.awaits),
+    renewed:
+      write.waits === 'carried'
+        ? new Set()
+        : await readRenewedWaits(db, write.item, since, write.evaluation.awaits),
     newestSequence: newestFact?.sequence ?? 0,
   });
 

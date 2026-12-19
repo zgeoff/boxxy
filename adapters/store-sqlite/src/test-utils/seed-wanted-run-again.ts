@@ -21,6 +21,7 @@ export async function seedWantedRunAgain(store: DispatchStore, input: WantedAgai
       item: input.item,
       changes,
       evaluation: buildMockStoredEvaluation(),
+      waits: 'evaluated',
       wanted: [buildMockWantedRun({ wantedAt: input.wantedAt, sortKey: [input.wantedAt] })],
     });
   });
