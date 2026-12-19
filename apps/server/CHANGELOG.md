@@ -1,5 +1,40 @@
 # Changelog
 
+## [0.13.0](https://github.com/zgeoff/boxxy/compare/@boxxy/server@0.12.1...@boxxy/server@0.13.0) (2026-12-19)
+
+
+### ⚠ BREAKING CHANGES
+
+* show each awaited message's schema and report in item.why
+
+### Features
+
+* **contract:** list the live version's item types with item.types ([19d03bc](https://github.com/zgeoff/boxxy/commit/19d03bc85169a64076ee167569ac573809795fd7))
+* show each awaited message's schema and report in item.why ([95a84e5](https://github.com/zgeoff/boxxy/commit/95a84e5f6961092f7f2dca0325393d2734c4fd95))
+
+
+### Bug Fixes
+
+* **contract:** list each try.file parameter at its schema's top level ([5533203](https://github.com/zgeoff/boxxy/commit/5533203125eb82fcffcf1b000055c24a760def6d))
+* **verify:** keep the harness tests passing on a loaded host ([331a87a](https://github.com/zgeoff/boxxy/commit/331a87a1c95e435597ddc7f705e0bf6997d60c4a))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @boxxy/auth-oauth bumped to 0.13.0
+    * @boxxy/auth-token bumped to 0.13.0
+    * @boxxy/bundler-bun bumped to 0.13.0
+    * @boxxy/contract bumped to 0.13.0
+    * @boxxy/dispatch bumped to 0.13.0
+    * @boxxy/engine bumped to 0.13.0
+    * @boxxy/evaluator-subprocess bumped to 0.13.0
+    * @boxxy/kit bumped to 0.13.0
+    * @boxxy/model bumped to 0.13.0
+    * @boxxy/store-sqlite bumped to 0.13.0
+    * @boxxy/versions bumped to 0.13.0
+
 ## [0.12.1](https://github.com/zgeoff/boxxy/compare/@boxxy/server@0.12.0...@boxxy/server@0.12.1) (2026-12-19)
 
 ### Bug Fixes
