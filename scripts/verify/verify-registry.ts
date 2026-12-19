@@ -187,7 +187,9 @@ export const verifyRegistry: Wringer = createWringer({ name: 'boxxy-verify' })
       const toolArgs = readToolArguments(args.arguments);
       const callTool = (session: MCPSession) => runMCPTool(session, args.tool, toolArgs);
 
-      return await runMCPChecked(ctx, args.client, callTool);
+      const called = await runMCPChecked(ctx, args.client, callTool);
+
+      return called;
     },
   })
 
