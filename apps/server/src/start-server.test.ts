@@ -25,6 +25,10 @@ import { startServer } from './start-server.ts';
 import { buildStampDeployment } from './test-utils/build-stamp-deployment.ts';
 import type { Client, Middleware, ServerConfig, ServerParts, ServerPlugin } from './types.ts';
 
+// the configuration a test may set, and the evaluator limits of a local install
+type StartOptions = Pick<ServerConfig, 'drafts' | 'evaluatorCommandPrefix'> &
+  Pick<ServerParts, 'evaluatorLimits'>;
+
 async function setupTest() {
   const sqlite = await createTestStoreDatabase();
 
@@ -60,9 +64,17 @@ async function setupTest() {
     middleware: readonly Middleware[],
     sinks = [sink],
     more: readonly ServerPlugin[] = [],
-    config: Pick<ServerConfig, 'drafts' | 'evaluatorCommandPrefix'> = {},
+    options: StartOptions = {},
   ): ServerParts => ({
-    config: { hostname: '127.0.0.1', port: 0, drafts: 'refused', ...config },
+    config: {
+      hostname: '127.0.0.1',
+      port: 0,
+      drafts: options.drafts ?? 'refused',
+      ...(options.evaluatorCommandPrefix === undefined
+        ? {}
+        : { evaluatorCommandPrefix: options.evaluatorCommandPrefix }),
+    },
+    ...(options.evaluatorLimits === undefined ? {} : { evaluatorLimits: options.evaluatorLimits }),
     store,
     bundler: buildSourceBundler(),
     middleware,
@@ -166,10 +178,10 @@ async function setupTest() {
     middleware: readonly Middleware[],
     sinks = [sink],
     more: readonly ServerPlugin[] = [],
-    config: Pick<ServerConfig, 'drafts' | 'evaluatorCommandPrefix'> = {},
+    options: StartOptions = {},
   ) => {
     const server = await startServer(
-      buildParts([nameFromHeader, ...middleware], sinks, more, config),
+      buildParts([nameFromHeader, ...middleware], sinks, more, options),
     );
 
     onTestFinished(() => server.stop());
@@ -1930,6 +1942,29 @@ test('it refuses a version whose check the command prefix keeps from running', a
     .catch((error: unknown) => error);
 
   expect(refusal).toMatchObject({ code: 'version_refused' });
+});
+
+test('it holds each evaluator to the limits the server was given', async () => {
+  const ctx = await setupTest();
+
+  // The prefix starts each evaluator a second late, which the usual 2000 ms load limit allows.
+  const server = await ctx.start([], undefined, [], {
+    evaluatorCommandPrefix: () => ['sh', '-c', 'sleep 1; exec "$@"', 'sh'],
+    evaluatorLimits: { loadMs: 300, requestMs: 100 },
+  });
+
+  const refusal = await server
+    .client('owner')
+    .versions.put({
+      commit: '4be1c0de',
+      files: { 'deployment.js': buildNoteDeployment(), 'prompts/draft.md': 'Draft the note.' },
+    })
+    .catch((error: unknown) => error);
+
+  expect(refusal).toMatchObject({
+    code: 'version_refused',
+    message: expect.stringContaining('the deployment passed the 300 ms limit on a load'),
+  });
 });
 
 test("it lists each caller's own drafts once its configuration accepts drafts", async () => {

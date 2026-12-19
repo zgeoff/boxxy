@@ -5,11 +5,10 @@ import { systemClock } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { createSubprocessHost } from './create-subprocess-host.ts';
-import type { EvaluatorCommandPaths, SubprocessHostOptions } from './create-subprocess-host.ts';
+import type { EvaluatorCommandPaths } from './create-subprocess-host.ts';
 
-// a host with the system clock and the usual limits, unless the test gives its own options
-function setupTest(options?: SubprocessHostOptions) {
-  const host = createSubprocessHost(options ?? { clock: systemClock });
+function setupTest() {
+  const host = createSubprocessHost({ clock: systemClock });
 
   const startEvaluator = (deployment: string) => {
     const evaluator = host.start({
@@ -217,8 +216,17 @@ test('it fails an evaluator that is not ready within the 2000 ms load limit when
   const clock = createFakeClock();
 
   // the prefix runs `sleep` in place of the evaluator, so the evaluator never reports ready
-  const ctx = setupTest({ clock, commandPrefix: () => ['sh', '-c', 'exec sleep 30'] });
-  const evaluator = ctx.startEvaluator(buildNoteDeployment());
+  const host = createSubprocessHost({ clock, commandPrefix: () => ['sh', '-c', 'exec sleep 30'] });
+
+  const evaluator = host.start({
+    bundle: new TextEncoder().encode(buildNoteDeployment()),
+    installed: { workers: ['writer'], functions: [], processes: [], reporters: [], events: [] },
+  });
+
+  onTestFinished(() => {
+    evaluator.stop();
+  });
+
   const reply = evaluator.request({ kind: 'check', live: null });
 
   await waitFor(() => {
@@ -239,9 +247,28 @@ test('it fails an evaluator that is not ready within the 2000 ms load limit when
 
 test('it times a request out at the limit the host was given', async () => {
   const clock = createFakeClock();
-  const ctx = setupTest({ clock, limits: { loadMs: 7000, requestMs: 300 } });
-  const evaluator = ctx.startEvaluator(buildNoteDeployment({ run: 'async () => { for (;;) {} }' }));
-  const pending = evaluator.request(ctx.evaluateRequest);
+  const host = createSubprocessHost({ clock, limits: { loadMs: 7000, requestMs: 300 } });
+
+  const evaluator = host.start({
+    bundle: new TextEncoder().encode(buildNoteDeployment({ run: 'async () => { for (;;) {} }' })),
+    installed: { workers: ['writer'], functions: [], processes: [], reporters: [], events: [] },
+  });
+
+  onTestFinished(() => {
+    evaluator.stop();
+  });
+
+  const pending = evaluator.request({
+    kind: 'evaluate',
+    request: {
+      version: 'b3c1',
+      flow: 'write',
+      item: { key: 'note-1', type: 'note', title: 'A note', body: '', fields: { brief: 'Hi' } },
+      history: [],
+      going: [],
+      returned: {},
+    },
+  });
 
   // the request's timer starts once the evaluator is ready, which takes real time
   await waitFor(() => {

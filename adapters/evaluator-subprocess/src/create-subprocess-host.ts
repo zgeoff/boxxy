@@ -36,8 +36,8 @@ export interface SubprocessHostOptions {
   // The command must keep its IPC file descriptor and environment, and end its child when killed.
   readonly commandPrefix?: (paths: EvaluatorCommandPaths) => readonly string[];
 
-  // Left out, the host uses `loadLimitMs` and `requestLimitMs`. For a local install whose tests
-  // run on a loaded host, where a cold evaluator can pass the usual limits.
+  // Left out, an evaluator gets 2000 ms to load and 100 ms per request. For a local install whose
+  // tests run on a loaded host, where a cold evaluator can pass those limits.
   readonly limits?: EvaluatorLimits;
 }
 
