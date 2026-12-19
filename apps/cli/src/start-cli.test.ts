@@ -567,6 +567,27 @@ test.each([
     { drafts: [] },
   ],
   [
+    'item types',
+    ['item', 'types'],
+    (record: (input: unknown) => void) => ({
+      item: {
+        types: implement(contract).item.types.handler((options) => {
+          record(options.input);
+
+          return {
+            version: '9f2c',
+            types: [{ name: 'idea', flow: 'idea', fields: { type: 'object', required: ['repo'] } }],
+          };
+        }),
+      },
+    }),
+    {},
+    {
+      version: '9f2c',
+      types: [{ name: 'idea', flow: 'idea', fields: { type: 'object', required: ['repo'] } }],
+    },
+  ],
+  [
     'history pull',
     ['history', 'pull', 'item-412'],
     (record: (input: unknown) => void) => ({

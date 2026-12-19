@@ -396,7 +396,7 @@
     "item file": {
       "flags": [
         {
-          "description": "The item type to file.",
+          "description": "The item type to file, as boxxy_item_types lists it.",
           "field": "type",
           "flag": "type",
           "fromFile": false,
@@ -633,6 +633,49 @@
       },
       "path": "item.send",
       "usage": "boxxy item send --item <string> --message <string> --value <json>"
+    },
+    "item types": {
+      "flags": [],
+      "output": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "types": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "fields": {
+                  "additionalProperties": {},
+                  "description": "The JSON Schema of the fields boxxy_item_file takes for the item type.",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "type": "object"
+                },
+                "flow": {
+                  "description": "The flow the item type runs; null when the item type's route picks a flow for each item.",
+                  "type": ["string", "null"]
+                },
+                "name": {
+                  "description": "The name to pass to boxxy_item_file as type.",
+                  "type": "string"
+                }
+              },
+              "required": ["name", "flow", "fields"],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "version": {
+            "description": "The live version's hash.",
+            "type": "string"
+          }
+        },
+        "required": ["version", "types"],
+        "type": "object"
+      },
+      "path": "item.types",
+      "usage": "boxxy item types"
     },
     "item watch": {
       "usage": "boxxy item watch [--awaiting]"

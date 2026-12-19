@@ -50,7 +50,7 @@ export const tools = {
   },
   'item.file': {
     description:
-      "Files an item of an item type with a title and fields, and returns the item's key and whether this call filed it. Use it to give boxxy new work, with a stable key of your own, such as idea/login-loop, so a repeat of the call files nothing. To change an item already filed, use boxxy_item_edit. Put the item's text in body, never in fields. It refuses fields that the item type's schema refuses or would drop, naming each dropped key, and fields with a body key.",
+      "Files an item of an item type with a title and fields, and returns the item's key and whether this call filed it. Use it to give boxxy new work, with a stable key of your own, such as idea/login-loop, so a repeat of the call files nothing. To find the item types and the fields each one takes, use boxxy_item_types. To change an item already filed, use boxxy_item_edit. Put the item's text in body, never in fields. It refuses fields that the item type's schema refuses or would drop, naming each dropped key, and fields with a body key, and an item type the live version lacks.",
     destructive: false,
     idempotent: true,
   },
@@ -83,6 +83,10 @@ export const tools = {
   'item.why': {
     description:
       "Says why an item is where it is: the version and flow that evaluated it, the fact that caused that evaluation, the keys it read, its verdict, the faults it found, each message it waits on with the JSON Schema of the value boxxy_item_send takes and the item's newest report before the wait began, and each wanted run with its state, its pool, the runs ahead of it and each full limit it counts in. Use it when an item seems stuck or a run has not started, and to read the question a flow asks before you answer it with boxxy_item_send. To get the item's whole history, use boxxy_history_pull. It reads what boxxy stored when it decided, and evaluates nothing.",
+  },
+  'item.types': {
+    description:
+      "Lists the live version's item types, each with the flow it runs and the JSON Schema of the fields boxxy_item_file takes for it, and returns the live version's hash. Use it before you file an item, to pick its item type and shape its fields. To read one filed item's fields, use boxxy_item_get. The flow is null for an item type whose route picks a flow for each item, and that flow can refuse fields that the listed schema takes. It reads the live version only, never a draft's.",
   },
 
   // null: the call streams until the caller ends it, and an MCP tool call must end

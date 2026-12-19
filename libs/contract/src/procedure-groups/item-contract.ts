@@ -99,6 +99,24 @@ const whyOutputSchema = z.object({
     .describe('Each fault of that evaluation, which holds the item with `flow fault`.'),
 });
 
+const itemTypeSchema = z.object({
+  name: z.string().describe('The name to pass to boxxy_item_file as type.'),
+  flow: z
+    .string()
+    .nullable()
+    .describe(
+      "The flow the item type runs; null when the item type's route picks a flow for each item.",
+    ),
+  fields: z
+    .record(z.string(), z.unknown())
+    .describe('The JSON Schema of the fields boxxy_item_file takes for the item type.'),
+});
+
+const itemTypesOutputSchema = z.object({
+  version: z.string().describe("The live version's hash."),
+  types: z.array(itemTypeSchema),
+});
+
 const watchEventSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('waiting'),
@@ -117,10 +135,13 @@ const watchEventSchema = z.discriminatedUnion('kind', [
 
 export const itemContract = {
   file: buildProcedure('item.file')
-    .errors({ fields_refused: declaredErrors.fields_refused })
+    .errors({
+      fields_refused: declaredErrors.fields_refused,
+      item_type_unknown: declaredErrors.item_type_unknown,
+    })
     .input(
       z.object({
-        type: z.string().min(1).describe('The item type to file.'),
+        type: z.string().min(1).describe('The item type to file, as boxxy_item_types lists it.'),
         key: z.string().min(1).describe("The caller's stable key: a repeat files nothing."),
         title: z.string().min(1),
         body: bodyInputSchema,
@@ -207,6 +228,8 @@ export const itemContract = {
     .errors({ item_not_found: declaredErrors.item_not_found })
     .input(z.object({ item: itemKeySchema }))
     .output(whyOutputSchema),
+
+  types: buildProcedure('item.types').input(z.object({})).output(itemTypesOutputSchema),
 
   watch: buildProcedure('item.watch')
     .meta(

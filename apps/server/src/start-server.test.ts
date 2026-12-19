@@ -733,6 +733,65 @@ test('it files nothing under a key already filed before a put after a restart, a
   expect(again).toStrictEqual({ item: 'memo/1', filed: false });
 });
 
+test('it files nothing under a key already filed, whatever item type the repeat names', async () => {
+  const ctx = await setupTest();
+  const server = await ctx.start([]);
+
+  const owner = server.client('owner');
+
+  await owner.versions.put({
+    commit: '4be1c0de',
+    files: { 'deployment.js': buildStampDeployment() },
+  });
+
+  await owner.item.file({ type: 'memo', key: 'memo/1', title: 'Stamp', fields: { text: 'hi' } });
+
+  const again = await owner.item.file({
+    type: 'nope',
+    key: 'memo/1',
+    title: 'Stamp again',
+    fields: { text: 'hi' },
+  });
+
+  expect(again).toStrictEqual({ item: 'memo/1', filed: false });
+});
+
+test('it refuses a new key whose item type the live version lacks, with boxxy item types as next, and stores no item', async () => {
+  const ctx = await setupTest();
+  const server = await ctx.start([]);
+
+  const owner = server.client('owner');
+
+  await owner.versions.put({
+    commit: '4be1c0de',
+    files: { 'deployment.js': buildStampDeployment() },
+  });
+
+  const filed = owner.item.file({ type: 'nope', key: 'nope/1', title: 'Stamp', fields: {} });
+
+  expect(filed).rejects.toMatchObject({
+    code: 'item_type_unknown',
+    message: expect.stringMatching(/^The live version \w+ has no item type nope\.$/u),
+    data: { next: 'boxxy item types', family: 'usage' },
+  });
+
+  const listed = await owner.item.list({});
+
+  expect(listed).toStrictEqual({ items: [] });
+});
+
+test('it refuses to list the item types before the first put', async () => {
+  const ctx = await setupTest();
+  const server = await ctx.start([]);
+
+  const listed = server.client('owner').item.types({});
+
+  expect(listed).rejects.toMatchObject({
+    code: 'SERVICE_UNAVAILABLE',
+    message: 'The server keeps no live version yet: put the deployment commit again.',
+  });
+});
+
 test('it refuses a filing whose fields the item type refuses', async () => {
   const ctx = await setupTest();
   const server = await ctx.start([]);

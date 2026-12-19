@@ -141,6 +141,7 @@ test('it lists a tool for each served procedure but the plan, and nothing else',
     'boxxy_item_get',
     'boxxy_item_list',
     'boxxy_item_send',
+    'boxxy_item_types',
     'boxxy_item_why',
     'boxxy_run_cancel',
     'boxxy_run_retry',
@@ -459,6 +460,7 @@ test('it lists each tool with the hints of its effect, and no tool reaches an op
     boxxy_item_get: read,
     boxxy_item_list: read,
     boxxy_item_why: read,
+    boxxy_item_types: read,
     boxxy_item_file: { ...write, destructiveHint: false, idempotentHint: true },
     boxxy_item_send: { ...write, destructiveHint: false, idempotentHint: false },
     boxxy_item_edit: { ...write, destructiveHint: true, idempotentHint: true },
@@ -546,3 +548,106 @@ test('it leaves next out of a refused tool call when no tool helps', async () =>
     data: { family: 'refused' },
   });
 });
+
+test("it lists the live version's item types with boxxy_item_types, each with its flow and the JSON Schema of its fields", async () => {
+  const ctx = await setupTest();
+  const owner = await ctx.signIn(['read', 'write']);
+
+  const put = await ctx.client(owner.token).versions.put({
+    commit: '4be1c0de',
+    files: { 'deployment.js': buildNoteDeployment(), 'prompts/draft.md': 'Draft the note.' },
+  });
+
+  const called = await ctx.sendMCP(owner.token, 'tools/call', {
+    name: 'boxxy_item_types',
+    arguments: {},
+  });
+
+  const textSchema = z.object({ type: z.literal('text'), text: z.string() });
+  const resultSchema = z.object({ content: z.tuple([textSchema]) });
+  const [content] = resultSchema.parse(called).content;
+  const listed: unknown = JSON.parse(content.text);
+
+  expect(listed).toStrictEqual({
+    version: put.hash,
+    types: [
+      {
+        name: 'note',
+        flow: 'write',
+        fields: {
+          $schema: 'https://json-schema.org/draft/2020-12/schema',
+          type: 'object',
+          properties: { brief: { type: 'string' } },
+          required: ['brief'],
+          additionalProperties: false,
+        },
+      },
+    ],
+  });
+});
+
+test('it lists a routed item type with a null flow', async () => {
+  const ctx = await setupTest();
+  const owner = await ctx.signIn(['read', 'write']);
+
+  await ctx.client(owner.token).versions.put({
+    commit: '4be1c0de',
+    files: {
+      'deployment.js': buildNoteDeployment({ routed: true }),
+      'prompts/draft.md': 'Draft the note.',
+    },
+  });
+
+  const listed = await ctx.client(owner.token).item.types({});
+
+  expect(listed.types).toStrictEqual([
+    { name: 'note', flow: null, fields: expect.objectContaining({ type: 'object' }) },
+  ]);
+});
+
+test.each([
+  [
+    'an item type the live version lacks',
+    { type: 'idea', key: 'idea/1', title: 'An idea', fields: { brief: 'tea' } },
+    'item_type_unknown',
+    /^The live version \w+ has no item type idea\.$/u,
+  ],
+  [
+    'fields the item type refuses',
+    { type: 'note', key: 'note/1', title: 'Draft a note', fields: { brief: 4 } },
+    'fields_refused',
+    /^The item type note refuses the fields: fields\.brief: /u,
+  ],
+])(
+  'it refuses a tool call that files %s, names boxxy_item_types as next, and files nothing',
+  async (_case, item, code, message) => {
+    const ctx = await setupTest();
+    const owner = await ctx.signIn(['read', 'write']);
+
+    await ctx.client(owner.token).versions.put({
+      commit: '4be1c0de',
+      files: { 'deployment.js': buildNoteDeployment(), 'prompts/draft.md': 'Draft the note.' },
+    });
+
+    const called = await ctx.sendMCP(owner.token, 'tools/call', {
+      name: 'boxxy_item_file',
+      arguments: item,
+    });
+
+    const textSchema = z.object({ type: z.literal('text'), text: z.string() });
+    const errorSchema = z.object({ content: z.tuple([textSchema]), isError: z.literal(true) });
+    const [content] = errorSchema.parse(called).content;
+    const refusal: unknown = JSON.parse(content.text);
+
+    expect(refusal).toStrictEqual({
+      defined: true,
+      code,
+      message: expect.stringMatching(message),
+      data: { next: 'boxxy_item_types', family: 'usage' },
+    });
+
+    const listed = await ctx.client(owner.token).item.list({});
+
+    expect(listed).toStrictEqual({ items: [] });
+  },
+);
