@@ -148,6 +148,36 @@ test('it reads type-only imports, which a consumer type check still resolves', (
   ]);
 });
 
+test('it reads a type query, an import-equals require and a template literal import', () => {
+  const ctx = setupTest();
+
+  const files = [
+    {
+      path: 'src/a.ts',
+      text: [
+        "export type Shape = import('alpha').Shape;",
+        "import type Beta = require('beta');",
+        'const gamma = await import(`gamma`);',
+      ].join('\n'),
+    },
+  ];
+
+  expect(collectUnresolvedImports(ctx.manifest, files)).toStrictEqual([
+    'src/a.ts imports alpha, which the manifest lists in no dependency field',
+    'src/a.ts imports beta, which the manifest lists in no dependency field',
+    'src/a.ts imports gamma, which the manifest lists in no dependency field',
+  ]);
+});
+
+test('it names a source that does not parse', () => {
+  const ctx = setupTest();
+  const files = [{ path: 'src/broken.ts', text: "import { a from 'alpha';\n" }];
+
+  expect(collectUnresolvedImports(ctx.manifest, files)).toStrictEqual([
+    expect.stringMatching(/^src\/broken\.ts does not parse: /u),
+  ]);
+});
+
 test('it reads a value import of an export named type', () => {
   const ctx = setupTest();
 
