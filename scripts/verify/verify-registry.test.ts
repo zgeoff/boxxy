@@ -16,7 +16,7 @@ async function setupTest() {
   // on the temp folder's registry, which runs last first, so the server stops before its folder goes
   registerTestCleanup(() => server.stop());
 
-  const endpoints = { boxxy: server.url, folder };
+  const endpoints = { boxxy: server.url, mcp: server.mcpURL, folder };
 
   // runs one of the registry's own commands against the endpoints given, as `bun verify` does
   const runCommand = (
@@ -54,6 +54,31 @@ async function setupTest() {
     });
   };
 
+  // runs one of the registry's doctor checks against the endpoints given, as `bun verify doctor` does
+  const runCheck = (name: string, checkEndpoints: Readonly<Record<string, string>>) => {
+    const check = verifyRegistry.checks.find((candidate) => candidate.name === name);
+
+    if (check === undefined) {
+      throw new Error(`the registry has no check ${name}`);
+    }
+
+    return check.run({
+      target: 'local',
+      access: 'read-write',
+      feature: null,
+      endpoints: checkEndpoints,
+      drivers: {},
+      exec: (argv) => spawnCommand(argv),
+      evidence: {
+        directory: path.join(folder, 'evidence'),
+        writeFile: () => Promise.reject(new Error('the checks write no evidence')),
+        addFile: () => Promise.reject(new Error('the checks write no evidence')),
+      },
+      signal: AbortSignal.timeout(10_000),
+      emit: () => {},
+    });
+  };
+
   const lineSchema = z.looseObject({
     type: z.string().optional(),
     fact: z.looseObject({ type: z.string() }).optional(),
@@ -77,7 +102,12 @@ async function setupTest() {
       { intervalMs: 100, label: `${commandPath} to show the end of ${item}` },
     );
 
-  return { endpoints, runCommand, readLinesOnceEnded };
+  return {
+    endpoints,
+    runCommand,
+    runCheck,
+    readLinesOnceEnded,
+  };
 }
 
 test('#boxxy wait shows the verdict of a filed essay once its flow settles', async () => {
@@ -383,5 +413,201 @@ test('#boxxy pitch appends the pitch to the file the feed reads, and the source 
   }).toStrictEqual({
     printed: { pitchID: 'p1', topic: 'Tides', words: 700 },
     verdict: expect.objectContaining({ kind: 'end', reason: 'published' }),
+  });
+});
+
+test('#boxxy mcp call fails with check-failed on a result that breaks the listed output schema', async () => {
+  const ctx = await setupTest();
+
+  // An MCP server with no sign-in and one tool, `boxxy_item_file`, whose output schema requires
+  // `filed`, and whose every call answers a result without it.
+  const tool = {
+    name: 'boxxy_item_file',
+    inputSchema: { type: 'object' },
+    outputSchema: {
+      type: 'object',
+      properties: { filed: { type: 'boolean' } },
+      required: ['filed'],
+    },
+  };
+
+  const answers: Readonly<Record<string, (params: unknown) => unknown>> = {
+    initialize: (params) => ({
+      protocolVersion: z.looseObject({ protocolVersion: z.string() }).parse(params).protocolVersion,
+      capabilities: { tools: {} },
+      serverInfo: { name: 'broken', version: '0.0.0' },
+    }),
+    'tools/list': () => ({ tools: [tool] }),
+    'tools/call': () => ({
+      content: [{ type: 'text', text: '{"item":"memo-1"}' }],
+      structuredContent: { item: 'memo-1' },
+    }),
+  };
+
+  const messageSchema = z.looseObject({
+    id: z.union([z.string(), z.number()]).optional(),
+    method: z.string(),
+    params: z.unknown().optional(),
+  });
+
+  const listener = Bun.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    fetch: async (request) => {
+      // the client's GET for a stream and its DELETE at close
+      if (request.method !== 'POST') {
+        return new Response(null, { status: 405 });
+      }
+
+      const body: unknown = await request.json();
+
+      const message = messageSchema.parse(body);
+      const answer = answers[message.method];
+
+      if (message.id === undefined) {
+        return new Response(null, { status: 202 });
+      }
+
+      const reply =
+        answer === undefined
+          ? { jsonrpc: '2.0', id: message.id, error: { code: -32_601, message: 'no such method' } }
+          : { jsonrpc: '2.0', id: message.id, result: answer(message.params) };
+
+      return Response.json(reply);
+    },
+  });
+
+  registerTestCleanup(() => listener.stop(true));
+
+  const mcp = `${listener.url.origin}/mcp`;
+
+  const calling = ctx.runCommand(
+    'boxxy mcp call',
+    { tool: 'boxxy_item_file', arguments: '{"type":"memo"}' },
+    { ...ctx.endpoints, mcp },
+  );
+
+  expect(calling).rejects.toMatchObject({
+    code: 'check-failed',
+    message: expect.stringContaining("does not match the tool's output schema"),
+  });
+});
+
+test('#boxxy mcp call refuses --arguments that is not a JSON object as a usage error', async () => {
+  const ctx = await setupTest();
+
+  const calling = ctx.runCommand(
+    'boxxy mcp call',
+    { tool: 'boxxy_item_file', arguments: '["memo"]' },
+    ctx.endpoints,
+  );
+
+  expect(calling).rejects.toMatchObject({ code: 'usage' });
+});
+
+test('#boxxy mcp call fails with check-failed for a tool the server does not list', async () => {
+  const ctx = await setupTest();
+
+  const calling = ctx.runCommand('boxxy mcp call', { tool: 'boxxy_item_print' }, ctx.endpoints);
+
+  expect(calling).rejects.toMatchObject({ code: 'check-failed' });
+});
+
+test("#boxxy mcp call shows an unknown message's refusal as the tool's error result", async () => {
+  const ctx = await setupTest();
+
+  await ctx.runCommand(
+    'boxxy mcp call',
+    {
+      tool: 'boxxy_item_file',
+      arguments: '{"type":"memo","key":"memo-tides","title":"Tides","fields":{"text":"Print?"}}',
+    },
+    ctx.endpoints,
+  );
+
+  const sent = await ctx.runCommand(
+    'boxxy mcp call',
+    {
+      tool: 'boxxy_item_send',
+      arguments: '{"item":"memo-tides","message":"reject","value":{}}',
+    },
+    ctx.endpoints,
+  );
+
+  expect(sent).toStrictEqual({
+    client: 'service:verify-agent',
+    tool: 'boxxy_item_send',
+    result: { content: [{ type: 'text', text: expect.any(String) }], isError: true },
+  });
+});
+
+test('#boxxy record names the agent client as the filer of an item filed through MCP and the sender of its message', async () => {
+  const ctx = await setupTest();
+
+  await ctx.runCommand(
+    'boxxy mcp call',
+    {
+      tool: 'boxxy_item_file',
+      arguments: '{"type":"memo","key":"memo-tides","title":"Tides","fields":{"text":"Print?"}}',
+    },
+    ctx.endpoints,
+  );
+
+  await waitFor(
+    async () => {
+      const why = await ctx.runCommand(
+        'boxxy mcp call',
+        { tool: 'boxxy_item_why', arguments: '{"item":"memo-tides"}' },
+        ctx.endpoints,
+      );
+
+      const awaited = z.looseObject({ message: z.literal('approve') });
+      const content = z.looseObject({ awaits: z.tuple([awaited]) });
+
+      z.looseObject({ result: z.looseObject({ structuredContent: content }) }).parse(why);
+    },
+    { intervalMs: 100, label: 'memo-tides to await approve' },
+  );
+
+  await ctx.runCommand(
+    'boxxy mcp call',
+    {
+      tool: 'boxxy_item_send',
+      arguments: '{"item":"memo-tides","message":"approve","value":{"approved":true}}',
+    },
+    ctx.endpoints,
+  );
+
+  const lines = await ctx.readLinesOnceEnded('boxxy record', 'memo-tides');
+
+  const facts = z.array(z.looseObject({ type: z.string() })).parse(lines);
+
+  expect(
+    facts.filter((fact) => ['item.filed', 'message.received'].includes(fact.type)),
+  ).toStrictEqual([
+    expect.objectContaining({
+      type: 'item.filed',
+      filedBy: expect.objectContaining({ who: 'service:verify-agent' }),
+    }),
+    expect.objectContaining({ type: 'message.received', by: 'service:verify-agent' }),
+  ]);
+});
+
+test('#mcp passes once the door signs the agent client in and the server lists its tools', async () => {
+  const ctx = await setupTest();
+
+  expect(ctx.runCheck('mcp', ctx.endpoints)).resolves.toBeUndefined();
+});
+
+test('#mcp fails when the public door does not answer', async () => {
+  const ctx = await setupTest();
+
+  const closed = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: () => new Response() });
+  const mcp = `${closed.url.origin}/mcp`;
+
+  await closed.stop(true);
+
+  expect(ctx.runCheck('mcp', { ...ctx.endpoints, mcp })).rejects.toMatchObject({
+    code: 'check-failed',
   });
 });

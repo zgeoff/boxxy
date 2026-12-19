@@ -85,6 +85,11 @@ These hold for every feature, so keep them here and out of each map. The help ma
 - Act as the owner with `bun verify boxxy run -- <words>`, which runs the real `boxxy` CLI with the
   owner's token. Put `--` before the CLI's words, and each `bun verify` flag before the `--`. Add
   `--example` to run the CLI in the example's folder, as `draft put` needs.
+- The local server also serves its public door's `/mcp` on a loopback port of its own, with two
+  service clients: `verify-agent`, with the read and write scopes, and `verify-reader`, with the
+  read scope only. Act as an agent's MCP client with `bun verify boxxy mcp tools` and
+  `bun verify boxxy mcp call <tool>`, which sign in as `verify-agent`, or with `--client reader` as
+  `verify-reader`.
 - boxxy moves an item on its own, within a second or two of a change. To read where an item settled,
   run `bun verify boxxy wait <item>`, never a sleep.
 - Items stay for the whole run. File each item under a key no earlier check used, or run

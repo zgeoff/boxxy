@@ -12,7 +12,9 @@ if (folder === undefined) {
 try {
   const server = await startExampleServer(folder);
 
-  console.log(JSON.stringify({ event: 'listening', boxxy: server.url, folder }));
+  console.log(
+    JSON.stringify({ event: 'listening', boxxy: server.url, mcp: server.mcpURL, folder }),
+  );
 
   const stopped = Promise.withResolvers<null>();
 
