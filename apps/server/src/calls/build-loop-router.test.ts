@@ -345,6 +345,71 @@ test('it refuses a new try with a body in its fields before any version is live,
   });
 });
 
+test('it refuses a new try with a field the item type would drop, names the field, and files nothing', async () => {
+  const ctx = await setupTest();
+
+  const run =
+    "async (item, steps) => { const one = await steps.draft.start('draft/1', { brief: item.fields.brief }); return kit.end('drafted', one.value); }";
+
+  await ctx.seed.pastItem(run);
+
+  const draft = await ctx.putDraft(run);
+
+  const refusal = await ctx.owner.try
+    .file({
+      draft: draft.draft,
+      type: 'note',
+      title: 'A note',
+      fields: { brief: 'tides', owner: 'ops' },
+    })
+    .catch((error: unknown) => error);
+
+  const tries = await ctx.readTryItems();
+
+  expect({ refusal, tries }).toStrictEqual({
+    refusal: expect.objectContaining({
+      code: 'fields_refused',
+      message:
+        'The item type note refuses the fields: fields.owner: the item type has no field owner',
+    }),
+    tries: [],
+  });
+});
+
+test('it files and runs a copy of a past child item whose stored fields hold a key the item type drops', async () => {
+  const ctx = await setupTest();
+
+  // note-1 files the child note-2 with an owner the note schema drops, which a child filing keeps
+  const run =
+    "async (item, steps, tools) => { if (item.key === 'note-1') { await tools.items.file('note', 'note-2', { title: 'A child note', fields: { brief: 'tides', owner: 'ops' } }); } const one = await steps.draft.start('draft/1', { brief: item.fields.brief }); return kit.end('drafted', one.value); }";
+
+  await ctx.seed.pastItem(run);
+
+  const past = await ctx.owner.item.get({ item: 'note-2' });
+  const draft = await ctx.putDraft(run);
+  const filed = await ctx.owner.try.file({ draft: draft.draft, from: 'note-2', at: 'draft/1' });
+
+  const copy = await waitFor(async () => {
+    const read = await ctx.owner.item.get({ item: filed.item });
+
+    expect(read.live).toBe(false);
+
+    return read;
+  });
+
+  const why = await ctx.owner.item.why({ item: filed.item });
+
+  expect({ past: past.fields, fields: copy.fields, verdict: why.verdict }).toStrictEqual({
+    past: { brief: 'tides', owner: 'ops' },
+    fields: { brief: 'tides', owner: 'ops' },
+    verdict: {
+      kind: 'end',
+      reason: 'drafted',
+      value: { text: expect.stringMatching(/^tides\+\d+$/u) },
+    },
+  });
+});
+
 test('it refuses a copy of a past item whose stored fields hold a body, names a fresh try, and files nothing', async () => {
   const ctx = await setupTest();
 

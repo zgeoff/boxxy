@@ -48,7 +48,12 @@ export async function fileItem(input: FileItemInput): Promise<Filed> {
   }
 
   const version = getVersionHash(input.version, input.live);
-  const request = { version, item: { ...input.item, body: input.item.body ?? '' } };
+
+  const request = {
+    version,
+    item: { ...input.item, body: input.item.body ?? '' },
+    refuseUnknownFields: true,
+  };
 
   const routed = await makeTimeoutRetry()(() => input.evaluator.route(request), isRouteTimedOut);
 

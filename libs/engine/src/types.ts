@@ -101,6 +101,9 @@ export interface RouteInput {
 
   // `fields` as filed, which the item type's schema parses first
   readonly item: ItemBase;
+
+  // refuses a top-level field the item type's schema would drop; set for a caller's own new filing
+  readonly refuseUnknownFields: boolean;
 }
 
 export interface Routed {

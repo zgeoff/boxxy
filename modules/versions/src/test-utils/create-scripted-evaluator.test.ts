@@ -23,9 +23,9 @@ test('it answers each request as its script says, then passes the rest on, and c
   const item = { key: 'memo/1', type: 'memo', title: 'A memo', body: '', fields: {} };
 
   const routes = [
-    await scripted.route({ version: 'v-hash-1', item }),
-    await scripted.route({ version: 'v-hash-1', item }),
-    await scripted.route({ version: 'v-hash-1', item }),
+    await scripted.route({ version: 'v-hash-1', item, refuseUnknownFields: true }),
+    await scripted.route({ version: 'v-hash-1', item, refuseUnknownFields: true }),
+    await scripted.route({ version: 'v-hash-1', item, refuseUnknownFields: true }),
   ];
 
   const request = {

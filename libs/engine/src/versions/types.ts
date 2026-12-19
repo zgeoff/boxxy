@@ -97,6 +97,10 @@ export interface RouteRequest {
 
   // `fields` as filed
   readonly item: ItemBase;
+
+  // refuses a top-level field the item type's schema would drop: true for a caller's own new
+  // filing, false for a copy and a child filing, so items and flows that ran before keep running
+  readonly refuseUnknownFields: boolean;
 }
 
 export interface OrderRequest {
@@ -134,7 +138,9 @@ export type ParseRequest =
       readonly version: string;
       readonly kind: 'fields';
       readonly itemType: string;
-      readonly value: unknown;
+
+      // refused with an issue for each top-level key the item type's schema would drop
+      readonly value: Readonly<Record<string, unknown>>;
     }
   | {
       readonly version: string;
