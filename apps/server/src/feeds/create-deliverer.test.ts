@@ -284,6 +284,25 @@ test('it leaves out of live the open items that a person filed', async () => {
   expect(answer).toStrictEqual({ kind: 'filed', items: ['note/Hi'] });
 });
 
+test('it files a source filing whose fields hold a key the item type drops, and keeps the key', async () => {
+  const ctx = await setupTest();
+
+  await ctx.putLive([
+    {
+      name: 'note-source',
+      file: '() => [{ key: "note/a", type: "note", title: "A", fields: { brief: "a", owner: "ops" } }]',
+    },
+  ]);
+
+  const answer = await ctx.deliver({ brief: 'Hi' });
+  const items = await ctx.readItems();
+
+  expect({ answer, fields: items.map((item) => item.fields) }).toStrictEqual({
+    answer: { kind: 'filed', items: ['note/a'] },
+    fields: [{ brief: 'a', owner: 'ops' }],
+  });
+});
+
 test('it runs each source on an event in the order the deployment lists them', async () => {
   const ctx = await setupTest();
 

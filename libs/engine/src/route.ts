@@ -1,7 +1,7 @@
 import type { AnyItemType, RouteView } from '@boxxy/kit';
 import { z } from 'zod';
 import { describeThrown } from './describe-thrown.ts';
-import { collectUnknownFields } from './fields/collect-unknown-fields.ts';
+import { collectDroppedFieldIssues } from './fields/collect-dropped-field-issues.ts';
 import { findBodyInFields } from './fields/find-body-in-fields.ts';
 import { formatIssues } from './format-issues.ts';
 import type { FlowFault, Result, RouteInput, Routed } from './types.ts';
@@ -27,7 +27,7 @@ function pickRoute(input: RouteInput): Result<Routed, FlowFault> {
   }
 
   const droppedFieldIssues = input.refuseUnknownFields
-    ? collectUnknownFields(input.itemType.schema, input.item.fields)
+    ? collectDroppedFieldIssues(input.itemType.schema, input.item.fields)
     : [];
 
   if (droppedFieldIssues.length > 0) {

@@ -1,4 +1,4 @@
-export { collectUnknownFields } from './fields/collect-unknown-fields.ts';
+export { collectDroppedFieldIssues } from './fields/collect-dropped-field-issues.ts';
 export { isDroppingUnknownKeys } from './fields/is-dropping-unknown-keys.ts';
 export { describeThrown } from './describe-thrown.ts';
 export { flowFaultSchema } from './faults/flow-fault-schema.ts';

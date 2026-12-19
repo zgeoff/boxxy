@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { z } from 'zod';
-import { collectUnknownFields } from './collect-unknown-fields.ts';
+import { collectDroppedFieldIssues } from './collect-dropped-field-issues.ts';
 
 test.each<[string, z.ZodObject, object, string[]]>([
   [
@@ -49,5 +49,5 @@ test.each<[string, z.ZodObject, object, string[]]>([
     [],
   ],
 ])('it %s', (_, schema, fields, expected) => {
-  expect(collectUnknownFields(schema, fields)).toStrictEqual(expected);
+  expect(collectDroppedFieldIssues(schema, fields)).toStrictEqual(expected);
 });

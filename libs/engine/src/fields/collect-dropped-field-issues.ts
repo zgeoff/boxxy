@@ -6,7 +6,7 @@ const callKeys = new Set(['title', 'body']);
 
 // One issue for each key of `fields` that the schema would drop: none when the schema has a
 // catchall, which keeps or refuses the keys itself.
-export function collectUnknownFields(schema: z.ZodObject, fields: object): string[] {
+export function collectDroppedFieldIssues(schema: z.ZodObject, fields: object): string[] {
   if (!isDroppingUnknownKeys(schema)) {
     return [];
   }
