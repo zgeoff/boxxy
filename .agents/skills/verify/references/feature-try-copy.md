@@ -10,6 +10,10 @@ again from that step. `try get` then shows each run beside the essay's own run u
   with its id.
 - copy: `try` with `--from` and `--at` files a try item whose history holds the essay's entries up
   to the first claim under `--at`, and nothing after it.
+- fresh: `try` with `--type`, `--title` and `--fields` files a try item that runs the draft's flow
+  from its first step, with no copied history.
+- forms: `try` with flags from both forms, or with one form short of a flag, exits with a usage
+  error whose issue names each form's parameters, and files nothing.
 - comparison: `try get` prints a `filed` line, then a `settled` line for each run the try settled,
   then a `state` line. A `compared` line follows each `settled` line whose key the essay settled
   too, with the essay's own run under that key.
@@ -23,6 +27,9 @@ again from that step. `try get` then shows each run beside the essay's own run u
 
 - The owner runs `boxxy draft put` in the deployment's repo, then
   `boxxy try --draft <draft> --from <essay> --at <key>`, then `boxxy try get <try>`.
+- An agent session calls the `boxxy_try_file` MCP tool with the same parameters. Can't be driven:
+  `bun verify` runs only the CLI, so the server's tests cover the tool's listed schema and its
+  calls.
 
 ## How to drive it
 
@@ -39,6 +46,11 @@ bun verify boxxy run --example -- draft put
   `bun verify boxxy run -- try get <try>`.
 - `bun verify boxxy run -- history pull try/<try>` shows the copied `outline/1` entry before the
   try's own runs.
+- For a fresh try, run
+  `bun verify boxxy run -- try --draft <draft> --type essay --title <title> --fields <fields>` in
+  place of `--from` and `--at`.
+- For the forms, add `--from essay-moon --at draft/careful` to a fresh try, or drop `--at` from a
+  copy, and run `item list` to see no new try item.
 - For the refusal, copy at a key the essay never ran, such as `review/1`, and run `item list` to see
   no new try item.
 
