@@ -1277,7 +1277,7 @@ test('it shows a union message as its JSON Schema in item.why, parses a send aga
     codes: [refused.code, incomplete.code],
     refusedNamesFlow: refused.message.startsWith('The flow stamp refuses the message goAhead'),
     refusedTakesBoth: refused.message.includes('"stamp"') && refused.message.includes('"skip"'),
-    incompleteNamesWhy: incomplete.message.includes('why'),
+    incompleteNamesWhy: incomplete.message.includes(': value.why: '),
   }).toStrictEqual({
     codes: ['message_refused', 'message_refused'],
     refusedNamesFlow: true,
@@ -1302,6 +1302,30 @@ test('it shows a union message as its JSON Schema in item.why, parses a send aga
   });
 
   expect(ended).toMatchObject({ reason: 'stamp', value: { kind: 'stamp', ink: 'blue' } });
+
+  await owner.item.file({ type: 'memo', key: 'memo/2', title: 'Skip', fields: { text: 'hi' } });
+
+  await waitFor(async () => {
+    const why = await owner.item.why({ item: 'memo/2' });
+
+    invariant(why.awaits.length > 0, 'the second memo awaits no message');
+  });
+
+  await owner.item.send({
+    item: 'memo/2',
+    message: 'goAhead',
+    value: { kind: 'skip', why: 'no ink' },
+  });
+
+  const skipResult = await waitFor(async () => {
+    const got = await owner.item.get({ item: 'memo/2', result: true });
+
+    invariant(got.result !== null && got.result !== undefined, 'the second memo has not ended');
+
+    return got.result;
+  });
+
+  expect(skipResult).toStrictEqual({ reason: 'skip', value: { kind: 'skip', why: 'no ink' } });
 });
 
 test("it refuses a value the message's schema refuses with the schema the message takes", async () => {

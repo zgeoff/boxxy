@@ -221,7 +221,8 @@ function isUnconstrained(schema: JsonSchema): boolean {
 }
 
 // The field that tells the branches of `after` apart: one that every branch requires, with fixed
-// values.
+// values that no two branches share. A field every branch fixes to the same value, such as a
+// `version`, tells no branch apart.
 function findTag(branches: readonly JsonSchema[]): string | null {
   const [first] = branches;
 
@@ -229,18 +230,28 @@ function findTag(branches: readonly JsonSchema[]): string | null {
     return null;
   }
 
-  return (
-    (first.required ?? []).find((name) =>
-      branches.every((branch) => {
-        const property = branch.properties?.[name];
+  return (first.required ?? []).find((name) => isTag(branches, name)) ?? null;
+}
 
-        return (
-          branch.required?.includes(name) === true &&
-          typeof property === 'object' &&
-          findTagValues(property) !== null
-        );
-      }),
-    ) ?? null
+function isTag(branches: readonly JsonSchema[], name: string): boolean {
+  const lists = branches.map((branch) => {
+    const property = branch.properties?.[name];
+
+    return branch.required?.includes(name) === true && typeof property === 'object'
+      ? findTagValues(property)
+      : null;
+  });
+
+  return lists.every(
+    (list, index) =>
+      list !== null &&
+      lists
+        .slice(index + 1)
+        .every(
+          (other) =>
+            other !== null &&
+            list.every((value) => other.every((seen) => !isDeepEqual(value, seen))),
+        ),
   );
 }
 

@@ -1884,6 +1884,19 @@ test('it takes a live object message that the deployment splits into one tagged 
   });
 });
 
+test('it takes a split into tagged branches when a field every branch shares comes before the tag', () => {
+  const ctx = setupTest();
+  const live = z.object({ version: z.literal(1), kind: z.enum(['merge', 'stop']) });
+  const merge = z.object({ version: z.literal(1), kind: z.literal('merge') });
+  const stop = z.object({ version: z.literal(1), kind: z.literal('stop') });
+  const draft = z.discriminatedUnion('kind', [merge, stop]);
+
+  expect(ctx.checkAgainstLive(draft, live)).toStrictEqual({
+    ok: true,
+    value: expect.any(Object),
+  });
+});
+
 test('it takes a live object message that the deployment wraps in a union of one branch', () => {
   const ctx = setupTest();
 
