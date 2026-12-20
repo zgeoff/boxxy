@@ -32,15 +32,13 @@ const readLimit = 200;
 // time the feed wakes it. A try item's ending is never delivered, as with every other delivery.
 export function createEndedFeed(store: DispatchStore): EndedFeed {
   const state = { isClosed: false };
-  let changed = Promise.withResolvers<void>();
-  const closed = Promise.withResolvers<void>();
+
+  const listeners = new Set<() => void>();
 
   const wake = (): void => {
-    const woken = changed;
-
-    changed = Promise.withResolvers<void>();
-
-    woken.resolve();
+    for (const listener of listeners) {
+      listener();
+    }
   };
 
   const readEndings = (after: number) =>
@@ -82,14 +80,22 @@ export function createEndedFeed(store: DispatchStore): EndedFeed {
     },
 
     createWatch: async (signal, since) => {
-      const head = await store.withTransaction((transaction) => transaction.readFactsHead());
+      const start =
+        since === null
+          ? await store.withTransaction((transaction) => transaction.readFactsHead())
+          : since;
 
       return streamEndings({
         signal,
-        start: since ?? head,
+        start,
         readEndings,
-        takeWake: () => changed.promise,
-        closed: closed.promise,
+        subscribe: (listener) => {
+          listeners.add(listener);
+
+          return () => {
+            listeners.delete(listener);
+          };
+        },
         isClosed: () => state.isClosed,
       });
     },
@@ -97,7 +103,7 @@ export function createEndedFeed(store: DispatchStore): EndedFeed {
     close: () => {
       state.isClosed = true;
 
-      closed.resolve();
+      wake();
     },
   };
 }
@@ -117,17 +123,17 @@ interface Stream {
   readonly start: number;
   readonly readEndings: (after: number) => Promise<Read>;
 
-  // the promise the next wake settles
-  readonly takeWake: () => Promise<void>;
-  readonly closed: Promise<void>;
+  // Calls the listener on each wake and on close, until the returned function removes it.
+  readonly subscribe: (listener: () => void) => () => void;
   readonly isClosed: () => boolean;
 }
 
 async function* streamEndings(stream: Stream): AsyncGenerator<EndedChange, void, undefined> {
-  const aborted = Promise.withResolvers<void>();
+  const isOver = (): boolean => stream.isClosed() || stream.signal.aborted;
+  let current = Promise.withResolvers<void>();
 
   const onAbort = (): void => {
-    aborted.resolve();
+    current.resolve();
   };
 
   stream.signal.addEventListener('abort', onAbort);
@@ -135,20 +141,42 @@ async function* streamEndings(stream: Stream): AsyncGenerator<EndedChange, void,
   try {
     let through = stream.start;
 
-    while (!stream.isClosed() && !stream.signal.aborted) {
-      // taken before the read, so a wake during the read is not lost
-      const waiting = stream.takeWake();
+    while (!isOver()) {
+      // subscribed before the read, so a wake during the read is not lost; each wait takes its own
+      // promise and drops its subscription, so a long idle watch holds nothing that grows
+      current = Promise.withResolvers<void>();
 
-      const read = await stream.readEndings(through);
+      const unsubscribe = stream.subscribe(current.resolve);
 
-      through = read.through;
-      yield* read.endings;
+      try {
+        const read = await stream.readEndings(through);
 
-      if (!read.isFull) {
-        await Promise.race([waiting, aborted.promise, stream.closed]);
+        through = read.through;
+        yield* takeWhileOpen(read.endings, isOver);
+
+        if (!read.isFull && !isOver()) {
+          await current.promise;
+        }
+      } finally {
+        unsubscribe();
       }
     }
   } finally {
     stream.signal.removeEventListener('abort', onAbort);
+  }
+}
+
+// Stops at the first ending after the watch is over, so a closed or aborted watch yields nothing
+// more from a batch it has already read.
+function* takeWhileOpen(
+  endings: readonly EndedChange[],
+  isOver: () => boolean,
+): Generator<EndedChange, void, undefined> {
+  for (const ending of endings) {
+    if (isOver()) {
+      return;
+    }
+
+    yield ending;
   }
 }

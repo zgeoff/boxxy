@@ -1260,22 +1260,35 @@ test('it shows a union message as its JSON Schema in item.why, parses a send aga
 
   expect(kinds).toStrictEqual(['stamp', 'skip']);
 
-  const refused = await owner.item
+  const refusalSchema = z.object({ code: z.string(), message: z.string() });
+
+  const burnt = await owner.item
     .send({ item: 'memo/1', message: 'goAhead', value: { kind: 'burn' } })
     .catch((error: unknown) => error);
 
-  expect(z.object({ code: z.string() }).parse(refused).code).toBe('message_refused');
-
-  const incomplete = await owner.item
+  const skipped = await owner.item
     .send({ item: 'memo/1', message: 'goAhead', value: { kind: 'skip' } })
     .catch((error: unknown) => error);
 
-  expect(z.object({ code: z.string() }).parse(incomplete).code).toBe('message_refused');
+  const refused = refusalSchema.parse(burnt);
+  const incomplete = refusalSchema.parse(skipped);
+
+  expect({
+    codes: [refused.code, incomplete.code],
+    refusedNamesFlow: refused.message.startsWith('The flow stamp refuses the message goAhead'),
+    refusedTakesBoth: refused.message.includes('"stamp"') && refused.message.includes('"skip"'),
+    incompleteNamesWhy: incomplete.message.includes('why'),
+  }).toStrictEqual({
+    codes: ['message_refused', 'message_refused'],
+    refusedNamesFlow: true,
+    refusedTakesBoth: true,
+    incompleteNamesWhy: true,
+  });
 
   await owner.item.send({
     item: 'memo/1',
     message: 'goAhead',
-    value: { kind: 'skip', why: 'late' },
+    value: { kind: 'stamp', ink: 'blue' },
   });
 
   const ended = await waitFor(async () => {
@@ -1288,7 +1301,7 @@ test('it shows a union message as its JSON Schema in item.why, parses a send aga
     return end;
   });
 
-  expect(ended).toMatchObject({ reason: 'skip' });
+  expect(ended).toMatchObject({ reason: 'stamp', value: { kind: 'stamp', ink: 'blue' } });
 });
 
 test("it refuses a value the message's schema refuses with the schema the message takes", async () => {

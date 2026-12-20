@@ -113,7 +113,7 @@ export const verifyRegistry: Wringer = createWringer({ name: 'boxxy-verify' })
     timeoutMs: 30_000,
     run: async (args, ctx) => {
       const since = args.since === undefined ? [] : ['--since', String(args.since)];
-      const flags = args.ended ? ['--ended', ...since] : ['--awaiting'];
+      const flags = [args.ended ? '--ended' : '--awaiting', ...since];
 
       const result = await runBoxxyWatch(
         readEndpoint(ctx.endpoints, 'boxxy'),

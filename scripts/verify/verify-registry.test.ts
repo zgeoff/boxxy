@@ -245,6 +245,17 @@ test('#boxxy watch with ended shows an item that ended after the sequence it is 
   });
 });
 
+test('#boxxy watch with since but not ended shows the usage error of the CLI', async () => {
+  const ctx = await setupTest();
+  const watched = await ctx.runCommand('boxxy watch', { forMs: 2500, since: 5 }, ctx.endpoints);
+
+  expect(watched).toStrictEqual({
+    exitCode: 2,
+    events: [],
+    stderr: expect.stringContaining('Pass --since with --ended only.'),
+  });
+});
+
 test('#boxxy wait stops at its deadline when the server never answers', async () => {
   const ctx = await setupTest();
 

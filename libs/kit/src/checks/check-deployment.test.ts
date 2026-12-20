@@ -1870,3 +1870,37 @@ test('it takes a live object message that the deployment turns into a union that
     value: expect.any(Object),
   });
 });
+
+test('it takes a live object message that the deployment splits into one tagged branch for each value of a field', () => {
+  const ctx = setupTest();
+  const live = z.object({ kind: z.enum(['merge', 'stop']), note: z.string() });
+  const merge = z.object({ kind: z.literal('merge'), note: z.string() });
+  const stop = z.object({ kind: z.literal('stop'), note: z.string() });
+  const draft = z.discriminatedUnion('kind', [merge, stop]);
+
+  expect(ctx.checkAgainstLive(draft, live)).toStrictEqual({
+    ok: true,
+    value: expect.any(Object),
+  });
+});
+
+test('it takes a live object message that the deployment wraps in a union of one branch', () => {
+  const ctx = setupTest();
+
+  expect(ctx.checkAgainstLive(z.union([ctx.merge]), ctx.merge)).toStrictEqual({
+    ok: true,
+    value: expect.any(Object),
+  });
+});
+
+test('it takes a union message that gains a branch whose tag is a union of literals', () => {
+  const ctx = setupTest();
+  const live = z.discriminatedUnion('kind', [ctx.merge, ctx.stop]);
+  const added = z.object({ kind: z.union([z.literal('c'), z.literal('d')]) });
+  const draft = z.discriminatedUnion('kind', [ctx.merge, ctx.stop, added]);
+
+  expect(ctx.checkAgainstLive(draft, live)).toStrictEqual({
+    ok: true,
+    value: expect.any(Object),
+  });
+});
