@@ -108,15 +108,15 @@ helper picks the available result that landed first in history, so promise sched
 the winner on replay.
 
 A flow declares each message it receives as an object, or as a `z.discriminatedUnion` or `z.union`
-of objects. The flow reads a union's value as the union and narrows on its discriminator.
+of objects. Narrow a union's value on its discriminator.
 
 The owner can send a message through `item.send` to an open item. The server checks the stored
-flow's message contract and rejects an unknown name or a value that fails parsing, against each
-branch of a union, or cannot be stored as JSON after parsing. The server checks that the item is
-still open when it records the message, so it refuses the send if the item closes during validation.
-Replay reads messages of a given name in history order, with the sender and parsed value. The flow
-waits on the next read if history has no further message with that name. Keep the reads local to the
-evaluation so replay reads the same stream from the beginning.
+flow's message contract and rejects an unknown name, a value that fails parsing, or a parsed value
+that cannot be stored as JSON. A value fails a union when no branch parses it. The server checks
+that the item is still open when it records the message, so it refuses the send if the item closes
+during validation. Replay reads messages of a given name in history order, with the sender and
+parsed value. The flow waits on the next read if history has no further message with that name. Keep
+the reads local to the evaluation so replay reads the same stream from the beginning.
 
 To answer a flow, call `item.why` first. Its `awaits` lists each message the open item awaits, with
 these parts:
