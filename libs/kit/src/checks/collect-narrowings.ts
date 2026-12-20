@@ -1,5 +1,5 @@
 import { annotationKeys } from './constants.ts';
-import { findBranches } from './find-branches.ts';
+import { findBranches, findTagValues } from './find-branches.ts';
 import { isDeepEqual } from './is-deep-equal.ts';
 import { isValueNarrowed } from './is-value-narrowed.ts';
 import type { JsonSchema, SchemaInput } from './types.ts';
@@ -171,9 +171,25 @@ function collectSchemaNarrowings(
     (branch) => resolveRef(branch, compare.beforeRoot).schema,
   ) ?? [before];
 
+  const [onlyBefore] = beforeBranches;
+  const [onlyAfter] = afterBranches;
+
+  // a union of one branch is its branch, so the branch is compared in its place
+  if (
+    beforeBranches.length === 1 &&
+    afterBranches.length === 1 &&
+    onlyBefore !== undefined &&
+    onlyAfter !== undefined &&
+    (onlyBefore !== before || onlyAfter !== after)
+  ) {
+    return collectAt(onlyBefore, onlyAfter, path, compare);
+  }
+
   if (beforeBranches.length > 1 || afterBranches.length > 1) {
+    const tag = findTag(afterBranches);
+
     return beforeBranches
-      .flatMap((branch) => toValueBranches(branch))
+      .flatMap((branch) => toValueBranches(branch, tag))
       .flatMap((branch) => collectBranchNarrowings(branch, afterBranches, path, compare));
   }
 
@@ -204,15 +220,65 @@ function isUnconstrained(schema: JsonSchema): boolean {
   return Object.keys(schema).every((key) => annotationKeys.has(key));
 }
 
-// An enum split into one branch per value, so a union of the same values covers it.
-function toValueBranches(schema: JsonSchema): readonly JsonSchema[] {
+// The field that tells the branches of `after` apart: one that every branch requires, with fixed
+// values that no two branches share. A field every branch fixes to the same value, such as a
+// `version`, tells no branch apart.
+function findTag(branches: readonly JsonSchema[]): string | null {
+  const [first] = branches;
+
+  if (first === undefined || branches.length < 2) {
+    return null;
+  }
+
+  return (first.required ?? []).find((name) => isTag(branches, name)) ?? null;
+}
+
+function isTag(branches: readonly JsonSchema[], name: string): boolean {
+  const lists = branches.map((branch) => {
+    const property = branch.properties?.[name];
+
+    return branch.required?.includes(name) === true && typeof property === 'object'
+      ? findTagValues(property)
+      : null;
+  });
+
+  return lists.every(
+    (list, index) =>
+      list !== null &&
+      lists
+        .slice(index + 1)
+        .every(
+          (other) =>
+            other !== null &&
+            list.every((value) => other.every((seen) => !isDeepEqual(value, seen))),
+        ),
+  );
+}
+
+// An enum split into one branch per value, so a union of the same values covers it. An object whose
+// required tag field holds an enum splits the same way, one branch per value of the tag.
+function toValueBranches(schema: JsonSchema, tag: string | null): readonly JsonSchema[] {
   const { enum: values, ...rest } = schema;
 
-  if (values === undefined || values.length < 2) {
+  if (values !== undefined && values.length >= 2) {
+    return values.map((value) => toConstBranch(rest, value));
+  }
+
+  const property = tag === null ? undefined : schema.properties?.[tag];
+
+  if (
+    tag === null ||
+    typeof property !== 'object' ||
+    schema.required?.includes(tag) !== true ||
+    property.enum === undefined ||
+    property.enum.length < 2
+  ) {
     return [schema];
   }
 
-  return values.map((value) => toConstBranch(rest, value));
+  const { enum: tagValues, ...tagRest } = property;
+
+  return tagValues.map((value) => toTagBranch(schema, tag, toConstBranch(tagRest, value)));
 }
 
 function toConstBranch(
@@ -220,6 +286,10 @@ function toConstBranch(
   value: NonNullable<JsonSchema['enum']>[number],
 ): JsonSchema {
   return { ...rest, const: value };
+}
+
+function toTagBranch(schema: JsonSchema, tag: string, property: JsonSchema): JsonSchema {
+  return { ...schema, properties: { ...schema.properties, [tag]: property } };
 }
 
 // A branch that one branch of `after` takes whole is covered. Otherwise the closest branch's

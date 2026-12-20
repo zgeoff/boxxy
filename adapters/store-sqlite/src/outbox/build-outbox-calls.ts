@@ -10,7 +10,7 @@ import type { StoreTables } from '../types.ts';
 
 type OutboxCalls = Pick<
   StoreTransaction,
-  'writeFact' | 'readFacts' | 'readItemFacts' | 'readCursor' | 'writeCursor'
+  'writeFact' | 'readFacts' | 'readFactsHead' | 'readItemFacts' | 'readCursor' | 'writeCursor'
 >;
 
 // The store's calls on the outbox and the cursors of its readers, inside one transaction. A fact is
@@ -46,6 +46,15 @@ export function buildOutboxCalls(db: Kysely<StoreTables>): OutboxCalls {
       const rows = await query.execute();
 
       return rows.map((row) => toFact(row));
+    },
+
+    readFactsHead: async () => {
+      const row = await db
+        .selectFrom('outbox')
+        .select((eb) => eb.fn.max('sequence').as('head'))
+        .executeTakeFirst();
+
+      return row?.head ?? 0;
     },
 
     readItemFacts: async (item) => {

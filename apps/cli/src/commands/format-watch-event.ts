@@ -1,7 +1,7 @@
 import { match } from 'ts-pattern';
 import type { WatchEvent } from '../types.ts';
 
-// One line for a person, such as `waiting  memo-1  approve  (report approval/1)`.
+// One line for a person, such as `waiting  memo-1  approve  (report approval/1)` or `ended  memo-1  memo  merged  (sequence 120)`.
 export function formatWatchEvent(event: WatchEvent): string {
   return match(event)
     .with({ kind: 'waiting' }, (waiting) => {
@@ -13,6 +13,15 @@ export function formatWatchEvent(event: WatchEvent): string {
     })
     .with({ kind: 'stopped' }, (stopped) =>
       ['stopped', formatWord(stopped.item), formatWord(stopped.message)].join('  '),
+    )
+    .with({ kind: 'ended' }, (ended) =>
+      [
+        'ended',
+        formatWord(ended.item),
+        formatWord(ended.type),
+        formatWord(ended.reason),
+        `(sequence ${ended.sequence})`,
+      ].join('  '),
     )
     .exhaustive();
 }

@@ -2445,7 +2445,7 @@
       },
       "~mcp/tool": {
         "name": "boxxy_item_get",
-        "description": "Returns one item by its key, with its item type, title, body, fields and whether it is live. Use it when you know the item's key. To find items by item type, or by whether they are live, use boxxy_item_list. To see why an item is where it is, use boxxy_item_why.",
+        "description": "Returns one item by its key, with its item type, title, body, fields and whether it is live. Pass result to add what an ended item ended with, its reason and its value, which is null for a live item. The result is opt-in because it can be large, so ask for it only when you need it. Use it when you know the item's key. To find items by item type, or by whether they are live, use boxxy_item_list. To see why an item is where it is, use boxxy_item_why.",
         "annotations": {
           "readOnlyHint": true,
           "openWorldHint": false
@@ -2461,6 +2461,10 @@
             "type": "string",
             "minLength": 1,
             "description": "The item's key, such as item-412."
+          },
+          "result": {
+            "description": "True to add `result`, what the item ended with. It can be large, so ask for it only when you need it.",
+            "type": "boolean"
           }
         },
         "required": ["item"]
@@ -2497,6 +2501,28 @@
           "live": {
             "type": "boolean",
             "description": "True until the item ends."
+          },
+          "result": {
+            "description": "What an ended item ended with; null for a live item. Present only when the call passed `result`.",
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "description": "Why the item ended, such as `merged`."
+                  },
+                  "value": {
+                    "description": "The value the flow ended with, as the flow gave it; null when it gave none."
+                  }
+                },
+                "required": ["reason", "value"],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": ["item", "type", "title", "body", "fields", "live"],
@@ -3001,7 +3027,7 @@
         "localOnly": false
       },
       "~openapi": {
-        "description": "Prints a line for each live item that waits on a message, then a line each time a live item starts or stops waiting on one. It runs until you stop it with Ctrl-C."
+        "description": "With --awaiting, prints a line for each live item that waits on a message, then a line each time a live item starts or stops waiting on one. With --ended, prints a line for each item that ends, with its item type, its end reason and the record sequence of its end; add --since N to first print each ending after sequence N, then the new ones. Read what an item ended with through item get --result. It runs until you stop it with Ctrl-C."
       }
     },
     "input": [
@@ -3010,12 +3036,22 @@
         "type": "object",
         "properties": {
           "awaiting": {
+            "description": "Watch the items that wait on a message.",
             "type": "boolean",
-            "const": true,
-            "description": "Watch the items that wait on a message."
+            "const": true
+          },
+          "ended": {
+            "description": "Watch the items that end.",
+            "type": "boolean",
+            "const": true
+          },
+          "since": {
+            "description": "With `ended`: first send each ending after this record sequence, then each new one. Without it, only new endings.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
           }
-        },
-        "required": ["awaiting"]
+        }
       }
     ],
     "output": [
@@ -3087,6 +3123,36 @@
                 }
               },
               "required": ["kind", "item", "message"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "ended"
+                },
+                "item": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The item's key, such as item-412."
+                },
+                "type": {
+                  "type": "string",
+                  "description": "The item's item type."
+                },
+                "reason": {
+                  "type": "string",
+                  "description": "Why the item ended, such as `merged`."
+                },
+                "sequence": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "The record sequence of the item's end. Keep the last one you handled and pass it as `since` to start again where you stopped."
+                }
+              },
+              "required": ["kind", "item", "type", "reason", "sequence"],
               "additionalProperties": false
             }
           ]

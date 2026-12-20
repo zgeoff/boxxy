@@ -265,6 +265,9 @@ export interface StoreTransaction {
   // the facts after `after` and up to `through`, oldest first, at most `limit` of them
   readonly readFacts: (read: FactsRead) => Promise<readonly Fact[]>;
 
+  // the sequence of the newest fact; 0 when the outbox holds none
+  readonly readFactsHead: () => Promise<number>;
+
   // every fact about the item, oldest first
   readonly readItemFacts: (item: string) => Promise<readonly Fact[]>;
 

@@ -33,8 +33,13 @@ $ boxxy check
 
 List server items with `boxxy item list`. To see each live item that waits on a message, run
 `boxxy item watch --awaiting`. It prints one JSON line for each item already waiting, then one per
-change until you press Ctrl-C. Add `--human` for a readable line per event. Before you manage the
-public door's passkeys, clients and grants with `boxxy auth`, read the
+change until you press Ctrl-C. To hear about items that end, run `boxxy item watch --ended`, which
+prints one JSON line for each item that ends, with its sequence. Add `--since N` to first print each
+ending after sequence N, so a restart misses nothing. To read what an ended item ended with, run
+`boxxy item get <key> --result`. For the shape of each line, see the
+[flow replay doc](../../docs/architecture/work/flow-replay.md#watching-the-items-that-end). Add
+`--human` for a readable line per event. Before you manage the public door's passkeys, clients and
+grants with `boxxy auth`, read the
 [access control doc](../../docs/architecture/system/access-control.md#managing-the-public-door). Run
 `boxxy auth --help` for the commands.
 

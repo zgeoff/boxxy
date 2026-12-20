@@ -69,7 +69,7 @@ function isTagDisjoint(branches: readonly JsonSchema[]): boolean {
       const property = branch.properties?.[tag];
 
       return branch.required?.includes(tag) === true && typeof property === 'object'
-        ? findValues(property)
+        ? findTagValues(property)
         : null;
     });
 
@@ -80,4 +80,26 @@ function isTagDisjoint(branches: readonly JsonSchema[]): boolean {
       all.every((value, index) => all.findIndex((other) => isDeepEqual(other, value)) === index)
     );
   });
+}
+
+// The fixed values a tag field takes: its const or enum, or the values of each branch of a union
+// of them, such as `z.union([z.literal('c'), z.literal('d')])`.
+export function findTagValues(schema: JsonSchema): readonly unknown[] | null {
+  const own = findValues(schema);
+
+  if (own !== null) {
+    return own;
+  }
+
+  const branches = schema.anyOf ?? schema.oneOf;
+
+  if (branches === undefined) {
+    return null;
+  }
+
+  const lists = branches.map((branch) =>
+    typeof branch === 'boolean' ? null : findTagValues(branch),
+  );
+
+  return lists.every((list) => list !== null) ? lists.flat() : null;
 }

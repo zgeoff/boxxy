@@ -32,6 +32,7 @@ import { createTryEnds } from './tries/create-try-ends.ts';
 import type { RunningServer, ServerParts } from './types.ts';
 import { createLiveVersion } from './versions/create-live-version.ts';
 import { createAwaitingFeed } from './watch/create-awaiting-feed.ts';
+import { createEndedFeed } from './watch/create-ended-feed.ts';
 
 // Starts the server with the parts the server install picks, or throws at start-up with each part
 // that can't start.
@@ -78,6 +79,8 @@ export async function startServer(parts: ServerParts): Promise<RunningServer> {
 
   const awaiting = await createAwaitingFeed(parts.store);
 
+  const ended = createEndedFeed(parts.store);
+
   const router = buildServedRouter({
     versions,
     live,
@@ -87,6 +90,7 @@ export async function startServer(parts: ServerParts): Promise<RunningServer> {
     drafts,
     tries,
     awaiting,
+    ended,
     authDoor: parts.authDoor ?? null,
   });
 
@@ -149,6 +153,7 @@ export async function startServer(parts: ServerParts): Promise<RunningServer> {
       clock,
       log,
     ),
+    startLoop({ name: 'ended watch', runPass: ended.runRead, intervalMs: dispatchMs }, clock, log),
     startLoop({ name: 'outbox sender', runPass: sendOutbox, intervalMs: sendMs }, clock, log),
     startLoop({ name: 'try ends', runPass: tries.runPass, intervalMs: dispatchMs }, clock, log),
     startLoop(
@@ -165,6 +170,7 @@ export async function startServer(parts: ServerParts): Promise<RunningServer> {
   const stopServing = async (): Promise<void> => {
     // An open watch keeps its response open, and the listener's stop waits for every response.
     awaiting.close();
+    ended.close();
 
     await listener.stop();
     await mcp.close();

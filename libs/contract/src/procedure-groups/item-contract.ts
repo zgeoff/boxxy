@@ -36,6 +36,21 @@ const messageValueSchema = z.union([
   z.null(),
 ]);
 
+const itemWithResultSchema = itemSchema.extend({
+  result: z
+    .object({
+      reason: z.string().describe('Why the item ended, such as `merged`.'),
+      value: z
+        .unknown()
+        .describe('The value the flow ended with, as the flow gave it; null when it gave none.'),
+    })
+    .nullable()
+    .optional()
+    .describe(
+      'What an ended item ended with; null for a live item. Present only when the call passed `result`.',
+    ),
+});
+
 const itemSummarySchema = itemSchema.omit({ body: true, fields: true });
 const limitSchema = z.object({ name: z.string(), max: countSchema, held: countSchema });
 
@@ -131,7 +146,44 @@ const watchEventSchema = z.discriminatedUnion('kind', [
     item: itemKeySchema,
     message: z.string().describe("The message's name in the flow's `receives`."),
   }),
+  z.object({
+    kind: z.literal('ended'),
+    item: itemKeySchema,
+    type: z.string().describe("The item's item type."),
+    reason: z.string().describe('Why the item ended, such as `merged`.'),
+    sequence: countSchema.describe(
+      "The record sequence of the item's end. Keep the last one you handled and pass it as `since` to start again where you stopped.",
+    ),
+  }),
 ]);
+
+const watchInputSchema = z
+  .object({
+    awaiting: z.literal(true).optional().describe('Watch the items that wait on a message.'),
+    ended: z.literal(true).optional().describe('Watch the items that end.'),
+    since: countSchema
+      .min(0)
+      .optional()
+      .describe(
+        'With `ended`: first send each ending after this record sequence, then each new one. Without it, only new endings.',
+      ),
+  })
+  .superRefine((input, context) => {
+    if ((input.awaiting === true) === (input.ended === true)) {
+      context.addIssue({
+        code: 'custom',
+        message: 'Set exactly one of `awaiting` and `ended`.',
+      });
+    }
+
+    if (input.since !== undefined && input.ended !== true) {
+      context.addIssue({
+        code: 'custom',
+        path: ['since'],
+        message: '`since` goes with `ended`.',
+      });
+    }
+  });
 
 export const itemContract = {
   file: buildProcedure('item.file')
@@ -183,8 +235,18 @@ export const itemContract = {
 
   get: buildProcedure('item.get')
     .errors({ item_not_found: declaredErrors.item_not_found })
-    .input(z.object({ item: itemKeySchema }))
-    .output(itemSchema),
+    .input(
+      z.object({
+        item: itemKeySchema,
+        result: z
+          .boolean()
+          .optional()
+          .describe(
+            'True to add `result`, what the item ended with. It can be large, so ask for it only when you need it.',
+          ),
+      }),
+    )
+    .output(itemWithResultSchema),
 
   list: buildProcedure('item.list')
     .input(
@@ -235,13 +297,9 @@ export const itemContract = {
     .meta(
       buildCLIDescription({
         description:
-          'Prints a line for each live item that waits on a message, then a line each time a live item starts or stops waiting on one. It runs until you stop it with Ctrl-C.',
+          'With --awaiting, prints a line for each live item that waits on a message, then a line each time a live item starts or stops waiting on one. With --ended, prints a line for each item that ends, with its item type, its end reason and the record sequence of its end; add --since N to first print each ending after sequence N, then the new ones. Read what an item ended with through item get --result. It runs until you stop it with Ctrl-C.',
       }),
     )
-    .input(
-      z.object({
-        awaiting: z.literal(true).describe('Watch the items that wait on a message.'),
-      }),
-    )
+    .input(watchInputSchema)
     .output(eventIterator(watchEventSchema)),
 };

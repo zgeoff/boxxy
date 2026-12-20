@@ -21,6 +21,7 @@ import type {
   AnyFlow,
   AnyItemType,
   Deployment,
+  MessageSchema,
   Plugin,
   SourceTrigger,
 } from '../types.ts';
@@ -1657,7 +1658,44 @@ function setupTest() {
       pools: [],
     });
 
-  return { linkBroken, buildSourcesDeployment };
+  const merge = z.object({ kind: z.literal('merge'), method: z.enum(['squash', 'rebase']) });
+  const stop = z.object({ kind: z.literal('stop'), why: z.string() });
+  const wait = z.object({ kind: z.literal('wait') });
+  const options = { workers: [], functions: [], processes: [], reporters: [], events: [] };
+
+  // checks the draft message against a live flow that receives the live message
+  const checkAgainstLive = (draft: MessageSchema, live: MessageSchema) => {
+    const [liveDeployment, draftDeployment] = [live, draft].map((goAhead): Deployment => ({
+      name: 'main',
+      plugins: [],
+      flows: [
+        {
+          name: 'land',
+          input: z.object({}),
+          steps: {},
+          recipes: {},
+          receives: { goAhead },
+          run: () => ({ kind: 'end', reason: 'done' }),
+        },
+      ],
+      limits: [],
+      pools: [],
+    }));
+
+    invariant(liveDeployment !== undefined && draftDeployment !== undefined);
+
+    const liveChecked = checkDeployment({ ...options, deployment: liveDeployment, live: null });
+
+    invariant(liveChecked.ok);
+
+    return checkDeployment({
+      ...options,
+      deployment: draftDeployment,
+      live: liveChecked.value.contracts,
+    });
+  };
+
+  return { linkBroken, buildSourcesDeployment, merge, stop, wait, checkAgainstLive };
 }
 
 test('it faults a source on an event that no hosted plug-in feeds as source-never-fires', () => {
@@ -1774,5 +1812,108 @@ test('it faults two plug-ins that declare one event as a duplicate', () => {
   ).toStrictEqual({
     ok: false,
     failure: [{ kind: 'duplicate', of: 'event', name: 'link-broken' }],
+  });
+});
+
+test('it takes a flow that declares a message as a discriminated union of objects', () => {
+  const ctx = setupTest();
+  const union = z.discriminatedUnion('kind', [ctx.merge, ctx.stop]);
+
+  expect(ctx.checkAgainstLive(union, union)).toStrictEqual({
+    ok: true,
+    value: expect.any(Object),
+  });
+});
+
+test('it takes a message that a live flow receives as a union when the deployment adds a branch', () => {
+  const ctx = setupTest();
+  const live = z.discriminatedUnion('kind', [ctx.merge, ctx.stop]);
+  const draft = z.discriminatedUnion('kind', [ctx.merge, ctx.stop, ctx.wait]);
+
+  expect(ctx.checkAgainstLive(draft, live)).toStrictEqual({
+    ok: true,
+    value: expect.any(Object),
+  });
+});
+
+test('it faults a live union message that the deployment narrows by removing a branch as receives-narrowed', () => {
+  const ctx = setupTest();
+  const live = z.discriminatedUnion('kind', [ctx.merge, ctx.stop, ctx.wait]);
+  const draft = z.discriminatedUnion('kind', [ctx.merge, ctx.stop]);
+  const checked = ctx.checkAgainstLive(draft, live);
+
+  invariant(!checked.ok);
+
+  expect(checked.failure).toContainEqual(
+    expect.objectContaining({ kind: 'receives-narrowed', flow: 'land', message: 'goAhead' }),
+  );
+});
+
+test('it faults a live union message that the deployment narrows inside a branch as receives-narrowed', () => {
+  const ctx = setupTest();
+  const live = z.discriminatedUnion('kind', [ctx.merge, ctx.stop]);
+  const narrowed = z.object({ kind: z.literal('merge'), method: z.enum(['squash']) });
+  const draft = z.discriminatedUnion('kind', [narrowed, ctx.stop]);
+
+  expect(ctx.checkAgainstLive(draft, live)).toStrictEqual({
+    ok: false,
+    failure: [{ kind: 'receives-narrowed', flow: 'land', message: 'goAhead', path: 'method' }],
+  });
+});
+
+test('it takes a live object message that the deployment turns into a union that holds the object', () => {
+  const ctx = setupTest();
+  const draft = z.discriminatedUnion('kind', [ctx.merge, ctx.stop]);
+
+  expect(ctx.checkAgainstLive(draft, ctx.merge)).toStrictEqual({
+    ok: true,
+    value: expect.any(Object),
+  });
+});
+
+test('it takes a live object message that the deployment splits into one tagged branch for each value of a field', () => {
+  const ctx = setupTest();
+  const live = z.object({ kind: z.enum(['merge', 'stop']), note: z.string() });
+  const merge = z.object({ kind: z.literal('merge'), note: z.string() });
+  const stop = z.object({ kind: z.literal('stop'), note: z.string() });
+  const draft = z.discriminatedUnion('kind', [merge, stop]);
+
+  expect(ctx.checkAgainstLive(draft, live)).toStrictEqual({
+    ok: true,
+    value: expect.any(Object),
+  });
+});
+
+test('it takes a split into tagged branches when a field every branch shares comes before the tag', () => {
+  const ctx = setupTest();
+  const live = z.object({ version: z.literal(1), kind: z.enum(['merge', 'stop']) });
+  const merge = z.object({ version: z.literal(1), kind: z.literal('merge') });
+  const stop = z.object({ version: z.literal(1), kind: z.literal('stop') });
+  const draft = z.discriminatedUnion('kind', [merge, stop]);
+
+  expect(ctx.checkAgainstLive(draft, live)).toStrictEqual({
+    ok: true,
+    value: expect.any(Object),
+  });
+});
+
+test('it takes a live object message that the deployment wraps in a union of one branch', () => {
+  const ctx = setupTest();
+
+  expect(ctx.checkAgainstLive(z.union([ctx.merge]), ctx.merge)).toStrictEqual({
+    ok: true,
+    value: expect.any(Object),
+  });
+});
+
+test('it takes a union message that gains a branch whose tag is a union of literals', () => {
+  const ctx = setupTest();
+  const live = z.discriminatedUnion('kind', [ctx.merge, ctx.stop]);
+  const added = z.object({ kind: z.union([z.literal('c'), z.literal('d')]) });
+  const draft = z.discriminatedUnion('kind', [ctx.merge, ctx.stop, added]);
+
+  expect(ctx.checkAgainstLive(draft, live)).toStrictEqual({
+    ok: true,
+    value: expect.any(Object),
   });
 });

@@ -80,6 +80,37 @@ test('it types a message a flow receives and a report it sends by their schemas'
   expectTypeOf<Report<typeof landFlow, 'landed'>>().toEqualTypeOf<{ url: string }>();
 });
 
+test('it types a message declared as a union of objects as the union of their values', () => {
+  const merge = z.object({ kind: z.literal('merge'), method: z.enum(['squash', 'rebase']) });
+  const stop = z.object({ kind: z.literal('stop'), why: z.string() });
+  const left = z.object({ left: z.string() });
+  const right = z.object({ right: z.number() });
+
+  const landFlow = defineFlow({
+    name: 'land',
+    input: z.object({ repo: z.string() }),
+    steps: {},
+    recipes: {},
+    receives: {
+      verdict: z.discriminatedUnion('kind', [merge, stop]),
+      choice: z.union([left, right]),
+    },
+    run: async (_item, _steps, tools) => {
+      const received = await tools.messages.next('verdict');
+
+      expectTypeOf(received.value).toEqualTypeOf<
+        { kind: 'merge'; method: 'squash' | 'rebase' } | { kind: 'stop'; why: string }
+      >();
+
+      return { kind: 'end', reason: received.value.kind };
+    },
+  });
+
+  expectTypeOf<Message<typeof landFlow, 'choice'>>().toEqualTypeOf<
+    { left: string } | { right: number }
+  >();
+});
+
 test('it refuses the type of a flow that binds a recipe to another step', () => {
   const draft = defineStep({
     name: 'draft',

@@ -1508,10 +1508,13 @@ test('it prints each event of item watch as one readable line with --human', asy
   });
 });
 
-test('it refuses item watch without --awaiting as a usage error that names the flag', async () => {
+test.each([
+  { name: 'neither flag', argv: ['item', 'watch'] },
+  { name: 'both flags', argv: ['item', 'watch', '--awaiting', '--ended'] },
+])('it refuses item watch with $name as a usage error that names both flags', async (row) => {
   const ctx = setupTest();
 
-  const result = await ctx.run(['item', 'watch'], 'http://boxxy.test');
+  const result = await ctx.run(row.argv, 'http://boxxy.test');
 
   const stderr: unknown = JSON.parse(result.stderr);
 
@@ -1522,8 +1525,131 @@ test('it refuses item watch without --awaiting as a usage error that names the f
       error: {
         kind: 'usage',
         message:
-          'Pass --awaiting: `boxxy item watch` watches only the items that wait on a message.',
+          'Pass --awaiting to watch the items that wait on a message, or --ended to watch the items that end, and not both.',
       },
+    },
+  });
+});
+
+test('it refuses --since without --ended as a usage error', async () => {
+  const ctx = setupTest();
+
+  const result = await ctx.run(
+    ['item', 'watch', '--awaiting', '--since', '5'],
+    'http://boxxy.test',
+  );
+
+  expect(result.exitCode).toBe(2);
+  expect(result.stderr).toContain('Pass --since with --ended only.');
+});
+
+test('it passes ended and since to item watch and prints each ending as one JSON line', async () => {
+  const ctx = setupTest();
+  const inputs: unknown[] = [];
+
+  const server = startStandInServer({
+    item: {
+      watch: implement(contract).item.watch.handler(async function* streamEvents(options) {
+        inputs.push(options.input);
+
+        yield {
+          kind: 'ended',
+          item: 'memo-1',
+          type: 'memo',
+          reason: 'merged',
+          sequence: 121,
+        } as const;
+
+        await new Promise((resolve) => {
+          options.signal?.addEventListener('abort', resolve);
+        });
+      }),
+    },
+  });
+
+  ctx.interruptAfterLines(1);
+
+  const result = await ctx.run(['item', 'watch', '--ended', '--since', '120'], server.url);
+
+  expect({ inputs, result }).toStrictEqual({
+    inputs: [{ ended: true, since: 120 }],
+    result: {
+      exitCode: 0,
+      stdout: '{"kind":"ended","item":"memo-1","type":"memo","reason":"merged","sequence":121}\n',
+      stderr: '',
+    },
+  });
+});
+
+test('it prints an ending as one readable line with --human', async () => {
+  const ctx = setupTest();
+
+  const server = startStandInServer({
+    item: {
+      watch: implement(contract).item.watch.handler(async function* streamEvents(options) {
+        yield {
+          kind: 'ended',
+          item: 'memo-1',
+          type: 'memo',
+          reason: 'merged',
+          sequence: 121,
+        } as const;
+
+        await new Promise((resolve) => {
+          options.signal?.addEventListener('abort', resolve);
+        });
+      }),
+    },
+  });
+
+  ctx.interruptAfterLines(1);
+
+  const result = await ctx.run(['item', 'watch', '--ended', '--human'], server.url);
+
+  expect(result).toStrictEqual({
+    exitCode: 0,
+    stdout: 'ended  memo-1  memo  merged  (sequence 121)\n',
+    stderr: '',
+  });
+});
+
+test('it passes result to item get, and shows the result it returns', async () => {
+  const ctx = setupTest();
+  const inputs: unknown[] = [];
+
+  const server = startStandInServer({
+    item: {
+      get: implement(contract).item.get.handler((options) => {
+        inputs.push(options.input);
+
+        return {
+          item: 'memo-1',
+          type: 'memo',
+          title: 'Stamp',
+          body: null,
+          fields: {},
+          live: false,
+          result: { reason: 'merged', value: { url: 'https://example.test/pull/1' } },
+        };
+      }),
+    },
+  });
+
+  const result = await ctx.run(['item', 'get', 'memo-1', '--result'], server.url);
+
+  const stdout: unknown = JSON.parse(result.stdout);
+
+  expect({ inputs, exitCode: result.exitCode, stdout }).toStrictEqual({
+    inputs: [{ item: 'memo-1', result: true }],
+    exitCode: 0,
+    stdout: {
+      item: 'memo-1',
+      type: 'memo',
+      title: 'Stamp',
+      body: null,
+      fields: {},
+      live: false,
+      result: { reason: 'merged', value: { url: 'https://example.test/pull/1' } },
     },
   });
 });
@@ -1595,9 +1721,7 @@ test('it lists watch in the help of the item commands', async () => {
 
   expect(result).toStrictEqual({
     exitCode: 0,
-    stdout: expect.stringMatching(
-      /watch \[OPTIONS\]\s+Prints a line for each live item that waits/u,
-    ),
+    stdout: expect.stringMatching(/watch \[OPTIONS\]\s+With --awaiting, prints a line/u),
     stderr: '',
   });
 });

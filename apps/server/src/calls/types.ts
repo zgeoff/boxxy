@@ -8,6 +8,7 @@ import type { TryEnds } from '../tries/create-try-ends.ts';
 import type { AuthDoor, CallContext } from '../types.ts';
 import type { LiveVersion } from '../versions/create-live-version.ts';
 import type { AwaitingFeed } from '../watch/create-awaiting-feed.ts';
+import type { EndedFeed } from '../watch/create-ended-feed.ts';
 
 export interface CallDependencies {
   readonly versions: Versions & Evaluator;
@@ -24,6 +25,9 @@ export interface CallDependencies {
 
   // the watches of the items that await a message
   readonly awaiting: Pick<AwaitingFeed, 'createWatch'>;
+
+  // the watches of the items that end
+  readonly ended: Pick<EndedFeed, 'createWatch'>;
 }
 
 interface RefusalOptions {

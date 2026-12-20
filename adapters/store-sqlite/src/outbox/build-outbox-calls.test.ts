@@ -24,6 +24,8 @@ async function setupTest() {
         transaction.readFacts({ after: 0, through: null, limit: 100 }),
       ),
 
+    readFactsHead: () => store.withTransaction((transaction) => transaction.readFactsHead()),
+
     readItemFacts: (item: string) =>
       store.withTransaction((transaction) => transaction.readItemFacts(item)),
 
@@ -118,6 +120,17 @@ test("it reads an item's own facts, oldest first", async () => {
     [1, 'bx-1'],
     [2, 'bx-1'],
   ]);
+});
+
+test('it reads the sequence of the newest fact, 0 for an empty outbox', async () => {
+  const ctx = await setupTest();
+  const empty = await ctx.readFactsHead();
+
+  await ctx.seed.itemEnded();
+
+  const second = await ctx.seed.itemEnded();
+
+  expect({ empty, head: await ctx.readFactsHead() }).toStrictEqual({ empty: 0, head: second });
 });
 
 test('it reads back each fact with its sequence and its time as text', async () => {
