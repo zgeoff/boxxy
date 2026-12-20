@@ -80,9 +80,16 @@ export function createEndedFeed(store: DispatchStore): EndedFeed {
     },
 
     createWatch: async (signal, since) => {
-      const head = await store.withTransaction((transaction) => transaction.readFactsHead());
+      // a watch that resumes from a sequence never reads the head of the record
+      const readStart = (): Promise<number> => {
+        if (since !== null) {
+          return Promise.resolve(since);
+        }
 
-      const start = since ?? head;
+        return store.withTransaction((transaction) => transaction.readFactsHead());
+      };
+
+      const start = await readStart();
 
       return streamEndings({
         signal,
