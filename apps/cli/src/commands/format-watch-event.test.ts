@@ -23,6 +23,16 @@ test.each([
     line: 'stopped  memo-1  approve',
   },
   {
+    name: 'an ended event',
+    event: { kind: 'ended', item: 'memo-1', type: 'memo', reason: 'merged', sequence: 120 },
+    line: 'ended  memo-1  memo  merged  (sequence 120)',
+  },
+  {
+    name: 'an ended event with a line break in its reason',
+    event: { kind: 'ended', item: 'memo-1', type: 'memo', reason: 'a\nb', sequence: 7 },
+    line: String.raw`ended  memo-1  memo  "a\nb"  (sequence 7)`,
+  },
+  {
     name: 'an item key with a line separator',
     event: { kind: 'stopped', item: 'memo\u2028second-line', message: 'approve' },
     line: String.raw`stopped  "memo\u2028second-line"  approve`,

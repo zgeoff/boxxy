@@ -87,10 +87,11 @@ version to resume an open attempt. See [deployment versions](deployment/versions
 
 ## Background passes
 
-The server runs dispatch, delivery, draft expiry and try cleanup on separate timers. Each loop waits
-for its current pass to finish before scheduling the next one, even after a pass throws. With a live
-version, dispatch runs refresh and claim steps before moving open attempts forward. Then, with or
-without a live version, it
+The server runs dispatch, delivery, draft expiry, try cleanup and the wake of the
+[`item.watch --ended`](work/flow-replay.md#watching-the-items-that-end) watchers on separate timers.
+Each loop waits for its current pass to finish before scheduling the next one, even after a pass
+throws. With a live version, dispatch runs refresh and claim steps before moving open attempts
+forward. Then, with or without a live version, it
 [forgets the attempts](work/attempts.md#forgetting-an-ended-items-attempts) of each ended item with
 none open. Last, it reads the items that await a message, for
 [`item.watch`](work/flow-replay.md#watching-the-items-that-await-a-message). Delivery reads

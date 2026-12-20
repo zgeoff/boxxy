@@ -69,9 +69,11 @@ it has no live contracts to compare. For each step or flow you keep by name in t
 server compares the output schemas of declared outcomes and incoming messages. Keep those schemas
 able to describe values in item history. In those schemas, add optional fields without defaults
 because history can lack those fields. The server refuses a removed outcome or message on a retained
-step or flow. If you drop the whole step or flow, the server skips that comparison. The server
-compares the JSON Schema it can derive from the declarations, so a pass covers only what that
-representation expresses.
+step or flow. A message that is a union of objects compares as a union: adding a branch passes, a
+removed branch is a narrowing, a change inside a branch follows the rules for an object, and an
+object message that becomes a union passes when a branch takes every value the object took. If you
+drop the whole step or flow, the server skips that comparison. The server compares the JSON Schema
+it can derive from the declarations, so a pass covers only what that representation expresses.
 
 ## Versions in memory
 

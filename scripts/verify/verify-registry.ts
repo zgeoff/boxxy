@@ -88,7 +88,7 @@ export const verifyRegistry: Wringer = createWringer({ name: 'boxxy-verify' })
   .command({
     path: ['boxxy', 'watch'],
     summary:
-      'Run `boxxy item watch --awaiting` as the owner for --for-ms once it can catch a Ctrl-C, then press Ctrl-C, and show each event it printed with its exit code',
+      'Run `boxxy item watch --awaiting`, or with --ended `boxxy item watch --ended`, as the owner for --for-ms once it can catch a Ctrl-C, then press Ctrl-C, and show each event it printed with its exit code',
     effect: 'read',
     args: z.strictObject({
       forMs: z
@@ -98,13 +98,27 @@ export const verifyRegistry: Wringer = createWringer({ name: 'boxxy-verify' })
         .max(20_000)
         .default(3000)
         .describe('How long the watch runs before the Ctrl-C'),
+      ended: z
+        .boolean()
+        .default(false)
+        .describe('Watch the items that end, not the ones that wait'),
+      since: z
+        .number()
+        .int()
+        .min(0)
+        .optional()
+        .describe('With --ended: the record sequence to print the endings after'),
     }),
     data: watchedSchema,
     timeoutMs: 30_000,
     run: async (args, ctx) => {
+      const since = args.since === undefined ? [] : ['--since', String(args.since)];
+      const flags = args.ended ? ['--ended', ...since] : ['--awaiting'];
+
       const result = await runBoxxyWatch(
         readEndpoint(ctx.endpoints, 'boxxy'),
         args.forMs,
+        flags,
         ctx.signal,
       );
 

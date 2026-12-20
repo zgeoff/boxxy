@@ -62,7 +62,7 @@ export const tools = {
   },
   'item.get': {
     description:
-      "Returns one item by its key, with its item type, title, body, fields and whether it is live. Use it when you know the item's key. To find items by item type, or by whether they are live, use boxxy_item_list. To see why an item is where it is, use boxxy_item_why.",
+      "Returns one item by its key, with its item type, title, body, fields and whether it is live. Pass result to add what an ended item ended with, its reason and its value, which is null for a live item. The result is opt-in because it can be large, so ask for it only when you need it. Use it when you know the item's key. To find items by item type, or by whether they are live, use boxxy_item_list. To see why an item is where it is, use boxxy_item_why.",
   },
   'item.list': {
     description:

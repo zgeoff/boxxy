@@ -2256,6 +2256,151 @@ test('it calls an endTry that threw again on a later pass, and holds up no other
   expect(calls).toStrictEqual([`flaky ${filed.try}`, `steady ${filed.try}`, `flaky ${filed.try}`]);
 });
 
+test('it streams each ending after since in sequence order, then each new ending', async () => {
+  const ctx = await setupTest();
+  const server = await ctx.start([]);
+
+  const owner = server.client('owner');
+
+  await owner.versions.put({
+    commit: '4be1c0de',
+    files: {
+      'deployment.js': buildStampDeployment({ run: "() => kit.end('stamped', { text: 'hi' })" }),
+    },
+  });
+
+  const fileEnded = async (key: string) => {
+    await owner.item.file({ type: 'memo', key, title: 'Stamp', fields: { text: 'hi' } });
+
+    await waitFor(async () => {
+      const read = await owner.item.get({ item: key });
+
+      invariant(!read.live, `${key} has not ended`);
+    });
+  };
+
+  await fileEnded('memo/1');
+  await fileEnded('memo/2');
+
+  const all = await owner.item.watch({ ended: true, since: 0 });
+  const first = await all.next();
+  const second = await all.next();
+
+  invariant(first.done !== true && second.done !== true, 'the watch ended early');
+
+  invariant(
+    first.value.kind === 'ended' && second.value.kind === 'ended',
+    'the watch sent no ending',
+  );
+
+  const caught = await owner.item.watch({ ended: true, since: first.value.sequence });
+  const [later] = await Promise.all([caught.next(), fileEnded('memo/3')]);
+  const streamed = await caught.next();
+
+  expect({ first: first.value, second: second.value, later, streamed }).toMatchObject({
+    first: { kind: 'ended', item: 'memo/1', type: 'memo', reason: 'stamped' },
+    second: { kind: 'ended', item: 'memo/2', type: 'memo', reason: 'stamped' },
+    later: { done: false, value: { item: 'memo/2', sequence: second.value.sequence } },
+    streamed: { done: false, value: { item: 'memo/3' } },
+  });
+
+  expect(second.value.sequence).toBeGreaterThan(first.value.sequence);
+});
+
+test('it streams only the endings after the watch opened when no since is given, and never a try item', async () => {
+  const ctx = await setupTest();
+  const server = await ctx.start([], undefined, [], { drafts: 'accepted' });
+
+  const owner = server.client('owner');
+
+  const files = {
+    'deployment.js': buildStampDeployment({ run: "() => kit.end('stamped', { text: 'hi' })" }),
+  };
+
+  await owner.versions.put({ commit: '4be1c0de', files });
+  await owner.item.file({ type: 'memo', key: 'memo/old', title: 'Old', fields: { text: 'hi' } });
+
+  await waitFor(async () => {
+    const read = await owner.item.get({ item: 'memo/old' });
+
+    invariant(!read.live, 'memo/old has not ended');
+  });
+
+  const watch = await owner.item.watch({ ended: true });
+  const draft = await owner.draft.put({ files });
+
+  const tried = await owner.try.file({
+    draft: draft.draft,
+    type: 'memo',
+    title: 'Try',
+    fields: { text: 'hi' },
+  });
+
+  await waitFor(async () => {
+    const read = await owner.item.get({ item: tried.item });
+
+    invariant(!read.live, 'the try item has not ended');
+  });
+
+  await owner.item.file({ type: 'memo', key: 'memo/new', title: 'New', fields: { text: 'hi' } });
+
+  const next = await watch.next();
+
+  expect(next).toMatchObject({ done: false, value: { kind: 'ended', item: 'memo/new' } });
+});
+
+test('it returns what an ended item ended with only when item.get is asked for the result', async () => {
+  const ctx = await setupTest();
+  const server = await ctx.start([]);
+
+  const owner = server.client('owner');
+
+  await owner.versions.put({
+    commit: '4be1c0de',
+    files: {
+      'deployment.js': buildStampDeployment({
+        run: "async (item, steps, tools) => { if (item.fields.text === 'wait') { await tools.messages.next('goAhead'); } return item.fields.text === 'bare' ? kit.end('closed') : kit.end('stamped', { url: 'https://example.test/1' }); }",
+      }),
+    },
+  });
+
+  const file = (key: string, text: string) =>
+    owner.item.file({ type: 'memo', key, title: 'Stamp', fields: { text } });
+
+  await file('memo/valued', 'hi');
+  await file('memo/bare', 'bare');
+  await file('memo/live', 'wait');
+
+  await waitFor(async () => {
+    const valued = await owner.item.get({ item: 'memo/valued' });
+    const bare = await owner.item.get({ item: 'memo/bare' });
+
+    invariant(!valued.live && !bare.live, 'the items have not ended');
+  });
+
+  const results = {
+    valued: await owner.item.get({ item: 'memo/valued', result: true }),
+    bare: await owner.item.get({ item: 'memo/bare', result: true }),
+    live: await owner.item.get({ item: 'memo/live', result: true }),
+    plain: await owner.item.get({ item: 'memo/valued' }),
+    off: await owner.item.get({ item: 'memo/valued', result: false }),
+  };
+
+  expect({
+    valued: results.valued.result,
+    bare: results.bare.result,
+    live: results.live.result,
+    plainKeys: Object.keys(results.plain),
+    offKeys: Object.keys(results.off),
+  }).toStrictEqual({
+    valued: { reason: 'stamped', value: { url: 'https://example.test/1' } },
+    bare: { reason: 'closed', value: null },
+    live: null,
+    plainKeys: ['item', 'type', 'title', 'body', 'fields', 'live'],
+    offKeys: ['item', 'type', 'title', 'body', 'fields', 'live'],
+  });
+});
+
 test('it streams waiting to a watch opened before an item sends a report and awaits a message', async () => {
   const ctx = await setupTest();
   const server = await ctx.start([]);

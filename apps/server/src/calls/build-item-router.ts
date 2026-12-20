@@ -1,5 +1,5 @@
 import { closeItem, editItem, fileItem, readWhy, writeMessage } from '@boxxy/dispatch';
-import type { Policy, StoredItem } from '@boxxy/dispatch';
+import type { AwaitingChange, Policy, StoredItem } from '@boxxy/dispatch';
 import { findBodyInFields, formatFault } from '@boxxy/engine';
 import type { Version } from '@boxxy/engine';
 import type { JsonSchema } from '@boxxy/kit';
@@ -8,11 +8,14 @@ import { toExactOptional } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
+import type { EndedChange } from '../watch/create-ended-feed.ts';
 import { buildFilingRefusal } from './build-filing-refusal.ts';
 import type { ServedImplementer } from './build-served-implementer.ts';
 import { findCallVersion } from './find-call-version.ts';
 import { getCallVersion } from './get-call-version.ts';
 import type { CallDependencies, Serve } from './types.ts';
+
+type WatchEvent = AwaitingChange | EndedChange;
 
 interface OpenItemErrors {
   readonly item_not_found: () => AnyORPCError;
@@ -216,13 +219,25 @@ export function buildItemRouter(
             throw options.errors.item_not_found();
           }
 
-          return {
+          const read = {
             item: item.key,
             type: item.type,
             title: item.title,
             body: item.body,
             fields: { ...item.fields },
             live: item.ended === null,
+          };
+
+          if (options.input.result !== true) {
+            return read;
+          }
+
+          return {
+            ...read,
+            result:
+              item.ended === null
+                ? null
+                : { reason: item.ended.reason, value: item.ended.value ?? null },
           };
         },
       }),
@@ -404,10 +419,15 @@ export function buildItemRouter(
         input: options.input,
         context: options.context,
         refuse: options.errors.call_refused,
-        answer: () =>
-          Promise.resolve(
-            dependencies.awaiting.createWatch(options.signal ?? options.context.request.signal),
-          ),
+        answer: async (): Promise<AsyncGenerator<WatchEvent, void, undefined>> => {
+          const signal = options.signal ?? options.context.request.signal;
+
+          if (options.input.ended === true) {
+            return await dependencies.ended.createWatch(signal, options.input.since ?? null);
+          }
+
+          return dependencies.awaiting.createWatch(signal);
+        },
       }),
     ),
   };

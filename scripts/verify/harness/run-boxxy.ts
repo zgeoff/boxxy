@@ -28,17 +28,18 @@ export function runBoxxy(
   ]);
 }
 
-// Runs `boxxy item watch --awaiting` as the owner for the time given once the watch can take a
+// Runs `boxxy item watch` with the flags given, as the owner, for the time given once the watch can take a
 // Ctrl-C, then presses Ctrl-C, as a person ends the watch, and returns what the CLI printed. The
 // signal kills a CLI that outlives it.
 export async function runBoxxyWatch(
   url: string,
   forMs: number,
+  flags: readonly string[],
   signal: AbortSignal,
 ): Promise<CommandResult> {
   signal.throwIfAborted();
 
-  const command = Bun.spawn([process.execPath, cliPath, 'item', 'watch', '--awaiting'], {
+  const command = Bun.spawn([process.execPath, cliPath, 'item', 'watch', ...flags], {
     env: { ...process.env, BOXXY_URL: url, BOXXY_TOKEN: ownerToken },
     stdout: 'pipe',
     stderr: 'pipe',

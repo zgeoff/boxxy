@@ -204,6 +204,47 @@ test('#boxxy watch shows the memo that awaits approval, and the exit code of the
   });
 });
 
+test('#boxxy watch with ended shows an item that ended after the sequence it is given', async () => {
+  const ctx = await setupTest();
+
+  const run = (words: readonly string[]) => ctx.runCommand('boxxy run', { words }, ctx.endpoints);
+
+  await run([
+    'item',
+    'file',
+    '--type',
+    'memo',
+    '--key',
+    'memo-tides',
+    '--title',
+    'Tides',
+    '--fields',
+    '{"text":"Print the tide tables?"}',
+  ]);
+
+  await run(['item', 'close', '--item', 'memo-tides', '--reason', 'Not needed.']);
+
+  const watched = await ctx.runCommand(
+    'boxxy watch',
+    { forMs: 2500, ended: true, since: 0 },
+    ctx.endpoints,
+  );
+
+  expect(watched).toStrictEqual({
+    exitCode: 0,
+    events: [
+      {
+        kind: 'ended',
+        item: 'memo-tides',
+        type: 'memo',
+        reason: 'Not needed.',
+        sequence: expect.any(Number),
+      },
+    ],
+    stderr: '',
+  });
+});
+
 test('#boxxy wait stops at its deadline when the server never answers', async () => {
   const ctx = await setupTest();
 

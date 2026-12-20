@@ -107,13 +107,16 @@ supports it and the target key is already in use for another run of the same ste
 helper picks the available result that landed first in history, so promise scheduling cannot change
 the winner on replay.
 
+A flow declares each message it receives as an object, or as a `z.discriminatedUnion` or `z.union`
+of objects. The flow reads a union's value as the union and narrows on its discriminator.
+
 The owner can send a message through `item.send` to an open item. The server checks the stored
-flow's message contract and rejects an unknown name or a value that fails parsing or cannot be
-stored as JSON after parsing. The server checks that the item is still open when it records the
-message, so it refuses the send if the item closes during validation. Replay reads messages of a
-given name in history order, with the sender and parsed value. The flow waits on the next read if
-history has no further message with that name. Keep the reads local to the evaluation so replay
-reads the same stream from the beginning.
+flow's message contract and rejects an unknown name or a value that fails parsing, against each
+branch of a union, or cannot be stored as JSON after parsing. The server checks that the item is
+still open when it records the message, so it refuses the send if the item closes during validation.
+Replay reads messages of a given name in history order, with the sender and parsed value. The flow
+waits on the next read if history has no further message with that name. Keep the reads local to the
+evaluation so replay reads the same stream from the beginning.
 
 To answer a flow, call `item.why` first. Its `awaits` lists each message the open item awaits, with
 these parts:
@@ -162,6 +165,22 @@ with the new report.
 The server keeps the last read in memory. It reads the store once before it serves any call, so a
 watcher that connects after a restart gets each wait the store holds, and a `stopped` event at the
 first pass for each wait that ended. Stopping the server ends each watch.
+
+## Watching the items that end
+
+To hear about items that end, call `item.watch` with `ended: true`. Each event is
+`{ kind: 'ended', item, type, reason, sequence }`, where `sequence` is the record sequence of the
+item's `item.ended` fact. The server sends no event for a try item. Pass `since: N` to first get
+each ending after sequence N, in sequence order, then each new one. Without `since`, a watcher gets
+only the endings the record gains after the call answers. A caller that keeps the last sequence it
+handled and passes it as `since` on its next start misses no ending and sees none twice. The server
+reads the record on the dispatch interval, so an event can come one interval after the end, and it
+keeps no queue per watcher: a watcher holds only the sequence it has read through. Stopping the
+server ends each watch. Set exactly one of `awaiting` and `ended`; `since` goes with `ended`.
+
+To read what an ended item ended with, call `item.get` with `result: true`. The output then holds
+`result`: the end reason and the value the flow ended with (null when it gave none), or null for a
+live item. Without `result`, the output has no `result` key, because the value can be large.
 
 ## Verdicts and intents
 

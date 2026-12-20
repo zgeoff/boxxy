@@ -1,5 +1,6 @@
 import type { contract } from '@boxxy/contract';
 import type { CommandResult, ExtraCommandContext } from '@zgeoff/orpc-cli';
+import type { BoxxyClient } from '../types.ts';
 import { formatWatchEvent } from './format-watch-event.ts';
 
 export interface WatchOutput {
@@ -19,17 +20,16 @@ export async function runWatch(
   context: ExtraCommandContext<typeof contract>,
   output: WatchOutput,
 ): Promise<CommandResult> {
-  if (context.values['awaiting'] !== true) {
-    return {
-      kind: 'usage',
-      message: 'Pass --awaiting: `boxxy item watch` watches only the items that wait on a message.',
-    };
+  const input = readWatchInput(context.values);
+
+  if (input.kind === 'usage') {
+    return input;
   }
 
   const signal = output.createInterruptSignal();
 
   try {
-    const events = await context.client.item.watch({ awaiting: true }, { signal });
+    const events = await context.client.item.watch(input.input, { signal });
 
     for await (const event of events) {
       const line = output.isHuman ? formatWatchEvent(event) : JSON.stringify(event);
@@ -50,4 +50,40 @@ export async function runWatch(
     kind: 'unavailable',
     message: 'The server ended the watch, such as when it stops. Run the command again.',
   };
+}
+
+type WatchInput =
+  | { readonly kind: 'usage'; readonly message: string }
+  | { readonly kind: 'input'; readonly input: Parameters<BoxxyClient['item']['watch']>[0] };
+
+function readWatchInput(values: Readonly<Record<string, unknown>>): WatchInput {
+  const isAwaiting = values['awaiting'] === true;
+  const isEnded = values['ended'] === true;
+  const since = values['since'];
+
+  if (isAwaiting === isEnded) {
+    return {
+      kind: 'usage',
+      message:
+        'Pass --awaiting to watch the items that wait on a message, or --ended to watch the items that end, and not both.',
+    };
+  }
+
+  if (!isEnded) {
+    return since === undefined
+      ? { kind: 'input', input: { awaiting: true } }
+      : { kind: 'usage', message: 'Pass --since with --ended only.' };
+  }
+
+  if (since === undefined) {
+    return { kind: 'input', input: { ended: true } };
+  }
+
+  const number = Number(since);
+
+  if (!Number.isInteger(number) || number < 0) {
+    return { kind: 'usage', message: 'Pass --since a record sequence: a whole number, 0 or more.' };
+  }
+
+  return { kind: 'input', input: { ended: true, since: number } };
 }

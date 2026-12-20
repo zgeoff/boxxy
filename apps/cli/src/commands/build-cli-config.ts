@@ -88,7 +88,16 @@ export function buildCLIConfig(local: LocalCommands, streams: StreamCommands) {
     args: {
       awaiting: {
         type: 'boolean',
-        description: 'Watch the items that wait on a message; the command needs it',
+        description: 'Watch the items that wait on a message; pass this or --ended',
+      },
+      ended: {
+        type: 'boolean',
+        description: 'Watch the items that end; pass this or --awaiting',
+      },
+      since: {
+        type: 'number',
+        description:
+          'With --ended: first print each ending after this record sequence, then the new ones',
       },
     },
     run: (context) => streams.runWatch(context),
