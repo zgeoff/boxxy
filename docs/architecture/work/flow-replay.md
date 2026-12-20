@@ -174,9 +174,10 @@ item's `item.ended` fact. The server sends no event for a try item. Pass `since:
 each ending after sequence N, in sequence order, then each new one. Without `since`, a watcher gets
 only the endings the record gains after the call answers. A caller that keeps the last sequence it
 handled and passes it as `since` on its next start misses no ending and sees none twice. The server
-reads the record on the dispatch interval, so an event can come one interval after the end, and it
-keeps no queue per watcher: a watcher holds only the sequence it has read through. Stopping the
-server ends each watch. Set exactly one of `awaiting` and `ended`; `since` goes with `ended`.
+reads the record on its own loop, at the dispatch interval, so an event can come one interval after
+the end, and it keeps no queue per watcher: a watcher holds only the sequence it has read through.
+Stopping the server ends each watch. Set exactly one of `awaiting` and `ended`; `since` goes with
+`ended`.
 
 To read what an ended item ended with, call `item.get` with `result: true`. The output then holds
 `result`: the end reason and the value the flow ended with (null when it gave none), or null for a
