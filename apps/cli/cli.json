@@ -476,6 +476,16 @@
           "repeated": false,
           "required": true,
           "type": "string"
+        },
+        {
+          "description": "True to add `result`, what the item ended with. It can be large, so ask for it only when you need it.",
+          "field": "result",
+          "flag": "result",
+          "fromFile": false,
+          "positional": false,
+          "repeated": false,
+          "required": false,
+          "type": "boolean"
         }
       ],
       "output": {
@@ -502,6 +512,28 @@
             "description": "True until the item ends.",
             "type": "boolean"
           },
+          "result": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "reason": {
+                    "description": "Why the item ended, such as `merged`.",
+                    "type": "string"
+                  },
+                  "value": {
+                    "description": "The value the flow ended with, as the flow gave it; null when it gave none."
+                  }
+                },
+                "required": ["reason", "value"],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What an ended item ended with; null for a live item. Present only when the call passed `result`."
+          },
           "title": {
             "type": "string"
           },
@@ -514,7 +546,7 @@
         "type": "object"
       },
       "path": "item.get",
-      "usage": "boxxy item get <item>"
+      "usage": "boxxy item get <item> [--result | --no-result]"
     },
     "item list": {
       "flags": [
@@ -678,7 +710,7 @@
       "usage": "boxxy item types"
     },
     "item watch": {
-      "usage": "boxxy item watch [--awaiting]"
+      "usage": "boxxy item watch [--awaiting] [--ended] [--since <number>]"
     },
     "plan": {
       "usage": "boxxy plan [--sample <number>]"
