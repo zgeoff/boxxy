@@ -209,9 +209,16 @@ export type NoKeys = Record<never, never>;
 
 export type ReportSchemas = Readonly<Record<string, z.ZodObject>>;
 
-export type MessageSchemas = Readonly<Record<string, z.ZodObject>>;
+// An object, or a union of objects: a flow that takes one message in several shapes declares a
+// `z.discriminatedUnion` and narrows on the discriminator after `next`.
+export type MessageSchema =
+  | z.ZodObject
+  | z.ZodDiscriminatedUnion<readonly z.ZodObject[]>
+  | z.ZodUnion<readonly z.ZodObject[]>;
 
-interface ReceivedMessage<Schema extends z.ZodObject> {
+export type MessageSchemas = Readonly<Record<string, MessageSchema>>;
+
+interface ReceivedMessage<Schema extends MessageSchema> {
   readonly value: z.output<Schema>;
 
   // the caller that the server install's middleware named for the call that sent the message
