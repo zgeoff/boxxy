@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.13.1](https://github.com/zgeoff/boxxy/compare/@boxxy/kit@0.13.0...@boxxy/kit@0.13.1) (2026-12-20)
+
+### Features
+
+- let a message be a union, and watch and read ended items
+  ([#594](https://github.com/zgeoff/boxxy/issues/594))
+  ([10d162f](https://github.com/zgeoff/boxxy/commit/10d162f4512d190a207d01dac1c4767573493cad))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/model bumped to 0.13.1
+
 ## [0.13.0](https://github.com/zgeoff/boxxy/compare/@boxxy/kit@0.12.1...@boxxy/kit@0.13.0) (2026-12-19)
 
 ### Miscellaneous Chores
