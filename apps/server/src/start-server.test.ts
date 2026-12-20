@@ -1223,6 +1223,74 @@ test("it shows in item.why each awaited message with its schema and item.watch's
   expect(ended).toMatchObject({ reason: 'skip' });
 });
 
+test('it shows a union message as its JSON Schema in item.why, parses a send against each branch, and refuses a value no branch takes', async () => {
+  const ctx = await setupTest();
+  const server = await ctx.start([]);
+
+  const owner = server.client('owner');
+
+  await owner.versions.put({
+    commit: '4be1c0de',
+    files: {
+      'deployment.js': buildStampDeployment({
+        goAhead:
+          "z.discriminatedUnion('kind', [z.object({ kind: z.literal('stamp'), ink: z.string() }), z.object({ kind: z.literal('skip'), why: z.string() })])",
+        run: "async (item, steps, tools) => { const answer = await tools.messages.next('goAhead'); return kit.end(answer.value.kind, answer.value); }",
+      }),
+    },
+  });
+
+  await owner.item.file({ type: 'memo', key: 'memo/1', title: 'Stamp', fields: { text: 'hi' } });
+
+  const awaited = await waitFor(async () => {
+    const why = await owner.item.why({ item: 'memo/1' });
+
+    const [first] = why.awaits;
+
+    invariant(first !== undefined, 'the memo awaits no message');
+
+    return first;
+  });
+
+  const kindSchema = z.object({ const: z.string() });
+  const branchSchema = z.object({ properties: z.object({ kind: kindSchema }) });
+  const unionSchema = z.object({ oneOf: z.array(branchSchema) });
+  const union = unionSchema.parse(awaited.schema);
+  const kinds = union.oneOf.map((branch) => branch.properties.kind.const);
+
+  expect(kinds).toStrictEqual(['stamp', 'skip']);
+
+  const refused = await owner.item
+    .send({ item: 'memo/1', message: 'goAhead', value: { kind: 'burn' } })
+    .catch((error: unknown) => error);
+
+  expect(z.object({ code: z.string() }).parse(refused).code).toBe('message_refused');
+
+  const incomplete = await owner.item
+    .send({ item: 'memo/1', message: 'goAhead', value: { kind: 'skip' } })
+    .catch((error: unknown) => error);
+
+  expect(z.object({ code: z.string() }).parse(incomplete).code).toBe('message_refused');
+
+  await owner.item.send({
+    item: 'memo/1',
+    message: 'goAhead',
+    value: { kind: 'skip', why: 'late' },
+  });
+
+  const ended = await waitFor(async () => {
+    const facts = await ctx.readFacts();
+
+    const end = facts.find((fact) => fact.type === 'item.ended');
+
+    invariant(end, 'the memo has not ended');
+
+    return end;
+  });
+
+  expect(ended).toMatchObject({ reason: 'skip' });
+});
+
 test("it refuses a value the message's schema refuses with the schema the message takes", async () => {
   const ctx = await setupTest();
   const server = await ctx.start([]);
