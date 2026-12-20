@@ -80,10 +80,9 @@ export function createEndedFeed(store: DispatchStore): EndedFeed {
     },
 
     createWatch: async (signal, since) => {
-      const start =
-        since === null
-          ? await store.withTransaction((transaction) => transaction.readFactsHead())
-          : since;
+      const head = await store.withTransaction((transaction) => transaction.readFactsHead());
+
+      const start = since ?? head;
 
       return streamEndings({
         signal,

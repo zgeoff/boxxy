@@ -1637,7 +1637,9 @@ test('it passes result to item get, and shows the result it returns', async () =
 
   const result = await ctx.run(['item', 'get', 'memo-1', '--result'], server.url);
 
-  expect({ inputs, exitCode: result.exitCode, stdout: JSON.parse(result.stdout) }).toStrictEqual({
+  const stdout: unknown = JSON.parse(result.stdout);
+
+  expect({ inputs, exitCode: result.exitCode, stdout }).toStrictEqual({
     inputs: [{ item: 'memo-1', result: true }],
     exitCode: 0,
     stdout: {

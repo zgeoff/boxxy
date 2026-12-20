@@ -419,14 +419,14 @@ export function buildItemRouter(
         input: options.input,
         context: options.context,
         refuse: options.errors.call_refused,
-        answer: async (): Promise<AsyncGenerator<WatchEvent, void, undefined>> => {
+        answer: (): Promise<AsyncGenerator<WatchEvent, void, undefined>> => {
           const signal = options.signal ?? options.context.request.signal;
 
           if (options.input.ended === true) {
-            return await dependencies.ended.createWatch(signal, options.input.since ?? null);
+            return dependencies.ended.createWatch(signal, options.input.since ?? null);
           }
 
-          return dependencies.awaiting.createWatch(signal);
+          return Promise.resolve(dependencies.awaiting.createWatch(signal));
         },
       }),
     ),
