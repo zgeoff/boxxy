@@ -2,19 +2,17 @@
 
 ## [0.13.1](https://github.com/zgeoff/boxxy/compare/@boxxy/testing@0.13.0...@boxxy/testing@0.13.1) (2026-12-20)
 
-
 ### Miscellaneous Chores
 
-* **@boxxy/testing:** Synchronize boxxy versions
-
+- **@boxxy/testing:** Synchronize boxxy versions
 
 ### Dependencies
 
-* The following workspace dependencies were updated
-  * dependencies
-    * @boxxy/engine bumped to 0.13.1
-    * @boxxy/kit bumped to 0.13.1
-    * @boxxy/model bumped to 0.13.1
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/engine bumped to 0.13.1
+    - @boxxy/kit bumped to 0.13.1
+    - @boxxy/model bumped to 0.13.1
 
 ## [0.13.0](https://github.com/zgeoff/boxxy/compare/@boxxy/testing@0.12.1...@boxxy/testing@0.13.0) (2026-12-19)
 
