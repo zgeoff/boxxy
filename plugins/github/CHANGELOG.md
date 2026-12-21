@@ -2,18 +2,16 @@
 
 ## [0.13.2](https://github.com/zgeoff/boxxy/compare/@boxxy/github@0.13.1...@boxxy/github@0.13.2) (2026-12-21)
 
-
 ### Miscellaneous Chores
 
-* **@boxxy/github:** Synchronize boxxy versions
-
+- **@boxxy/github:** Synchronize boxxy versions
 
 ### Dependencies
 
-* The following workspace dependencies were updated
-  * dependencies
-    * @boxxy/kit bumped to 0.13.2
-    * @boxxy/model bumped to 0.13.2
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/kit bumped to 0.13.2
+    - @boxxy/model bumped to 0.13.2
 
 ## [0.13.1](https://github.com/zgeoff/boxxy/compare/@boxxy/github@0.13.0...@boxxy/github@0.13.1) (2026-12-20)
 

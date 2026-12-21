@@ -2,22 +2,22 @@
 
 ## [0.13.2](https://github.com/zgeoff/boxxy/compare/@boxxy/store-sqlite@0.13.1...@boxxy/store-sqlite@0.13.2) (2026-12-21)
 
-
 ### Bug Fixes
 
-* keep deployment versions across a server restart ([#582](https://github.com/zgeoff/boxxy/issues/582)) ([9e419ce](https://github.com/zgeoff/boxxy/commit/9e419cef7ec15abdc232b1d222825008e6cf0713))
-
+- keep deployment versions across a server restart
+  ([#582](https://github.com/zgeoff/boxxy/issues/582))
+  ([9e419ce](https://github.com/zgeoff/boxxy/commit/9e419cef7ec15abdc232b1d222825008e6cf0713))
 
 ### Dependencies
 
-* The following workspace dependencies were updated
-  * dependencies
-    * @boxxy/dispatch bumped to 0.13.2
-    * @boxxy/engine bumped to 0.13.2
-    * @boxxy/kit bumped to 0.13.2
-    * @boxxy/model bumped to 0.13.2
-  * devDependencies
-    * @boxxy/versions bumped to 0.13.2
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/dispatch bumped to 0.13.2
+    - @boxxy/engine bumped to 0.13.2
+    - @boxxy/kit bumped to 0.13.2
+    - @boxxy/model bumped to 0.13.2
+  - devDependencies
+    - @boxxy/versions bumped to 0.13.2
 
 ## [0.13.1](https://github.com/zgeoff/boxxy/compare/@boxxy/store-sqlite@0.13.0...@boxxy/store-sqlite@0.13.1) (2026-12-20)
 
