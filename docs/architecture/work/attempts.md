@@ -145,7 +145,8 @@ worker to stop the attempt. It finds the worker from the worker and function sto
 as the forget pass does, and waits at most a minute for the answer. When the stop fails or times
 out, dispatch logs the failure and keeps the attempt open with its seats held, because the run may
 still be going. A later pass asks again, but never while an earlier stop of the attempt has not
-answered. When no hosted worker can stop the attempt, dispatch logs that and returns it.
+answered, and a stop that answers after its deadline counts on the next pass. When no hosted worker
+can stop the attempt, dispatch logs that and returns it.
 
 Once the worker answers the stop, dispatch returns the attempt with the reason `lost`, through the
 same write as every other return: the seats are freed, the item counts as changed so replay wants

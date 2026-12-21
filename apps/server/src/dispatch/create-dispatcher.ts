@@ -151,6 +151,9 @@ export function createDispatcher(dependencies: DispatcherDependencies): Dispatch
   // the attempts whose stop has not answered yet, which a later pass does not ask again
   const unansweredStops = new Set<string>();
 
+  // the attempts whose stop answered after its deadline, which the next pass returns without asking
+  const lateStops = new Set<string>();
+
   // the newest stop failure logged for each attempt, so a stop that keeps failing logs once
   const loggedStopFailures = new Map<string, string>();
 
@@ -167,6 +170,17 @@ export function createDispatcher(dependencies: DispatcherDependencies): Dispatch
     }
   };
 
+  // a stop that fails late leaves the attempt for a later pass to ask again
+  const runLateStop = async (call: Promise<unknown>, attemptId: string): Promise<void> => {
+    try {
+      await call;
+    } catch {
+      return;
+    }
+
+    lateStops.add(attemptId);
+  };
+
   // A stop that never answers delays one pass by its deadline, and a later pass asks again only
   // once the first call has ended.
   const runStop = async (
@@ -174,6 +188,10 @@ export function createDispatcher(dependencies: DispatcherDependencies): Dispatch
     attempt: HostedAttempt,
   ): Promise<'stopped' | 'absent'> => {
     const late = new Error(`the worker gave no answer within ${stopDeadlineMs / 1000} s`);
+
+    if (lateStops.delete(attempt.attemptId)) {
+      return 'stopped';
+    }
 
     if (unansweredStops.has(attempt.attemptId)) {
       throw late;
@@ -187,8 +205,16 @@ export function createDispatcher(dependencies: DispatcherDependencies): Dispatch
       }, stopDeadlineMs);
     });
 
+    const call = runUnansweredStop(port, attempt);
+
     try {
-      return await Promise.race([runUnansweredStop(port, attempt), deadline]);
+      return await Promise.race([call, deadline]);
+    } catch (error) {
+      if (error === late) {
+        void runLateStop(call, attempt.attemptId);
+      }
+
+      throw error;
     } finally {
       cancel?.();
     }

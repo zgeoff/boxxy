@@ -3,7 +3,7 @@ import { cancelRun, closeItem, fileItem } from '@boxxy/dispatch';
 import { buildMockUsage } from '@boxxy/dispatch/test-utils/build-mock-usage';
 import { createScriptedWorker } from '@boxxy/dispatch/test-utils/create-scripted-worker';
 import { definePlugin } from '@boxxy/kit';
-import type { WorkerPort } from '@boxxy/model';
+import type { HostedAttempt, WorkerPort } from '@boxxy/model';
 import { createSQLiteStore } from '@boxxy/store-sqlite';
 import { createTestStoreDatabase } from '@boxxy/store-sqlite/test-utils/create-test-store-database';
 import { createVersions } from '@boxxy/versions';
@@ -700,6 +700,51 @@ test('it keeps the attempt open once the deadline passes on a worker stop that n
     logs: [
       `the stop of the attempt ${open.attempt.attemptId} of note-1 failed: the worker gave no answer within 60 s`,
     ],
+  });
+});
+
+test('it returns an attempt whose version the server lost on the pass after its stop answers late', async () => {
+  const ctx = await setupTest();
+  const open = await ctx.seed.openAttempt();
+
+  const answer = Promise.withResolvers<'stopped'>();
+  const stops: string[] = [];
+
+  const restarted = {
+    ...createScriptedWorker({ starts: [], readings: [] }),
+    stop: (attempt: HostedAttempt) => {
+      stops.push(attempt.attemptId);
+
+      return answer.promise;
+    },
+  };
+
+  const next = await ctx.restartOnAnotherVersion(restarted);
+
+  let passed = false;
+
+  const passing = (async () => {
+    await next.dispatcher.runPass();
+
+    passed = true;
+  })();
+
+  await runClockUntil(ctx.clock, () => passed, { maxMs: 120_000 });
+  await passing;
+
+  answer.resolve('stopped');
+
+  await answer.promise;
+
+  await next.dispatcher.runPass();
+
+  const state = await ctx.readAttemptState(open.attempt.attemptId);
+  const seats = await ctx.readSeats();
+
+  expect({ state, seats, stops }).toStrictEqual({
+    state: 'returned',
+    seats: {},
+    stops: [open.attempt.attemptId],
   });
 });
 

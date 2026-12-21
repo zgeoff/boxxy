@@ -9,6 +9,6 @@ test.each([
 ])(
   'it answers $returned with the live version loaded $liveLoaded and the attempt version loaded $versionLoaded',
   (row) => {
-    expect(shouldReturnLostVersion(row)).toBe(row.returned);
+    expect(shouldReturnLostVersion(row)).toStrictEqual(row.returned);
   },
 );
