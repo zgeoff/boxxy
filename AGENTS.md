@@ -127,8 +127,8 @@ feature, such as a docs change, say so in your reply.
   didn't break. `bun run test` runs `rig unit`, which runs the tests in random order with no
   isolation between the files of a worker. It runs every test outside `e2e/`, `evals/` and
   `bench/`.
-- A bare `bun run lint` or `bun run typecheck` refuses outside CI. To check your work before a push,
-  lint named files with `bun run lint <file>...`, or run `bun run typecheck` in one package's folder.
+- Run `bun run lint` and `bun run typecheck` over the whole repo before a push, and fix every
+  failure.
 - `bun run check:docs` runs the docs checks. `bun run bench` runs the benchmarks through
   `rig bench`. CI does not run the benchmarks.
 - `bun run lint:full` adds the type-aware pass and the type check. oxlint runs both through
