@@ -136,8 +136,8 @@ a draft gets an error that the version is gone, and the owner can submit the dra
 Dispatch waits for a live version before refreshing or claiming work. With a live version, it
 returns an open attempt whose recorded version the server has not loaded, for example because a
 server upgrade removed the plug-in that the version needs. The dispatch pass asks the attempt's
-worker to stop the attempt. A stop that fails, times out or finds no hosted worker is logged and
-does not keep the seat held. The return then follows the usual path, as
+worker to stop the attempt, and returns it once the stop answers, or when no hosted worker can stop
+it. The return then follows the usual path, as
 [attempts](../work/attempts.md#returning-an-attempt-whose-version-the-server-lost) describes. The
 work the attempt did may run again.
 

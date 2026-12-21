@@ -1289,10 +1289,19 @@ test('it saves no draft', async () => {
 test('it saves a draft version when a commit puts the same files', async () => {
   const ctx = setupTest();
 
-  await ctx.accepting.put({ commit: null, files: ctx.buildFiles() });
+  const draft = await ctx.accepting.put({ commit: null, files: ctx.buildFiles() });
+
   await ctx.accepting.put({ commit: '4be1c0de', files: ctx.buildFiles() });
 
-  expect(ctx.saved).toHaveLength(1);
+  invariant(draft.ok, 'the draft put was refused');
+
+  expect(ctx.saved).toStrictEqual([
+    {
+      hash: draft.value.hash,
+      bundle: new TextEncoder().encode(buildNoteDeployment()),
+      files: new Map([['prompts/draft.md', 'Draft the note.']]),
+    },
+  ]);
 });
 
 test('it fails a put whose save fails, and keeps the live version the put would have replaced', async () => {

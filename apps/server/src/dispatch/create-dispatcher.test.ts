@@ -577,7 +577,7 @@ test('it wants the run of a returned attempt again, and claims it on the live ve
   }).toStrictEqual({ claimed: [{ version: next.hash, number: 2 }], returned: 'returned' });
 });
 
-test('it returns the attempt and logs the failure when its worker stop throws', async () => {
+test('it keeps an attempt whose version the server lost open, with its seats held, and logs the failure when its worker stop throws', async () => {
   const ctx = await setupTest();
   const open = await ctx.seed.openAttempt();
 
@@ -594,20 +594,59 @@ test('it returns the attempt and logs the failure when its worker stop throws', 
   const state = await ctx.readAttemptState(open.attempt.attemptId);
   const seats = await ctx.readSeats();
 
-  expect({
-    state,
-    seats,
-    stopLog: ctx.logs.filter((line) => line.includes('stop of the attempt')),
-  }).toStrictEqual({
-    state: 'returned',
-    seats: {},
-    stopLog: [
-      `the stop of the attempt ${open.attempt.attemptId} of note-1 failed: the host is down`,
-    ],
+  expect({ state, seats, logs: ctx.logs }).toStrictEqual({
+    state: 'running',
+    seats: { drafts: 1 },
+    logs: [`the stop of the attempt ${open.attempt.attemptId} of note-1 failed: the host is down`],
   });
 });
 
-test('it returns the attempt and leaves no deadline timer behind when its worker stop throws at once', async () => {
+test('it returns an attempt whose version the server lost on the pass after a failed stop, once its worker stops it', async () => {
+  const ctx = await setupTest();
+  const open = await ctx.seed.openAttempt();
+
+  const restarted = createScriptedWorker({
+    starts: [],
+    readings: [],
+    stops: [new Error('the host is down'), 'stopped'],
+  });
+
+  const next = await ctx.restartOnAnotherVersion(restarted);
+
+  await next.dispatcher.runPass();
+  await next.dispatcher.runPass();
+
+  const state = await ctx.readAttemptState(open.attempt.attemptId);
+  const seats = await ctx.readSeats();
+
+  expect({ state, seats, calls: restarted.calls }).toStrictEqual({
+    state: 'returned',
+    seats: {},
+    calls: [`stop ${open.attempt.attemptId}`, `stop ${open.attempt.attemptId}`],
+  });
+});
+
+test('it logs a stop that keeps failing with the same error once', async () => {
+  const ctx = await setupTest();
+  const open = await ctx.seed.openAttempt();
+
+  const restarted = createScriptedWorker({
+    starts: [],
+    readings: [],
+    stops: [new Error('the host is down'), new Error('the host is down')],
+  });
+
+  const next = await ctx.restartOnAnotherVersion(restarted);
+
+  await next.dispatcher.runPass();
+  await next.dispatcher.runPass();
+
+  expect(ctx.logs).toStrictEqual([
+    `the stop of the attempt ${open.attempt.attemptId} of note-1 failed: the host is down`,
+  ]);
+});
+
+test('it keeps the attempt open and leaves no deadline timer behind when its worker stop throws at once', async () => {
   const ctx = await setupTest();
   const open = await ctx.seed.openAttempt();
 
@@ -627,10 +666,10 @@ test('it returns the attempt and leaves no deadline timer behind when its worker
   expect({
     state: await ctx.readAttemptState(open.attempt.attemptId),
     timersLeft: ctx.clock.countPending() - timersBefore,
-  }).toStrictEqual({ state: 'returned', timersLeft: 0 });
+  }).toStrictEqual({ state: 'running', timersLeft: 0 });
 });
 
-test('it returns the attempt once the deadline passes on a worker stop that never answers', async () => {
+test('it keeps the attempt open once the deadline passes on a worker stop that never answers, and asks no second stop while the first is unanswered', async () => {
   const ctx = await setupTest();
   const open = await ctx.seed.openAttempt();
 
@@ -649,17 +688,16 @@ test('it returns the attempt once the deadline passes on a worker stop that neve
   await runClockUntil(ctx.clock, () => passed, { maxMs: 120_000 });
   await passing;
 
+  await next.dispatcher.runPass();
+
   const state = await ctx.readAttemptState(open.attempt.attemptId);
   const seats = await ctx.readSeats();
 
-  expect({
-    state,
-    seats,
-    stopLog: ctx.logs.filter((line) => line.includes('stop of the attempt')),
-  }).toStrictEqual({
-    state: 'returned',
-    seats: {},
-    stopLog: [
+  expect({ state, seats, calls: restarted.calls, logs: ctx.logs }).toStrictEqual({
+    state: 'running',
+    seats: { drafts: 1 },
+    calls: [`stop ${open.attempt.attemptId}`],
+    logs: [
       `the stop of the attempt ${open.attempt.attemptId} of note-1 failed: the worker gave no answer within 60 s`,
     ],
   });

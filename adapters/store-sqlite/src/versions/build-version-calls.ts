@@ -19,15 +19,14 @@ export function buildVersionCalls(db: Kysely<StoreTables>): VersionCalls {
     writeLiveVersion: async (version) => {
       await db.updateTable('versions').set({ live: 0 }).where('live', '=', 1).execute();
 
+      const files = JSON.stringify(Object.fromEntries(version.files));
+
       await db
         .insertInto('versions')
-        .values({
-          hash: version.hash,
-          bundle: version.bundle,
-          files: JSON.stringify(Object.fromEntries(version.files)),
-          live: 1,
-        })
-        .onConflict((conflict) => conflict.column('hash').doUpdateSet({ live: 1 }))
+        .values({ hash: version.hash, bundle: version.bundle, files, live: 1 })
+        .onConflict((conflict) =>
+          conflict.column('hash').doUpdateSet({ bundle: version.bundle, files, live: 1 }),
+        )
         .execute();
     },
 

@@ -21,12 +21,16 @@ export interface LostVersionReturned {
   readonly stopFailure: string | null;
 }
 
-// Asks the attempt's worker to stop the attempt, then returns the attempt. A stop that fails or a
-// worker that is no longer hosted never keeps the seat held.
+// A failed stop keeps the attempt open, since its run may still be going. A worker that is no
+// longer hosted can stop it on no pass, so that attempt is returned.
 export async function runLostVersionReturn(
   input: LostVersionReturnInput,
 ): Promise<LostVersionReturned> {
-  const stopFailure = await runStop(input);
+  const stop = await runStop(input);
+
+  if (stop.kind === 'failed') {
+    return { state: input.attempt.state, stopFailure: stop.failure };
+  }
 
   const state = await runAttemptReturn({
     store: input.store,
@@ -35,13 +39,20 @@ export async function runLostVersionReturn(
     now: input.now,
   });
 
-  return { state, stopFailure };
+  return { state, stopFailure: stop.kind === 'unhosted' ? stop.failure : null };
 }
 
-function runStop(input: LostVersionReturnInput): Promise<string | null> {
+type StopResult =
+  | { readonly kind: 'stopped' }
+  | { readonly kind: 'failed'; readonly failure: string }
+  | { readonly kind: 'unhosted'; readonly failure: string };
+
+function runStop(input: LostVersionReturnInput): Promise<StopResult> {
   return match(pickForgetWorker(input.attempt, input.findWorker))
-    .returnType<Promise<string | null>>()
-    .with({ kind: 'missing' }, (missing) => Promise.resolve(missing.failure))
+    .returnType<Promise<StopResult>>()
+    .with({ kind: 'missing' }, (missing) =>
+      Promise.resolve({ kind: 'unhosted', failure: missing.failure } as const),
+    )
     .with({ kind: 'found' }, async (found) => {
       try {
         await found.port.stop({
@@ -49,9 +60,9 @@ function runStop(input: LostVersionReturnInput): Promise<string | null> {
           session: input.attempt.session,
         });
 
-        return null;
+        return { kind: 'stopped' } as const;
       } catch (error) {
-        return describeThrown(error);
+        return { kind: 'failed', failure: describeThrown(error) } as const;
       }
     })
     .exhaustive();

@@ -26,11 +26,12 @@ async function setupTest() {
       files: new Map([['prompts/draft.md', `prompt of ${hash}`]]),
     }),
 
-    writeLiveVersion: (hash: string) =>
+    // saves the version under the hash, with the bundle text `bundle of <hash>` unless given
+    writeLiveVersion: (hash: string, bundleText = `bundle of ${hash}`) =>
       store.withTransaction((transaction) =>
         transaction.writeLiveVersion({
           hash,
-          bundle: new TextEncoder().encode(`bundle of ${hash}`),
+          bundle: new TextEncoder().encode(bundleText),
           files: new Map([['prompts/draft.md', `prompt of ${hash}`]]),
         }),
       ),
@@ -103,6 +104,17 @@ async function setupTest() {
 test('it reads back the bundle and files of the live version it saved', async () => {
   const ctx = await setupTest();
 
+  await ctx.writeLiveVersion('v-a');
+
+  const kept = await ctx.readKeptVersions();
+
+  expect(kept).toStrictEqual([{ version: ctx.buildVersion('v-a'), live: true }]);
+});
+
+test('it keeps the bundle of the newest save of a version saved again', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeLiveVersion('v-a', 'a damaged bundle');
   await ctx.writeLiveVersion('v-a');
 
   const kept = await ctx.readKeptVersions();

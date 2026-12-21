@@ -148,13 +148,36 @@ export function createDispatcher(dependencies: DispatcherDependencies): Dispatch
     }
   };
 
-  // A stop that never answers frees the seat once its deadline passes, and a late stop is not
-  // called again, since the attempt is returned by then.
+  // the attempts whose stop has not answered yet, which a later pass does not ask again
+  const unansweredStops = new Set<string>();
+
+  // the newest stop failure logged for each attempt, so a stop that keeps failing logs once
+  const loggedStopFailures = new Map<string, string>();
+
+  const runUnansweredStop = async (
+    port: WorkerPort,
+    attempt: HostedAttempt,
+  ): Promise<'stopped' | 'absent'> => {
+    unansweredStops.add(attempt.attemptId);
+
+    try {
+      return await port.stop(attempt);
+    } finally {
+      unansweredStops.delete(attempt.attemptId);
+    }
+  };
+
+  // A stop that never answers delays one pass by its deadline, and a later pass asks again only
+  // once the first call has ended.
   const runStop = async (
     port: WorkerPort,
     attempt: HostedAttempt,
   ): Promise<'stopped' | 'absent'> => {
     const late = new Error(`the worker gave no answer within ${stopDeadlineMs / 1000} s`);
+
+    if (unansweredStops.has(attempt.attemptId)) {
+      throw late;
+    }
 
     let cancel: (() => void) | undefined;
 
@@ -165,7 +188,7 @@ export function createDispatcher(dependencies: DispatcherDependencies): Dispatch
     });
 
     try {
-      return await Promise.race([port.stop(attempt), deadline]);
+      return await Promise.race([runUnansweredStop(port, attempt), deadline]);
     } finally {
       cancel?.();
     }
@@ -183,14 +206,25 @@ export function createDispatcher(dependencies: DispatcherDependencies): Dispatch
       now: dependencies.clock.now(),
     });
 
-    dependencies.log(
-      `the attempt ${attempt.attemptId} of ${attempt.item} ended as ${returned.state}: the server no longer has the version ${attempt.version} that it started on`,
-    );
+    if (returned.state !== attempt.state) {
+      loggedStopFailures.delete(attempt.attemptId);
 
-    if (returned.stopFailure !== null) {
+      dependencies.log(
+        `the attempt ${attempt.attemptId} of ${attempt.item} ended as ${returned.state}: the server no longer has the version ${attempt.version} that it started on`,
+      );
+    }
+
+    if (
+      returned.stopFailure !== null &&
+      loggedStopFailures.get(attempt.attemptId) !== returned.stopFailure
+    ) {
       dependencies.log(
         `the stop of the attempt ${attempt.attemptId} of ${attempt.item} failed: ${returned.stopFailure}`,
       );
+
+      if (returned.state === attempt.state) {
+        loggedStopFailures.set(attempt.attemptId, returned.stopFailure);
+      }
     }
   };
 

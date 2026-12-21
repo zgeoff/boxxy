@@ -142,14 +142,17 @@ the version needs.
 
 When a live version exists and the attempt's own version is not loaded, dispatch asks the attempt's
 worker to stop the attempt. It finds the worker from the worker and function stored on the attempt,
-as the forget pass does, and waits at most a minute for the answer. A stop that fails, times out or
-finds no hosted worker is logged and does not keep the seat held.
+as the forget pass does, and waits at most a minute for the answer. When the stop fails or times
+out, dispatch logs the failure and keeps the attempt open with its seats held, because the run may
+still be going. A later pass asks again, but never while an earlier stop of the attempt has not
+answered. When no hosted worker can stop the attempt, dispatch logs that and returns it.
 
-Dispatch then returns the attempt with the reason `lost`, through the same write as every other
-return: the seats are freed, the item counts as changed so replay wants the run again, and the
-return counts against the recipe's `returnedMax`. The pool takes no backoff. The log line and the
-`attempt.returned` fact both name the attempt's version hash. The work the attempt did may run
-again. When a cancel committed under the attempt's key, the attempt settles as `cancelled`.
+Once the worker answers the stop, dispatch returns the attempt with the reason `lost`, through the
+same write as every other return: the seats are freed, the item counts as changed so replay wants
+the run again, and the return counts against the recipe's `returnedMax`. The pool takes no backoff.
+The log line and the `attempt.returned` fact both name the attempt's version hash. The work the
+attempt did may run again. When a cancel committed under the attempt's key, the attempt settles as
+`cancelled`.
 
 With no live version, dispatch leaves the attempt alone. The server may still be waiting for its
 first put, and a return would throw away work that a later put of the version can carry on.
