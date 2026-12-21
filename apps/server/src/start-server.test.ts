@@ -1,4 +1,6 @@
 import { expect, onTestFinished, spyOn, test } from 'bun:test';
+import type { DispatchStore } from '@boxxy/dispatch';
+import { buildMockUsage } from '@boxxy/dispatch/test-utils/build-mock-usage';
 import { createScriptedSink } from '@boxxy/dispatch/test-utils/create-scripted-sink';
 import { createScriptedWorker } from '@boxxy/dispatch/test-utils/create-scripted-worker';
 import {
@@ -11,9 +13,10 @@ import {
 } from '@boxxy/kit';
 import { hostFunction, hostReporter } from '@boxxy/kit/server';
 import type { Delivered, Delivery, Feed } from '@boxxy/kit/server';
-import type { StartOutcome } from '@boxxy/model';
+import type { Reading, StartOutcome, WorkerPort } from '@boxxy/model';
 import { createSQLiteStore } from '@boxxy/store-sqlite';
 import { createTestStoreDatabase } from '@boxxy/store-sqlite/test-utils/create-test-store-database';
+import { seedBrokenVersions } from '@boxxy/store-sqlite/test-utils/seed-broken-versions';
 import { buildNoteDeployment } from '@boxxy/versions/test-utils/build-note-deployment';
 import { buildSourceBundler } from '@boxxy/versions/test-utils/build-source-bundler';
 import { createORPCClient } from '@orpc/client';
@@ -60,6 +63,80 @@ async function setupTest() {
   // the writer's answers to its starts, read when the test starts the server
   const writerStarts: StartOutcome[] = [];
 
+  // The writer of a test that restarts the server. It stands for a system outside the server, which
+  // keeps its attempts across a restart, and answers each read with `reading`.
+  const outside: {
+    isHosting: boolean;
+    reading: Reading;
+    reads: number;
+    stops: string[];
+    useFastLoops: boolean;
+  } = {
+    isHosting: false,
+    reading: { kind: 'going', lastActivityAt: 1, usage: buildMockUsage() },
+    reads: 0,
+    stops: [],
+    useFastLoops: false,
+  };
+
+  const outsideWriter: WorkerPort = {
+    start: () => Promise.resolve({ kind: 'started', session: 'ses_1', recorded: {} }),
+    read: () => {
+      outside.reads += 1;
+
+      return Promise.resolve(outside.reading);
+    },
+    stop: (attempt) => {
+      outside.stops.push(attempt.attemptId);
+
+      return Promise.resolve('stopped');
+    },
+    forget: () => Promise.resolve('forgotten'),
+  };
+
+  // what the server asked of the store, and whether a save is to fail
+  const order = { reloaded: false, readsBeforeReload: 0, failWrites: false };
+
+  const watchedStore: DispatchStore = {
+    withTransaction: (work) =>
+      store.withTransaction((transaction) =>
+        work({
+          ...transaction,
+          readOpenAttempts: (item) => {
+            if (!order.reloaded) {
+              order.readsBeforeReload += 1;
+            }
+
+            return transaction.readOpenAttempts(item);
+          },
+          readKeptVersions: async (reporters) => {
+            const kept = await transaction.readKeptVersions(reporters);
+
+            // A pass that starts before the load ends has the time to read the open attempts.
+            for (let turn = 0; turn < 200; turn += 1) {
+              await new Promise<void>((resolve) => {
+                setImmediate(resolve);
+              });
+            }
+
+            return kept;
+          },
+          removeUnusedVersions: async (reporters) => {
+            await transaction.removeUnusedVersions(reporters);
+
+            order.reloaded = true;
+          },
+          writeLiveVersion: (version) =>
+            order.failWrites
+              ? Promise.reject(new Error('the disk is full'))
+              : transaction.writeLiveVersion(version),
+        }),
+      ),
+  };
+
+  // while true, the reporter answers retry to each delivery
+  const reporterDown = { value: false };
+
   const buildParts = (
     middleware: readonly Middleware[],
     sinks = [sink],
@@ -75,13 +152,18 @@ async function setupTest() {
         : { evaluatorCommandPrefix: options.evaluatorCommandPrefix }),
     },
     ...(options.evaluatorLimits === undefined ? {} : { evaluatorLimits: options.evaluatorLimits }),
-    store,
+    store: watchedStore,
     bundler: buildSourceBundler(),
     middleware,
+    ...(outside.useFastLoops && { loopIntervals: { dispatchMs: 20, sendMs: 20 } }),
     plugins: [
       {
         plugin: definePlugin({ name: 'writing', workers: [writer] }),
-        hosts: { writer: createScriptedWorker({ starts: writerStarts, readings: [] }) },
+        hosts: {
+          writer: outside.isHosting
+            ? outsideWriter
+            : createScriptedWorker({ starts: writerStarts, readings: [] }),
+        },
         functions: {},
         sinks,
       },
@@ -112,6 +194,10 @@ async function setupTest() {
         },
         reporters: {
           notify: hostReporter(notify, (delivery) => {
+            if (reporterDown.value) {
+              return Promise.resolve({ kind: 'retry', reason: 'the channel is down' });
+            }
+
             deliveries.push(delivery);
 
             return Promise.resolve({ kind: 'delivered' });
@@ -210,12 +296,64 @@ async function setupTest() {
     feedDelivers,
     buildFeed,
     buildNotingPlugin,
+    reporterDown,
     buildParts,
     start,
     readFacts: () =>
       store.withTransaction((transaction) =>
         transaction.readFacts({ after: 0, through: null, limit: 100 }),
       ),
+
+    // from now on, no saved bundle loads, as after a server upgrade that removed a plug-in
+    breakSavedVersions: (hash?: string) => {
+      const target = hash === undefined ? {} : { hash };
+
+      seedBrokenVersions(sqlite, target);
+    },
+
+    // from now on, the writer is a system outside the server, and the loops rest 20 ms
+    hostOutsideWriter: () => {
+      outside.isHosting = true;
+      outside.useFastLoops = true;
+    },
+
+    outside,
+    order,
+
+    // from now on, the outside writer answers each read as done, with a text and a tag
+    finishOutsideWork: () => {
+      outside.reading = {
+        kind: 'done',
+        outcome: 'drafted',
+        value: { text: 'hello', tag: 't' },
+        usage: buildMockUsage(),
+      };
+    },
+
+    // a commit of the note deployment; with outcomes, one that adds an outcome and an optional tag,
+    // which a put of the version without them would drop
+    buildNoteCommit: (widened: boolean) => {
+      const widenedOptions = {
+        outcomes:
+          '{ drafted: z.object({ text: z.string(), tag: z.string().optional() }), extra: z.object({}) }',
+      };
+
+      const options = widened ? widenedOptions : {};
+
+      return {
+        commit: '4be1c0de',
+        files: {
+          'deployment.js': buildNoteDeployment(options),
+          'prompts/draft.md': 'Draft the note.',
+        },
+      };
+    },
+
+    readSavedHashes: () =>
+      z
+        .array(z.object({ hash: z.string() }))
+        .parse(sqlite.query('SELECT hash FROM versions ORDER BY hash').all())
+        .map((row) => row.hash),
   };
 }
 
@@ -719,7 +857,7 @@ test('it files nothing under a key already filed, and says so', async () => {
   expect(again).toStrictEqual({ item: 'memo/1', filed: false });
 });
 
-test('it files nothing under a key already filed before a put after a restart, and says so', async () => {
+test('it files nothing under a key already filed before a restart, and says so', async () => {
   const ctx = await setupTest();
   const first = await ctx.start([]);
 
@@ -1943,7 +2081,7 @@ test.each([
   ['item.close', (client: Client) => client.item.close({ item: 'memo/1', reason: 'Not needed.' })],
   ['item.edit', (client: Client) => client.item.edit({ item: 'memo/1', title: 'Stamp twice' })],
 ])(
-  'it refuses %s on a live item before a put after a restart, and writes no fact',
+  'it refuses %s on a live item while no live version loaded after a restart, and writes no fact',
   async (_call, call) => {
     const ctx = await setupTest();
     const first = await ctx.start([]);
@@ -1960,6 +2098,9 @@ test.each([
     });
 
     await owner.item.file({ type: 'memo', key: 'memo/1', title: 'Stamp', fields: { text: 'hi' } });
+    await first.stop();
+
+    ctx.breakSavedVersions();
 
     const restarted = await ctx.start([]);
     const refusal = await call(restarted.client('owner')).catch((error: unknown) => error);
@@ -2792,5 +2933,394 @@ test('it stops each feed before the server stops, and finishes the delivery in h
     steps: ['start note-reported', 'stop note-reported'],
     answered: { kind: 'filed', items: ['note/Hi'] },
     after: { kind: 'retry', reason: 'the server is stopping' },
+  });
+});
+
+test('it collects the result of an attempt with the schema of the version it started on, after a restart on a newer live version', async () => {
+  const ctx = await setupTest();
+
+  ctx.hostOutsideWriter();
+
+  const first = await ctx.start([]);
+
+  const owner = first.client('owner');
+
+  const putA = await owner.versions.put(ctx.buildNoteCommit(false));
+
+  await owner.item.file({ type: 'note', key: 'note-1', title: 'A note', fields: { brief: 'hi' } });
+
+  await waitFor(async () => {
+    const why = await owner.item.why({ item: 'note-1' });
+
+    expect(why.wanted).toStrictEqual([expect.objectContaining({ state: 'going' })]);
+  });
+
+  const putB = await owner.versions.put(ctx.buildNoteCommit(true));
+
+  await first.stop();
+
+  const restarted = await ctx.start([]);
+
+  const again = restarted.client('owner');
+
+  ctx.finishOutsideWork();
+
+  const settled = await waitFor(async () => {
+    const pulled = await again.history.pull({ item: 'note-1' });
+
+    const attempt = pulled.entries.find((entry) => entry.kind === 'attempt');
+
+    invariant(attempt, 'the attempt has not settled');
+
+    return { version: attempt['version'], settled: attempt['settled'], value: attempt['value'] };
+  });
+
+  await again.item.file({ type: 'note', key: 'note-2', title: 'A note', fields: { brief: 'hi' } });
+
+  const next = await waitFor(async () => {
+    const pulled = await again.history.pull({ item: 'note-2' });
+
+    const attempt = pulled.entries.find((entry) => entry.kind === 'attempt');
+
+    invariant(attempt, 'the second attempt has not settled');
+
+    return { version: attempt['version'], value: attempt['value'] };
+  });
+
+  // the first version over the second would drop the added outcome, so a check refuses it
+  const putOfA = await again.versions
+    .put(ctx.buildNoteCommit(false))
+    .catch((error: unknown) => error);
+
+  expect({ settled, next, putOfA }).toStrictEqual({
+    settled: {
+      version: putA.hash,
+      settled: { kind: 'done', outcome: 'drafted' },
+      value: { text: 'hello' },
+    },
+    next: { version: putB.hash, value: { text: 'hello', tag: 't' } },
+    putOfA: expect.objectContaining({ code: 'version_refused' }),
+  });
+});
+
+test('it makes the saved live version live again after a restart with no put, and claims work on it', async () => {
+  const ctx = await setupTest();
+
+  ctx.hostOutsideWriter();
+
+  const first = await ctx.start([]);
+  const put = await first.client('owner').versions.put(ctx.buildNoteCommit(false));
+
+  await first.stop();
+
+  ctx.finishOutsideWork();
+
+  const restarted = await ctx.start([]);
+
+  const owner = restarted.client('owner');
+
+  await owner.item.file({ type: 'note', key: 'note-1', title: 'A note', fields: { brief: 'hi' } });
+
+  const settled = await waitFor(async () => {
+    const pulled = await owner.history.pull({ item: 'note-1' });
+
+    const attempt = pulled.entries.find((entry) => entry.kind === 'attempt');
+
+    invariant(attempt, 'the attempt has not settled');
+
+    return attempt['version'];
+  });
+
+  expect(settled).toBe(put.hash);
+});
+
+test('it loads the saved versions before any dispatch pass, so a healthy open attempt is never returned at start', async () => {
+  const ctx = await setupTest();
+
+  ctx.hostOutsideWriter();
+
+  const first = await ctx.start([]);
+
+  const owner = first.client('owner');
+
+  await owner.versions.put(ctx.buildNoteCommit(false));
+  await owner.item.file({ type: 'note', key: 'note-1', title: 'A note', fields: { brief: 'hi' } });
+
+  await waitFor(async () => {
+    const why = await owner.item.why({ item: 'note-1' });
+
+    expect(why.wanted).toStrictEqual([expect.objectContaining({ state: 'going' })]);
+  });
+
+  await first.stop();
+
+  const readsAtRestart = ctx.outside.reads;
+
+  ctx.order.reloaded = false;
+  ctx.order.readsBeforeReload = 0;
+
+  await ctx.start([]);
+
+  await waitFor(() => {
+    expect(ctx.outside.reads).toBeGreaterThan(readsAtRestart + 2);
+  });
+
+  const facts = await ctx.readFacts();
+
+  expect({
+    readsBeforeReload: ctx.order.readsBeforeReload,
+    returned: facts.filter((fact) => fact.type === 'attempt.returned'),
+    stops: ctx.outside.stops,
+  }).toStrictEqual({ readsBeforeReload: 0, returned: [], stops: [] });
+});
+
+test('it returns an attempt whose saved version no longer loads, asks its worker to stop it, and runs the work again on the live version', async () => {
+  const stderr = spyOn(process.stderr, 'write').mockImplementation(() => true);
+
+  onTestFinished(() => {
+    stderr.mockRestore();
+  });
+
+  const ctx = await setupTest();
+
+  ctx.hostOutsideWriter();
+
+  const first = await ctx.start([]);
+
+  const owner = first.client('owner');
+
+  const putA = await owner.versions.put(ctx.buildNoteCommit(false));
+
+  await owner.item.file({ type: 'note', key: 'note-1', title: 'A note', fields: { brief: 'hi' } });
+
+  await waitFor(async () => {
+    const why = await owner.item.why({ item: 'note-1' });
+
+    expect(why.wanted).toStrictEqual([expect.objectContaining({ state: 'going' })]);
+  });
+
+  const putB = await owner.versions.put(ctx.buildNoteCommit(true));
+
+  await first.stop();
+
+  ctx.breakSavedVersions(putA.hash);
+
+  const restarted = await ctx.start([]);
+
+  const again = restarted.client('owner');
+
+  ctx.finishOutsideWork();
+
+  const settled = await waitFor(async () => {
+    const pulled = await again.history.pull({ item: 'note-1' });
+
+    const attempt = pulled.entries.find((entry) => entry.kind === 'attempt');
+
+    invariant(attempt, 'the work has not run again');
+
+    return { version: attempt['version'], value: attempt['value'] };
+  });
+
+  const facts = await ctx.readFacts();
+
+  const returned = facts.filter((fact) => fact.type === 'attempt.returned');
+  const lines = stderr.mock.calls.flat().map(String);
+
+  expect({
+    settled,
+    returned: returned.map((fact) => ({ reason: fact.reason, version: fact.version })),
+    stopped: ctx.outside.stops.length,
+    loadLog: lines.filter((line) => line.startsWith('the saved version')),
+  }).toStrictEqual({
+    settled: { version: putB.hash, value: { text: 'hello', tag: 't' } },
+    returned: [{ reason: 'lost', version: putA.hash }],
+    stopped: 1,
+    loadLog: [expect.stringContaining(putA.hash)],
+  });
+});
+
+test('it leaves an open attempt alone when the saved live version no longer loads, and starts the server with no live version', async () => {
+  const stderr = spyOn(process.stderr, 'write').mockImplementation(() => true);
+
+  onTestFinished(() => {
+    stderr.mockRestore();
+  });
+
+  const ctx = await setupTest();
+
+  ctx.hostOutsideWriter();
+
+  const first = await ctx.start([]);
+
+  const owner = first.client('owner');
+
+  const put = await owner.versions.put(ctx.buildNoteCommit(false));
+
+  await owner.item.file({ type: 'note', key: 'note-1', title: 'A note', fields: { brief: 'hi' } });
+
+  await waitFor(async () => {
+    const why = await owner.item.why({ item: 'note-1' });
+
+    expect(why.wanted).toStrictEqual([expect.objectContaining({ state: 'going' })]);
+  });
+
+  await first.stop();
+
+  ctx.breakSavedVersions(put.hash);
+
+  const readsAtRestart = ctx.outside.reads;
+
+  const restarted = await ctx.start([]);
+
+  const filed = await restarted
+    .client('owner')
+    .item.file({ type: 'note', key: 'note-2', title: 'A note', fields: { brief: 'hi' } })
+    .catch((error: unknown) => error);
+
+  const facts = await ctx.readFacts();
+
+  expect({
+    filed,
+    reads: ctx.outside.reads - readsAtRestart,
+    returned: facts.filter((fact) => fact.type === 'attempt.returned'),
+    saved: ctx.readSavedHashes(),
+  }).toStrictEqual({
+    filed: expect.objectContaining({ code: 'SERVICE_UNAVAILABLE' }),
+    reads: 0,
+    returned: [],
+    saved: [put.hash],
+  });
+});
+
+test('it removes at start each saved version that is neither live nor the version of an open attempt', async () => {
+  const ctx = await setupTest();
+
+  ctx.hostOutsideWriter();
+
+  const first = await ctx.start([]);
+
+  const owner = first.client('owner');
+
+  const putA = await owner.versions.put(ctx.buildNoteCommit(false));
+
+  await owner.item.file({ type: 'note', key: 'note-1', title: 'A note', fields: { brief: 'hi' } });
+
+  await waitFor(async () => {
+    const why = await owner.item.why({ item: 'note-1' });
+
+    expect(why.wanted).toStrictEqual([expect.objectContaining({ state: 'going' })]);
+  });
+
+  const putB = await owner.versions.put(ctx.buildNoteCommit(true));
+
+  const commitC = ctx.buildNoteCommit(true);
+
+  const putC = await owner.versions.put({
+    ...commitC,
+    files: { ...commitC.files, 'prompts/draft.md': 'Draft the note in one line.' },
+  });
+
+  const savedBefore = ctx.readSavedHashes();
+
+  await first.stop();
+  await ctx.start([]);
+
+  expect({ savedBefore, savedAfter: ctx.readSavedHashes() }).toStrictEqual({
+    savedBefore: [putA.hash, putB.hash, putC.hash].toSorted(),
+    savedAfter: [putA.hash, putC.hash].toSorted(),
+  });
+});
+
+test('it keeps the version of a fact that a hosted reporter has yet to be offered, and offers it after a restart', async () => {
+  const ctx = await setupTest();
+
+  ctx.reporterDown.value = true;
+
+  const first = await ctx.start([]);
+
+  const owner = first.client('owner');
+
+  const sendReport =
+    "async (item, steps, tools) => { tools.reports.status.send('status/1', { text: item.fields.text }); await tools.messages.next('goAhead'); return kit.end('done'); }";
+
+  const putA = await owner.versions.put({
+    commit: '4be1c0de',
+    files: { 'deployment.js': buildStampDeployment({ run: sendReport }) },
+  });
+
+  await owner.item.file({ type: 'memo', key: 'memo/1', title: 'Stamp', fields: { text: 'hi' } });
+
+  await waitFor(async () => {
+    const facts = await ctx.readFacts();
+
+    expect(facts.some((fact) => fact.type === 'report.sent')).toBe(true);
+  });
+
+  const putB = await owner.versions.put({
+    commit: '5cd2e0ef',
+    files: {
+      'deployment.js': buildStampDeployment({ run: sendReport.replace('done', 'finished') }),
+    },
+  });
+
+  await first.stop();
+
+  ctx.reporterDown.value = false;
+
+  await ctx.start([]);
+
+  await waitFor(() => {
+    expect(ctx.deliveries).toHaveLength(1);
+  });
+
+  expect({
+    saved: ctx.readSavedHashes(),
+    delivered: ctx.deliveries.map((each) => each.kind),
+  }).toStrictEqual({
+    saved: [putA.hash, putB.hash].toSorted(),
+    delivered: ['report'],
+  });
+});
+
+test('it fails a put whose save fails, and keeps the live version where it was', async () => {
+  const ctx = await setupTest();
+
+  ctx.hostOutsideWriter();
+
+  const server = await ctx.start([]);
+
+  const owner = server.client('owner');
+
+  const putA = await owner.versions.put(ctx.buildNoteCommit(false));
+
+  ctx.order.failWrites = true;
+
+  const refused = await owner.versions
+    .put(ctx.buildNoteCommit(true))
+    .catch((error: unknown) => error);
+
+  ctx.order.failWrites = false;
+
+  ctx.finishOutsideWork();
+
+  await owner.item.file({ type: 'note', key: 'note-1', title: 'A note', fields: { brief: 'hi' } });
+
+  const version = await waitFor(async () => {
+    const pulled = await owner.history.pull({ item: 'note-1' });
+
+    const attempt = pulled.entries.find((entry) => entry.kind === 'attempt');
+
+    invariant(attempt, 'the attempt has not settled');
+
+    return attempt['version'];
+  });
+
+  // the first version over the widened one would drop an outcome, which a check refuses
+  const again = await owner.versions.put(ctx.buildNoteCommit(false));
+
+  expect({ refused, version, again: again.hash }).toStrictEqual({
+    refused: expect.objectContaining({ code: 'INTERNAL_SERVER_ERROR' }),
+    version: putA.hash,
+    again: putA.hash,
   });
 });

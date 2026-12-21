@@ -93,6 +93,7 @@ async function setupTest() {
     },
     judges: [],
     acceptsDrafts: true,
+    writeLive: () => Promise.resolve(),
   });
 
   // true: each transaction fails

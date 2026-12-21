@@ -38,8 +38,10 @@ concurrently.
 
 Use the claimed version for the recipe, worker settings, files, timeout, and outcome schemas
 throughout the attempt. Dispatch rebuilds the start request with the stored run input and the item's
-current context. If the server lacks the claimed version, dispatch leaves the attempt open with its
-seats held. If a tick throws, dispatch logs the error and moves on to the other attempts.
+current context. If the server has not loaded the claimed version, dispatch
+[returns the attempt](#returning-an-attempt-whose-version-the-server-lost), or leaves it where it is
+while no version is live. If a tick throws, dispatch logs the error and moves on to the other
+attempts.
 
 ## Uncertain starts
 
@@ -131,6 +133,31 @@ resuming. When you accept a deployment, you cannot check the repo of a future ru
 the host's settings will still match. Keep the start checks on the resume path because permission to
 run again depends on those checks even when the session is on disk.
 
+## Returning an attempt whose version the server lost
+
+The server stores each version that an open attempt was claimed under and loads it again at start,
+as [deployment versions](../deployment/versions.md#loading-again-after-a-restart) says. An open
+attempt can still have no loaded version, for example when a server upgrade removed a plug-in that
+the version needs.
+
+When a live version exists and the attempt's own version is not loaded, dispatch asks the attempt's
+worker to stop the attempt. It finds the worker from the worker and function stored on the attempt,
+as the forget pass does, and waits at most a minute for the answer. When the stop fails or times
+out, dispatch logs the failure and keeps the attempt open with its seats held, because the run may
+still be going. A later pass asks again, but never while an earlier stop of the attempt has not
+answered, and a stop that answers after its deadline counts on the next pass. When no hosted worker
+can stop the attempt, dispatch logs that and returns it.
+
+Once the worker answers the stop, dispatch returns the attempt with the reason `lost`, through the
+same write as every other return: the seats are freed, the item counts as changed so replay wants
+the run again, and the return counts against the recipe's `returnedMax`. The pool takes no backoff.
+The log line and the `attempt.returned` fact both name the attempt's version hash. The work the
+attempt did may run again. When a cancel committed under the attempt's key, the attempt settles as
+`cancelled`.
+
+With no live version, dispatch leaves the attempt alone. The server may still be waiting for its
+first put, and a return would throw away work that a later put of the version can carry on.
+
 ## Forgetting an ended item's attempts
 
 Dispatch asks each attempt's worker to forget it once the item has ended and none of the item's
@@ -145,10 +172,10 @@ Dispatch calls the worker outside any store transaction, then marks the attempt 
 worker answers `forgotten` or `absent`. The store keeps every attempt still to forget, so dispatch
 forgets an item that ended before a restart. When all the item's attempts had closed by the restart,
 the first pass after it asks their workers to forget them. When one was still open, dispatch moves
-that attempt on only once the server holds the attempt's claimed version again, as
-[Claims and worker calls](#claims-and-worker-calls) says, so the item's forget waits for a put of
-that version. When the server stops between the worker's answer and the mark, the next pass calls
-the worker again, and the worker answers `absent`.
+that attempt on once the server has loaded the attempt's claimed version again, as
+[Claims and worker calls](#claims-and-worker-calls) says, or returns it when that version failed to
+load, so the item's forget waits for that tick. When the server stops between the worker's answer
+and the mark, the next pass calls the worker again, and the worker answers `absent`.
 
 When the call throws or no plug-in hosts the stored worker, dispatch stores the failure on the
 attempt, and a later pass calls the worker again. When the worker gives no answer within a minute,

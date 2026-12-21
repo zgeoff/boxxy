@@ -6,9 +6,9 @@ type ForgetWorker =
   | { readonly kind: 'found'; readonly port: WorkerPort }
   | { readonly kind: 'missing'; readonly failure: string };
 
-// The worker to forget the attempt with, or the failure to store when there is none.
+// The worker named on an attempt's row, or the failure to store when there is none.
 export function pickForgetWorker(
-  attempt: ForgettableAttempt,
+  attempt: Pick<ForgettableAttempt, 'worker' | 'function'>,
   findWorker: FindForgetWorker,
 ): ForgetWorker {
   if (attempt.worker === null) {

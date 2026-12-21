@@ -20,8 +20,8 @@ what it cost.
 
 ## Features
 
-- **[Durable workflows](./docs/architecture/work/flow-replay.md).** After a restart, reload your
-  deployment to pick up where you left off.
+- **[Durable workflows](./docs/architecture/work/flow-replay.md).** After a restart, the server
+  loads your deployment again and picks up where it left off.
 - **[Workers](./libs/kit/README.md).** Run functions, commands or Claude agents, or bring your own.
 - **[Recipes](./examples/deployment/src/flows/essay-flow.ts).** Change the model, prompt or worker
   without touching `run`.

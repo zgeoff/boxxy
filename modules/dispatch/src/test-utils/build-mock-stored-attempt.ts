@@ -11,6 +11,8 @@ export function buildMockStoredAttempt(overrides: Partial<StoredAttempt> = {}): 
     recipe: 'build-v1',
     try: false,
     version: 'v-hash-1',
+    worker: 'fn',
+    function: 'build',
     attempt: 1,
     input: { spec: 'Fix the parser' },
     pool: 'all',

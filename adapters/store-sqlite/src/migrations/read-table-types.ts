@@ -6,7 +6,7 @@ const tableNamesSchema = z.array(z.object({ name: z.string() }));
 const columnsSchema = z.array(
   z.object({
     name: z.string(),
-    type: z.enum(['TEXT', 'INTEGER']),
+    type: z.enum(['TEXT', 'INTEGER', 'BLOB']),
     notnull: z.literal([0, 1]),
   }),
 );
@@ -40,7 +40,7 @@ interface TableColumns {
   readonly columns: z.output<typeof columnsSchema>;
 }
 
-const columnTypes = { TEXT: 'string', INTEGER: 'number' } as const;
+const columnTypes = { TEXT: 'string', INTEGER: 'number', BLOB: 'Uint8Array' } as const;
 
 function buildTableTypes(tables: readonly TableColumns[]): string {
   const lines = tables.flatMap((table) => [

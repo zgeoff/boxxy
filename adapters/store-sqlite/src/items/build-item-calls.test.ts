@@ -71,6 +71,7 @@ async function setupTest() {
     },
     judges: [],
     acceptsDrafts: false,
+    writeLive: () => Promise.resolve(),
   });
 
   const read = <T>(work: (transaction: StoreTransaction) => Promise<T>) =>

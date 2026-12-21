@@ -60,6 +60,22 @@ export interface AttemptTickInput {
   ) => Promise<Result<unknown, readonly string[]>>;
 }
 
+export interface AttemptReturnInput extends AttemptEndInput {
+  readonly reason: ReturnReason;
+}
+
+// Returns an open attempt through the write path of a tick: the item is marked stale, the seats are
+// freed, no pool backs off, and a cancel that committed first settles the attempt as `cancelled`.
+// Returns the attempt's state after the write.
+export function runAttemptReturn(input: AttemptReturnInput): Promise<AttemptState> {
+  return writeEnd(input, {
+    kind: 'return',
+    reason: input.reason,
+    usage: input.attempt.usage,
+    backoff: false,
+  });
+}
+
 // Moves one open attempt on by one call to its worker, and returns its state after the tick. Each
 // write runs in its own store transaction, which reads the attempt again, so a cancel that
 // committed first settles the attempt as `cancelled`.
@@ -234,6 +250,8 @@ function toHosted(attempt: StoredAttempt): HostedAttempt {
   return { attemptId: attempt.attemptId, session: attempt.session };
 }
 
+type AttemptEndInput = Pick<AttemptTickInput, 'store' | 'attempt' | 'now'>;
+
 type AttemptEnd =
   | {
       readonly kind: 'settle';
@@ -251,7 +269,7 @@ type AttemptEnd =
 
 // Settles or returns the attempt in one transaction, after reading it again. A cancel that
 // committed first settles it as `cancelled`, with the usage this end carries.
-function writeEnd(input: AttemptTickInput, end: AttemptEnd): Promise<AttemptState> {
+function writeEnd(input: AttemptEndInput, end: AttemptEnd): Promise<AttemptState> {
   return input.store.withTransaction(async (transaction) => {
     const current = await readCurrent(transaction, input.attempt.attemptId);
 

@@ -1,5 +1,11 @@
 import { expect, test } from 'bun:test';
-import type { EvaluatorHost, EvaluatorLoad, EvaluatorReply, EvaluatorRequest } from '@boxxy/engine';
+import type {
+  EvaluatorHost,
+  EvaluatorLoad,
+  EvaluatorReply,
+  EvaluatorRequest,
+  SavedVersion,
+} from '@boxxy/engine';
 import { definePlugin, defineWorker } from '@boxxy/kit';
 import type { HistoryEntry } from '@boxxy/model';
 import invariant from 'tiny-invariant';
@@ -12,6 +18,20 @@ import { createInProcessHost } from './test-utils/create-in-process-host.ts';
 
 function setupTest() {
   const inProcessHost = createInProcessHost();
+
+  // the versions the server saved, and whether the next save fails
+  const saved: SavedVersion[] = [];
+  let isSaveFailing = false;
+
+  const writeLive = (version: SavedVersion): Promise<void> => {
+    if (isSaveFailing) {
+      return Promise.reject(new Error('the store is full'));
+    }
+
+    saved.push(version);
+
+    return Promise.resolve();
+  };
 
   // true once every later evaluate, route and order request is answered as timed out
   let isTimingOut = false;
@@ -43,6 +63,7 @@ function setupTest() {
     },
     judges: [],
     acceptsDrafts: false,
+    writeLive,
   });
 
   // the same, on a server whose configuration accepts drafts
@@ -58,6 +79,7 @@ function setupTest() {
     },
     judges: [],
     acceptsDrafts: true,
+    writeLive,
   });
 
   // puts a live version whose one source `note-source` files with `file` as its source text, on a
@@ -75,6 +97,7 @@ function setupTest() {
       },
       judges: [],
       acceptsDrafts: false,
+      writeLive,
     });
 
     const put = await sourced.put({
@@ -102,9 +125,43 @@ function setupTest() {
 
   return {
     host,
+    saved,
+    writeLive,
     versions,
     accepting,
     putSourced,
+
+    // an outcome added beside `drafted`, which a put of the version without it would drop
+    widenedOutcomes: '{ drafted: z.object({ text: z.string() }), other: z.object({}) }',
+
+    buildFiles: (options: Parameters<typeof buildNoteDeployment>[0] = {}) =>
+      buildSourceFiles({
+        'deployment.js': buildNoteDeployment(options),
+        'prompts/draft.md': 'Draft the note.',
+      }),
+
+    // whether each later save rejects
+    failSaves: (isFailing: boolean) => {
+      isSaveFailing = isFailing;
+    },
+
+    // the server's versions after it started again, with nothing in memory
+    restart: () => ({
+      versions: createVersions({
+        bundler: buildSourceBundler(),
+        host,
+        installed: {
+          workers: ['writer'],
+          functions: [],
+          processes: [],
+          reporters: ['notify'],
+          events: [],
+        },
+        judges: [],
+        acceptsDrafts: false,
+        writeLive,
+      }),
+    }),
 
     // from now on, the host answers each evaluate, route and order request as timed out at 100 ms
     timeOutRequests: () => {
@@ -356,6 +413,7 @@ test('it returns the kit faults of a deployment that fails the check, and stops 
     installed: { workers: [], functions: [], processes: [], reporters: [], events: [] },
     judges: [],
     acceptsDrafts: false,
+    writeLive: ctx.writeLive,
   });
 
   const put = await versions.put({
@@ -387,6 +445,7 @@ test('it returns the refusal of the plug-in that hosts a recipe worker, and keep
       },
     ],
     acceptsDrafts: false,
+    writeLive: ctx.writeLive,
   });
 
   const put = await versions.put({
@@ -1066,6 +1125,7 @@ test('it refuses a put whose source waits on an event that no plug-in feeds', as
     installed: { workers: ['writer'], functions: [], processes: [], reporters: [], events: [] },
     judges: [],
     acceptsDrafts: false,
+    writeLive: () => Promise.resolve(),
   });
 
   const put = await versions.put({
@@ -1199,5 +1259,261 @@ test('it faults a fire that a lost evaluator answers as evaluator-lost', async (
   expect(fired).toStrictEqual({
     ok: false,
     failure: { kind: 'evaluator-lost', message: 'the evaluator exited with code 1' },
+  });
+});
+
+test('it saves the bundle and the files of a commit before it makes the version live', async () => {
+  const ctx = setupTest();
+
+  const put = await ctx.versions.put({ commit: '4be1c0de', files: ctx.buildFiles() });
+
+  invariant(put.ok, 'the put was refused');
+
+  expect(ctx.saved).toStrictEqual([
+    {
+      hash: put.value.hash,
+      bundle: new TextEncoder().encode(buildNoteDeployment()),
+      files: new Map([['prompts/draft.md', 'Draft the note.']]),
+    },
+  ]);
+});
+
+test('it saves no draft', async () => {
+  const ctx = setupTest();
+
+  await ctx.accepting.put({ commit: null, files: ctx.buildFiles() });
+
+  expect(ctx.saved).toStrictEqual([]);
+});
+
+test('it saves a draft version when a commit puts the same files', async () => {
+  const ctx = setupTest();
+
+  const draft = await ctx.accepting.put({ commit: null, files: ctx.buildFiles() });
+
+  await ctx.accepting.put({ commit: '4be1c0de', files: ctx.buildFiles() });
+
+  invariant(draft.ok, 'the draft put was refused');
+
+  expect(ctx.saved).toStrictEqual([
+    {
+      hash: draft.value.hash,
+      bundle: new TextEncoder().encode(buildNoteDeployment()),
+      files: new Map([['prompts/draft.md', 'Draft the note.']]),
+    },
+  ]);
+});
+
+test('it fails a put whose save fails, and keeps the live version the put would have replaced', async () => {
+  const ctx = setupTest();
+
+  await ctx.versions.put({ commit: '4be1c0de', files: ctx.buildFiles() });
+
+  ctx.failSaves(true);
+
+  const widened = ctx.versions.put({
+    commit: '9a7f3e21',
+    files: ctx.buildFiles({ outcomes: ctx.widenedOutcomes }),
+  });
+
+  const failure = await widened.catch((error: unknown) => error);
+
+  expect(failure).toStrictEqual(new Error('the store is full'));
+
+  ctx.failSaves(false);
+
+  // a put of the first version over the widened one would drop an outcome, which a check refuses
+  const again = await ctx.versions.put({ commit: '4be1c0de', files: ctx.buildFiles() });
+
+  expect({
+    again: again.ok,
+    saved: ctx.saved.length,
+    stopped: ctx.host.stoppedCount(),
+  }).toStrictEqual({
+    again: true,
+    saved: 2,
+    stopped: 2,
+  });
+});
+
+test('it loads a saved version under its saved hash and files, and makes the live one live', async () => {
+  const ctx = setupTest();
+
+  const put = await ctx.versions.put({ commit: '4be1c0de', files: ctx.buildFiles() });
+
+  invariant(put.ok, 'the put was refused');
+
+  const restarted = ctx.restart();
+
+  const reloaded = await restarted.versions.reload({ saved: ctx.saved, liveHash: put.value.hash });
+
+  const putHash = put.value.hash;
+  const found = restarted.versions.find(putHash);
+
+  expect({ reloaded, found }).toStrictEqual({
+    reloaded: { live: put.value, failures: [] },
+    found: put.value,
+  });
+});
+
+test('it keeps a reloaded version under the hash it was saved with', async () => {
+  const ctx = setupTest();
+
+  const put = await ctx.versions.put({ commit: '4be1c0de', files: ctx.buildFiles() });
+
+  invariant(put.ok, 'the put was refused');
+
+  const restarted = ctx.restart();
+
+  await restarted.versions.reload({
+    saved: [
+      {
+        hash: 'saved-before-an-upgrade',
+        bundle: new TextEncoder().encode(buildNoteDeployment()),
+        files: new Map(),
+      },
+    ],
+    liveHash: null,
+  });
+
+  expect(restarted.versions.find('saved-before-an-upgrade')).toStrictEqual({
+    ...put.value,
+    hash: 'saved-before-an-upgrade',
+    files: new Map(),
+  });
+});
+
+test('it checks the next put against the contracts of the reloaded live version', async () => {
+  const ctx = setupTest();
+
+  const put = await ctx.versions.put({ commit: '4be1c0de', files: ctx.buildFiles() });
+
+  invariant(put.ok, 'the put was refused');
+
+  const restarted = ctx.restart();
+
+  await restarted.versions.reload({ saved: ctx.saved, liveHash: put.value.hash });
+
+  const narrowed = await restarted.versions.put({
+    commit: '9a7f3e21',
+    files: ctx.buildFiles({ outcomes: '{ drafted: z.object({ text: z.number() }) }' }),
+  });
+
+  expect(narrowed).toStrictEqual({
+    ok: false,
+    failure: [
+      { kind: 'outcome-narrowed', step: 'draft', outcome: 'drafted', path: expect.any(String) },
+    ],
+  });
+});
+
+test('it loads an older version beside a newer live one that a put of the older would be refused for', async () => {
+  const ctx = setupTest();
+
+  const older = await ctx.versions.put({ commit: '4be1c0de', files: ctx.buildFiles() });
+
+  const newer = await ctx.versions.put({
+    commit: '9a7f3e21',
+    files: ctx.buildFiles({ outcomes: ctx.widenedOutcomes }),
+  });
+
+  invariant(older.ok && newer.ok, 'a put was refused');
+
+  const restarted = ctx.restart();
+
+  const reloaded = await restarted.versions.reload({
+    saved: ctx.saved,
+    liveHash: newer.value.hash,
+  });
+
+  const putOfOlder = await ctx.versions.put({ commit: '5d2e8a10', files: ctx.buildFiles() });
+
+  const olderHash = older.value.hash;
+  const foundOlder = restarted.versions.find(olderHash);
+
+  expect({
+    putOfOlder: putOfOlder.ok,
+    live: reloaded.live?.hash,
+    failures: reloaded.failures,
+    older: foundOlder?.hash,
+  }).toStrictEqual({
+    putOfOlder: false,
+    live: newer.value.hash,
+    failures: [],
+    older: older.value.hash,
+  });
+});
+
+test('it reports a saved version that does not load, and keeps the others', async () => {
+  const ctx = setupTest();
+
+  const put = await ctx.versions.put({ commit: '4be1c0de', files: ctx.buildFiles() });
+
+  invariant(put.ok, 'the put was refused');
+
+  const restarted = ctx.restart();
+
+  const reloaded = await restarted.versions.reload({
+    saved: [
+      {
+        hash: 'broken',
+        bundle: new TextEncoder().encode('throw new Error("gone")'),
+        files: new Map(),
+      },
+      ...ctx.saved,
+    ],
+    liveHash: 'broken',
+  });
+
+  const foundBroken = restarted.versions.find('broken');
+  const putHash = put.value.hash;
+  const foundOther = restarted.versions.find(putHash);
+
+  expect({
+    live: reloaded.live,
+    failures: reloaded.failures,
+    broken: foundBroken,
+    other: foundOther?.hash,
+  }).toStrictEqual({
+    live: null,
+    failures: [{ hash: 'broken', reason: expect.stringContaining('gone') }],
+    broken: null,
+    other: put.value.hash,
+  });
+});
+
+test('it refuses to reload a saved version whose recipe a plug-in judge refuses', async () => {
+  const ctx = setupTest();
+  const writer = defineWorker({ name: 'writer', settings: z.object({ prompt: z.string() }) });
+
+  const put = await ctx.versions.put({ commit: '4be1c0de', files: ctx.buildFiles() });
+
+  invariant(put.ok, 'the put was refused');
+
+  const restarted = createVersions({
+    bundler: buildSourceBundler(),
+    host: ctx.host,
+    installed: {
+      workers: ['writer'],
+      functions: [],
+      processes: [],
+      reporters: ['notify'],
+      events: [],
+    },
+    judges: [
+      {
+        plugin: definePlugin({ name: 'writing', workers: [writer] }),
+        refuseRecipe: () => 'writer writes no draft',
+      },
+    ],
+    acceptsDrafts: false,
+    writeLive: ctx.writeLive,
+  });
+
+  const reloaded = await restarted.reload({ saved: ctx.saved, liveHash: put.value.hash });
+
+  expect({ live: reloaded.live, failures: reloaded.failures }).toStrictEqual({
+    live: null,
+    failures: [{ hash: put.value.hash, reason: expect.stringContaining('writer writes no draft') }],
   });
 });
