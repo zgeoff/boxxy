@@ -6,6 +6,7 @@ import { sql } from 'kysely';
 import type { ExpressionBuilder, Kysely, Selectable } from 'kysely';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
+import { openAttemptStates } from '../constants.ts';
 import { parseJSON } from '../parse-json.ts';
 import type { StoreTables } from '../types.ts';
 import { writeChange } from '../write-change.ts';
@@ -25,8 +26,6 @@ type ItemCalls = Pick<
   | 'readFilings'
   | 'readGoing'
 >;
-
-const openStates = ['starting', 'reconciling', 'running', 'closing'] as const;
 
 const awaitingRowSchema = z.object({
   key: z.string(),
@@ -202,7 +201,7 @@ export function buildItemCalls(db: Kysely<StoreTables>): ItemCalls {
         .selectFrom('attempts')
         .select(['key', 'step'])
         .where('item', '=', item)
-        .where('state', 'in', openStates)
+        .where('state', 'in', openAttemptStates)
         .orderBy('claimed_at')
         .execute();
 

@@ -12,6 +12,8 @@ test('it builds a running attempt with the overrides given', () => {
     recipe: 'build-v1',
     try: false,
     version: 'v-hash-1',
+    worker: 'fn',
+    function: 'build',
     attempt: 1,
     input: { spec: 'Fix the parser' },
     pool: 'all',

@@ -62,3 +62,33 @@ test('it throws on a read the script has no answer left for', () => {
 
   expect(() => worker.read({ attemptId: 'at_1', session: null })).toThrow(/no answer left/u);
 });
+
+test('it answers each stop with the script, then stopped once the script runs out', async () => {
+  const worker = createScriptedWorker({
+    starts: [],
+    readings: [],
+    stops: [new Error('the host is down'), 'absent'],
+  });
+
+  const answers = await Promise.allSettled([
+    worker.stop({ attemptId: 'at_1', session: 'ses_1' }),
+    worker.stop({ attemptId: 'at_1', session: 'ses_1' }),
+    worker.stop({ attemptId: 'at_1', session: 'ses_1' }),
+  ]);
+
+  expect(answers).toStrictEqual([
+    { status: 'rejected', reason: new Error('the host is down') },
+    { status: 'fulfilled', value: 'absent' },
+    { status: 'fulfilled', value: 'stopped' },
+  ]);
+});
+
+test('it leaves a stop the script answers never unanswered, and answers the next', async () => {
+  const worker = createScriptedWorker({ starts: [], readings: [], stops: ['never', 'absent'] });
+  const first = worker.stop({ attemptId: 'at_1', session: 'ses_1' });
+
+  const second = await worker.stop({ attemptId: 'at_2', session: 'ses_2' });
+  const firstAnswer = await Promise.race([first, Promise.resolve('unanswered')]);
+
+  expect({ firstAnswer, second }).toStrictEqual({ firstAnswer: 'unanswered', second: 'absent' });
+});

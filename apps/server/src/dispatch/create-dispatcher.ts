@@ -5,7 +5,9 @@ import {
   createEvaluationTimeouts,
   runAttemptTick,
   runForgets,
+  runLostVersionReturn,
   runRefresh,
+  shouldReturnLostVersion,
 } from '@boxxy/dispatch';
 import type { DispatchStore, StoredAttempt } from '@boxxy/dispatch';
 import { describeThrown } from '@boxxy/engine';
@@ -13,7 +15,7 @@ import type { Evaluator, Version, Versions } from '@boxxy/engine';
 import type { HostedAttempt, WorkerPort } from '@boxxy/model';
 import type { Clock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
-import { forgetDeadlineMs } from '../constants.ts';
+import { forgetDeadlineMs, stopDeadlineMs } from '../constants.ts';
 import type { HostedWorkers } from '../plugins/build-hosted-workers.ts';
 import type { LiveVersion } from '../versions/create-live-version.ts';
 import type { AwaitingFeed } from '../watch/create-awaiting-feed.ts';
@@ -39,9 +41,9 @@ export interface Dispatcher {
   readonly runPass: () => Promise<void>;
 }
 
-// Dispatch's loop over the store. Versions live only in the server's memory, so after a restart
-// the pass refreshes and claims nothing until a put makes a version live, and leaves an attempt
-// whose version the server no longer keeps where it is. A forget needs no version.
+// Dispatch's loop over the store. With no live version the pass refreshes and claims nothing, and
+// leaves an attempt whose version the server has not loaded where it is. With one, it returns such
+// an attempt. A forget needs no version.
 export function createDispatcher(dependencies: DispatcherDependencies): Dispatcher {
   const versions = dependencies.versions;
   const findVersion = versions.find;
@@ -146,8 +148,60 @@ export function createDispatcher(dependencies: DispatcherDependencies): Dispatch
     }
   };
 
-  const runTick = async (attempt: StoredAttempt): Promise<void> => {
+  // A stop that never answers frees the seat once its deadline passes, and a late stop is not
+  // called again, since the attempt is returned by then.
+  const runStop = async (
+    port: WorkerPort,
+    attempt: HostedAttempt,
+  ): Promise<'stopped' | 'absent'> => {
+    const late = new Error(`the worker gave no answer within ${stopDeadlineMs / 1000} s`);
+
+    let cancel: (() => void) | undefined;
+
+    const deadline = new Promise<never>((_resolve, reject) => {
+      cancel = dependencies.clock.schedule(() => {
+        reject(late);
+      }, stopDeadlineMs);
+    });
+
+    try {
+      return await Promise.race([port.stop(attempt), deadline]);
+    } finally {
+      cancel?.();
+    }
+  };
+
+  const runLostVersion = async (attempt: StoredAttempt): Promise<void> => {
+    const returned = await runLostVersionReturn({
+      store: dependencies.store,
+      attempt,
+      findWorker: (worker, runs) => {
+        const port = dependencies.workers.findWorker(worker, runs)?.port;
+
+        return port === undefined ? null : { ...port, stop: (hosted) => runStop(port, hosted) };
+      },
+      now: dependencies.clock.now(),
+    });
+
+    dependencies.log(
+      `the attempt ${attempt.attemptId} of ${attempt.item} ended as ${returned.state}: the server no longer has the version ${attempt.version} that it started on`,
+    );
+
+    if (returned.stopFailure !== null) {
+      dependencies.log(
+        `the stop of the attempt ${attempt.attemptId} of ${attempt.item} failed: ${returned.stopFailure}`,
+      );
+    }
+  };
+
+  const runTick = async (attempt: StoredAttempt, live: Version | null): Promise<void> => {
     const version = findVersion(attempt.version);
+
+    if (shouldReturnLostVersion({ liveLoaded: live !== null, versionLoaded: version !== null })) {
+      await runLostVersion(attempt);
+
+      return;
+    }
 
     if (version === null) {
       return;
@@ -223,7 +277,9 @@ export function createDispatcher(dependencies: DispatcherDependencies): Dispatch
       );
 
       for (const attempt of attempts) {
-        await runLogged(`the tick of the attempt ${attempt.attemptId}`, () => runTick(attempt));
+        await runLogged(`the tick of the attempt ${attempt.attemptId}`, () =>
+          runTick(attempt, live),
+        );
       }
 
       await runLogged('the forget', async () => {

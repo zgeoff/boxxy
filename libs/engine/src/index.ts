@@ -46,6 +46,7 @@ export type {
   ParseRequest,
   PutFault,
   RouteRequest,
+  SavedVersion,
   Version,
   VersionSource,
   Versions,

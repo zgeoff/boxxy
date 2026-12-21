@@ -115,4 +115,10 @@ export interface StoreTables {
     readonly end_value: string | null;
     readonly copy: string | null;
   };
+  readonly versions: {
+    readonly hash: string;
+    readonly bundle: Uint8Array;
+    readonly files: string;
+    readonly live: number;
+  };
 }

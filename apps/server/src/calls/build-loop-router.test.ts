@@ -5,6 +5,7 @@ import type { StartOutcome } from '@boxxy/model';
 import { createSQLiteStore } from '@boxxy/store-sqlite';
 import { createTestStoreDatabase } from '@boxxy/store-sqlite/test-utils/create-test-store-database';
 import { seedBodyInFields } from '@boxxy/store-sqlite/test-utils/seed-body-in-fields';
+import { seedBrokenVersions } from '@boxxy/store-sqlite/test-utils/seed-broken-versions';
 import { buildNoteDeployment } from '@boxxy/versions/test-utils/build-note-deployment';
 import { buildSourceBundler } from '@boxxy/versions/test-utils/build-source-bundler';
 import { createORPCClient } from '@orpc/client';
@@ -141,10 +142,15 @@ async function setupTest() {
       return z.object({ result: z.unknown() }).parse(body).result;
     },
 
-    // The server stops and starts again on the same store, so it keeps no version from before.
-    // Answers the new server's client.
-    restart: async () => {
+    // The server stops and starts again on the same store. Answers the new server's client. With
+    // `isSavedVersionBroken`, the saved bundle no longer loads, so the server starts with no live
+    // version.
+    restart: async (isSavedVersionBroken = false) => {
       await first.server.stop();
+
+      if (isSavedVersionBroken) {
+        seedBrokenVersions(sqlite);
+      }
 
       const second = await start();
 
@@ -671,7 +677,7 @@ test("it holds a copy whose later run continues a session that only the past ite
   });
 });
 
-test('it refuses a copy before the server keeps a live version again after a restart, and files nothing', async () => {
+test('it refuses a copy while the server has no live version after a restart, and files nothing', async () => {
   const ctx = await setupTest();
 
   const run =
@@ -679,7 +685,7 @@ test('it refuses a copy before the server keeps a live version again after a res
 
   await ctx.seed.pastItem(run);
 
-  const owner = await ctx.restart();
+  const owner = await ctx.restart(true);
 
   const draft = await owner.draft.put({
     files: {

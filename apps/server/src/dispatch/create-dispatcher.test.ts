@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { closeItem, fileItem } from '@boxxy/dispatch';
+import { cancelRun, closeItem, fileItem } from '@boxxy/dispatch';
 import { buildMockUsage } from '@boxxy/dispatch/test-utils/build-mock-usage';
 import { createScriptedWorker } from '@boxxy/dispatch/test-utils/create-scripted-worker';
 import { definePlugin } from '@boxxy/kit';
@@ -45,6 +45,7 @@ async function setupTest() {
     installed: { workers: ['writer'], functions: [], processes: [], reporters: [], events: [] },
     judges: [],
     acceptsDrafts: true,
+    writeLive: () => Promise.resolve(),
   };
 
   const versions = createVersions(versionsInput);
@@ -72,6 +73,55 @@ async function setupTest() {
 
   const dispatcher = startDispatcher(worker, versions, live);
 
+  const putLive = async (deployment = buildNoteDeployment()) => {
+    const put = await versions.put({
+      commit: '4be1c0de',
+      files: buildSourceFiles({
+        'deployment.js': deployment,
+        'prompts/draft.md': 'Draft the note.',
+      }),
+    });
+
+    invariant(put.ok, 'the put was refused');
+
+    live.set(put.value);
+
+    return put.value;
+  };
+
+  const fileNote = (key: string, liveHash: string) =>
+    fileItem({
+      store,
+      evaluator: versions,
+      item: { key, type: 'note', title: 'A note', body: null, fields: { brief: 'hi' } },
+      version: { kind: 'live' },
+      live: liveHash,
+      filedBy: { by: 'person', who: 'owner' },
+      try: null,
+      now: clock.now(),
+    });
+
+  // an attempt the live version's worker started, and its version
+  const startOpenAttempt = async () => {
+    const version = await putLive();
+
+    const started = createScriptedWorker({
+      starts: [{ kind: 'started', session: 'ses_1', recorded: {} }],
+      readings: [{ kind: 'going', lastActivityAt: 2000, usage: buildMockUsage() }],
+    });
+
+    await fileNote('note-1', version.hash);
+    await startDispatcher(started, versions, live).runPass();
+
+    const open = await store.withTransaction((transaction) => transaction.readOpenAttempts());
+
+    const [attempt] = open;
+
+    invariant(attempt, 'the pass opened no attempt');
+
+    return { version, attempt };
+  };
+
   return {
     store,
     clock,
@@ -89,33 +139,54 @@ async function setupTest() {
     restartDispatcher: (writer: WorkerPort) =>
       startDispatcher(writer, createVersions(versionsInput), createLiveVersion()),
 
-    putLive: async (deployment = buildNoteDeployment()) => {
-      const put = await versions.put({
-        commit: '4be1c0de',
+    // a dispatcher of a server that started again over the same store, with another version live
+    // and nothing else loaded
+    restartOnAnotherVersion: async (writer: WorkerPort) => {
+      const restartedVersions = createVersions({ ...versionsInput, host: createInProcessHost() });
+      const restartedLive = createLiveVersion();
+
+      const put = await restartedVersions.put({
+        commit: '9a7f3e21',
         files: buildSourceFiles({
-          'deployment.js': deployment,
-          'prompts/draft.md': 'Draft the note.',
+          'deployment.js': buildNoteDeployment(),
+          'prompts/draft.md': 'Draft the note in one line.',
         }),
       });
 
       invariant(put.ok, 'the put was refused');
 
-      live.set(put.value);
+      restartedLive.set(put.value);
 
-      return put.value;
+      return {
+        hash: put.value.hash,
+        dispatcher: startDispatcher(writer, restartedVersions, restartedLive),
+      };
     },
 
-    fileNote: (key: string, liveHash: string) =>
-      fileItem({
-        store,
-        evaluator: versions,
-        item: { key, type: 'note', title: 'A note', body: null, fields: { brief: 'hi' } },
-        version: { kind: 'live' },
-        live: liveHash,
-        filedBy: { by: 'person', who: 'owner' },
-        try: null,
-        now: clock.now(),
-      }),
+    cancelRun: (item: string, key: string, liveHash: string) =>
+      cancelRun({ store, item, key, live: liveHash, now: clock.now() }),
+
+    seed: { openAttempt: startOpenAttempt },
+
+    readAttemptState: async (attemptId: string) => {
+      const attempt = await store.withTransaction((transaction) =>
+        transaction.readAttempt(attemptId),
+      );
+
+      return attempt?.state;
+    },
+
+    readSeats: async () => {
+      const counts = await store.withTransaction((transaction) => transaction.readSeatCounts());
+
+      return Object.fromEntries(counts);
+    },
+
+    readStaleItems: () => store.withTransaction((transaction) => transaction.readStaleItems()),
+
+    putLive,
+
+    fileNote,
 
     closeItem: (key: string, liveHash: string) =>
       closeItem({ store, key, reason: 'no longer wanted', live: liveHash, now: clock.now() }),
@@ -447,4 +518,185 @@ test('it forgets, after a restart with no version live, an item that ended befor
   const attemptId = worker.requests[0]?.attemptId;
 
   expect(restarted.calls).toStrictEqual([`forget ${attemptId}`]);
+});
+
+test('it returns an open attempt whose version the server lost, with its seats freed and its worker asked to stop', async () => {
+  const ctx = await setupTest();
+  const open = await ctx.seed.openAttempt();
+
+  const restarted = createScriptedWorker({ starts: [], readings: [] });
+
+  const next = await ctx.restartOnAnotherVersion(restarted);
+  const seatsBefore = await ctx.readSeats();
+
+  await next.dispatcher.runPass();
+
+  const state = await ctx.readAttemptState(open.attempt.attemptId);
+  const seats = await ctx.readSeats();
+  const stale = await ctx.readStaleItems();
+
+  expect({
+    seatsBefore,
+    state,
+    seats,
+    stale,
+    calls: restarted.calls,
+    logs: ctx.logs,
+  }).toStrictEqual({
+    seatsBefore: { drafts: 1 },
+    state: 'returned',
+    seats: {},
+    stale: ['note-1'],
+    calls: [`stop ${open.attempt.attemptId}`],
+    logs: [
+      `the attempt ${open.attempt.attemptId} of note-1 ended as returned: the server no longer has the version ${open.version.hash} that it started on`,
+    ],
+  });
+});
+
+test('it wants the run of a returned attempt again, and claims it on the live version', async () => {
+  const ctx = await setupTest();
+  const open = await ctx.seed.openAttempt();
+
+  const restarted = createScriptedWorker({
+    starts: [{ kind: 'started', session: 'ses_2', recorded: {} }],
+    readings: [],
+  });
+
+  const next = await ctx.restartOnAnotherVersion(restarted);
+
+  await next.dispatcher.runPass();
+  await next.dispatcher.runPass();
+
+  const claimed = await ctx.readOpenAttempts();
+  const returned = await ctx.readAttemptState(open.attempt.attemptId);
+
+  expect({
+    claimed: claimed.map((each) => ({ version: each.version, number: each.attempt })),
+    returned,
+  }).toStrictEqual({ claimed: [{ version: next.hash, number: 2 }], returned: 'returned' });
+});
+
+test('it returns the attempt and logs the failure when its worker stop throws', async () => {
+  const ctx = await setupTest();
+  const open = await ctx.seed.openAttempt();
+
+  const restarted = createScriptedWorker({
+    starts: [],
+    readings: [],
+    stops: [new Error('the host is down')],
+  });
+
+  const next = await ctx.restartOnAnotherVersion(restarted);
+
+  await next.dispatcher.runPass();
+
+  const state = await ctx.readAttemptState(open.attempt.attemptId);
+  const seats = await ctx.readSeats();
+
+  expect({
+    state,
+    seats,
+    stopLog: ctx.logs.filter((line) => line.includes('stop of the attempt')),
+  }).toStrictEqual({
+    state: 'returned',
+    seats: {},
+    stopLog: [
+      `the stop of the attempt ${open.attempt.attemptId} of note-1 failed: the host is down`,
+    ],
+  });
+});
+
+test('it returns the attempt and leaves no deadline timer behind when its worker stop throws at once', async () => {
+  const ctx = await setupTest();
+  const open = await ctx.seed.openAttempt();
+
+  const restarted = {
+    ...createScriptedWorker({ starts: [], readings: [] }),
+    stop: (): never => {
+      throw new Error('the host is down');
+    },
+  };
+
+  const next = await ctx.restartOnAnotherVersion(restarted);
+
+  const timersBefore = ctx.clock.countPending();
+
+  await next.dispatcher.runPass();
+
+  expect({
+    state: await ctx.readAttemptState(open.attempt.attemptId),
+    timersLeft: ctx.clock.countPending() - timersBefore,
+  }).toStrictEqual({ state: 'returned', timersLeft: 0 });
+});
+
+test('it returns the attempt once the deadline passes on a worker stop that never answers', async () => {
+  const ctx = await setupTest();
+  const open = await ctx.seed.openAttempt();
+
+  const restarted = createScriptedWorker({ starts: [], readings: [], stops: ['never'] });
+
+  const next = await ctx.restartOnAnotherVersion(restarted);
+
+  let passed = false;
+
+  const passing = (async () => {
+    await next.dispatcher.runPass();
+
+    passed = true;
+  })();
+
+  await runClockUntil(ctx.clock, () => passed, { maxMs: 120_000 });
+  await passing;
+
+  const state = await ctx.readAttemptState(open.attempt.attemptId);
+  const seats = await ctx.readSeats();
+
+  expect({
+    state,
+    seats,
+    stopLog: ctx.logs.filter((line) => line.includes('stop of the attempt')),
+  }).toStrictEqual({
+    state: 'returned',
+    seats: {},
+    stopLog: [
+      `the stop of the attempt ${open.attempt.attemptId} of note-1 failed: the worker gave no answer within 60 s`,
+    ],
+  });
+});
+
+test('it leaves an attempt whose version the server lost where it is while no version is live', async () => {
+  const ctx = await setupTest();
+  const open = await ctx.seed.openAttempt();
+
+  const restarted = createScriptedWorker({ starts: [], readings: [] });
+
+  await ctx.restartDispatcher(restarted).runPass();
+
+  const state = await ctx.readAttemptState(open.attempt.attemptId);
+  const seats = await ctx.readSeats();
+
+  expect({ state, seats, calls: restarted.calls, logs: ctx.logs }).toStrictEqual({
+    state: 'running',
+    seats: { drafts: 1 },
+    calls: [],
+    logs: [],
+  });
+});
+
+test('it settles as cancelled an attempt whose version the server lost once a cancel committed', async () => {
+  const ctx = await setupTest();
+  const open = await ctx.seed.openAttempt();
+
+  const restarted = createScriptedWorker({ starts: [], readings: [] });
+
+  const next = await ctx.restartOnAnotherVersion(restarted);
+
+  await ctx.cancelRun('note-1', open.attempt.key, open.version.hash);
+  await next.dispatcher.runPass();
+
+  const state = await ctx.readAttemptState(open.attempt.attemptId);
+  const seats = await ctx.readSeats();
+
+  expect({ state, seats }).toStrictEqual({ state: 'cancelled', seats: {} });
 });
