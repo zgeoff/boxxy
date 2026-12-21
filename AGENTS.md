@@ -136,7 +136,7 @@ feature, such as a docs change, say so in your reply.
   memory on a small host.
 - lefthook fixes the staged files before a commit. Before a push, it lints the files your branch
   changes, runs the format check, the type check, the tests beside the changed files and
-  `turbo boundaries`, and runs the docs checks. Fix what it reports.
+  `turbo boundaries`, and runs the docs checks when you push a Markdown file. Fix what it reports.
 - CI runs the audit, the knip dead-code check, the type-aware lint and `bun run test` on every pull
   request.
 
