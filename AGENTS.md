@@ -22,7 +22,7 @@ These mistakes cost the most here:
 - [Verify before you hand off](#verify-before-you-hand-off): check each feature your change
   touches with `bun verify`, and publish the report.
 - [Packages](#packages): one exact version per dependency, in the root catalog.
-- [Checks](#checks): run the local checks before you push. The type-aware lint runs in CI only.
+- [Checks](#checks): rerun the tests you work on, and leave the rest to the pre-push hook and CI.
 - [Commits and pull requests](#commits-and-pull-requests): Conventional Commits, one PR per
   change, no attribution lines.
 - [Public repo](#public-repo): nothing from your machine or anyone's private setup.
@@ -121,25 +121,24 @@ feature, such as a docs change, say so in your reply.
 
 ## Checks
 
-- `bun run typecheck`, `bun run lint` and `bun run test` are the local checks. Run them before you
-  push, and fix every failure. `bun run test` runs `rig unit`, which runs the tests in random order
-  with no isolation between the files of a worker. It runs every test outside `e2e/`, `evals/` and
+- Rerun the test files you're working on by naming them. The pre-push hook runs the related tests of
+  the files you push, so don't run `bun run test:related` by hand first. Leave folders, lanes and
+  whole suites to CI, because on a small host they are slow and can time out tests your change
+  didn't break. `bun run test` runs `rig unit`, which runs the tests in random order with no
+  isolation between the files of a worker. It runs every test outside `e2e/`, `evals/` and
   `bench/`.
+- A bare `bun run lint` or `bun run typecheck` refuses outside CI. To check your work before a push,
+  lint named files with `bun run lint <file>...`, or run `bun run typecheck` in one package's folder.
 - `bun run check:docs` runs the docs checks. `bun run bench` runs the benchmarks through
   `rig bench`. CI does not run the benchmarks.
 - `bun run lint:full` adds the type-aware pass and the type check. oxlint runs both through
-  `tsrs-lint`, which `tsrs` ships, in fast mode (`TSRS_FAST=1`). `bun run lint:full` runs in CI
-  only, so never run it locally.
-- lefthook runs the light checks before a commit and a push: lint on the files your branch changes,
-  the format check, the type check, the tests beside the changed files, and `turbo boundaries`. To
-  run the pre-push jobs before you push:
-
-  ```bash
-  bun x lefthook run pre-push
-  ```
-
-- Leave the larger checks to CI, because the host may have little memory. CI runs the audit, the
-  knip dead-code check and the type-aware lint on every pull request, as well as `bun run test`.
+  `tsrs-lint`, which `tsrs` ships, in fast mode (`TSRS_FAST=1`). Leave it to CI: it can run out of
+  memory on a small host.
+- lefthook fixes the staged files before a commit. Before a push, it lints the files your branch
+  changes, runs the format check, the type check, the tests beside the changed files and
+  `turbo boundaries`, and runs the docs checks. Fix what it reports.
+- CI runs the audit, the knip dead-code check, the type-aware lint and `bun run test` on every pull
+  request.
 
 ## Commits and pull requests
 
