@@ -2,6 +2,7 @@ import { expect, mock, test } from 'bun:test';
 import { join } from 'node:path';
 import { authorizeTestClient } from '@zgeoff/mcp-auth/testing';
 import { registerTestCleanup } from '@zgeoff/testing';
+import { createFakeClock } from '@zgeoff/testing/clock';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { z } from 'zod';
 import type { ServiceTokenReload } from '../service-tokens/reload-service-tokens.ts';
@@ -411,4 +412,47 @@ test('it stops listening for SIGHUP once it stops', async () => {
   await ctx.door.stop();
 
   expect(process.listenerCount('SIGHUP')).toBe(listening);
+});
+
+test('it lets a sweep that is running end before it closes the database', async () => {
+  const folder = createTempDir('boxxy-public-door');
+  const clock = createFakeClock({ startMs: Date.now() });
+  const sweepErrors: unknown[] = [];
+
+  const openDoor = () =>
+    createPublicDoor({
+      publicURL: 'https://boxxy.example',
+      hostname: '127.0.0.1',
+      dbPath: join(folder.path, 'auth.db'),
+      trustForwardedFrom: [],
+      writeSecurityLine: () => {},
+      onSweepError: (error) => {
+        sweepErrors.push(error);
+      },
+      readPeer: () => '127.0.0.1',
+      serveMCP: () => Promise.resolve(new Response('served')),
+      clock,
+    });
+
+  const signedIn = await openDoor();
+
+  await authorizeTestClient(signedIn.auth, { scopes: ['read'] });
+
+  await signedIn.stop();
+
+  // the grant of a sign-in that expired gives the next sweep rows to remove
+  clock.advance(365 * 24 * 60 * 60_000);
+
+  const door = await openDoor();
+
+  clock.advance(15 * 60_000);
+
+  await door.stop();
+
+  const reopened = await openDoor();
+  const grants = await reopened.admin.listGrants();
+
+  await reopened.stop();
+
+  expect({ sweepErrors, grants }).toStrictEqual({ sweepErrors: [], grants: [] });
 });
