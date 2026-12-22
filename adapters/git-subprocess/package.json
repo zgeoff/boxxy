@@ -30,7 +30,7 @@
     "typecheck": "tsrs --fast --noEmit"
   },
   "engines": {
-    "bun": ">=1.3",
+    "bun": ">=1.5",
     "node": ">=24"
   }
 }

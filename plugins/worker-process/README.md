@@ -15,7 +15,7 @@
 
 ## Install
 
-Use Bun 1.3 or newer and Git. Install the worker in the server and each plug-in that hosts a
+Use Bun 1.5 or newer and Git. Install the worker in the server and each plug-in that hosts a
 command.
 
 ```bash

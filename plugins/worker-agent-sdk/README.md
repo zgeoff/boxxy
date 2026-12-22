@@ -15,7 +15,7 @@
 
 ## Install
 
-Use Bun 1.3 or newer and Git. Install the plug-in in the deployment and server.
+Use Bun 1.5 or newer and Git. Install the plug-in in the deployment and server.
 
 ```bash
 bun add @boxxy/worker-agent-sdk

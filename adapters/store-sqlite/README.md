@@ -16,7 +16,7 @@ pool back-offs in one SQLite file.
 
 ## Install
 
-Use Bun 1.3 or newer.
+Use Bun 1.5 or newer.
 
 ```bash
 bun add @boxxy/store-sqlite

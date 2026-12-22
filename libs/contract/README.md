@@ -16,7 +16,7 @@ inputs, outputs, effect and declared errors.
 
 ## Install
 
-Use Bun 1.3 or newer.
+Use Bun 1.5 or newer.
 
 ```bash
 bun add @boxxy/contract @orpc/client @orpc/contract

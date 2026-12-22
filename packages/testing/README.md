@@ -17,7 +17,7 @@ it.
 
 ## Install
 
-Use Bun 1.3 or newer.
+Use Bun 1.5 or newer.
 
 ```bash
 bun add --dev @boxxy/testing
