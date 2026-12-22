@@ -3,12 +3,14 @@ import type { ProcessBody } from '@boxxy/kit/server';
 import type { Reading, StartOutcome, StartRequest, Usage, WorkerPort } from '@boxxy/model';
 import {
   createWorktree,
+  describeThrown,
   getWorktreePath,
   makeRepoTurns,
   probeFolder,
   repoNameSchema,
 } from '@boxxy/worker-agent-sdk/server';
 import type { GitAccess, SpawnedProcess } from '@boxxy/worker-agent-sdk/server';
+import { ignoreRejection } from '@zgeoff/std';
 import { z } from 'zod';
 import type { ProcessHostDependencies } from './types.ts';
 
@@ -95,7 +97,11 @@ export function createProcessHost(
     };
 
     runs.set(request.attemptId, running);
-    void readExit(body, folder, child, running);
+
+    ignoreRejection(
+      readExit(body, folder, child, running),
+      "a failure becomes the attempt's failed reading",
+    );
 
     return {
       kind: 'started',
@@ -113,7 +119,7 @@ export function createProcessHost(
     try {
       return await runAttempt(request);
     } catch (error) {
-      return { kind: 'refused', cause: 'other', reason: readMessage(error) };
+      return { kind: 'refused', cause: 'other', reason: describeThrown(error) };
     }
   };
 
@@ -210,7 +216,7 @@ async function readExit(
       usage: ended.usage ?? unavailable,
     });
   } catch (error) {
-    writeEnd(running, { kind: 'failed', reason: readMessage(error), usage: unavailable });
+    writeEnd(running, { kind: 'failed', reason: describeThrown(error), usage: unavailable });
   }
 }
 
@@ -237,8 +243,4 @@ function writeEnd(running: Running, reading: Reading): void {
   if (running.reading.kind === 'going') {
     running.reading = reading;
   }
-}
-
-function readMessage(error: unknown): string {
-  return Error.isError(error) ? error.message : String(error);
 }

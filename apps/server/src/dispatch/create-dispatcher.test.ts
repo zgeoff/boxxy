@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { cancelRun, closeItem, fileItem } from '@boxxy/dispatch';
 import { buildMockUsage } from '@boxxy/dispatch/test-utils/build-mock-usage';
 import { createScriptedWorker } from '@boxxy/dispatch/test-utils/create-scripted-worker';
+import { describeThrown } from '@boxxy/engine';
 import { definePlugin } from '@boxxy/kit';
 import type { HostedAttempt, WorkerPort } from '@boxxy/model';
 import { createSQLiteStore } from '@boxxy/store-sqlite';
@@ -11,6 +12,7 @@ import { buildNoteDeployment } from '@boxxy/versions/test-utils/build-note-deplo
 import { buildSourceBundler } from '@boxxy/versions/test-utils/build-source-bundler';
 import { buildSourceFiles } from '@boxxy/versions/test-utils/build-source-files';
 import { createInProcessHost } from '@boxxy/versions/test-utils/create-in-process-host';
+import { createBackgroundWork } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import { createFakeClock, runClockUntil } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
@@ -50,6 +52,12 @@ async function setupTest() {
 
   const versions = createVersions(versionsInput);
 
+  const background = createBackgroundWork({
+    onError: (error, label) => {
+      logs.push(`${label} failed: ${describeThrown(error)}`);
+    },
+  });
+
   // a dispatcher over the same store, with the worker as the `writing` plug-in's `writer`
   const startDispatcher = (
     writer: WorkerPort,
@@ -66,6 +74,7 @@ async function setupTest() {
       ),
       clock,
       awaiting,
+      background,
       log: (line) => {
         logs.push(line);
       },
@@ -125,6 +134,7 @@ async function setupTest() {
   return {
     store,
     clock,
+    background,
     drafts,
     worker,
     versions,
@@ -493,6 +503,40 @@ test('it marks an attempt forgotten when its forget answers after the deadline, 
   await dispatcher.runPass();
 
   expect(forgets).toBe(1);
+});
+
+test('it leaves a forget past its deadline unfinished with the owner a shutdown waits on', async () => {
+  const ctx = await setupTest();
+  const version = await ctx.putLive();
+
+  const worker = createScriptedWorker({
+    starts: [{ kind: 'started', session: 'ses_1', recorded: {} }],
+    readings: [
+      { kind: 'done', outcome: 'drafted', value: { text: 'A draft' }, usage: buildMockUsage() },
+    ],
+  });
+
+  const dispatcher = ctx.startDispatcher({ ...worker, forget: () => new Promise(() => {}) });
+  let passed = false;
+
+  await ctx.fileNote('note-1', version.hash);
+  await dispatcher.runPass();
+  await dispatcher.runPass();
+
+  const forgetting = (async () => {
+    await dispatcher.runPass();
+
+    passed = true;
+  })();
+
+  await runClockUntil(ctx.clock, () => passed, { maxMs: 120_000 });
+  await forgetting;
+
+  const stopped = await ctx.background.stop(0);
+
+  expect(stopped).toStrictEqual({
+    unfinished: [`marking the late forget of the attempt ${worker.requests[0]?.attemptId}`],
+  });
 });
 
 test('it forgets, after a restart with no version live, an item that ended before the restart', async () => {

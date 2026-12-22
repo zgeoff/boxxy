@@ -4,7 +4,7 @@ import { dirname } from 'node:path';
 import { DEFAULT_PATHS, openMCPAuth } from '@zgeoff/mcp-auth';
 import type { Access, MCPAuth, Requester, ServiceTokenFile } from '@zgeoff/mcp-auth';
 import { createMCPHTTPApp } from '@zgeoff/mcp-auth/elysia';
-import { systemClock } from '@zgeoff/std';
+import { createBackgroundWork, systemClock } from '@zgeoff/std';
 import { createAuthAdmin } from '../auth/create-auth-admin.ts';
 import type { AuthAdmin } from '../auth/create-auth-admin.ts';
 import { createSecurityEventLog } from '../auth/create-security-event-log.ts';
@@ -43,7 +43,8 @@ export interface PublicDoorOptions {
   // Receives one JSON line per sign-in outcome or refused token.
   readonly writeSecurityLine: (line: string) => void;
 
-  // Receives a failed sweep of the expired tokens and the sign-ins that never finished.
+  // Receives a failed sweep of the expired tokens and the sign-ins that never finished, and a sweep
+  // that a stop didn't wait out.
   readonly onSweepError: (error: unknown) => void;
 
   // The address of the socket a request came in on, or null.
@@ -191,14 +192,18 @@ export async function createPublicDoor(options: PublicDoorOptions): Promise<Publ
     },
     auth,
     stop: async () => {
-      sweep.stop();
+      const stops = [sweep.stop(), stopReloads()];
 
-      await stopReloads();
+      try {
+        await Promise.all(stops);
+      } finally {
+        // a stop that failed must not close the database under the other one
+        await Promise.allSettled(stops);
+        await auth.close();
 
-      await auth.close();
-
-      sqlite.close();
-      security.drain();
+        sqlite.close();
+        security.drain();
+      }
     },
   };
 }
@@ -252,38 +257,46 @@ async function openAuth(opening: AuthOpening): Promise<MCPAuth<GrantScope>> {
 // Each passkey login makes a grant row, which stays until a sweep finds it unfinished an hour on.
 const SWEEP_MS = 15 * 60_000;
 
+// How long the door's stop waits for a sweep that is running.
+const SWEEP_STOP_MS = 5000;
+
 function startSweep(
   auth: MCPAuth<GrantScope>,
   clock: AuthClock,
   onError: (error: unknown) => void,
-): { readonly stop: () => void } {
+): { readonly stop: () => Promise<void> } {
+  const background = createBackgroundWork({ clock, onError });
   let cancel: (() => void) | null = null;
   let isStopped = false;
 
   const runSweep = async (): Promise<void> => {
     try {
       await auth.removeExpired();
-    } catch (error) {
-      onError(error);
-    }
-
-    if (!isStopped) {
-      scheduleNext();
+    } finally {
+      if (!isStopped) {
+        scheduleNext();
+      }
     }
   };
 
   const scheduleNext = (): void => {
     cancel = clock.schedule(() => {
-      void runSweep();
+      background.run('sweep the expired tokens and sign-ins', runSweep);
     }, SWEEP_MS);
   };
 
   scheduleNext();
 
   return {
-    stop: () => {
+    stop: async () => {
       isStopped = true;
       cancel?.();
+
+      const stopped = await background.stop(SWEEP_STOP_MS);
+
+      if (stopped.unfinished.length > 0) {
+        onError(new Error('the door stopped before its sweep ended'));
+      }
     },
   };
 }

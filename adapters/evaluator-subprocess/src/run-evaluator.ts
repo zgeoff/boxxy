@@ -1,5 +1,7 @@
+import { describeThrown } from '@boxxy/engine';
 import type { EvaluatorReply, EvaluatorRequest } from '@boxxy/engine';
 import { makeRequestAnswerer } from '@boxxy/versions';
+import { createBackgroundWork } from '@zgeoff/std';
 import type { ChildMessage } from './child-message-schema.ts';
 import { parentMessageSchema } from './parent-message-schema.ts';
 
@@ -12,6 +14,13 @@ process.on('unhandledRejection', (reason) => {
   const message = Error.isError(reason) ? reason.message : String(reason);
 
   console.error(`the evaluator caught a rejection that escaped a flow: ${message}`);
+});
+
+// Nothing stops it: the server ends an evaluator by killing its process.
+const background = createBackgroundWork({
+  onError: (error, label) => {
+    console.error(`the evaluator failed to ${label}: ${describeThrown(error)}`);
+  },
 });
 
 let answer: ((request: EvaluatorRequest) => Promise<EvaluatorReply>) | null = null;
@@ -37,7 +46,9 @@ process.on('message', (raw: unknown) => {
     throw new Error('the evaluator got a request before its bundle');
   }
 
-  void writeReply(answer, message.id, message.request);
+  const answerRequest = answer;
+
+  background.run('answer a request', () => writeReply(answerRequest, message.id, message.request));
 });
 
 async function writeReply(
@@ -52,9 +63,11 @@ async function writeReply(
 
     writeToParent({ kind: 'reply', id, reply });
   } catch (error) {
-    const message = Error.isError(error) ? error.message : String(error);
-
-    writeToParent({ kind: 'reply', id, reply: { kind: 'load-failed', message } });
+    writeToParent({
+      kind: 'reply',
+      id,
+      reply: { kind: 'load-failed', message: describeThrown(error) },
+    });
   }
 }
 

@@ -1,6 +1,7 @@
 import { describeThrown } from '@boxxy/engine';
 import type { FunctionBody } from '@boxxy/kit/server';
 import type { Reading, StartRequest, Usage, WorkerPort } from '@boxxy/model';
+import { ignoreRejection } from '@zgeoff/std';
 import type { Clock } from '@zgeoff/std';
 
 export interface FunctionWorkerDependencies {
@@ -48,7 +49,11 @@ export function createFunctionWorker(dependencies: FunctionWorkerDependencies): 
       };
 
       attempts.set(request.attemptId, running);
-      void runFunction(dependencies, body, request, running);
+
+      ignoreRejection(
+        runFunction(dependencies, body, request, running),
+        "a failure becomes the attempt's failed reading",
+      );
 
       return Promise.resolve({ kind: 'started', session: request.attemptId, recorded: {} });
     },

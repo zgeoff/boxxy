@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { definePlugin } from '@boxxy/kit';
 import type { Feed } from '@boxxy/kit/server';
+import { ignoreRejection } from '@zgeoff/std';
 import { z } from 'zod';
 import type { ServerPlugin } from '../types.ts';
 import type { Deliverer } from './create-deliverer.ts';
@@ -27,7 +28,8 @@ function setupTest() {
   const buildFeed = (event: string, stopError: Error | undefined): Feed => ({
     start: (deliver) => {
       steps.push(`start ${event}`);
-      void deliver({ from: event });
+
+      ignoreRejection(deliver({ from: event }), 'the deliverer above always answers');
 
       return {
         stop: () => {

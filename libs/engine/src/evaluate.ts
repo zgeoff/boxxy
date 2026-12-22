@@ -42,7 +42,7 @@ export async function evaluate(input: EvaluateInput): Promise<Evaluation> {
   const settled: { outcome: FlowOutcome } = { outcome: { kind: 'pending' } };
   const item = { ...input.item, fields: fields.value };
 
-  void (async () => {
+  const runFlow = async (): Promise<void> => {
     try {
       const returned: unknown = await Reflect.apply(input.flow.run, undefined, [
         item,
@@ -54,12 +54,20 @@ export async function evaluate(input: EvaluateInput): Promise<Evaluation> {
     } catch (error) {
       settled.outcome = { kind: 'threw', message: describeThrown(error) };
     }
-  })();
+  };
+
+  const running = runFlow();
 
   await input.drain();
   await Promise.all(replay.reportParses);
 
-  return replay.collectEvaluation(settled.outcome);
+  // no await between the parses and here, so the outcome and the intents are from one moment
+  const evaluation = replay.collectEvaluation(settled.outcome);
+
+  // the evaluation is ready, so it ends the race even when the flow never settles
+  await Promise.race([Promise.resolve(evaluation), running]);
+
+  return evaluation;
 }
 
 type ParsedFields =

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { rm } from 'node:fs/promises';
 import type { Options } from '@anthropic-ai/claude-agent-sdk';
 import type { Reading, StartOutcome, StartRequest, WorkerPort } from '@boxxy/model';
-import { isRecord } from '@zgeoff/std';
+import { ignoreRejection, isRecord } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { agentSession } from '../agent-session.ts';
@@ -11,6 +11,7 @@ import { buildQueryOptions } from './build-query-options.ts';
 import { buildRedactedText } from './build-redacted-text.ts';
 import { createSkillsPlugin } from './create-skills-plugin.ts';
 import { createWorktree } from './create-worktree.ts';
+import { describeThrown } from './describe-thrown.ts';
 import { getSessionRecordPath } from './get-session-record-path.ts';
 import { getSkillsPluginPath } from './get-skills-plugin-path.ts';
 import { getWorktreePath } from './get-worktree-path.ts';
@@ -153,8 +154,10 @@ export function createAgentSessionHost(
       }
     } catch (error) {
       const aborted = options.abortController?.signal.aborted === true;
-      const reason = error instanceof Error ? error.message : String(error);
-      const state: RunState = aborted ? { kind: 'stopped' } : { kind: 'threw', reason };
+
+      const state: RunState = aborted
+        ? { kind: 'stopped' }
+        : { kind: 'threw', reason: describeThrown(error) };
 
       writeState(attemptID, state);
     }
@@ -220,7 +223,11 @@ export function createAgentSessionHost(
     });
 
     states.set(request.attemptId, { kind: 'going', lastActivityAtMs: dependencies.clock.now() });
-    void runQueryToEnd(request.attemptId, session, renderAgentPrompt(template, request), options);
+
+    ignoreRejection(
+      runQueryToEnd(request.attemptId, session, renderAgentPrompt(template, request), options),
+      "a failure becomes the attempt's state, which the next read reports",
+    );
 
     return {
       kind: 'started',
@@ -240,9 +247,7 @@ export function createAgentSessionHost(
     try {
       return await runAttempt(request);
     } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error);
-
-      return { kind: 'refused', cause: 'other', reason };
+      return { kind: 'refused', cause: 'other', reason: describeThrown(error) };
     }
   };
 

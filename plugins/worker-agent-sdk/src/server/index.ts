@@ -1,5 +1,6 @@
 export { repoNameSchema } from '../repo-name-schema.ts';
 export { createWorktree } from './create-worktree.ts';
+export { describeThrown } from './describe-thrown.ts';
 export { getWorktreePath } from './get-worktree-path.ts';
 export { makeRepoTurns } from './make-repo-turns.ts';
 export { probeFolder } from './probe-folder.ts';

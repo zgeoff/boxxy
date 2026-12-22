@@ -182,7 +182,9 @@ attempt, and a later pass calls the worker again. When the worker gives no answe
 dispatch stores that failure too and moves on, so a worker that never answers delays one pass but
 never stops dispatch. Dispatch leaves that call waiting and starts no second call for the attempt
 until the first one ends. When the worker answers late, dispatch marks the attempt forgotten, and
-when the call fails late, a later pass calls the worker again. The server logs a failure once, and
-again only when its text changes. For an attempt claimed before the store kept its worker, dispatch
-reads the worker from the attempt's `attempt.claimed` fact. When that fact is missing, the attempt's
-forget fails on every pass.
+when the call fails late, a later pass calls the worker again. A server that shuts down waits a
+limited time for the late answers and their marks, because its store closes next. It logs each mark
+it leaves unfinished, and after the restart a pass calls that worker again. The server logs a
+failure once, and again only when its text changes. For an attempt claimed before the store kept its
+worker, dispatch reads the worker from the attempt's `attempt.claimed` fact. When that fact is
+missing, the attempt's forget fails on every pass.
