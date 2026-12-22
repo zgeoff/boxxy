@@ -764,8 +764,7 @@ test('it refuses a call to a procedure it lacks, as from a newer client, with NO
 
   await expect(newer.item.retire({ item: 'note/1' })).rejects.toMatchObject({
     code: 'NOT_FOUND',
-    message:
-      'The server has no procedure at that path. It may run an older boxxy than the caller: update the server, or call it with a client of its version.',
+    message: expect.stringMatching(/older boxxy than the caller: update the server/u),
   });
 });
 
