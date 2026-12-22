@@ -28,40 +28,83 @@ export function runBoxxy(
   ]);
 }
 
-// Runs `boxxy item watch` with the flags given, as the owner, for the time given once the watch can take a
-// Ctrl-C, then presses Ctrl-C, as a person ends the watch, and returns what the CLI printed. The
-// signal kills a CLI that outlives it.
-export async function runBoxxyWatch(
+// When to press Ctrl-C: once the command has printed at least `untilEvents` lines, or else `forMs`
+// after it can take a Ctrl-C. Lines that arrive together can take the output past `untilEvents`.
+export interface WatchLimits {
+  readonly forMs: number;
+  readonly untilEvents?: number | undefined;
+}
+
+// Runs `boxxy item watch` with the flags given, as the owner, until a limit.
+export function runBoxxyWatch(
   url: string,
-  forMs: number,
+  limits: WatchLimits,
   flags: readonly string[],
+  signal: AbortSignal,
+): Promise<CommandResult> {
+  return runUntilInterrupt(
+    [process.execPath, cliPath, 'item', 'watch', ...flags],
+    { BOXXY_URL: url, BOXXY_TOKEN: ownerToken },
+    limits,
+    signal,
+  );
+}
+
+// Runs argv as a process until a limit, then presses Ctrl-C, as a person ends a watch, and returns
+// what it printed. The signal kills a process that outlives it.
+export async function runUntilInterrupt(
+  argv: readonly string[],
+  env: Readonly<Record<string, string>>,
+  limits: WatchLimits,
   signal: AbortSignal,
 ): Promise<CommandResult> {
   signal.throwIfAborted();
 
-  const command = Bun.spawn([process.execPath, cliPath, 'item', 'watch', ...flags], {
-    env: { ...process.env, BOXXY_URL: url, BOXXY_TOKEN: ownerToken },
+  const command = Bun.spawn([...argv], {
+    env: { ...process.env, ...env },
     stdout: 'pipe',
     stderr: 'pipe',
     signal,
   });
 
-  const output = Promise.all([
-    command.exited,
-    new Response(command.stdout).text(),
-    new Response(command.stderr).text(),
-  ]);
+  const state = { isInterrupted: false };
+
+  // the CLI catches one Ctrl-C only, and a second one ends it with 130
+  const interrupt = (): void => {
+    if (!state.isInterrupted) {
+      state.isInterrupted = true;
+
+      command.kill('SIGINT');
+    }
+  };
+
+  const readLines = async (): Promise<string> => {
+    const decoder = new TextDecoder();
+
+    let text = '';
+
+    for await (const chunk of command.stdout) {
+      text += decoder.decode(chunk, { stream: true });
+
+      // the CLI ends each event's line with a newline
+      if (limits.untilEvents !== undefined && text.split('\n').length > limits.untilEvents) {
+        interrupt();
+      }
+    }
+
+    return text + decoder.decode();
+  };
+
+  const output = Promise.all([command.exited, readLines(), new Response(command.stderr).text()]);
 
   // On a loaded host the CLI can take longer than the whole watch to start, and a Ctrl-C before
   // the watch catches it ends the CLI with 130 and no events.
   await waitForInterruptHandler(command);
 
-  const interrupt = setTimeout(() => {
-    command.kill('SIGINT');
-  }, forMs);
+  const deadline = setTimeout(interrupt, limits.forMs);
 
   const [exitCode, stdout, stderr] = await output.finally(() => {
-    clearTimeout(interrupt);
+    clearTimeout(deadline);
   });
 
   signal.throwIfAborted();
