@@ -2881,8 +2881,6 @@ test('it fails the start with the throw of a feed, and stops the feeds that star
 
   await expect(starting).rejects.toThrow("the note-reported feed can't start");
 
-  await starting.catch(() => null);
-
   expect(ctx.feedSteps).toStrictEqual([
     'start first-event',
     'start note-reported',

@@ -542,8 +542,6 @@ test('it writes nothing from a transaction whose work rejects', async () => {
     throw new Error('the evaluator timed out');
   });
 
-  await written.catch(() => {});
-
   await expect(written).rejects.toThrow('the evaluator timed out');
 
   expect(ctx.query('SELECT * FROM item_evaluations')).toStrictEqual([]);
@@ -561,8 +559,6 @@ test('it rolls back a transaction that writes a history entry with no fact', asy
       by: 'tester',
     }),
   );
-
-  await written.catch(() => {});
 
   await expect(written).rejects.toThrow('the transaction wrote history with no fact');
 
@@ -596,8 +592,6 @@ test('it rolls back a transaction that writes two history entries with one fact 
       });
     }
   });
-
-  await written.catch(() => {});
 
   await expect(written).rejects.toThrow('the transaction wrote history with no fact');
 
@@ -781,8 +775,6 @@ test('#claimNext writes no fact and no attempt when its transaction rolls back',
     readWorkerPlugin: () => ({ plugin: 'agents', settings: {} }),
     now: 2000,
   });
-
-  await claimed.catch(() => {});
 
   await expect(claimed).rejects.toThrow('the transaction rolled back');
 
