@@ -52,7 +52,7 @@ function setupTest() {
   };
 }
 
-test('it lists the open pull requests labelled try from the branches of the try, in each installed repo', () => {
+test('it lists the open pull requests labelled try from the branches of the try, in each installed repo', async () => {
   const ctx = setupTest();
 
   ctx.startGithub({
@@ -106,7 +106,7 @@ test('it lists the open pull requests labelled try from the branches of the try,
     deletedBranches: [],
   });
 
-  expect(ctx.port.listTryWork('try_3')).resolves.toStrictEqual([
+  await expect(ctx.port.listTryWork('try_3')).resolves.toStrictEqual([
     { ref: { repo: 'acme/widgets', number: 413 }, branch: 'try/try_3/polish' },
   ]);
 });
@@ -152,7 +152,7 @@ test('it closes the pull request and deletes its branch, and a second close chan
   }).toStrictEqual({ state: 'closed', deleted: ['acme/widgets:try/try_3/polish'] });
 });
 
-test('it lists each branch of the try, with or without a pull request, in each installed repo', () => {
+test('it lists each branch of the try, with or without a pull request, in each installed repo', async () => {
   const ctx = setupTest();
 
   ctx.startGithub({
@@ -170,13 +170,13 @@ test('it lists each branch of the try, with or without a pull request, in each i
     deletedBranches: [],
   });
 
-  expect(ctx.port.listTryBranches('try_3')).resolves.toStrictEqual([
+  await expect(ctx.port.listTryBranches('try_3')).resolves.toStrictEqual([
     { repo: 'acme/widgets', branch: 'try/try_3/upload' },
     { repo: 'acme/widgets', branch: 'try/try_3/polish' },
   ]);
 });
 
-test('it lists the branches of the try in each repo when another installed repo has no commits', () => {
+test('it lists the branches of the try in each repo when another installed repo has no commits', async () => {
   const ctx = setupTest();
 
   ctx.startGithub({
@@ -198,7 +198,7 @@ test('it lists the branches of the try in each repo when another installed repo 
     ),
   );
 
-  expect(ctx.port.listTryBranches('try_3')).resolves.toStrictEqual([
+  await expect(ctx.port.listTryBranches('try_3')).resolves.toStrictEqual([
     { repo: 'acme/widgets', branch: 'try/try_3/upload' },
   ]);
 });
@@ -229,7 +229,7 @@ test('it deletes a branch of the try, and a second delete of it changes nothing'
   expect(github.deletedBranches).toStrictEqual(['acme/widgets:try/try_3/upload']);
 });
 
-test('it lists no pull request whose head branch lives in a fork', () => {
+test('it lists no pull request whose head branch lives in a fork', async () => {
   const ctx = setupTest();
 
   ctx.startGithub({
@@ -243,7 +243,7 @@ test('it lists no pull request whose head branch lives in a fork', () => {
     deletedBranches: [],
   });
 
-  expect(ctx.port.listTryWork('try_3')).resolves.toStrictEqual([]);
+  await expect(ctx.port.listTryWork('try_3')).resolves.toStrictEqual([]);
 });
 
 test('it deletes a branch whose name holds a character a URL reserves', async () => {
@@ -270,7 +270,7 @@ test('it deletes a branch whose name holds a character a URL reserves', async ()
   expect(github.deletedBranches).toStrictEqual(['acme/widgets:try/try_3/part#two']);
 });
 
-test('it throws when GitHub refuses the delete of a branch that still exists', () => {
+test('it throws when GitHub refuses the delete of a branch that still exists', async () => {
   const ctx = setupTest();
 
   ctx.startGithub({
@@ -288,7 +288,7 @@ test('it throws when GitHub refuses the delete of a branch that still exists', (
 
   const work = { ref: { repo: 'acme/widgets', number: 413 }, branch: 'try/try_3/polish' };
 
-  expect(ctx.port.closeTryWork(work)).rejects.toThrow(
+  await expect(ctx.port.closeTryWork(work)).rejects.toThrow(
     'GitHub answered 422 to DELETE /repos/acme/widgets/git/refs/heads/try/try_3/polish',
   );
 });

@@ -43,11 +43,11 @@ test('it starts git in the folder with the env it is given and returns its trimm
   });
 });
 
-test('it throws with the stderr of a git that exits with a code', () => {
+test('it throws with the stderr of a git that exits with a code', async () => {
   const ctx = setupTest({ stdout: '', stderr: 'fatal: not a repository\n', code: 128 });
   const result = runGit(ctx.git, '/mirrors/widgets', ['status']);
 
-  expect(result).rejects.toMatchObject({
+  await expect(result).rejects.toMatchObject({
     message: 'git status failed: fatal: not a repository',
   });
 });

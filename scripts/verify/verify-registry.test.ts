@@ -276,7 +276,7 @@ test('#boxxy wait stops at its deadline when the server never answers', async ()
     AbortSignal.timeout(200),
   );
 
-  expect(waiting).rejects.toThrow();
+  await expect(waiting).rejects.toThrow();
 });
 
 test("#boxxy run passes the CLI's plain text through as text", async () => {
@@ -442,7 +442,7 @@ test('#boxxy record fails when the record file cannot be read', async () => {
 
   await mkdir(path.join(folder, 'record.jsonl'));
 
-  expect(ctx.runCommand('boxxy record', {}, { ...ctx.endpoints, folder })).rejects.toThrow();
+  await expect(ctx.runCommand('boxxy record', {}, { ...ctx.endpoints, folder })).rejects.toThrow();
 });
 
 test('#boxxy pitch appends the pitch to the file the feed reads, and the source files its essay', async () => {
@@ -540,7 +540,7 @@ test('#boxxy mcp call fails with check-failed on a result that breaks the listed
     { ...ctx.endpoints, mcp },
   );
 
-  expect(calling).rejects.toMatchObject({
+  await expect(calling).rejects.toMatchObject({
     code: 'check-failed',
     message: expect.stringContaining("does not match the tool's output schema"),
   });
@@ -555,7 +555,7 @@ test('#boxxy mcp call refuses --arguments that is not a JSON object as a usage e
     ctx.endpoints,
   );
 
-  expect(calling).rejects.toMatchObject({ code: 'usage' });
+  await expect(calling).rejects.toMatchObject({ code: 'usage' });
 });
 
 test('#boxxy mcp call fails with check-failed for a tool the server does not list', async () => {
@@ -563,7 +563,7 @@ test('#boxxy mcp call fails with check-failed for a tool the server does not lis
 
   const calling = ctx.runCommand('boxxy mcp call', { tool: 'boxxy_item_print' }, ctx.endpoints);
 
-  expect(calling).rejects.toMatchObject({ code: 'check-failed' });
+  await expect(calling).rejects.toMatchObject({ code: 'check-failed' });
 });
 
 test("#boxxy mcp call shows an unknown message's refusal as the tool's error result", async () => {
@@ -652,7 +652,7 @@ test('#boxxy record names the agent client as the filer of an item filed through
 test('#mcp passes once the door signs the agent client in and the server lists its tools', async () => {
   const ctx = await setupTest();
 
-  expect(ctx.runCheck('mcp', ctx.endpoints)).resolves.toBeUndefined();
+  await expect(ctx.runCheck('mcp', ctx.endpoints)).resolves.toBeUndefined();
 });
 
 test('#mcp fails when the public door does not answer', async () => {
@@ -663,7 +663,7 @@ test('#mcp fails when the public door does not answer', async () => {
 
   await closed.stop(true);
 
-  expect(ctx.runCheck('mcp', { ...ctx.endpoints, mcp })).rejects.toMatchObject({
+  await expect(ctx.runCheck('mcp', { ...ctx.endpoints, mcp })).rejects.toMatchObject({
     code: 'check-failed',
   });
 });
@@ -690,7 +690,7 @@ test('#mcp fails when the server at the door lists no tool', async () => {
 
   const mcp = `${toolless.url.origin}/mcp`;
 
-  expect(ctx.runCheck('mcp', { ...ctx.endpoints, mcp })).rejects.toMatchObject({
+  await expect(ctx.runCheck('mcp', { ...ctx.endpoints, mcp })).rejects.toMatchObject({
     code: 'check-failed',
     message: expect.stringContaining('lists no tool'),
   });

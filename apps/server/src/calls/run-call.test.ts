@@ -227,7 +227,7 @@ test('it never runs the procedure when a middleware calls next after it refused'
     answered: [],
   });
 
-  expect(late).resolves.toStrictEqual({
+  await expect(late).resolves.toStrictEqual({
     kind: 'refused',
     reason: 'next() after the middleware answered',
   });

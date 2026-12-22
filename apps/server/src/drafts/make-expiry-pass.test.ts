@@ -128,7 +128,8 @@ test('it keeps the tries whose expiry write fails, so the next pass writes it ag
 
   await pass.catch(() => {});
 
-  expect(pass).rejects.toThrow('the store is locked');
+  await expect(pass).rejects.toThrow('the store is locked');
+
   expect(ctx.drafts.collectExpiredTries(ctx.clock.now())).toStrictEqual(['t_1']);
 });
 

@@ -222,7 +222,7 @@ test('it lists no auth tool, and refuses the auth procedures on /rpc to a token 
 
   expect(names.filter((name) => name.includes('auth'))).toStrictEqual([]);
 
-  expect(ctx.client(owner.token).auth.enroll({})).rejects.toMatchObject({
+  await expect(ctx.client(owner.token).auth.enroll({})).rejects.toMatchObject({
     code: 'door_token_refused',
   });
 });
@@ -519,7 +519,7 @@ test('it names a tool as a refused tool call next step, and the CLI command over
     data: { next: 'boxxy_item_list', family: 'refused' },
   });
 
-  expect(
+  await expect(
     ctx.client(writer.token).item.send({ item: 'note/404', message: 'answer', value: 'yes' }),
   ).rejects.toMatchObject({
     code: 'item_not_found',

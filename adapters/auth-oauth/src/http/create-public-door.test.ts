@@ -338,13 +338,13 @@ test.each([
 
   await Bun.write(file, row.text);
 
-  expect(ctx.openDoor(file)).rejects.toThrow(row.message);
+  await expect(ctx.openDoor(file)).rejects.toThrow(row.message);
 });
 
 test('it refuses to start with a service-token file that is missing', async () => {
   const ctx = await setupTest();
 
-  expect(ctx.openDoor(join(ctx.folder, 'no-such-file.json'))).rejects.toThrow(/ENOENT/u);
+  await expect(ctx.openDoor(join(ctx.folder, 'no-such-file.json'))).rejects.toThrow(/ENOENT/u);
 });
 
 test('it revokes the last service client once SIGHUP reloads a file that names none', async () => {

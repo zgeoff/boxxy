@@ -401,7 +401,7 @@ test('#done keeps a value whose outcome schema refines it asynchronously', async
   });
 });
 
-test('#evaluate rejects a value that an asynchronous outcome schema refuses', () => {
+test('#evaluate rejects a value that an asynchronous outcome schema refuses', async () => {
   const sign = defineStep({
     name: 'sign',
     input: z.object({}),
@@ -432,7 +432,7 @@ test('#evaluate rejects a value that an asynchronous outcome schema refuses', ()
 
   const history = buildHistory(letterFlow).done('sign', 'sign/1', 'signed', { name: '' });
 
-  expect(
+  await expect(
     evaluate({
       flow: letterFlow,
       item: { key: 'letter-1', type: 'letter', title: 'A letter', body: '', fields: {} },

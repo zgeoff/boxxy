@@ -621,7 +621,7 @@ test('it refuses every draft with a declared error while its configuration refus
     files: { 'deployment.js': buildNoteDeployment(), 'prompts/draft.md': 'Draft the note.' },
   });
 
-  expect(put).rejects.toMatchObject({
+  await expect(put).rejects.toMatchObject({
     code: 'draft_refused',
     message:
       'The server refuses every draft until its configuration accepts drafts, once its host denies an evaluator the network and the filesystem.',
@@ -745,7 +745,7 @@ test('it logs the reason a sink answers retry with once, however many passes it 
 test('it refuses to start with no middleware', async () => {
   const ctx = await setupTest();
 
-  expect(startServer(ctx.buildParts([]))).rejects.toThrow(
+  await expect(startServer(ctx.buildParts([]))).rejects.toThrow(
     "the server can't start: middleware is empty: list at least one middleware",
   );
 });
@@ -919,7 +919,7 @@ test('it refuses a new key whose item type the live version lacks, with boxxy it
 
   const filed = owner.item.file({ type: 'nope', key: 'nope/1', title: 'Stamp', fields: {} });
 
-  expect(filed).rejects.toMatchObject({
+  await expect(filed).rejects.toMatchObject({
     code: 'item_type_unknown',
     message: expect.stringMatching(/^The live version \w+ has no item type nope\.$/u),
     data: { next: 'boxxy item types', family: 'usage' },
@@ -936,7 +936,7 @@ test('it refuses to list the item types before the first put', async () => {
 
   const listed = server.client('owner').item.types({});
 
-  expect(listed).rejects.toMatchObject({
+  await expect(listed).rejects.toMatchObject({
     code: 'SERVICE_UNAVAILABLE',
     message: 'The server keeps no live version yet: put the deployment commit again.',
   });
@@ -960,7 +960,7 @@ test('it refuses a filing whose fields the item type refuses', async () => {
     fields: { text: 4 },
   });
 
-  expect(filed).rejects.toMatchObject({
+  await expect(filed).rejects.toMatchObject({
     code: 'fields_refused',
     message: expect.stringMatching(/^The item type memo refuses the fields: fields\.text: /u),
   });
@@ -1114,7 +1114,7 @@ test('it refuses a repeat filing with a body in its fields under a key already f
     fields: { text: 'hi', body: 'The memo to stamp.' },
   });
 
-  expect(again).rejects.toMatchObject({
+  await expect(again).rejects.toMatchObject({
     code: 'fields_refused',
     message: expect.stringContaining('fields.body: put the item'),
   });
@@ -1198,7 +1198,7 @@ test.each([
 
     const edited = owner.item.edit({ item: 'memo/1', fields: row.fields });
 
-    expect(edited).rejects.toMatchObject({
+    await expect(edited).rejects.toMatchObject({
       code: 'fields_refused',
       message: row.message,
       data: { next: 'boxxy item edit --help' },
@@ -1261,7 +1261,7 @@ test('it refuses a filing before any version is live', async () => {
     .client('owner')
     .item.file({ type: 'memo', key: 'memo/1', title: 'Stamp', fields: { text: 'hi' } });
 
-  expect(filed).rejects.toMatchObject({ code: 'SERVICE_UNAVAILABLE' });
+  await expect(filed).rejects.toMatchObject({ code: 'SERVICE_UNAVAILABLE' });
 });
 
 test('it delivers a message sent through item.send to the flow that awaits it', async () => {
@@ -1935,7 +1935,7 @@ test('it refuses a retry of a key that has attempts left', async () => {
 
   const retried = owner.run.retry({ item: 'memo/1', key: 'stamp/1' });
 
-  expect(retried).rejects.toMatchObject({ code: 'key_not_used_up' });
+  await expect(retried).rejects.toMatchObject({ code: 'key_not_used_up' });
 });
 
 test('it stops an attempt going under a cancelled key, and settles it as cancelled', async () => {
@@ -2019,7 +2019,7 @@ test('it refuses a cancel under a key that only another item has a run under', a
 
   const cancelled = owner.run.cancel({ item: 'memo/2', key: 'stamp/1' });
 
-  expect(cancelled).rejects.toMatchObject({ code: 'run_not_found' });
+  await expect(cancelled).rejects.toMatchObject({ code: 'run_not_found' });
 });
 
 test.each([
@@ -2042,7 +2042,7 @@ test.each([
 
   await owner.item.file({ type: 'memo', key: 'memo/1', title: 'Stamp', fields: { text: 'hi' } });
 
-  expect(owner.run.cancel({ item, key })).rejects.toMatchObject({ code });
+  await expect(owner.run.cancel({ item, key })).rejects.toMatchObject({ code });
 });
 
 test('it edits and closes an item, then refuses a call on the ended item', async () => {
@@ -2074,7 +2074,7 @@ test('it edits and closes an item, then refuses a call on the ended item', async
     listed: { items: [{ item: 'memo/1', type: 'memo', title: 'Stamp twice', live: false }] },
   });
 
-  expect(afterEnd).rejects.toMatchObject({ code: 'item_ended' });
+  await expect(afterEnd).rejects.toMatchObject({ code: 'item_ended' });
 });
 
 test.each([
@@ -2117,7 +2117,7 @@ test('it refuses a try while its configuration refuses drafts', async () => {
 
   const tried = server.client('owner').try.file({ draft: 'd_7c1e', from: 'memo/1', at: 'stamp/1' });
 
-  expect(tried).rejects.toMatchObject({ code: 'draft_not_found' });
+  await expect(tried).rejects.toMatchObject({ code: 'draft_not_found' });
 });
 
 test('it lists no draft while its configuration refuses drafts', async () => {
@@ -2138,7 +2138,7 @@ test.each(['refused', 'accepted'] as const)(
       .client('owner')
       .deployment.plan({ files: { 'deployment.js': buildStampDeployment() }, sample: 0 });
 
-    expect(plan).rejects.toMatchObject({
+    await expect(plan).rejects.toMatchObject({
       code: 'draft_refused',
       message: expect.stringContaining('The server refuses every plan'),
       data: { next: 'boxxy draft put --help' },
@@ -2288,7 +2288,7 @@ test('it refuses a draft past the most drafts before it builds the files', async
     files: { 'deployment.js': 'module.exports = (' },
   });
 
-  expect(put).rejects.toMatchObject({ code: 'draft_limit_reached' });
+  await expect(put).rejects.toMatchObject({ code: 'draft_limit_reached' });
 });
 
 test("it refuses a try on another caller's draft", async () => {
@@ -2303,7 +2303,7 @@ test("it refuses a try on another caller's draft", async () => {
     .client('agent-7')
     .try.file({ draft: draft.draft, type: 'memo', title: 'Stamp', fields: { text: 'hi' } });
 
-  expect(tried).rejects.toMatchObject({ code: 'draft_not_found' });
+  await expect(tried).rejects.toMatchObject({ code: 'draft_not_found' });
 });
 
 test('it refuses a try that copies an item the store does not hold', async () => {
@@ -2323,7 +2323,7 @@ test('it refuses a try that copies an item the store does not hold', async () =>
 
   const tried = owner.try.file({ draft: draft.draft, from: 'memo/1', at: 'stamp/1' });
 
-  expect(tried).rejects.toMatchObject({ code: 'item_not_found' });
+  await expect(tried).rejects.toMatchObject({ code: 'item_not_found' });
 });
 
 test("it runs a try item on its draft's code with the try's id, then ends the try in each plug-in", async () => {
@@ -2852,7 +2852,7 @@ test('it refuses a version whose source waits on an event that no feed sends', a
     },
   });
 
-  expect(put).rejects.toMatchObject({
+  await expect(put).rejects.toMatchObject({
     code: 'version_refused',
     message: expect.stringContaining(
       '{"kind":"source-never-fires","source":"note-source","event":"note-reported"}',
@@ -2879,7 +2879,7 @@ test('it fails the start with the throw of a feed, and stops the feeds that star
     ctx.buildParts([(_call, next) => next()], undefined, [first, failing]),
   );
 
-  expect(starting).rejects.toThrow("the note-reported feed can't start");
+  await expect(starting).rejects.toThrow("the note-reported feed can't start");
 
   await starting.catch(() => null);
 
@@ -2897,7 +2897,7 @@ test('it refuses to start when a plug-in declares an event and feeds none', asyn
     ctx.buildParts([(_call, next) => next()], undefined, [ctx.buildNotingPlugin('unfed')]),
   );
 
-  expect(starting).rejects.toThrow(
+  await expect(starting).rejects.toThrow(
     "the server can't start: the plug-in noting declares the event note-reported and feeds none",
   );
 });
