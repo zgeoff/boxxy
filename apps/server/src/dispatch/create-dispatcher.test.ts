@@ -132,9 +132,9 @@ async function setupTest() {
   };
 
   return {
-    sqlite,
     store,
     clock,
+    background,
     drafts,
     worker,
     versions,
@@ -505,19 +505,18 @@ test('it marks an attempt forgotten when its forget answers after the deadline, 
   expect(forgets).toBe(1);
 });
 
-test('it logs a late forget that it could not mark', async () => {
+test('it leaves a forget past its deadline unfinished with the owner a shutdown waits on', async () => {
   const ctx = await setupTest();
   const version = await ctx.putLive();
 
-  const scripted = createScriptedWorker({
+  const worker = createScriptedWorker({
     starts: [{ kind: 'started', session: 'ses_1', recorded: {} }],
     readings: [
       { kind: 'done', outcome: 'drafted', value: { text: 'A draft' }, usage: buildMockUsage() },
     ],
   });
 
-  const late = Promise.withResolvers<'forgotten'>();
-  const dispatcher = ctx.startDispatcher({ ...scripted, forget: () => late.promise });
+  const dispatcher = ctx.startDispatcher({ ...worker, forget: () => new Promise(() => {}) });
   let passed = false;
 
   await ctx.fileNote('note-1', version.hash);
@@ -533,15 +532,10 @@ test('it logs a late forget that it could not mark', async () => {
   await runClockUntil(ctx.clock, () => passed, { maxMs: 120_000 });
   await forgetting;
 
-  ctx.logs.length = 0;
+  const stopped = await ctx.background.stop(0);
 
-  ctx.sqlite.close();
-  late.resolve('forgotten');
-
-  await waitFor(() => {
-    expect(ctx.logs).toStrictEqual([
-      expect.stringMatching(/^marking the late forget of the attempt \S+ failed: /u),
-    ]);
+  expect(stopped).toStrictEqual({
+    unfinished: [`marking the late forget of the attempt ${worker.requests[0]?.attemptId}`],
   });
 });
 
