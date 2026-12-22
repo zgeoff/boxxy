@@ -22,7 +22,7 @@ import { buildSourceBundler } from '@boxxy/versions/test-utils/build-source-bund
 import { createORPCClient } from '@orpc/client';
 import type { ClientContext, Client as ORPCClient } from '@orpc/client';
 import { RPCLink } from '@orpc/client/fetch';
-import { waitFor } from '@zgeoff/testing';
+import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { startServer } from './start-server.ts';
@@ -270,7 +270,8 @@ async function setupTest() {
       buildParts([nameFromHeader, ...middleware], sinks, more, options),
     );
 
-    onTestFinished(() => server.stop());
+    // These cleanups run last first, so the server stops before its store closes.
+    registerTestCleanup(() => server.stop());
 
     return {
       url: server.url,

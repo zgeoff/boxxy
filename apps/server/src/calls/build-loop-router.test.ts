@@ -1,4 +1,4 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { createScriptedWorker } from '@boxxy/dispatch/test-utils/create-scripted-worker';
 import { definePlugin, defineStep, defineWorker } from '@boxxy/kit';
 import type { StartOutcome } from '@boxxy/model';
@@ -10,7 +10,7 @@ import { buildNoteDeployment } from '@boxxy/versions/test-utils/build-note-deplo
 import { buildSourceBundler } from '@boxxy/versions/test-utils/build-source-bundler';
 import { createORPCClient } from '@orpc/client';
 import { RPCLink } from '@orpc/client/fetch';
-import { waitFor } from '@zgeoff/testing';
+import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { startServer } from '../start-server.ts';
@@ -94,7 +94,8 @@ async function setupTest() {
       ],
     });
 
-    onTestFinished(() => server.stop());
+    // These cleanups run last first, so the server stops before its store closes.
+    registerTestCleanup(() => server.stop());
 
     const client: Client = createORPCClient(new RPCLink({ url: '/rpc', origin: server.url }));
 
