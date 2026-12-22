@@ -7,6 +7,9 @@
   },
   "ignorePatterns": [".agents/**", ".claude/**", ".reviews/**", ".worktrees/**"],
   "rules": {
+    // `void` hides whether anyone handles a promise's failure, so background work needs an owner
+    "zgeoff/no-void": "error",
+    "typescript/no-floating-promises": ["error", { "ignoreVoid": false }],
     // a name that a port or a library fixes, which the code can't rename
     "zgeoff/function-verb": ["error", { "exemptNames": ["fetch"] }],
     // names fixed by the ports: the one build function, which awaits the bundler port, and
