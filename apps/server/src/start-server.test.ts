@@ -71,13 +71,11 @@ async function setupTest() {
     reading: Reading;
     reads: number;
     stops: string[];
-    useFastLoops: boolean;
   } = {
     isHosting: false,
     reading: { kind: 'going', lastActivityAt: 1, usage: buildMockUsage() },
     reads: 0,
     stops: [],
-    useFastLoops: false,
   };
 
   const outsideWriter: WorkerPort = {
@@ -157,7 +155,7 @@ async function setupTest() {
     store: watchedStore,
     bundler: buildSourceBundler(),
     middleware,
-    ...(outside.useFastLoops && { loopIntervals: { dispatchMs: 20, sendMs: 20 } }),
+    loopIntervals: { dispatchMs: 20, sendMs: 20 },
     plugins: [
       {
         plugin: definePlugin({ name: 'writing', workers: [writer] }),
@@ -314,10 +312,9 @@ async function setupTest() {
       seedBrokenVersions(sqlite, target);
     },
 
-    // from now on, the writer is a system outside the server, and the loops rest 20 ms
+    // from now on, the writer is a system outside the server
     hostOutsideWriter: () => {
       outside.isHosting = true;
-      outside.useFastLoops = true;
     },
 
     outside,
@@ -726,8 +723,6 @@ test('it logs the reason a sink answers retry with once, however many passes it 
     { kind: 'retry', reason: 'ENOENT: no such file or directory' },
     { kind: 'retry', reason: 'ENOENT: no such file or directory' },
   ]);
-
-  ctx.outside.useFastLoops = true;
 
   const server = await ctx.start([], [sink]);
 

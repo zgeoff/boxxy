@@ -76,6 +76,7 @@ async function setupTest() {
     const server = await startServer({
       config: { hostname: '127.0.0.1', port: 0, drafts: 'accepted' },
       store,
+      loopIntervals: { dispatchMs: 20, sendMs: 20 },
       bundler: buildSourceBundler(),
       middleware: [
         (call, next) => {
