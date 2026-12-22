@@ -1,12 +1,14 @@
 import { readAttempt } from '@boxxy/dispatch';
+import { describeThrown } from '@boxxy/engine';
 import { createSubprocessHost } from '@boxxy/evaluator-subprocess';
 import { createVersions } from '@boxxy/versions';
-import { systemClock, toExactOptional } from '@zgeoff/std';
+import { createBackgroundWork, systemClock, toExactOptional } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { buildServedRouter } from './calls/build-served-router.ts';
 import { createMCPHandler } from './calls/create-mcp-handler.ts';
 import { createRPCHandler } from './calls/create-rpc-handler.ts';
 import {
+  backgroundStopMs,
   dispatchIntervalMs,
   idleTimeoutSeconds,
   outboxBatchSize,
@@ -143,6 +145,13 @@ export async function startServer(parts: ServerParts): Promise<RunningServer> {
     },
   });
 
+  const background = createBackgroundWork({
+    clock,
+    onError: (error, label) => {
+      log(`${label} failed: ${describeThrown(error)}`);
+    },
+  });
+
   const dispatcher = createDispatcher({
     store: parts.store,
     versions,
@@ -150,6 +159,7 @@ export async function startServer(parts: ServerParts): Promise<RunningServer> {
     workers: buildHostedWorkers(parts.plugins, functionWorker),
     clock,
     awaiting,
+    background,
     log,
   });
 
@@ -192,6 +202,13 @@ export async function startServer(parts: ServerParts): Promise<RunningServer> {
     await Promise.all(stops.map((stop) => stop()));
 
     evaluators.stopAll();
+
+    // before the caller closes the store that this work writes to
+    const stopped = await background.stop(backgroundStopMs);
+
+    if (stopped.unfinished.length > 0) {
+      log(`the server stopped with work unfinished: ${stopped.unfinished.join(', ')}`);
+    }
   };
 
   // The feeds start last, once the server can answer what they deliver.

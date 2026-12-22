@@ -13,7 +13,8 @@ import type { DispatchStore, StoredAttempt } from '@boxxy/dispatch';
 import { describeThrown } from '@boxxy/engine';
 import type { Evaluator, Version, Versions } from '@boxxy/engine';
 import type { HostedAttempt, WorkerPort } from '@boxxy/model';
-import type { Clock } from '@zgeoff/std';
+import { ignoreRejection } from '@zgeoff/std';
+import type { BackgroundWork, Clock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { forgetDeadlineMs, stopDeadlineMs } from '../constants.ts';
 import type { HostedWorkers } from '../plugins/build-hosted-workers.ts';
@@ -29,6 +30,9 @@ export interface DispatcherDependencies {
 
   // the watches of the items that await a message, which the pass hands what changed
   readonly awaiting: Pick<AwaitingFeed, 'runRead'>;
+
+  // owns the writes that outlive a pass
+  readonly background: Pick<BackgroundWork, 'run'>;
 
   // one line, for a failure the pass carries on past
   readonly log: (line: string) => void;
@@ -78,15 +82,9 @@ export function createDispatcher(dependencies: DispatcherDependencies): Dispatch
       return;
     }
 
-    try {
-      await dependencies.store.withTransaction((transaction) =>
-        transaction.writeForgotten({ attemptId, at: dependencies.clock.now() }),
-      );
-    } catch (error) {
-      dependencies.log(
-        `the late forget of the attempt ${attemptId} answered, but marking it failed: ${describeThrown(error)}`,
-      );
-    }
+    await dependencies.store.withTransaction((transaction) =>
+      transaction.writeForgotten({ attemptId, at: dependencies.clock.now() }),
+    );
   };
 
   const runForget = async (
@@ -115,7 +113,10 @@ export function createDispatcher(dependencies: DispatcherDependencies): Dispatch
       // A late answer still counts, or a worker that always answers after the deadline would be
       // called again on every pass.
       if (error === late) {
-        void writeLateForgotten(call, attempt.attemptId);
+        dependencies.background.run(
+          `marking the late forget of the attempt ${attempt.attemptId}`,
+          () => writeLateForgotten(call, attempt.attemptId),
+        );
       }
 
       throw error;
@@ -211,7 +212,10 @@ export function createDispatcher(dependencies: DispatcherDependencies): Dispatch
       return await Promise.race([call, deadline]);
     } catch (error) {
       if (error === late) {
-        void runLateStop(call, attempt.attemptId);
+        ignoreRejection(
+          runLateStop(call, attempt.attemptId),
+          'a later pass asks again for a stop that fails late',
+        );
       }
 
       throw error;

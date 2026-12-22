@@ -39,10 +39,9 @@ export async function evaluate(input: EvaluateInput): Promise<Evaluation> {
   }
 
   const replay = buildReplay(input);
-  const settled: { outcome: FlowOutcome } = { outcome: { kind: 'pending' } };
   const item = { ...input.item, fields: fields.value };
 
-  void (async () => {
+  const runFlow = async (): Promise<FlowOutcome> => {
     try {
       const returned: unknown = await Reflect.apply(input.flow.run, undefined, [
         item,
@@ -50,16 +49,21 @@ export async function evaluate(input: EvaluateInput): Promise<Evaluation> {
         replay.tools,
       ]);
 
-      settled.outcome = { kind: 'returned', returned };
+      return { kind: 'returned', returned };
     } catch (error) {
-      settled.outcome = { kind: 'threw', message: describeThrown(error) };
+      return { kind: 'threw', message: describeThrown(error) };
     }
-  })();
+  };
+
+  const running = runFlow();
 
   await input.drain();
   await Promise.all(replay.reportParses);
 
-  return replay.collectEvaluation(settled.outcome);
+  // a flow that waits on a pending handle never settles, and a flow that has settled wins the race
+  const outcome = await Promise.race<FlowOutcome>([running, Promise.resolve({ kind: 'pending' })]);
+
+  return replay.collectEvaluation(outcome);
 }
 
 type ParsedFields =

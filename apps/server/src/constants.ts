@@ -11,6 +11,9 @@ export const forgetDeadlineMs = 60 * 1000;
 // before it returns the attempt anyway
 export const stopDeadlineMs = 60 * 1000;
 
+// how long the server's stop waits on a write that outlived its dispatch pass
+export const backgroundStopMs = 5000;
+
 // the most facts in one batch to a sink, and in one read for a reporter
 export const outboxBatchSize = 100;
 

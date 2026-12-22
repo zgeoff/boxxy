@@ -209,7 +209,7 @@ test('it faults with key-reused when a key the history holds for one step starts
     steps: { check: ctx.check },
     recipes: { check: ctx.checkV1 },
     run(_item, steps) {
-      void steps.check.start('draft/1', { text: 'Hello.' });
+      steps.check.start('draft/1', { text: 'Hello.' });
     },
   });
 
@@ -250,7 +250,7 @@ test('it faults with key-reused when a step starts under a key a going filing ho
     steps: { draft: ctx.draft },
     recipes: { draft: ctx.draftV1 },
     run(item, steps) {
-      void steps.draft.start('part-1', { brief: item.fields.brief });
+      steps.draft.start('part-1', { brief: item.fields.brief });
     },
   });
 
@@ -278,8 +278,8 @@ test('it faults with key-reused when one evaluation starts two steps under one k
     steps: { draft: ctx.draft, check: ctx.check },
     recipes: { draft: ctx.draftV1, check: ctx.checkV1 },
     run(item, steps) {
-      void steps.draft.start('work/1', { brief: item.fields.brief });
-      void steps.check.start('work/1', { text: 'Hello.' });
+      steps.draft.start('work/1', { brief: item.fields.brief });
+      steps.check.start('work/1', { text: 'Hello.' });
     },
   });
 
@@ -554,7 +554,7 @@ test('it gives the hold verdict a flow returns, and keeps the runs it started wa
     steps: { draft: ctx.draft },
     recipes: { draft: ctx.draftV1 },
     run(item, steps) {
-      void steps.draft.start('draft/1', { brief: item.fields.brief });
+      steps.draft.start('draft/1', { brief: item.fields.brief });
 
       return hold('waiting for a person');
     },
@@ -864,7 +864,7 @@ test('it faults when a hold names a key to retry whose run is still going', asyn
     steps: { draft: ctx.draft },
     recipes: { draft: ctx.draftV1 },
     run(item, steps) {
-      void steps.draft.start('draft/1', { brief: item.fields.brief });
+      steps.draft.start('draft/1', { brief: item.fields.brief });
 
       return hold('draft going', { retry: 'draft/1' });
     },
@@ -1207,7 +1207,7 @@ test('it faults with input-refused when the step refuses the input', async () =>
     steps: { draft: ctx.draft },
     recipes: { draft: ctx.draftV1 },
     run(_item, steps) {
-      void steps.draft.start('draft/1', { brief: '' });
+      steps.draft.start('draft/1', { brief: '' });
     },
   });
 
@@ -1252,7 +1252,7 @@ test("it starts a run with the input as the step's input schema parsed it", asyn
     steps: { shout },
     recipes: { shout: shoutV1 },
     run(_item, steps) {
-      void steps.shout.start('shout/1', { text: 'hi' });
+      steps.shout.start('shout/1', { text: 'hi' });
     },
   });
 
@@ -1314,7 +1314,7 @@ test('it faults with cannot-continue when the recipe worker cannot continue a se
     steps: { check: ctx.check },
     recipes: { check: ctx.checkV1 },
     run(_item, steps) {
-      void steps.check.start('check/2', { text: 'Hello.' }, { continues: 'check/1' });
+      steps.check.start('check/2', { text: 'Hello.' }, { continues: 'check/1' });
     },
   });
 
@@ -1338,7 +1338,7 @@ test('it records the key a run continues on a worker that can continue', async (
     steps: { draft: ctx.draft },
     recipes: { draft: ctx.draftV1 },
     run(item, steps) {
-      void steps.draft.start('draft/2', { brief: item.fields.brief }, { continues: 'draft/1' });
+      steps.draft.start('draft/2', { brief: item.fields.brief }, { continues: 'draft/1' });
     },
   });
 
@@ -1501,7 +1501,7 @@ test('it faults with key-reused when a filing takes a key the history holds for 
     steps: {},
     recipes: {},
     run(_item, _steps, tools) {
-      void tools.items.file('idea', 'draft/1', { title: 'A part', fields: {} });
+      tools.items.file('idea', 'draft/1', { title: 'A part', fields: {} });
     },
   });
 
@@ -2093,7 +2093,7 @@ test('it faults with continues-unknown when the continued key names no run of th
     steps: { draft: ctx.draft },
     recipes: { draft: ctx.draftV1 },
     run(item, steps) {
-      void steps.draft.start('draft/2', { brief: item.fields.brief }, { continues: 'draft/1' });
+      steps.draft.start('draft/2', { brief: item.fields.brief }, { continues: 'draft/1' });
     },
   });
 
@@ -2117,7 +2117,7 @@ test('it faults with continues-unknown when a run continues its own key', async 
     steps: { draft: ctx.draft },
     recipes: { draft: ctx.draftV1 },
     run(item, steps) {
-      void steps.draft.start('draft/1', { brief: item.fields.brief }, { continues: 'draft/1' });
+      steps.draft.start('draft/1', { brief: item.fields.brief }, { continues: 'draft/1' });
     },
   });
 
@@ -2141,7 +2141,7 @@ test('it records a run that continues a going run of the same step', async () =>
     steps: { draft: ctx.draft },
     recipes: { draft: ctx.draftV1 },
     run(item, steps) {
-      void steps.draft.start('draft/2', { brief: item.fields.brief }, { continues: 'draft/1' });
+      steps.draft.start('draft/2', { brief: item.fields.brief }, { continues: 'draft/1' });
     },
   });
 

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { rm } from 'node:fs/promises';
 import type { Options } from '@anthropic-ai/claude-agent-sdk';
 import type { Reading, StartOutcome, StartRequest, WorkerPort } from '@boxxy/model';
-import { isRecord } from '@zgeoff/std';
+import { ignoreRejection, isRecord } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { agentSession } from '../agent-session.ts';
@@ -220,7 +220,11 @@ export function createAgentSessionHost(
     });
 
     states.set(request.attemptId, { kind: 'going', lastActivityAtMs: dependencies.clock.now() });
-    void runQueryToEnd(request.attemptId, session, renderAgentPrompt(template, request), options);
+
+    ignoreRejection(
+      runQueryToEnd(request.attemptId, session, renderAgentPrompt(template, request), options),
+      "a failure becomes the attempt's state, which the next read reports",
+    );
 
     return {
       kind: 'started',
