@@ -30,7 +30,7 @@ import type { Client, Middleware, ServerConfig, ServerParts, ServerPlugin } from
 
 // the configuration a test may set, and the evaluator limits of a local install
 type StartOptions = Pick<ServerConfig, 'drafts' | 'evaluatorCommandPrefix'> &
-  Pick<ServerParts, 'evaluatorLimits' | 'loopIntervals' | 'maxDrafts'>;
+  Pick<ServerParts, 'evaluatorLimits' | 'maxDrafts'>;
 
 async function setupTest() {
   const sqlite = await createTestStoreDatabase();
@@ -152,7 +152,6 @@ async function setupTest() {
         : { evaluatorCommandPrefix: options.evaluatorCommandPrefix }),
     },
     ...(options.evaluatorLimits === undefined ? {} : { evaluatorLimits: options.evaluatorLimits }),
-    ...(options.loopIntervals === undefined ? {} : { loopIntervals: options.loopIntervals }),
     ...(options.maxDrafts === undefined ? {} : { maxDrafts: options.maxDrafts }),
     store: watchedStore,
     bundler: buildSourceBundler(),
@@ -726,9 +725,9 @@ test('it logs the reason a sink answers retry with once, however many passes it 
     { kind: 'retry', reason: 'ENOENT: no such file or directory' },
   ]);
 
-  const server = await ctx.start([], [sink], [], {
-    loopIntervals: { dispatchMs: 20, sendMs: 20 },
-  });
+  ctx.outside.useFastLoops = true;
+
+  const server = await ctx.start([], [sink]);
 
   await server
     .client(null)
@@ -2291,7 +2290,7 @@ test('it refuses a draft past the most drafts before it builds the files', async
   });
 
   const put = owner.draft.put({
-    files: { 'deployment.js': 'module.exports = (' },
+    files: { 'notes.md': 'no deployment' },
   });
 
   await expect(put).rejects.toMatchObject({

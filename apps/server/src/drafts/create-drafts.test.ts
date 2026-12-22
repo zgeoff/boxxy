@@ -55,12 +55,15 @@ test("it finds no draft under another owner's id, or once the draft has expired"
 
 test('it is full at the limit it is given, and puts no draft past it', () => {
   const drafts = createDrafts(1);
+  const first = drafts.put('owner', 'v0', 0);
+  const past = drafts.put('owner', 'v1', 1000);
 
-  drafts.put('owner', 'v0', 0);
+  invariant(first, 'the put found the server full');
 
-  expect({ full: drafts.isFull(1000), past: drafts.put('owner', 'v1', 1000) }).toStrictEqual({
-    full: true,
+  expect({ held: drafts.list('owner', 1000), past, full: drafts.isFull(1000) }).toStrictEqual({
+    held: [first],
     past: null,
+    full: true,
   });
 });
 
