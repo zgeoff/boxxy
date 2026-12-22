@@ -26,11 +26,12 @@ and [scheduling](./scheduling.md) for how the server places that work under live
 
 The server accepts `draft.put` only if the host enables drafts and the version passes its checks.
 The server checks the cap on unexpired drafts before building because a loaded version stays in
-memory after its draft expires. When an unexpired draft matches the owner and version, the server
-returns that draft with its original deadline on a successful repeat put. Keep the cap check when
-the server records the draft because concurrent puts can compete for the last slot. See
-[evaluator isolation](../deployment/evaluator-isolation.md) for what the host must guarantee before
-it enables drafts.
+memory after its draft expires. `startServer` takes `maxDrafts` to replace the cap, for a local
+install whose tests reach it with a few drafts. When an unexpired draft matches the owner and
+version, the server returns that draft with its original deadline on a successful repeat put. Keep
+the cap check when the server records the draft because concurrent puts can compete for the last
+slot. See [evaluator isolation](../deployment/evaluator-isolation.md) for what the host must
+guarantee before it enables drafts.
 
 Before a draft's deadline, the server lists and accepts it for the owner who put it. The server
 requires a live version to file a try, even with the draft loaded, because refresh and claims depend

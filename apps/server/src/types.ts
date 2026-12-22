@@ -49,6 +49,10 @@ export interface ServerParts {
   // for a local install whose tests run on a loaded host, where a cold evaluator can pass the usual
   // limits; left out, the server keeps them
   readonly evaluatorLimits?: EvaluatorLimits;
+
+  // for a local install whose tests reach the draft limit with a few drafts; left out, the server
+  // keeps the usual limit
+  readonly maxDrafts?: number;
 }
 
 // What a plug-in's `/server` entry returns. The kit's `Plugin` is what a deployment imports.

@@ -90,7 +90,7 @@ export async function startServer(parts: ServerParts): Promise<RunningServer> {
   });
 
   const tries = createTryEnds({ store: parts.store, plugins: parts.plugins, log });
-  const drafts = createDrafts();
+  const drafts = createDrafts(parts.maxDrafts);
 
   const awaiting = await createAwaitingFeed(parts.store);
 

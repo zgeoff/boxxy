@@ -30,7 +30,7 @@ import type { Client, Middleware, ServerConfig, ServerParts, ServerPlugin } from
 
 // the configuration a test may set, and the evaluator limits of a local install
 type StartOptions = Pick<ServerConfig, 'drafts' | 'evaluatorCommandPrefix'> &
-  Pick<ServerParts, 'evaluatorLimits'>;
+  Pick<ServerParts, 'evaluatorLimits' | 'maxDrafts'>;
 
 async function setupTest() {
   const sqlite = await createTestStoreDatabase();
@@ -152,6 +152,7 @@ async function setupTest() {
         : { evaluatorCommandPrefix: options.evaluatorCommandPrefix }),
     },
     ...(options.evaluatorLimits === undefined ? {} : { evaluatorLimits: options.evaluatorLimits }),
+    ...(options.maxDrafts === undefined ? {} : { maxDrafts: options.maxDrafts }),
     store: watchedStore,
     bundler: buildSourceBundler(),
     middleware,
@@ -723,6 +724,8 @@ test('it logs the reason a sink answers retry with once, however many passes it 
     { kind: 'retry', reason: 'ENOENT: no such file or directory' },
     { kind: 'retry', reason: 'ENOENT: no such file or directory' },
   ]);
+
+  ctx.outside.useFastLoops = true;
 
   const server = await ctx.start([], [sink]);
 
@@ -2274,21 +2277,26 @@ test('it puts a draft from an older client that still sends a base commit, and i
 
 test('it refuses a draft past the most drafts before it builds the files', async () => {
   const ctx = await setupTest();
-  const server = await ctx.start([], undefined, [], { drafts: 'accepted' });
+  const server = await ctx.start([], undefined, [], { drafts: 'accepted', maxDrafts: 2 });
 
   const owner = server.client('owner');
 
-  for (const index of Array.from({ length: 20 }, (_, offset) => offset)) {
-    await owner.draft.put({
-      files: { 'deployment.js': `${buildStampDeployment()}\n// draft ${index}\n` },
-    });
-  }
-
-  const put = owner.draft.put({
-    files: { 'deployment.js': 'module.exports = (' },
+  await owner.draft.put({
+    files: { 'deployment.js': `${buildStampDeployment()}\n// draft 1\n` },
   });
 
-  await expect(put).rejects.toMatchObject({ code: 'draft_limit_reached' });
+  await owner.draft.put({
+    files: { 'deployment.js': `${buildStampDeployment()}\n// draft 2\n` },
+  });
+
+  const put = owner.draft.put({
+    files: { 'notes.md': 'no deployment' },
+  });
+
+  await expect(put).rejects.toMatchObject({
+    code: 'draft_limit_reached',
+    message: 'The server already holds 2 drafts that have not expired.',
+  });
 });
 
 test("it refuses a try on another caller's draft", async () => {

@@ -3,7 +3,6 @@ import { findBodyInFields } from '@boxxy/engine';
 import type { AnyORPCError } from '@orpc/server';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
-import { maxDrafts } from '../constants.ts';
 import type { Draft } from '../drafts/create-drafts.ts';
 import { buildTryComparison } from '../tries/build-try-comparison.ts';
 import { buildFilingRefusal } from './build-filing-refusal.ts';
@@ -82,7 +81,7 @@ export function buildLoopRouter(
           answer: async (caller) => {
             const limitReached = () =>
               options.errors.draft_limit_reached({
-                message: `The server already holds ${maxDrafts} drafts that have not expired.`,
+                message: `The server already holds ${dependencies.drafts.limit} drafts that have not expired.`,
               });
 
             // the server loads each draft's version for good, so it checks the limit before the load
