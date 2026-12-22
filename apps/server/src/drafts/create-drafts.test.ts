@@ -53,6 +53,17 @@ test("it finds no draft under another owner's id, or once the draft has expired"
   }).toStrictEqual({ own: draft, other: null, expired: null });
 });
 
+test('it is full at the limit it is given, and puts no draft past it', () => {
+  const drafts = createDrafts(1);
+
+  drafts.put('owner', 'v0', 0);
+
+  expect({ full: drafts.isFull(1000), past: drafts.put('owner', 'v1', 1000) }).toStrictEqual({
+    full: true,
+    past: null,
+  });
+});
+
 test('it is full at 20 drafts that have not expired, and not once one expires', () => {
   const ctx = setupTest();
 

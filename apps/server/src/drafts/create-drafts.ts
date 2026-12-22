@@ -14,6 +14,9 @@ export interface Draft {
 }
 
 export interface Drafts {
+  // the most drafts that have not expired the server holds at once
+  readonly limit: number;
+
   // The owner's draft of the version that has not expired, or else a new draft. Null when the server
   // already holds the most drafts.
   readonly put: (owner: string, version: string, nowMs: number) => Draft | null;
@@ -40,7 +43,7 @@ export interface Drafts {
 // The drafts the server holds, in its memory. A restart loses every draft, as it loses every
 // version. A try stays held after its draft expires, until its expiry is written, so a try filed
 // as its draft expires is still written.
-export function createDrafts(): Drafts {
+export function createDrafts(limit: number = maxDrafts): Drafts {
   let held: readonly Draft[] = [];
 
   // the expiry time of the draft each try was filed on, by try id
@@ -53,6 +56,8 @@ export function createDrafts(): Drafts {
   };
 
   return {
+    limit,
+
     put: (owner, version, nowMs) => {
       const unexpired = collectUnexpired(nowMs);
       const same = unexpired.find((draft) => draft.owner === owner && draft.version === version);
@@ -61,7 +66,7 @@ export function createDrafts(): Drafts {
         return same;
       }
 
-      if (unexpired.length >= maxDrafts) {
+      if (unexpired.length >= limit) {
         return null;
       }
 
@@ -77,7 +82,7 @@ export function createDrafts(): Drafts {
       return draft;
     },
 
-    isFull: (nowMs) => collectUnexpired(nowMs).length >= maxDrafts,
+    isFull: (nowMs) => collectUnexpired(nowMs).length >= limit,
 
     list: (owner, nowMs) => collectUnexpired(nowMs).filter((draft) => draft.owner === owner),
 
