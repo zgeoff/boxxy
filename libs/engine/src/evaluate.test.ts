@@ -13,6 +13,7 @@ interface EvaluateCase {
   readonly returned?: Readonly<Record<string, KeyReturns>>;
   readonly fields?: object;
   readonly itemSchema?: z.ZodObject;
+  readonly drain?: () => Promise<void>;
 }
 
 function setupTest() {
@@ -73,10 +74,12 @@ function setupTest() {
       history: evaluated.history,
       going: evaluated.going ?? [],
       returned: evaluated.returned ?? {},
-      drain: () =>
-        new Promise<void>((resolve) => {
-          setImmediate(resolve);
-        }),
+      drain:
+        evaluated.drain ??
+        (() =>
+          new Promise<void>((resolve) => {
+            setImmediate(resolve);
+          })),
     });
   };
 
@@ -1171,6 +1174,45 @@ test('it faults with threw when the flow throws', async () => {
     reads: [],
     awaits: [],
     faults: [{ kind: 'threw', message: 'the flow broke' }],
+  });
+});
+
+test('it faults with foreign-await when the flow asks for a message after the drain has ended', async () => {
+  const ctx = setupTest();
+  const drained = Promise.withResolvers<void>();
+
+  const flow = defineFlow({
+    name: 'land',
+    input: z.object({ brief: z.string() }),
+    steps: {},
+    recipes: {},
+    receives: { goAhead: z.object({ choice: z.enum(['merge', 'stop']) }) },
+    async run(_item, _steps, tools) {
+      await drained.promise;
+
+      // the engine collects what the flow asked for within these two turns
+      await Promise.resolve();
+      await Promise.resolve();
+      await tools.messages.next('goAhead');
+    },
+  });
+
+  const evaluation = await ctx.evaluateFlow({
+    flow,
+    history: [],
+    drain: () => {
+      drained.resolve();
+
+      return drained.promise;
+    },
+  });
+
+  expect(evaluation).toStrictEqual({
+    intents: [],
+    verdict: { kind: 'hold', reason: 'flow fault', key: null },
+    reads: [],
+    awaits: [],
+    faults: [{ kind: 'foreign-await' }],
   });
 });
 
