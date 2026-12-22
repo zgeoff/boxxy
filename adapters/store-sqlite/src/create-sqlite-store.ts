@@ -498,6 +498,7 @@ async function writeCauses(db: Kysely<StoreTables>, before: number): Promise<voi
     .where('sequence', '>', before)
     .executeTakeFirst();
 
+  // SQLite uses no partial index for a bound parameter, so the 1 in the condition is a literal.
   await db
     .updateTable('item_evaluations')
     .set((eb) => ({
@@ -516,6 +517,6 @@ async function writeCauses(db: Kysely<StoreTables>, before: number): Promise<voi
       ),
       cause_pending: 0,
     }))
-    .where('cause_pending', '=', 1)
+    .where('cause_pending', '=', sql.lit(1))
     .execute();
 }

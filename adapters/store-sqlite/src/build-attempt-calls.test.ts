@@ -1393,6 +1393,30 @@ test('it finds the items with an open attempt once per forgettable read, through
   ]);
 });
 
+test('it reads the items only through the attempts still to forget', async () => {
+  const ctx = await setupTest();
+
+  const queries = spyOn(ctx.sqlite, 'query');
+
+  await ctx.readForgettable();
+
+  const statement = queries.mock.calls
+    .map(([text]) => text)
+    .find((text) => text.includes('forgotten_at'));
+
+  invariant(statement !== undefined, 'the read ran no statement on forgotten_at');
+
+  const plan = z
+    .array(z.object({ detail: z.string() }))
+    .parse(ctx.sqlite.query(`EXPLAIN QUERY PLAN ${statement}`).all())
+    .map((step) => step.detail);
+
+  expect(plan).toIncludeAllMembers([
+    'SCAN attempts USING INDEX attempts_to_forget',
+    'SEARCH items USING INDEX sqlite_autoindex_items_1 (key=?)',
+  ]);
+});
+
 test('#runForgets forgets each attempt of an ended item with its session, and leaves none to forget', async () => {
   const ctx = await setupTest();
 

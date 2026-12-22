@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { expect, spyOn, test } from 'bun:test';
 import { claimNext, collectWantedRuns, writeEvaluation } from '@boxxy/dispatch';
 import type { DispatchStore, WantedRun } from '@boxxy/dispatch';
 import { buildMockStoredEvaluation } from '@boxxy/dispatch/test-utils/build-mock-stored-evaluation';
@@ -100,6 +100,7 @@ async function setupTest() {
   };
 
   return {
+    sqlite,
     store,
     policy,
     query: (statement: string) => sqlite.query(statement).all(),
@@ -531,6 +532,29 @@ test('it gives a key wanted again the display number after its newest attempt', 
   const runs = await ctx.store.withTransaction((transaction) => transaction.readWantedRuns());
 
   expect(runs).toStrictEqual([expect.objectContaining({ key: 'build/1', attempt: 2 })]);
+});
+
+test('it finds the items whose cause is still to set through their own index', async () => {
+  const ctx = await setupTest();
+
+  const queries = spyOn(ctx.sqlite, 'query');
+
+  await ctx.store.withTransaction(() => Promise.resolve());
+
+  const statement = queries.mock.calls
+    .map(([text]) => text)
+    .find((text) => text.includes('cause_pending'));
+
+  invariant(statement !== undefined, 'the transaction ran no statement on cause_pending');
+
+  const plan = z
+    .array(z.object({ detail: z.string() }))
+    .parse(ctx.sqlite.query(`EXPLAIN QUERY PLAN ${statement}`).all())
+    .map((step) => step.detail);
+
+  expect(plan).toIncludeAllMembers([
+    'SCAN item_evaluations USING INDEX item_evaluations_cause_pending',
+  ]);
 });
 
 test('it writes nothing from a transaction whose work rejects', async () => {

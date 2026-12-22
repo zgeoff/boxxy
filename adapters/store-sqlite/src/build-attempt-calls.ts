@@ -1,5 +1,6 @@
 import type { StoreTransaction, StoredAttempt } from '@boxxy/dispatch';
 import { usageSchema } from '@boxxy/model';
+import { sql } from 'kysely';
 import type { Kysely, Selectable } from 'kysely';
 import { z } from 'zod';
 import { openAttemptStates } from './constants.ts';
@@ -74,6 +75,8 @@ export function buildAttemptCalls(db: Kysely<StoreTables>): AttemptCalls {
         .execute();
     },
 
+    // The plus keeps SQLite off the index on the item's state, which finds every ended item, so the
+    // read starts from the index of the attempts still to forget.
     readForgettable: async () => {
       const rows = await db
         .selectFrom('attempts')
@@ -87,7 +90,7 @@ export function buildAttemptCalls(db: Kysely<StoreTables>): AttemptCalls {
           'attempts.forget_failure',
         ])
         .where('attempts.forgotten_at', 'is', null)
-        .where('items.state', '=', 'ended')
+        .where(sql`+items.state`, '=', 'ended')
         .where('attempts.state', 'not in', openAttemptStates)
         .where(
           'attempts.item',
