@@ -35,7 +35,9 @@ When bundling succeeds, `boxxy build` and `boxxy check` report the hash of the b
 server shares that build code and uses its configured plug-in declaration entries with the Bun
 bundler. The Bun bundler resolves imports from deployment source only to the supplied source,
 allowed plug-in declarations and the evaluator's shared libraries. The same source can yield a
-different bundle hash if the local and server builds resolve different plug-in declarations.
+different bundle hash if the local and server builds resolve different plug-in declarations. The Bun
+bundler replaces `process.env.NODE_ENV` in deployment source with `"production"`, whatever the
+environment of the build.
 
 The server hashes the bundle hash together with the sorted paths and decoded text of the files that
 recipes declare through their worker settings schemas. If you name a directory in a recipe, the
