@@ -184,7 +184,11 @@ test('#boxxy watch shows the memo that awaits approval, and the exit code of the
     { intervalMs: 100, label: 'memo-tides to await approve' },
   );
 
-  const watched = await ctx.runCommand('boxxy watch', { forMs: 2500 }, ctx.endpoints);
+  const watched = await ctx.runCommand(
+    'boxxy watch',
+    { forMs: 20_000, untilEvents: 1 },
+    ctx.endpoints,
+  );
 
   expect(watched).toStrictEqual({
     exitCode: 0,
@@ -226,7 +230,7 @@ test('#boxxy watch with ended shows an item that ended after the sequence it is 
 
   const watched = await ctx.runCommand(
     'boxxy watch',
-    { forMs: 2500, ended: true, since: 0 },
+    { forMs: 20_000, untilEvents: 1, ended: true, since: 0 },
     ctx.endpoints,
   );
 

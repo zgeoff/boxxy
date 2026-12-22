@@ -28,12 +28,18 @@ export function runBoxxy(
   ]);
 }
 
-// Runs `boxxy item watch` with the flags given, as the owner, for the time given once the watch can take a
-// Ctrl-C, then presses Ctrl-C, as a person ends the watch, and returns what the CLI printed. The
-// signal kills a CLI that outlives it.
+// When to press Ctrl-C: once the watch has printed `untilEvents` events, or else `forMs` after it can
+// take a Ctrl-C.
+export interface WatchLimits {
+  readonly forMs: number;
+  readonly untilEvents?: number | undefined;
+}
+
+// Runs `boxxy item watch` with the flags given, as the owner, until a limit, then presses Ctrl-C, as a
+// person ends the watch, and returns what the CLI printed. The signal kills a CLI that outlives it.
 export async function runBoxxyWatch(
   url: string,
-  forMs: number,
+  limits: WatchLimits,
   flags: readonly string[],
   signal: AbortSignal,
 ): Promise<CommandResult> {
@@ -46,22 +52,44 @@ export async function runBoxxyWatch(
     signal,
   });
 
-  const output = Promise.all([
-    command.exited,
-    new Response(command.stdout).text(),
-    new Response(command.stderr).text(),
-  ]);
+  const state = { isInterrupted: false };
+
+  // the CLI catches one Ctrl-C only, and a second one ends it with 130
+  const interrupt = (): void => {
+    if (!state.isInterrupted) {
+      state.isInterrupted = true;
+
+      command.kill('SIGINT');
+    }
+  };
+
+  const readEvents = async (): Promise<string> => {
+    const decoder = new TextDecoder();
+
+    let text = '';
+
+    for await (const chunk of command.stdout) {
+      text += decoder.decode(chunk, { stream: true });
+
+      // the CLI ends each event's line with a newline
+      if (limits.untilEvents !== undefined && text.split('\n').length > limits.untilEvents) {
+        interrupt();
+      }
+    }
+
+    return text + decoder.decode();
+  };
+
+  const output = Promise.all([command.exited, readEvents(), new Response(command.stderr).text()]);
 
   // On a loaded host the CLI can take longer than the whole watch to start, and a Ctrl-C before
   // the watch catches it ends the CLI with 130 and no events.
   await waitForInterruptHandler(command);
 
-  const interrupt = setTimeout(() => {
-    command.kill('SIGINT');
-  }, forMs);
+  const deadline = setTimeout(interrupt, limits.forMs);
 
   const [exitCode, stdout, stderr] = await output.finally(() => {
-    clearTimeout(interrupt);
+    clearTimeout(deadline);
   });
 
   signal.throwIfAborted();
