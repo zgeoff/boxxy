@@ -49,12 +49,21 @@ test('it stops only the command whose own signal aborts', async () => {
 
   const stopping = new AbortController();
 
+  await ctx.starter.startCommand(['mkfifo', 'kettle']);
+
   const stopped = ctx.starter.startCommand(['sh', '-c', 'exec sleep 30'], stopping.signal);
-  const finishing = ctx.starter.startCommand(['sh', '-c', 'sleep 0.2; echo boiled']);
+  const finishing = ctx.starter.startCommand(['sh', '-c', 'read -r _ < kettle; echo boiled']);
 
   stopping.abort();
 
-  const [stoppedResult, finishedResult] = await Promise.all([stopped, finishing]);
+  const stoppedResult = await stopped;
+
+  // A write to the pipe waits for its reader, so a stop that kills the reader fails the test on its
+  // time limit, and the cleanup then stops the writer.
+  const [finishedResult] = await Promise.all([
+    finishing,
+    ctx.starter.startCommand(['sh', '-c', 'echo > kettle']),
+  ]);
 
   expect(stoppedResult.exitCode).toBe(143);
   expect([finishedResult.exitCode, finishedResult.stdout]).toStrictEqual([0, 'boiled\n']);

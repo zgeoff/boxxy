@@ -413,9 +413,7 @@ function toEffectLabel(effect: GoingEffect): string {
   return effect.kind === 'step' ? `step ${effect.step}` : 'filing';
 }
 
-function findNoResult(): undefined {
-  return undefined;
-}
+function findNoResult(): undefined {}
 
 // the first effect that already holds the key and differs from the one asked for
 function findHeldEffect(

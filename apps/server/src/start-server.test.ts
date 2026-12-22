@@ -2193,9 +2193,9 @@ test('it refuses a version whose check the command prefix keeps from running', a
 test('it holds each evaluator to the limits the server was given', async () => {
   const ctx = await setupTest();
 
-  // The prefix starts each evaluator a second late, which the usual 2000 ms load limit allows.
+  // The prefix never starts the evaluator: it idles until the host kills it at the load limit.
   const server = await ctx.start([], undefined, [], {
-    evaluatorCommandPrefix: () => ['sh', '-c', 'sleep 1; exec "$@"', 'sh'],
+    evaluatorCommandPrefix: () => ['sh', '-c', 'exec sleep 30', 'sh'],
     evaluatorLimits: { loadMs: 300, requestMs: 100 },
   });
 
