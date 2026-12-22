@@ -53,9 +53,10 @@ bun verify boxxy run -- item get memo-tides --result
 ```
 
 - `boxxy watch` runs the real CLI's watch, presses Ctrl-C `--for-ms` after the CLI can catch it, and
-  shows each event the CLI printed with its exit code. Add `--until-events N` to press Ctrl-C as
-  soon as the CLI has printed N events. On a host without `/proc`, such as macOS, the time counts
-  from the CLI's start, so a slow start can end the watch with 130 and no events.
+  shows each event the CLI printed with its exit code. Add `--until-events N` to press Ctrl-C once
+  the CLI has printed at least N events, so the result can hold more than N. On a host without
+  `/proc`, such as macOS, the time counts from the CLI's start, so a slow start can end the watch
+  with 130 and no events.
 - To see a change arrive live, run `bun verify boxxy watch --for-ms 8000` in the background, and
   file, send or close a memo while it runs.
 - `boxxy watch --ended` runs `item watch --ended`, and `--since N` passes `--since N`. Take N from

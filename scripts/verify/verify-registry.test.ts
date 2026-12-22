@@ -186,7 +186,7 @@ test('#boxxy watch shows the memo that awaits approval, and the exit code of the
 
   const watched = await ctx.runCommand(
     'boxxy watch',
-    { forMs: 20_000, untilEvents: 1 },
+    { forMs: 3000, untilEvents: 1 },
     ctx.endpoints,
   );
 
@@ -230,7 +230,7 @@ test('#boxxy watch with ended shows an item that ended after the sequence it is 
 
   const watched = await ctx.runCommand(
     'boxxy watch',
-    { forMs: 20_000, untilEvents: 1, ended: true, since: 0 },
+    { forMs: 3000, untilEvents: 1, ended: true, since: 0 },
     ctx.endpoints,
   );
 
