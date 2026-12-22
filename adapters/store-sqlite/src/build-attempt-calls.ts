@@ -74,10 +74,12 @@ export function buildAttemptCalls(db: Kysely<StoreTables>): AttemptCalls {
         .execute();
     },
 
+    // SQLite never reorders a CROSS JOIN, so the read starts from the index of the attempts still to
+    // forget. With an inner join it starts from every ended item.
     readForgettable: async () => {
       const rows = await db
         .selectFrom('attempts')
-        .innerJoin('items', 'items.key', 'attempts.item')
+        .crossJoin('items')
         .select([
           'attempts.attempt_id',
           'attempts.item',
@@ -86,6 +88,7 @@ export function buildAttemptCalls(db: Kysely<StoreTables>): AttemptCalls {
           'attempts.function',
           'attempts.forget_failure',
         ])
+        .whereRef('items.key', '=', 'attempts.item')
         .where('attempts.forgotten_at', 'is', null)
         .where('items.state', '=', 'ended')
         .where('attempts.state', 'not in', openAttemptStates)

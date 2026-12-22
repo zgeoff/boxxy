@@ -1,5 +1,4 @@
-import { contract, findCLIDescription } from '@boxxy/contract';
-import { getMcpToolMeta } from '@orpc/mcp';
+import { contract, findCLIDescription, findToolMeta } from '@boxxy/contract';
 import type { CLIConfig, ExtraCommand } from '@zgeoff/orpc-cli';
 import type { LocalCommands, StreamCommands } from '../types.ts';
 import { formatPlan } from './format-plan.ts';
@@ -137,8 +136,8 @@ export function buildCLIConfig(local: LocalCommands, streams: StreamCommands) {
 }
 
 // The procedure's tool description, which the generated commands show as their help line too.
-function getDescription(procedure: Parameters<typeof getMcpToolMeta>[0]): string {
-  return getMcpToolMeta(procedure)?.description ?? '';
+function getDescription(procedure: Parameters<typeof findToolMeta>[0]): string {
+  return findToolMeta(procedure)?.description ?? '';
 }
 
 // The flag's values, which gunshi gives as a list when the flag repeats.
