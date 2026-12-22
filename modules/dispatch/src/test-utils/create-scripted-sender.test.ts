@@ -11,10 +11,10 @@ test('it answers each send with the next answer, and counts the sends', async ()
   });
 });
 
-test('it answers undefined when the script holds it', () => {
+test('it answers undefined when the script holds it', async () => {
   const sender = createScriptedSender([undefined]);
 
-  expect(sender.send()).resolves.toBeUndefined();
+  await expect(sender.send()).resolves.toBeUndefined();
 });
 
 test('it rejects a send past the script', async () => {
@@ -22,5 +22,7 @@ test('it rejects a send past the script', async () => {
 
   await sender.send();
 
-  expect(sender.send()).rejects.toThrow('the request was sent more times than its script answers');
+  await expect(sender.send()).rejects.toThrow(
+    'the request was sent more times than its script answers',
+  );
 });

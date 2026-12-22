@@ -16,7 +16,7 @@ the process if the evaluator exceeds its time limit.
 
 ## Install
 
-Use Bun 1.3 or newer.
+Use Bun 1.5 or newer.
 
 ```sh
 bun add @boxxy/evaluator-subprocess @zgeoff/std

@@ -35,7 +35,9 @@ When bundling succeeds, `boxxy build` and `boxxy check` report the hash of the b
 server shares that build code and uses its configured plug-in declaration entries with the Bun
 bundler. The Bun bundler resolves imports from deployment source only to the supplied source,
 allowed plug-in declarations and the evaluator's shared libraries. The same source can yield a
-different bundle hash if the local and server builds resolve different plug-in declarations.
+different bundle hash if the local and server builds resolve different plug-in declarations. The Bun
+bundler replaces `process.env.NODE_ENV` in deployment source with `"production"`, whatever the
+environment of the build.
 
 The server hashes the bundle hash together with the sorted paths and decoded text of the files that
 recipes declare through their worker settings schemas. If you name a directory in a recipe, the
@@ -95,12 +97,12 @@ during evaluation, and an attempt uses its recorded version.
 
 ### What the store keeps
 
-The store keeps a version while it is live, an open attempt was claimed under it, or a hosted
-reporter has yet to be offered a fact decided under it. A row holds the hash, the built bundle, the
-recipe files and whether the version is live. It holds the built bundle and never the source,
-because a rebuild after a plug-in upgrade can resolve other plug-in declarations and give another
-hash. The manifest and the deployment file references come from checking the bundle again, and the
-store keeps no commit label.
+The store keeps a committed version while it is live, an open attempt was claimed under it, or a
+hosted reporter has yet to be offered a fact decided under it. A row holds the hash, the built
+bundle, the recipe files and whether the version is live. It holds the built bundle and never the
+source, because a rebuild after a plug-in upgrade can resolve other plug-in declarations and give
+another hash. The manifest and the deployment file references come from checking the bundle again,
+and the store keeps no commit label.
 
 When a commit submission passes admission, the server saves the version and marks it live in one
 transaction, and only then makes it live in memory. If the save fails, the put fails and the

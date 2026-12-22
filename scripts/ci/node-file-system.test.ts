@@ -70,10 +70,7 @@ test('it rethrows a probe error other than a missing path', async () => {
 
   await symlink('loop', join(ctx.directory, 'loop'));
 
-  const failure = await nodeFileSystem.probePath(join(ctx.directory, 'loop')).then(
-    () => null,
-    (error: unknown) => error,
-  );
+  const probe = nodeFileSystem.probePath(join(ctx.directory, 'loop'));
 
-  expect(failure).toMatchObject({ code: 'ELOOP' });
+  await expect(probe).rejects.toMatchObject({ code: 'ELOOP' });
 });

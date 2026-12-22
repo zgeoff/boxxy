@@ -2052,9 +2052,7 @@ test.each([
             now: 2000,
           });
 
-    await write.catch(() => {});
-
-    expect(write).rejects.toThrow('the transaction rolled back');
+    await expect(write).rejects.toThrow('the transaction rolled back');
 
     const history = await ctx.readHistory('note-1');
     const facts = await ctx.readFacts();
@@ -2127,9 +2125,7 @@ test('#writeDraftExpiry writes neither the cancel nor the hold when its transact
 
   const write = writeDraftExpiry({ store: ctx.rollingBackStore, tries: ['t_1'], now: 4000 });
 
-  await write.catch(() => {});
-
-  expect(write).rejects.toThrow('the transaction rolled back');
+  await expect(write).rejects.toThrow('the transaction rolled back');
 
   const facts = await ctx.readFacts();
   const evaluation = await ctx.readEvaluation('try/t_1');

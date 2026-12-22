@@ -34,7 +34,7 @@
     "tiny-invariant": "catalog:"
   },
   "engines": {
-    "bun": ">=1.3",
+    "bun": ">=1.5",
     "node": ">=24"
   }
 }

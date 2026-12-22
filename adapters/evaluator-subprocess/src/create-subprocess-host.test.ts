@@ -485,7 +485,7 @@ test('it leaves no timer behind for a request the channel cannot send, and answe
     },
   });
 
-  expect(unsendable).rejects.toThrow();
+  await expect(unsendable).rejects.toThrow();
 
   const pendingAfter = clock.countPending();
 

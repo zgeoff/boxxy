@@ -1,5 +1,6 @@
+import { findToolMeta } from '@boxxy/contract';
 import { McpServer, createMcpHandler as createSDKHandler } from '@modelcontextprotocol/server';
-import { McpRegistrar, getMcpToolMeta } from '@orpc/mcp';
+import { McpRegistrar } from '@orpc/mcp';
 import { DEFAULT_ERROR_STATUS, ORPCError } from '@orpc/server';
 import invariant from 'tiny-invariant';
 import packageJSON from '../../package.json' with { type: 'json' };
@@ -20,7 +21,7 @@ export function createMCPHandler(router: ServedRouter): MCPHandler {
   let closing = false;
 
   const registrar = new McpRegistrar(router, {
-    filter: (contract) => getMcpToolMeta(contract) !== undefined,
+    filter: (contract) => findToolMeta(contract) !== undefined,
     interceptors: [
       async (options) => {
         if (closing) {

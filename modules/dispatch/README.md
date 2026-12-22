@@ -17,7 +17,7 @@ each item's evaluation with the pool and sort key for each wanted run.
 
 ## Install
 
-Use Bun 1.3 or newer.
+Use Bun 1.5 or newer.
 
 ```bash
 bun add @boxxy/dispatch

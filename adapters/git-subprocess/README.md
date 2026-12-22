@@ -15,7 +15,7 @@
 
 ## Install
 
-Use Bun 1.3 or newer and Git.
+Use Bun 1.5 or newer and Git.
 
 ```bash
 bun add @boxxy/git-subprocess

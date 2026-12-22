@@ -23,10 +23,10 @@ function setupTest() {
   });
 }
 
-test('it reads unreadable for a pull request it holds no reading of', () => {
+test('it reads unreadable for a pull request it holds no reading of', async () => {
   const ctx = setupTest();
 
-  expect(
+  await expect(
     ctx.port.readPullRequest({ repo: 'acme/widgets', number: 9 }, ['9f2c1ab']),
   ).resolves.toStrictEqual({
     kind: 'unreadable',
@@ -34,7 +34,7 @@ test('it reads unreadable for a pull request it holds no reading of', () => {
   });
 });
 
-test('it answers head-moved to a merge at a head other than the one it reads', () => {
+test('it answers head-moved to a merge at a head other than the one it reads', async () => {
   const ctx = setupTest();
 
   const answer = ctx.port.merge({
@@ -44,7 +44,7 @@ test('it answers head-moved to a merge at a head other than the one it reads', (
     title: 'Add the widget polish',
   });
 
-  expect(answer).resolves.toStrictEqual({ kind: 'head-moved' });
+  await expect(answer).resolves.toStrictEqual({ kind: 'head-moved' });
 });
 
 test('it lists only the work of the try asked for, and records each close', async () => {
@@ -84,16 +84,16 @@ test('it lists the branches of the try that no close or delete took', async () =
 
   await fake.port.removeTryBranch({ repo: 'acme/widgets', branch: 'try/try_3/notes' });
 
-  expect(fake.port.listTryBranches('try_3')).resolves.toStrictEqual([
+  await expect(fake.port.listTryBranches('try_3')).resolves.toStrictEqual([
     { repo: 'acme/widgets', branch: 'try/try_3/upload' },
   ]);
 });
 
-test('it reads moved, with no checks, for an open pull request at a head other than every head', () => {
+test('it reads moved, with no checks, for an open pull request at a head other than every head', async () => {
   const ctx = setupTest();
   const reading = ctx.port.readPullRequest({ repo: 'acme/widgets', number: 412 }, ['1e0d3f4']);
 
-  expect(reading).resolves.toStrictEqual({
+  await expect(reading).resolves.toStrictEqual({
     kind: 'read',
     githubID: 7001,
     title: 'Add the widget polish',

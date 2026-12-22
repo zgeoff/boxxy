@@ -46,10 +46,12 @@ test('it refuses an App call whose JWT the public key does not verify, and recor
   });
 });
 
-test('it refuses a repo call that holds no installation token of the repo', () => {
+test('it refuses a repo call that holds no installation token of the repo', async () => {
   const ctx = setupTest();
 
-  expect(ctx.readAs('ghs_installation_99', '/repos/acme/widgets/pulls/412')).rejects.toMatchObject({
+  await expect(
+    ctx.readAs('ghs_installation_99', '/repos/acme/widgets/pulls/412'),
+  ).rejects.toMatchObject({
     status: 401,
   });
 });

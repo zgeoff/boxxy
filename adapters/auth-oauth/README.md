@@ -16,7 +16,7 @@ using a grant you approved with a passkey.
 
 ## Install
 
-Use Bun 1.3 or newer.
+Use Bun 1.5 or newer.
 
 ```bash
 bun add @boxxy/auth-oauth @boxxy/auth-token @boxxy/server

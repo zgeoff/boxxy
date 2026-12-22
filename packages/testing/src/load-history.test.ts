@@ -203,5 +203,5 @@ test('it refuses a file whose entry lacks a field of its kind', async () => {
     entries: [{ kind: 'retry', sequence: 1 }],
   });
 
-  expect(loadHistory(ctx.letterFlow, path)).rejects.toThrow();
+  await expect(loadHistory(ctx.letterFlow, path)).rejects.toThrow();
 });
