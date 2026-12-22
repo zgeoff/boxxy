@@ -12,7 +12,7 @@ import type { McpServe } from './types.ts';
 // the reporters a test may replace
 interface DoorReporters {
   readonly onReload?: (reload: ServiceTokenReload) => void;
-  readonly onSweepError?: (error: unknown) => unknown;
+  readonly onSweepError?: (error: unknown) => void;
 }
 
 // A door at https://boxxy.example whose service-token file names one client, `quay-reader`, with
@@ -484,12 +484,12 @@ test('it lets a sweep that is running end before it closes the database when a r
   expect({ sweepErrors: ctx.sweepErrors, grants }).toStrictEqual({ sweepErrors: [], grants: [] });
 });
 
-test('it rejects the stop when the report of a sweep past its deadline rejects', async () => {
+test('it rejects the stop when the report of a sweep past its deadline throws', async () => {
   const ctx = await setupTest();
 
-  const onSweepError = mock(() => Promise.resolve()).mockImplementationOnce(() =>
-    Promise.reject(new Error('the sweep report failed')),
-  );
+  const onSweepError = mock<(error: unknown) => void>().mockImplementationOnce(() => {
+    throw new Error('the sweep report failed');
+  });
 
   const door = await ctx.openDoor(ctx.serviceTokensFile, { onSweepError });
 

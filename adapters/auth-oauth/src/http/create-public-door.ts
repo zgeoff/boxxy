@@ -44,8 +44,8 @@ export interface PublicDoorOptions {
   readonly writeSecurityLine: (line: string) => void;
 
   // Receives a failed sweep of the expired tokens and the sign-ins that never finished, and a sweep
-  // that a stop didn't wait out. It may be async.
-  readonly onSweepError: (error: unknown) => unknown;
+  // that a stop didn't wait out.
+  readonly onSweepError: (error: unknown) => void;
 
   // The address of the socket a request came in on, or null.
   readonly readPeer: (request: Request) => string | null;
@@ -263,7 +263,7 @@ const SWEEP_STOP_MS = 5000;
 function startSweep(
   auth: MCPAuth<GrantScope>,
   clock: AuthClock,
-  onError: (error: unknown) => unknown,
+  onError: (error: unknown) => void,
 ): { readonly stop: () => Promise<void> } {
   const background = createBackgroundWork({ clock, onError });
   let cancel: (() => void) | null = null;
@@ -295,7 +295,7 @@ function startSweep(
       const stopped = await background.stop(SWEEP_STOP_MS);
 
       if (stopped.unfinished.length > 0) {
-        await onError(new Error('the door stopped before its sweep ended'));
+        onError(new Error('the door stopped before its sweep ended'));
       }
     },
   };
