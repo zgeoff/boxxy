@@ -549,7 +549,7 @@ test('it finds the items whose cause is still to set through their own index', a
 
   const plan = z
     .array(z.object({ detail: z.string() }))
-    .parse(ctx.sqlite.query(`EXPLAIN QUERY PLAN ${statement}`).all())
+    .parse(ctx.sqlite.query(`EXPLAIN QUERY PLAN ${statement}`).all(0, null, 0, 1))
     .map((step) => step.detail);
 
   expect(plan).toIncludeAllMembers([

@@ -1,6 +1,5 @@
 import type { StoreTransaction, StoredAttempt } from '@boxxy/dispatch';
 import { usageSchema } from '@boxxy/model';
-import { sql } from 'kysely';
 import type { Kysely, Selectable } from 'kysely';
 import { z } from 'zod';
 import { openAttemptStates } from './constants.ts';
@@ -75,12 +74,12 @@ export function buildAttemptCalls(db: Kysely<StoreTables>): AttemptCalls {
         .execute();
     },
 
-    // The plus keeps SQLite off the index on the item's state, which finds every ended item, so the
-    // read starts from the index of the attempts still to forget.
+    // SQLite never reorders a CROSS JOIN, so the read starts from the index of the attempts still to
+    // forget. With an inner join it starts from every ended item.
     readForgettable: async () => {
       const rows = await db
         .selectFrom('attempts')
-        .innerJoin('items', 'items.key', 'attempts.item')
+        .crossJoin('items')
         .select([
           'attempts.attempt_id',
           'attempts.item',
@@ -89,8 +88,9 @@ export function buildAttemptCalls(db: Kysely<StoreTables>): AttemptCalls {
           'attempts.function',
           'attempts.forget_failure',
         ])
+        .whereRef('items.key', '=', 'attempts.item')
         .where('attempts.forgotten_at', 'is', null)
-        .where(sql`+items.state`, '=', 'ended')
+        .where('items.state', '=', 'ended')
         .where('attempts.state', 'not in', openAttemptStates)
         .where(
           'attempts.item',
