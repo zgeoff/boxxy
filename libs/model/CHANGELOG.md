@@ -2,10 +2,9 @@
 
 ## [0.13.3](https://github.com/zgeoff/boxxy/compare/@boxxy/model@0.13.2...@boxxy/model@0.13.3) (2026-12-22)
 
-
 ### Miscellaneous Chores
 
-* **@boxxy/model:** Synchronize boxxy versions
+- **@boxxy/model:** Synchronize boxxy versions
 
 ## [0.13.2](https://github.com/zgeoff/boxxy/compare/@boxxy/model@0.13.1...@boxxy/model@0.13.2) (2026-12-21)
 

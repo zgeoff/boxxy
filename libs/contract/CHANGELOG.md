@@ -2,17 +2,15 @@
 
 ## [0.13.3](https://github.com/zgeoff/boxxy/compare/@boxxy/contract@0.13.2...@boxxy/contract@0.13.3) (2026-12-22)
 
-
 ### Miscellaneous Chores
 
-* **@boxxy/contract:** Synchronize boxxy versions
-
+- **@boxxy/contract:** Synchronize boxxy versions
 
 ### Dependencies
 
-* The following workspace dependencies were updated
-  * dependencies
-    * @boxxy/model bumped to 0.13.3
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/model bumped to 0.13.3
 
 ## [0.13.2](https://github.com/zgeoff/boxxy/compare/@boxxy/contract@0.13.1...@boxxy/contract@0.13.2) (2026-12-21)
 

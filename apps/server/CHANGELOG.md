@@ -2,27 +2,27 @@
 
 ## [0.13.3](https://github.com/zgeoff/boxxy/compare/@boxxy/server@0.13.2...@boxxy/server@0.13.3) (2026-12-22)
 
-
 ### Bug Fixes
 
-* **server:** refuse an unknown procedure with an rpc error ([#619](https://github.com/zgeoff/boxxy/issues/619)) ([b73a34d](https://github.com/zgeoff/boxxy/commit/b73a34df54d83e090b0abc8d2a4a53bb2d1ff1f6))
-
+- **server:** refuse an unknown procedure with an rpc error
+  ([#619](https://github.com/zgeoff/boxxy/issues/619))
+  ([b73a34d](https://github.com/zgeoff/boxxy/commit/b73a34df54d83e090b0abc8d2a4a53bb2d1ff1f6))
 
 ### Dependencies
 
-* The following workspace dependencies were updated
-  * dependencies
-    * @boxxy/auth-oauth bumped to 0.13.3
-    * @boxxy/auth-token bumped to 0.13.3
-    * @boxxy/bundler-bun bumped to 0.13.3
-    * @boxxy/contract bumped to 0.13.3
-    * @boxxy/dispatch bumped to 0.13.3
-    * @boxxy/engine bumped to 0.13.3
-    * @boxxy/evaluator-subprocess bumped to 0.13.3
-    * @boxxy/kit bumped to 0.13.3
-    * @boxxy/model bumped to 0.13.3
-    * @boxxy/store-sqlite bumped to 0.13.3
-    * @boxxy/versions bumped to 0.13.3
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/auth-oauth bumped to 0.13.3
+    - @boxxy/auth-token bumped to 0.13.3
+    - @boxxy/bundler-bun bumped to 0.13.3
+    - @boxxy/contract bumped to 0.13.3
+    - @boxxy/dispatch bumped to 0.13.3
+    - @boxxy/engine bumped to 0.13.3
+    - @boxxy/evaluator-subprocess bumped to 0.13.3
+    - @boxxy/kit bumped to 0.13.3
+    - @boxxy/model bumped to 0.13.3
+    - @boxxy/store-sqlite bumped to 0.13.3
+    - @boxxy/versions bumped to 0.13.3
 
 ## [0.13.2](https://github.com/zgeoff/boxxy/compare/@boxxy/server@0.13.1...@boxxy/server@0.13.2) (2026-12-21)
 
