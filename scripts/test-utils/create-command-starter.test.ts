@@ -52,7 +52,14 @@ test('it stops only the command whose own signal aborts', async () => {
   await ctx.starter.startCommand(['mkfifo', 'kettle']);
 
   const stopped = ctx.starter.startCommand(['sh', '-c', 'exec sleep 30'], stopping.signal);
-  const finishing = ctx.starter.startCommand(['sh', '-c', 'read -r _ < kettle; echo boiled']);
+
+  // The pipe check fails the reader when no pipe was made, since the write below would then make a
+  // plain file that the reader could read.
+  const finishing = ctx.starter.startCommand([
+    'sh',
+    '-c',
+    '[ -p kettle ] && read -r _ < kettle && echo boiled',
+  ]);
 
   stopping.abort();
 
