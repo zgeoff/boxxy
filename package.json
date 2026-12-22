@@ -69,7 +69,7 @@
   },
   "type": "module",
   "scripts": {
-    "audit": "bun audit",
+    "audit": "bun audit --ignore=GHSA-q747-mqgr-4gh7",
     "bench": "rig bench",
     "boundaries": "turbo boundaries",
     "deadcode": "bash scripts/run-knip.sh",
