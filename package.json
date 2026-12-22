@@ -39,7 +39,7 @@
       "@zgeoff/diet": "0.3.13",
       "@zgeoff/format-codemod": "0.4.2",
       "@zgeoff/kysely-bun-sqlite": "0.5.4",
-      "@zgeoff/mcp-auth": "0.5.5",
+      "@zgeoff/mcp-auth": "0.5.6",
       "@zgeoff/orpc-cli": "0.5.0",
       "@zgeoff/oxfmt-config": "0.1.2",
       "@zgeoff/oxlint-config": "0.16.13",
