@@ -29,15 +29,16 @@ test('#runUntilInterrupt presses Ctrl-C at its time limit when fewer lines than 
   const script = `
     console.log('first');
     process.on('SIGINT', () => process.exit(0));
+    setTimeout(() => console.log('second'), 100);
     setInterval(() => {}, 1000);
   `;
 
   const result = await runUntilInterrupt(
     [process.execPath, '-e', script],
     {},
-    { forMs: 100, untilEvents: 2 },
+    { forMs: 1000, untilEvents: 3 },
     AbortSignal.timeout(4000),
   );
 
-  expect(result).toStrictEqual({ exitCode: 0, stdout: 'first\n', stderr: '' });
+  expect(result).toStrictEqual({ exitCode: 0, stdout: 'first\nsecond\n', stderr: '' });
 });
