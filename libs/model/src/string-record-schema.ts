@@ -6,6 +6,6 @@ export const stringRecordSchema = z
   .unknown()
   .refine(
     (input) => typeof input !== 'object' || input === null || !Object.hasOwn(input, '__proto__'),
-    { message: 'Use a key other than __proto__.', path: ['__proto__'] },
+    { error: 'Use a key other than __proto__.', path: ['__proto__'] },
   )
   .pipe(z.record(z.string(), z.string()));

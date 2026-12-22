@@ -198,7 +198,7 @@ export const attemptSettledSchema = buildEnvelopeSchema('attempt.settled')
       ),
   })
   .refine((fact) => fact.how.kind === 'done' || fact.value === null, {
-    message: 'Give a null value for every end but done.',
+    error: 'Give a null value for every end but done.',
     path: ['value'],
   })
   .readonly()
