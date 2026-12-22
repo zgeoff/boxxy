@@ -1,3 +1,4 @@
+import { describeThrown } from '@boxxy/engine';
 import type { EvaluatorReply, EvaluatorRequest } from '@boxxy/engine';
 import { makeRequestAnswerer } from '@boxxy/versions';
 import { createBackgroundWork } from '@zgeoff/std';
@@ -18,9 +19,7 @@ process.on('unhandledRejection', (reason) => {
 // Nothing stops it: the server ends an evaluator by killing its process.
 const background = createBackgroundWork({
   onError: (error, label) => {
-    const message = Error.isError(error) ? error.message : String(error);
-
-    console.error(`the evaluator failed to ${label}: ${message}`);
+    console.error(`the evaluator failed to ${label}: ${describeThrown(error)}`);
   },
 });
 
@@ -64,9 +63,11 @@ async function writeReply(
 
     writeToParent({ kind: 'reply', id, reply });
   } catch (error) {
-    const message = Error.isError(error) ? error.message : String(error);
-
-    writeToParent({ kind: 'reply', id, reply: { kind: 'load-failed', message } });
+    writeToParent({
+      kind: 'reply',
+      id,
+      reply: { kind: 'load-failed', message: describeThrown(error) },
+    });
   }
 }
 

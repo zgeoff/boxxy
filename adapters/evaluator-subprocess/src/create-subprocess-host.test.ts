@@ -342,6 +342,23 @@ test('it fails a request whose reply holds a value the channel cannot send', asy
   expect(reply).toStrictEqual({ kind: 'load-failed', message: expect.any(String) });
 });
 
+test('it fails a request whose reply throws a value with no string form as the channel sends it', async () => {
+  const ctx = setupTest();
+
+  const evaluator = ctx.startEvaluator(
+    buildNoteDeployment({
+      run: "async () => kit.end('drafted', { get text() { throw Object.create(null); } })",
+    }),
+  );
+
+  const reply = await evaluator.request(ctx.evaluateRequest);
+
+  expect(reply).toStrictEqual({
+    kind: 'load-failed',
+    message: 'a thrown value with no string form',
+  });
+});
+
 test('it answers the next request from a new evaluator after one exits', async () => {
   const ctx = setupTest();
 
