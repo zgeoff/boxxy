@@ -20,6 +20,7 @@ import { seedBrokenVersions } from '@boxxy/store-sqlite/test-utils/seed-broken-v
 import { buildNoteDeployment } from '@boxxy/versions/test-utils/build-note-deployment';
 import { buildSourceBundler } from '@boxxy/versions/test-utils/build-source-bundler';
 import { createORPCClient } from '@orpc/client';
+import type { ClientContext, Client as ORPCClient } from '@orpc/client';
 import { RPCLink } from '@orpc/client/fetch';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
@@ -274,6 +275,7 @@ async function setupTest() {
     onTestFinished(() => server.stop());
 
     return {
+      url: server.url,
       stop: server.stop,
       client: (caller: string | null): Client =>
         createORPCClient(
@@ -751,6 +753,19 @@ test('it refuses to start with no middleware', async () => {
   await expect(startServer(ctx.buildParts([]))).rejects.toThrow(
     "the server can't start: middleware is empty: list at least one middleware",
   );
+});
+
+test('it refuses a call to a procedure it lacks, as from a newer client, with NOT_FOUND and says why', async () => {
+  const ctx = await setupTest();
+  const server = await ctx.start([]);
+
+  const newer: { item: { retire: ORPCClient<ClientContext, { item: string }, unknown, Error> } } =
+    createORPCClient(new RPCLink({ url: '/rpc', origin: server.url }));
+
+  await expect(newer.item.retire({ item: 'note/1' })).rejects.toMatchObject({
+    code: 'NOT_FOUND',
+    message: expect.stringMatching(/older boxxy than the caller: update the server/u),
+  });
 });
 
 test('it runs an item filed through item.file through a hosted function to its end', async () => {
