@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.13.3](https://github.com/zgeoff/boxxy/compare/@boxxy/auth-oauth@0.13.2...@boxxy/auth-oauth@0.13.3) (2026-12-22)
+
+
+### Miscellaneous Chores
+
+* **@boxxy/auth-oauth:** Synchronize boxxy versions
+
 ## [0.13.2](https://github.com/zgeoff/boxxy/compare/@boxxy/auth-oauth@0.13.1...@boxxy/auth-oauth@0.13.2) (2026-12-21)
 
 ### Miscellaneous Chores
