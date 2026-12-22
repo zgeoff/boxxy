@@ -9,12 +9,20 @@ import type { ServiceTokenReload } from '../service-tokens/reload-service-tokens
 import { createPublicDoor } from './create-public-door.ts';
 import type { McpServe } from './types.ts';
 
+// the reporters a test may replace
+interface DoorReporters {
+  readonly onReload?: (reload: ServiceTokenReload) => void;
+  readonly onSweepError?: (error: unknown) => unknown;
+}
+
 // A door at https://boxxy.example whose service-token file names one client, `quay-reader`, with
 // the read scope and the digest of the secret `svcs_quayreaderquayreaderquayreaderquay01`.
 async function setupTest() {
   const folder = createTempDir('boxxy-public-door');
   const origin = 'https://boxxy.example';
   const lines: string[] = [];
+  const sweepErrors: unknown[] = [];
+  const clock = createFakeClock({ startMs: Date.now() });
   const waiters: ((reload: ServiceTokenReload) => void)[] = [];
   const serveMCP = mock<McpServe>(() => Promise.resolve(new Response('served')));
   const serviceTokensFile = join(folder.path, 'service-tokens.json');
@@ -32,7 +40,7 @@ async function setupTest() {
     }),
   );
 
-  const openDoor = async (file: string) => {
+  const openDoor = async (file: string, reporters: DoorReporters = {}) => {
     const opened = await createPublicDoor({
       publicURL: origin,
       hostname: '127.0.0.1',
@@ -41,22 +49,28 @@ async function setupTest() {
       writeSecurityLine: (line) => {
         lines.push(line);
       },
-      onSweepError: (error) => {
-        throw error;
-      },
+      onSweepError:
+        reporters.onSweepError ??
+        ((error) => {
+          sweepErrors.push(error);
+        }),
       readPeer: () => '127.0.0.1',
       serveMCP,
       serviceTokens: {
         file,
-        onReload: (reload) => {
-          for (const resolve of waiters.splice(0)) {
-            resolve(reload);
-          }
-        },
+        onReload:
+          reporters.onReload ??
+          ((reload) => {
+            for (const resolve of waiters.splice(0)) {
+              resolve(reload);
+            }
+          }),
       },
+      clock,
     });
 
-    registerTestCleanup(() => opened.stop());
+    // a door whose stop failed in its test fails the same way when it stops again
+    registerTestCleanup(() => Promise.allSettled([opened.stop()]));
 
     return opened;
   };
@@ -78,6 +92,9 @@ async function setupTest() {
       return next.promise;
     },
     folder: folder.path,
+    clock,
+    sweepErrors,
+    serviceTokensFile,
     openDoor,
     writeServiceTokens: (text: string) => Bun.write(serviceTokensFile, text),
     requestToken: (basic: string) =>
@@ -415,44 +432,72 @@ test('it stops listening for SIGHUP once it stops', async () => {
 });
 
 test('it lets a sweep that is running end before it closes the database', async () => {
-  const folder = createTempDir('boxxy-public-door');
-  const clock = createFakeClock({ startMs: Date.now() });
-  const sweepErrors: unknown[] = [];
+  const ctx = await setupTest();
 
-  const openDoor = () =>
-    createPublicDoor({
-      publicURL: 'https://boxxy.example',
-      hostname: '127.0.0.1',
-      dbPath: join(folder.path, 'auth.db'),
-      trustForwardedFrom: [],
-      writeSecurityLine: () => {},
-      onSweepError: (error) => {
-        sweepErrors.push(error);
-      },
-      readPeer: () => '127.0.0.1',
-      serveMCP: () => Promise.resolve(new Response('served')),
-      clock,
-    });
+  await authorizeTestClient(ctx.door.auth, { scopes: ['read'] });
 
-  const signedIn = await openDoor();
-
-  await authorizeTestClient(signedIn.auth, { scopes: ['read'] });
-
-  await signedIn.stop();
+  await ctx.door.stop();
 
   // the grant of a sign-in that expired gives the next sweep rows to remove
-  clock.advance(365 * 24 * 60 * 60_000);
+  ctx.clock.advance(365 * 24 * 60 * 60_000);
 
-  const door = await openDoor();
+  const door = await ctx.openDoor(ctx.serviceTokensFile);
 
-  clock.advance(15 * 60_000);
+  ctx.clock.advance(15 * 60_000);
 
   await door.stop();
 
-  const reopened = await openDoor();
+  const reopened = await ctx.openDoor(ctx.serviceTokensFile);
   const grants = await reopened.admin.listGrants();
 
-  await reopened.stop();
+  expect({ sweepErrors: ctx.sweepErrors, grants }).toStrictEqual({ sweepErrors: [], grants: [] });
+});
 
-  expect({ sweepErrors, grants }).toStrictEqual({ sweepErrors: [], grants: [] });
+test('it lets a sweep that is running end before it closes the database when a reload fails', async () => {
+  const ctx = await setupTest();
+
+  await authorizeTestClient(ctx.door.auth, { scopes: ['read'] });
+
+  await ctx.door.stop();
+
+  ctx.clock.advance(365 * 24 * 60 * 60_000);
+
+  const stopping = Promise.withResolvers<void>();
+
+  const door = await ctx.openDoor(ctx.serviceTokensFile, {
+    onReload: () => {
+      ctx.clock.advance(15 * 60_000);
+      stopping.resolve(door.stop());
+
+      // a value with no string form also throws in the code that reports it
+      throw Object.create(null);
+    },
+  });
+
+  process.kill(process.pid, 'SIGHUP');
+
+  await expect(stopping.promise).rejects.toThrow();
+
+  const reopened = await ctx.openDoor(ctx.serviceTokensFile);
+  const grants = await reopened.admin.listGrants();
+
+  expect({ sweepErrors: ctx.sweepErrors, grants }).toStrictEqual({ sweepErrors: [], grants: [] });
+});
+
+test('it rejects the stop when the report of a sweep past its deadline rejects', async () => {
+  const ctx = await setupTest();
+
+  const onSweepError = mock(() => Promise.resolve()).mockImplementationOnce(() =>
+    Promise.reject(new Error('the sweep report failed')),
+  );
+
+  const door = await ctx.openDoor(ctx.serviceTokensFile, { onSweepError });
+
+  ctx.clock.advance(15 * 60_000);
+
+  const stopping = door.stop();
+
+  ctx.clock.advance(5000);
+
+  await expect(stopping).rejects.toThrow('the sweep report failed');
 });

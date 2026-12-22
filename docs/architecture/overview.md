@@ -106,4 +106,6 @@ draft expires, the server puts open items from its tracked tries on hold. For a 
 server waits for the root item to end and its attempts to close before asking plug-ins to clean up
 their work. See [tries](work/tries.md).
 
-The optional OAuth adapter runs its own sweep for expired tokens and unfinished sign-ins.
+The optional OAuth adapter runs its own sweep for expired tokens and unfinished sign-ins. When the
+adapter stops, it waits a limited time for a running sweep, because its database closes next, and
+reports a sweep that is still running.

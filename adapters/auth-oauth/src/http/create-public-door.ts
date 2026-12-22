@@ -43,8 +43,9 @@ export interface PublicDoorOptions {
   // Receives one JSON line per sign-in outcome or refused token.
   readonly writeSecurityLine: (line: string) => void;
 
-  // Receives a failed sweep of the expired tokens and the sign-ins that never finished.
-  readonly onSweepError: (error: unknown) => void;
+  // Receives a failed sweep of the expired tokens and the sign-ins that never finished, and a sweep
+  // that a stop didn't wait out. It may be async.
+  readonly onSweepError: (error: unknown) => unknown;
 
   // The address of the socket a request came in on, or null.
   readonly readPeer: (request: Request) => string | null;
@@ -191,12 +192,13 @@ export async function createPublicDoor(options: PublicDoorOptions): Promise<Publ
     },
     auth,
     stop: async () => {
-      const swept = sweep.stop();
+      const stops = [sweep.stop(), stopReloads()];
 
       try {
-        await stopReloads();
-        await swept;
+        await Promise.all(stops);
       } finally {
+        // a stop that failed must not close the database under the other one
+        await Promise.allSettled(stops);
         await auth.close();
 
         sqlite.close();
@@ -261,7 +263,7 @@ const SWEEP_STOP_MS = 5000;
 function startSweep(
   auth: MCPAuth<GrantScope>,
   clock: AuthClock,
-  onError: (error: unknown) => void,
+  onError: (error: unknown) => unknown,
 ): { readonly stop: () => Promise<void> } {
   const background = createBackgroundWork({ clock, onError });
   let cancel: (() => void) | null = null;
@@ -293,7 +295,7 @@ function startSweep(
       const stopped = await background.stop(SWEEP_STOP_MS);
 
       if (stopped.unfinished.length > 0) {
-        onError(new Error('the door stopped before its sweep ended'));
+        await onError(new Error('the door stopped before its sweep ended'));
       }
     },
   };
