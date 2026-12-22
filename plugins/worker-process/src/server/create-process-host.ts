@@ -3,6 +3,7 @@ import type { ProcessBody } from '@boxxy/kit/server';
 import type { Reading, StartOutcome, StartRequest, Usage, WorkerPort } from '@boxxy/model';
 import {
   createWorktree,
+  describeThrown,
   getWorktreePath,
   makeRepoTurns,
   probeFolder,
@@ -118,7 +119,7 @@ export function createProcessHost(
     try {
       return await runAttempt(request);
     } catch (error) {
-      return { kind: 'refused', cause: 'other', reason: readMessage(error) };
+      return { kind: 'refused', cause: 'other', reason: describeThrown(error) };
     }
   };
 
@@ -215,7 +216,7 @@ async function readExit(
       usage: ended.usage ?? unavailable,
     });
   } catch (error) {
-    writeEnd(running, { kind: 'failed', reason: readMessage(error), usage: unavailable });
+    writeEnd(running, { kind: 'failed', reason: describeThrown(error), usage: unavailable });
   }
 }
 
@@ -242,8 +243,4 @@ function writeEnd(running: Running, reading: Reading): void {
   if (running.reading.kind === 'going') {
     running.reading = reading;
   }
-}
-
-function readMessage(error: unknown): string {
-  return Error.isError(error) ? error.message : String(error);
 }

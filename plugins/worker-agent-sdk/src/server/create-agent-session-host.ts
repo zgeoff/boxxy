@@ -11,6 +11,7 @@ import { buildQueryOptions } from './build-query-options.ts';
 import { buildRedactedText } from './build-redacted-text.ts';
 import { createSkillsPlugin } from './create-skills-plugin.ts';
 import { createWorktree } from './create-worktree.ts';
+import { describeThrown } from './describe-thrown.ts';
 import { getSessionRecordPath } from './get-session-record-path.ts';
 import { getSkillsPluginPath } from './get-skills-plugin-path.ts';
 import { getWorktreePath } from './get-worktree-path.ts';
@@ -153,8 +154,10 @@ export function createAgentSessionHost(
       }
     } catch (error) {
       const aborted = options.abortController?.signal.aborted === true;
-      const reason = error instanceof Error ? error.message : String(error);
-      const state: RunState = aborted ? { kind: 'stopped' } : { kind: 'threw', reason };
+
+      const state: RunState = aborted
+        ? { kind: 'stopped' }
+        : { kind: 'threw', reason: describeThrown(error) };
 
       writeState(attemptID, state);
     }
@@ -244,9 +247,7 @@ export function createAgentSessionHost(
     try {
       return await runAttempt(request);
     } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error);
-
-      return { kind: 'refused', cause: 'other', reason };
+      return { kind: 'refused', cause: 'other', reason: describeThrown(error) };
     }
   };
 

@@ -747,6 +747,30 @@ test('it fails the attempt with the message of an outcome that throws', async ()
   });
 });
 
+test('it fails the attempt when an outcome throws a value with no string form', async () => {
+  const ctx = setupTest();
+
+  const port = ctx.buildPort([
+    hostProcess(ctx.lint, {
+      command: () => [process.execPath, '-e', 'console.log("clean")'],
+      env: () => ({}),
+      outcome: () => {
+        throw Object.create(null);
+      },
+    }),
+  ]);
+
+  await port.start(buildMockStartRequest());
+
+  const reading = await ctx.readEnd(port, { attemptId: 'at_1', session: 'at_1' });
+
+  expect(reading).toStrictEqual({
+    kind: 'failed',
+    reason: 'a thrown value with no string form',
+    usage: { kind: 'unavailable' },
+  });
+});
+
 test('it lists each body under its process name', () => {
   const ctx = setupTest();
 

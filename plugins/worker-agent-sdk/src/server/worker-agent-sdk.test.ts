@@ -233,6 +233,23 @@ test('it keeps a usage-limit reading when the query throws after its result', as
   expect(reading).toMatchObject({ kind: 'usage-limit' });
 });
 
+test('it fails the attempt when the query throws a value with no string form', async () => {
+  const ctx = setupTest();
+  const worker = ctx.buildWorker([{ messages: [], throwsNoStringForm: true }]);
+
+  await worker.port.start(
+    buildMockStartRequest({ context: { item: 'bx-1', title: 'Fix', fields: {} } }),
+  );
+
+  const reading = await ctx.readEnd(worker.port, { attemptId: 'at_1', session: null });
+
+  expect(reading).toStrictEqual({
+    kind: 'failed',
+    reason: 'a thrown value with no string form',
+    usage: { kind: 'unavailable' },
+  });
+});
+
 test("it resumes a continued session in that session's worktree and reports only the new totals", async () => {
   const ctx = setupTest();
 

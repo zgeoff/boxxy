@@ -12,6 +12,9 @@ export interface QueryScript {
 
   // after the messages, the run throws with this message, as the SDK does when its process exits
   readonly throwsAfter?: string;
+
+  // true: after the messages, the run throws a value with no string form
+  readonly throwsNoStringForm?: boolean;
 }
 
 // A stand-in for the SDK's `query()`: each call runs the next script and records its prompt and
@@ -51,5 +54,9 @@ async function* runScript(
 
   if (script.throwsAfter !== undefined) {
     throw new Error(script.throwsAfter);
+  }
+
+  if (script.throwsNoStringForm === true) {
+    throw Object.create(null);
   }
 }
