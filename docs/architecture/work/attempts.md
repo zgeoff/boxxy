@@ -145,11 +145,11 @@ the version needs.
 
 When a live version exists and the attempt's own version is not loaded, dispatch asks the attempt's
 worker to stop the attempt. It finds the worker from the worker and function stored on the attempt,
-as the forget pass does. When the stop fails or gives no answer in time, dispatch logs the failure
-and keeps the attempt open with its seats held, because the run may still be going. A later pass
-asks again, but never while an earlier stop of the attempt has not answered, and a stop that answers
-after its deadline counts on the next pass. When no hosted worker can stop the attempt, dispatch
-logs that and returns it.
+as the forget pass does, and waits at most a minute for the answer. When the stop fails or times
+out, dispatch logs the failure and keeps the attempt open with its seats held, because the run may
+still be going. A later pass asks again, but never while an earlier stop of the attempt has not
+answered, and a stop that answers after its deadline counts on the next pass. When no hosted worker
+can stop the attempt, dispatch logs that and returns it.
 
 Once the worker answers the stop, dispatch returns the attempt with the reason `lost`, through the
 same write as every other return: the seats are freed, the item counts as changed so replay wants
@@ -180,12 +180,14 @@ that attempt on once the server has loaded the attempt's claimed version again, 
 load, so the item's forget waits for that tick. When the server stops between the worker's answer
 and the mark, the next pass calls the worker again, and the worker answers `absent`.
 
-When the call throws, the worker gives no answer in time, or no plug-in hosts the stored worker,
-dispatch stores the failure on the attempt, and a later pass calls the worker again. When the worker
-answers late, dispatch marks the attempt forgotten, and when the call fails late, a later pass calls
-the worker again. A server that shuts down waits a limited time for the late answers and their
-marks, because its store closes next. It logs each mark it leaves unfinished, and after the restart
-a pass calls that worker again. The server logs a failure once, and again only when its text
-changes. For an attempt claimed before the store kept its worker, dispatch reads the worker from the
-attempt's `attempt.claimed` fact. When that fact is missing, the attempt's forget fails on every
-pass.
+When the call throws or no plug-in hosts the stored worker, dispatch stores the failure on the
+attempt, and a later pass calls the worker again. When the worker gives no answer within a minute,
+dispatch stores that failure too and moves on, so a worker that never answers delays one pass but
+never stops dispatch. Dispatch leaves that call waiting and starts no second call for the attempt
+until the first one ends. When the worker answers late, dispatch marks the attempt forgotten, and
+when the call fails late, a later pass calls the worker again. A server that shuts down waits a
+limited time for the late answers and their marks, because its store closes next. It logs each mark
+it leaves unfinished, and after the restart a pass calls that worker again. The server logs a
+failure once, and again only when its text changes. For an attempt claimed before the store kept its
+worker, dispatch reads the worker from the attempt's `attempt.claimed` fact. When that fact is
+missing, the attempt's forget fails on every pass.
