@@ -1,5 +1,6 @@
 import path from 'node:path';
 import type { Bundler } from '@boxxy/model';
+import type { BuildConfig } from 'bun';
 import { deploymentEntry } from './constants.ts';
 
 export interface BunBundlerOptions {
@@ -26,7 +27,9 @@ export function createBunBundler(options: BunBundlerOptions): Bundler {
 
       const sourcePaths = new Set([...files.keys()].map((file) => path.join(sourceRoot, file)));
 
-      const built = await Bun.build({
+      // Bun reads `macros`, but its types leave the option out, and they refuse it in a literal that
+      // is passed straight to the build.
+      const config = {
         entrypoints: [path.join(sourceRoot, deploymentEntry)],
         files: Object.fromEntries(
           [...files].map(([file, bytes]) => [
@@ -43,6 +46,9 @@ export function createBunBundler(options: BunBundlerOptions): Bundler {
         // same files give the same bytes in any folder
         minify: { whitespace: true },
         throw: false,
+
+        // only the evaluator may run submitted code
+        macros: false,
         plugins: [
           {
             name: 'deployment-imports',
@@ -95,12 +101,14 @@ export function createBunBundler(options: BunBundlerOptions): Bundler {
             },
           },
         ],
-      });
+      } satisfies BuildConfig & { macros: false };
+
+      const built = await Bun.build(config);
 
       const [output] = built.outputs;
 
       if (!built.success || output === undefined) {
-        return { ok: false, failure: built.logs.map(String) };
+        return { ok: false, failure: built.logs.map(formatBuildLog) };
       }
 
       if (refused.length > 0) {
@@ -142,4 +150,10 @@ function pickSourceFile(resolved: string, sourcePaths: ReadonlySet<string>): str
   ];
 
   return candidates.find((candidate) => sourcePaths.has(candidate)) ?? resolved;
+}
+
+function formatBuildLog(log: BuildMessage | ResolveMessage): string {
+  return log.position === null
+    ? log.message
+    : `${formatImporter(log.position.file)}:${log.position.line}: ${log.message}`;
 }

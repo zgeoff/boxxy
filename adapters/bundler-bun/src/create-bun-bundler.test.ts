@@ -187,6 +187,20 @@ test.each(['zod', '@boxxy/kit'])('it refuses a dynamic import of %s', async (mod
   });
 });
 
+test('it refuses a build-time macro', async () => {
+  const ctx = setupTest();
+
+  const bundled = await ctx.bundler.bundle(
+    buildSourceFiles({
+      'deployment.ts':
+        "import { pickName } from './names.ts' with { type: 'macro' };\nexport default { name: pickName() };",
+      'names.ts': "export const pickName = () => 'essay';",
+    }),
+  );
+
+  expect(bundled).toStrictEqual({ ok: false, failure: ['deployment.ts:2: Macros are disabled'] });
+});
+
 test('it returns the build errors of source that does not parse', async () => {
   const ctx = setupTest();
 
