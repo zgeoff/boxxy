@@ -1,17 +1,24 @@
 import type {
   EvaluateRequest,
-  Evaluation,
   EvaluatorLoad,
   EvaluatorReply,
   EvaluatorRequest,
   FireRequest,
   FlowFault,
+  ItemEvaluation,
   ParseRequest,
   Result,
   RouteRequest,
   Routed,
 } from '@boxxy/engine';
-import { collectDroppedFieldIssues, collectPlaces, evaluate, fire, route } from '@boxxy/engine';
+import {
+  collectDroppedFieldIssues,
+  collectPlaces,
+  evaluate,
+  fire,
+  resolveItemFields,
+  route,
+} from '@boxxy/engine';
 import type { CheckedDeployment, Contracts, Filing } from '@boxxy/kit';
 import { checkDeployment } from '@boxxy/kit';
 import { P, match } from 'ts-pattern';
@@ -117,11 +124,11 @@ function describeError(error: unknown): string {
   return Error.isError(error) ? error.message : String(error);
 }
 
-function runEvaluation(
+async function runEvaluation(
   checked: CheckedDeployment,
   request: EvaluateRequest,
   drain: () => Promise<void>,
-): Promise<Evaluation> {
+): Promise<ItemEvaluation> {
   const flow = checked.flows.get(request.flow);
   const itemType = checked.itemTypes.get(request.item.type);
 
@@ -131,16 +138,17 @@ function runEvaluation(
         ? `the version has no flow ${request.flow}`
         : `the version has no item type ${request.item.type}`;
 
-    return Promise.resolve({
+    return {
       intents: [],
       verdict: { kind: 'hold', reason: 'flow fault', key: null },
       reads: [],
       awaits: [],
       faults: [{ kind: 'threw', message }],
-    });
+      itemFields: null,
+    };
   }
 
-  return evaluate({
+  const evaluation = await evaluate({
     flow,
     itemType,
     item: request.item,
@@ -149,6 +157,15 @@ function runEvaluation(
     returned: request.returned,
     drain,
   });
+
+  const isRunWanted = evaluation.intents.some(
+    (intent) => intent.kind === 'start' && intent.state === 'wanted',
+  );
+
+  return {
+    ...evaluation,
+    itemFields: isRunWanted ? await resolveItemFields(itemType, request.item) : null,
+  };
 }
 
 async function readParsed(

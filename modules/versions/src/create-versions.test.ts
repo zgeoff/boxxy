@@ -751,6 +751,7 @@ test('it evaluates an item on its version, with the history it is given', async 
     reads: ['draft/1'],
     awaits: [],
     faults: [],
+    itemFields: null,
   });
 });
 
@@ -900,6 +901,7 @@ test('it faults an evaluation of a flow the version lacks', async () => {
     reads: [],
     awaits: [],
     faults: [{ kind: 'threw', message: 'the version has no flow review' }],
+    itemFields: null,
   });
 });
 

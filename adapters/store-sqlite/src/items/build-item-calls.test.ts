@@ -245,6 +245,7 @@ async function setupTest() {
             reads: [],
             awaits: [],
             faults: [fault],
+            itemFields: null,
           });
         },
       };
@@ -291,6 +292,7 @@ async function setupTest() {
                   reads: [],
                   awaits: [],
                   faults: [timedOut],
+                  itemFields: null,
                 })
               : versions.evaluate(evaluated),
           route: (routed) =>
@@ -341,6 +343,7 @@ async function setupTest() {
             reads: [],
             awaits: [],
             faults: [{ kind: 'timed-out', limitMs: 100, request: 'evaluate' }],
+            itemFields: null,
           };
         },
       };

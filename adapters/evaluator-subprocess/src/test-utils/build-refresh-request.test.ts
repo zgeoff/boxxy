@@ -33,6 +33,7 @@ test('it builds a request on which the refresh flow reads twenty drafts and ends
       reads: Array.from({ length: 20 }, (_, entry) => `draft/${entry + 1}`),
       awaits: [],
       faults: [],
+      itemFields: null,
     },
   });
 });

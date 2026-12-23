@@ -1,9 +1,9 @@
 import type { Contracts, Fault, Filing, ItemBase, JsonSchema } from '@boxxy/kit';
 import type { HistoryEntry } from '@boxxy/model';
 import type {
-  Evaluation,
   FlowFault,
   GoingEffect,
+  ItemEvaluation,
   KeyReturns,
   OrderedRun,
   Result,
@@ -68,7 +68,7 @@ export interface Versions {
 
 export interface Evaluator {
   // looks up the item's type and flow in the version, and calls `evaluate` in that version's process
-  readonly evaluate: (request: EvaluateRequest) => Promise<Evaluation>;
+  readonly evaluate: (request: EvaluateRequest) => Promise<ItemEvaluation>;
 
   // parses a value with the version's schema
   readonly parse: (request: ParseRequest) => Promise<Result<unknown, readonly string[]>>;
@@ -266,7 +266,7 @@ export type EvaluatorReply =
       readonly deploymentFiles: readonly DeploymentFileRef[];
     }
   | { readonly kind: 'refused'; readonly faults: readonly Fault[] }
-  | { readonly kind: 'evaluated'; readonly evaluation: Evaluation }
+  | { readonly kind: 'evaluated'; readonly evaluation: ItemEvaluation }
   | { readonly kind: 'parsed'; readonly result: Result<unknown, readonly string[]> }
   | { readonly kind: 'routed'; readonly result: Result<Routed, FlowFault> }
   | { readonly kind: 'ordered'; readonly result: Result<readonly RunPlace[], FlowFault> }

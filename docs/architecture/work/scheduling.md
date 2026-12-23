@@ -29,9 +29,10 @@ The flow and recipes come from the item's version. The live evaluator picks the 
 `takes` matches the run. For a matched run, refresh stores the pool name and its `order` result. The
 scheduler matches pools and limits against the same text fields, so a start field can change both
 the run's pool and which limits count it. Start fields can override scalar item fields, and the
-run's own identity fields take precedence over both. The evaluator passes the stored item fields to
-the pool's `order`. If `order` uses those fields, the owner can edit the item to change its
-priority.
+run's own identity fields take precedence over both. Pools, limits and the pool's `order` see the
+item's fields as the item type's schema in the item's version parses them, as plain data, so a
+field's default counts as its value. If `order` uses those fields, the owner can edit the item to
+change its priority.
 
 The deployment check can reject a runnable step with `no-pool`. The check looks for pools that could
 take the step. Refresh checks item-field and version conditions. If ordering succeeds, the scheduler

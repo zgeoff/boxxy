@@ -72,6 +72,7 @@ test('it evaluates a flow in a process other than the server, with an empty envi
       reads: [],
       awaits: [],
       faults: [],
+      itemFields: null,
     },
   });
 });
@@ -131,6 +132,7 @@ test('it runs the evaluator after the command prefix, which it hands the runtime
         reads: [],
         awaits: [],
         faults: [],
+        itemFields: null,
       },
     },
     received: [

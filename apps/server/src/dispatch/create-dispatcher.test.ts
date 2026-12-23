@@ -483,6 +483,54 @@ test('it logs a failed forget once, and forgets the attempt on a later pass', as
   });
 });
 
+test("it counts a field's default against a limit on that field", async () => {
+  const ctx = await setupTest();
+
+  const version = await ctx.putLive(
+    buildNoteDeployment()
+      .replace(
+        'schema: z.object({ brief: z.string() }),',
+        "schema: z.object({ brief: z.string(), repo: z.string().default('core') }),",
+      )
+      .replace(
+        "{ name: 'drafts', max: 2, counts: { worker: writer } }",
+        "{ name: 'core', max: 1, counts: { type: note, item: { repo: 'core' } } }",
+      ),
+  );
+
+  await ctx.fileNote('note-1', version.hash);
+  await ctx.fileNote('note-2', version.hash);
+  await ctx.runPass();
+
+  const open = await ctx.readOpenAttempts();
+  const seats = await ctx.readSeats();
+
+  expect({ open: open.length, seats }).toStrictEqual({ open: 1, seats: { core: 1 } });
+});
+
+test("it places a run in a pool that takes, and orders by, a field's default", async () => {
+  const ctx = await setupTest();
+
+  const version = await ctx.putLive(
+    buildNoteDeployment()
+      .replace(
+        'schema: z.object({ brief: z.string() }),',
+        "schema: z.object({ brief: z.string(), repo: z.string().default('core') }),",
+      )
+      .replace(
+        'takes: { step: draft }, order: (run) => [run.wantedAt]',
+        "takes: { type: note, item: { repo: 'core' } }, order: (run) => [run.item.repo.length]",
+      ),
+  );
+
+  await ctx.fileNote('note-1', version.hash);
+  await ctx.runPass();
+
+  const open = await ctx.readOpenAttempts();
+
+  expect(open.map((attempt) => attempt.item)).toStrictEqual(['note-1']);
+});
+
 test('it logs a forget that never answers, and goes on with the next pass without calling it again', async () => {
   const ctx = await setupTest();
   const version = await ctx.putLive();
