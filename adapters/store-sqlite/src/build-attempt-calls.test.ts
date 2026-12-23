@@ -914,6 +914,49 @@ test('it gives an attempt the newest attempt under the key its run continues', a
   expect(attempt.continues).toStrictEqual({ attemptId: first, session: 'ses_1' });
 });
 
+test('it keeps the predecessor its claim recorded once a newer attempt runs under the continued key', async () => {
+  const ctx = await setupTest();
+  const first = await ctx.seed.runningAttempt('bx-1', 1000);
+
+  await ctx.tick(createScriptedWorker({ starts: [], readings: [{ kind: 'gone' }] }), first, 1500);
+
+  const continuing = await ctx.seed.claimedRun(
+    'bx-1',
+    { key: 'review/1', step: 'review', continues: 'build/1' },
+    2000,
+  );
+
+  await ctx.seed.claimedRun('bx-1', { key: 'build/1' }, 2500);
+
+  const attempt = await ctx.readAttempt(continuing);
+
+  expect(attempt.continues).toStrictEqual({ attemptId: first, session: 'ses_1' });
+});
+
+test('it drops the predecessor of an attempt whose worker started a fresh session', async () => {
+  const ctx = await setupTest();
+  const first = await ctx.seed.runningAttempt('bx-1', 1000);
+
+  await ctx.tick(createScriptedWorker({ starts: [], readings: [{ kind: 'gone' }] }), first, 1500);
+
+  const continuing = await ctx.seed.claimedRun(
+    'bx-1',
+    { key: 'review/1', step: 'review', continues: 'build/1' },
+    2000,
+  );
+
+  const worker = createScriptedWorker({
+    starts: [{ kind: 'started', session: 'ses_2', recorded: { fresh: 'true' } }],
+    readings: [],
+  });
+
+  await ctx.tick(worker, continuing, 2500);
+
+  const attempt = await ctx.readAttempt(continuing);
+
+  expect(attempt.continues).toBeNull();
+});
+
 test('it stores the reason of a return', async () => {
   const ctx = await setupTest();
   const attemptId = await ctx.seed.runningAttempt('bx-1', 1000);
@@ -1322,6 +1365,151 @@ test('it reads no settled attempt of an open item as forgettable', async () => {
   const forgettable = await ctx.readForgettable();
 
   expect(forgettable).toStrictEqual([]);
+});
+
+test('it reads a returned attempt of an open item as forgettable once a retry under its key superseded it', async () => {
+  const ctx = await setupTest();
+
+  await ctx.seed.openItem('bx-1');
+
+  const returned = await ctx.seed.runningAttempt('bx-1', 1000);
+
+  await ctx.tick(
+    createScriptedWorker({ starts: [], readings: [{ kind: 'gone' }] }),
+    returned,
+    1500,
+  );
+
+  await ctx.seed.claimedRun('bx-1', { key: 'build/1' }, 2000);
+
+  const forgettable = await ctx.readForgettable();
+
+  expect(forgettable).toStrictEqual([
+    {
+      attemptId: returned,
+      item: 'bx-1',
+      session: 'ses_1',
+      worker: 'agent',
+      function: null,
+      failure: null,
+    },
+  ]);
+});
+
+test('it reads no superseded attempt of an open item as forgettable while the newest attempt under another key shares its session', async () => {
+  const ctx = await setupTest();
+
+  await ctx.seed.openItem('bx-1');
+
+  const built = await ctx.seed.runningAttempt('bx-1', 1000);
+
+  await ctx.tick(createScriptedWorker({ starts: [], readings: [{ kind: 'gone' }] }), built, 1500);
+
+  const review = await ctx.seed.claimedRun(
+    'bx-1',
+    { key: 'review/1', step: 'review', continues: 'build/1' },
+    2000,
+  );
+
+  await ctx.tick(
+    createScriptedWorker({
+      starts: [{ kind: 'started', session: 'ses_1', recorded: {} }],
+      readings: [],
+    }),
+    review,
+    2100,
+  );
+
+  await ctx.tick(
+    createScriptedWorker({
+      starts: [],
+      readings: [{ kind: 'failed', reason: 'the review failed', usage: buildMockUsage() }],
+    }),
+    review,
+    2200,
+  );
+
+  const retried = await ctx.seed.claimedRun('bx-1', { key: 'build/1' }, 2500);
+
+  await ctx.tick(
+    createScriptedWorker({
+      starts: [{ kind: 'started', session: 'ses_2', recorded: {} }],
+      readings: [],
+    }),
+    retried,
+    2550,
+  );
+
+  await ctx.tick(
+    createScriptedWorker({
+      starts: [],
+      readings: [{ kind: 'failed', reason: 'the build failed', usage: buildMockUsage() }],
+    }),
+    retried,
+    2600,
+  );
+
+  const forgettable = await ctx.readForgettable();
+
+  expect(forgettable).toStrictEqual([]);
+});
+
+test("it keeps a held item's sessions, so a retry of its failed run continues the same session", async () => {
+  const ctx = await setupTest();
+
+  await ctx.seed.openItem('bx-1');
+
+  const built = await ctx.seed.runningAttempt('bx-1', 1000);
+
+  await ctx.tick(
+    createScriptedWorker({
+      starts: [],
+      readings: [
+        { kind: 'done', outcome: 'built', value: { sha: '9f2c' }, usage: buildMockUsage() },
+      ],
+    }),
+    built,
+    1500,
+  );
+
+  const review = await ctx.seed.claimedRun(
+    'bx-1',
+    { key: 'review/1', step: 'review', continues: 'build/1' },
+    2000,
+  );
+
+  await ctx.tick(
+    createScriptedWorker({
+      starts: [{ kind: 'started', session: 'ses_1', recorded: {} }],
+      readings: [],
+    }),
+    review,
+    2100,
+  );
+
+  await ctx.tick(
+    createScriptedWorker({
+      starts: [],
+      readings: [{ kind: 'failed', reason: 'the review failed', usage: buildMockUsage() }],
+    }),
+    review,
+    2200,
+  );
+
+  const held = await ctx.readForgettable();
+
+  const retried = await ctx.seed.claimedRun(
+    'bx-1',
+    { key: 'review/1', step: 'review', continues: 'build/1' },
+    3000,
+  );
+
+  const attempt = await ctx.readAttempt(retried);
+
+  expect({ held, continues: attempt.continues }).toStrictEqual({
+    held: [],
+    continues: { attemptId: built, session: 'ses_1' },
+  });
 });
 
 test('it reads a forgotten attempt as forgettable no more', async () => {

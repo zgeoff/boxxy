@@ -65,6 +65,8 @@ export interface StoreTables {
     readonly forgotten_at: number | null;
     readonly forget_failure: string | null;
     readonly forget_failed_at: number | null;
+    readonly continued: string | null;
+    readonly continued_recorded: number;
   };
   readonly seats: {
     readonly limit: string;

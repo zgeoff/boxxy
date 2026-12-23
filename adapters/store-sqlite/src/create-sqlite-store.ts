@@ -291,6 +291,17 @@ async function writeClaim(db: Kysely<StoreTables>, claim: ClaimWrite): Promise<s
     .where('item', '=', claim.run.item)
     .executeTakeFirst();
 
+  const continued =
+    claim.run.continues === null
+      ? undefined
+      : await db
+          .selectFrom('attempts')
+          .select('attempt_id')
+          .where('item', '=', claim.run.item)
+          .where('key', '=', claim.run.continues)
+          .orderBy('attempt', 'desc')
+          .executeTakeFirst();
+
   await db
     .insertInto('attempts')
     .values({
@@ -306,6 +317,8 @@ async function writeClaim(db: Kysely<StoreTables>, claim: ClaimWrite): Promise<s
       version: claim.run.version,
       pool: claim.run.pool,
       continues: claim.run.continues,
+      continued: continued?.attempt_id ?? null,
+      continued_recorded: 1,
       worker: claim.run.ranWith.worker,
       function: claim.run.ranWith.function,
       state: 'starting',

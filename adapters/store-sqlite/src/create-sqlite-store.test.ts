@@ -465,6 +465,8 @@ test('it writes a claim as a starting attempt with its seats, and removes the wa
         forgotten_at: null,
         forget_failure: null,
         forget_failed_at: null,
+        continued: null,
+        continued_recorded: 1,
       },
     ],
     seats: [

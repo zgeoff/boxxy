@@ -1,6 +1,5 @@
 import type { WorkerPort } from '@boxxy/model';
-import type { ForgettableAttempt } from '../types.ts';
-import type { FindForgetWorker } from './types.ts';
+import type { FindForgetWorker, ForgettableAttempt } from './types.ts';
 
 type ForgetWorker =
   | { readonly kind: 'found'; readonly port: WorkerPort }

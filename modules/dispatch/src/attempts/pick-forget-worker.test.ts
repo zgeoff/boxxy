@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { createScriptedWorker } from '../test-utils/create-scripted-worker.ts';
-import type { ForgettableAttempt } from '../types.ts';
 import { pickForgetWorker } from './pick-forget-worker.ts';
+import type { ForgettableAttempt } from './types.ts';
 
 test('it picks the worker that the plug-ins host under the claimed worker and function', () => {
   const writer = createScriptedWorker({ starts: [], readings: [] });

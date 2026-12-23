@@ -117,16 +117,17 @@ because an old hold can remain visible after the owner reopens the key.
 
 An agent run normally starts a fresh session. When replay validates a start with `continues`, it
 requires a worker that supports resuming and a key already bound to the same step. Replay accepts a
-predecessor that is still running. When dispatch reads the attempt, the store looks up the newest
-attempt under the named key on the same item. If the newest attempt has no session, use no session
-from an older attempt.
+predecessor that is still running. The claim records the newest attempt under the named key on the
+same item as the attempt's predecessor, so every start and resend of the attempt names the same one.
+If that attempt has no session, use no session from an older attempt. For an attempt claimed before
+the store recorded predecessors, the store looks up the newest attempt under the key at each read.
 
 The agent host resumes only when it has the prior session ID and can find the session record and
 original worktree for the same repo. The host can reuse the first worktree across continuations, and
 each claim keeps its own attempt ID. If dispatch supplies a predecessor and the host cannot reuse
-its session, the host records `fresh: 'true'` when it starts a fresh session successfully. When a
-copy requests a continuation, dispatch holds the copy if the run's latest settlement was copied and
-the run has no open attempt on the copy.
+its session, the host records `fresh: 'true'` when it starts a fresh session successfully, and the
+store then drops the attempt's predecessor. When a copy requests a continuation, dispatch holds the
+copy if the run's latest settlement was copied and the run has no open attempt on the copy.
 
 The host rechecks the installed agent's permissions for the step, tools, and repo before starting or
 resuming. When you accept a deployment, you cannot check the repo of a future run or guarantee that
@@ -158,13 +159,30 @@ attempt did may run again. When a cancel committed under the attempt's key, the 
 With no live version, dispatch leaves the attempt alone. The server may still be waiting for its
 first put, and a return would throw away work that a later put of the version can carry on.
 
-## Forgetting an ended item's attempts
+## Forgetting attempts
 
-Dispatch asks each attempt's worker to forget it once the item has ended and none of the item's
-attempts is still open. The worker then frees what it kept for the attempt, such as a session, a
-worktree or a host. Dispatch never forgets an attempt of an open item, so a later run can continue
-any earlier session. It waits for every attempt of the item, because continuations share one session
-and worktree, and an item's end only cancels the attempts still going.
+Dispatch asks each attempt's worker to forget it once no run can continue the attempt's session. The
+worker then frees what it kept for the attempt, such as a session, a worktree or a host. Dispatch
+calls the worker for each such attempt, also one with no session, so the worker can free what it
+keeps by attempt ID.
+
+An item's attempts share a session when their claims link them, as [Agent sessions](#agent-sessions)
+says. Dispatch groups the attempts of one item by those links, in either direction, and counts an
+open attempt from its claim. A group is dead when none of its attempts is open and none is the
+newest attempt under its key. A run continues only the newest attempt under a key, so no run can
+continue a dead group. Dispatch forgets the attempts of a dead group while their item is still open.
+For example, it forgets a returned attempt whose retry started a fresh session, and keeps a
+superseded attempt whose session the newest attempt under another key still uses. A held item is
+open, so it keeps the sessions of its newest attempts until it ends, and a retry of the held run
+continues the same session.
+
+Once an item has ended and none of its attempts is still open, dispatch forgets every attempt of the
+item. It waits for every attempt of the item, because continuations share one session and worktree,
+and an item's end only cancels the attempts still going. An item with an attempt claimed before the
+store recorded predecessors keeps all its attempts until it ends, because its groups are unknown.
+
+Dispatch never frees an agent's memory when an attempt settles. The imp that hosts a settled session
+gives its memory back by sleeping once it is idle, and the next turn wakes it.
 
 Each dispatch pass forgets after its ticks, even with no live version. Dispatch stores the worker
 and the worker's function with each claim, so it finds the worker without the claimed version.

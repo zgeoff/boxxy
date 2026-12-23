@@ -1,5 +1,7 @@
+import { collectDeadSessions } from '@boxxy/dispatch';
 import type { StoreTransaction, StoredAttempt } from '@boxxy/dispatch';
 import { usageSchema } from '@boxxy/model';
+import { isOneOf } from '@zgeoff/std';
 import type { Kysely, Selectable } from 'kysely';
 import { z } from 'zod';
 import { openAttemptStates } from './constants.ts';
@@ -61,6 +63,7 @@ export function buildAttemptCalls(db: Kysely<StoreTables>): AttemptCalls {
             recorded: JSON.stringify(write.started.recorded),
             started_at: write.started.startedAt,
           }),
+          ...(write.started?.fresh === true && { continued: null, continued_recorded: 1 }),
         })
         .where('attempt_id', '=', write.attemptId)
         .execute();
@@ -74,10 +77,10 @@ export function buildAttemptCalls(db: Kysely<StoreTables>): AttemptCalls {
         .execute();
     },
 
-    // SQLite never reorders a CROSS JOIN, so the read starts from the index of the attempts still to
-    // forget. With an inner join it starts from every ended item.
+    // SQLite never reorders a CROSS JOIN, so each read starts from the index of the attempts still
+    // to forget. With an inner join it starts from every ended or open item.
     readForgettable: async () => {
-      const rows = await db
+      const ended = await db
         .selectFrom('attempts')
         .crossJoin('items')
         .select([
@@ -87,6 +90,7 @@ export function buildAttemptCalls(db: Kysely<StoreTables>): AttemptCalls {
           'attempts.worker',
           'attempts.function',
           'attempts.forget_failure',
+          'attempts.claimed_at',
         ])
         .whereRef('items.key', '=', 'attempts.item')
         .where('attempts.forgotten_at', 'is', null)
@@ -100,18 +104,24 @@ export function buildAttemptCalls(db: Kysely<StoreTables>): AttemptCalls {
             .select('open.item')
             .where('open.state', 'in', openAttemptStates),
         )
-        .orderBy('attempts.claimed_at')
-        .orderBy('attempts.attempt_id')
         .execute();
 
-      return rows.map((row) => ({
-        attemptId: row.attempt_id,
-        item: row.item,
-        session: row.session,
-        worker: row.worker,
-        function: row.function,
-        failure: row.forget_failure,
-      }));
+      const open = await readDeadSessionRows(db);
+
+      return [...ended, ...open]
+        .toSorted(
+          (first, second) =>
+            first.claimed_at - second.claimed_at ||
+            first.attempt_id.localeCompare(second.attempt_id),
+        )
+        .map((row) => ({
+          attemptId: row.attempt_id,
+          item: row.item,
+          session: row.session,
+          worker: row.worker,
+          function: row.function,
+          failure: row.forget_failure,
+        }));
     },
 
     writeForgotten: async (write) => {
@@ -221,16 +231,7 @@ async function readStoredAttempt(
   db: Kysely<StoreTables>,
   row: Selectable<StoreTables['attempts']>,
 ): Promise<StoredAttempt> {
-  const continued =
-    row.continues === null
-      ? undefined
-      : await db
-          .selectFrom('attempts')
-          .select(['attempt_id', 'session'])
-          .where('item', '=', row.item)
-          .where('key', '=', row.continues)
-          .orderBy('attempt', 'desc')
-          .executeTakeFirst();
+  const continued = await readContinued(db, row);
 
   const cancel = await db
     .selectFrom('history')
@@ -268,4 +269,108 @@ async function readStoredAttempt(
     startedAt: row.started_at,
     cancelled: cancel !== undefined,
   };
+}
+
+// The attempt the claim recorded as the predecessor, with its session as it is now. An attempt
+// claimed before the store recorded it takes the newest attempt under its `continues` key.
+function readContinued(
+  db: Kysely<StoreTables>,
+  row: Selectable<StoreTables['attempts']>,
+): Promise<{ attempt_id: string; session: string | null } | undefined> {
+  const predecessor = db.selectFrom('attempts').select(['attempt_id', 'session']);
+
+  if (row.continued_recorded === 1) {
+    return row.continued === null
+      ? Promise.resolve(undefined)
+      : predecessor.where('attempt_id', '=', row.continued).executeTakeFirst();
+  }
+
+  return row.continues === null
+    ? Promise.resolve(undefined)
+    : predecessor
+        .where('item', '=', row.item)
+        .where('key', '=', row.continues)
+        .orderBy('attempt', 'desc')
+        .executeTakeFirst();
+}
+
+// The attempts still to forget of the open items whose sessions no run can continue. A dead
+// session holds only closed attempts that a newer attempt under their key superseded, so the read
+// looks only at the open items that hold such an attempt.
+async function readDeadSessionRows(db: Kysely<StoreTables>) {
+  const superseded = await db
+    .selectFrom('attempts')
+    .crossJoin('items')
+    .select('attempts.item')
+    .distinct()
+    .whereRef('items.key', '=', 'attempts.item')
+    .where('attempts.forgotten_at', 'is', null)
+    .where('items.state', '=', 'open')
+    .where('attempts.state', 'not in', openAttemptStates)
+    .where((eb) =>
+      eb.exists(
+        eb
+          .selectFrom('attempts as later')
+          .select('later.attempt_id')
+          .whereRef('later.item', '=', 'attempts.item')
+          .whereRef('later.key', '=', 'attempts.key')
+          .whereRef('later.attempt', '>', 'attempts.attempt'),
+      ),
+    )
+    .execute();
+
+  if (superseded.length === 0) {
+    return [];
+  }
+
+  const rows = await db
+    .selectFrom('attempts')
+    .select((eb) => [
+      'attempts.attempt_id',
+      'attempts.item',
+      'attempts.session',
+      'attempts.worker',
+      'attempts.function',
+      'attempts.forget_failure',
+      'attempts.claimed_at',
+      'attempts.state',
+      'attempts.continued',
+      'attempts.continued_recorded',
+      eb
+        .not(
+          eb.exists(
+            eb
+              .selectFrom('attempts as later')
+              .select('later.attempt_id')
+              .whereRef('later.item', '=', 'attempts.item')
+              .whereRef('later.key', '=', 'attempts.key')
+              .whereRef('later.attempt', '>', 'attempts.attempt'),
+          ),
+        )
+        .as('newest'),
+    ])
+    .where(
+      'attempts.item',
+      'in',
+      superseded.map((row) => row.item),
+    )
+    .where('attempts.forgotten_at', 'is', null)
+    .execute();
+
+  const dead = new Set(
+    collectDeadSessions(
+      rows.map((row) => ({
+        attemptId: row.attempt_id,
+        item: row.item,
+        continued:
+          row.continued_recorded === 1
+            ? { kind: 'recorded', attemptId: row.continued }
+            : { kind: 'unrecorded' },
+        open: isOneOf(row.state, openAttemptStates),
+        newest: Boolean(row.newest),
+      })),
+    ),
+  );
+
+  return rows.filter((row) => dead.has(row.attempt_id));
 }

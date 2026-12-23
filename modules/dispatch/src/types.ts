@@ -19,6 +19,7 @@ import type {
   Touched,
   Usage,
 } from '@boxxy/model';
+import type { ForgettableAttempt } from './attempts/types.ts';
 
 // The live version's limits and pools, as kit objects or as its manifest names them. The claim walks
 // the pools in this order.
@@ -178,9 +179,9 @@ export interface StoreTransaction {
   // the usage and the last activity of the attempt's newest `going` reading
   readonly writeAttemptReading: (write: AttemptReadingWrite) => Promise<void>;
 
-  // Every attempt still to forget, oldest claim first: each attempt not yet forgotten of an ended
-  // item with no open attempt. An item's attempts wait until every one of them has closed, since
-  // continuations share what the worker keeps.
+  // Every attempt still to forget, oldest claim first: each attempt of an ended item with none open,
+  // since continuations share what the worker keeps, and each attempt of an open item whose session
+  // no run can continue.
   readonly readForgettable: () => Promise<readonly ForgettableAttempt[]>;
 
   // Marks the attempt forgotten, which takes it out of every later forgettable read.
@@ -383,6 +384,9 @@ export interface AttemptStateWrite {
     readonly session: string | null;
     readonly recorded: Readonly<Record<string, string>>;
 
+    // true when the worker started a new session in place of the one the attempt continues
+    readonly fresh: boolean;
+
     // ms since the epoch
     readonly startedAt: number;
   };
@@ -394,22 +398,6 @@ export interface AttemptReadingWrite {
 
   // ms since the epoch
   readonly lastActivityAt: number;
-}
-
-export interface ForgettableAttempt {
-  readonly attemptId: string;
-  readonly item: string;
-  readonly session: string | null;
-
-  // the worker the claim named; null for an attempt claimed before the store kept it, whose claim
-  // fact the store could not find
-  readonly worker: string | null;
-
-  // the function or process the claim's recipe runs; null for any other worker
-  readonly function: string | null;
-
-  // the error of the latest forget that failed; null when none has failed
-  readonly failure: string | null;
 }
 
 export interface ForgottenWrite {

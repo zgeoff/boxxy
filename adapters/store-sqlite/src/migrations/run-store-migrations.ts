@@ -5,6 +5,7 @@ import { Migrator } from 'kysely/migration';
 import { awaitsSinceMigration } from './awaits-since-migration.ts';
 import { awaitsThroughMigration } from './awaits-through-migration.ts';
 import { causePendingMigration } from './cause-pending-migration.ts';
+import { continuedMigration } from './continued-migration.ts';
 import { copiesMigration } from './copies-migration.ts';
 import { dispatchTablesMigration } from './dispatch-tables-migration.ts';
 import { forgetsMigration } from './forgets-migration.ts';
@@ -47,6 +48,7 @@ const migrations = {
   '0007-awaits-since': awaitsSinceMigration,
   '0008-versions': versionsMigration,
   '0009-cause-pending': causePendingMigration,
+  '0010-continued': continuedMigration,
 };
 
 async function runMigrator(db: Kysely<unknown>): Promise<void> {

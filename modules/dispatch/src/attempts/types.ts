@@ -49,3 +49,37 @@ export type AttemptMove =
       // true when the return starts or lengthens the pool's back-off
       readonly backoff: boolean;
     };
+
+// One attempt of an open item, with the link its claim recorded to the attempt it continues.
+export interface SessionLink {
+  readonly attemptId: string;
+  readonly item: string;
+
+  // `recorded` with the attempt the claim took as its predecessor, or null when it continues none;
+  // `unrecorded` for an attempt with a `continues` key claimed before the store kept the link
+  readonly continued:
+    | { readonly kind: 'recorded'; readonly attemptId: string | null }
+    | { readonly kind: 'unrecorded' };
+
+  // true while the attempt has not settled or returned
+  readonly open: boolean;
+
+  // true when no later attempt was claimed under the attempt's key on its item
+  readonly newest: boolean;
+}
+
+export interface ForgettableAttempt {
+  readonly attemptId: string;
+  readonly item: string;
+  readonly session: string | null;
+
+  // the worker the claim named; null for an attempt claimed before the store kept it, whose claim
+  // fact the store could not find
+  readonly worker: string | null;
+
+  // the function or process the claim's recipe runs; null for any other worker
+  readonly function: string | null;
+
+  // the error of the latest forget that failed; null when none has failed
+  readonly failure: string | null;
+}

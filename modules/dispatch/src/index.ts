@@ -1,4 +1,5 @@
 export { buildStartRequest } from './attempts/build-start-request.ts';
+export { collectDeadSessions } from './attempts/collect-dead-sessions.ts';
 export { cancelRun } from './attempts/cancel-run.ts';
 export { readAttempt } from './attempts/read-attempt.ts';
 export { retryRun } from './attempts/retry-run.ts';
@@ -38,6 +39,7 @@ export type {
 } from './attempts/run-lost-version-return.ts';
 
 export type { ForgetFailure, ForgetsInput } from './attempts/run-forgets.ts';
+export type { ForgettableAttempt, SessionLink } from './attempts/types.ts';
 export type { CancelInput } from './attempts/write-cancel.ts';
 export type { RetryInput } from './attempts/write-retry.ts';
 export type { ClaimNextInput, WorkerPlugin } from './claims/claim-next.ts';
@@ -76,7 +78,6 @@ export type {
   FactWrite,
   FieldBag,
   ForgetFailureWrite,
-  ForgettableAttempt,
   KeptVersion,
   ForgottenWrite,
   FiledBy,

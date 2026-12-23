@@ -114,7 +114,12 @@ function runMove(input: AttemptTickInput, move: AttemptMove): Promise<AttemptSta
         await transaction.writeAttemptState({
           attemptId: input.attempt.attemptId,
           state: 'running',
-          started: { session: started.session, recorded: started.recorded, startedAt: input.now },
+          started: {
+            session: started.session,
+            recorded: started.recorded,
+            fresh: started.recorded['fresh'] === 'true',
+            startedAt: input.now,
+          },
         });
 
         await transaction.writeFact({
