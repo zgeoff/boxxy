@@ -208,17 +208,17 @@ test('it keeps the version of each fact that a hosted reporter has yet to be off
   });
 });
 
-test('it tells a version it saved from one it removed', async () => {
+test.each([
+  { version: 'v-saved', saved: true },
+  { version: 'v-removed', saved: false },
+])('#readVersionSaved answers $saved for the version $version', async (row) => {
   const ctx = await setupTest();
 
   await ctx.writeLiveVersion('v-removed');
   await ctx.writeLiveVersion('v-saved');
   await ctx.removeUnusedVersions();
 
-  const saved = {
-    removed: await ctx.readVersionSaved('v-removed'),
-    saved: await ctx.readVersionSaved('v-saved'),
-  };
+  const saved = await ctx.readVersionSaved(row.version);
 
-  expect(saved).toStrictEqual({ removed: false, saved: true });
+  expect(saved).toBe(row.saved);
 });
