@@ -40,6 +40,7 @@ function setupTest() {
     plugins: new Map([
       ['@example/writing', pluginEntry],
       ['@example/broken', brokenEntry],
+      ['@example/missing', path.join(folder.path, 'missing-plugin.ts')],
     ]),
   });
 
@@ -237,17 +238,23 @@ test('it returns the build errors of source that does not parse', async () => {
   });
 });
 
-test("it keeps a plug-in's path on the server out of its build errors", async () => {
-  const ctx = setupTest();
+test.each(['@example/broken', '@example/missing'])(
+  'it keeps the path of the plug-in %s on the server out of its build errors',
+  async (plugin) => {
+    const ctx = setupTest();
 
-  const bundled = await ctx.bundler.bundle(
-    buildSourceFiles({
-      'deployment.ts': "import broken from '@example/broken';\nexport default broken;",
-    }),
-  );
+    const bundled = await ctx.bundler.bundle(
+      buildSourceFiles({
+        'deployment.ts': `import imported from '${plugin}';\nexport default imported;`,
+      }),
+    );
 
-  expect(bundled).toStrictEqual({ ok: false, failure: [expect.not.stringContaining('/')] });
-});
+    expect(bundled).toStrictEqual({
+      ok: false,
+      failure: [expect.not.stringContaining('-plugin.ts')],
+    });
+  },
+);
 
 test('it refuses source with no deployment.ts', async () => {
   const ctx = setupTest();

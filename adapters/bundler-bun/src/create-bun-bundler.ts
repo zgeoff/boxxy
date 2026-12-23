@@ -118,7 +118,10 @@ export function createBunBundler(options: BunBundlerOptions): Bundler {
       const [output] = built.outputs;
 
       if (!built.success || output === undefined) {
-        return { ok: false, failure: built.logs.map(formatBuildLog) };
+        return {
+          ok: false,
+          failure: built.logs.map((log) => formatBuildLog(log, options.plugins)),
+        };
       }
 
       if (refused.length > 0) {
@@ -162,11 +165,18 @@ function pickSourceFile(resolved: string, sourcePaths: ReadonlySet<string>): str
   return candidates.find((candidate) => sourcePaths.has(candidate));
 }
 
-// Names a file of the deployment only: a path on the server's disk is no caller's to see.
-function formatBuildLog(log: BuildMessage | ResolveMessage): string {
-  const position = log.position;
+// Names a deployment's file by its place in the source and a plug-in's by its package, because a path
+// on the server's disk is no caller's to see.
+function formatBuildLog(
+  log: BuildMessage | ResolveMessage,
+  plugins: BunBundlerOptions['plugins'],
+): string {
+  const message = [...plugins].reduce(
+    (text, [name, entry]) => text.replaceAll(entry, name),
+    log.message,
+  );
 
-  return position !== null && isInSource(position.file)
-    ? `${formatImporter(position.file)}:${position.line}: ${log.message}`
-    : log.message;
+  return log.position !== null && isInSource(log.position.file)
+    ? `${formatImporter(log.position.file)}:${log.position.line}: ${message}`
+    : message;
 }
