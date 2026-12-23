@@ -1,5 +1,4 @@
-import type { Settled, Touched, Usage, WorkerPort } from '@boxxy/model';
-import type { ReturnReason } from '../types.ts';
+import type { ReturnReason, Settled, Touched, Usage, WorkerPort } from '@boxxy/model';
 
 // the worker the claim named and the function or process its recipe runs; null for a worker no
 // plug-in hosts

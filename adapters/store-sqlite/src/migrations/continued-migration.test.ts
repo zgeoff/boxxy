@@ -160,3 +160,35 @@ test('it keeps the attempts of an open item whose continuation claimed before th
 
   expect(forgettable).toStrictEqual([]);
 });
+
+test('it reads a superseded attempt of an open item as forgettable when no attempt claimed before the migration continued one', async () => {
+  const ctx = await setupTest();
+
+  ctx.sqlite.run(
+    `INSERT INTO items (key, type, title, fields, version, flow, filed_by, filed_at, state)
+    VALUES ('note-1', 'note', 'A note', '{}', '{"kind":"live"}', 'write',
+      '{"by":"person","who":"owner"}', 1000, 'open')`,
+  );
+
+  ctx.insertAttempt({
+    attemptId: 'at-1',
+    key: 'draft/1',
+    attempt: 1,
+    continues: null,
+    session: 'ses_1',
+  });
+
+  ctx.insertAttempt({
+    attemptId: 'at-2',
+    key: 'draft/1',
+    attempt: 2,
+    continues: null,
+    session: 'ses_2',
+  });
+
+  await ctx.migrate();
+
+  const forgettable = await ctx.readForgettable();
+
+  expect(forgettable.map((attempt) => attempt.attemptId)).toStrictEqual(['at-1']);
+});

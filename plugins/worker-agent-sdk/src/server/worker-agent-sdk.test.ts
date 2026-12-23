@@ -819,6 +819,21 @@ test("it removes a forgotten attempt's worktree and session record, and reads th
   });
 });
 
+test('it leaves no session record behind an attempt forgotten while its result is being written', async () => {
+  const ctx = setupTest();
+  const worker = ctx.buildWorker([{ messages: [buildMockSessionResult()], holdsUntilAbort: true }]);
+
+  const started = await worker.port.start(
+    buildMockStartRequest({ context: { item: 'bx-1', title: 'Fix', fields: {} } }),
+  );
+
+  invariant(started.kind === 'started', 'the start was refused');
+
+  await worker.port.forget({ attemptId: 'at_1', session: started.session });
+
+  expect(existsSync(getSessionRecordPath(ctx.root, started.session ?? ''))).toBe(false);
+});
+
 test('it leaves no session record behind a start it refused for a missing skill', async () => {
   const ctx = setupTest();
 

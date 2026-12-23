@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { rm } from 'node:fs/promises';
 import type { Options } from '@anthropic-ai/claude-agent-sdk';
 import type { Reading, StartOutcome, StartRequest, WorkerPort } from '@boxxy/model';
-import { ignoreRejection, isRecord } from '@zgeoff/std';
+import { ignoreRejection, isRecord, toSettledResult } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { agentSession } from '../agent-session.ts';
@@ -75,6 +75,10 @@ export function createAgentSessionHost(
   const runs = new Map<string, AttemptRun>();
   const states = new Map<string, RunState>();
 
+  // each attempt's session-record write still in flight, which a forget waits for before it removes
+  // the record, so the write never puts the record back
+  const recordWrites = new Map<string, Promise<void>>();
+
   // A query that ends after its attempt was forgotten leaves no state behind, and a result stays
   // the attempt's end even when the query throws after it, as on the process's exit.
   const writeState = (attemptID: string, state: RunState): void => {
@@ -127,6 +131,25 @@ export function createAgentSessionHost(
     return { id, folder, record, resumed: false };
   };
 
+  const writeTotals = async (
+    attemptID: string,
+    session: AttemptSession,
+    result: SessionResult,
+  ): Promise<void> => {
+    const write = writeSessionRecord(config.root, session.id, {
+      ...session.record,
+      totals: { models: result.modelUsage, costUSD: result.total_cost_usd },
+    });
+
+    recordWrites.set(attemptID, write);
+
+    try {
+      await write;
+    } finally {
+      recordWrites.delete(attemptID);
+    }
+  };
+
   const runQueryToEnd = async (
     attemptID: string,
     session: AttemptSession,
@@ -137,10 +160,7 @@ export function createAgentSessionHost(
       for await (const message of dependencies.runQuery({ prompt, options })) {
         if (message.type === 'result') {
           if (runs.has(attemptID) && !isBehindTotals(message, session.record.totals)) {
-            await writeSessionRecord(config.root, session.id, {
-              ...session.record,
-              totals: { models: message.modelUsage, costUSD: message.total_cost_usd },
-            });
+            await writeTotals(attemptID, session, message);
           }
 
           writeState(attemptID, { kind: 'ended', result: message });
@@ -330,6 +350,8 @@ export function createAgentSessionHost(
       states.delete(attempt.attemptId);
       starts.delete(attempt.attemptId);
 
+      // a failed write becomes the attempt's state, which the forget has just removed
+      await toSettledResult(recordWrites.get(attempt.attemptId) ?? Promise.resolve());
       await rm(folder, { recursive: true, force: true });
 
       await rm(getSkillsPluginPath(config.root, attempt.attemptId), {

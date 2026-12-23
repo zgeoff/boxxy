@@ -18,7 +18,7 @@ test.each<{ name: string; links: SessionLink[]; dead: string[] }>([
     dead: [],
   },
   {
-    name: 'no superseded attempt while its retry is open',
+    name: 'a superseded attempt while an open retry runs a session of its own',
     links: [
       buildMockSessionLink({ attemptId: 'at_1' }),
       buildMockSessionLink({ attemptId: 'at_2', open: true }),

@@ -2,7 +2,7 @@ import { collectDeadSessions } from '@boxxy/dispatch';
 import type { StoreTransaction, StoredAttempt } from '@boxxy/dispatch';
 import { usageSchema } from '@boxxy/model';
 import { isOneOf } from '@zgeoff/std';
-import type { Kysely, Selectable } from 'kysely';
+import type { ExpressionBuilder, Kysely, Selectable } from 'kysely';
 import { z } from 'zod';
 import { openAttemptStates } from './constants.ts';
 import { parseJSON } from './parse-json.ts';
@@ -112,7 +112,7 @@ export function buildAttemptCalls(db: Kysely<StoreTables>): AttemptCalls {
         .toSorted(
           (first, second) =>
             first.claimed_at - second.claimed_at ||
-            first.attempt_id.localeCompare(second.attempt_id),
+            compareText(first.attempt_id, second.attempt_id),
         )
         .map((row) => ({
           attemptId: row.attempt_id,
@@ -299,23 +299,12 @@ function readContinued(
 // looks only at the open items that hold such an attempt.
 async function readDeadSessionRows(db: Kysely<StoreTables>) {
   const superseded = db
-    .selectFrom('attempts as closed')
-    .crossJoin('items')
-    .select('closed.item')
-    .whereRef('items.key', '=', 'closed.item')
-    .where('closed.forgotten_at', 'is', null)
-    .where('items.state', '=', 'open')
-    .where('closed.state', 'not in', openAttemptStates)
-    .where((eb) =>
-      eb.exists(
-        eb
-          .selectFrom('attempts as later')
-          .select('later.attempt_id')
-          .whereRef('later.item', '=', 'closed.item')
-          .whereRef('later.key', '=', 'closed.key')
-          .whereRef('later.attempt', '>', 'closed.attempt'),
-      ),
-    );
+    .selectFrom('attempts')
+    .select('attempts.item')
+    .where('attempts.item', 'in', db.selectFrom('items').select('key').where('state', '=', 'open'))
+    .where('attempts.forgotten_at', 'is', null)
+    .where('attempts.state', 'not in', openAttemptStates)
+    .where((eb) => eb.exists(selectLaterAttempt(eb)));
 
   const rows = await db
     .selectFrom('attempts')
@@ -330,18 +319,7 @@ async function readDeadSessionRows(db: Kysely<StoreTables>) {
       'attempts.state',
       'attempts.continued',
       'attempts.continued_recorded',
-      eb
-        .not(
-          eb.exists(
-            eb
-              .selectFrom('attempts as later')
-              .select('later.attempt_id')
-              .whereRef('later.item', '=', 'attempts.item')
-              .whereRef('later.key', '=', 'attempts.key')
-              .whereRef('later.attempt', '>', 'attempts.attempt'),
-          ),
-        )
-        .as('newest'),
+      eb.not(eb.exists(selectLaterAttempt(eb))).as('newest'),
     ])
     .where('attempts.item', 'in', superseded)
     .where('attempts.forgotten_at', 'is', null)
@@ -363,4 +341,23 @@ async function readDeadSessionRows(db: Kysely<StoreTables>) {
   );
 
   return rows.filter((row) => dead.has(row.attempt_id));
+}
+
+// a later attempt claimed under the same key of the same item, which supersedes the attempt
+function selectLaterAttempt(eb: ExpressionBuilder<StoreTables, 'attempts'>) {
+  return eb
+    .selectFrom('attempts as later')
+    .select('later.attempt_id')
+    .whereRef('later.item', '=', 'attempts.item')
+    .whereRef('later.key', '=', 'attempts.key')
+    .whereRef('later.attempt', '>', 'attempts.attempt');
+}
+
+// by code unit, as SQLite's default collation orders text
+function compareText(first: string, second: string): number {
+  if (first === second) {
+    return 0;
+  }
+
+  return first < second ? -1 : 1;
 }

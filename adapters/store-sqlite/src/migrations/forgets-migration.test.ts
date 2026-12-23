@@ -3,6 +3,7 @@ import { Database } from 'bun:sqlite';
 import { buildSQLiteDialect } from '@zgeoff/kysely-bun-sqlite';
 import { Kysely } from 'kysely';
 import { createSQLiteStore } from '../create-sqlite-store.ts';
+import { continuedMigration } from './continued-migration.ts';
 import { copiesMigration } from './copies-migration.ts';
 import { dispatchTablesMigration } from './dispatch-tables-migration.ts';
 import { forgetsMigration } from './forgets-migration.ts';
@@ -26,7 +27,12 @@ async function setupTest() {
 
   return {
     sqlite,
-    migrate: () => forgetsMigration.up(db),
+
+    // the forgettable read reads the continued links of a later migration
+    migrate: async () => {
+      await forgetsMigration.up(db);
+      await continuedMigration.up(db);
+    },
     readForgettable: () =>
       createSQLiteStore(sqlite).withTransaction((transaction) => transaction.readForgettable()),
   };
