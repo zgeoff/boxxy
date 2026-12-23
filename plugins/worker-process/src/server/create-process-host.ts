@@ -5,6 +5,7 @@ import {
   createWorktree,
   describeThrown,
   getWorktreePath,
+  killProcessGroup,
   makeRepoTurns,
   probeFolder,
   repoNameSchema,
@@ -31,6 +32,11 @@ interface Running {
   reading: Reading;
 }
 
+interface Launch {
+  // true once a stop or a forget came before the launch
+  stopped: boolean;
+}
+
 const unavailable: Usage = { kind: 'unavailable' };
 
 // The `proc` worker's port. It keeps each running command in memory, so after a restart every
@@ -43,14 +49,18 @@ export function createProcessHost(
     root: config.root,
     env: dependencies.gitEnv,
     spawn: dependencies.spawn,
+    clock: dependencies.clock,
     toRemoteURL: dependencies.toRemoteURL,
     withRepoTurn: makeRepoTurns(),
   };
 
   const starts = new Map<string, Promise<StartOutcome>>();
+
+  // each start that has not launched its command yet, which a stop keeps from launching it
+  const launching = new Map<string, Launch>();
   const runs = new Map<string, Running>();
 
-  const runAttempt = async (request: StartRequest): Promise<StartOutcome> => {
+  const runAttempt = async (request: StartRequest, launch: Launch): Promise<StartOutcome> => {
     const body = request.function === null ? undefined : config.processes.get(request.function);
     const repo = request.context.fields['repo'] ?? null;
 
@@ -82,6 +92,10 @@ export function createProcessHost(
       repo,
       startCommit: request.rerun?.['startCommit'] ?? null,
     });
+
+    if (launch.stopped) {
+      return { kind: 'refused', cause: 'other', reason: 'the attempt was stopped' };
+    }
 
     // its own process group, so one kill ends every process the command started
     const child = dependencies.spawn(argv, {
@@ -116,10 +130,16 @@ export function createProcessHost(
   // A start that throws, such as on a failed clone or a command that isn't found, refuses the
   // attempt with the thrown message.
   const runStart = async (request: StartRequest): Promise<StartOutcome> => {
+    const launch: Launch = { stopped: false };
+
+    launching.set(request.attemptId, launch);
+
     try {
-      return await runAttempt(request);
+      return await runAttempt(request, launch);
     } catch (error) {
       return { kind: 'refused', cause: 'other', reason: describeThrown(error) };
+    } finally {
+      launching.delete(request.attemptId);
     }
   };
 
@@ -141,10 +161,18 @@ export function createProcessHost(
     read: (attempt) => Promise.resolve(runs.get(attempt.attemptId)?.reading ?? { kind: 'gone' }),
 
     stop: (attempt) => {
+      const launch = launching.get(attempt.attemptId);
+
+      if (launch !== undefined) {
+        launch.stopped = true;
+      }
+
       const running = runs.get(attempt.attemptId);
 
       if (running === undefined) {
-        return Promise.resolve('absent');
+        const answer = launch === undefined ? 'absent' : 'stopped';
+
+        return Promise.resolve(answer);
       }
 
       removeGroup(running);
@@ -154,6 +182,15 @@ export function createProcessHost(
     },
 
     forget: async (attempt) => {
+      const launch = launching.get(attempt.attemptId);
+
+      if (launch !== undefined) {
+        launch.stopped = true;
+      }
+
+      // a start still going would make the folder again after its removal
+      await starts.get(attempt.attemptId);
+
       const running = runs.get(attempt.attemptId);
       const folder = getWorktreePath(config.root, attempt.attemptId);
 
@@ -229,13 +266,7 @@ function removeGroup(running: Running): void {
 
   running.killed = true;
 
-  try {
-    process.kill(-running.pid, 'SIGKILL');
-  } catch (error) {
-    if (!(Error.isError(error) && 'code' in error && error.code === 'ESRCH')) {
-      throw error;
-    }
-  }
+  killProcessGroup(running.pid);
 }
 
 // The first end stays, so a stopped attempt never turns `done`.

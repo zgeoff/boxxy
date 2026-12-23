@@ -230,7 +230,6 @@ function toHistoryEntry(row: HistoryEntryRow): HistoryEntry {
           row.step !== null &&
           row.attempt_id !== null &&
           row.settled !== null &&
-          row.value !== null &&
           row.recipe !== null &&
           row.version !== null &&
           row.attempt !== null &&
@@ -249,7 +248,9 @@ function toHistoryEntry(row: HistoryEntryRow): HistoryEntry {
         attempt: row.attempt,
         input: parseJSON(row.input),
         settled: settledSchema.parse(parseJSON(row.settled)),
-        value: parseJSON(row.value),
+
+        // an earlier version stored no text for an outcome with no value
+        value: row.value === null ? null : parseJSON(row.value),
       };
     })
     .with('cancel', () => {

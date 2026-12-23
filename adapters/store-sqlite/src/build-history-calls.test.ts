@@ -86,6 +86,7 @@ async function setupTest() {
   };
 
   return {
+    sqlite,
     store,
     readHistory: (item: string) =>
       store.withTransaction((transaction) => transaction.readHistory(item)),
@@ -138,15 +139,13 @@ async function setupTest() {
       runningAttempt: claimKey,
 
       // an attempt that settled with an outcome
-      settledAttempt: async (item: string, key: string) => {
+      settledAttempt: async (item: string, key: string, value: unknown) => {
         const attemptId = await claimKey(item, key);
 
         await runTick(
           createScriptedWorker({
             starts: [],
-            readings: [
-              { kind: 'done', outcome: 'built', value: {}, usage: { kind: 'unavailable' } },
-            ],
+            readings: [{ kind: 'done', outcome: 'built', value, usage: { kind: 'unavailable' } }],
           }),
           attemptId,
         );
@@ -247,7 +246,7 @@ test('it counts a return after the latest retry of an attempt claimed before it'
 test('it takes a new wanted time for a key wanted again after its retry', async () => {
   const ctx = await setupTest();
 
-  await ctx.seed.settledAttempt('bx-1', 'build/1');
+  await ctx.seed.settledAttempt('bx-1', 'build/1', {});
 
   await writeRetry({
     store: ctx.store,
@@ -302,7 +301,7 @@ test('it cuts the history at the first claim under a key', async () => {
     now: 5000,
   });
 
-  await ctx.seed.settledAttempt('bx-1', 'build/1');
+  await ctx.seed.settledAttempt('bx-1', 'build/1', {});
 
   await writeCancel({
     store: ctx.store,
@@ -338,7 +337,7 @@ test('it copies the history up to the cut into another item, and nothing after i
     now: 1200,
   });
 
-  await ctx.seed.settledAttempt('bx-1', 'build/1');
+  await ctx.seed.settledAttempt('bx-1', 'build/1', {});
 
   await writeRetry({
     store: ctx.store,
@@ -452,4 +451,26 @@ test('#writeRetry records run.retried with the person who reopened the key', asy
       by: 'owner',
     },
   ]);
+});
+
+test('it reads an outcome with no value as null', async () => {
+  const ctx = await setupTest();
+
+  await ctx.seed.settledAttempt('bx-1', 'build/1', undefined);
+
+  const history = await ctx.readHistory('bx-1');
+
+  expect(history).toStrictEqual([expect.objectContaining({ kind: 'attempt', value: null })]);
+});
+
+test('it reads an outcome that an earlier version stored with no value as null', async () => {
+  const ctx = await setupTest();
+
+  await ctx.seed.settledAttempt('bx-1', 'build/1', {});
+
+  ctx.sqlite.run('UPDATE history SET value = NULL');
+
+  const history = await ctx.readHistory('bx-1');
+
+  expect(history).toStrictEqual([expect.objectContaining({ kind: 'attempt', value: null })]);
 });

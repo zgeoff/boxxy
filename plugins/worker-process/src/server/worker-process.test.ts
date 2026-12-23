@@ -853,3 +853,31 @@ test('it starts the command through the spawn it is given, in its own process gr
     },
   });
 });
+
+test('it runs no command for an attempt stopped while it starts', async () => {
+  const ctx = setupTest();
+
+  const port = ctx.buildPort([
+    hostProcess(ctx.lint, {
+      command: () => ['fake-lint'],
+      env: () => ({}),
+      outcome: () =>
+        Promise.resolve({ result: { outcome: 'read', value: { code: 0, stdout: '' } } }),
+    }),
+  ]);
+
+  const starting = port.start(
+    buildMockStartRequest({
+      context: { item: 'bx-1', title: 'Lint the parser', fields: {} },
+    }),
+  );
+
+  const stopped = await port.stop({ attemptId: 'at_1', session: null });
+  const started = await starting;
+
+  expect({ stopped, started, faked: ctx.faked }).toStrictEqual({
+    stopped: 'stopped',
+    started: { kind: 'refused', cause: 'other', reason: 'the attempt was stopped' },
+    faked: [],
+  });
+});

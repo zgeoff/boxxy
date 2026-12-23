@@ -1,7 +1,9 @@
 import type { DeploymentManifest } from '@boxxy/engine';
+import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
-import type { Claimed, DispatchStore, Policy, StoredWantedRun } from '../types.ts';
+import type { DispatchStore, Policy, StoreTransaction, StoredWantedRun } from '../types.ts';
 import { pickPluginSettings } from '../utils/pick-plugin-settings.ts';
+import { writeHold } from '../utils/write-hold.ts';
 import { buildAttemptClaimed } from './build-attempt-claimed.ts';
 import { pickClaim } from './pick-claim.ts';
 
@@ -19,9 +21,29 @@ export interface ClaimNextInput {
   // ms since the epoch
   readonly now: number;
 
-  // the plug-in that declares the run's worker, with the plug-in settings of the run's version
-  readonly readWorkerPlugin: (run: StoredWantedRun) => WorkerPlugin;
+  // the plug-in that declares the run's worker, with the plug-in settings of the run's version; null
+  // when the server hosts no such worker
+  readonly readWorkerPlugin: (run: StoredWantedRun) => WorkerPlugin | null;
 }
+
+export type Claimed =
+  | {
+      readonly kind: 'claimed';
+      readonly attemptId: string;
+      readonly item: string;
+      readonly key: string;
+      readonly pool: string;
+    }
+
+  // the run's worker is not hosted, so its item holds
+  | { readonly kind: 'held'; readonly item: string }
+  | {
+      readonly kind: 'none';
+
+      // wanted runs that took no seat
+      readonly waiting: number;
+      readonly blocked: readonly { readonly limit: string; readonly waiting: number }[];
+    };
 
 // One store transaction: it reads the wanted runs and the seats held, and for the run it picks,
 // writes the attempt and its seats, removes the wanted run, counts a change on the item and writes
@@ -41,6 +63,10 @@ export function claimNext(input: ClaimNextInput): Promise<Claimed> {
       .with({ kind: 'none' }, (none) => Promise.resolve(none))
       .with({ kind: 'claim' }, async (claim) => {
         const worker = input.readWorkerPlugin(claim.run);
+
+        if (worker === null) {
+          return writeUnhostedHold(transaction, claim.run);
+        }
 
         const attemptId = await transaction.writeClaim({
           run: claim.run,
@@ -70,4 +96,23 @@ export function claimNext(input: ClaimNextInput): Promise<Claimed> {
       })
       .exhaustive();
   });
+}
+
+// A server upgrade can drop the worker that a queued run names. The hold takes the item's runs out of
+// the queue, so they hold up no other item's.
+async function writeUnhostedHold(
+  transaction: StoreTransaction,
+  run: StoredWantedRun,
+): Promise<Claimed> {
+  const item = await transaction.readItem(run.item);
+
+  invariant(item, `the wanted run ${run.key} names no stored item`);
+
+  await writeHold(transaction, {
+    item,
+    version: run.version,
+    reason: `no plug-in hosts the worker ${run.ranWith.worker}`,
+  });
+
+  return { kind: 'held', item: run.item };
 }

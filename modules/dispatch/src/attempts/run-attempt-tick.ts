@@ -19,6 +19,7 @@ import type {
   StoreTransaction,
   StoredAttempt,
 } from '../types.ts';
+import { describeUnsaved } from '../utils/describe-unsaved.ts';
 import { pickPluginSettings } from '../utils/pick-plugin-settings.ts';
 import { isAttemptMove } from './is-attempt-move.ts';
 import { pickBackoff } from './pick-backoff.ts';
@@ -390,12 +391,15 @@ async function runClose(
 
   const parsed = await input.parseOutcome(input.attempt, close.outcome, close.value);
 
+  const refused = parsed.ok ? describeUnsaved(parsed.value) : parsed.failure.join('; ');
+
   return writeEnd(input, {
     kind: 'settle',
-    settled: parsed.ok
-      ? { kind: 'done', outcome: close.outcome }
-      : { kind: 'failed', cause: parsed.failure.join('; ') },
-    value: parsed.ok ? parsed.value : null,
+    settled:
+      refused === null
+        ? { kind: 'done', outcome: close.outcome }
+        : { kind: 'failed', cause: refused },
+    value: parsed.ok && refused === null ? parsed.value : null,
     usage: close.usage,
     touched: close.touched,
   });

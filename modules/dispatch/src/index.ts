@@ -26,6 +26,7 @@ export { writeMessage } from './items/write-message.ts';
 export { collectDeliveryBindings } from './outbox/collect-delivery-bindings.ts';
 export { writeReporterDeliveries } from './outbox/write-reporter-deliveries.ts';
 export { writeSinkBatch } from './outbox/write-sink-batch.ts';
+export type { Claimed } from './claims/claim-next.ts';
 export type { StartRequestInput } from './attempts/build-start-request.ts';
 export type { Cancelled, RunCancelInput } from './attempts/cancel-run.ts';
 export type { Retried, RunRetryInput } from './attempts/retry-run.ts';
@@ -65,7 +66,6 @@ export type {
   AttemptStateWrite,
   AwaitingItem,
   ClaimCut,
-  Claimed,
   ClaimWrite,
   CopiedHistoryWrite,
   DispatchStore,

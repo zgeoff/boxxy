@@ -28,7 +28,11 @@ async function setupTest() {
 
   const store = createSQLiteStore(sqlite);
   const agent = defineWorker({ name: 'agent', settings: z.object({}) });
-  const builtSchema = z.object({ sha: z.string() });
+
+  const builtSchema = z.object({
+    sha: z.string(),
+    bytes: z.string().transform(BigInt).optional(),
+  });
 
   const build = defineStep({
     name: 'build',
@@ -508,6 +512,34 @@ test('it fails a done reading whose value the outcome schema refuses', async () 
 
   expect(history.map((entry) => entry.kind === 'attempt' && entry.settled)).toStrictEqual([
     { kind: 'failed', cause: expect.stringContaining('string') },
+  ]);
+});
+
+test('it fails a done reading whose parsed value the store cannot save', async () => {
+  const ctx = await setupTest();
+  const attemptId = await ctx.seed.runningAttempt('bx-1', 1000);
+
+  const worker = createScriptedWorker({
+    starts: [],
+    readings: [
+      {
+        kind: 'done',
+        outcome: 'built',
+        value: { sha: 'abc', bytes: '10' },
+        usage: buildMockUsage(),
+      },
+    ],
+  });
+
+  await ctx.tick(worker, attemptId, 2000);
+
+  const history = await ctx.readHistory('bx-1');
+
+  expect(history.map((entry) => entry.kind === 'attempt' && entry.settled)).toStrictEqual([
+    {
+      kind: 'failed',
+      cause: expect.stringMatching(/^the deployment gave a value that can't be saved: /u),
+    },
   ]);
 });
 

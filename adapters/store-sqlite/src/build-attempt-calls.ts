@@ -151,7 +151,7 @@ export function buildAttemptCalls(db: Kysely<StoreTables>): AttemptCalls {
         step: row.step,
         attempt_id: write.attemptId,
         settled: JSON.stringify(write.settled),
-        value: JSON.stringify(write.value),
+        value: JSON.stringify(write.value ?? null),
       });
     },
 

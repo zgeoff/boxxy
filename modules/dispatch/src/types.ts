@@ -636,19 +636,3 @@ export interface PoolBackoff {
 export interface DispatchStore {
   readonly withTransaction: <T>(work: (transaction: StoreTransaction) => Promise<T>) => Promise<T>;
 }
-
-export type Claimed =
-  | {
-      readonly kind: 'claimed';
-      readonly attemptId: string;
-      readonly item: string;
-      readonly key: string;
-      readonly pool: string;
-    }
-  | {
-      readonly kind: 'none';
-
-      // wanted runs that took no seat
-      readonly waiting: number;
-      readonly blocked: readonly { readonly limit: string; readonly waiting: number }[];
-    };

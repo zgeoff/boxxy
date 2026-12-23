@@ -48,6 +48,11 @@ interface AttemptRun {
   readonly envValues: readonly string[];
 }
 
+interface Launch {
+  // true once a stop or a forget came before the launch
+  stopped: boolean;
+}
+
 interface AttemptSession {
   readonly id: string;
   readonly folder: string;
@@ -67,11 +72,15 @@ export function createAgentSessionHost(
     root: config.root,
     env: dependencies.gitEnv,
     spawn: dependencies.spawn,
+    clock: dependencies.clock,
     toRemoteURL: dependencies.toRemoteURL,
     withRepoTurn: makeRepoTurns(),
   };
 
   const starts = new Map<string, Promise<StartOutcome>>();
+
+  // each start that has not launched its query yet, which a stop keeps from launching it
+  const launching = new Map<string, Launch>();
   const runs = new Map<string, AttemptRun>();
   const states = new Map<string, RunState>();
 
@@ -163,7 +172,7 @@ export function createAgentSessionHost(
     }
   };
 
-  const runAttempt = async (request: StartRequest): Promise<StartOutcome> => {
+  const runAttempt = async (request: StartRequest, launch: Launch): Promise<StartOutcome> => {
     const settings = agentSession.settings.parse(request.settings);
     const pluginSettings = pluginSettingsSchema.parse(request.pluginSettings);
     const agent = config.agents[settings.agent];
@@ -202,6 +211,14 @@ export function createAgentSessionHost(
     });
 
     const session = await createSession(request, repo);
+
+    if (launch.stopped) {
+      if (!session.resumed) {
+        await rm(getSessionRecordPath(config.root, session.id), { force: true });
+      }
+
+      return { kind: 'refused', cause: 'other', reason: 'the attempt was stopped' };
+    }
 
     const abortController = new AbortController();
 
@@ -244,10 +261,16 @@ export function createAgentSessionHost(
 
   // A start that throws, such as on a failed clone, refuses the attempt with the thrown message.
   const runStart = async (request: StartRequest): Promise<StartOutcome> => {
+    const launch: Launch = { stopped: false };
+
+    launching.set(request.attemptId, launch);
+
     try {
-      return await runAttempt(request);
+      return await runAttempt(request, launch);
     } catch (error) {
       return { kind: 'refused', cause: 'other', reason: describeThrown(error) };
+    } finally {
+      launching.delete(request.attemptId);
     }
   };
 
@@ -303,10 +326,18 @@ export function createAgentSessionHost(
     },
 
     stop: (attempt) => {
+      const launch = launching.get(attempt.attemptId);
+
+      if (launch !== undefined) {
+        launch.stopped = true;
+      }
+
       const run = runs.get(attempt.attemptId);
 
       if (run === undefined) {
-        return Promise.resolve('absent');
+        const answer = launch === undefined ? 'absent' : 'stopped';
+
+        return Promise.resolve(answer);
       }
 
       run.abortController.abort();
@@ -315,6 +346,15 @@ export function createAgentSessionHost(
     },
 
     forget: async (attempt) => {
+      const launch = launching.get(attempt.attemptId);
+
+      if (launch !== undefined) {
+        launch.stopped = true;
+      }
+
+      // a start still going would make the folder again after its removal
+      await starts.get(attempt.attemptId);
+
       const run = runs.get(attempt.attemptId);
       const folder = getWorktreePath(config.root, attempt.attemptId);
 

@@ -1,4 +1,8 @@
-import { expect, test } from 'bun:test';
+import { expect, onTestFinished, test } from 'bun:test';
+import { waitFor } from '@zgeoff/testing';
+import { createFakeClock } from '@zgeoff/testing/clock';
+import { createTempDir } from '@zgeoff/testing/fs';
+import { startSpawn } from '../test-utils/start-spawn.ts';
 import { runGit } from './run-git.ts';
 import type { Spawn, SpawnOptions } from './types.ts';
 
@@ -24,7 +28,10 @@ function setupTest(reply: Reply) {
     };
   };
 
-  return { calls, git: { env: { GIT_TERMINAL_PROMPT: '0' }, spawn } };
+  return {
+    calls,
+    git: { env: { GIT_TERMINAL_PROMPT: '0' }, spawn, clock: createFakeClock() },
+  };
 }
 
 test('it starts git in the folder with the env it is given and returns its trimmed stdout', async () => {
@@ -37,7 +44,11 @@ test('it starts git in the folder with the env it is given and returns its trimm
     calls: [
       {
         argv: ['git', 'rev-parse', 'HEAD'],
-        options: { cwd: '/mirrors/widgets', env: { GIT_TERMINAL_PROMPT: '0' } },
+        options: {
+          cwd: '/mirrors/widgets',
+          env: { GIT_TERMINAL_PROMPT: '0' },
+          detached: true,
+        },
       },
     ],
   });
@@ -49,5 +60,46 @@ test('it throws with the stderr of a git that exits with a code', async () => {
 
   await expect(result).rejects.toMatchObject({
     message: 'git status failed: fatal: not a repository',
+  });
+});
+
+test('it kills a git whose remote never answers once the time limit passes', async () => {
+  const clock = createFakeClock();
+  const folder = createTempDir('run-git');
+
+  // a remote that takes the connection and sends nothing
+  let connections = 0;
+
+  const remote = Bun.listen({
+    hostname: '127.0.0.1',
+    port: 0,
+    socket: {
+      open: () => {
+        connections += 1;
+      },
+      data: () => {},
+    },
+  });
+
+  onTestFinished(() => {
+    remote.stop(true);
+  });
+
+  const url = `http://127.0.0.1:${remote.port}/acme/widgets.git`;
+
+  const listed = runGit(
+    { env: { PATH: process.env['PATH'], GIT_TERMINAL_PROMPT: '0' }, spawn: startSpawn, clock },
+    folder.path,
+    ['ls-remote', url],
+  );
+
+  await waitFor(() => {
+    expect(connections).toBe(1);
+  });
+
+  clock.advance(600_000);
+
+  await expect(listed).rejects.toMatchObject({
+    message: `git ls-remote ${url} took more than 10 minutes`,
   });
 });

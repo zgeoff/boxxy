@@ -2,6 +2,7 @@ import invariant from 'tiny-invariant';
 import { draftExpiredReason } from '../constants.ts';
 import type { DispatchStore, StoreTransaction, StoredItem } from '../types.ts';
 import { writeGoingCancels } from '../utils/write-going-cancels.ts';
+import { writeHold } from '../utils/write-hold.ts';
 
 export interface DraftExpiryInput {
   readonly store: DispatchStore;
@@ -40,29 +41,5 @@ async function writeItemHold(
   const version = item.version.version;
 
   await writeGoingCancels(transaction, { item, version, by: 'draft-expired', now });
-
-  const changes = await transaction.readChanges(item.key);
-  const stored = await transaction.readEvaluation(item.key);
-  const cause = await transaction.readCause(item.key);
-
-  const trigger = stored?.trigger ?? cause;
-
-  invariant(changes !== null && trigger !== null, `the try item ${item.key} counted no change`);
-
-  await transaction.writeEvaluation({
-    item: item.key,
-    changes,
-    evaluation: {
-      version: stored?.version ?? version,
-      flow: item.flow,
-      trigger,
-      verdict: { kind: 'hold', reason: draftExpiredReason, key: null },
-      reads: stored?.reads ?? [],
-      awaits: stored?.awaits ?? [],
-      filings: await transaction.readFilings(item.key),
-      faults: [],
-    },
-    waits: 'carried',
-    wanted: [],
-  });
+  await writeHold(transaction, { item, version, reason: draftExpiredReason });
 }
