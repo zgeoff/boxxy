@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { z } from 'zod';
-import { runBoxxy, spawnCommand } from './run-boxxy.ts';
+import { runBoxxyInProcess } from './run-boxxy-in-process.ts';
 import { readMCPTools, runMCP, runMCPTool } from './run-mcp.ts';
 import type { MCPClientName } from './run-mcp.ts';
 import { startExampleServer } from './start-example-server.ts';
@@ -16,7 +16,7 @@ async function setupTest() {
   registerTestCleanup(() => server.stop());
 
   const boxxy = async (words: readonly string[]): Promise<unknown> => {
-    const result = await runBoxxy(spawnCommand, server.url, words);
+    const result = await runBoxxyInProcess(server.url, words);
 
     if (result.exitCode !== 0) {
       throw new Error(`boxxy ${words.join(' ')} exited ${result.exitCode}: ${result.stderr}`);
