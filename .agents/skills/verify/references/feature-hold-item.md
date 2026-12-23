@@ -18,9 +18,10 @@ owner closes the held essay, and it ends with the reason the owner gave.
   seconds.
 - close: `item close` ends the held essay, and the record gains its `item.ended` fact with the
   owner's reason.
-- forget: dispatch keeps the held essay's settled outline attempt until the owner closes the essay,
-  then forgets it. Read the attempt's `forgotten_at` before and after the close, with the `sqlite3`
-  command in [carry-item](feature-carry-item.md).
+- forget: dispatch keeps the held essay's newest outline attempt until the owner closes the essay,
+  then forgets it. After a `run retry`, dispatch forgets the outline attempt the retry superseded
+  while the essay is still open. Read each attempt's `forgotten_at` after the retry and after the
+  close, with the `sqlite3` command in [carry-item](feature-carry-item.md).
 - retry: the flow's hold names `outline/1`, so `why --human` lists it as `held · boxxy run retry`.
   Retry it with `run retry`. Retried unchanged, the essay is refused and holds again. After
   `item edit` sets `words` to 2000 or fewer, a retry outlines it, and the essay ends `published`.

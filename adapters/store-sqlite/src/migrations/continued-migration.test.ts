@@ -50,6 +50,7 @@ async function setupTest() {
 
   return {
     sqlite,
+    store,
     migrate: () => continuedMigration.up(db),
     readForgettable: () => store.withTransaction((transaction) => transaction.readForgettable()),
     readAttempt: (attemptId: string) =>
@@ -110,4 +111,52 @@ test('it forgets no attempt of an open item with a continuation claimed before t
     forgettable: [],
     continues: { attemptId: 'at-2', session: 'ses_2' },
   });
+});
+
+test('it keeps the attempts of an open item whose continuation claimed before the migration starts fresh', async () => {
+  const ctx = await setupTest();
+
+  ctx.sqlite.run(
+    `INSERT INTO items (key, type, title, fields, version, flow, filed_by, filed_at, state)
+    VALUES ('note-1', 'note', 'A note', '{}', '{"kind":"live"}', 'write',
+      '{"by":"person","who":"owner"}', 1000, 'open')`,
+  );
+
+  ctx.insertAttempt({
+    attemptId: 'at-1',
+    key: 'draft/1',
+    attempt: 1,
+    continues: null,
+    session: 'ses_1',
+  });
+
+  ctx.insertAttempt({
+    attemptId: 'at-2',
+    key: 'draft/1',
+    attempt: 2,
+    continues: null,
+    session: 'ses_2',
+  });
+
+  ctx.insertAttempt({
+    attemptId: 'at-3',
+    key: 'review/1',
+    attempt: 1,
+    continues: 'draft/1',
+    session: 'ses_3',
+  });
+
+  await ctx.migrate();
+
+  await ctx.store.withTransaction((transaction) =>
+    transaction.writeAttemptState({
+      attemptId: 'at-3',
+      state: 'running',
+      started: { session: 'ses_3', recorded: { fresh: 'true' }, fresh: true, startedAt: 3000 },
+    }),
+  );
+
+  const forgettable = await ctx.readForgettable();
+
+  expect(forgettable).toStrictEqual([]);
 });

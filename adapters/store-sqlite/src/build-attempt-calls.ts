@@ -63,7 +63,7 @@ export function buildAttemptCalls(db: Kysely<StoreTables>): AttemptCalls {
             recorded: JSON.stringify(write.started.recorded),
             started_at: write.started.startedAt,
           }),
-          ...(write.started?.fresh === true && { continued: null, continued_recorded: 1 }),
+          ...(write.started?.fresh === true && { continued: null }),
         })
         .where('attempt_id', '=', write.attemptId)
         .execute();
@@ -298,30 +298,24 @@ function readContinued(
 // session holds only closed attempts that a newer attempt under their key superseded, so the read
 // looks only at the open items that hold such an attempt.
 async function readDeadSessionRows(db: Kysely<StoreTables>) {
-  const superseded = await db
-    .selectFrom('attempts')
+  const superseded = db
+    .selectFrom('attempts as closed')
     .crossJoin('items')
-    .select('attempts.item')
-    .distinct()
-    .whereRef('items.key', '=', 'attempts.item')
-    .where('attempts.forgotten_at', 'is', null)
+    .select('closed.item')
+    .whereRef('items.key', '=', 'closed.item')
+    .where('closed.forgotten_at', 'is', null)
     .where('items.state', '=', 'open')
-    .where('attempts.state', 'not in', openAttemptStates)
+    .where('closed.state', 'not in', openAttemptStates)
     .where((eb) =>
       eb.exists(
         eb
           .selectFrom('attempts as later')
           .select('later.attempt_id')
-          .whereRef('later.item', '=', 'attempts.item')
-          .whereRef('later.key', '=', 'attempts.key')
-          .whereRef('later.attempt', '>', 'attempts.attempt'),
+          .whereRef('later.item', '=', 'closed.item')
+          .whereRef('later.key', '=', 'closed.key')
+          .whereRef('later.attempt', '>', 'closed.attempt'),
       ),
-    )
-    .execute();
-
-  if (superseded.length === 0) {
-    return [];
-  }
+    );
 
   const rows = await db
     .selectFrom('attempts')
@@ -349,11 +343,7 @@ async function readDeadSessionRows(db: Kysely<StoreTables>) {
         )
         .as('newest'),
     ])
-    .where(
-      'attempts.item',
-      'in',
-      superseded.map((row) => row.item),
-    )
+    .where('attempts.item', 'in', superseded)
     .where('attempts.forgotten_at', 'is', null)
     .execute();
 

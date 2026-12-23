@@ -118,15 +118,16 @@ because an old hold can remain visible after the owner reopens the key.
 An agent run normally starts a fresh session. When replay validates a start with `continues`, it
 requires a worker that supports resuming and a key already bound to the same step. Replay accepts a
 predecessor that is still running. The claim records the newest attempt under the named key on the
-same item as the attempt's predecessor, so every start and resend of the attempt names the same one.
-If that attempt has no session, use no session from an older attempt. For an attempt claimed before
-the store recorded predecessors, the store looks up the newest attempt under the key at each read.
+same item as the attempt's predecessor, so a resend of the start names the same one as the first
+send. If that attempt has no session, use no session from an older attempt. For an attempt claimed
+before the store recorded predecessors, the store looks up the newest attempt under the key at each
+read.
 
 The agent host resumes only when it has the prior session ID and can find the session record and
 original worktree for the same repo. The host can reuse the first worktree across continuations, and
 each claim keeps its own attempt ID. If dispatch supplies a predecessor and the host cannot reuse
 its session, the host records `fresh: 'true'` when it starts a fresh session successfully, and the
-store then drops the attempt's predecessor. When a copy requests a continuation, dispatch holds the
+store then drops the recorded predecessor. When a copy requests a continuation, dispatch holds the
 copy if the run's latest settlement was copied and the run has no open attempt on the copy.
 
 The host rechecks the installed agent's permissions for the step, tools, and repo before starting or
@@ -173,8 +174,8 @@ newest attempt under its key. A run continues only the newest attempt under a ke
 continue a dead group. Dispatch forgets the attempts of a dead group while their item is still open.
 For example, it forgets a returned attempt whose retry started a fresh session, and keeps a
 superseded attempt whose session the newest attempt under another key still uses. A held item is
-open, so it keeps the sessions of its newest attempts until it ends, and a retry of the held run
-continues the same session.
+open, so it keeps the sessions of its newest attempts until it ends. A retry of the held run
+continues the session of the newest attempt under its `continues` key.
 
 Once an item has ended and none of its attempts is still open, dispatch forgets every attempt of the
 item. It waits for every attempt of the item, because continuations share one session and worktree,
