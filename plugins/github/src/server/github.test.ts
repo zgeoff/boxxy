@@ -789,7 +789,18 @@ test.each([403, 404])(
   },
 );
 
-test('it answers repair without reading the workflow runs when every run of a check is red', async () => {
+test.each([
+  {
+    runs: 'every run of a check is red',
+    appIDs: [15_368, 15_368],
+    conclusions: ['failure', 'failure'],
+  },
+  {
+    runs: "the red run is its App's only one",
+    appIDs: [90_210, 15_368],
+    conclusions: ['failure', 'success'],
+  },
+])('it answers repair without reading the workflow runs when $runs', async (row) => {
   const ctx = setupTest();
   const app = ctx.fake.apps.seed({ id: 1234 });
 
@@ -816,23 +827,31 @@ test('it answers repair without reading the workflow runs when every run of a ch
   mockNetwork.use(
     http.get('https://api.github.com/repos/acme/widgets/commits/9f2c1ab/check-runs', () =>
       HttpResponse.json({
-        total_count: 2,
+        total_count: 3,
         check_runs: [
           {
             id: 4,
-            app: { id: 15_368 },
+            app: { id: row.appIDs[0] },
             check_suite: { id: 70 },
             name: 'test',
             status: 'completed',
-            conclusion: 'failure',
+            conclusion: row.conclusions[0],
           },
           {
             id: 8,
-            app: { id: 15_368 },
+            app: { id: row.appIDs[1] },
             check_suite: { id: 71 },
             name: 'test',
             status: 'completed',
-            conclusion: 'failure',
+            conclusion: row.conclusions[1],
+          },
+          {
+            id: 9,
+            app: { id: row.appIDs[1] },
+            check_suite: { id: 72 },
+            name: 'test',
+            status: 'completed',
+            conclusion: row.conclusions[1],
           },
         ],
       }),

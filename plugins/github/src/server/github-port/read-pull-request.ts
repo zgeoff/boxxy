@@ -164,23 +164,25 @@ async function readRequiredChecks(
   return collectRequiredChecks(rules, found);
 }
 
-// Whether the state of a check that isn't green can change once an older run no longer counts. It
-// needs a run of the same App in another suite with a different state.
+// Whether the state of a check that isn't green can change once an older run no longer counts. A run
+// counts for good when its App ran the check in no other suite.
 function canChange(
   checkRuns: readonly CheckRunRow[],
   statuses: readonly CommitStatusRow[],
   name: string,
 ): boolean {
-  const state = collectCheckStates(checkRuns, statuses, [])[name];
+  const pickState = (runs: readonly CheckRunRow[]) => collectCheckStates(runs, statuses, [])[name];
   const named = checkRuns.filter((run) => run.name === name);
 
-  const others = named.filter((run) =>
-    named.some((other) => other.appID === run.appID && other.suiteID !== run.suiteID),
-  );
+  const isShared = (run: CheckRunRow): boolean =>
+    named.some((other) => other.appID === run.appID && other.suiteID !== run.suiteID);
+
+  const state = pickState(named);
 
   return (
     state !== 'success' &&
-    others.some((run) => collectCheckStates([run], statuses, [])[name] !== state)
+    pickState(named.filter((run) => !isShared(run))) !== state &&
+    named.some((run) => isShared(run) && pickState([run]) !== state)
   );
 }
 
@@ -204,6 +206,7 @@ async function readWorkflowRuns(
         workflowID: run.workflow_id,
         event: run.event,
         branch: run.head_branch,
+        branchRepoID: run.head_repository?.id ?? null,
         runNumber: run.run_number,
       })),
     );

@@ -92,6 +92,7 @@ test.each([
   { runs: 'of two workflows', green: { workflowID: 8 }, expected: 'failure' },
   { runs: 'of two events', green: { event: 'pull_request' }, expected: 'failure' },
   { runs: 'of two branches', green: { branch: 'release' }, expected: 'failure' },
+  { runs: 'of two forks', green: { branchRepoID: 302 }, expected: 'failure' },
   { runs: 'that reran an older run', green: { runNumber: 1 }, expected: 'failure' },
 ] as const)('it reads an older red run and a newer green run $runs as $expected', (row) => {
   const states = collectCheckStates(
@@ -115,8 +116,23 @@ test.each([
     ],
     [],
     [
-      { suiteID: 70, workflowID: 7, event: 'push', branch: 'polish', runNumber: 2 },
-      { suiteID: 71, workflowID: 7, event: 'push', branch: 'polish', runNumber: 3, ...row.green },
+      {
+        suiteID: 70,
+        workflowID: 7,
+        event: 'push',
+        branch: 'polish',
+        branchRepoID: 301,
+        runNumber: 2,
+      },
+      {
+        suiteID: 71,
+        workflowID: 7,
+        event: 'push',
+        branch: 'polish',
+        branchRepoID: 301,
+        runNumber: 3,
+        ...row.green,
+      },
     ],
   );
 

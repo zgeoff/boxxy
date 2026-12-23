@@ -28,6 +28,9 @@ export interface WorkflowRunRow {
   // the branch it ran for, null when GitHub names none; pull requests can share a head
   readonly branch: string | null;
 
+  // the repo of that branch, null when GitHub names none; two forks can share a branch name
+  readonly branchRepoID: number | null;
+
   // counts up with each run of the workflow, and a rerun keeps its number
   readonly runNumber: number;
 }
@@ -54,7 +57,9 @@ export function collectCheckStates(
     return JSON.stringify([
       run.appID,
       run.name,
-      workflow === undefined ? run.suiteID : [workflow.workflowID, workflow.event, workflow.branch],
+      workflow === undefined
+        ? run.suiteID
+        : [workflow.workflowID, workflow.event, workflow.branch, workflow.branchRepoID],
     ]);
   };
 

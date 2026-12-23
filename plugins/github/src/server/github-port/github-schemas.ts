@@ -25,16 +25,18 @@ const checkRun = z.object({
   conclusion: z.string().nullable(),
 });
 
+const listedRepo = z.object({ id: positiveID });
+
 const workflowRun = z.object({
   check_suite_id: positiveID,
   workflow_id: positiveID,
   event: z.string(),
   head_branch: z.string().nullable(),
+  head_repository: listedRepo.nullish(),
   run_number: positiveID,
 });
 
 const commitStatus = z.object({ context: z.string(), state: z.string() });
-const listedRepo = z.object({ id: positiveID });
 
 const listedPullRequest = z.object({
   number: positiveID,
