@@ -93,10 +93,10 @@ also offer `item.held` and `item.ended` as whole facts. The sender looks up bind
 flow in the version named by the fact, so a change to the live deployment cannot redirect a pending
 delivery. The sender passes a fact whose version the server
 [no longer keeps](../deployment/versions.md#loading-again-after-a-restart), so a missing version
-holds up no later delivery to a reporter that joins a server already in use. The sender logs each
-such version once for each reporter. The reporter's pass stalls if the item is missing or a saved
-version failed to load. The pass can also stall if the binding settings are invalid, because the
-reporter host parses them before calling the reporter.
+holds up no later delivery to a reporter that joins a server already in use. Between restarts, the
+sender logs each such version once for each reporter. The reporter's pass stalls if the item is
+missing or a saved version failed to load. The pass can also stall if the binding settings are
+invalid, because the reporter host parses them before calling the reporter.
 
 The sender passes a fact once the reporter answers `delivered` for every binding. On `retry` or
 `refused`, the sender saves progress through the preceding facts. After `retry`, the sender starts
