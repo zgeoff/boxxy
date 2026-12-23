@@ -573,8 +573,20 @@ test("it answers repair when one workflow's run of a check is red and another wo
       HttpResponse.json({
         total_count: 2,
         workflow_runs: [
-          { check_suite_id: 70, workflow_id: 7, event: 'pull_request' },
-          { check_suite_id: 71, workflow_id: 9, event: 'pull_request' },
+          {
+            check_suite_id: 70,
+            workflow_id: 7,
+            event: 'pull_request',
+            head_branch: 'polish',
+            run_number: 1,
+          },
+          {
+            check_suite_id: 71,
+            workflow_id: 9,
+            event: 'pull_request',
+            head_branch: 'polish',
+            run_number: 2,
+          },
         ],
       }),
     ),
@@ -652,8 +664,20 @@ test('it merges when the same workflow ran again after its cancelled run and is 
       HttpResponse.json({
         total_count: 2,
         workflow_runs: [
-          { check_suite_id: 70, workflow_id: 7, event: 'pull_request' },
-          { check_suite_id: 71, workflow_id: 7, event: 'pull_request' },
+          {
+            check_suite_id: 70,
+            workflow_id: 7,
+            event: 'pull_request',
+            head_branch: 'polish',
+            run_number: 1,
+          },
+          {
+            check_suite_id: 71,
+            workflow_id: 7,
+            event: 'pull_request',
+            head_branch: 'polish',
+            run_number: 2,
+          },
         ],
       }),
     ),
@@ -669,10 +693,103 @@ test('it merges when the same workflow ran again after its cancelled run and is 
     { settings: { method: 'squash' }, timeoutMinutes: 1 },
   );
 
-  expect(result.outcome).toBe('merged');
+  const pullRequest = ctx.fake.pulls.read({ repo: 'acme/widgets', number: 412 });
+
+  expect({ result, merges: ctx.listMerges() }).toStrictEqual({
+    result: {
+      outcome: 'merged',
+      value: { commit: pullRequest?.mergeCommitSHA },
+      touched: ['github:pull_request:7001'],
+    },
+    merges: [
+      {
+        path: '/repos/acme/widgets/pulls/412/merge',
+        body: { sha: '9f2c1ab', merge_method: 'squash', commit_title: 'Add the widget polish' },
+      },
+    ],
+  });
 });
 
-test('it throws and sends no merge when the App may not read which workflow each run is from', async () => {
+test.each([403, 404])(
+  'it throws and sends no merge when GitHub answers %i to the workflow runs that tell two checks apart',
+  async (status) => {
+    const ctx = setupTest();
+    const app = ctx.fake.apps.seed({ id: 1234 });
+
+    ctx.fake.repos.seed({ fullName: 'acme/widgets', private: true });
+
+    ctx.fake.installations.seed({
+      id: 55,
+      appID: app.id,
+      repos: ['acme/widgets'],
+      permissions: { checks: 'read', contents: 'write', pull_requests: 'write', statuses: 'read' },
+    });
+
+    ctx.createPullRequest({
+      repo: 'acme/widgets',
+      number: 412,
+      id: 7001,
+      title: 'Add the widget polish',
+      base: 'main',
+      head: 'polish',
+      headSHA: '9f2c1ab',
+    });
+
+    // GitHub's `latest` filter keeps a run from each suite, and the shared fake keeps one per name
+    mockNetwork.use(
+      http.get('https://api.github.com/repos/acme/widgets/commits/9f2c1ab/check-runs', () =>
+        HttpResponse.json({
+          total_count: 2,
+          check_runs: [
+            {
+              id: 4,
+              app: { id: 15_368 },
+              check_suite: { id: 70 },
+              name: 'test',
+              status: 'completed',
+              conclusion: 'failure',
+            },
+            {
+              id: 8,
+              app: { id: 15_368 },
+              check_suite: { id: 71 },
+              name: 'test',
+              status: 'completed',
+              conclusion: 'success',
+            },
+          ],
+        }),
+      ),
+      http.get('https://api.github.com/repos/acme/widgets/actions/runs', () =>
+        HttpResponse.json({ message: 'Resource not accessible by integration' }, { status }),
+      ),
+    );
+
+    const settled = await Promise.allSettled([
+      ctx.runMergeJob(
+        app,
+        {
+          pullRequest: { repo: 'acme/widgets', number: 412 },
+          heads: ['9f2c1ab'],
+          checks: ['test'],
+        },
+        { settings: { method: 'squash' }, timeoutMinutes: 1 },
+      ),
+    ]);
+
+    const [failure] = settled;
+
+    invariant(failure?.status === 'rejected', 'the merge job resolved');
+    invariant(Error.isError(failure.reason), 'the merge job threw a non-error');
+
+    expect({ message: failure.reason.message, merges: ctx.listMerges() }).toStrictEqual({
+      message: `GitHub answered ${status} to the list of workflow runs of the repo acme/widgets, which tells apart the workflows that share a check's name: give the GitHub App read access to Actions, or try again later if its rate limit is spent`,
+      merges: [],
+    });
+  },
+);
+
+test('it answers repair without reading the workflow runs when every run of a check is red', async () => {
   const ctx = setupTest();
   const app = ctx.fake.apps.seed({ id: 1234 });
 
@@ -715,7 +832,7 @@ test('it throws and sends no merge when the App may not read which workflow each
             check_suite: { id: 71 },
             name: 'test',
             status: 'completed',
-            conclusion: 'success',
+            conclusion: 'failure',
           },
         ],
       }),
@@ -725,27 +842,20 @@ test('it throws and sends no merge when the App may not read which workflow each
     ),
   );
 
-  const settled = await Promise.allSettled([
-    ctx.runMergeJob(
-      app,
-      {
-        pullRequest: { repo: 'acme/widgets', number: 412 },
-        heads: ['9f2c1ab'],
-        checks: ['test'],
-      },
-      { settings: { method: 'squash' }, timeoutMinutes: 1 },
-    ),
-  ]);
+  const result = await ctx.runMergeJob(
+    app,
+    {
+      pullRequest: { repo: 'acme/widgets', number: 412 },
+      heads: ['9f2c1ab'],
+      checks: ['test'],
+    },
+    { settings: { method: 'squash' }, timeoutMinutes: 1 },
+  );
 
-  const [failure] = settled;
-
-  invariant(failure?.status === 'rejected', 'the merge job resolved');
-  invariant(Error.isError(failure.reason), 'the merge job threw a non-error');
-
-  expect({ message: failure.reason.message, merges: ctx.listMerges() }).toStrictEqual({
-    message:
-      "the GitHub App needs read access to Actions on the repo acme/widgets, to tell apart the workflows that share a check's name",
-    merges: [],
+  expect(result).toStrictEqual({
+    outcome: 'repair',
+    value: { cause: 'checks-red', failed: ['test'] },
+    touched: ['github:pull_request:7001'],
   });
 });
 

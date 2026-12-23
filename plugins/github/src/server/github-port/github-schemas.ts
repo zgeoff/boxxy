@@ -29,6 +29,8 @@ const workflowRun = z.object({
   check_suite_id: positiveID,
   workflow_id: positiveID,
   event: z.string(),
+  head_branch: z.string().nullable(),
+  run_number: positiveID,
 });
 
 const commitStatus = z.object({ context: z.string(), state: z.string() });

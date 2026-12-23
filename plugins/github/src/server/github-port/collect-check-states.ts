@@ -24,36 +24,53 @@ export interface WorkflowRunRow {
 
   // what started the workflow, such as `push`
   readonly event: string;
+
+  // the branch it ran for, null when GitHub names none; pull requests can share a head
+  readonly branch: string | null;
+
+  // counts up with each run of the workflow, and a rerun keeps its number
+  readonly runNumber: number;
 }
 
 // the higher rank wins when two sources report one name
 const stateRanks: Record<CheckState, number> = { success: 0, other: 1, pending: 2, failure: 3 };
 
-// A run counts until the same event starts its workflow again and the newer run reports the name
-// too. The worst state that counts wins, so no green run hides a red one. GitHub lets a `neutral`
+// A run counts until the same event starts its workflow again for the same branch, and the newer run
+// reports the name too. The worst state that counts wins, so no green run hides a red one. GitHub lets a `neutral`
 // or `skipped` run satisfy a required check.
 export function collectCheckStates(
   checkRuns: readonly CheckRunRow[],
   statuses: readonly CommitStatusRow[],
   workflowRuns: readonly WorkflowRunRow[],
 ): Record<string, CheckState> {
-  const workflows = new Map(
-    workflowRuns.map((run) => [run.suiteID, `${run.workflowID} ${run.event}`]),
-  );
+  const workflows = new Map(workflowRuns.map((run) => [run.suiteID, run]));
 
-  const toKey = (run: CheckRunRow): string =>
-    JSON.stringify([
+  const findWorkflow = (run: CheckRunRow): WorkflowRunRow | undefined =>
+    run.suiteID === null ? undefined : workflows.get(run.suiteID);
+
+  const toKey = (run: CheckRunRow): string => {
+    const workflow = findWorkflow(run);
+
+    return JSON.stringify([
       run.appID,
       run.name,
-      run.suiteID === null ? null : (workflows.get(run.suiteID) ?? run.suiteID),
+      workflow === undefined ? run.suiteID : [workflow.workflowID, workflow.event, workflow.branch],
     ]);
+  };
+
+  // a rerun of an older run gets a higher check ID, so the workflow's run number decides first
+  const isNewer = (run: CheckRunRow, seen: CheckRunRow): boolean => {
+    const later = (findWorkflow(run)?.runNumber ?? 0) - (findWorkflow(seen)?.runNumber ?? 0);
+
+    return later === 0 ? run.id > seen.id : later > 0;
+  };
 
   const newest = new Map<string, CheckRunRow>();
 
   for (const run of checkRuns) {
     const seen = newest.get(toKey(run));
 
-    if (seen === undefined || run.id > seen.id) {
+    if (seen === undefined || isNewer(run, seen)) {
       newest.set(toKey(run), run);
     }
   }

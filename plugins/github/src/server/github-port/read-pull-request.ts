@@ -1,3 +1,4 @@
+import { toSettledResult } from '@zgeoff/std';
 import type { Mergeable, PullRequestReading, PullRequestRef, Unreadable } from '../types.ts';
 import { collectCheckStates } from './collect-check-states.ts';
 import type { CheckRunRow, CommitStatusRow, WorkflowRunRow } from './collect-check-states.ts';
@@ -51,13 +52,10 @@ export async function readPullRequest(
     readRequiredChecks(client, ref.repo, pullRequest.base.ref),
   ]);
 
-  const strict = collectCheckStates(checkRuns, statuses, []);
-
-  // Only a required check that isn't green, in several suites of one App, can depend on which
-  // run is newer.
-  const isUnsure = [...checks, ...baseRequired].some(
-    (name) => strict[name] !== 'success' && hasSharedApp(checkRuns, name),
-  );
+  // which run is newer can't change a conflict
+  const isUnsure =
+    pullRequest.mergeable !== false &&
+    [...checks, ...baseRequired].some((name) => canChange(checkRuns, statuses, name));
 
   const workflowRuns = isUnsure ? await readWorkflowRuns(client, ref.repo, read.head) : [];
 
@@ -166,12 +164,23 @@ async function readRequiredChecks(
   return collectRequiredChecks(rules, found);
 }
 
-// whether one App ran the check in more than one suite
-function hasSharedApp(checkRuns: readonly CheckRunRow[], name: string): boolean {
+// Whether the state of a check that isn't green can change once an older run no longer counts. It
+// needs a run of the same App in another suite with a different state.
+function canChange(
+  checkRuns: readonly CheckRunRow[],
+  statuses: readonly CommitStatusRow[],
+  name: string,
+): boolean {
+  const state = collectCheckStates(checkRuns, statuses, [])[name];
   const named = checkRuns.filter((run) => run.name === name);
 
-  return named.some((run) =>
+  const others = named.filter((run) =>
     named.some((other) => other.appID === run.appID && other.suiteID !== run.suiteID),
+  );
+
+  return (
+    state !== 'success' &&
+    others.some((run) => collectCheckStates([run], statuses, [])[name] !== state)
   );
 }
 
@@ -189,15 +198,13 @@ async function readWorkflowRuns(
 
     const answer = await readWorkflowRunPage(client, repo, `${path}?${query}`);
 
-    if (answer === null) {
-      throw new GithubError(`GitHub did not find GET ${path}`, 404);
-    }
-
     runs.push(
       ...answer.workflow_runs.map((run) => ({
         suiteID: run.check_suite_id,
         workflowID: run.workflow_id,
         event: run.event,
+        branch: run.head_branch,
+        runNumber: run.run_number,
       })),
     );
 
@@ -212,19 +219,25 @@ async function readWorkflowRuns(
   );
 }
 
+// GitHub answers 403 or 404 when the App may not read Actions, and 403 past its rate limit too.
 async function readWorkflowRunPage(client: GithubClient, repo: string, path: string) {
-  try {
-    return await client.readJson(path, githubSchemas.workflowRunPage);
-  } catch (error) {
-    if (error instanceof GithubError && error.status === 403) {
-      throw new GithubError(
-        `the GitHub App needs read access to Actions on the repo ${repo}, to tell apart the workflows that share a check's name`,
-        403,
-      );
-    }
+  const answer = await toSettledResult(client.readJson(path, githubSchemas.workflowRunPage));
 
-    throw error;
+  if (answer.status === 'fulfilled' && answer.value !== null) {
+    return answer.value;
   }
+
+  const error =
+    answer.status === 'rejected' ? answer.reason : new GithubError('GitHub did not find it', 404);
+
+  if (error instanceof GithubError && (error.status === 403 || error.status === 404)) {
+    throw new GithubError(
+      `GitHub answered ${error.status} to the list of workflow runs of the repo ${repo}, which tells apart the workflows that share a check's name: give the GitHub App read access to Actions, or try again later if its rate limit is spent`,
+      error.status,
+    );
+  }
+
+  throw error;
 }
 
 function pickMergeable(mergeable: boolean | null): Mergeable {
