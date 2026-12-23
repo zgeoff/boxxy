@@ -2,19 +2,19 @@
 
 ## [0.14.5](https://github.com/zgeoff/boxxy/compare/@boxxy/engine@0.14.4...@boxxy/engine@0.14.5) (2026-12-23)
 
-
 ### Bug Fixes
 
-* **dispatch:** count a field's default as its value ([#638](https://github.com/zgeoff/boxxy/issues/638)) ([72c40ad](https://github.com/zgeoff/boxxy/commit/72c40ad1791f5474642c2c0679acb0612ddf8baa))
-
+- **dispatch:** count a field's default as its value
+  ([#638](https://github.com/zgeoff/boxxy/issues/638))
+  ([72c40ad](https://github.com/zgeoff/boxxy/commit/72c40ad1791f5474642c2c0679acb0612ddf8baa))
 
 ### Dependencies
 
-* The following workspace dependencies were updated
-  * dependencies
-    * @boxxy/content-hash bumped to 0.14.5
-    * @boxxy/kit bumped to 0.14.5
-    * @boxxy/model bumped to 0.14.5
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/content-hash bumped to 0.14.5
+    - @boxxy/kit bumped to 0.14.5
+    - @boxxy/model bumped to 0.14.5
 
 ## [0.14.4](https://github.com/zgeoff/boxxy/compare/@boxxy/engine@0.14.3...@boxxy/engine@0.14.4) (2026-12-23)
 
