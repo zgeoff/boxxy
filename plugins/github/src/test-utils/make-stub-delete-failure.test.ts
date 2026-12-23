@@ -1,15 +1,11 @@
 import { expect, mock, test } from 'bun:test';
 import { makeStubDeleteFailure } from './make-stub-delete-failure.ts';
 
-function setupTest() {
-  return { intercept: makeStubDeleteFailure(422, 'Cannot delete this protected branch') };
-}
-
 test('it answers a branch delete with the failure and never passes it on', async () => {
-  const ctx = setupTest();
+  const intercept = makeStubDeleteFailure(422, 'Cannot delete this protected branch');
   const answer = mock(() => Promise.resolve(new Response(null, { status: 204 })));
 
-  const response = await ctx.intercept(
+  const response = await intercept(
     new Request('https://api.github.com/repos/acme/widgets/git/refs/heads/polish', {
       method: 'DELETE',
     }),
@@ -25,10 +21,10 @@ test('it answers a branch delete with the failure and never passes it on', async
 });
 
 test('it keeps the answer of a request that deletes no branch', async () => {
-  const ctx = setupTest();
+  const intercept = makeStubDeleteFailure(422, 'Cannot delete this protected branch');
   const pullRequest = Response.json({ number: 413 });
 
-  const response = await ctx.intercept(
+  const response = await intercept(
     new Request('https://api.github.com/repos/acme/widgets/pulls/413', { method: 'PATCH' }),
     () => Promise.resolve(pullRequest),
   );
