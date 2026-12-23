@@ -24,6 +24,14 @@ export function createBunBundler(options: BunBundlerOptions): Bundler {
       }
 
       const refused: string[] = [];
+      const outside = [...files.keys()].filter((file) => !isInSource(path.join(sourceRoot, file)));
+
+      if (outside.length > 0) {
+        return {
+          ok: false,
+          failure: outside.map((file) => `the file ${file} is outside the deployment`),
+        };
+      }
 
       const sourcePaths = new Set([...files.keys()].map((file) => path.join(sourceRoot, file)));
 
@@ -87,11 +95,13 @@ export function createBunBundler(options: BunBundlerOptions): Bundler {
                 }
 
                 const resolved = path.resolve(path.dirname(args.importer), args.path);
+                const file = pickSourceFile(resolved, sourcePaths);
 
-                if (isInSource(resolved)) {
-                  return { path: pickSourceFile(resolved, sourcePaths) };
+                if (file !== undefined) {
+                  return { path: file };
                 }
 
+                // Bun would look on the server's disk for a path the source doesn't hold
                 refused.push(
                   `${formatImporter(args.importer)} imports ${args.path}, which is outside the deployment's files`,
                 );
@@ -122,6 +132,10 @@ export function createBunBundler(options: BunBundlerOptions): Bundler {
   };
 }
 
+function isInSource(file: string): boolean {
+  return file.startsWith(`${sourceRoot}/`);
+}
+
 // A hashbang makes Bun write a bundle for its own runtime, wrapped in a function the evaluator never
 // calls, so the bundler turns it into a comment, which keeps the line numbers.
 function toCommentedHashbang(bytes: Uint8Array): Uint8Array {
@@ -134,26 +148,25 @@ function formatImporter(importer: string): string {
   return isInSource(importer) ? path.relative(sourceRoot, importer) : importer;
 }
 
-function isInSource(file: string): boolean {
-  return file.startsWith(`${sourceRoot}/`);
-}
-
 // Bun infers no extension or index file among in-memory files, so the bundler tries Bun's
 // extensions, in Bun's order, on the path and then on its index file.
 const resolveExtensions = ['.tsx', '.ts', '.jsx', '.js', '.mjs', '.cjs', '.mts', '.cts', '.json'];
 
-function pickSourceFile(resolved: string, sourcePaths: ReadonlySet<string>): string {
+function pickSourceFile(resolved: string, sourcePaths: ReadonlySet<string>): string | undefined {
   const candidates = [
     resolved,
     ...resolveExtensions.map((extension) => `${resolved}${extension}`),
     ...resolveExtensions.map((extension) => `${resolved}/index${extension}`),
   ];
 
-  return candidates.find((candidate) => sourcePaths.has(candidate)) ?? resolved;
+  return candidates.find((candidate) => sourcePaths.has(candidate));
 }
 
+// Names a file of the deployment only: a path on the server's disk is no caller's to see.
 function formatBuildLog(log: BuildMessage | ResolveMessage): string {
-  return log.position === null
-    ? log.message
-    : `${formatImporter(log.position.file)}:${log.position.line}: ${log.message}`;
+  const position = log.position;
+
+  return position !== null && isInSource(position.file)
+    ? `${formatImporter(position.file)}:${position.line}: ${log.message}`
+    : log.message;
 }

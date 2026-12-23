@@ -32,7 +32,17 @@ function setupTest() {
     ].join('\n'),
   );
 
-  const bundler = createBunBundler({ plugins: new Map([['@example/writing', pluginEntry]]) });
+  const brokenEntry = path.join(folder.path, 'broken-plugin.ts');
+
+  writeFileSync(brokenEntry, 'export default {');
+
+  const bundler = createBunBundler({
+    plugins: new Map([
+      ['@example/writing', pluginEntry],
+      ['@example/broken', brokenEntry],
+    ]),
+  });
+
   const host = createInProcessHost();
 
   const checkBundle = (bundle: Uint8Array) =>
@@ -114,8 +124,8 @@ test.each(['node:fs', 'bun', 'ts-pattern', 'zod/v4', '@boxxy/kit/server'])(
   },
 );
 
-test.each(['../../etc/hostname', '/etc/hostname'])(
-  'it refuses an import of %s, a file outside the deployment',
+test.each(['../../etc/hostname', '/etc/hostname', './missing.ts'])(
+  'it refuses an import of %s, a file the deployment does not hold',
   async (file) => {
     const ctx = setupTest();
 
@@ -187,6 +197,19 @@ test.each(['zod', '@boxxy/kit'])('it refuses a dynamic import of %s', async (mod
   });
 });
 
+test('it refuses a submitted file whose name leads outside the deployment', async () => {
+  const ctx = setupTest();
+
+  const bundled = await ctx.bundler.bundle(
+    buildSourceFiles({ 'deployment.ts': 'export default {};', '../plugin.ts': 'export {};' }),
+  );
+
+  expect(bundled).toStrictEqual({
+    ok: false,
+    failure: ['the file ../plugin.ts is outside the deployment'],
+  });
+});
+
 test('it refuses a build-time macro', async () => {
   const ctx = setupTest();
 
@@ -208,7 +231,22 @@ test('it returns the build errors of source that does not parse', async () => {
     buildSourceFiles({ 'deployment.ts': 'export default {' }),
   );
 
-  expect(bundled).toStrictEqual({ ok: false, failure: [expect.any(String)] });
+  expect(bundled).toStrictEqual({
+    ok: false,
+    failure: [expect.stringMatching(/^deployment\.ts:1: /u)],
+  });
+});
+
+test("it keeps a plug-in's path on the server out of its build errors", async () => {
+  const ctx = setupTest();
+
+  const bundled = await ctx.bundler.bundle(
+    buildSourceFiles({
+      'deployment.ts': "import broken from '@example/broken';\nexport default broken;",
+    }),
+  );
+
+  expect(bundled).toStrictEqual({ ok: false, failure: [expect.not.stringContaining('/')] });
 });
 
 test('it refuses source with no deployment.ts', async () => {
