@@ -56,6 +56,12 @@ export interface Evaluation {
   readonly faults: readonly FlowFault[];
 }
 
+export interface ItemEvaluation extends Evaluation {
+  // the item's fields as its type's schema parsed them, defaults included; null when the evaluation
+  // wants no run
+  readonly itemFields: Readonly<Record<string, unknown>> | null;
+}
+
 export interface StartIntent {
   readonly kind: 'start';
   readonly key: string;

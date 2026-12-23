@@ -12,6 +12,7 @@ test('it answers each request as its script says, then passes the rest on, and c
         reads: [],
         awaits: [],
         faults: [],
+        itemFields: {},
       }),
   };
 

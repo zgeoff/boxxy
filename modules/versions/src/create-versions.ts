@@ -1,12 +1,12 @@
 import { contentHash } from '@boxxy/content-hash';
 import type {
-  Evaluation,
   Evaluator,
   EvaluatorHost,
   EvaluatorProcess,
   EvaluatorReply,
   FlowFault,
   Installed,
+  ItemEvaluation,
   PutFault,
   Result,
   Routed,
@@ -327,9 +327,9 @@ function failOnReply(request: string, kind: string): never {
 
 // A killed evaluation and a version that no longer loads each come back as a held evaluation, as a
 // fault does. Dispatch decides whether to write it.
-function toEvaluation(reply: EvaluatorReply): Evaluation {
+function toEvaluation(reply: EvaluatorReply): ItemEvaluation {
   return match(reply)
-    .returnType<Evaluation>()
+    .returnType<ItemEvaluation>()
     .with({ kind: 'evaluated' }, (evaluated) => evaluated.evaluation)
     .with({ kind: 'timed-out' }, (timedOut) =>
       buildHeld({ kind: 'timed-out', limitMs: timedOut.limitMs, request: 'evaluate' }),
@@ -349,13 +349,14 @@ function toEvaluation(reply: EvaluatorReply): Evaluation {
     .exhaustive();
 }
 
-function buildHeld(fault: FlowFault): Evaluation {
+function buildHeld(fault: FlowFault): ItemEvaluation {
   return {
     intents: [],
     verdict: { kind: 'hold', reason: 'flow fault', key: null },
     reads: [],
     awaits: [],
     faults: [fault],
+    itemFields: null,
   };
 }
 

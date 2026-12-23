@@ -8,6 +8,7 @@ export { fire } from './sources/fire.ts';
 export { findBodyInFields } from './fields/find-body-in-fields.ts';
 export { collectPlaces } from './places/collect-places.ts';
 export { isMatched } from './places/is-matched.ts';
+export { resolveItemFields } from './resolve-item-fields.ts';
 export { route } from './route.ts';
 export { buildVersion } from './versions/build-version.ts';
 
@@ -19,6 +20,7 @@ export type {
   FlowFault,
   GoingEffect,
   Intent,
+  ItemEvaluation,
   KeyReturns,
   OrderedRun,
   Result,

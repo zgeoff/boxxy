@@ -1,4 +1,12 @@
-import type { Evaluation, Evaluator, FlowFault, Intent, Result, Version } from '@boxxy/engine';
+import type {
+  Evaluation,
+  Evaluator,
+  FlowFault,
+  Intent,
+  ItemEvaluation,
+  Result,
+  Version,
+} from '@boxxy/engine';
 import type { Filing } from '@boxxy/kit';
 import type { HistoryEntry } from '@boxxy/model';
 import invariant from 'tiny-invariant';
@@ -248,8 +256,14 @@ async function runEvaluation(
     return { ...unwritten, evaluation: { ...evaluation, intents: [], verdict: held } };
   }
 
+  if (evaluation.itemFields === null) {
+    return { ...unwritten, evaluation, routes: routes.value };
+  }
+
+  const item = { ...state.item, fields: evaluation.itemFields };
+
   const unplaced = collectWantedRuns({
-    item: state.item,
+    item,
     runsOn: state.item.version.kind === 'live' ? 'live' : 'draft',
     intents,
     recipes: version.manifest.recipes,
@@ -258,7 +272,7 @@ async function runEvaluation(
     now: input.now,
   });
 
-  const wanted = await runPlacing(input.evaluator, input.live, state.item, unplaced);
+  const wanted = await runPlacing(input.evaluator, input.live, item, unplaced);
 
   if (!wanted.ok) {
     return { ...unwritten, evaluation: buildHeld(evaluation, wanted.failure) };
@@ -267,13 +281,14 @@ async function runEvaluation(
   return { ...unwritten, evaluation, wanted: wanted.value, routes: routes.value };
 }
 
-function buildHeld(evaluation: Evaluation, fault: FlowFault): Evaluation {
+function buildHeld(evaluation: Evaluation, fault: FlowFault): ItemEvaluation {
   return {
     intents: [],
     verdict: { kind: 'hold', reason: 'flow fault', key: null },
     reads: evaluation.reads,
     awaits: evaluation.awaits,
     faults: [fault],
+    itemFields: null,
   };
 }
 

@@ -1,4 +1,4 @@
-import type { Evaluation, Evaluator, FlowFault } from '@boxxy/engine';
+import type { Evaluator, FlowFault, ItemEvaluation } from '@boxxy/engine';
 
 export type ScriptedAnswer = 'timed-out' | 'threw' | 'pass-through';
 
@@ -54,12 +54,13 @@ export function createScriptedEvaluator(
   };
 }
 
-function buildFaulted(fault: FlowFault): Evaluation {
+function buildFaulted(fault: FlowFault): ItemEvaluation {
   return {
     intents: [],
     verdict: { kind: 'hold', reason: 'flow fault', key: null },
     reads: [],
     awaits: [],
     faults: [fault],
+    itemFields: null,
   };
 }
