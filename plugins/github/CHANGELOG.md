@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.14.7](https://github.com/zgeoff/boxxy/compare/@boxxy/github@0.14.6...@boxxy/github@0.14.7) (2026-12-23)
+
+
+### Bug Fixes
+
+* **github:** leave manual workflow runs out of the merge check ([#649](https://github.com/zgeoff/boxxy/issues/649)) ([d5053f7](https://github.com/zgeoff/boxxy/commit/d5053f7a17619c674d4389c4faacbd439954def7))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @boxxy/kit bumped to 0.14.7
+    * @boxxy/model bumped to 0.14.7
+
 ## [0.14.6](https://github.com/zgeoff/boxxy/compare/@boxxy/github@0.14.5...@boxxy/github@0.14.6) (2026-12-23)
 
 ### Bug Fixes
