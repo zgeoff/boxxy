@@ -95,6 +95,7 @@ async function setupTest() {
       'draft-v1': { recipeHash: 'rh-draft-1', worker: 'writer', function: null, inputs: {} },
     }),
     timeouts,
+    runItem: (_key: string, work: () => Promise<void>) => work(),
     now,
   });
 

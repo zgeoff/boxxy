@@ -1,7 +1,9 @@
+import { describeThrown } from '@boxxy/engine';
 import type { DeploymentManifest, Result } from '@boxxy/engine';
 import type {
   AttemptRef,
   HostedAttempt,
+  Reading,
   Settled,
   StartRequest,
   Touched,
@@ -19,8 +21,10 @@ import type {
   StoreTransaction,
   StoredAttempt,
 } from '../types.ts';
+import { describeUnsaved } from '../utils/describe-unsaved.ts';
 import { pickPluginSettings } from '../utils/pick-plugin-settings.ts';
 import { isAttemptMove } from './is-attempt-move.ts';
+import { isAttemptOpen } from './is-attempt-open.ts';
 import { pickBackoff } from './pick-backoff.ts';
 import { pickReadingMove } from './pick-reading-move.ts';
 import { pickStartMove } from './pick-start-move.ts';
@@ -88,17 +92,9 @@ export async function runAttemptTick(input: AttemptTickInput): Promise<AttemptSt
       : runStart(input);
   }
 
-  const reading = await input.worker.read(toHosted(input.attempt));
+  const move = await readMove(input);
 
-  return runMove(
-    input,
-    pickReadingMove({
-      attempt: input.attempt,
-      reading,
-      timeoutMinutes: input.timeoutMinutes,
-      now: input.now,
-    }),
-  );
+  return runMove(input, move);
 }
 
 function runMove(input: AttemptTickInput, move: AttemptMove): Promise<AttemptState> {
@@ -186,7 +182,7 @@ function writeOpenState(
   return input.store.withTransaction(async (transaction) => {
     const current = await readCurrent(transaction, input.attempt.attemptId);
 
-    if (!isOpen(current.state)) {
+    if (!isAttemptOpen(current.state)) {
       return current.state;
     }
 
@@ -210,12 +206,6 @@ async function readCurrent(
   invariant(current, `the attempt ${attemptId} is not in the store`);
 
   return current;
-}
-
-function isOpen(state: AttemptState): boolean {
-  return (
-    state === 'starting' || state === 'reconciling' || state === 'running' || state === 'closing'
-  );
 }
 
 function toEnvelope(attempt: StoredAttempt): Pick<FactDraft, 'item' | 'version' | 'try'> {
@@ -273,7 +263,7 @@ function writeEnd(input: AttemptEndInput, end: AttemptEnd): Promise<AttemptState
   return input.store.withTransaction(async (transaction) => {
     const current = await readCurrent(transaction, input.attempt.attemptId);
 
-    if (!isOpen(current.state)) {
+    if (!isAttemptOpen(current.state)) {
       return current.state;
     }
 
@@ -388,15 +378,77 @@ async function runClose(
     return closing;
   }
 
-  const parsed = await input.parseOutcome(input.attempt, close.outcome, close.value);
+  const parsed = await readOutcomeValue(input, close);
 
-  return writeEnd(input, {
-    kind: 'settle',
-    settled: parsed.ok
-      ? { kind: 'done', outcome: close.outcome }
-      : { kind: 'failed', cause: parsed.failure.join('; ') },
-    value: parsed.ok ? parsed.value : null,
-    usage: close.usage,
-    touched: close.touched,
+  const end = match(parsed)
+    .returnType<Pick<Extract<AttemptEnd, { kind: 'settle' }>, 'settled' | 'value'>>()
+    .with({ ok: true }, (kept) => ({
+      settled: { kind: 'done', outcome: close.outcome },
+      value: kept.value,
+    }))
+    .with({ ok: false }, (refused) => ({
+      settled: { kind: 'failed', cause: refused.failure.join('; ') },
+      value: null,
+    }))
+    .exhaustive();
+
+  return writeEnd(input, { kind: 'settle', ...end, usage: close.usage, touched: close.touched });
+}
+
+// Parses the outcome's value, and refuses one that can't reach the evaluator or the store.
+async function readOutcomeValue(
+  input: AttemptTickInput,
+  close: Extract<AttemptMove, { kind: 'close' }>,
+): Promise<Result<unknown, readonly string[]>> {
+  let value: unknown;
+
+  try {
+    value = structuredClone(close.value);
+  } catch (error) {
+    return {
+      ok: false,
+      failure: [`the worker gave a value that can't leave its process: ${describeThrown(error)}`],
+    };
+  }
+
+  const parsed = await input.parseOutcome(input.attempt, close.outcome, value);
+
+  if (!parsed.ok) {
+    return parsed;
+  }
+
+  const unsaved = describeUnsaved(parsed.value);
+
+  return unsaved === null ? parsed : { ok: false, failure: [unsaved] };
+}
+
+async function readMove(input: AttemptTickInput): Promise<AttemptMove> {
+  try {
+    const reading = await input.worker.read(toHosted(input.attempt));
+
+    return pickMove(input, reading);
+  } catch (error) {
+    // A cancel and a timeout stop the attempt whatever the worker reports, so neither waits for a
+    // worker that fails its reads or never answers them.
+    const move = pickMove(input, {
+      kind: 'going',
+      lastActivityAt: input.now,
+      usage: input.attempt.usage ?? { kind: 'unavailable' },
+    });
+
+    if (move.kind !== 'stop') {
+      throw error;
+    }
+
+    return move;
+  }
+}
+
+function pickMove(input: AttemptTickInput, reading: Reading): AttemptMove {
+  return pickReadingMove({
+    attempt: input.attempt,
+    reading,
+    timeoutMinutes: input.timeoutMinutes,
+    now: input.now,
   });
 }

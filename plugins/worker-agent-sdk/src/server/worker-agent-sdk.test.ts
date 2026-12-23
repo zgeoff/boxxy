@@ -1083,3 +1083,49 @@ test('it starts git through the spawn it is given', async () => {
 
   expect(ctx.spawned).toContain('git fetch');
 });
+
+test('it runs no query, and keeps no session record, for an attempt stopped while it starts', async () => {
+  const ctx = setupTest();
+  const worker = ctx.buildWorker([{ messages: [buildMockSessionResult()] }]);
+
+  const starting = worker.port.start(
+    buildMockStartRequest({
+      attemptId: 'at_1',
+      context: { item: 'bx-1', title: 'Fix', fields: {} },
+    }),
+  );
+
+  const stopped = await worker.port.stop({ attemptId: 'at_1', session: null });
+  const started = await starting;
+
+  expect({ stopped, started, calls: worker.calls }).toStrictEqual({
+    stopped: 'stopped',
+    started: { kind: 'refused', cause: 'other', reason: 'the attempt was stopped' },
+    calls: [],
+  });
+
+  const records = path.dirname(getSessionRecordPath(ctx.root, 'any'));
+
+  expect(readdirSync(records)).toStrictEqual([]);
+});
+
+test('it leaves no folder behind an attempt forgotten while it starts', async () => {
+  const ctx = setupTest();
+  const worker = ctx.buildWorker([{ messages: [buildMockSessionResult()] }]);
+
+  const starting = worker.port.start(
+    buildMockStartRequest({
+      attemptId: 'at_1',
+      context: { item: 'bx-1', title: 'Fix', fields: {} },
+    }),
+  );
+
+  await worker.port.forget({ attemptId: 'at_1', session: null });
+
+  await starting;
+
+  expect({
+    calls: worker.calls,
+    isKept: existsSync(getWorktreePath(ctx.root, 'at_1')),
+  }).toStrictEqual({ calls: [], isKept: false });
+});

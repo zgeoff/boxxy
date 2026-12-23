@@ -4,7 +4,7 @@ import { buildMockUsage } from '@boxxy/dispatch/test-utils/build-mock-usage';
 import { createScriptedWorker } from '@boxxy/dispatch/test-utils/create-scripted-worker';
 import { describeThrown } from '@boxxy/engine';
 import { definePlugin } from '@boxxy/kit';
-import type { HostedAttempt, WorkerPort } from '@boxxy/model';
+import type { HostedAttempt, StartOutcome, WorkerPort } from '@boxxy/model';
 import { createSQLiteStore } from '@boxxy/store-sqlite';
 import { createTestStoreDatabase } from '@boxxy/store-sqlite/test-utils/create-test-store-database';
 import { createVersions } from '@boxxy/versions';
@@ -44,7 +44,13 @@ async function setupTest() {
   const versionsInput = {
     bundler: buildSourceBundler(),
     host: createInProcessHost(),
-    installed: { workers: ['writer'], functions: [], processes: [], reporters: [], events: [] },
+    installed: {
+      workers: ['writer'],
+      functions: [],
+      processes: [],
+      reporters: ['notify'],
+      events: [],
+    },
     judges: [],
     acceptsDrafts: true,
     writeLive: () => Promise.resolve(),
@@ -131,6 +137,56 @@ async function setupTest() {
     return { version, attempt };
   };
 
+  // an attempt whose start has given no answer by its deadline, with the answer to give it, and the
+  // worker's stops and forgets, each as `<call> <session>`
+  const startUnansweredAttempt = async (stops: readonly (Error | 'stopped')[]) => {
+    const version = await putLive();
+
+    const answer = Promise.withResolvers<StartOutcome>();
+    const answers = [...stops];
+    const calls: string[] = [];
+
+    const unanswered = startDispatcher(
+      {
+        start: () => answer.promise,
+        read: () => Promise.resolve({ kind: 'gone' }),
+        stop: (attempt) => {
+          calls.push(`stop ${attempt.session}`);
+
+          const next = answers.shift() ?? 'stopped';
+
+          return next instanceof Error ? Promise.reject(next) : Promise.resolve(next);
+        },
+        forget: (attempt) => {
+          calls.push(`forget ${attempt.session}`);
+
+          return Promise.resolve('forgotten');
+        },
+      },
+      versions,
+      live,
+    );
+
+    let passed = false;
+
+    await fileNote('note-1', version.hash);
+
+    const passing = (async () => {
+      await unanswered.runPass();
+
+      passed = true;
+    })();
+
+    await runClockUntil(clock, () => passed, { maxMs: 120_000 });
+    await passing;
+
+    const [attempt] = await store.withTransaction((transaction) => transaction.readOpenAttempts());
+
+    invariant(attempt, 'the pass opened no attempt');
+
+    return { version, attempt, answer, calls, dispatcher: unanswered };
+  };
+
   return {
     store,
     clock,
@@ -143,7 +199,23 @@ async function setupTest() {
     runPass: dispatcher.runPass,
     createWatch: (signal: AbortSignal) => awaiting.createWatch(signal),
     runExpiryPass: makeExpiryPass({ store, drafts, clock }),
-    startDispatcher: (writer: WorkerPort) => startDispatcher(writer, versions, live),
+    startDispatcher: (writer: WorkerPort, serverVersions = versions) =>
+      startDispatcher(writer, serverVersions, live),
+
+    // a dispatcher of a server whose plug-ins host no worker
+    startUnhostedDispatcher: () =>
+      createDispatcher({
+        store,
+        versions,
+        live,
+        workers: { findWorker: () => null },
+        clock,
+        awaiting,
+        background,
+        log: (line) => {
+          logs.push(line);
+        },
+      }),
 
     // a dispatcher of a server that started again over the same store, with no version live
     restartDispatcher: (writer: WorkerPort) =>
@@ -176,7 +248,7 @@ async function setupTest() {
     cancelRun: (item: string, key: string, liveHash: string) =>
       cancelRun({ store, item, key, live: liveHash, now: clock.now() }),
 
-    seed: { openAttempt: startOpenAttempt },
+    seed: { openAttempt: startOpenAttempt, unansweredAttempt: startUnansweredAttempt },
 
     readAttemptState: async (attemptId: string) => {
       const attempt = await store.withTransaction((transaction) =>
@@ -826,4 +898,482 @@ test('it settles as cancelled an attempt whose version the server lost once a ca
   const seats = await ctx.readSeats();
 
   expect({ state, seats }).toStrictEqual({ state: 'cancelled', seats: {} });
+});
+
+test('it starts the next item, and reads the start as unknown, once a worker start passes its deadline', async () => {
+  const ctx = await setupTest();
+  const version = await ctx.putLive();
+
+  const starts: string[] = [];
+
+  const worker: WorkerPort = {
+    ...createScriptedWorker({ starts: [], readings: [{ kind: 'gone' }] }),
+    start: (request) => {
+      starts.push(request.context.item);
+
+      return request.context.item === 'note-1'
+        ? new Promise(() => {})
+        : Promise.resolve({ kind: 'started', session: 'ses_2', recorded: {} });
+    },
+  };
+
+  const dispatcher = ctx.startDispatcher(worker);
+
+  await ctx.fileNote('note-1', version.hash);
+
+  ctx.clock.advance(1);
+
+  await ctx.fileNote('note-2', version.hash);
+
+  let passed = false;
+
+  const passing = (async () => {
+    await dispatcher.runPass();
+
+    passed = true;
+  })();
+
+  await runClockUntil(ctx.clock, () => passed, { maxMs: 120_000 });
+  await passing;
+
+  const open = await ctx.readOpenAttempts();
+
+  const stuck = open.find((attempt) => attempt.item === 'note-1');
+
+  expect({
+    starts: starts.toSorted(),
+    states: open.map((attempt) => `${attempt.item} ${attempt.state}`).toSorted(),
+    logs: ctx.logs,
+  }).toStrictEqual({
+    starts: ['note-1', 'note-2'],
+    states: ['note-1 reconciling', 'note-2 running'],
+    logs: [
+      `the start of the attempt ${stuck?.attemptId} has given no answer yet; dispatch goes on without it`,
+    ],
+  });
+});
+
+test('it ends a cancelled attempt whose start never answers, and sends no second start', async () => {
+  const ctx = await setupTest();
+  const version = await ctx.putLive();
+
+  let starts = 0;
+
+  const worker: WorkerPort = {
+    ...createScriptedWorker({ starts: [], readings: [{ kind: 'gone' }, { kind: 'gone' }] }),
+    start: () => {
+      starts += 1;
+
+      return new Promise(() => {});
+    },
+  };
+
+  const dispatcher = ctx.startDispatcher(worker);
+
+  await ctx.fileNote('note-1', version.hash);
+
+  let passed = false;
+
+  const passing = (async () => {
+    await dispatcher.runPass();
+    await dispatcher.runPass();
+
+    passed = true;
+  })();
+
+  await runClockUntil(ctx.clock, () => passed, { maxMs: 120_000 });
+  await passing;
+
+  const [attempt] = await ctx.readOpenAttempts();
+
+  invariant(attempt, 'the attempt ended before its cancel');
+
+  await ctx.cancelRun('note-1', 'draft/1', version.hash);
+  await dispatcher.runPass();
+
+  const state = await ctx.readAttemptState(attempt.attemptId);
+
+  expect({ state, starts }).toStrictEqual({ state: 'cancelled', starts: 1 });
+});
+
+test('it reads the next attempt once a worker read passes its deadline, and logs the read once', async () => {
+  const ctx = await setupTest();
+  const version = await ctx.putLive();
+
+  const reads: string[] = [];
+
+  const worker: WorkerPort = {
+    ...createScriptedWorker({
+      starts: [
+        { kind: 'started', session: 'ses_1', recorded: {} },
+        { kind: 'started', session: 'ses_2', recorded: {} },
+      ],
+      readings: [],
+    }),
+    read: (attempt) => {
+      reads.push(String(attempt.session));
+
+      return attempt.session === 'ses_1'
+        ? new Promise(() => {})
+        : Promise.resolve({ kind: 'going', lastActivityAt: 2000, usage: buildMockUsage() });
+    },
+  };
+
+  const dispatcher = ctx.startDispatcher(worker);
+
+  await ctx.fileNote('note-1', version.hash);
+
+  ctx.clock.advance(1);
+
+  await ctx.fileNote('note-2', version.hash);
+  await dispatcher.runPass();
+
+  let passed = false;
+
+  const passing = (async () => {
+    await dispatcher.runPass();
+    await dispatcher.runPass();
+
+    passed = true;
+  })();
+
+  await runClockUntil(ctx.clock, () => passed, { maxMs: 120_000 });
+  await passing;
+
+  const open = await ctx.readOpenAttempts();
+
+  const stuck = open.find((attempt) => attempt.session === 'ses_1');
+
+  expect({ reads, logs: ctx.logs }).toStrictEqual({
+    reads: ['ses_1', 'ses_2', 'ses_2'],
+    logs: [
+      `the tick of the attempt ${stuck?.attemptId} failed: the worker gave no answer within 60 s`,
+    ],
+  });
+});
+
+test.each([
+  { gives: 'ends with', run: "return kit.end('done', 10n);" },
+  {
+    gives: 'reports',
+    run: "tools.reports.status.send('status/1', { text: 'going', rows: 10n }); return kit.hold('wait');",
+  },
+])(
+  'it holds an item whose flow $gives a value the store cannot save, and starts the next item',
+  async (row) => {
+    const ctx = await setupTest();
+
+    const version = await ctx.putLive(
+      buildNoteDeployment({
+        reports: true,
+        run: `async (item, steps, tools) => { if (item.key === 'note-1') { ${row.run} } await steps.draft.start('draft/1', { brief: item.fields.brief }); }`,
+      }).replace(
+        'status: z.object({ text: z.string() })',
+        'status: z.looseObject({ text: z.string() })',
+      ),
+    );
+
+    await ctx.fileNote('note-1', version.hash);
+
+    ctx.clock.advance(1);
+
+    await ctx.fileNote('note-2', version.hash);
+    await ctx.runPass();
+
+    const evaluation = await ctx.readEvaluation('note-1');
+
+    const faults = await ctx.store.withTransaction((transaction) =>
+      transaction.readFaults('note-1'),
+    );
+
+    const open = await ctx.readOpenAttempts();
+
+    expect({
+      verdict: evaluation?.verdict,
+      faults,
+      open: open.map((attempt) => attempt.item),
+      logs: ctx.logs,
+    }).toStrictEqual({
+      verdict: { kind: 'hold', reason: 'flow fault', key: null },
+      faults: [
+        {
+          kind: 'threw',
+          message: expect.stringMatching(/^the deployment gave a value that can't be saved: /u),
+        },
+      ],
+      open: ['note-2'],
+      logs: [],
+    });
+  },
+);
+
+test('it logs an item whose refresh throws once, by its key, and starts the next item', async () => {
+  const ctx = await setupTest();
+  const version = await ctx.putLive();
+
+  const dispatcher = ctx.startDispatcher(ctx.worker, {
+    ...ctx.versions,
+    evaluate: (request) =>
+      request.item.key === 'note-1'
+        ? Promise.reject(new Error('the evaluator is out of reach'))
+        : ctx.versions.evaluate(request),
+  });
+
+  await ctx.fileNote('note-1', version.hash);
+
+  ctx.clock.advance(1);
+
+  await ctx.fileNote('note-2', version.hash);
+  await dispatcher.runPass();
+  await dispatcher.runPass();
+
+  const open = await ctx.readOpenAttempts();
+
+  expect({ open: open.map((attempt) => attempt.item), logs: ctx.logs }).toStrictEqual({
+    open: ['note-2'],
+    logs: ['the refresh of the item note-1 failed: the evaluator is out of reach'],
+  });
+});
+
+test('it holds each item whose queued run names a worker no plug-in hosts', async () => {
+  const ctx = await setupTest();
+  const version = await ctx.putLive();
+
+  await ctx.fileNote('note-1', version.hash);
+  await ctx.fileNote('note-2', version.hash);
+
+  const refusal = {
+    kind: 'refused',
+    cause: 'host-unavailable',
+    reason: 'the host is down',
+  } as const;
+
+  // the worker's host is down, so the runs go back to the queue and the pool backs off
+  const down = createScriptedWorker({ starts: [refusal, refusal], readings: [] });
+
+  await ctx.startDispatcher(down).runPass();
+  await ctx.startDispatcher(down).runPass();
+
+  ctx.clock.advance(3_600_000);
+
+  const upgraded = ctx.startUnhostedDispatcher();
+
+  await upgraded.runPass();
+
+  const first = await ctx.readEvaluation('note-1');
+  const second = await ctx.readEvaluation('note-2');
+
+  const verdict = {
+    kind: 'hold',
+    reason: 'no plug-in hosts the worker writer',
+    key: null,
+  } as const;
+
+  expect({ verdicts: [first?.verdict, second?.verdict], logs: ctx.logs }).toStrictEqual({
+    verdicts: [verdict, verdict],
+    logs: [],
+  });
+});
+
+test('it holds an item whose worker no plug-in hosts while its limit has no free seat', async () => {
+  const ctx = await setupTest();
+  const version = await ctx.putLive();
+
+  const worker = createScriptedWorker({
+    starts: [
+      { kind: 'started', session: 'ses_1', recorded: {} },
+      { kind: 'started', session: 'ses_2', recorded: {} },
+    ],
+    readings: [],
+  });
+
+  await ctx.fileNote('note-1', version.hash);
+  await ctx.fileNote('note-2', version.hash);
+  await ctx.startDispatcher(worker).runPass();
+  await ctx.fileNote('note-3', version.hash);
+  await ctx.startUnhostedDispatcher().runPass();
+
+  const evaluation = await ctx.readEvaluation('note-3');
+  const seats = await ctx.readSeats();
+
+  expect({ verdict: evaluation?.verdict, seats }).toStrictEqual({
+    verdict: { kind: 'hold', reason: 'no plug-in hosts the worker writer', key: null },
+    seats: { drafts: 2 },
+  });
+});
+
+test('it takes a start that answers after its deadline, and sends no second start', async () => {
+  const ctx = await setupTest();
+  const version = await ctx.putLive();
+
+  const answer = Promise.withResolvers<StartOutcome>();
+  let starts = 0;
+
+  const dispatcher = ctx.startDispatcher({
+    ...createScriptedWorker({ starts: [], readings: [{ kind: 'gone' }] }),
+    start: () => {
+      starts += 1;
+
+      return answer.promise;
+    },
+  });
+
+  await ctx.fileNote('note-1', version.hash);
+
+  let passed = false;
+
+  const passing = (async () => {
+    await dispatcher.runPass();
+
+    passed = true;
+  })();
+
+  await runClockUntil(ctx.clock, () => passed, { maxMs: 120_000 });
+  await passing;
+
+  answer.resolve({ kind: 'started', session: 'ses_1', recorded: {} });
+
+  await answer.promise;
+
+  await dispatcher.runPass();
+
+  const [attempt] = await ctx.readOpenAttempts();
+
+  expect({ starts, state: attempt?.state, session: attempt?.session }).toStrictEqual({
+    starts: 1,
+    state: 'running',
+    session: 'ses_1',
+  });
+});
+
+test('it stops a cancelled attempt whose reads never answer', async () => {
+  const ctx = await setupTest();
+  const open = await ctx.seed.openAttempt();
+
+  const dispatcher = ctx.startDispatcher({
+    ...createScriptedWorker({ starts: [], readings: [] }),
+    read: () => new Promise(() => {}),
+  });
+
+  await ctx.cancelRun('note-1', 'draft/1', open.version.hash);
+
+  let passed = false;
+
+  const passing = (async () => {
+    await dispatcher.runPass();
+
+    passed = true;
+  })();
+
+  await runClockUntil(ctx.clock, () => passed, { maxMs: 120_000 });
+  await passing;
+
+  const state = await ctx.readAttemptState(open.attempt.attemptId);
+
+  expect(state).toBe('cancelled');
+});
+
+test('it stops the session of a start that answers once its cancelled attempt has ended, and only once', async () => {
+  const ctx = await setupTest();
+  const late = await ctx.seed.unansweredAttempt([]);
+
+  await ctx.cancelRun('note-1', 'draft/1', late.version.hash);
+  await late.dispatcher.runPass();
+
+  late.answer.resolve({ kind: 'started', session: 'ses_1', recorded: {} });
+
+  await late.answer.promise;
+
+  await late.dispatcher.runPass();
+  await late.dispatcher.runPass();
+
+  const state = await ctx.readAttemptState(late.attempt.attemptId);
+
+  expect({ state, calls: late.calls }).toStrictEqual({
+    state: 'cancelled',
+    calls: ['stop null', 'stop ses_1'],
+  });
+});
+
+test('it stops the session of a start that answers late, just before the pass that ends its cancelled attempt', async () => {
+  const ctx = await setupTest();
+  const late = await ctx.seed.unansweredAttempt([]);
+
+  await ctx.cancelRun('note-1', 'draft/1', late.version.hash);
+
+  late.answer.resolve({ kind: 'started', session: 'ses_1', recorded: {} });
+
+  await late.answer.promise;
+
+  await late.dispatcher.runPass();
+
+  const state = await ctx.readAttemptState(late.attempt.attemptId);
+
+  expect({ state, calls: late.calls }).toStrictEqual({
+    state: 'cancelled',
+    calls: ['stop null', 'stop ses_1'],
+  });
+});
+
+test('it stops and forgets the session of a start that answers once its closed item is forgotten', async () => {
+  const ctx = await setupTest();
+  const late = await ctx.seed.unansweredAttempt([]);
+
+  await ctx.closeItem('note-1', late.version.hash);
+  await late.dispatcher.runPass();
+
+  late.answer.resolve({ kind: 'started', session: 'ses_1', recorded: {} });
+
+  await late.answer.promise;
+
+  await late.dispatcher.runPass();
+
+  expect(late.calls).toStrictEqual(['stop null', 'forget null', 'stop ses_1', 'forget ses_1']);
+});
+
+test('it logs a failed stop of a late start once, and stops the session on a later pass', async () => {
+  const ctx = await setupTest();
+
+  const down = new Error('the host is down');
+
+  const late = await ctx.seed.unansweredAttempt(['stopped', down, down]);
+
+  await ctx.cancelRun('note-1', 'draft/1', late.version.hash);
+  await late.dispatcher.runPass();
+
+  late.answer.resolve({ kind: 'started', session: 'ses_1', recorded: {} });
+
+  await late.answer.promise;
+
+  await late.dispatcher.runPass();
+  await late.dispatcher.runPass();
+  await late.dispatcher.runPass();
+  await late.dispatcher.runPass();
+
+  const id = late.attempt.attemptId;
+
+  expect({ calls: late.calls, logs: ctx.logs }).toStrictEqual({
+    calls: ['stop null', 'stop ses_1', 'stop ses_1', 'stop ses_1'],
+    logs: [
+      `the start of the attempt ${id} has given no answer yet; dispatch goes on without it`,
+      `the stop of the attempt ${id} of note-1 failed: the host is down`,
+      `the attempt ${id} of note-1 ended before its start answered; dispatch stopped what it started`,
+    ],
+  });
+});
+
+test('it stops nothing for a late start that the worker refused', async () => {
+  const ctx = await setupTest();
+  const late = await ctx.seed.unansweredAttempt([]);
+
+  await ctx.cancelRun('note-1', 'draft/1', late.version.hash);
+  await late.dispatcher.runPass();
+
+  late.answer.resolve({ kind: 'refused', cause: 'capacity', reason: 'the host is full' });
+
+  await late.answer.promise;
+
+  await late.dispatcher.runPass();
+
+  expect(late.calls).toStrictEqual(['stop null']);
 });

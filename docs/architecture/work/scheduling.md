@@ -95,6 +95,8 @@ Keep selection and reservation in the same SQLite write transaction. The store l
 writers before reading capacity, so they cannot claim the same free seat. In the same transaction,
 the store records the starting attempt, its seats and the `attempt.claimed` fact and removes the
 wanted run. The store marks the item stale so another claim for that item waits for replay to
-account for the new attempt. On rollback, the run stays available and no partial reservation
-remains. Dispatch contacts the worker after commit, so attempts hold seats while starting, running
-or closing.
+account for the new attempt. When no plug-in hosts the run's worker, the store holds the run's item
+in place of the claim. The hold stays after a plug-in hosts the worker again, until a new live
+version or a change to the item makes refresh evaluate the item. On rollback, the run stays
+available and no partial reservation remains. Dispatch contacts the worker after commit, so attempts
+hold seats while starting, running or closing.

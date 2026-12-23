@@ -186,6 +186,10 @@ export interface StoreTransaction {
   // Marks the attempt forgotten, which takes it out of every later forgettable read.
   readonly writeForgotten: (write: ForgottenWrite) => Promise<void>;
 
+  // Stores the session of a start that answered once the attempt had ended, and leaves the attempt to
+  // forget again, since an earlier forget named no session.
+  readonly writeLateSession: (write: LateSessionWrite) => Promise<void>;
+
   // Stores the failure of the attempt's latest forget, and leaves it to forget on the next pass.
   readonly writeForgetFailure: (write: ForgetFailureWrite) => Promise<void>;
 
@@ -419,6 +423,11 @@ export interface ForgottenWrite {
   readonly at: number;
 }
 
+export interface LateSessionWrite {
+  readonly attemptId: string;
+  readonly session: string | null;
+}
+
 export interface ForgetFailureWrite {
   readonly attemptId: string;
   readonly failure: string;
@@ -636,19 +645,3 @@ export interface PoolBackoff {
 export interface DispatchStore {
   readonly withTransaction: <T>(work: (transaction: StoreTransaction) => Promise<T>) => Promise<T>;
 }
-
-export type Claimed =
-  | {
-      readonly kind: 'claimed';
-      readonly attemptId: string;
-      readonly item: string;
-      readonly key: string;
-      readonly pool: string;
-    }
-  | {
-      readonly kind: 'none';
-
-      // wanted runs that took no seat
-      readonly waiting: number;
-      readonly blocked: readonly { readonly limit: string; readonly waiting: number }[];
-    };

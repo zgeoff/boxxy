@@ -194,13 +194,13 @@ Without an explicit verdict, replay waits if it sees a wanted or going start, an
 or a pending message read. When nothing is left to wait for, replay holds and includes the first
 exhausted run key in the verdict if there is one.
 
-If replay refuses an input, finds a conflicting key or otherwise faults, discard all intents and
-hold the item with reason `flow fault`. A timeout holds the item only once it repeats, as the next
-paragraph says. The engine also faults if the flow stays pending after its promises have had a
-chance to settle and the flow has no pending handle or message read. Keep the keys the flow read and
-the names it waited on even when replay faults. Refresh can also hold without applying intents when
-child filing or live placement fails, or when a copied item would need a session that belongs to the
-original.
+If replay refuses an input, finds a conflicting key, gives a value that JSON can't hold or otherwise
+faults, discard all intents and hold the item with reason `flow fault`. A timeout holds the item
+only once it repeats, as the next paragraph says. The engine also faults if the flow stays pending
+after its promises have had a chance to settle and the flow has no pending handle or message read.
+Keep the keys the flow read and the names it waited on even when replay faults. Refresh can also
+hold without applying intents when child filing or live placement fails, or when a copied item would
+need a session that belongs to the original.
 
 Refresh retries an evaluation in which an evaluator request passed its time limit. Three requests
 count: the flow replay (`evaluate`), a child's filing route (`route`) and the live placement

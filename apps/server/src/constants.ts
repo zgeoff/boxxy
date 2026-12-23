@@ -4,12 +4,8 @@ export const sendIntervalMs = 1000;
 // the time between the end of one pass of dispatch and the start of the next
 export const dispatchIntervalMs = 200;
 
-// how long a dispatch pass waits on a worker's forget before it records the forget as failed
-export const forgetDeadlineMs = 60 * 1000;
-
-// how long a dispatch pass waits on a worker's stop of an attempt whose version the server lost
-// before it returns the attempt anyway
-export const stopDeadlineMs = 60 * 1000;
+// how long a dispatch pass waits on one call to a worker before it goes on without the answer
+export const workerDeadlineMs = 60 * 1000;
 
 // how long the server's stop waits on a write that outlived its dispatch pass
 export const backgroundStopMs = 5000;

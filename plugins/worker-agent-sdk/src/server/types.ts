@@ -132,6 +132,9 @@ export interface GitAccess {
   readonly root: string;
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly spawn: Spawn;
+
+  // times each git command
+  readonly clock: Pick<Clock, 'schedule'>;
   readonly toRemoteURL: (repo: string) => string;
 
   // runs the work once every earlier work for the same repo has ended

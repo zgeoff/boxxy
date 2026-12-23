@@ -13,6 +13,7 @@ import type {
   WantedRun,
   WantedTime,
 } from '../types.ts';
+import { describeUnsaved } from '../utils/describe-unsaved.ts';
 import { writeCancelEntry } from '../utils/write-cancel-entry.ts';
 import { writeFiling } from '../utils/write-filing.ts';
 import { writeItemEnded } from '../utils/write-item-ended.ts';
@@ -45,6 +46,10 @@ export interface RefreshInput {
 
   // ms since the epoch
   readonly now: number;
+
+  // Runs the refresh of one item, and reports its failure without throwing, so an item that can't be
+  // refreshed holds up no other.
+  readonly runItem: (key: string, work: () => Promise<void>) => Promise<void>;
 }
 
 // Evaluates each stale open item until it is fresh, and answers how many were stale. An item that
@@ -61,7 +66,7 @@ export async function runRefresh(input: RefreshInput): Promise<number> {
   input.timeouts.keepOnly(stale);
 
   for (const key of stale) {
-    await runItemRefresh(input, key);
+    await input.runItem(key, () => runItemRefresh(input, key));
   }
 
   return stale.length;
@@ -189,7 +194,7 @@ async function runEvaluation(
   state: RefreshState,
   version: Version,
 ): Promise<Refresh> {
-  const evaluation = await input.evaluator.evaluate({
+  const replayed = await input.evaluator.evaluate({
     version: version.hash,
     flow: state.item.flow,
     item: {
@@ -207,6 +212,11 @@ async function runEvaluation(
     ),
     returned: state.returned,
   });
+
+  const unsaved = describeUnsaved([replayed.intents, replayed.verdict]);
+
+  const evaluation =
+    unsaved === null ? replayed : buildHeld(replayed, { kind: 'threw', message: unsaved });
 
   const unchecked = { state, version, wanted: [], routes: new Map<string, string>(), unheld: [] };
 
@@ -255,6 +265,16 @@ async function runEvaluation(
   }
 
   return { ...unwritten, evaluation, wanted: wanted.value, routes: routes.value };
+}
+
+function buildHeld(evaluation: Evaluation, fault: FlowFault): Evaluation {
+  return {
+    intents: [],
+    verdict: { kind: 'hold', reason: 'flow fault', key: null },
+    reads: evaluation.reads,
+    awaits: evaluation.awaits,
+    faults: [fault],
+  };
 }
 
 interface FilingChecks {
@@ -374,16 +394,6 @@ async function runFilingRoutes(
   }
 
   return { ok: true, value: routes };
-}
-
-function buildHeld(evaluation: Evaluation, fault: FlowFault): Evaluation {
-  return {
-    intents: [],
-    verdict: { kind: 'hold', reason: 'flow fault', key: null },
-    reads: evaluation.reads,
-    awaits: evaluation.awaits,
-    faults: [fault],
-  };
 }
 
 // One store transaction, written only while the item stays open and stale at the change count read

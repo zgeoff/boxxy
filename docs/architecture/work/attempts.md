@@ -41,7 +41,10 @@ throughout the attempt. Dispatch rebuilds the start request with the stored run 
 current context. If the server has not loaded the claimed version, dispatch
 [returns the attempt](#returning-an-attempt-whose-version-the-server-lost), or leaves it where it is
 while no version is live. If a tick throws, dispatch logs the error and moves on to the other
-attempts.
+attempts. Dispatch waits at most a minute for a worker's answer to any call, so a call that never
+answers delays one pass and never stops dispatch. It makes no second call of that kind for the
+attempt until the first one ends, and a later tick uses an answer that comes late. When a read fails
+or gives no answer, dispatch still stops an attempt that is cancelled or past its timeout.
 
 ## Uncertain starts
 
@@ -51,14 +54,21 @@ knows that ID. When dispatch accepts the answer, it saves the session and the wo
 with `attempt.started`. The built-in workers keep their live attempt state in memory. After a host
 restart, a read can report `gone` even if the agent's session record and worktree still exist.
 
-When the worker reports an unknown start, dispatch keeps the seats and reads the same attempt.
-Before the deadline, dispatch repeats the start of an uncancelled attempt during reconciliation to
-recover the session and start record. It does this even after a result. If the worker has no trace
-of the attempt, repeating the start can launch it under the same ID. Dispatch measures the timeout
-from the claim until a tick records the start, then from that tick. At or past the deadline,
-dispatch asks the worker to stop an attempt reported as going or a reconciling attempt reported as
-gone. Dispatch can still end the attempt based on a terminal reading after the deadline, even if it
-never recovered the start record.
+When the worker reports an unknown start, or gives no answer within the minute, dispatch keeps the
+seats and reads the same attempt. Before the deadline, dispatch repeats the start of an uncancelled
+attempt during reconciliation to recover the session and start record. It does this even after a
+result. If the worker has no trace of the attempt, repeating the start can launch it under the same
+ID. Dispatch measures the timeout from the claim until a tick records the start, then from that
+tick. At or past the deadline, dispatch asks the worker to stop an attempt reported as going or a
+reconciling attempt reported as gone. Dispatch can still end the attempt based on a terminal reading
+after the deadline, even if it never recovered the start record.
+
+A start can answer after its attempt has ended, for example after a cancel. Dispatch then stores the
+session, asks the worker to stop it, and asks again on each pass until the stop succeeds. When the
+item has ended, dispatch forgets that session too. Dispatch keeps an unanswered start in memory
+only. When the server restarts before the start answers, dispatch never learns the session, and the
+agent works until its own turn ends. The log names each attempt whose start gave no answer in time,
+so the owner can find the agent on the worker's host and stop it.
 
 ## Settlements and returns
 

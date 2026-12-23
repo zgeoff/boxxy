@@ -28,7 +28,11 @@ async function setupTest() {
 
   const store = createSQLiteStore(sqlite);
   const agent = defineWorker({ name: 'agent', settings: z.object({}) });
-  const builtSchema = z.object({ sha: z.string() });
+
+  const builtSchema = z.object({
+    sha: z.string(),
+    bytes: z.string().transform(BigInt).optional(),
+  });
 
   const build = defineStep({
     name: 'build',
@@ -155,6 +159,9 @@ async function setupTest() {
 
     writeForgotten: (attemptId: string, at: number) =>
       store.withTransaction((transaction) => transaction.writeForgotten({ attemptId, at })),
+
+    writeLateSession: (attemptId: string, session: string) =>
+      store.withTransaction((transaction) => transaction.writeLateSession({ attemptId, session })),
 
     writeForgetFailure: (attemptId: string, failure: string, at: number) =>
       store.withTransaction((transaction) =>
@@ -508,6 +515,47 @@ test('it fails a done reading whose value the outcome schema refuses', async () 
 
   expect(history.map((entry) => entry.kind === 'attempt' && entry.settled)).toStrictEqual([
     { kind: 'failed', cause: expect.stringContaining('string') },
+  ]);
+});
+
+test.each([
+  {
+    value: 'the store cannot save once parsed',
+    done: { sha: 'abc', bytes: '10' },
+    cause: "the deployment gave a value that can't be saved: ",
+  },
+  {
+    value: 'cannot leave its process',
+    done: { sha: () => 'abc' },
+    cause: "the worker gave a value that can't leave its process: ",
+  },
+])('it fails a done reading with a value that $value', async (row) => {
+  const ctx = await setupTest();
+  const attemptId = await ctx.seed.runningAttempt('bx-1', 1000);
+
+  const worker = createScriptedWorker({
+    starts: [],
+    readings: [{ kind: 'done', outcome: 'built', value: row.done, usage: buildMockUsage() }],
+  });
+
+  await ctx.tick(worker, attemptId, 2000);
+
+  const history = await ctx.readHistory('bx-1');
+
+  expect(history).toStrictEqual([
+    {
+      kind: 'attempt',
+      sequence: 1,
+      key: 'build/1',
+      step: 'build',
+      recipe: 'build-v1',
+      version: 'v-hash-1',
+      attemptId,
+      attempt: 1,
+      input: { spec: 'Fix the parser' },
+      settled: { kind: 'failed', cause: expect.stringContaining(row.cause) },
+      value: null,
+    },
   ]);
 });
 
@@ -1340,6 +1388,34 @@ test('it reads a forgotten attempt as forgettable no more', async () => {
   const forgettable = await ctx.readForgettable();
 
   expect(forgettable).toStrictEqual([]);
+});
+
+test('it reads a forgotten attempt as forgettable again, with its session, once its start answered late', async () => {
+  const ctx = await setupTest();
+
+  const stopper = createScriptedWorker({ starts: [], readings: [] });
+
+  await ctx.seed.openItem('bx-1');
+
+  const attemptId = await ctx.seed.claimedAttempt('bx-1', 1000);
+
+  await ctx.closeItem('bx-1', 1500);
+  await ctx.tick(stopper, attemptId, 2000);
+  await ctx.writeForgotten(attemptId, 3000);
+  await ctx.writeLateSession(attemptId, 'ses_1');
+
+  const forgettable = await ctx.readForgettable();
+
+  expect(forgettable).toStrictEqual([
+    {
+      attemptId,
+      item: 'bx-1',
+      session: 'ses_1',
+      worker: 'agent',
+      function: null,
+      failure: null,
+    },
+  ]);
 });
 
 test('it keeps an attempt whose forget failed forgettable, with the failure', async () => {

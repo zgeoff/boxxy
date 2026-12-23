@@ -4,6 +4,7 @@ export { readAttempt } from './attempts/read-attempt.ts';
 export { retryRun } from './attempts/retry-run.ts';
 export { shouldReturnLostVersion } from './attempts/should-return-lost-version.ts';
 export { runAttemptTick } from './attempts/run-attempt-tick.ts';
+export { runLateStartStop } from './attempts/run-late-start-stop.ts';
 export { runLostVersionReturn } from './attempts/run-lost-version-return.ts';
 export { runForgets } from './attempts/run-forgets.ts';
 export { writeCancel } from './attempts/write-cancel.ts';
@@ -26,6 +27,7 @@ export { writeMessage } from './items/write-message.ts';
 export { collectDeliveryBindings } from './outbox/collect-delivery-bindings.ts';
 export { writeReporterDeliveries } from './outbox/write-reporter-deliveries.ts';
 export { writeSinkBatch } from './outbox/write-sink-batch.ts';
+export type { Claimed } from './claims/claim-next.ts';
 export type { StartRequestInput } from './attempts/build-start-request.ts';
 export type { Cancelled, RunCancelInput } from './attempts/cancel-run.ts';
 export type { Retried, RunRetryInput } from './attempts/retry-run.ts';
@@ -37,6 +39,7 @@ export type {
   LostVersionReturned,
 } from './attempts/run-lost-version-return.ts';
 
+export type { LateStartStopInput, LateStartStopped } from './attempts/run-late-start-stop.ts';
 export type { ForgetFailure, ForgetsInput } from './attempts/run-forgets.ts';
 export type { CancelInput } from './attempts/write-cancel.ts';
 export type { RetryInput } from './attempts/write-retry.ts';
@@ -65,7 +68,6 @@ export type {
   AttemptStateWrite,
   AwaitingItem,
   ClaimCut,
-  Claimed,
   ClaimWrite,
   CopiedHistoryWrite,
   DispatchStore,
@@ -88,6 +90,7 @@ export type {
   ItemsRead,
   ItemWrite,
   KeyReturns,
+  LateSessionWrite,
   OutboxCursor,
   OutboxReader,
   PoolBackoff,
