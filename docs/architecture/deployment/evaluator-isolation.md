@@ -29,9 +29,10 @@ When you bundle deployment code with Bun, you can import the deployment's own so
 declarations selected in the bundler, and the evaluator's copies of `@boxxy/kit` and `zod`. At build
 time, the bundler rejects imports from deployment source that point outside the deployment's source
 tree or name unapproved packages. The bundler rejects dynamic imports that name either shared
-library directly because the evaluator loads both through `require`. Keep plug-in declarations
-separate from their server implementations so deployment authors can name the work a worker does
-without including the implementation.
+library directly because the evaluator loads both through `require`. It also refuses build-time
+macros, because only the evaluator may run submitted code. Keep plug-in declarations separate from
+their server implementations so deployment authors can name the work a worker does without including
+the implementation.
 
 The server sends the bundle and the names of installed plug-in capabilities, then sends the data
 needed for each request. The evaluator runs deployment flow code, deployment schema callbacks,

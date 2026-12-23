@@ -1,5 +1,6 @@
 import path from 'node:path';
 import type { Bundler } from '@boxxy/model';
+import type { BuildConfig } from 'bun';
 import { deploymentEntry } from './constants.ts';
 
 export interface BunBundlerOptions {
@@ -23,10 +24,20 @@ export function createBunBundler(options: BunBundlerOptions): Bundler {
       }
 
       const refused: string[] = [];
+      const outside = [...files.keys()].filter((file) => !isInSource(path.join(sourceRoot, file)));
+
+      if (outside.length > 0) {
+        return {
+          ok: false,
+          failure: outside.map((file) => `the file ${file} is outside the deployment`),
+        };
+      }
 
       const sourcePaths = new Set([...files.keys()].map((file) => path.join(sourceRoot, file)));
 
-      const built = await Bun.build({
+      // Bun reads `macros`, but its types leave the option out, and they refuse it in a literal that
+      // is passed straight to the build.
+      const config = {
         entrypoints: [path.join(sourceRoot, deploymentEntry)],
         files: Object.fromEntries(
           [...files].map(([file, bytes]) => [
@@ -43,6 +54,9 @@ export function createBunBundler(options: BunBundlerOptions): Bundler {
         // same files give the same bytes in any folder
         minify: { whitespace: true },
         throw: false,
+
+        // only the evaluator may run submitted code
+        macros: false,
         plugins: [
           {
             name: 'deployment-imports',
@@ -81,11 +95,13 @@ export function createBunBundler(options: BunBundlerOptions): Bundler {
                 }
 
                 const resolved = path.resolve(path.dirname(args.importer), args.path);
+                const file = pickSourceFile(resolved, sourcePaths);
 
-                if (isInSource(resolved)) {
-                  return { path: pickSourceFile(resolved, sourcePaths) };
+                if (file !== undefined) {
+                  return { path: file };
                 }
 
+                // Bun would look on the server's disk for a path the source doesn't hold
                 refused.push(
                   `${formatImporter(args.importer)} imports ${args.path}, which is outside the deployment's files`,
                 );
@@ -95,12 +111,17 @@ export function createBunBundler(options: BunBundlerOptions): Bundler {
             },
           },
         ],
-      });
+      } satisfies BuildConfig & { macros: false };
+
+      const built = await Bun.build(config);
 
       const [output] = built.outputs;
 
       if (!built.success || output === undefined) {
-        return { ok: false, failure: built.logs.map(String) };
+        return {
+          ok: false,
+          failure: built.logs.map((log) => formatBuildLog(log, options.plugins)),
+        };
       }
 
       if (refused.length > 0) {
@@ -112,6 +133,10 @@ export function createBunBundler(options: BunBundlerOptions): Bundler {
       return { ok: true, value: new Uint8Array(bundle) };
     },
   };
+}
+
+function isInSource(file: string): boolean {
+  return file.startsWith(`${sourceRoot}/`);
 }
 
 // A hashbang makes Bun write a bundle for its own runtime, wrapped in a function the evaluator never
@@ -126,20 +151,32 @@ function formatImporter(importer: string): string {
   return isInSource(importer) ? path.relative(sourceRoot, importer) : importer;
 }
 
-function isInSource(file: string): boolean {
-  return file.startsWith(`${sourceRoot}/`);
-}
-
 // Bun infers no extension or index file among in-memory files, so the bundler tries Bun's
 // extensions, in Bun's order, on the path and then on its index file.
 const resolveExtensions = ['.tsx', '.ts', '.jsx', '.js', '.mjs', '.cjs', '.mts', '.cts', '.json'];
 
-function pickSourceFile(resolved: string, sourcePaths: ReadonlySet<string>): string {
+function pickSourceFile(resolved: string, sourcePaths: ReadonlySet<string>): string | undefined {
   const candidates = [
     resolved,
     ...resolveExtensions.map((extension) => `${resolved}${extension}`),
     ...resolveExtensions.map((extension) => `${resolved}/index${extension}`),
   ];
 
-  return candidates.find((candidate) => sourcePaths.has(candidate)) ?? resolved;
+  return candidates.find((candidate) => sourcePaths.has(candidate));
+}
+
+// Names a deployment's file by its place in the source and a plug-in's by its package, because a path
+// on the server's disk is no caller's to see.
+function formatBuildLog(
+  log: BuildMessage | ResolveMessage,
+  plugins: BunBundlerOptions['plugins'],
+): string {
+  const message = [...plugins].reduce(
+    (text, [name, entry]) => text.replaceAll(entry, name),
+    log.message,
+  );
+
+  return log.position !== null && isInSource(log.position.file)
+    ? `${formatImporter(log.position.file)}:${log.position.line}: ${message}`
+    : message;
 }
