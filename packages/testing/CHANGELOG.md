@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.14.0](https://github.com/zgeoff/boxxy/compare/@boxxy/testing@0.13.4...@boxxy/testing@0.14.0) (2026-12-23)
+
+### Miscellaneous Chores
+
+- **@boxxy/testing:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/engine bumped to 0.14.0
+    - @boxxy/kit bumped to 0.14.0
+    - @boxxy/model bumped to 0.14.0
+
 ## [0.13.4](https://github.com/zgeoff/boxxy/compare/@boxxy/testing@0.13.3...@boxxy/testing@0.13.4) (2026-12-23)
 
 ### Miscellaneous Chores
