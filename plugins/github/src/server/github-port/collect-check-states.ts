@@ -5,6 +5,9 @@ export interface CheckRunRow {
 
   // the GitHub App that ran the check, null when GitHub names none
   readonly appID: number | null;
+
+  // null when GitHub names none; each run of a workflow gets a check suite of its own
+  readonly suiteID: number | null;
   readonly name: string;
   readonly status: string;
   readonly conclusion: string | null;
@@ -15,30 +18,73 @@ export interface CommitStatusRow {
   readonly state: string;
 }
 
+export interface WorkflowRunRow {
+  readonly suiteID: number;
+  readonly workflowID: number;
+
+  // what started the workflow, such as `push`
+  readonly event: string;
+
+  // the branch it ran for, null when GitHub names none; pull requests can share a head
+  readonly branch: string | null;
+
+  // the repo of that branch, null when GitHub names none; two forks can share a branch name
+  readonly branchRepoID: number | null;
+
+  // counts up with each run of the workflow, and a rerun keeps its number
+  readonly runNumber: number;
+}
+
 // the higher rank wins when two sources report one name
 const stateRanks: Record<CheckState, number> = { success: 0, other: 1, pending: 2, failure: 3 };
 
-// Within one App a rerun gets a higher id, so the highest id counts. Across Apps and commit
-// statuses the worst state counts, so no green source hides a red one. GitHub lets a `neutral` or
-// `skipped` run satisfy a required check.
+// A run counts until the same event starts its workflow again for the same branch, and the newer run
+// reports the name too. The worst state that counts wins, so no green run hides a red one. GitHub lets a `neutral`
+// or `skipped` run satisfy a required check.
 export function collectCheckStates(
   checkRuns: readonly CheckRunRow[],
   statuses: readonly CommitStatusRow[],
+  workflowRuns: readonly WorkflowRunRow[],
 ): Record<string, CheckState> {
+  const workflows = new Map(workflowRuns.map((run) => [run.suiteID, run]));
+
+  const findWorkflow = (run: CheckRunRow): WorkflowRunRow | undefined =>
+    run.suiteID === null ? undefined : workflows.get(run.suiteID);
+
+  const toKey = (run: CheckRunRow): string => {
+    const workflow = findWorkflow(run);
+
+    return JSON.stringify([
+      run.appID,
+      run.name,
+      workflow === undefined
+        ? run.suiteID
+        : [workflow.workflowID, workflow.event, workflow.branch, workflow.branchRepoID],
+    ]);
+  };
+
+  // a rerun of an older run gets a higher check ID, so the workflow's run number decides first
+  const isNewer = (run: CheckRunRow, seen: CheckRunRow): boolean => {
+    const later = (findWorkflow(run)?.runNumber ?? 0) - (findWorkflow(seen)?.runNumber ?? 0);
+
+    return later === 0 ? run.id > seen.id : later > 0;
+  };
+
   const newest = new Map<string, CheckRunRow>();
 
   for (const run of checkRuns) {
-    const key = `${String(run.appID)} ${run.name}`;
-    const seen = newest.get(key);
+    const seen = newest.get(toKey(run));
 
-    if (seen === undefined || run.id > seen.id) {
-      newest.set(key, run);
+    if (seen === undefined || isNewer(run, seen)) {
+      newest.set(toKey(run), run);
     }
   }
 
+  const counted = checkRuns.filter((run) => newest.get(toKey(run))?.suiteID === run.suiteID);
+
   const readings = [
     ...statuses.map((status) => ({ name: status.context, state: pickStatusState(status.state) })),
-    ...[...newest.values()].map((run) => ({ name: run.name, state: pickRunState(run) })),
+    ...counted.map((run) => ({ name: run.name, state: pickRunState(run) })),
   ];
 
   // a Map, because a plain object already holds inherited names such as `constructor`

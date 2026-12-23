@@ -23,7 +23,7 @@ export type PullRequestReading = {
       readonly state: 'open';
       readonly mergeable: Mergeable;
 
-      // the latest run of each check at the head, by name
+      // the worst state among the runs that count for each check at the head, by name
       readonly checks: Readonly<Record<string, CheckState>>;
 
       // the checks the base branch requires
@@ -36,7 +36,7 @@ export type PullRequestReading = {
   | { readonly state: 'closed' }
 );
 
-// GitHub holds no such pull request, or the App can't read its repo.
+// GitHub holds no such pull request, or the App can't read its repo or the repo's workflow runs.
 export interface Unreadable {
   readonly kind: 'unreadable';
   readonly reason: string;
@@ -74,10 +74,12 @@ export interface TryBranch {
 }
 
 export interface GithubPort {
-  // reads the checks only when the head is every head in `heads`
+  // Reads the checks only when the head is every head in `heads`. `checks` names the checks the merge
+  // requires beside the base branch's.
   readonly readPullRequest: (
     ref: PullRequestRef,
     heads: readonly string[],
+    checks: readonly string[],
   ) => Promise<PullRequestReading | Unreadable>;
   readonly merge: (request: MergeRequest) => Promise<MergeAnswer>;
   readonly listTryWork: (tryID: string) => Promise<readonly TryWork[]>;

@@ -27,7 +27,7 @@ test('it reads unreadable for a pull request it holds no reading of', async () =
   const ctx = setupTest();
 
   await expect(
-    ctx.port.readPullRequest({ repo: 'acme/widgets', number: 9 }, ['9f2c1ab']),
+    ctx.port.readPullRequest({ repo: 'acme/widgets', number: 9 }, ['9f2c1ab'], []),
   ).resolves.toStrictEqual({
     kind: 'unreadable',
     reason: 'GitHub holds no pull request acme/widgets#9',
@@ -91,7 +91,7 @@ test('it lists the branches of the try that no close or delete took', async () =
 
 test('it reads moved, with no checks, for an open pull request at a head other than every head', async () => {
   const ctx = setupTest();
-  const reading = ctx.port.readPullRequest({ repo: 'acme/widgets', number: 412 }, ['1e0d3f4']);
+  const reading = ctx.port.readPullRequest({ repo: 'acme/widgets', number: 412 }, ['1e0d3f4'], []);
 
   await expect(reading).resolves.toStrictEqual({
     kind: 'read',
@@ -146,10 +146,10 @@ test('it reads each later reading in turn after the first, and keeps the last', 
 
   const ref = { repo: 'acme/widgets', number: 412 };
 
-  const first = await fake.port.readPullRequest(ref, ['9f2c1ab']);
-  const second = await fake.port.readPullRequest(ref, ['9f2c1ab']);
-  const third = await fake.port.readPullRequest(ref, ['9f2c1ab']);
-  const fourth = await fake.port.readPullRequest(ref, ['9f2c1ab']);
+  const first = await fake.port.readPullRequest(ref, ['9f2c1ab'], []);
+  const second = await fake.port.readPullRequest(ref, ['9f2c1ab'], []);
+  const third = await fake.port.readPullRequest(ref, ['9f2c1ab'], []);
+  const fourth = await fake.port.readPullRequest(ref, ['9f2c1ab'], []);
 
   expect([first, second, third, fourth]).toStrictEqual([
     expect.objectContaining({ checks: { build: 'pending' } }),

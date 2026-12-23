@@ -2,6 +2,7 @@ import { expect, onTestFinished, spyOn, test } from 'bun:test';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { createFakeGitHub } from '@zgeoff/testing/github';
 import type { AppRecord } from '@zgeoff/testing/github';
+import { HttpResponse, http } from 'msw';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { makeStubMintFailure } from '../test-utils/make-stub-mint-failure.ts';
@@ -410,6 +411,52 @@ test("it answers refused with GitHub's message when GitHub forbids the App the m
   });
 });
 
+test('it answers refused with the status when GitHub refuses the merge with no message', async () => {
+  const ctx = setupTest();
+  const app = ctx.fake.apps.seed({ id: 1234 });
+
+  ctx.fake.repos.seed({ fullName: 'acme/widgets', private: true });
+
+  ctx.fake.installations.seed({
+    id: 55,
+    appID: app.id,
+    repos: ['acme/widgets'],
+    permissions: { checks: 'read', contents: 'write', pull_requests: 'write', statuses: 'read' },
+  });
+
+  ctx.createPullRequest({
+    repo: 'acme/widgets',
+    number: 412,
+    id: 7001,
+    title: 'Add the widget polish',
+    base: 'main',
+    head: 'polish',
+    headSHA: '9f2c1ab',
+  });
+
+  mockNetwork.use(
+    http.put('https://api.github.com/repos/acme/widgets/pulls/412/merge', () =>
+      HttpResponse.text('', { status: 405 }),
+    ),
+  );
+
+  const result = await ctx.runMergeJob(
+    app,
+    {
+      pullRequest: { repo: 'acme/widgets', number: 412 },
+      heads: ['9f2c1ab'],
+      checks: [],
+    },
+    { settings: { method: 'squash' }, timeoutMinutes: 1 },
+  );
+
+  expect(result).toStrictEqual({
+    outcome: 'refused',
+    value: { reason: 'GitHub answered 405 to PUT /repos/acme/widgets/pulls/412/merge' },
+    touched: ['github:pull_request:7001'],
+  });
+});
+
 test('it answers stale at a moved head without reading the checks there', async () => {
   const ctx = setupTest();
   const app = ctx.fake.apps.seed({ id: 1234 });
@@ -516,6 +563,438 @@ test("it answers repair when one App's run of a required check is red and anothe
   expect(result).toStrictEqual({
     outcome: 'repair',
     value: { cause: 'checks-red', failed: ['build'] },
+    touched: ['github:pull_request:7001'],
+  });
+});
+
+test("it answers repair when one workflow's run of a check is red and another workflow's newer run is green", async () => {
+  const ctx = setupTest();
+  const app = ctx.fake.apps.seed({ id: 1234 });
+
+  ctx.fake.repos.seed({ fullName: 'acme/widgets', private: true });
+
+  ctx.fake.installations.seed({
+    id: 55,
+    appID: app.id,
+    repos: ['acme/widgets'],
+    permissions: { checks: 'read', contents: 'write', pull_requests: 'write', statuses: 'read' },
+  });
+
+  ctx.createPullRequest({
+    repo: 'acme/widgets',
+    number: 412,
+    id: 7001,
+    title: 'Add the widget polish',
+    base: 'main',
+    head: 'polish',
+    headSHA: '9f2c1ab',
+  });
+
+  // GitHub's `latest` filter keeps a run from each suite, and the shared fake keeps one per name
+  mockNetwork.use(
+    http.get('https://api.github.com/repos/acme/widgets/commits/9f2c1ab/check-runs', () =>
+      HttpResponse.json({
+        total_count: 2,
+        check_runs: [
+          {
+            id: 4,
+            app: { id: 15_368 },
+            check_suite: { id: 70 },
+            name: 'test',
+            status: 'completed',
+            conclusion: 'failure',
+          },
+          {
+            id: 8,
+            app: { id: 15_368 },
+            check_suite: { id: 71 },
+            name: 'test',
+            status: 'completed',
+            conclusion: 'success',
+          },
+        ],
+      }),
+    ),
+    http.get('https://api.github.com/repos/acme/widgets/actions/runs', () =>
+      HttpResponse.json({
+        total_count: 2,
+        workflow_runs: [
+          {
+            check_suite_id: 70,
+            workflow_id: 7,
+            event: 'pull_request',
+            head_branch: 'polish',
+            run_number: 1,
+          },
+          {
+            check_suite_id: 71,
+            workflow_id: 9,
+            event: 'pull_request',
+            head_branch: 'polish',
+            run_number: 2,
+          },
+        ],
+      }),
+    ),
+  );
+
+  const result = await ctx.runMergeJob(
+    app,
+    {
+      pullRequest: { repo: 'acme/widgets', number: 412 },
+      heads: ['9f2c1ab'],
+      checks: ['test'],
+    },
+    { settings: { method: 'squash' }, timeoutMinutes: 1 },
+  );
+
+  expect({ result, merges: ctx.listMerges() }).toStrictEqual({
+    result: {
+      outcome: 'repair',
+      value: { cause: 'checks-red', failed: ['test'] },
+      touched: ['github:pull_request:7001'],
+    },
+    merges: [],
+  });
+});
+
+test('it merges when the same workflow ran again after its cancelled run and is green', async () => {
+  const ctx = setupTest();
+  const app = ctx.fake.apps.seed({ id: 1234 });
+
+  ctx.fake.repos.seed({ fullName: 'acme/widgets', private: true });
+
+  ctx.fake.installations.seed({
+    id: 55,
+    appID: app.id,
+    repos: ['acme/widgets'],
+    permissions: { checks: 'read', contents: 'write', pull_requests: 'write', statuses: 'read' },
+  });
+
+  ctx.createPullRequest({
+    repo: 'acme/widgets',
+    number: 412,
+    id: 7001,
+    title: 'Add the widget polish',
+    base: 'main',
+    head: 'polish',
+    headSHA: '9f2c1ab',
+  });
+
+  // GitHub's `latest` filter keeps a run from each suite, and the shared fake keeps one per name
+  mockNetwork.use(
+    http.get('https://api.github.com/repos/acme/widgets/commits/9f2c1ab/check-runs', () =>
+      HttpResponse.json({
+        total_count: 2,
+        check_runs: [
+          {
+            id: 4,
+            app: { id: 15_368 },
+            check_suite: { id: 70 },
+            name: 'test',
+            status: 'completed',
+            conclusion: 'cancelled',
+          },
+          {
+            id: 8,
+            app: { id: 15_368 },
+            check_suite: { id: 71 },
+            name: 'test',
+            status: 'completed',
+            conclusion: 'success',
+          },
+        ],
+      }),
+    ),
+    http.get('https://api.github.com/repos/acme/widgets/actions/runs', () =>
+      HttpResponse.json({
+        total_count: 2,
+        workflow_runs: [
+          {
+            check_suite_id: 70,
+            workflow_id: 7,
+            event: 'pull_request',
+            head_branch: 'polish',
+            run_number: 1,
+          },
+          {
+            check_suite_id: 71,
+            workflow_id: 7,
+            event: 'pull_request',
+            head_branch: 'polish',
+            run_number: 2,
+          },
+        ],
+      }),
+    ),
+  );
+
+  const result = await ctx.runMergeJob(
+    app,
+    {
+      pullRequest: { repo: 'acme/widgets', number: 412 },
+      heads: ['9f2c1ab'],
+      checks: ['test'],
+    },
+    { settings: { method: 'squash' }, timeoutMinutes: 1 },
+  );
+
+  const pullRequest = ctx.fake.pulls.read({ repo: 'acme/widgets', number: 412 });
+
+  expect({ result, merges: ctx.listMerges() }).toStrictEqual({
+    result: {
+      outcome: 'merged',
+      value: { commit: pullRequest?.mergeCommitSHA },
+      touched: ['github:pull_request:7001'],
+    },
+    merges: [
+      {
+        path: '/repos/acme/widgets/pulls/412/merge',
+        body: { sha: '9f2c1ab', merge_method: 'squash', commit_title: 'Add the widget polish' },
+      },
+    ],
+  });
+});
+
+test.each([403, 404])(
+  'it answers blocked with the permission to give when GitHub answers %i to the workflow runs that tell two checks apart',
+  async (status) => {
+    const ctx = setupTest();
+    const app = ctx.fake.apps.seed({ id: 1234 });
+
+    ctx.fake.repos.seed({ fullName: 'acme/widgets', private: true });
+
+    ctx.fake.installations.seed({
+      id: 55,
+      appID: app.id,
+      repos: ['acme/widgets'],
+      permissions: { checks: 'read', contents: 'write', pull_requests: 'write', statuses: 'read' },
+    });
+
+    ctx.createPullRequest({
+      repo: 'acme/widgets',
+      number: 412,
+      id: 7001,
+      title: 'Add the widget polish',
+      base: 'main',
+      head: 'polish',
+      headSHA: '9f2c1ab',
+    });
+
+    // GitHub's `latest` filter keeps a run from each suite, and the shared fake keeps one per name
+    mockNetwork.use(
+      http.get('https://api.github.com/repos/acme/widgets/commits/9f2c1ab/check-runs', () =>
+        HttpResponse.json({
+          total_count: 2,
+          check_runs: [
+            {
+              id: 4,
+              app: { id: 15_368 },
+              check_suite: { id: 70 },
+              name: 'test',
+              status: 'completed',
+              conclusion: 'failure',
+            },
+            {
+              id: 8,
+              app: { id: 15_368 },
+              check_suite: { id: 71 },
+              name: 'test',
+              status: 'completed',
+              conclusion: 'success',
+            },
+          ],
+        }),
+      ),
+      http.get('https://api.github.com/repos/acme/widgets/actions/runs', () =>
+        HttpResponse.json({ message: 'Resource not accessible by integration' }, { status }),
+      ),
+    );
+
+    const result = await ctx.runMergeJob(
+      app,
+      {
+        pullRequest: { repo: 'acme/widgets', number: 412 },
+        heads: ['9f2c1ab'],
+        checks: ['test'],
+      },
+      { settings: { method: 'squash' }, timeoutMinutes: 1 },
+    );
+
+    expect({ result, merges: ctx.listMerges() }).toStrictEqual({
+      result: {
+        outcome: 'blocked',
+        value: {
+          reason: `GitHub answered ${status} to the list of workflow runs of the repo acme/widgets, which tells apart the workflows that share a check's name: give the GitHub App read access to Actions, or try again later if its rate limit is spent`,
+        },
+      },
+      merges: [],
+    });
+  },
+);
+
+test('it throws and sends no merge when GitHub answers 500 to the workflow runs that tell two checks apart', async () => {
+  const ctx = setupTest();
+  const app = ctx.fake.apps.seed({ id: 1234 });
+
+  ctx.fake.repos.seed({ fullName: 'acme/widgets', private: true });
+
+  ctx.fake.installations.seed({
+    id: 55,
+    appID: app.id,
+    repos: ['acme/widgets'],
+    permissions: { checks: 'read', contents: 'write', pull_requests: 'write', statuses: 'read' },
+  });
+
+  ctx.createPullRequest({
+    repo: 'acme/widgets',
+    number: 412,
+    id: 7001,
+    title: 'Add the widget polish',
+    base: 'main',
+    head: 'polish',
+    headSHA: '9f2c1ab',
+  });
+
+  // GitHub's `latest` filter keeps a run from each suite, and the shared fake keeps one per name
+  mockNetwork.use(
+    http.get('https://api.github.com/repos/acme/widgets/commits/9f2c1ab/check-runs', () =>
+      HttpResponse.json({
+        total_count: 2,
+        check_runs: [
+          {
+            id: 4,
+            app: { id: 15_368 },
+            check_suite: { id: 70 },
+            name: 'test',
+            status: 'completed',
+            conclusion: 'failure',
+          },
+          {
+            id: 8,
+            app: { id: 15_368 },
+            check_suite: { id: 71 },
+            name: 'test',
+            status: 'completed',
+            conclusion: 'success',
+          },
+        ],
+      }),
+    ),
+    http.get('https://api.github.com/repos/acme/widgets/actions/runs', () =>
+      HttpResponse.json({ message: 'Server Error' }, { status: 500 }),
+    ),
+  );
+
+  const settled = await Promise.allSettled([
+    ctx.runMergeJob(
+      app,
+      {
+        pullRequest: { repo: 'acme/widgets', number: 412 },
+        heads: ['9f2c1ab'],
+        checks: ['test'],
+      },
+      { settings: { method: 'squash' }, timeoutMinutes: 1 },
+    ),
+  ]);
+
+  const [failure] = settled;
+
+  invariant(failure?.status === 'rejected', 'the merge job resolved');
+  invariant(Error.isError(failure.reason), 'the merge job threw a non-error');
+
+  expect({ message: failure.reason.message, merges: ctx.listMerges() }).toStrictEqual({
+    message:
+      'GitHub answered 500 to GET /repos/acme/widgets/actions/runs?head_sha=9f2c1ab&per_page=100&page=1',
+    merges: [],
+  });
+});
+
+test.each([
+  {
+    runs: 'every run of a check is red',
+    appIDs: [15_368, 15_368],
+    conclusions: ['failure', 'failure'],
+  },
+  {
+    runs: "the red run is its App's only one",
+    appIDs: [90_210, 15_368],
+    conclusions: ['failure', 'success'],
+  },
+])('it answers repair without reading the workflow runs when $runs', async (row) => {
+  const ctx = setupTest();
+  const app = ctx.fake.apps.seed({ id: 1234 });
+
+  ctx.fake.repos.seed({ fullName: 'acme/widgets', private: true });
+
+  ctx.fake.installations.seed({
+    id: 55,
+    appID: app.id,
+    repos: ['acme/widgets'],
+    permissions: { checks: 'read', contents: 'write', pull_requests: 'write', statuses: 'read' },
+  });
+
+  ctx.createPullRequest({
+    repo: 'acme/widgets',
+    number: 412,
+    id: 7001,
+    title: 'Add the widget polish',
+    base: 'main',
+    head: 'polish',
+    headSHA: '9f2c1ab',
+  });
+
+  // GitHub's `latest` filter keeps a run from each suite, and the shared fake keeps one per name
+  mockNetwork.use(
+    http.get('https://api.github.com/repos/acme/widgets/commits/9f2c1ab/check-runs', () =>
+      HttpResponse.json({
+        total_count: 3,
+        check_runs: [
+          {
+            id: 4,
+            app: { id: row.appIDs[0] },
+            check_suite: { id: 70 },
+            name: 'test',
+            status: 'completed',
+            conclusion: row.conclusions[0],
+          },
+          {
+            id: 8,
+            app: { id: row.appIDs[1] },
+            check_suite: { id: 71 },
+            name: 'test',
+            status: 'completed',
+            conclusion: row.conclusions[1],
+          },
+          {
+            id: 9,
+            app: { id: row.appIDs[1] },
+            check_suite: { id: 72 },
+            name: 'test',
+            status: 'completed',
+            conclusion: row.conclusions[1],
+          },
+        ],
+      }),
+    ),
+    http.get('https://api.github.com/repos/acme/widgets/actions/runs', () =>
+      HttpResponse.json({ message: 'Resource not accessible by integration' }, { status: 403 }),
+    ),
+  );
+
+  const result = await ctx.runMergeJob(
+    app,
+    {
+      pullRequest: { repo: 'acme/widgets', number: 412 },
+      heads: ['9f2c1ab'],
+      checks: ['test'],
+    },
+    { settings: { method: 'squash' }, timeoutMinutes: 1 },
+  );
+
+  expect(result).toStrictEqual({
+    outcome: 'repair',
+    value: { cause: 'checks-red', failed: ['test'] },
     touched: ['github:pull_request:7001'],
   });
 });

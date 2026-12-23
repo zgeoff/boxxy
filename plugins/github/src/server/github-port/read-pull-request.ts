@@ -1,6 +1,7 @@
+import { toSettledResult } from '@zgeoff/std';
 import type { Mergeable, PullRequestReading, PullRequestRef, Unreadable } from '../types.ts';
 import { collectCheckStates } from './collect-check-states.ts';
-import type { CheckRunRow, CommitStatusRow } from './collect-check-states.ts';
+import type { CheckRunRow, CommitStatusRow, WorkflowRunRow } from './collect-check-states.ts';
 import { collectRequiredChecks } from './collect-required-checks.ts';
 import { githubLimits } from './constants.ts';
 import type { GithubClient } from './create-github-client.ts';
@@ -9,12 +10,13 @@ import { githubSchemas } from './github-schemas.ts';
 import { toBranchPath } from './to-branch-path.ts';
 
 // Reads the pull request, and for an open one at every head in `heads` the checks at its head and
-// the checks its base branch requires. A merged pull request is one with a merge time; GitHub
-// reports it as `closed`.
+// the checks its base branch requires, which join the ones `checks` names. A merged pull request is
+// one with a merge time; GitHub reports it as `closed`.
 export async function readPullRequest(
   client: GithubClient,
   ref: PullRequestRef,
   heads: readonly string[],
+  checks: readonly string[],
 ): Promise<PullRequestReading | Unreadable> {
   const pullRequest = await client.readJson(
     `/repos/${ref.repo}/pulls/${ref.number}`,
@@ -50,11 +52,22 @@ export async function readPullRequest(
     readRequiredChecks(client, ref.repo, pullRequest.base.ref),
   ]);
 
+  // which run is newer can't change a conflict
+  const isUnsure =
+    pullRequest.mergeable !== false &&
+    [...checks, ...baseRequired].some((name) => canChange(checkRuns, statuses, name));
+
+  const workflowRuns = isUnsure ? await readWorkflowRuns(client, ref.repo, read.head) : [];
+
+  if (!Array.isArray(workflowRuns)) {
+    return workflowRuns;
+  }
+
   return {
     ...read,
     state: 'open',
     mergeable: pickMergeable(pullRequest.mergeable),
-    checks: collectCheckStates(checkRuns, statuses),
+    checks: collectCheckStates(checkRuns, statuses, workflowRuns),
     baseRequired,
   };
 }
@@ -84,6 +97,7 @@ async function readCheckRuns(
       ...answer.check_runs.map((run) => ({
         id: run.id,
         appID: run.app?.id ?? null,
+        suiteID: run.check_suite?.id ?? null,
         name: run.name,
         status: run.status,
         conclusion: run.conclusion,
@@ -152,6 +166,89 @@ async function readRequiredChecks(
   }
 
   return collectRequiredChecks(rules, found);
+}
+
+// Whether the state of a check that isn't green can change once an older run no longer counts. A run
+// counts for good when its App ran the check in no other suite.
+function canChange(
+  checkRuns: readonly CheckRunRow[],
+  statuses: readonly CommitStatusRow[],
+  name: string,
+): boolean {
+  const pickState = (runs: readonly CheckRunRow[]) => collectCheckStates(runs, statuses, [])[name];
+  const named = checkRuns.filter((run) => run.name === name);
+
+  const isShared = (run: CheckRunRow): boolean =>
+    named.some((other) => other.appID === run.appID && other.suiteID !== run.suiteID);
+
+  const state = pickState(named);
+
+  return (
+    state !== 'success' &&
+    pickState(named.filter((run) => !isShared(run))) !== state &&
+    named.some((run) => isShared(run) && pickState([run]) !== state)
+  );
+}
+
+// The runs of every workflow at the head, which name the workflow and the event of each check suite.
+async function readWorkflowRuns(
+  client: GithubClient,
+  repo: string,
+  head: string,
+): Promise<WorkflowRunRow[] | Unreadable> {
+  const path = `/repos/${repo}/actions/runs`;
+  const runs: WorkflowRunRow[] = [];
+
+  for (let page = 1; page <= githubLimits.maxCheckPages; page += 1) {
+    const query = `head_sha=${head}&per_page=${githubLimits.pageSize}&page=${page}`;
+
+    const answer = await readWorkflowRunPage(client, repo, `${path}?${query}`);
+
+    if ('kind' in answer) {
+      return answer;
+    }
+
+    runs.push(
+      ...answer.workflow_runs.map((run) => ({
+        suiteID: run.check_suite_id,
+        workflowID: run.workflow_id,
+        event: run.event,
+        branch: run.head_branch,
+        branchRepoID: run.head_repository?.id ?? null,
+        runNumber: run.run_number,
+      })),
+    );
+
+    if (answer.workflow_runs.length < githubLimits.pageSize || runs.length >= answer.total_count) {
+      return runs;
+    }
+  }
+
+  throw new GithubError(
+    `GitHub gave more than ${maxCheckRows} workflow runs for GET ${path}`,
+    null,
+  );
+}
+
+// GitHub answers 403 or 404 when the App may not read Actions, and 403 past its rate limit too.
+async function readWorkflowRunPage(client: GithubClient, repo: string, path: string) {
+  const answer = await toSettledResult(client.readJson(path, githubSchemas.workflowRunPage));
+
+  if (answer.status === 'fulfilled' && answer.value !== null) {
+    return answer.value;
+  }
+
+  const error =
+    answer.status === 'rejected' ? answer.reason : new GithubError('GitHub did not find it', 404);
+
+  if (error instanceof GithubError && (error.status === 403 || error.status === 404)) {
+    return {
+      kind: 'unreadable',
+      reason: `GitHub answered ${error.status} to the list of workflow runs of the repo ${repo}, which tells apart the workflows that share a check's name: give the GitHub App read access to Actions, or try again later if its rate limit is spent`,
+    } as const;
+  }
+
+  throw error;
 }
 
 function pickMergeable(mergeable: boolean | null): Mergeable {

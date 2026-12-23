@@ -33,7 +33,7 @@ export const merge = defineStep({
     // GitHub refused a clean, green head
     refused: z.object({ reason: z.string() }),
 
-    // a repo the job may not write to, or a try
+    // a repo the job may not write to, a pull request or workflow runs it can't read, or a try
     blocked: z.object({ reason: z.string() }),
   },
 });

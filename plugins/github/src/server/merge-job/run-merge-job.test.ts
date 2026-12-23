@@ -313,12 +313,12 @@ test('it starts a reading every 30 seconds from its start when each read takes 5
     ...github,
     port: {
       ...github.port,
-      readPullRequest: async (ref, heads) => {
+      readPullRequest: async (ref, heads, checks) => {
         readingStartsMs.push(ctx.clock.now());
 
         await ctx.clock.sleep(5000);
 
-        return github.port.readPullRequest(ref, heads);
+        return github.port.readPullRequest(ref, heads, checks);
       },
     },
   };
@@ -704,8 +704,8 @@ test('it sends no merge when the attempt stops while its read is pending', async
     ...github,
     port: {
       ...github.port,
-      readPullRequest: async (ref, heads) => {
-        const reading = await github.port.readPullRequest(ref, heads);
+      readPullRequest: async (ref, heads, checks) => {
+        const reading = await github.port.readPullRequest(ref, heads, checks);
 
         ctx.stop();
 
