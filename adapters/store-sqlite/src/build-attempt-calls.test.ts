@@ -1545,7 +1545,7 @@ test('it reads no superseded attempt of an open item as forgettable while the ne
   expect(forgettable).toStrictEqual([]);
 });
 
-test("it forgets a held item's superseded attempt, keeps its newest attempts' sessions, and continues the held run's session on a retry", async () => {
+test("it forgets an open item's superseded attempt, and a second continuation claimed after a failed one takes the session of the newest attempt it continues", async () => {
   const ctx = await setupTest();
 
   await ctx.seed.openItem('bx-1');
