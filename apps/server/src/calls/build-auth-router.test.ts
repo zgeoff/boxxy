@@ -155,30 +155,29 @@ test('it lets the owner list a grant and revoke it', async () => {
   const ctx = await setupTest();
   const signedIn = await authorizeTestClient(ctx.door.auth, { scopes: ['read'] });
   const listed = await ctx.owner.auth.grant.list({});
-
-  const [grant] = listed.grants;
-
-  expect(grant).toBeDefined();
-
-  const revoked = await ctx.owner.auth.grant.remove({ grant: grant?.grant ?? '' });
-  const revokedAgain = await ctx.owner.auth.grant.remove({ grant: grant?.grant ?? '' });
+  const revoked = await ctx.owner.auth.grant.remove({ grant: signedIn.grantID });
+  const revokedAgain = await ctx.owner.auth.grant.remove({ grant: signedIn.grantID });
   const listedAfter = await ctx.owner.auth.grant.list({});
 
   expect({
     token: signedIn.accessToken.length > 0,
-    grant,
+    listed,
     revoked,
     revokedAgain,
     listedAfter,
   }).toStrictEqual({
     token: true,
-    grant: {
-      grant: expect.any(String),
-      client: expect.any(String),
-      clientName: expect.any(String),
-      scopes: ['read'],
-      createdAt: expect.any(String),
-      lastUsedAt: null,
+    listed: {
+      grants: [
+        {
+          grant: signedIn.grantID,
+          client: signedIn.clientID,
+          clientName: expect.any(String),
+          scopes: ['read'],
+          createdAt: expect.any(String),
+          lastUsedAt: null,
+        },
+      ],
     },
     revoked: { revoked: true },
     revokedAgain: { revoked: false },

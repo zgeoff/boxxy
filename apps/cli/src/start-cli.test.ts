@@ -1220,8 +1220,9 @@ test('it exits with the refused code when a caller other than the owner manages 
 
   const stderr: unknown = JSON.parse(result.stderr);
 
-  expect({ exitCode: result.exitCode, stderr }).toStrictEqual({
+  expect({ exitCode: result.exitCode, stdout: result.stdout, stderr }).toStrictEqual({
     exitCode: 1,
+    stdout: '',
     stderr: {
       error: {
         code: 'owner_only',
