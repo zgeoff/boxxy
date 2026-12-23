@@ -31,8 +31,7 @@
     "access": "public"
   },
   "scripts": {
-    "build": "rm -rf dist && tsrs -p tsconfig.build.json",
-    "typecheck": "tsrs --fast --noEmit"
+    "build": "rm -rf dist && tsrs -p tsconfig.build.json"
   },
   "dependencies": {
     "@boxxy/auth-oauth": "workspace:*",

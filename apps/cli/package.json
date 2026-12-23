@@ -22,9 +22,6 @@
   "publishConfig": {
     "access": "public"
   },
-  "scripts": {
-    "typecheck": "tsrs --fast --noEmit"
-  },
   "dependencies": {
     "@boxxy/bundler-bun": "workspace:*",
     "@boxxy/contract": "workspace:*",
