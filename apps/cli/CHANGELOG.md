@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.14.3](https://github.com/zgeoff/boxxy/compare/@boxxy/cli@0.14.2...@boxxy/cli@0.14.3) (2026-12-23)
+
+
+### Miscellaneous Chores
+
+* **@boxxy/cli:** Synchronize boxxy versions
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @boxxy/bundler-bun bumped to 0.14.3
+    * @boxxy/contract bumped to 0.14.3
+    * @boxxy/engine bumped to 0.14.3
+    * @boxxy/model bumped to 0.14.3
+    * @boxxy/versions bumped to 0.14.3
+
 ## [0.14.2](https://github.com/zgeoff/boxxy/compare/@boxxy/cli@0.14.1...@boxxy/cli@0.14.2) (2026-12-23)
 
 ### Bug Fixes

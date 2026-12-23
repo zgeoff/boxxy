@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.14.3](https://github.com/zgeoff/boxxy/compare/@boxxy/dispatch@0.14.2...@boxxy/dispatch@0.14.3) (2026-12-23)
+
+
+### Bug Fixes
+
+* **server:** keep one item or worker from holding up dispatch ([#637](https://github.com/zgeoff/boxxy/issues/637)) ([3b4fd37](https://github.com/zgeoff/boxxy/commit/3b4fd375bb63c6893ab3cca7d2765c8aea93d8fd))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @boxxy/content-hash bumped to 0.14.3
+    * @boxxy/engine bumped to 0.14.3
+    * @boxxy/kit bumped to 0.14.3
+    * @boxxy/model bumped to 0.14.3
+
 ## [0.14.2](https://github.com/zgeoff/boxxy/compare/@boxxy/dispatch@0.14.1...@boxxy/dispatch@0.14.2) (2026-12-23)
 
 ### Miscellaneous Chores
