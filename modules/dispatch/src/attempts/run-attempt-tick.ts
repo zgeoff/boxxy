@@ -405,8 +405,10 @@ async function readOutcomeValue(
   input: AttemptTickInput,
   close: Extract<AttemptMove, { kind: 'close' }>,
 ): Promise<Result<unknown, readonly string[]>> {
+  let value: unknown;
+
   try {
-    structuredClone(close.value);
+    value = structuredClone(close.value);
   } catch (error) {
     return {
       ok: false,
@@ -414,7 +416,7 @@ async function readOutcomeValue(
     };
   }
 
-  const parsed = await input.parseOutcome(input.attempt, close.outcome, close.value);
+  const parsed = await input.parseOutcome(input.attempt, close.outcome, value);
 
   if (!parsed.ok) {
     return parsed;
