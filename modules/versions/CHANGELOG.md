@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.13.4](https://github.com/zgeoff/boxxy/compare/@boxxy/versions@0.13.3...@boxxy/versions@0.13.4) (2026-12-23)
+
+
+### Miscellaneous Chores
+
+* **@boxxy/versions:** Synchronize boxxy versions
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @boxxy/content-hash bumped to 0.13.4
+    * @boxxy/engine bumped to 0.13.4
+    * @boxxy/kit bumped to 0.13.4
+    * @boxxy/model bumped to 0.13.4
+
 ## [0.13.3](https://github.com/zgeoff/boxxy/compare/@boxxy/versions@0.13.2...@boxxy/versions@0.13.3) (2026-12-22)
 
 ### Miscellaneous Chores
