@@ -18,11 +18,11 @@ These mistakes cost the most here:
 Aim every design, build and review decision at these goals:
 
 - boxxy carries work from a request to a result, however long it takes and whatever restarts along the way.
-- boxxy runs any workflow. Its core knows steps, runs and limits, and leaves agents, reviews and usage limits to the workers and the deployment.
-- A step that can't run now waits and carries on from where it was. Finished work is never done twice or thrown away.
+- boxxy runs any workflow. Its core knows steps, runs and concurrency limits, and leaves agents, reviews and model usage limits to the workers and the deployment.
+- A step that can't run now waits and carries on from where it was. boxxy never repeats or throws away finished work unless someone asks it to.
 - Nothing waits in silence. You can always see why an item is where it is, and what would move it.
 - Your process is code. You can change it, try the change on real past work, and compare what each version cost.
-- Anything a person can do in boxxy, an agent can do too.
+- Anything a person can do in boxxy, an agent with the same permissions can do too.
 
 ## Key rules
 
