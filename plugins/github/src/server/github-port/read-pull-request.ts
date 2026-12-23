@@ -59,6 +59,10 @@ export async function readPullRequest(
 
   const workflowRuns = isUnsure ? await readWorkflowRuns(client, ref.repo, read.head) : [];
 
+  if (!Array.isArray(workflowRuns)) {
+    return workflowRuns;
+  }
+
   return {
     ...read,
     state: 'open',
@@ -191,7 +195,7 @@ async function readWorkflowRuns(
   client: GithubClient,
   repo: string,
   head: string,
-): Promise<WorkflowRunRow[]> {
+): Promise<WorkflowRunRow[] | Unreadable> {
   const path = `/repos/${repo}/actions/runs`;
   const runs: WorkflowRunRow[] = [];
 
@@ -199,6 +203,10 @@ async function readWorkflowRuns(
     const query = `head_sha=${head}&per_page=${githubLimits.pageSize}&page=${page}`;
 
     const answer = await readWorkflowRunPage(client, repo, `${path}?${query}`);
+
+    if ('kind' in answer) {
+      return answer;
+    }
 
     runs.push(
       ...answer.workflow_runs.map((run) => ({
@@ -234,10 +242,10 @@ async function readWorkflowRunPage(client: GithubClient, repo: string, path: str
     answer.status === 'rejected' ? answer.reason : new GithubError('GitHub did not find it', 404);
 
   if (error instanceof GithubError && (error.status === 403 || error.status === 404)) {
-    throw new GithubError(
-      `GitHub answered ${error.status} to the list of workflow runs of the repo ${repo}, which tells apart the workflows that share a check's name: give the GitHub App read access to Actions, or try again later if its rate limit is spent`,
-      error.status,
-    );
+    return {
+      kind: 'unreadable',
+      reason: `GitHub answered ${error.status} to the list of workflow runs of the repo ${repo}, which tells apart the workflows that share a check's name: give the GitHub App read access to Actions, or try again later if its rate limit is spent`,
+    } as const;
   }
 
   throw error;

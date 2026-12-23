@@ -711,7 +711,7 @@ test('it merges when the same workflow ran again after its cancelled run and is 
 });
 
 test.each([403, 404])(
-  'it throws and sends no merge when GitHub answers %i to the workflow runs that tell two checks apart',
+  'it answers blocked with the permission to give when GitHub answers %i to the workflow runs that tell two checks apart',
   async (status) => {
     const ctx = setupTest();
     const app = ctx.fake.apps.seed({ id: 1234 });
@@ -765,25 +765,23 @@ test.each([403, 404])(
       ),
     );
 
-    const settled = await Promise.allSettled([
-      ctx.runMergeJob(
-        app,
-        {
-          pullRequest: { repo: 'acme/widgets', number: 412 },
-          heads: ['9f2c1ab'],
-          checks: ['test'],
+    const result = await ctx.runMergeJob(
+      app,
+      {
+        pullRequest: { repo: 'acme/widgets', number: 412 },
+        heads: ['9f2c1ab'],
+        checks: ['test'],
+      },
+      { settings: { method: 'squash' }, timeoutMinutes: 1 },
+    );
+
+    expect({ result, merges: ctx.listMerges() }).toStrictEqual({
+      result: {
+        outcome: 'blocked',
+        value: {
+          reason: `GitHub answered ${status} to the list of workflow runs of the repo acme/widgets, which tells apart the workflows that share a check's name: give the GitHub App read access to Actions, or try again later if its rate limit is spent`,
         },
-        { settings: { method: 'squash' }, timeoutMinutes: 1 },
-      ),
-    ]);
-
-    const [failure] = settled;
-
-    invariant(failure?.status === 'rejected', 'the merge job resolved');
-    invariant(Error.isError(failure.reason), 'the merge job threw a non-error');
-
-    expect({ message: failure.reason.message, merges: ctx.listMerges() }).toStrictEqual({
-      message: `GitHub answered ${status} to the list of workflow runs of the repo acme/widgets, which tells apart the workflows that share a check's name: give the GitHub App read access to Actions, or try again later if its rate limit is spent`,
+      },
       merges: [],
     });
   },

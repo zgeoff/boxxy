@@ -36,7 +36,7 @@ export type PullRequestReading = {
   | { readonly state: 'closed' }
 );
 
-// GitHub holds no such pull request, or the App can't read its repo.
+// GitHub holds no such pull request, or the App can't read its repo or the repo's workflow runs.
 export interface Unreadable {
   readonly kind: 'unreadable';
   readonly reason: string;
