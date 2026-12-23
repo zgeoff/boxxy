@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.14.1](https://github.com/zgeoff/boxxy/compare/@boxxy/bundler-bun@0.14.0...@boxxy/bundler-bun@0.14.1) (2026-12-23)
+
+### Bug Fixes
+
+- **bundler:** refuse build-time macros in submitted code
+  ([#635](https://github.com/zgeoff/boxxy/issues/635))
+  ([43f0a4d](https://github.com/zgeoff/boxxy/commit/43f0a4de9b0790bee79169561166453ff9424277))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/model bumped to 0.14.1
+  - devDependencies
+    - @boxxy/versions bumped to 0.14.1
+
 ## [0.14.0](https://github.com/zgeoff/boxxy/compare/@boxxy/bundler-bun@0.13.4...@boxxy/bundler-bun@0.14.0) (2026-12-23)
 
 ### Miscellaneous Chores
