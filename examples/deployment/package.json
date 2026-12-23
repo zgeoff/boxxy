@@ -7,9 +7,6 @@
   "exports": {
     "./server": "./src/writing/server/index.ts"
   },
-  "scripts": {
-    "typecheck": "tsrs --fast --noEmit"
-  },
   "dependencies": {
     "@boxxy/kit": "workspace:*",
     "@boxxy/reporter-jsonl": "workspace:*",
