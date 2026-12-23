@@ -13,18 +13,25 @@ export async function resolveMirror(git: GitAccess, repo: string): Promise<strin
   const made = await probeFolder(mirror);
 
   if (!made) {
-    // made under another name, so a mirror cut short before it has its remote is made again
+    // made under another name until its first fetch ends, so a mirror cut short is made again
     const partial = `${mirror}.partial`;
 
     await rm(partial, { recursive: true, force: true });
     await mkdir(partial, { recursive: true });
     await runGit(git, partial, ['init', '--quiet', '--bare']);
     await runGit(git, partial, ['remote', 'add', 'origin', git.toRemoteURL(repo)]);
+    await runFetch(git, partial);
     await rename(partial, mirror);
+
+    return mirror;
   }
 
-  await runGit(git, mirror, ['fetch', '--quiet', '--prune', 'origin']);
-  await runGit(git, mirror, ['remote', 'set-head', 'origin', '--auto']);
+  await runFetch(git, mirror);
 
   return mirror;
+}
+
+async function runFetch(git: GitAccess, mirror: string): Promise<void> {
+  await runGit(git, mirror, ['fetch', '--quiet', '--prune', 'origin']);
+  await runGit(git, mirror, ['remote', 'set-head', 'origin', '--auto']);
 }

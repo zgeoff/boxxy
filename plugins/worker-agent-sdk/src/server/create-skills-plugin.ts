@@ -70,7 +70,19 @@ function resolveSkillsCheckout(git: GitAccess, source: SkillsSource): Promise<st
 
     await rm(partial, { recursive: true, force: true });
     await runGit(git, mirror, ['worktree', 'prune']);
-    await runGit(git, mirror, ['worktree', 'add', '--quiet', '--detach', partial, source.ref]);
+
+    // forced twice, because a git killed part-way leaves its record of the folder locked
+    await runGit(git, mirror, [
+      'worktree',
+      'add',
+      '--force',
+      '--force',
+      '--quiet',
+      '--detach',
+      partial,
+      source.ref,
+    ]);
+
     await rename(partial, checkout);
 
     return checkout;

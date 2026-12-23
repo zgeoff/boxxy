@@ -76,7 +76,7 @@ function setupTest() {
 
           const words =
             cutShort !== null && argv.slice(1).join(' ').startsWith(cutShort.command)
-              ? ['sh', '-c', cutShort.script, ...argv]
+              ? ['sh', '-c', cutShort.script, 'sh', ...argv]
               : argv;
 
           return startSpawn(words, options);
@@ -1015,11 +1015,11 @@ test('it checks a skills source out again after a checkout that was cut short', 
       pluginSettings: { skills: { source: 'acme/skills', ref } },
     });
 
-  // git dies once it has written part of a file into the folder it was given
+  // git makes the folder and its locked record, and dies with part of a file written
   const dying = ctx.buildWorker([], {
     command: 'worktree add',
     script:
-      'mkdir -p "$5/skills/review" && printf "Review" > "$5/skills/review/SKILL.md"; kill -9 $$',
+      'for folder; do case "$folder" in *.partial) partial="$folder";; esac; done; "$@" && git worktree lock --reason initializing "$partial" && printf Review > "$partial/skills/review/SKILL.md"; kill -9 $$',
   });
 
   await dying.port.start(buildRequest('at_1'));
@@ -1032,23 +1032,38 @@ test('it checks a skills source out again after a checkout that was cut short', 
   const skillsPlugin = getSkillsPluginPath(ctx.root, 'at_2');
   const skill = readFileSync(path.join(skillsPlugin, 'skills', 'review', 'SKILL.md'), 'utf8');
 
-  expect({ kind: started.kind, skill }).toStrictEqual({
-    kind: 'started',
+  expect({ started, skill }).toStrictEqual({
+    started: {
+      kind: 'started',
+      session: expect.any(String),
+      recorded: { sessionId: expect.any(String), modelUsage: '{}' },
+    },
     skill: 'Review the change.',
   });
 });
 
-test('it makes a mirror again after one that was cut short', async () => {
+test.each([
+  { moment: 'before it has its remote', command: 'remote add', script: 'kill -9 $$' },
+  {
+    moment: 'in its first fetch',
+    command: 'fetch',
+    script:
+      'mkdir -p refs/remotes/origin && touch refs/remotes/origin/main.lock refs/remotes/origin/master.lock; kill -9 $$',
+  },
+])('it makes a mirror again after git died $moment', async (row) => {
   const ctx = setupTest();
 
   const widgets = await createGitRepo(ctx.gitEnv, [
     { message: 'start', files: { 'README.md': 'widgets' } },
   ]);
 
+  const [startCommit] = widgets.commits;
+
+  invariant(startCommit !== undefined, 'the repo has a commit');
+
   ctx.remotes.set('acme/widgets', widgets.path);
 
-  // git dies before the mirror has its remote
-  const dying = ctx.buildWorker([], { command: 'remote add', script: 'kill -9 $$' });
+  const dying = ctx.buildWorker([], { command: row.command, script: row.script });
 
   await dying.port.start(buildMockStartRequest({ attemptId: 'at_1' }));
 
@@ -1057,5 +1072,14 @@ test('it makes a mirror again after one that was cut short', async () => {
 
   const started = await restarted.port.start(buildMockStartRequest({ attemptId: 'at_2' }));
 
-  expect(started.kind).toBe('started');
+  expect(started).toStrictEqual({
+    kind: 'started',
+    session: expect.any(String),
+    recorded: {
+      repo: 'acme/widgets',
+      startCommit,
+      sessionId: expect.any(String),
+      modelUsage: '{}',
+    },
+  });
 });
