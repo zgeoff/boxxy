@@ -24,6 +24,7 @@ import type {
 import { describeUnsaved } from '../utils/describe-unsaved.ts';
 import { pickPluginSettings } from '../utils/pick-plugin-settings.ts';
 import { isAttemptMove } from './is-attempt-move.ts';
+import { isAttemptOpen } from './is-attempt-open.ts';
 import { pickBackoff } from './pick-backoff.ts';
 import { pickReadingMove } from './pick-reading-move.ts';
 import { pickStartMove } from './pick-start-move.ts';
@@ -181,7 +182,7 @@ function writeOpenState(
   return input.store.withTransaction(async (transaction) => {
     const current = await readCurrent(transaction, input.attempt.attemptId);
 
-    if (!isOpen(current.state)) {
+    if (!isAttemptOpen(current.state)) {
       return current.state;
     }
 
@@ -205,12 +206,6 @@ async function readCurrent(
   invariant(current, `the attempt ${attemptId} is not in the store`);
 
   return current;
-}
-
-function isOpen(state: AttemptState): boolean {
-  return (
-    state === 'starting' || state === 'reconciling' || state === 'running' || state === 'closing'
-  );
 }
 
 function toEnvelope(attempt: StoredAttempt): Pick<FactDraft, 'item' | 'version' | 'try'> {
@@ -268,7 +263,7 @@ function writeEnd(input: AttemptEndInput, end: AttemptEnd): Promise<AttemptState
   return input.store.withTransaction(async (transaction) => {
     const current = await readCurrent(transaction, input.attempt.attemptId);
 
-    if (!isOpen(current.state)) {
+    if (!isAttemptOpen(current.state)) {
       return current.state;
     }
 

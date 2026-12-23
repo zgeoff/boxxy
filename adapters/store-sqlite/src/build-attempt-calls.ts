@@ -17,6 +17,7 @@ type AttemptCalls = Pick<
   | 'writeAttemptReading'
   | 'readForgettable'
   | 'writeForgotten'
+  | 'writeLateSession'
   | 'writeForgetFailure'
   | 'writeSettle'
   | 'writeReturn'
@@ -118,6 +119,14 @@ export function buildAttemptCalls(db: Kysely<StoreTables>): AttemptCalls {
       await db
         .updateTable('attempts')
         .set({ forgotten_at: write.at })
+        .where('attempt_id', '=', write.attemptId)
+        .execute();
+    },
+
+    writeLateSession: async (write) => {
+      await db
+        .updateTable('attempts')
+        .set({ session: write.session, forgotten_at: null })
         .where('attempt_id', '=', write.attemptId)
         .execute();
     },

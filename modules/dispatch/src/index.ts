@@ -4,6 +4,7 @@ export { readAttempt } from './attempts/read-attempt.ts';
 export { retryRun } from './attempts/retry-run.ts';
 export { shouldReturnLostVersion } from './attempts/should-return-lost-version.ts';
 export { runAttemptTick } from './attempts/run-attempt-tick.ts';
+export { runLateStartStop } from './attempts/run-late-start-stop.ts';
 export { runLostVersionReturn } from './attempts/run-lost-version-return.ts';
 export { runForgets } from './attempts/run-forgets.ts';
 export { writeCancel } from './attempts/write-cancel.ts';
@@ -38,6 +39,7 @@ export type {
   LostVersionReturned,
 } from './attempts/run-lost-version-return.ts';
 
+export type { LateStartStopInput, LateStartStopped } from './attempts/run-late-start-stop.ts';
 export type { ForgetFailure, ForgetsInput } from './attempts/run-forgets.ts';
 export type { CancelInput } from './attempts/write-cancel.ts';
 export type { RetryInput } from './attempts/write-retry.ts';
@@ -88,6 +90,7 @@ export type {
   ItemsRead,
   ItemWrite,
   KeyReturns,
+  LateSessionWrite,
   OutboxCursor,
   OutboxReader,
   PoolBackoff,

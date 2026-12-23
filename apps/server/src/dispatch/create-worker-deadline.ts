@@ -10,6 +10,10 @@ export interface WorkerDeadline<Answer> {
     call: () => Promise<Answer>,
     onLate?: (call: Promise<Answer>) => void,
   ) => Promise<Answer>;
+
+  // each answer that came after its deadline and that no later run has returned yet, by attempt id
+  readonly lateAnswers: ReadonlyMap<string, { readonly answer: Answer }>;
+  readonly removeLateAnswer: (attemptId: string) => void;
 }
 
 export class WorkerLateError extends Error {
@@ -48,6 +52,10 @@ export function createWorkerDeadline<Answer>(clock: Clock): WorkerDeadline<Answe
   };
 
   return {
+    lateAnswers,
+    removeLateAnswer: (attemptId) => {
+      lateAnswers.delete(attemptId);
+    },
     run: async (attemptId, call, onLate) => {
       const kept = lateAnswers.get(attemptId);
 

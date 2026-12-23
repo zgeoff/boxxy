@@ -63,6 +63,13 @@ tick. At or past the deadline, dispatch asks the worker to stop an attempt repor
 reconciling attempt reported as gone. Dispatch can still end the attempt based on a terminal reading
 after the deadline, even if it never recovered the start record.
 
+A start can answer after its attempt has ended, for example after a cancel. Dispatch then stores the
+session, asks the worker to stop it, and asks again on each pass until the stop succeeds. When the
+item has ended, dispatch forgets that session too. Dispatch keeps an unanswered start in memory
+only. When the server restarts before the start answers, dispatch never learns the session, and the
+agent works until its own turn ends. The log names each attempt whose start gave no answer in time,
+so the owner can find the agent on the worker's host and stop it.
+
 ## Settlements and returns
 
 Before parsing an accepted `done` reading under the claimed step's outcome schema, dispatch writes

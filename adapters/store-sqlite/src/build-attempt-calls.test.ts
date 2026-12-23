@@ -160,6 +160,9 @@ async function setupTest() {
     writeForgotten: (attemptId: string, at: number) =>
       store.withTransaction((transaction) => transaction.writeForgotten({ attemptId, at })),
 
+    writeLateSession: (attemptId: string, session: string) =>
+      store.withTransaction((transaction) => transaction.writeLateSession({ attemptId, session })),
+
     writeForgetFailure: (attemptId: string, failure: string, at: number) =>
       store.withTransaction((transaction) =>
         transaction.writeForgetFailure({ attemptId, failure, at }),
@@ -1385,6 +1388,34 @@ test('it reads a forgotten attempt as forgettable no more', async () => {
   const forgettable = await ctx.readForgettable();
 
   expect(forgettable).toStrictEqual([]);
+});
+
+test('it reads a forgotten attempt as forgettable again, with its session, once its start answered late', async () => {
+  const ctx = await setupTest();
+
+  const stopper = createScriptedWorker({ starts: [], readings: [] });
+
+  await ctx.seed.openItem('bx-1');
+
+  const attemptId = await ctx.seed.claimedAttempt('bx-1', 1000);
+
+  await ctx.closeItem('bx-1', 1500);
+  await ctx.tick(stopper, attemptId, 2000);
+  await ctx.writeForgotten(attemptId, 3000);
+  await ctx.writeLateSession(attemptId, 'ses_1');
+
+  const forgettable = await ctx.readForgettable();
+
+  expect(forgettable).toStrictEqual([
+    {
+      attemptId,
+      item: 'bx-1',
+      session: 'ses_1',
+      worker: 'agent',
+      function: null,
+      failure: null,
+    },
+  ]);
 });
 
 test('it keeps an attempt whose forget failed forgettable, with the failure', async () => {

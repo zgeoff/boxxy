@@ -5,6 +5,7 @@ import {
   createEvaluationTimeouts,
   runAttemptTick,
   runForgets,
+  runLateStartStop,
   runLostVersionReturn,
   runRefresh,
   shouldReturnLostVersion,
@@ -146,15 +147,54 @@ export function createDispatcher(dependencies: DispatcherDependencies): Dispatch
     forget: (attempt) => runForget(port, attempt),
   });
 
+  const findTimedPort = (worker: string, runs: string | null): WorkerPort | null => {
+    const port = dependencies.workers.findWorker(worker, runs)?.port;
+
+    return port === undefined ? null : buildTimedPort(port);
+  };
+
+  // Runs after the ticks: an attempt still open takes its start's late answer in a tick, and one that
+  // a tick ended never will. A stop that fails is tried again on the next pass.
+  const runLateStarts = async (): Promise<void> => {
+    for (const [attemptId, late] of starts.lateAnswers) {
+      const stopped = await runLateStartStop({
+        store: dependencies.store,
+        attemptId,
+        outcome: late.answer,
+        findWorker: findTimedPort,
+      });
+
+      if (stopped.kind === 'waiting') {
+        continue;
+      }
+
+      if (stopped.kind === 'failed') {
+        if (loggedStopFailures.get(attemptId) !== stopped.failure) {
+          dependencies.log(
+            `the stop of the attempt ${attemptId} of ${stopped.item} failed: ${stopped.failure}`,
+          );
+        }
+
+        loggedStopFailures.set(attemptId, stopped.failure);
+        continue;
+      }
+
+      starts.removeLateAnswer(attemptId);
+      loggedStopFailures.delete(attemptId);
+
+      if (stopped.kind === 'stopped') {
+        dependencies.log(
+          `the attempt ${attemptId} of ${stopped.item} ended before its start answered; dispatch stopped what it started`,
+        );
+      }
+    }
+  };
+
   const runLostVersion = async (attempt: StoredAttempt): Promise<void> => {
     const returned = await runLostVersionReturn({
       store: dependencies.store,
       attempt,
-      findWorker: (worker, runs) => {
-        const port = dependencies.workers.findWorker(worker, runs)?.port;
-
-        return port === undefined ? null : buildTimedPort(port);
-      },
+      findWorker: findTimedPort,
       now: dependencies.clock.now(),
     });
 
@@ -280,14 +320,12 @@ export function createDispatcher(dependencies: DispatcherDependencies): Dispatch
         );
       }
 
+      await runLogged('the stop of the late starts', runLateStarts);
+
       await runLogged('the forget', async () => {
         const failures = await runForgets({
           store: dependencies.store,
-          findWorker: (worker, runs) => {
-            const port = dependencies.workers.findWorker(worker, runs)?.port;
-
-            return port === undefined ? null : buildTimedPort(port);
-          },
+          findWorker: findTimedPort,
           now: dependencies.clock.now(),
         });
 

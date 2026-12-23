@@ -137,6 +137,56 @@ async function setupTest() {
     return { version, attempt };
   };
 
+  // an attempt whose start has given no answer by its deadline, with the answer to give it, and the
+  // worker's stops and forgets, each as `<call> <session>`
+  const startUnansweredAttempt = async (stops: readonly (Error | 'stopped')[]) => {
+    const version = await putLive();
+
+    const answer = Promise.withResolvers<StartOutcome>();
+    const answers = [...stops];
+    const calls: string[] = [];
+
+    const unanswered = startDispatcher(
+      {
+        start: () => answer.promise,
+        read: () => Promise.resolve({ kind: 'gone' }),
+        stop: (attempt) => {
+          calls.push(`stop ${attempt.session}`);
+
+          const next = answers.shift() ?? 'stopped';
+
+          return next instanceof Error ? Promise.reject(next) : Promise.resolve(next);
+        },
+        forget: (attempt) => {
+          calls.push(`forget ${attempt.session}`);
+
+          return Promise.resolve('forgotten');
+        },
+      },
+      versions,
+      live,
+    );
+
+    let passed = false;
+
+    await fileNote('note-1', version.hash);
+
+    const passing = (async () => {
+      await unanswered.runPass();
+
+      passed = true;
+    })();
+
+    await runClockUntil(clock, () => passed, { maxMs: 120_000 });
+    await passing;
+
+    const [attempt] = await store.withTransaction((transaction) => transaction.readOpenAttempts());
+
+    invariant(attempt, 'the pass opened no attempt');
+
+    return { version, attempt, answer, calls, dispatcher: unanswered };
+  };
+
   return {
     store,
     clock,
@@ -198,7 +248,7 @@ async function setupTest() {
     cancelRun: (item: string, key: string, liveHash: string) =>
       cancelRun({ store, item, key, live: liveHash, now: clock.now() }),
 
-    seed: { openAttempt: startOpenAttempt },
+    seed: { openAttempt: startOpenAttempt, unansweredAttempt: startUnansweredAttempt },
 
     readAttemptState: async (attemptId: string) => {
       const attempt = await store.withTransaction((transaction) =>
@@ -1221,4 +1271,109 @@ test('it stops a cancelled attempt whose reads never answer', async () => {
   const state = await ctx.readAttemptState(open.attempt.attemptId);
 
   expect(state).toBe('cancelled');
+});
+
+test('it stops the session of a start that answers once its cancelled attempt has ended, and only once', async () => {
+  const ctx = await setupTest();
+  const late = await ctx.seed.unansweredAttempt([]);
+
+  await ctx.cancelRun('note-1', 'draft/1', late.version.hash);
+  await late.dispatcher.runPass();
+
+  late.answer.resolve({ kind: 'started', session: 'ses_1', recorded: {} });
+
+  await late.answer.promise;
+
+  await late.dispatcher.runPass();
+  await late.dispatcher.runPass();
+
+  const state = await ctx.readAttemptState(late.attempt.attemptId);
+
+  expect({ state, calls: late.calls }).toStrictEqual({
+    state: 'cancelled',
+    calls: ['stop null', 'stop ses_1'],
+  });
+});
+
+test('it stops the session of a start that answers late, just before the pass that ends its cancelled attempt', async () => {
+  const ctx = await setupTest();
+  const late = await ctx.seed.unansweredAttempt([]);
+
+  await ctx.cancelRun('note-1', 'draft/1', late.version.hash);
+
+  late.answer.resolve({ kind: 'started', session: 'ses_1', recorded: {} });
+
+  await late.answer.promise;
+
+  await late.dispatcher.runPass();
+
+  const state = await ctx.readAttemptState(late.attempt.attemptId);
+
+  expect({ state, calls: late.calls }).toStrictEqual({
+    state: 'cancelled',
+    calls: ['stop null', 'stop ses_1'],
+  });
+});
+
+test('it stops and forgets the session of a start that answers once its closed item is forgotten', async () => {
+  const ctx = await setupTest();
+  const late = await ctx.seed.unansweredAttempt([]);
+
+  await ctx.closeItem('note-1', late.version.hash);
+  await late.dispatcher.runPass();
+
+  late.answer.resolve({ kind: 'started', session: 'ses_1', recorded: {} });
+
+  await late.answer.promise;
+
+  await late.dispatcher.runPass();
+
+  expect(late.calls).toStrictEqual(['stop null', 'forget null', 'stop ses_1', 'forget ses_1']);
+});
+
+test('it logs a failed stop of a late start once, and stops the session on a later pass', async () => {
+  const ctx = await setupTest();
+
+  const down = new Error('the host is down');
+
+  const late = await ctx.seed.unansweredAttempt(['stopped', down, down]);
+
+  await ctx.cancelRun('note-1', 'draft/1', late.version.hash);
+  await late.dispatcher.runPass();
+
+  late.answer.resolve({ kind: 'started', session: 'ses_1', recorded: {} });
+
+  await late.answer.promise;
+
+  await late.dispatcher.runPass();
+  await late.dispatcher.runPass();
+  await late.dispatcher.runPass();
+  await late.dispatcher.runPass();
+
+  const id = late.attempt.attemptId;
+
+  expect({ calls: late.calls, logs: ctx.logs }).toStrictEqual({
+    calls: ['stop null', 'stop ses_1', 'stop ses_1', 'stop ses_1'],
+    logs: [
+      `the start of the attempt ${id} has given no answer yet; dispatch goes on without it`,
+      `the stop of the attempt ${id} of note-1 failed: the host is down`,
+      `the attempt ${id} of note-1 ended before its start answered; dispatch stopped what it started`,
+    ],
+  });
+});
+
+test('it stops nothing for a late start that the worker refused', async () => {
+  const ctx = await setupTest();
+  const late = await ctx.seed.unansweredAttempt([]);
+
+  await ctx.cancelRun('note-1', 'draft/1', late.version.hash);
+  await late.dispatcher.runPass();
+
+  late.answer.resolve({ kind: 'refused', cause: 'capacity', reason: 'the host is full' });
+
+  await late.answer.promise;
+
+  await late.dispatcher.runPass();
+
+  expect(late.calls).toStrictEqual(['stop null']);
 });
