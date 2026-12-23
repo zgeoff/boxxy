@@ -211,7 +211,7 @@ test('it keeps the version of each fact that a hosted reporter has yet to be off
 test.each([
   { version: 'v-saved', saved: true },
   { version: 'v-removed', saved: false },
-])('#readVersionSaved answers $saved for the version $version', async (row) => {
+])('it answers $saved when asked whether it holds the version $version', async (row) => {
   const ctx = await setupTest();
 
   await ctx.writeLiveVersion('v-removed');

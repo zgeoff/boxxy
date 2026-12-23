@@ -110,7 +110,7 @@ test('it passes the facts of a version the server no longer keeps, and delivers 
       },
     ],
     logs: [
-      'the reporter chat-message is sent none of the facts of the version v-removed, which the server no longer keeps',
+      "the server no longer keeps the version v-removed, so it sends the reporter chat-message no more of that version's facts",
     ],
   });
 });

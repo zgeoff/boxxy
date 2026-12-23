@@ -23,23 +23,21 @@ export function makeBindingsReader(
 
     invariant(key !== null, `the fact ${fact.sequence} names no item`);
 
-    const item = await dependencies.store.withTransaction((transaction) =>
-      transaction.readItem(key),
-    );
+    const read = await dependencies.store.withTransaction(async (transaction) => ({
+      item: await transaction.readItem(key),
+      isSaved: await transaction.readVersionSaved(fact.version),
+    }));
 
-    invariant(item, `the fact ${fact.sequence} names an item the store lacks`);
+    invariant(read.item, `the fact ${fact.sequence} names an item the store lacks`);
 
+    // looked up after the read, because a put can load the version while the store answers
     const version = dependencies.findVersion(fact.version);
 
     if (version !== null) {
-      return collectDeliveryBindings({ fact, item, version, reporter });
+      return collectDeliveryBindings({ fact, item: read.item, version, reporter });
     }
 
-    const isSaved = await dependencies.store.withTransaction((transaction) =>
-      transaction.readVersionSaved(fact.version),
-    );
-
-    if (isSaved) {
+    if (read.isSaved) {
       throw new Error(`the server has not loaded the version ${fact.version}`);
     }
 
@@ -49,7 +47,7 @@ export function makeBindingsReader(
       logged.add(skipped);
 
       dependencies.log(
-        `the reporter ${reporter} is sent none of the facts of the version ${fact.version}, which the server no longer keeps`,
+        `the server no longer keeps the version ${fact.version}, so it sends the reporter ${reporter} no more of that version's facts`,
       );
     }
 
