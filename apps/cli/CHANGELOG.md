@@ -2,21 +2,21 @@
 
 ## [0.13.4](https://github.com/zgeoff/boxxy/compare/@boxxy/cli@0.13.3...@boxxy/cli@0.13.4) (2026-12-23)
 
-
 ### Performance Improvements
 
-* **store:** stop each dispatch pass from scanning every item ([#622](https://github.com/zgeoff/boxxy/issues/622)) ([a006165](https://github.com/zgeoff/boxxy/commit/a0061650ce1e0c7315d4c29b9d621a2aa2338912))
-
+- **store:** stop each dispatch pass from scanning every item
+  ([#622](https://github.com/zgeoff/boxxy/issues/622))
+  ([a006165](https://github.com/zgeoff/boxxy/commit/a0061650ce1e0c7315d4c29b9d621a2aa2338912))
 
 ### Dependencies
 
-* The following workspace dependencies were updated
-  * dependencies
-    * @boxxy/bundler-bun bumped to 0.13.4
-    * @boxxy/contract bumped to 0.13.4
-    * @boxxy/engine bumped to 0.13.4
-    * @boxxy/model bumped to 0.13.4
-    * @boxxy/versions bumped to 0.13.4
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/bundler-bun bumped to 0.13.4
+    - @boxxy/contract bumped to 0.13.4
+    - @boxxy/engine bumped to 0.13.4
+    - @boxxy/model bumped to 0.13.4
+    - @boxxy/versions bumped to 0.13.4
 
 ## [0.13.3](https://github.com/zgeoff/boxxy/compare/@boxxy/cli@0.13.2...@boxxy/cli@0.13.3) (2026-12-22)
 
