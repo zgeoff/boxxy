@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.14.2](https://github.com/zgeoff/boxxy/compare/@boxxy/cli@0.14.1...@boxxy/cli@0.14.2) (2026-12-23)
+
+
+### Bug Fixes
+
+* trust a git folder only once git has finished it ([#641](https://github.com/zgeoff/boxxy/issues/641)) ([6d000d8](https://github.com/zgeoff/boxxy/commit/6d000d82dd9898b1eb53a32baeeb630c6a645f96))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @boxxy/bundler-bun bumped to 0.14.2
+    * @boxxy/contract bumped to 0.14.2
+    * @boxxy/engine bumped to 0.14.2
+    * @boxxy/model bumped to 0.14.2
+    * @boxxy/versions bumped to 0.14.2
+
 ## [0.14.1](https://github.com/zgeoff/boxxy/compare/@boxxy/cli@0.14.0...@boxxy/cli@0.14.1) (2026-12-23)
 
 ### Miscellaneous Chores
