@@ -95,7 +95,6 @@
     "ci:pack-packages": "bun scripts/pack/write-package-tarballs.ts",
     "render:cli": "bun scripts/cli/write-cli-snapshot.ts && oxfmt apps/cli/cli.json",
     "render:contract": "bun scripts/contract/write-contract-snapshot.ts && oxfmt libs/contract/contract.json",
-    "test:e2e": "rig e2e",
     "verify": "bun scripts/verify/verify.ts",
     "verify:lint": "bun scripts/verify/verify.ts lint"
   },
