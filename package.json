@@ -40,7 +40,7 @@
       "@zgeoff/format-codemod": "0.4.2",
       "@zgeoff/kysely-bun-sqlite": "0.5.4",
       "@zgeoff/mcp-auth": "0.5.7",
-      "@zgeoff/orpc-cli": "0.5.0",
+      "@zgeoff/orpc-cli": "0.5.7",
       "@zgeoff/oxfmt-config": "0.1.2",
       "@zgeoff/oxlint-config": "0.16.17",
       "@zgeoff/rig": "0.3.21",
