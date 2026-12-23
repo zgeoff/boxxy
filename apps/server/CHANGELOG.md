@@ -2,27 +2,27 @@
 
 ## [0.14.4](https://github.com/zgeoff/boxxy/compare/@boxxy/server@0.14.3...@boxxy/server@0.14.4) (2026-12-23)
 
-
 ### Bug Fixes
 
-* **server:** let a new reporter pass facts of removed versions ([#640](https://github.com/zgeoff/boxxy/issues/640)) ([5474fa3](https://github.com/zgeoff/boxxy/commit/5474fa37bfa0815d613b0a87cb67c4039bc156e5))
-
+- **server:** let a new reporter pass facts of removed versions
+  ([#640](https://github.com/zgeoff/boxxy/issues/640))
+  ([5474fa3](https://github.com/zgeoff/boxxy/commit/5474fa37bfa0815d613b0a87cb67c4039bc156e5))
 
 ### Dependencies
 
-* The following workspace dependencies were updated
-  * dependencies
-    * @boxxy/auth-oauth bumped to 0.14.4
-    * @boxxy/auth-token bumped to 0.14.4
-    * @boxxy/bundler-bun bumped to 0.14.4
-    * @boxxy/contract bumped to 0.14.4
-    * @boxxy/dispatch bumped to 0.14.4
-    * @boxxy/engine bumped to 0.14.4
-    * @boxxy/evaluator-subprocess bumped to 0.14.4
-    * @boxxy/kit bumped to 0.14.4
-    * @boxxy/model bumped to 0.14.4
-    * @boxxy/store-sqlite bumped to 0.14.4
-    * @boxxy/versions bumped to 0.14.4
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/auth-oauth bumped to 0.14.4
+    - @boxxy/auth-token bumped to 0.14.4
+    - @boxxy/bundler-bun bumped to 0.14.4
+    - @boxxy/contract bumped to 0.14.4
+    - @boxxy/dispatch bumped to 0.14.4
+    - @boxxy/engine bumped to 0.14.4
+    - @boxxy/evaluator-subprocess bumped to 0.14.4
+    - @boxxy/kit bumped to 0.14.4
+    - @boxxy/model bumped to 0.14.4
+    - @boxxy/store-sqlite bumped to 0.14.4
+    - @boxxy/versions bumped to 0.14.4
 
 ## [0.14.3](https://github.com/zgeoff/boxxy/compare/@boxxy/server@0.14.2...@boxxy/server@0.14.3) (2026-12-23)
 
