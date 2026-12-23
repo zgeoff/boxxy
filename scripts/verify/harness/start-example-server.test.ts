@@ -116,15 +116,15 @@ test('it lets the owner register a client and get an enrollment link through the
 
   const added = await ctx.boxxy([
     'auth',
-    'clients',
+    'client',
     'add',
     'Notes app',
     '--redirect-uri',
     'https://notes.example/callback',
   ]);
 
-  const enrolled = await ctx.boxxy(['auth', 'enroll']);
-  const listed = await ctx.boxxy(['auth', 'clients', 'list']);
+  const enrolled = await ctx.boxxy(['auth', 'passkey', 'enroll']);
+  const listed = await ctx.boxxy(['auth', 'client', 'list']);
 
   const doorOrigin = new URL(ctx.server.mcpURL).origin;
 

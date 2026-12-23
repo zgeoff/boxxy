@@ -58,7 +58,7 @@ export function buildCLIConfig(local: LocalCommands, streams: StreamCommands) {
   };
 
   const addClient: Extra = {
-    description: findCLIDescription(contract.auth.addClient)?.description ?? '',
+    description: findCLIDescription(contract.auth.client.add)?.description ?? '',
     args: {
       name: {
         type: 'positional',
@@ -76,7 +76,7 @@ export function buildCLIConfig(local: LocalCommands, streams: StreamCommands) {
       const [name] = context.positionals;
       const redirectURIs = readRedirectURIs(context.values['redirect-uri']);
 
-      const output = await context.client.auth.addClient({ name: name ?? '', redirectURIs });
+      const output = await context.client.auth.client.add({ name: name ?? '', redirectURIs });
 
       return { kind: 'ok', output };
     },
@@ -110,15 +110,13 @@ export function buildCLIConfig(local: LocalCommands, streams: StreamCommands) {
       check: { hidden: true },
       'deployment.plan': { hidden: true },
       'draft.put': { hidden: true },
-      'auth.addClient': { hidden: true },
-      'auth.enroll': {
+      'auth.client.add': { hidden: true },
+      'auth.passkey.enroll': {
         human: (output) =>
           `Enrollment link: ${output.link}\nToken: ${output.token}\nOpen the link in your browser now and enter the token when it asks. The token enrolls one passkey and expires soon.`,
       },
-      'auth.listClients': { command: ['auth', 'clients', 'list'] },
-      'auth.removeClient': { command: ['auth', 'clients', 'remove'], positionals: ['client'] },
-      'auth.listGrants': { command: ['auth', 'grants', 'list'] },
-      'auth.revokeGrant': { command: ['auth', 'grants', 'revoke'], positionals: ['grant'] },
+      'auth.client.remove': { positionals: ['client'] },
+      'auth.grant.remove': { positionals: ['grant'] },
       'history.pull': { positionals: ['item'] },
       'item.get': { positionals: ['item'] },
       'item.why': { command: ['why'], positionals: ['item'], human: formatWhy },
@@ -129,7 +127,7 @@ export function buildCLIConfig(local: LocalCommands, streams: StreamCommands) {
       check,
       plan,
       'draft put': draftPut,
-      'auth clients add': addClient,
+      'auth client add': addClient,
       'item watch': watch,
     },
   } satisfies CLIConfig<typeof contract>;

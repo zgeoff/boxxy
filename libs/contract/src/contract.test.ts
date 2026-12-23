@@ -36,12 +36,12 @@ test.each([
   ['run.retry', 'write', false],
   ['run.cancel', 'write', false],
   ['versions.put', 'write', false],
-  ['auth.enroll', 'write', false],
-  ['auth.addClient', 'write', false],
-  ['auth.listClients', 'read', false],
-  ['auth.removeClient', 'write', false],
-  ['auth.listGrants', 'read', false],
-  ['auth.revokeGrant', 'write', false],
+  ['auth.passkey.enroll', 'write', false],
+  ['auth.client.add', 'write', false],
+  ['auth.client.list', 'read', false],
+  ['auth.client.remove', 'write', false],
+  ['auth.grant.list', 'read', false],
+  ['auth.grant.remove', 'write', false],
 ] as const)(
   'it gives the procedure %s the effect %s and its local-only mark',
   (name, effect, localOnly) => {
@@ -85,12 +85,12 @@ test.each(Object.keys(procedures).filter((name) => name.startsWith('auth.')))(
 
 test('it names every procedure in the table that middleware reads by name', () => {
   expect(Object.keys(procedures).toSorted()).toStrictEqual([
-    'auth.addClient',
-    'auth.enroll',
-    'auth.listClients',
-    'auth.listGrants',
-    'auth.removeClient',
-    'auth.revokeGrant',
+    'auth.client.add',
+    'auth.client.list',
+    'auth.client.remove',
+    'auth.grant.list',
+    'auth.grant.remove',
+    'auth.passkey.enroll',
     'build',
     'check',
     'deployment.plan',
@@ -126,12 +126,12 @@ test('it generates one CLI command per procedure, and skips only item.watch, who
 
   expect(snapshotSchema.parse(JSON.parse(text))).toStrictEqual({
     commands: {
-      'auth add-client': { path: 'auth.addClient' },
-      'auth enroll': { path: 'auth.enroll' },
-      'auth list-clients': { path: 'auth.listClients' },
-      'auth list-grants': { path: 'auth.listGrants' },
-      'auth remove-client': { path: 'auth.removeClient' },
-      'auth revoke-grant': { path: 'auth.revokeGrant' },
+      'auth client add': { path: 'auth.client.add' },
+      'auth passkey enroll': { path: 'auth.passkey.enroll' },
+      'auth client list': { path: 'auth.client.list' },
+      'auth grant list': { path: 'auth.grant.list' },
+      'auth client remove': { path: 'auth.client.remove' },
+      'auth grant remove': { path: 'auth.grant.remove' },
       build: { path: 'build' },
       check: { path: 'check' },
       'deployment plan': { path: 'deployment.plan' },
@@ -176,12 +176,12 @@ test.each([
   'run.retry',
   'run.cancel',
   'versions.put',
-  'auth.enroll',
-  'auth.addClient',
-  'auth.listClients',
-  'auth.removeClient',
-  'auth.listGrants',
-  'auth.revokeGrant',
+  'auth.passkey.enroll',
+  'auth.client.add',
+  'auth.client.list',
+  'auth.client.remove',
+  'auth.grant.list',
+  'auth.grant.remove',
 ])('it declares call_refused on the procedure %s', (name) => {
   const procedure = getProcedureContractOrThrow(contract, name.split('.'));
 
@@ -239,9 +239,9 @@ test.each([
   ['item.watch', { awaiting: true, ended: true }],
   ['item.watch', { awaiting: true, since: 3 }],
   ['item.watch', { ended: true, since: -1 }],
-  ['auth.addClient', { name: 'Notes app', redirectURIs: [] }],
-  ['auth.addClient', { name: '', redirectURIs: ['https://notes.example/callback'] }],
-  ['auth.removeClient', { client: '' }],
+  ['auth.client.add', { name: 'Notes app', redirectURIs: [] }],
+  ['auth.client.add', { name: '', redirectURIs: ['https://notes.example/callback'] }],
+  ['auth.client.remove', { client: '' }],
 ])('it refuses an input to %s that breaks its schema', async (name, input) => {
   const procedure = getProcedureContractOrThrow(contract, name.split('.'));
   const [schema] = procedure['~orpc'].inputSchemas ?? [];
@@ -422,8 +422,8 @@ test.each([
     },
   ],
   ['item.send', { item: 'item-388', message: 'goAhead', sequence: 4411 }],
-  ['auth.enroll', { token: 'tok_91', link: 'https://boxxy.example/enroll?token=tok_91' }],
-  ['auth.revokeGrant', { revoked: false }],
+  ['auth.passkey.enroll', { token: 'tok_91', link: 'https://boxxy.example/enroll?token=tok_91' }],
+  ['auth.grant.remove', { revoked: false }],
 ])('it passes a designed output of %s through unchanged', async (name, output) => {
   const procedure = getProcedureContractOrThrow(contract, name.split('.'));
   const [schema] = procedure['~orpc'].outputSchemas ?? [];

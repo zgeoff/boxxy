@@ -222,7 +222,7 @@ test('it lists no auth tool, and refuses the auth procedures on /rpc to a token 
 
   expect(names.filter((name) => name.includes('auth'))).toStrictEqual([]);
 
-  await expect(ctx.client(owner.token).auth.enroll({})).rejects.toMatchObject({
+  await expect(ctx.client(owner.token).auth.passkey.enroll({})).rejects.toMatchObject({
     code: 'door_token_refused',
   });
 });

@@ -40,8 +40,9 @@ ending after sequence N, so a restart misses nothing. To read what an ended item
 [flow replay doc](../../docs/architecture/work/flow-replay.md#watching-the-items-that-end). Add
 `--human` for a readable line per event. Before you manage the public door's passkeys, clients and
 grants with `boxxy auth`, read the
-[access control doc](../../docs/architecture/system/access-control.md#managing-the-public-door). Run
-`boxxy auth --help` for the commands.
+[access control doc](../../docs/architecture/system/access-control.md#managing-the-public-door). To
+see the command groups, run `boxxy auth --help`. To see the commands in a group, add its name, as in
+`boxxy auth client --help`.
 
 ## Features
 
