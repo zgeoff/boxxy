@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.14.0](https://github.com/zgeoff/boxxy/compare/@boxxy/github@0.13.4...@boxxy/github@0.14.0) (2026-12-23)
+
+
+### ⚠ BREAKING CHANGES
+
+* **github:** move the tests to the shared github fake ([#626](https://github.com/zgeoff/boxxy/issues/626))
+
+### Tests
+
+* **github:** move the tests to the shared github fake ([#626](https://github.com/zgeoff/boxxy/issues/626)) ([5214010](https://github.com/zgeoff/boxxy/commit/5214010adfc99a789f6331df6f83bf1b92984f77))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @boxxy/kit bumped to 0.14.0
+    * @boxxy/model bumped to 0.14.0
+
 ## [0.13.4](https://github.com/zgeoff/boxxy/compare/@boxxy/github@0.13.3...@boxxy/github@0.13.4) (2026-12-23)
 
 ### Miscellaneous Chores
