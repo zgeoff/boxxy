@@ -2,18 +2,18 @@
 
 ## [0.14.6](https://github.com/zgeoff/boxxy/compare/@boxxy/github@0.14.5...@boxxy/github@0.14.6) (2026-12-23)
 
-
 ### Bug Fixes
 
-* **github:** stop a green check from hiding a red one ([#636](https://github.com/zgeoff/boxxy/issues/636)) ([4e24c7e](https://github.com/zgeoff/boxxy/commit/4e24c7edd07a4bd5224282fbca9f7ecb9f129077))
-
+- **github:** stop a green check from hiding a red one
+  ([#636](https://github.com/zgeoff/boxxy/issues/636))
+  ([4e24c7e](https://github.com/zgeoff/boxxy/commit/4e24c7edd07a4bd5224282fbca9f7ecb9f129077))
 
 ### Dependencies
 
-* The following workspace dependencies were updated
-  * dependencies
-    * @boxxy/kit bumped to 0.14.6
-    * @boxxy/model bumped to 0.14.6
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/kit bumped to 0.14.6
+    - @boxxy/model bumped to 0.14.6
 
 ## [0.14.5](https://github.com/zgeoff/boxxy/compare/@boxxy/github@0.14.4...@boxxy/github@0.14.5) (2026-12-23)
 
