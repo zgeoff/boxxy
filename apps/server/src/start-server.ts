@@ -167,7 +167,7 @@ export async function startServer(parts: ServerParts): Promise<RunningServer> {
     store: parts.store,
     sinks: parts.plugins.flatMap((plugin) => plugin.sinks ?? []),
     reporters: parts.plugins.flatMap((plugin) => Object.values(plugin.reporters ?? {})),
-    readBindings: makeBindingsReader(parts.store, versions.find),
+    readBindings: makeBindingsReader({ store: parts.store, findVersion: versions.find, log }),
     batchSize: outboxBatchSize,
     log,
   });

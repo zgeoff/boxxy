@@ -8,7 +8,7 @@ import type { StoreTables } from '../types.ts';
 
 type VersionCalls = Pick<
   StoreTransaction,
-  'writeLiveVersion' | 'readKeptVersions' | 'removeUnusedVersions'
+  'writeLiveVersion' | 'readKeptVersions' | 'readVersionSaved' | 'removeUnusedVersions'
 >;
 
 // The store's calls on saved versions, inside one transaction.
@@ -52,6 +52,16 @@ export function buildVersionCalls(db: Kysely<StoreTables>): VersionCalls {
         },
         live: row.live === 1,
       }));
+    },
+
+    readVersionSaved: async (hash) => {
+      const row = await db
+        .selectFrom('versions')
+        .select('hash')
+        .where('hash', '=', hash)
+        .executeTakeFirst();
+
+      return row !== undefined;
     },
 
     removeUnusedVersions: async (reporters) => {
