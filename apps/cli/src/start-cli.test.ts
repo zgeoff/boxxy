@@ -1088,6 +1088,29 @@ test('it sends the server only the working tree files in the body of `boxxy draf
   });
 });
 
+test('it sends nothing from a worktree whose git folder is out of reach', async () => {
+  const ctx = setupTest();
+  let requests = 0;
+
+  const standIn = startStandInServer({}, () => {
+    requests += 1;
+  });
+
+  await Bun.write(path.join(ctx.root, '.git'), 'gitdir: /tmp/boxxy-test-missing/worktrees/x\n');
+  await Bun.write(path.join(ctx.root, 'deployment.ts'), 'export default 1;');
+
+  const result = await ctx.run(['draft', 'put'], standIn.url);
+
+  expect({ ...result, requests }).toStrictEqual({
+    exitCode: 4,
+    stdout: '',
+    stderr: expect.stringContaining(
+      `git could not list the files of the repo at ${path.join(ctx.root, '.git')}, so nothing was sent`,
+    ),
+    requests: 0,
+  });
+});
+
 test('it refuses `boxxy draft put --base-commit` as a usage error that names the flag', async () => {
   const ctx = setupTest();
   const received: unknown[] = [];

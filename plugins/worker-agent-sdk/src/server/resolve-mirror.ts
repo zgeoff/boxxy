@@ -1,4 +1,4 @@
-import { mkdir } from 'node:fs/promises';
+import { mkdir, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { probeFolder } from './probe-folder.ts';
 import { runGit } from './run-git.ts';
@@ -13,9 +13,14 @@ export async function resolveMirror(git: GitAccess, repo: string): Promise<strin
   const made = await probeFolder(mirror);
 
   if (!made) {
-    await mkdir(mirror, { recursive: true });
-    await runGit(git, mirror, ['init', '--quiet', '--bare']);
-    await runGit(git, mirror, ['remote', 'add', 'origin', git.toRemoteURL(repo)]);
+    // made under another name, so a mirror cut short before it has its remote is made again
+    const partial = `${mirror}.partial`;
+
+    await rm(partial, { recursive: true, force: true });
+    await mkdir(partial, { recursive: true });
+    await runGit(git, partial, ['init', '--quiet', '--bare']);
+    await runGit(git, partial, ['remote', 'add', 'origin', git.toRemoteURL(repo)]);
+    await rename(partial, mirror);
   }
 
   await runGit(git, mirror, ['fetch', '--quiet', '--prune', 'origin']);

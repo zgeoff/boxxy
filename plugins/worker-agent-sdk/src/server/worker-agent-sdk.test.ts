@@ -24,6 +24,11 @@ import { getSkillsPluginPath } from './get-skills-plugin-path.ts';
 import { getWorktreePath } from './get-worktree-path.ts';
 import { workerAgentSdk } from './worker-agent-sdk.ts';
 
+interface CutShort {
+  readonly command: string;
+  readonly script: string;
+}
+
 function setupTest() {
   const work = createTempDir('worker-agent-sdk');
   const root = path.join(work.path, 'root');
@@ -56,7 +61,10 @@ function setupTest() {
     gitEnv,
     remotes,
     spawned,
-    buildWorker: (scripts: readonly QueryScript[]) => {
+
+    // `cutShort` names a git command and the shell script that runs in its place, with git's words
+    // as its arguments
+    buildWorker: (scripts: readonly QueryScript[], cutShort: CutShort | null = null) => {
       const stub = buildStubQuery(scripts);
 
       const plugin = workerAgentSdk(config, {
@@ -66,7 +74,12 @@ function setupTest() {
         spawn: (argv, options) => {
           spawned.push(argv.slice(0, 2).join(' '));
 
-          return startSpawn(argv, options);
+          const words =
+            cutShort !== null && argv.slice(1).join(' ').startsWith(cutShort.command)
+              ? ['sh', '-c', cutShort.script, ...argv]
+              : argv;
+
+          return startSpawn(words, options);
         },
         toRemoteURL: (repo) => remotes.get(repo) ?? path.join(work.path, 'missing', repo),
       });
@@ -972,4 +985,77 @@ test('it starts git through the spawn it is given', async () => {
   await ctx.readEnd(worker.port, { attemptId: 'at_1', session: started.session });
 
   expect(ctx.spawned).toContain('git fetch');
+});
+
+test('it checks a skills source out again after a checkout that was cut short', async () => {
+  const ctx = setupTest();
+
+  const skills = await createGitRepo(ctx.gitEnv, [
+    { message: 'pinned', files: { 'skills/review/SKILL.md': 'Review the change.' } },
+  ]);
+
+  const [ref] = skills.commits;
+
+  invariant(ref !== undefined, 'the skills source has a commit');
+
+  ctx.remotes.set('acme/skills', skills.path);
+
+  const buildRequest = (attemptId: string) =>
+    buildMockStartRequest({
+      attemptId,
+      context: { item: 'bx-1', title: 'Fix', fields: {} },
+      settings: {
+        agent: 'builder',
+        model: 'claude-sonnet-4-5',
+        effort: 'high',
+        prompt: 'prompts/build.md',
+        tools: ['Read'],
+        skills: ['review'],
+      },
+      pluginSettings: { skills: { source: 'acme/skills', ref } },
+    });
+
+  // git dies once it has written part of a file into the folder it was given
+  const dying = ctx.buildWorker([], {
+    command: 'worktree add',
+    script:
+      'mkdir -p "$5/skills/review" && printf "Review" > "$5/skills/review/SKILL.md"; kill -9 $$',
+  });
+
+  await dying.port.start(buildRequest('at_1'));
+
+  // the server after a restart
+  const restarted = ctx.buildWorker([{ messages: [buildMockSessionResult()] }]);
+
+  const started = await restarted.port.start(buildRequest('at_2'));
+
+  const skillsPlugin = getSkillsPluginPath(ctx.root, 'at_2');
+  const skill = readFileSync(path.join(skillsPlugin, 'skills', 'review', 'SKILL.md'), 'utf8');
+
+  expect({ kind: started.kind, skill }).toStrictEqual({
+    kind: 'started',
+    skill: 'Review the change.',
+  });
+});
+
+test('it makes a mirror again after one that was cut short', async () => {
+  const ctx = setupTest();
+
+  const widgets = await createGitRepo(ctx.gitEnv, [
+    { message: 'start', files: { 'README.md': 'widgets' } },
+  ]);
+
+  ctx.remotes.set('acme/widgets', widgets.path);
+
+  // git dies before the mirror has its remote
+  const dying = ctx.buildWorker([], { command: 'remote add', script: 'kill -9 $$' });
+
+  await dying.port.start(buildMockStartRequest({ attemptId: 'at_1' }));
+
+  // the server after a restart
+  const restarted = ctx.buildWorker([{ messages: [buildMockSessionResult()] }]);
+
+  const started = await restarted.port.start(buildMockStartRequest({ attemptId: 'at_2' }));
+
+  expect(started.kind).toBe('started');
 });

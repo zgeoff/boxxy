@@ -1,8 +1,10 @@
+import path from 'node:path';
 import { createBunBundler } from '@boxxy/bundler-bun';
 import { ORPCError, createORPCClient } from '@orpc/client';
 import { RPCLink } from '@orpc/client/fetch';
 import type { CLIIO, ExitCode } from '@zgeoff/orpc-cli';
 import { runBoxxyCLI } from './commands/run-boxxy-cli.ts';
+import { readGitEntryPath } from './local/read-git-entry-path.ts';
 import { readPluginEntries } from './local/read-plugin-entries.ts';
 import { readWorkingTree } from './local/read-working-tree.ts';
 import type { BoxxyClient } from './types.ts';
@@ -82,9 +84,16 @@ async function readGitPaths(root: string): Promise<readonly string[] | null> {
     return stdout.split('\0').filter((relative) => relative !== '');
   }
 
-  if (stderr.includes('not a git repository')) {
+  const entry = readGitEntryPath(path.resolve(root));
+
+  // git gives this message for a broken repo too, whose ignored files must not reach the server
+  if (entry === null && stderr.includes('not a git repository')) {
     return null;
   }
 
-  throw new Error(`git could not list the working tree's files: ${stderr.trim()}`);
+  const place = entry === null ? '' : ` of the repo at ${entry}`;
+
+  throw new Error(
+    `git could not list the files${place}, so nothing was sent, because boxxy can't tell which files git ignores: ${stderr.trim()}`,
+  );
 }
