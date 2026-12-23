@@ -1,6 +1,6 @@
 import type { Mergeable, PullRequestReading, PullRequestRef, Unreadable } from '../types.ts';
 import { collectCheckStates } from './collect-check-states.ts';
-import type { CheckRunRow, CommitStatusRow } from './collect-check-states.ts';
+import type { CheckRunRow, CommitStatusRow, WorkflowRunRow } from './collect-check-states.ts';
 import { collectRequiredChecks } from './collect-required-checks.ts';
 import { githubLimits } from './constants.ts';
 import type { GithubClient } from './create-github-client.ts';
@@ -9,12 +9,13 @@ import { githubSchemas } from './github-schemas.ts';
 import { toBranchPath } from './to-branch-path.ts';
 
 // Reads the pull request, and for an open one at every head in `heads` the checks at its head and
-// the checks its base branch requires. A merged pull request is one with a merge time; GitHub
-// reports it as `closed`.
+// the checks its base branch requires, which join the ones `checks` names. A merged pull request is
+// one with a merge time; GitHub reports it as `closed`.
 export async function readPullRequest(
   client: GithubClient,
   ref: PullRequestRef,
   heads: readonly string[],
+  checks: readonly string[],
 ): Promise<PullRequestReading | Unreadable> {
   const pullRequest = await client.readJson(
     `/repos/${ref.repo}/pulls/${ref.number}`,
@@ -50,11 +51,21 @@ export async function readPullRequest(
     readRequiredChecks(client, ref.repo, pullRequest.base.ref),
   ]);
 
+  const strict = collectCheckStates(checkRuns, statuses, []);
+
+  // Only a required check that isn't green, in several suites of one App, can depend on which
+  // run is newer.
+  const isUnsure = [...checks, ...baseRequired].some(
+    (name) => strict[name] !== 'success' && hasSharedApp(checkRuns, name),
+  );
+
+  const workflowRuns = isUnsure ? await readWorkflowRuns(client, ref.repo, read.head) : [];
+
   return {
     ...read,
     state: 'open',
     mergeable: pickMergeable(pullRequest.mergeable),
-    checks: collectCheckStates(checkRuns, statuses),
+    checks: collectCheckStates(checkRuns, statuses, workflowRuns),
     baseRequired,
   };
 }
@@ -84,6 +95,7 @@ async function readCheckRuns(
       ...answer.check_runs.map((run) => ({
         id: run.id,
         appID: run.app?.id ?? null,
+        suiteID: run.check_suite?.id ?? null,
         name: run.name,
         status: run.status,
         conclusion: run.conclusion,
@@ -152,6 +164,67 @@ async function readRequiredChecks(
   }
 
   return collectRequiredChecks(rules, found);
+}
+
+// whether one App ran the check in more than one suite
+function hasSharedApp(checkRuns: readonly CheckRunRow[], name: string): boolean {
+  const named = checkRuns.filter((run) => run.name === name);
+
+  return named.some((run) =>
+    named.some((other) => other.appID === run.appID && other.suiteID !== run.suiteID),
+  );
+}
+
+// The runs of every workflow at the head, which name the workflow and the event of each check suite.
+async function readWorkflowRuns(
+  client: GithubClient,
+  repo: string,
+  head: string,
+): Promise<WorkflowRunRow[]> {
+  const path = `/repos/${repo}/actions/runs`;
+  const runs: WorkflowRunRow[] = [];
+
+  for (let page = 1; page <= githubLimits.maxCheckPages; page += 1) {
+    const query = `head_sha=${head}&per_page=${githubLimits.pageSize}&page=${page}`;
+
+    const answer = await readWorkflowRunPage(client, repo, `${path}?${query}`);
+
+    if (answer === null) {
+      throw new GithubError(`GitHub did not find GET ${path}`, 404);
+    }
+
+    runs.push(
+      ...answer.workflow_runs.map((run) => ({
+        suiteID: run.check_suite_id,
+        workflowID: run.workflow_id,
+        event: run.event,
+      })),
+    );
+
+    if (answer.workflow_runs.length < githubLimits.pageSize || runs.length >= answer.total_count) {
+      return runs;
+    }
+  }
+
+  throw new GithubError(
+    `GitHub gave more than ${maxCheckRows} workflow runs for GET ${path}`,
+    null,
+  );
+}
+
+async function readWorkflowRunPage(client: GithubClient, repo: string, path: string) {
+  try {
+    return await client.readJson(path, githubSchemas.workflowRunPage);
+  } catch (error) {
+    if (error instanceof GithubError && error.status === 403) {
+      throw new GithubError(
+        `the GitHub App needs read access to Actions on the repo ${repo}, to tell apart the workflows that share a check's name`,
+        403,
+      );
+    }
+
+    throw error;
+  }
 }
 
 function pickMergeable(mergeable: boolean | null): Mergeable {

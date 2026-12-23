@@ -19,9 +19,16 @@ const classicRequiredChecks = z.object({
 const checkRun = z.object({
   id: positiveID,
   app: z.object({ id: positiveID }).nullish(),
+  check_suite: z.object({ id: positiveID }).nullish(),
   name: z.string(),
   status: z.string(),
   conclusion: z.string().nullable(),
+});
+
+const workflowRun = z.object({
+  check_suite_id: positiveID,
+  workflow_id: positiveID,
+  event: z.string(),
 });
 
 const commitStatus = z.object({ context: z.string(), state: z.string() });
@@ -58,6 +65,7 @@ export const githubSchemas = {
   // each ref that starts with the asked prefix, such as `refs/heads/try/t_91c2/polish`
   matchingRefs: z.array(z.object({ ref: z.string().startsWith('refs/heads/') })),
   checkRunPage: z.object({ total_count: runCount, check_runs: z.array(checkRun) }),
+  workflowRunPage: z.object({ total_count: runCount, workflow_runs: z.array(workflowRun) }),
   combinedStatus: z.object({ total_count: runCount, statuses: z.array(commitStatus) }),
   merged: z.object({ sha, merged: z.literal(true) }),
   refusal: z.object({ message: z.string() }),

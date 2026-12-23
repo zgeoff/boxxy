@@ -58,7 +58,7 @@ export async function runMergeJob(
       ? Number.POSITIVE_INFINITY
       : startMs + context.timeoutMinutes * 60_000 - marginMs;
 
-  const firstReading = await dependencies.port.readPullRequest(ref, input.heads);
+  const firstReading = await dependencies.port.readPullRequest(ref, input.heads, input.checks);
 
   let move = pickMergeMove(input, firstReading);
   let nextReadingMs = startMs;
@@ -73,7 +73,7 @@ export async function runMergeJob(
 
     context.signal.throwIfAborted();
 
-    const reading = await dependencies.port.readPullRequest(ref, input.heads);
+    const reading = await dependencies.port.readPullRequest(ref, input.heads, input.checks);
 
     move = pickMergeMove(input, reading);
   }
@@ -121,7 +121,7 @@ async function readRefusal(
   input: Input<typeof merge>,
   refused: MergeResult,
 ): Promise<MergeResult> {
-  const reading = await port.readPullRequest(input.pullRequest, input.heads);
+  const reading = await port.readPullRequest(input.pullRequest, input.heads, input.checks);
 
   const after = pickMergeMove(input, reading);
 
@@ -130,7 +130,7 @@ async function readRefusal(
 
 // A push landed between the read and the merge, so the answer comes from a second read.
 async function readMovedHead(port: GithubPort, input: Input<typeof merge>): Promise<MergeResult> {
-  const reading = await port.readPullRequest(input.pullRequest, input.heads);
+  const reading = await port.readPullRequest(input.pullRequest, input.heads, input.checks);
 
   const after = pickMergeMove(input, reading);
 
