@@ -39,7 +39,7 @@ export interface WorkflowRunRow {
 const stateRanks: Record<CheckState, number> = { success: 0, other: 1, pending: 2, failure: 3 };
 
 // GitHub reads only these events' workflow runs for the checks of a pull request. A run of any other,
-// such as one a person started by hand, counts only when no other run reports the name.
+// such as one a person started by hand, counts only when none of these reports the name.
 const pullRequestEvents = new Set([
   'push',
   'pull_request',
