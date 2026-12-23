@@ -104,9 +104,9 @@ async function setupTest() {
       { intervalMs: 100, label: `${commandPath} to show the end of ${item}` },
     );
 
-  // runs the CLI in the test process, as the owner, for setup that is not the command under test,
-  // and returns the JSON it printed
-  const runBoxxySetup = async (words: readonly string[]): Promise<unknown> => {
+  // runs the CLI in the test process, as the owner, for the setup and read-back around the command
+  // under test, and returns the JSON it printed
+  const runBoxxyInTest = async (words: readonly string[]): Promise<unknown> => {
     const result = await runBoxxyInProcess(server.url, words);
 
     if (result.exitCode !== 0) {
@@ -122,7 +122,7 @@ async function setupTest() {
     endpoints,
     runCommand,
     runCheck,
-    runBoxxySetup,
+    runBoxxyInTest,
     readLinesOnceEnded,
   };
 }
@@ -130,7 +130,7 @@ async function setupTest() {
 test('#boxxy wait shows the verdict of a filed essay once its flow settles', async () => {
   const ctx = await setupTest();
 
-  await ctx.runBoxxySetup([
+  await ctx.runBoxxyInTest([
     'item',
     'file',
     '--type',
@@ -158,7 +158,7 @@ test('#boxxy wait shows the verdict of a filed essay once its flow settles', asy
 test('#boxxy watch shows the memo that awaits approval, and the exit code of the Ctrl-C', async () => {
   const ctx = await setupTest();
 
-  await ctx.runBoxxySetup([
+  await ctx.runBoxxyInTest([
     'item',
     'file',
     '--type',
@@ -173,7 +173,7 @@ test('#boxxy watch shows the memo that awaits approval, and the exit code of the
 
   await waitFor(
     async () => {
-      const why = await ctx.runBoxxySetup(['why', 'memo-tides']);
+      const why = await ctx.runBoxxyInTest(['why', 'memo-tides']);
 
       const awaited = z.looseObject({ message: z.literal('approve') });
 
@@ -211,7 +211,7 @@ test('#boxxy watch shows the memo that awaits approval, and the exit code of the
 test('#boxxy watch with ended shows an item that ended after the sequence it is given', async () => {
   const ctx = await setupTest();
 
-  await ctx.runBoxxySetup([
+  await ctx.runBoxxyInTest([
     'item',
     'file',
     '--type',
@@ -224,7 +224,7 @@ test('#boxxy watch with ended shows an item that ended after the sequence it is 
     '{"text":"Print the tide tables?"}',
   ]);
 
-  await ctx.runBoxxySetup(['item', 'close', '--item', 'memo-tides', '--reason', 'Not needed.']);
+  await ctx.runBoxxyInTest(['item', 'close', '--item', 'memo-tides', '--reason', 'Not needed.']);
 
   const watched = await ctx.runCommand(
     'boxxy watch',
@@ -291,7 +291,7 @@ test("#boxxy run passes the CLI's plain text through as text", async () => {
 test('#boxxy reports shows the published report and the bound end fact of the essay given', async () => {
   const ctx = await setupTest();
 
-  await ctx.runBoxxySetup([
+  await ctx.runBoxxyInTest([
     'item',
     'file',
     '--type',
@@ -341,7 +341,7 @@ test('#boxxy reports shows the published report and the bound end fact of the es
 test('#boxxy record keeps only the facts about the item given, its end among them', async () => {
   const ctx = await setupTest();
 
-  await ctx.runBoxxySetup([
+  await ctx.runBoxxyInTest([
     'item',
     'file',
     '--type',
@@ -444,16 +444,23 @@ test('#boxxy pitch appends the pitch to the file the feed reads, and the source 
     ctx.endpoints,
   );
 
-  // the feed reads the file every 50 ms, so the essay may not exist yet
-  const answer = await waitFor(
-    () => ctx.runCommand('boxxy wait', { item: 'pitch/Tides/p1' }, ctx.endpoints),
-    { intervalMs: 100, label: 'the essay of the pitch' },
+  // the feed reads the file every 50 ms, so the essay may not exist yet, and `why` refuses it
+  const verdict = await waitFor(
+    async () => {
+      const why = await ctx.runBoxxyInTest(['why', 'pitch/Tides/p1']);
+
+      const settled = z.object({ verdict: z.looseObject({ kind: z.string() }) }).parse(why);
+
+      if (settled.verdict.kind === 'waiting') {
+        throw new Error('the essay of the pitch is still waiting');
+      }
+
+      return settled.verdict;
+    },
+    { intervalMs: 100, label: 'the essay of the pitch to settle' },
   );
 
-  expect({
-    printed,
-    verdict: z.looseObject({ verdict: z.unknown() }).parse(answer).verdict,
-  }).toStrictEqual({
+  expect({ printed, verdict }).toStrictEqual({
     printed: { pitchID: 'p1', topic: 'Tides', words: 700 },
     verdict: expect.objectContaining({ kind: 'end', reason: 'published' }),
   });
