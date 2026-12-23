@@ -7,7 +7,22 @@ test.each<{ name: string; outcome: StartOutcome; move: AttemptMove }>([
   {
     name: 'a start',
     outcome: { kind: 'started', session: 'ses_1', recorded: { startCommit: '9f2c' } },
-    move: { kind: 'start', session: 'ses_1', recorded: { startCommit: '9f2c' } },
+    move: { kind: 'start', session: 'ses_1', recorded: { startCommit: '9f2c' }, fresh: false },
+  },
+  {
+    name: 'a start that began a new session in place of the one it continues',
+    outcome: { kind: 'started', session: 'ses_2', recorded: {}, fresh: true },
+    move: { kind: 'start', session: 'ses_2', recorded: {}, fresh: true },
+  },
+  {
+    name: 'a fresh start from a worker that reports it only in what it recorded',
+    outcome: { kind: 'started', session: 'ses_2', recorded: { fresh: 'true' } },
+    move: { kind: 'start', session: 'ses_2', recorded: { fresh: 'true' }, fresh: true },
+  },
+  {
+    name: 'a start whose typed answer says it resumed, over what it recorded',
+    outcome: { kind: 'started', session: 'ses_1', recorded: { fresh: 'true' }, fresh: false },
+    move: { kind: 'start', session: 'ses_1', recorded: { fresh: 'true' }, fresh: false },
   },
   {
     name: 'a capacity refusal',

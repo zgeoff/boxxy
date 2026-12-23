@@ -10,6 +10,9 @@ export type AttemptMove =
       readonly kind: 'start';
       readonly session: string | null;
       readonly recorded: Readonly<Record<string, string>>;
+
+      // true when the worker began a new session in place of the one the attempt continues
+      readonly fresh: boolean;
     }
 
   // the start's answer is unknown

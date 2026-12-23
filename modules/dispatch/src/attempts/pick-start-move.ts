@@ -11,6 +11,7 @@ export function pickStartMove(outcome: StartOutcome): AttemptMove {
       kind: 'start',
       session: started.session,
       recorded: started.recorded,
+      fresh: started.fresh ?? started.recorded['fresh'] === 'true',
     }))
     .with({ kind: 'refused', cause: 'other' }, (refused) => ({
       kind: 'fail',

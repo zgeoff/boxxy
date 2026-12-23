@@ -132,6 +132,7 @@ test("it runs the query in a worktree at the default branch's head and reads its
     kind: 'started',
     session: expect.any(String),
     recorded: { repo: 'acme/widgets', startCommit, sessionId: started.session, modelUsage: '{}' },
+    fresh: false,
   });
 
   expect(reading).toStrictEqual({
@@ -313,7 +314,7 @@ test("it resumes a continued session in that session's worktree and reports only
   });
 
   expect({ second, options: worker.calls[1]?.options }).toMatchObject({
-    second: { kind: 'started', session: first.session },
+    second: { kind: 'started', session: first.session, fresh: false },
     options: { cwd: getWorktreePath(ctx.root, 'at_1'), resume: first.session },
   });
 });
@@ -484,7 +485,7 @@ test("it starts fresh when the run's repo differs from the repo of the session i
   });
 });
 
-test('it starts fresh, and records so, when the session the run continues is not on this host', async () => {
+test('it starts fresh, and answers and records so, when the session the run continues is not on this host', async () => {
   const ctx = setupTest();
   const worker = ctx.buildWorker([{ messages: [buildMockSessionResult()] }]);
 
@@ -501,9 +502,11 @@ test('it starts fresh, and records so, when the session the run continues is not
   expect({
     newSession: started.session !== '0b6f9a3e-1d2c-4e5f-8a7b-9c0d1e2f3a4b',
     recorded: started.recorded,
+    fresh: started.fresh,
   }).toStrictEqual({
     newSession: true,
     recorded: { sessionId: started.session, modelUsage: '{}', fresh: 'true' },
+    fresh: true,
   });
 });
 

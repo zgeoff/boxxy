@@ -117,7 +117,7 @@ function runMove(input: AttemptTickInput, move: AttemptMove): Promise<AttemptSta
           started: {
             session: started.session,
             recorded: started.recorded,
-            fresh: started.recorded['fresh'] === 'true',
+            fresh: started.fresh,
             startedAt: input.now,
           },
         });

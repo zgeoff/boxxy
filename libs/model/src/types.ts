@@ -154,6 +154,10 @@ export type StartOutcome =
       readonly kind: 'started';
       readonly session: string | null;
       readonly recorded: Readonly<Record<string, string>>;
+
+      // true when the start continues an attempt and began a new session in place of the one it
+      // continues; dispatch reads `fresh: 'true'` in `recorded` from a worker that leaves it out
+      readonly fresh?: boolean;
     }
   | {
       readonly kind: 'refused';

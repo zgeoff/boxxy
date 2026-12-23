@@ -126,9 +126,11 @@ read.
 The agent host resumes only when it has the prior session ID and can find the session record and
 original worktree for the same repo. The host can reuse the first worktree across continuations, and
 each claim keeps its own attempt ID. If dispatch supplies a predecessor and the host cannot reuse
-its session, the host records `fresh: 'true'` when it starts a fresh session successfully, and the
-store then drops the recorded predecessor. When a copy requests a continuation, dispatch holds the
-copy if the run's latest settlement was copied and the run has no open attempt on the copy.
+its session, the host answers the start with `fresh: true` when it starts a fresh session
+successfully, and the store then drops the recorded predecessor. The host also records
+`fresh: 'true'`, and dispatch reads that from a worker whose answer leaves `fresh` out. When a copy
+requests a continuation, dispatch holds the copy if the run's latest settlement was copied and the
+run has no open attempt on the copy.
 
 The host rechecks the installed agent's permissions for the step, tools, and repo before starting or
 resuming. When you accept a deployment, you cannot check the repo of a future run or guarantee that

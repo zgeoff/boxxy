@@ -259,6 +259,7 @@ export function createAgentSessionHost(
         modelUsage: JSON.stringify(session.record.totals.models),
         ...(request.continues !== null && !session.resumed ? { fresh: 'true' } : {}),
       },
+      fresh: request.continues !== null && !session.resumed,
     };
   };
 
