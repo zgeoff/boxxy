@@ -80,7 +80,7 @@ async function readGitPaths(root: string): Promise<readonly string[] | null> {
     if (listing.stderr.includes('not a git repository')) {
       return null;
     }
-  } else if (top.exitCode === 0 && top.stdout.trim() !== path.dirname(entry)) {
+  } else if (top.exitCode === 0 && top.stdout !== `${path.dirname(entry)}\n`) {
     throw new Error(
       `git can't read the repo at ${entry}, so nothing was sent, because boxxy can't tell which files git ignores`,
     );
