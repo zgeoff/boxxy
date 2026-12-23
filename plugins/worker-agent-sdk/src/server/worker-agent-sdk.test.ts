@@ -746,6 +746,103 @@ test("it copies each skill the recipe names from the skills source at the deploy
   expect(skill).toBe('Review the change.');
 });
 
+test('it checks a skills source out again after a checkout that was cut short', async () => {
+  const ctx = setupTest();
+
+  const skills = await createGitRepo(ctx.gitEnv, [
+    { message: 'pinned', files: { 'skills/review/SKILL.md': 'Review the change.' } },
+  ]);
+
+  const [ref] = skills.commits;
+
+  invariant(ref !== undefined, 'the skills source has a commit');
+
+  ctx.remotes.set('acme/skills', skills.path);
+
+  const buildRequest = (attemptId: string) =>
+    buildMockStartRequest({
+      attemptId,
+      context: { item: 'bx-1', title: 'Fix', fields: {} },
+      settings: {
+        agent: 'builder',
+        model: 'claude-sonnet-4-5',
+        effort: 'high',
+        prompt: 'prompts/build.md',
+        tools: ['Read'],
+        skills: ['review'],
+      },
+      pluginSettings: { skills: { source: 'acme/skills', ref } },
+    });
+
+  // git makes the folder and its locked record, and dies with part of a file written
+  const dying = ctx.buildWorker([], {
+    command: 'worktree add',
+    script:
+      'for folder; do case "$folder" in *.partial) partial="$folder";; esac; done; "$@" && git worktree lock --reason initializing "$partial" && printf Review > "$partial/skills/review/SKILL.md"; kill -9 $$',
+  });
+
+  await dying.port.start(buildRequest('at_1'));
+
+  // the server after a restart
+  const restarted = ctx.buildWorker([{ messages: [buildMockSessionResult()] }]);
+
+  const started = await restarted.port.start(buildRequest('at_2'));
+
+  const skillsPlugin = getSkillsPluginPath(ctx.root, 'at_2');
+  const skill = readFileSync(path.join(skillsPlugin, 'skills', 'review', 'SKILL.md'), 'utf8');
+
+  expect({ started, skill }).toStrictEqual({
+    started: {
+      kind: 'started',
+      session: expect.any(String),
+      recorded: { sessionId: expect.any(String), modelUsage: '{}' },
+    },
+    skill: 'Review the change.',
+  });
+});
+
+test.each([
+  { moment: 'before it has its remote', command: 'remote add', script: 'kill -9 $$' },
+  {
+    moment: 'in its first fetch',
+    command: 'fetch',
+    script:
+      'mkdir -p refs/remotes/origin && touch refs/remotes/origin/main.lock refs/remotes/origin/master.lock; kill -9 $$',
+  },
+])('it makes a mirror again after git died $moment', async (row) => {
+  const ctx = setupTest();
+
+  const widgets = await createGitRepo(ctx.gitEnv, [
+    { message: 'start', files: { 'README.md': 'widgets' } },
+  ]);
+
+  const [startCommit] = widgets.commits;
+
+  invariant(startCommit !== undefined, 'the repo has a commit');
+
+  ctx.remotes.set('acme/widgets', widgets.path);
+
+  const dying = ctx.buildWorker([], { command: row.command, script: row.script });
+
+  await dying.port.start(buildMockStartRequest({ attemptId: 'at_1' }));
+
+  // the server after a restart
+  const restarted = ctx.buildWorker([{ messages: [buildMockSessionResult()] }]);
+
+  const started = await restarted.port.start(buildMockStartRequest({ attemptId: 'at_2' }));
+
+  expect(started).toStrictEqual({
+    kind: 'started',
+    session: expect.any(String),
+    recorded: {
+      repo: 'acme/widgets',
+      startCommit,
+      sessionId: expect.any(String),
+      modelUsage: '{}',
+    },
+  });
+});
+
 test("it puts a try's id in the agent's environment and its prompt", async () => {
   const ctx = setupTest();
   const worker = ctx.buildWorker([{ messages: [buildMockSessionResult()] }]);
@@ -985,101 +1082,4 @@ test('it starts git through the spawn it is given', async () => {
   await ctx.readEnd(worker.port, { attemptId: 'at_1', session: started.session });
 
   expect(ctx.spawned).toContain('git fetch');
-});
-
-test('it checks a skills source out again after a checkout that was cut short', async () => {
-  const ctx = setupTest();
-
-  const skills = await createGitRepo(ctx.gitEnv, [
-    { message: 'pinned', files: { 'skills/review/SKILL.md': 'Review the change.' } },
-  ]);
-
-  const [ref] = skills.commits;
-
-  invariant(ref !== undefined, 'the skills source has a commit');
-
-  ctx.remotes.set('acme/skills', skills.path);
-
-  const buildRequest = (attemptId: string) =>
-    buildMockStartRequest({
-      attemptId,
-      context: { item: 'bx-1', title: 'Fix', fields: {} },
-      settings: {
-        agent: 'builder',
-        model: 'claude-sonnet-4-5',
-        effort: 'high',
-        prompt: 'prompts/build.md',
-        tools: ['Read'],
-        skills: ['review'],
-      },
-      pluginSettings: { skills: { source: 'acme/skills', ref } },
-    });
-
-  // git makes the folder and its locked record, and dies with part of a file written
-  const dying = ctx.buildWorker([], {
-    command: 'worktree add',
-    script:
-      'for folder; do case "$folder" in *.partial) partial="$folder";; esac; done; "$@" && git worktree lock --reason initializing "$partial" && printf Review > "$partial/skills/review/SKILL.md"; kill -9 $$',
-  });
-
-  await dying.port.start(buildRequest('at_1'));
-
-  // the server after a restart
-  const restarted = ctx.buildWorker([{ messages: [buildMockSessionResult()] }]);
-
-  const started = await restarted.port.start(buildRequest('at_2'));
-
-  const skillsPlugin = getSkillsPluginPath(ctx.root, 'at_2');
-  const skill = readFileSync(path.join(skillsPlugin, 'skills', 'review', 'SKILL.md'), 'utf8');
-
-  expect({ started, skill }).toStrictEqual({
-    started: {
-      kind: 'started',
-      session: expect.any(String),
-      recorded: { sessionId: expect.any(String), modelUsage: '{}' },
-    },
-    skill: 'Review the change.',
-  });
-});
-
-test.each([
-  { moment: 'before it has its remote', command: 'remote add', script: 'kill -9 $$' },
-  {
-    moment: 'in its first fetch',
-    command: 'fetch',
-    script:
-      'mkdir -p refs/remotes/origin && touch refs/remotes/origin/main.lock refs/remotes/origin/master.lock; kill -9 $$',
-  },
-])('it makes a mirror again after git died $moment', async (row) => {
-  const ctx = setupTest();
-
-  const widgets = await createGitRepo(ctx.gitEnv, [
-    { message: 'start', files: { 'README.md': 'widgets' } },
-  ]);
-
-  const [startCommit] = widgets.commits;
-
-  invariant(startCommit !== undefined, 'the repo has a commit');
-
-  ctx.remotes.set('acme/widgets', widgets.path);
-
-  const dying = ctx.buildWorker([], { command: row.command, script: row.script });
-
-  await dying.port.start(buildMockStartRequest({ attemptId: 'at_1' }));
-
-  // the server after a restart
-  const restarted = ctx.buildWorker([{ messages: [buildMockSessionResult()] }]);
-
-  const started = await restarted.port.start(buildMockStartRequest({ attemptId: 'at_2' }));
-
-  expect(started).toStrictEqual({
-    kind: 'started',
-    session: expect.any(String),
-    recorded: {
-      repo: 'acme/widgets',
-      startCommit,
-      sessionId: expect.any(String),
-      modelUsage: '{}',
-    },
-  });
 });
