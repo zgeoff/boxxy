@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import { symlink } from 'node:fs/promises';
+import { mkdirSync } from 'node:fs';
+import { mkdir, symlink } from 'node:fs/promises';
 import path from 'node:path';
 import { contract } from '@boxxy/contract';
 import { ORPCError, implement } from '@orpc/server';
@@ -8,7 +9,9 @@ import { startCLI } from './start-cli.ts';
 import { startStandInServer } from './test-utils/start-stand-in-server.ts';
 
 function setupTest() {
-  const root = createTempDir('boxxy-cli').path;
+  const root = path.join(createTempDir('boxxy-cli').path, 'deployment');
+
+  mkdirSync(root);
 
   const interrupt = new AbortController();
 
@@ -1085,6 +1088,48 @@ test('it sends the server only the working tree files in the body of `boxxy draf
     stdout: { draft: 'd_7c1e', version: 'b3a9', expiresAt: '2026-03-03T10:15:00Z' },
     stderr: '',
     bodies: [{ json: { files: { 'deployment.ts': 'export default {};' } } }],
+  });
+});
+
+test.each([
+  {
+    repo: 'a worktree whose git folder is out of reach',
+    breakRepo: (root: string) =>
+      Bun.write(path.join(root, '.git'), 'gitdir: /tmp/boxxy-test-missing/worktrees/x\n'),
+    reason: 'git could not list the files under',
+  },
+  {
+    repo: 'a repo whose git folder is a link to a missing folder',
+    breakRepo: (root: string) => symlink('/tmp/boxxy-test-missing', path.join(root, '.git')),
+    reason: 'git could not list the files under',
+  },
+  {
+    repo: 'a broken repo inside a whole one',
+    breakRepo: async (root: string) => {
+      Bun.spawnSync(['git', 'init', '--quiet'], { cwd: path.dirname(root) });
+
+      await mkdir(path.join(root, '.git'));
+    },
+    reason: "git can't read the repo at",
+  },
+])('it sends nothing from $repo', async (row) => {
+  const ctx = setupTest();
+  let requests = 0;
+
+  const standIn = startStandInServer({}, () => {
+    requests += 1;
+  });
+
+  await Bun.write(path.join(ctx.root, 'deployment.ts'), 'export default 1;');
+  await row.breakRepo(ctx.root);
+
+  const result = await ctx.run(['draft', 'put'], standIn.url);
+
+  expect({ ...result, requests }).toStrictEqual({
+    exitCode: 4,
+    stdout: '',
+    stderr: expect.stringContaining(row.reason),
+    requests: 0,
   });
 });
 

@@ -1,4 +1,4 @@
-import { cp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { probeFolder } from './probe-folder.ts';
 import { resolveMirror } from './resolve-mirror.ts';
@@ -52,7 +52,8 @@ export async function createSkillsPlugin(
   }
 }
 
-// The source stays checked out under `root/skills`, one folder per pin.
+// The source stays checked out under `root/skills`, one folder per pin. Git fills a folder of another
+// name first, so a checkout cut short never passes for a whole one.
 function resolveSkillsCheckout(git: GitAccess, source: SkillsSource): Promise<string> {
   const checkout = join(git.root, 'skills', source.source, source.ref);
 
@@ -65,8 +66,24 @@ function resolveSkillsCheckout(git: GitAccess, source: SkillsSource): Promise<st
 
     const mirror = await resolveMirror(git, source.source);
 
+    const partial = `${checkout}.partial`;
+
+    await rm(partial, { recursive: true, force: true });
     await runGit(git, mirror, ['worktree', 'prune']);
-    await runGit(git, mirror, ['worktree', 'add', '--quiet', '--detach', checkout, source.ref]);
+
+    // forced twice, because a git killed part-way leaves its record of the folder locked
+    await runGit(git, mirror, [
+      'worktree',
+      'add',
+      '--force',
+      '--force',
+      '--quiet',
+      '--detach',
+      partial,
+      source.ref,
+    ]);
+
+    await rename(partial, checkout);
 
     return checkout;
   });
