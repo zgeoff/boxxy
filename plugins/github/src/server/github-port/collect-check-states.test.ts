@@ -139,6 +139,84 @@ test.each([
   expect(states).toStrictEqual({ test: row.expected });
 });
 
+test.each([
+  { manual: 'failure', automatic: 'success', expected: 'success' },
+  { manual: 'success', automatic: 'failure', expected: 'failure' },
+] as const)(
+  'it reads a $automatic run of a pull request beside a newer manual run in $manual as $expected',
+  (row) => {
+    const states = collectCheckStates(
+      [
+        {
+          id: 3,
+          appID: 15_368,
+          suiteID: 70,
+          name: 'test',
+          status: 'completed',
+          conclusion: row.automatic,
+        },
+        {
+          id: 9,
+          appID: 15_368,
+          suiteID: 71,
+          name: 'test',
+          status: 'completed',
+          conclusion: row.manual,
+        },
+      ],
+      [],
+      [
+        {
+          suiteID: 70,
+          workflowID: 7,
+          event: 'pull_request',
+          branch: 'polish',
+          branchRepoID: 301,
+          runNumber: 2,
+        },
+        {
+          suiteID: 71,
+          workflowID: 7,
+          event: 'workflow_dispatch',
+          branch: 'polish',
+          branchRepoID: 301,
+          runNumber: 3,
+        },
+      ],
+    );
+
+    expect(states).toStrictEqual({ test: row.expected });
+  },
+);
+
+test('it reads a red manual run as failure when no other run reports the name', () => {
+  const states = collectCheckStates(
+    [
+      {
+        id: 3,
+        appID: 15_368,
+        suiteID: 70,
+        name: 'test',
+        status: 'completed',
+        conclusion: 'failure',
+      },
+    ],
+    [],
+    [
+      {
+        suiteID: 70,
+        workflowID: 7,
+        event: 'workflow_dispatch',
+        branch: 'polish',
+        branchRepoID: 301,
+        runNumber: 2,
+      },
+    ],
+  );
+
+  expect(states).toStrictEqual({ test: 'failure' });
+});
+
 test('it reads a red run of a suite with no known workflow over a newer green run as failure', () => {
   const states = collectCheckStates(
     [

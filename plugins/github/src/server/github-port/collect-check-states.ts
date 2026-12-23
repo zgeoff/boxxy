@@ -38,6 +38,17 @@ export interface WorkflowRunRow {
 // the higher rank wins when two sources report one name
 const stateRanks: Record<CheckState, number> = { success: 0, other: 1, pending: 2, failure: 3 };
 
+// GitHub reads only these events' workflow runs for the checks of a pull request. A run of any other,
+// such as one a person started by hand, counts only when none of these reports the name.
+const pullRequestEvents = new Set([
+  'push',
+  'pull_request',
+  'pull_request_review',
+  'pull_request_target',
+  'deployment',
+  'deployment_status',
+]);
+
 // A run counts until the same event starts its workflow again for the same branch, and the newer run
 // reports the name too. The worst state that counts wins, so no green run hides a red one. GitHub lets a `neutral`
 // or `skipped` run satisfy a required check.
@@ -50,6 +61,16 @@ export function collectCheckStates(
 
   const findWorkflow = (run: CheckRunRow): WorkflowRunRow | undefined =>
     run.suiteID === null ? undefined : workflows.get(run.suiteID);
+
+  const isLeftOut = (run: CheckRunRow): boolean => {
+    const workflow = findWorkflow(run);
+
+    return workflow !== undefined && !pullRequestEvents.has(workflow.event);
+  };
+
+  const read = new Set(checkRuns.filter((run) => !isLeftOut(run)).map((run) => run.name));
+
+  const eligible = checkRuns.filter((run) => !isLeftOut(run) || !read.has(run.name));
 
   const toKey = (run: CheckRunRow): string => {
     const workflow = findWorkflow(run);
@@ -72,7 +93,7 @@ export function collectCheckStates(
 
   const newest = new Map<string, CheckRunRow>();
 
-  for (const run of checkRuns) {
+  for (const run of eligible) {
     const seen = newest.get(toKey(run));
 
     if (seen === undefined || isNewer(run, seen)) {
@@ -80,7 +101,7 @@ export function collectCheckStates(
     }
   }
 
-  const counted = checkRuns.filter((run) => newest.get(toKey(run))?.suiteID === run.suiteID);
+  const counted = eligible.filter((run) => newest.get(toKey(run))?.suiteID === run.suiteID);
 
   const readings = [
     ...statuses.map((status) => ({ name: status.context, state: pickStatusState(status.state) })),

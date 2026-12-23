@@ -55,8 +55,8 @@ const server = await startServer({ ...parts, plugins: [plugin] });
 ## Configuration
 
 Set the GitHub App and allowed repos in the [plug-in options](./src/server/github.ts). Give the App
-read access to Actions: the merge job needs it to tell apart two workflows that share the name of a
-required check.
+read access to Actions: when several runs report one required check, the merge job needs it to see
+which workflow and event started each run.
 
 ## Documentation
 
