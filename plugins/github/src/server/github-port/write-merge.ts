@@ -27,7 +27,12 @@ export async function writeMerge(
   if (refusedStatuses.has(answer.status)) {
     const refusal = githubSchemas.refusal.safeParse(answer.body);
 
-    return { kind: 'not-mergeable', reason: refusal.success ? refusal.data.message : '' };
+    return {
+      kind: 'not-mergeable',
+      reason: refusal.success
+        ? refusal.data.message
+        : `GitHub answered ${answer.status} to PUT ${path}`,
+    };
   }
 
   const merged = githubSchemas.merged.safeParse(answer.body);
