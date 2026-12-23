@@ -1113,7 +1113,11 @@ test('it holds each item whose queued run names a worker no plug-in hosts', asyn
   const first = await ctx.readEvaluation('note-1');
   const second = await ctx.readEvaluation('note-2');
 
-  const verdict = { kind: 'hold', reason: 'no plug-in hosts the worker writer', key: null };
+  const verdict = {
+    kind: 'hold',
+    reason: 'no plug-in hosts the worker writer',
+    key: null,
+  } as const;
 
   expect({ verdicts: [first?.verdict, second?.verdict], logs: ctx.logs }).toStrictEqual({
     verdicts: [verdict, verdict],

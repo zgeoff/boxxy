@@ -41,7 +41,7 @@ throughout the attempt. Dispatch rebuilds the start request with the stored run 
 current context. If the server has not loaded the claimed version, dispatch
 [returns the attempt](#returning-an-attempt-whose-version-the-server-lost), or leaves it where it is
 while no version is live. If a tick throws, dispatch logs the error and moves on to the other
-attempts. Dispatch waits at most a minute for a worker's answer to any call, so a worker that never
+attempts. Dispatch waits at most a minute for a worker's answer to any call, so a call that never
 answers delays one pass and never stops dispatch. It makes no second call of that kind for the
 attempt until the first one ends.
 
