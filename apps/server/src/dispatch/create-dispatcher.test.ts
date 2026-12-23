@@ -4,7 +4,7 @@ import { buildMockUsage } from '@boxxy/dispatch/test-utils/build-mock-usage';
 import { createScriptedWorker } from '@boxxy/dispatch/test-utils/create-scripted-worker';
 import { describeThrown } from '@boxxy/engine';
 import { definePlugin } from '@boxxy/kit';
-import type { HostedAttempt, WorkerPort } from '@boxxy/model';
+import type { HostedAttempt, StartOutcome, WorkerPort } from '@boxxy/model';
 import { createSQLiteStore } from '@boxxy/store-sqlite';
 import { createTestStoreDatabase } from '@boxxy/store-sqlite/test-utils/create-test-store-database';
 import { createVersions } from '@boxxy/versions';
@@ -898,7 +898,7 @@ test('it starts the next item, and reads the start as unknown, once a worker sta
     starts: ['note-1', 'note-2'],
     states: ['note-1 reconciling', 'note-2 running'],
     logs: [
-      `the start of the attempt ${stuck?.attemptId} has given no answer yet; dispatch goes on, and asks again`,
+      `the start of the attempt ${stuck?.attemptId} has given no answer yet; dispatch goes on without it`,
     ],
   });
 });
@@ -1123,4 +1123,102 @@ test('it holds each item whose queued run names a worker no plug-in hosts', asyn
     verdicts: [verdict, verdict],
     logs: [],
   });
+});
+
+test('it holds an item whose worker no plug-in hosts while its limit has no free seat', async () => {
+  const ctx = await setupTest();
+  const version = await ctx.putLive();
+
+  const worker = createScriptedWorker({
+    starts: [
+      { kind: 'started', session: 'ses_1', recorded: {} },
+      { kind: 'started', session: 'ses_2', recorded: {} },
+    ],
+    readings: [],
+  });
+
+  await ctx.fileNote('note-1', version.hash);
+  await ctx.fileNote('note-2', version.hash);
+  await ctx.startDispatcher(worker).runPass();
+  await ctx.fileNote('note-3', version.hash);
+  await ctx.startUnhostedDispatcher().runPass();
+
+  const evaluation = await ctx.readEvaluation('note-3');
+  const seats = await ctx.readSeats();
+
+  expect({ verdict: evaluation?.verdict, seats }).toStrictEqual({
+    verdict: { kind: 'hold', reason: 'no plug-in hosts the worker writer', key: null },
+    seats: { drafts: 2 },
+  });
+});
+
+test('it takes a start that answers after its deadline, and sends no second start', async () => {
+  const ctx = await setupTest();
+  const version = await ctx.putLive();
+
+  const answer = Promise.withResolvers<StartOutcome>();
+  let starts = 0;
+
+  const dispatcher = ctx.startDispatcher({
+    ...createScriptedWorker({ starts: [], readings: [{ kind: 'gone' }] }),
+    start: () => {
+      starts += 1;
+
+      return answer.promise;
+    },
+  });
+
+  await ctx.fileNote('note-1', version.hash);
+
+  let passed = false;
+
+  const passing = (async () => {
+    await dispatcher.runPass();
+
+    passed = true;
+  })();
+
+  await runClockUntil(ctx.clock, () => passed, { maxMs: 120_000 });
+  await passing;
+
+  answer.resolve({ kind: 'started', session: 'ses_1', recorded: {} });
+
+  await answer.promise;
+
+  await dispatcher.runPass();
+
+  const [attempt] = await ctx.readOpenAttempts();
+
+  expect({ starts, state: attempt?.state, session: attempt?.session }).toStrictEqual({
+    starts: 1,
+    state: 'running',
+    session: 'ses_1',
+  });
+});
+
+test('it stops a cancelled attempt whose reads never answer', async () => {
+  const ctx = await setupTest();
+  const open = await ctx.seed.openAttempt();
+
+  const dispatcher = ctx.startDispatcher({
+    ...createScriptedWorker({ starts: [], readings: [] }),
+    read: () => new Promise(() => {}),
+  });
+
+  await ctx.cancelRun('note-1', 'draft/1', open.version.hash);
+
+  let passed = false;
+
+  const passing = (async () => {
+    await dispatcher.runPass();
+
+    passed = true;
+  })();
+
+  await runClockUntil(ctx.clock, () => passed, { maxMs: 120_000 });
+  await passing;
+
+  const state = await ctx.readAttemptState(open.attempt.attemptId);
+
+  expect(state).toBe('cancelled');
 });

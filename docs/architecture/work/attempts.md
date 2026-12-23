@@ -43,7 +43,8 @@ current context. If the server has not loaded the claimed version, dispatch
 while no version is live. If a tick throws, dispatch logs the error and moves on to the other
 attempts. Dispatch waits at most a minute for a worker's answer to any call, so a call that never
 answers delays one pass and never stops dispatch. It makes no second call of that kind for the
-attempt until the first one ends.
+attempt until the first one ends, and a later tick uses an answer that comes late. When a read fails
+or gives no answer, dispatch still stops an attempt that is cancelled or past its timeout.
 
 ## Uncertain starts
 

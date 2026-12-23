@@ -1,15 +1,16 @@
+import { ignoreRejection } from '@zgeoff/std';
 import type { Clock } from '@zgeoff/std';
 import { workerDeadlineMs } from '../constants.ts';
 
-export interface WorkerDeadline {
+export interface WorkerDeadline<Answer> {
   // Runs one call to a worker about the attempt, and throws once the call has given no answer by the
   // deadline. The call goes on, and `onLate` gets it. Until it ends, each later run for the attempt
-  // throws at once and calls nothing.
-  readonly run: <T>(
+  // throws at once and calls nothing, and the run after a late answer returns that answer.
+  readonly run: (
     attemptId: string,
-    call: () => Promise<T>,
-    onLate: (call: Promise<T>) => void,
-  ) => Promise<T>;
+    call: () => Promise<Answer>,
+    onLate?: (call: Promise<Answer>) => void,
+  ) => Promise<Answer>;
 }
 
 export class WorkerLateError extends Error {
@@ -22,10 +23,13 @@ export class WorkerLateError extends Error {
 
 // Keeps a worker that never answers from holding up the dispatch pass. Make one for each kind of
 // call, so an unanswered read still lets a stop through.
-export function createWorkerDeadline(clock: Clock): WorkerDeadline {
+export function createWorkerDeadline<Answer>(clock: Clock): WorkerDeadline<Answer> {
   const unanswered = new Set<string>();
 
-  const runCall = async <T>(attemptId: string, call: () => Promise<T>): Promise<T> => {
+  // each answer that came after its deadline, for the next run of its attempt
+  const lateAnswers = new Map<string, { readonly answer: Answer }>();
+
+  const runCall = async (attemptId: string, call: () => Promise<Answer>): Promise<Answer> => {
     unanswered.add(attemptId);
 
     try {
@@ -35,8 +39,20 @@ export function createWorkerDeadline(clock: Clock): WorkerDeadline {
     }
   };
 
+  const keepLateAnswer = async (attemptId: string, call: Promise<Answer>): Promise<void> => {
+    lateAnswers.set(attemptId, { answer: await call });
+  };
+
   return {
     run: async (attemptId, call, onLate) => {
+      const kept = lateAnswers.get(attemptId);
+
+      if (kept !== undefined) {
+        lateAnswers.delete(attemptId);
+
+        return kept.answer;
+      }
+
       const late = new WorkerLateError(
         `the worker gave no answer within ${workerDeadlineMs / 1000} s`,
       );
@@ -59,7 +75,12 @@ export function createWorkerDeadline(clock: Clock): WorkerDeadline {
         return await Promise.race([running, deadline]);
       } catch (error) {
         if (error === late) {
-          onLate(running);
+          ignoreRejection(
+            keepLateAnswer(attemptId, running),
+            'the next run calls the worker again after a call that fails late',
+          );
+
+          onLate?.(running);
         }
 
         throw error;

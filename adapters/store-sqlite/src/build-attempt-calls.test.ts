@@ -515,30 +515,43 @@ test('it fails a done reading whose value the outcome schema refuses', async () 
   ]);
 });
 
-test('it fails a done reading whose parsed value the store cannot save', async () => {
+test.each([
+  {
+    value: 'the store cannot save once parsed',
+    done: { sha: 'abc', bytes: '10' },
+    cause: "the deployment gave a value that can't be saved: ",
+  },
+  {
+    value: 'cannot leave its process',
+    done: { sha: () => 'abc' },
+    cause: "the worker gave a value that can't leave its process: ",
+  },
+])('it fails a done reading with a value that $value', async (row) => {
   const ctx = await setupTest();
   const attemptId = await ctx.seed.runningAttempt('bx-1', 1000);
 
   const worker = createScriptedWorker({
     starts: [],
-    readings: [
-      {
-        kind: 'done',
-        outcome: 'built',
-        value: { sha: 'abc', bytes: '10' },
-        usage: buildMockUsage(),
-      },
-    ],
+    readings: [{ kind: 'done', outcome: 'built', value: row.done, usage: buildMockUsage() }],
   });
 
   await ctx.tick(worker, attemptId, 2000);
 
   const history = await ctx.readHistory('bx-1');
 
-  expect(history.map((entry) => entry.kind === 'attempt' && entry.settled)).toStrictEqual([
+  expect(history).toStrictEqual([
     {
-      kind: 'failed',
-      cause: expect.stringMatching(/^the deployment gave a value that can't be saved: /u),
+      kind: 'attempt',
+      sequence: 1,
+      key: 'build/1',
+      step: 'build',
+      recipe: 'build-v1',
+      version: 'v-hash-1',
+      attemptId,
+      attempt: 1,
+      input: { spec: 'Fix the parser' },
+      settled: { kind: 'failed', cause: expect.stringContaining(row.cause) },
+      value: null,
     },
   ]);
 });

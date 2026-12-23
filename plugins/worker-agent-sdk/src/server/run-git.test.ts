@@ -28,9 +28,42 @@ function setupTest(reply: Reply) {
     };
   };
 
+  const clock = createFakeClock();
+  let connections = 0;
+
+  // a remote that takes the connection and sends nothing
+  const remote = Bun.listen({
+    hostname: '127.0.0.1',
+    port: 0,
+    socket: {
+      open: () => {
+        connections += 1;
+      },
+      data: () => {},
+    },
+  });
+
+  onTestFinished(() => {
+    remote.stop(true);
+  });
+
   return {
     calls,
-    git: { env: { GIT_TERMINAL_PROMPT: '0' }, spawn, clock: createFakeClock() },
+    clock,
+    git: { env: { GIT_TERMINAL_PROMPT: '0' }, spawn, clock },
+
+    // git itself, in place of the reply
+    realGit: {
+      env: { PATH: process.env['PATH'], GIT_TERMINAL_PROMPT: '0' },
+      spawn: startSpawn,
+      clock,
+    },
+    folder: createTempDir('run-git').path,
+    silentURL: `http://127.0.0.1:${remote.port}/acme/widgets.git`,
+    waitForConnection: () =>
+      waitFor(() => {
+        expect(connections).toBe(1);
+      }),
   };
 }
 
@@ -64,42 +97,14 @@ test('it throws with the stderr of a git that exits with a code', async () => {
 });
 
 test('it kills a git whose remote never answers once the time limit passes', async () => {
-  const clock = createFakeClock();
-  const folder = createTempDir('run-git');
+  const ctx = setupTest({ stdout: '', stderr: '', code: 0 });
+  const listed = runGit(ctx.realGit, ctx.folder, ['ls-remote', ctx.silentURL]);
 
-  // a remote that takes the connection and sends nothing
-  let connections = 0;
+  await ctx.waitForConnection();
 
-  const remote = Bun.listen({
-    hostname: '127.0.0.1',
-    port: 0,
-    socket: {
-      open: () => {
-        connections += 1;
-      },
-      data: () => {},
-    },
-  });
-
-  onTestFinished(() => {
-    remote.stop(true);
-  });
-
-  const url = `http://127.0.0.1:${remote.port}/acme/widgets.git`;
-
-  const listed = runGit(
-    { env: { PATH: process.env['PATH'], GIT_TERMINAL_PROMPT: '0' }, spawn: startSpawn, clock },
-    folder.path,
-    ['ls-remote', url],
-  );
-
-  await waitFor(() => {
-    expect(connections).toBe(1);
-  });
-
-  clock.advance(600_000);
+  ctx.clock.advance(600_000);
 
   await expect(listed).rejects.toMatchObject({
-    message: `git ls-remote ${url} took more than 10 minutes`,
+    message: `git ls-remote ${ctx.silentURL} took more than 10 minutes`,
   });
 });

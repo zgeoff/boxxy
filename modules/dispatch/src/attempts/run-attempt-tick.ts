@@ -1,7 +1,9 @@
+import { describeThrown } from '@boxxy/engine';
 import type { DeploymentManifest, Result } from '@boxxy/engine';
 import type {
   AttemptRef,
   HostedAttempt,
+  Reading,
   Settled,
   StartRequest,
   Touched,
@@ -89,17 +91,9 @@ export async function runAttemptTick(input: AttemptTickInput): Promise<AttemptSt
       : runStart(input);
   }
 
-  const reading = await input.worker.read(toHosted(input.attempt));
+  const move = await readMove(input);
 
-  return runMove(
-    input,
-    pickReadingMove({
-      attempt: input.attempt,
-      reading,
-      timeoutMinutes: input.timeoutMinutes,
-      now: input.now,
-    }),
-  );
+  return runMove(input, move);
 }
 
 function runMove(input: AttemptTickInput, move: AttemptMove): Promise<AttemptState> {
@@ -389,18 +383,75 @@ async function runClose(
     return closing;
   }
 
+  const parsed = await readOutcomeValue(input, close);
+
+  const end = match(parsed)
+    .returnType<Pick<Extract<AttemptEnd, { kind: 'settle' }>, 'settled' | 'value'>>()
+    .with({ ok: true }, (kept) => ({
+      settled: { kind: 'done', outcome: close.outcome },
+      value: kept.value,
+    }))
+    .with({ ok: false }, (refused) => ({
+      settled: { kind: 'failed', cause: refused.failure.join('; ') },
+      value: null,
+    }))
+    .exhaustive();
+
+  return writeEnd(input, { kind: 'settle', ...end, usage: close.usage, touched: close.touched });
+}
+
+// Parses the outcome's value, and refuses one that can't reach the evaluator or the store.
+async function readOutcomeValue(
+  input: AttemptTickInput,
+  close: Extract<AttemptMove, { kind: 'close' }>,
+): Promise<Result<unknown, readonly string[]>> {
+  try {
+    structuredClone(close.value);
+  } catch (error) {
+    return {
+      ok: false,
+      failure: [`the worker gave a value that can't leave its process: ${describeThrown(error)}`],
+    };
+  }
+
   const parsed = await input.parseOutcome(input.attempt, close.outcome, close.value);
 
-  const refused = parsed.ok ? describeUnsaved(parsed.value) : parsed.failure.join('; ');
+  if (!parsed.ok) {
+    return parsed;
+  }
 
-  return writeEnd(input, {
-    kind: 'settle',
-    settled:
-      refused === null
-        ? { kind: 'done', outcome: close.outcome }
-        : { kind: 'failed', cause: refused },
-    value: parsed.ok && refused === null ? parsed.value : null,
-    usage: close.usage,
-    touched: close.touched,
+  const unsaved = describeUnsaved(parsed.value);
+
+  return unsaved === null ? parsed : { ok: false, failure: [unsaved] };
+}
+
+async function readMove(input: AttemptTickInput): Promise<AttemptMove> {
+  try {
+    const reading = await input.worker.read(toHosted(input.attempt));
+
+    return pickMove(input, reading);
+  } catch (error) {
+    // A cancel and a timeout stop the attempt whatever the worker reports, so neither waits for a
+    // worker that fails its reads or never answers them.
+    const move = pickMove(input, {
+      kind: 'going',
+      lastActivityAt: input.now,
+      usage: input.attempt.usage ?? { kind: 'unavailable' },
+    });
+
+    if (move.kind !== 'stop') {
+      throw error;
+    }
+
+    return move;
+  }
+}
+
+function pickMove(input: AttemptTickInput, reading: Reading): AttemptMove {
+  return pickReadingMove({
+    attempt: input.attempt,
+    reading,
+    timeoutMinutes: input.timeoutMinutes,
+    now: input.now,
   });
 }

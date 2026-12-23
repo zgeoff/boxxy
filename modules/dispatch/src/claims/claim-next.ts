@@ -50,9 +50,18 @@ export type Claimed =
 // `attempt.claimed`, whose inputs hold the worker plug-in's settings as canonical JSON.
 export function claimNext(input: ClaimNextInput): Promise<Claimed> {
   return input.store.withTransaction(async (transaction) => {
+    const runs = await transaction.readWantedRuns();
+
+    // looked for before the pick, or a full limit would hide a run that can never start
+    const unhosted = runs.find((run) => !run.stale && input.readWorkerPlugin(run) === null);
+
+    if (unhosted !== undefined) {
+      return writeUnhostedHold(transaction, unhosted);
+    }
+
     const pick = pickClaim({
       policy: input.policy,
-      runs: await transaction.readWantedRuns(),
+      runs,
       seatCounts: await transaction.readSeatCounts(),
       backoffs: await transaction.readPoolBackoffs(),
       now: input.now,
@@ -64,9 +73,7 @@ export function claimNext(input: ClaimNextInput): Promise<Claimed> {
       .with({ kind: 'claim' }, async (claim) => {
         const worker = input.readWorkerPlugin(claim.run);
 
-        if (worker === null) {
-          return writeUnhostedHold(transaction, claim.run);
-        }
+        invariant(worker, `no plug-in hosts the worker ${claim.run.ranWith.worker}`);
 
         const attemptId = await transaction.writeClaim({
           run: claim.run,

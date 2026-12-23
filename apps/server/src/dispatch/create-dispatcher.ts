@@ -12,8 +12,7 @@ import {
 import type { DispatchStore, StoredAttempt } from '@boxxy/dispatch';
 import { describeThrown } from '@boxxy/engine';
 import type { Evaluator, Version, Versions } from '@boxxy/engine';
-import type { HostedAttempt, StartOutcome, StartRequest, WorkerPort } from '@boxxy/model';
-import { ignoreRejection } from '@zgeoff/std';
+import type { HostedAttempt, Reading, StartOutcome, StartRequest, WorkerPort } from '@boxxy/model';
 import type { BackgroundWork, Clock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import type { HostedWorkers } from '../plugins/build-hosted-workers.ts';
@@ -54,7 +53,7 @@ export function createDispatcher(dependencies: DispatcherDependencies): Dispatch
 
   // the evaluations in a row that ran out of time, which a restart forgets
   const timeouts = createEvaluationTimeouts();
-  const forgets = createWorkerDeadline(dependencies.clock);
+  const forgets = createWorkerDeadline<'forgotten' | 'absent'>(dependencies.clock);
 
   // a late call that fails leaves the attempt for a later pass to call again
   const writeLateForgotten = async (
@@ -110,54 +109,24 @@ export function createDispatcher(dependencies: DispatcherDependencies): Dispatch
     }
   };
 
-  const stops = createWorkerDeadline(dependencies.clock);
-
-  // the attempts whose stop answered after its deadline, which the next pass returns without asking
-  const lateStops = new Set<string>();
+  const stops = createWorkerDeadline<'stopped' | 'absent'>(dependencies.clock);
 
   // the newest stop failure logged for each attempt, so a stop that keeps failing logs once
   const loggedStopFailures = new Map<string, string>();
 
-  // a stop that fails late leaves the attempt for a later pass to ask again
-  const runLateStop = async (call: Promise<unknown>, attemptId: string): Promise<void> => {
-    try {
-      await call;
-    } catch {
-      return;
-    }
+  const starts = createWorkerDeadline<StartOutcome>(dependencies.clock);
+  const reads = createWorkerDeadline<Reading>(dependencies.clock);
 
-    lateStops.add(attemptId);
-  };
-
-  const runStop = (port: WorkerPort, attempt: HostedAttempt): Promise<'stopped' | 'absent'> =>
-    lateStops.delete(attempt.attemptId)
-      ? Promise.resolve('stopped')
-      : stops.run(
-          attempt.attemptId,
-          () => port.stop(attempt),
-          (call) => {
-            ignoreRejection(
-              runLateStop(call, attempt.attemptId),
-              'a later pass asks again for a stop that fails late',
-            );
-          },
-        );
-
-  const starts = createWorkerDeadline(dependencies.clock);
-  const reads = createWorkerDeadline(dependencies.clock);
-
-  // A start past its deadline may still launch the work, so its outcome is unknown, and dispatch
-  // sends the start again under the same attempt id once the first one ends.
+  // A start past its deadline may still launch the work, so its outcome is unknown. Dispatch asks for
+  // the start again under the same attempt id, and gets the late answer.
   const runStart = async (port: WorkerPort, request: StartRequest): Promise<StartOutcome> => {
     try {
       return await starts.run(
         request.attemptId,
         () => port.start(request),
-        (call) => {
-          ignoreRejection(call, 'dispatch sends the start again');
-
+        () => {
           dependencies.log(
-            `the start of the attempt ${request.attemptId} has given no answer yet; dispatch goes on, and asks again`,
+            `the start of the attempt ${request.attemptId} has given no answer yet; dispatch goes on without it`,
           );
         },
       );
@@ -172,15 +141,8 @@ export function createDispatcher(dependencies: DispatcherDependencies): Dispatch
 
   const buildTimedPort = (port: WorkerPort): WorkerPort => ({
     start: (request) => runStart(port, request),
-    read: (attempt) =>
-      reads.run(
-        attempt.attemptId,
-        () => port.read(attempt),
-        (call) => {
-          ignoreRejection(call, 'a later pass reads the attempt again');
-        },
-      ),
-    stop: (attempt) => runStop(port, attempt),
+    read: (attempt) => reads.run(attempt.attemptId, () => port.read(attempt)),
+    stop: (attempt) => stops.run(attempt.attemptId, () => port.stop(attempt)),
     forget: (attempt) => runForget(port, attempt),
   });
 

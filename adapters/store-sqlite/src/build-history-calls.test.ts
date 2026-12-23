@@ -460,7 +460,21 @@ test('it reads an outcome with no value as null', async () => {
 
   const history = await ctx.readHistory('bx-1');
 
-  expect(history).toStrictEqual([expect.objectContaining({ kind: 'attempt', value: null })]);
+  expect(history).toStrictEqual([
+    {
+      kind: 'attempt',
+      sequence: 1,
+      key: 'build/1',
+      step: 'build',
+      recipe: 'build-v1',
+      version: 'v-hash-1',
+      attemptId: expect.any(String),
+      attempt: 1,
+      input: { spec: 'Fix the parser' },
+      settled: { kind: 'done', outcome: 'built' },
+      value: null,
+    },
+  ]);
 });
 
 test('it reads an outcome that an earlier version stored with no value as null', async () => {
@@ -472,5 +486,19 @@ test('it reads an outcome that an earlier version stored with no value as null',
 
   const history = await ctx.readHistory('bx-1');
 
-  expect(history).toStrictEqual([expect.objectContaining({ kind: 'attempt', value: null })]);
+  expect(history).toStrictEqual([
+    {
+      kind: 'attempt',
+      sequence: 1,
+      key: 'build/1',
+      step: 'build',
+      recipe: 'build-v1',
+      version: 'v-hash-1',
+      attemptId: expect.any(String),
+      attempt: 1,
+      input: { spec: 'Fix the parser' },
+      settled: { kind: 'done', outcome: 'built' },
+      value: null,
+    },
+  ]);
 });

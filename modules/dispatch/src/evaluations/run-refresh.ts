@@ -213,7 +213,7 @@ async function runEvaluation(
     returned: state.returned,
   });
 
-  const unsaved = describeUnsaved(replayed);
+  const unsaved = describeUnsaved([replayed.intents, replayed.verdict]);
 
   const evaluation =
     unsaved === null ? replayed : buildHeld(replayed, { kind: 'threw', message: unsaved });
