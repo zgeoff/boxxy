@@ -2,18 +2,16 @@
 
 ## [0.14.1](https://github.com/zgeoff/boxxy/compare/@boxxy/reporter-jsonl@0.14.0...@boxxy/reporter-jsonl@0.14.1) (2026-12-23)
 
-
 ### Miscellaneous Chores
 
-* **@boxxy/reporter-jsonl:** Synchronize boxxy versions
-
+- **@boxxy/reporter-jsonl:** Synchronize boxxy versions
 
 ### Dependencies
 
-* The following workspace dependencies were updated
-  * dependencies
-    * @boxxy/kit bumped to 0.14.1
-    * @boxxy/model bumped to 0.14.1
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/kit bumped to 0.14.1
+    - @boxxy/model bumped to 0.14.1
 
 ## [0.14.0](https://github.com/zgeoff/boxxy/compare/@boxxy/reporter-jsonl@0.13.4...@boxxy/reporter-jsonl@0.14.0) (2026-12-23)
 
