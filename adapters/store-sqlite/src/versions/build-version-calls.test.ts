@@ -37,6 +37,8 @@ async function setupTest() {
       ),
     readKeptVersions: (reporters: readonly string[] = []) =>
       store.withTransaction((transaction) => transaction.readKeptVersions(reporters)),
+    readVersionSaved: (hash: string) =>
+      store.withTransaction((transaction) => transaction.readVersionSaved(hash)),
     removeUnusedVersions: (reporters: readonly string[] = []) =>
       store.withTransaction((transaction) => transaction.removeUnusedVersions(reporters)),
     readLiveRows: () =>
@@ -204,4 +206,19 @@ test('it keeps the version of each fact that a hosted reporter has yet to be off
     kept: ['v-live', 'v-waiting'],
     left: [{ hash: 'v-live' }, { hash: 'v-waiting' }],
   });
+});
+
+test.each([
+  { version: 'v-saved', saved: true },
+  { version: 'v-removed', saved: false },
+])('it answers $saved when asked whether it holds the version $version', async (row) => {
+  const ctx = await setupTest();
+
+  await ctx.writeLiveVersion('v-removed');
+  await ctx.writeLiveVersion('v-saved');
+  await ctx.removeUnusedVersions();
+
+  const saved = await ctx.readVersionSaved(row.version);
+
+  expect(saved).toBe(row.saved);
 });

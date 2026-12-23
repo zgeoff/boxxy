@@ -91,8 +91,12 @@ A reporter passes facts that have no delivery for it, including facts marked as 
 offers non-try `report.sent` facts through the named reporter's matching bindings. The sender can
 also offer `item.held` and `item.ended` as whole facts. The sender looks up bindings for the item's
 flow in the version named by the fact, so a change to the live deployment cannot redirect a pending
-delivery. The reporter's pass stalls if the item or version is missing. The pass can also stall if
-the binding settings are invalid, because the reporter host parses them before calling the reporter.
+delivery. The sender passes a fact whose version the server
+[no longer keeps](../deployment/versions.md#loading-again-after-a-restart), so a missing version
+holds up no later delivery to a reporter that joins a server already in use. Between restarts, the
+sender logs each such version once for each reporter. The reporter's pass stalls if the item is
+missing or a saved version failed to load. The pass can also stall if the binding settings are
+invalid, because the reporter host parses them before calling the reporter.
 
 The sender passes a fact once the reporter answers `delivered` for every binding. On `retry` or
 `refused`, the sender saves progress through the preceding facts. After `retry`, the sender starts

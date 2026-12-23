@@ -260,12 +260,12 @@ export interface StoreTransaction {
   // Each saved version that is live, that an open attempt was claimed under, or that a fact was
   // decided under which one of the named reporters has yet to pass.
   readonly readKeptVersions: (reporters: readonly string[]) => Promise<readonly KeptVersion[]>;
+  readonly readVersionSaved: (hash: string) => Promise<boolean>;
 
   // Removes each saved version that none of those three holds.
   readonly removeUnusedVersions: (reporters: readonly string[]) => Promise<void>;
 
-  // the keys of the open items whose change count moved past their stored evaluation, oldest filing
-  // first
+  // the key of each open item that changed since its stored evaluation, oldest filing first
   readonly readStaleItems: () => Promise<readonly string[]>;
 
   // the record sequence of the item's cause, from the last transaction that moved its change count
