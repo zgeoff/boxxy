@@ -178,9 +178,9 @@ export interface StoreTransaction {
   // the usage and the last activity of the attempt's newest `going` reading
   readonly writeAttemptReading: (write: AttemptReadingWrite) => Promise<void>;
 
-  // Every attempt still to forget, oldest claim first: each attempt not yet forgotten of an ended
-  // item with no open attempt. An item's attempts wait until every one of them has closed, since
-  // continuations share what the worker keeps.
+  // Every attempt still to forget, oldest claim first: each one of an ended item with no open
+  // attempt, and each closed one that a newer attempt of its run replaced. The second kind leaves
+  // out the runs that continuations tie together, since those share what the worker keeps.
   readonly readForgettable: () => Promise<readonly ForgettableAttempt[]>;
 
   // Marks the attempt forgotten, which takes it out of every later forgettable read.

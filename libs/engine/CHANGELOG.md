@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.14.8](https://github.com/zgeoff/boxxy/compare/@boxxy/engine@0.14.7...@boxxy/engine@0.14.8) (2026-12-24)
+
+### Miscellaneous Chores
+
+- **@boxxy/engine:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/content-hash bumped to 0.14.8
+    - @boxxy/kit bumped to 0.14.8
+    - @boxxy/model bumped to 0.14.8
+
 ## [0.14.7](https://github.com/zgeoff/boxxy/compare/@boxxy/engine@0.14.6...@boxxy/engine@0.14.7) (2026-12-23)
 
 ### Miscellaneous Chores

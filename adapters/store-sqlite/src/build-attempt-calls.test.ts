@@ -176,6 +176,19 @@ async function setupTest() {
         now,
       }),
 
+    cancelRun: (item: string, key: string, now: number) =>
+      writeCancel({
+        store,
+        item,
+        itemType: 'bug',
+        flow: 'fix',
+        key,
+        step: 'build',
+        version: 'v-1',
+        try: false,
+        now,
+      }),
+
     closeItem: (item: string, now: number) =>
       closeItem({ store, key: item, reason: 'no longer wanted', live: 'v-1', now }),
 
@@ -1344,7 +1357,7 @@ test('it reads no attempt of an ended item as forgettable while one of its attem
   expect(forgettable).toStrictEqual([]);
 });
 
-test('it reads no settled attempt of an open item as forgettable', async () => {
+test("it reads no newest attempt of an open item's run as forgettable", async () => {
   const ctx = await setupTest();
 
   const stopper = createScriptedWorker({ starts: [], readings: [] });
@@ -1366,6 +1379,70 @@ test('it reads no settled attempt of an open item as forgettable', async () => {
   });
 
   await ctx.tick(stopper, attemptId, 2000);
+
+  const forgettable = await ctx.readForgettable();
+
+  expect(forgettable).toStrictEqual([]);
+});
+
+test('it reads a closed attempt of an open item as forgettable once a newer attempt of its run is claimed', async () => {
+  const ctx = await setupTest();
+
+  const stopper = createScriptedWorker({ starts: [], readings: [] });
+
+  await ctx.seed.openItem('bx-1');
+
+  const first = await ctx.seed.claimedRun('bx-1', { key: 'build/1' }, 1000);
+
+  await ctx.cancelRun('bx-1', 'build/1', 1500);
+  await ctx.tick(stopper, first, 2000);
+  await ctx.seed.claimedRun('bx-1', { key: 'build/1' }, 2500);
+
+  const forgettable = await ctx.readForgettable();
+
+  expect(forgettable).toStrictEqual([
+    {
+      attemptId: first,
+      item: 'bx-1',
+      session: null,
+      worker: 'agent',
+      function: null,
+      failure: null,
+    },
+  ]);
+});
+
+test('it reads no replaced attempt of an open item as forgettable when its run continues another', async () => {
+  const ctx = await setupTest();
+
+  const stopper = createScriptedWorker({ starts: [], readings: [] });
+
+  await ctx.seed.openItem('bx-1');
+
+  const first = await ctx.seed.claimedRun('bx-1', { key: 'build/2', continues: 'build/1' }, 1000);
+
+  await ctx.cancelRun('bx-1', 'build/2', 1500);
+  await ctx.tick(stopper, first, 2000);
+  await ctx.seed.claimedRun('bx-1', { key: 'build/2', continues: 'build/1' }, 2500);
+
+  const forgettable = await ctx.readForgettable();
+
+  expect(forgettable).toStrictEqual([]);
+});
+
+test('it reads no replaced attempt of an open item as forgettable when another run continues its run', async () => {
+  const ctx = await setupTest();
+
+  const stopper = createScriptedWorker({ starts: [], readings: [] });
+
+  await ctx.seed.openItem('bx-1');
+
+  const first = await ctx.seed.claimedRun('bx-1', { key: 'build/1' }, 1000);
+
+  await ctx.cancelRun('bx-1', 'build/1', 1500);
+  await ctx.tick(stopper, first, 2000);
+  await ctx.seed.claimedRun('bx-1', { key: 'build/2', continues: 'build/1' }, 2500);
+  await ctx.seed.claimedRun('bx-1', { key: 'build/1' }, 3000);
 
   const forgettable = await ctx.readForgettable();
 

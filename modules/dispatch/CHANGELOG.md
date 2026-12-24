@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.14.8](https://github.com/zgeoff/boxxy/compare/@boxxy/dispatch@0.14.7...@boxxy/dispatch@0.14.8) (2026-12-24)
+
+### Features
+
+- **dispatch:** forget a replaced attempt before its item ends
+  ([#656](https://github.com/zgeoff/boxxy/issues/656))
+  ([6bc5f10](https://github.com/zgeoff/boxxy/commit/6bc5f105fcfde1cadf0209aca9505e9d5963aa24))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/content-hash bumped to 0.14.8
+    - @boxxy/engine bumped to 0.14.8
+    - @boxxy/kit bumped to 0.14.8
+    - @boxxy/model bumped to 0.14.8
+
 ## [0.14.7](https://github.com/zgeoff/boxxy/compare/@boxxy/dispatch@0.14.6...@boxxy/dispatch@0.14.7) (2026-12-23)
 
 ### Miscellaneous Chores
