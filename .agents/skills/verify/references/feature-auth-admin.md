@@ -9,9 +9,8 @@ caller only, and serves none of them as an MCP tool.
 - client: `auth client add` registers a client under a name and its redirect URIs,
   `auth client list` shows it, and `auth client remove` removes it.
 - passkey: `auth passkey enroll` prints a one-time link and token that enroll one passkey, and
-  `--human` says to open the link in a browser now and enter the token. The link opens the local
-  door's enrollment page. Can't be driven past the page: enrolling a passkey needs a browser
-  authenticator, which a verify run has none of.
+  `--human` adds how to use them. The link opens the local door's enrollment page. Can't be driven
+  past the page: enrolling a passkey needs a browser authenticator, which a verify run has none of.
 - grant: `auth grant list` shows the grants clients hold, and `auth grant remove` revokes one. Can't
   be driven: a grant needs a passkey sign-in with a browser authenticator, which a verify run has
   none of, so the list stays empty.
@@ -39,8 +38,8 @@ bun verify boxxy run -- auth grant list
 
 - `client add` shows the new client's ID, and `client list` shows the client with its redirect URIs.
   Remove it with `auth client remove` and the ID.
-- `passkey enroll` prints a link and a token; with `--human` it also says where to enter the token,
-  and that the link enrolls one passkey and expires soon.
+- `passkey enroll` prints a link and a token; with `--human` it also says to open the link now and
+  enter the token when it asks, and that the token enrolls one passkey and expires soon.
 - `grant list` shows no grant.
 - To see a refusal, add the same client name again, or pass a redirect URI with a fragment, such as
   `https://notes.example/callback#top`. `bun verify boxxy run` then fails with the CLI's refusal in
