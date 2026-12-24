@@ -12,6 +12,11 @@ interface MCPHandler extends Pick<RunningServer, 'serveMCP'> {
   readonly close: () => Promise<void>;
 }
 
+// An install starts the listener that serves `/mcp`, and Bun closes a connection there after 10
+// quiet seconds by default. The SDK's own default is 15 seconds, too late to keep a client's quiet
+// listen stream open.
+const mcpKeepAliveMs = 5000;
+
 // Serves each procedure with tool metadata through the `/rpc` router. The SDK's close neither waits
 // for a tool call in flight nor stops a request it accepted from starting one, so close refuses
 // each tool call that starts after it begins, and waits for the rest.
@@ -51,17 +56,20 @@ export function createMCPHandler(router: ServedRouter): MCPHandler {
     ],
   });
 
-  const handler = createSDKHandler(async (served) => {
-    const request = served.requestInfo;
+  const handler = createSDKHandler(
+    async (served) => {
+      const request = served.requestInfo;
 
-    invariant(request, 'the MCP handler serves only HTTP requests');
+      invariant(request, 'the MCP handler serves only HTTP requests');
 
-    const server = new McpServer({ name: 'boxxy', version: packageJSON.version });
+      const server = new McpServer({ name: 'boxxy', version: packageJSON.version });
 
-    await registrar.register(server, { context: { request, caller: null, depth: 0 } });
+      await registrar.register(server, { context: { request, caller: null, depth: 0 } });
 
-    return server;
-  });
+      return server;
+    },
+    { keepAliveMs: mcpKeepAliveMs },
+  );
 
   return {
     serveMCP: (request, authInfo) => handler.fetch(request, { authInfo }),

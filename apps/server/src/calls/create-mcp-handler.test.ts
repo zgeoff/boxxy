@@ -1,4 +1,4 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, jest, onTestFinished, test } from 'bun:test';
 import { join } from 'node:path';
 import { createPublicDoor } from '@boxxy/auth-oauth';
 import { authorizeTestClient } from '@boxxy/auth-oauth/test-utils/authorize-test-client';
@@ -9,6 +9,10 @@ import { createSQLiteStore } from '@boxxy/store-sqlite';
 import { createTestStoreDatabase } from '@boxxy/store-sqlite/test-utils/create-test-store-database';
 import { buildNoteDeployment } from '@boxxy/versions/test-utils/build-note-deployment';
 import { buildSourceBundler } from '@boxxy/versions/test-utils/build-source-bundler';
+import {
+  CLIENT_CAPABILITIES_META_KEY,
+  PROTOCOL_VERSION_META_KEY,
+} from '@modelcontextprotocol/server';
 import { createORPCClient } from '@orpc/client';
 import { RPCLink } from '@orpc/client/fetch';
 import { waitFor } from '@zgeoff/testing';
@@ -115,12 +119,67 @@ async function setupTest() {
       return z.object({ result: z.unknown() }).parse(body).result;
     },
 
+    // Opens the stream that tells a client when the tool list changes.
+    listenMCP: (token: string) =>
+      door.answerRequest(
+        new Request('https://boxxy.example/mcp', {
+          method: 'POST',
+          headers: {
+            host: 'boxxy.example',
+            authorization: `Bearer ${token}`,
+            accept: 'application/json, text/event-stream',
+            'content-type': 'application/json',
+            'mcp-protocol-version': '2026-07-28',
+            'mcp-method': 'subscriptions/listen',
+          },
+          body: JSON.stringify({
+            jsonrpc: '2.0',
+            id: 1,
+            method: 'subscriptions/listen',
+            params: {
+              notifications: { toolsListChanged: true },
+              _meta: {
+                [PROTOCOL_VERSION_META_KEY]: '2026-07-28',
+                [CLIENT_CAPABILITIES_META_KEY]: {},
+              },
+            },
+          }),
+        }),
+      ),
+
     readFacts: () =>
       store.withTransaction((transaction) =>
         transaction.readFacts({ after: 0, through: null, limit: 100 }),
       ),
   };
 }
+
+test('it sends a keepalive into a quiet listen stream every 5 seconds', async () => {
+  const ctx = await setupTest();
+  const owner = await ctx.signIn(['read']);
+
+  jest.useFakeTimers();
+
+  onTestFinished(() => {
+    jest.useRealTimers();
+  });
+
+  const response = await ctx.listenMCP(owner.token);
+
+  const reader = response.body?.pipeThrough(new TextDecoderStream()).getReader();
+
+  invariant(reader, 'the listen stream has a body');
+  onTestFinished(() => reader.cancel());
+
+  // the first event acknowledges the subscription
+  await reader.read();
+
+  jest.advanceTimersByTime(5000);
+
+  const next = await reader.read();
+
+  expect(next).toStrictEqual({ done: false, value: ': keepalive\n\n' });
+});
 
 test('it lists a tool for each served procedure but the plan, and nothing else', async () => {
   const ctx = await setupTest();
