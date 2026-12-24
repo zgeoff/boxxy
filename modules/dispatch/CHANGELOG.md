@@ -2,20 +2,18 @@
 
 ## [0.14.9](https://github.com/zgeoff/boxxy/compare/@boxxy/dispatch@0.14.8...@boxxy/dispatch@0.14.9) (2026-12-24)
 
-
 ### Miscellaneous Chores
 
-* **@boxxy/dispatch:** Synchronize boxxy versions
-
+- **@boxxy/dispatch:** Synchronize boxxy versions
 
 ### Dependencies
 
-* The following workspace dependencies were updated
-  * dependencies
-    * @boxxy/content-hash bumped to 0.14.9
-    * @boxxy/engine bumped to 0.14.9
-    * @boxxy/kit bumped to 0.14.9
-    * @boxxy/model bumped to 0.14.9
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/content-hash bumped to 0.14.9
+    - @boxxy/engine bumped to 0.14.9
+    - @boxxy/kit bumped to 0.14.9
+    - @boxxy/model bumped to 0.14.9
 
 ## [0.14.8](https://github.com/zgeoff/boxxy/compare/@boxxy/dispatch@0.14.7...@boxxy/dispatch@0.14.8) (2026-12-24)
 
