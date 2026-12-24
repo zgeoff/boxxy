@@ -2,10 +2,9 @@
 
 ## [0.15.0](https://github.com/zgeoff/boxxy/compare/@boxxy/spawn-subprocess@0.14.9...@boxxy/spawn-subprocess@0.15.0) (2026-12-24)
 
-
 ### Miscellaneous Chores
 
-* **@boxxy/spawn-subprocess:** Synchronize boxxy versions
+- **@boxxy/spawn-subprocess:** Synchronize boxxy versions
 
 ## [0.14.9](https://github.com/zgeoff/boxxy/compare/@boxxy/spawn-subprocess@0.14.8...@boxxy/spawn-subprocess@0.14.9) (2026-12-24)
 
