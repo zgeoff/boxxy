@@ -177,9 +177,9 @@ only there is lost.
 - Once an item has ended and none of its attempts is still open, dispatch forgets every attempt of
   the item. It waits for all of them, because continuations share one session and worktree, and an
   item's end only cancels the attempts still going.
-- While an item is open, dispatch forgets a closed attempt when a newer attempt of the same run
-  replaces it, because a later run continues only the newest. It keeps the attempt when its run
-  continues another run, or when another run continues its run, because they can share a session.
+- Before then, dispatch forgets a closed attempt when a newer attempt of the same run replaces it,
+  because a later run continues only the newest. It keeps the attempt when its run continues another
+  run, or when another run continues its run, because they can share a session.
 
 Each dispatch pass forgets after its ticks, even with no live version. Dispatch stores the worker
 and the worker's function with each claim, so it finds the worker without the claimed version.
