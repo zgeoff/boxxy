@@ -76,13 +76,13 @@ export const declaredErrors = {
     tool: null,
   }),
   client_name_taken: buildErrorMapItem('refused', 'A client already has that name.', {
-    command: 'boxxy auth clients list',
+    command: 'boxxy auth client list',
     tool: null,
   }),
   client_refused: buildErrorMapItem(
     'usage',
     "The public door refuses the client's name or redirect URIs.",
-    { command: 'boxxy auth clients add --help', tool: null },
+    { command: 'boxxy auth client add --help', tool: null },
   ),
   door_token_refused: buildErrorMapItem(
     'refused',

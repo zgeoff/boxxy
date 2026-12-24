@@ -1,9 +1,9 @@
 {
   "commands": {
-    "auth clients add": {
-      "usage": "boxxy auth clients add <name> --redirect-uri <string>..."
+    "auth client add": {
+      "usage": "boxxy auth client add <name> --redirect-uri <string>..."
     },
-    "auth clients list": {
+    "auth client list": {
       "flags": [],
       "output": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -41,10 +41,10 @@
         "required": ["clients"],
         "type": "object"
       },
-      "path": "auth.listClients",
-      "usage": "boxxy auth clients list"
+      "path": "auth.client.list",
+      "usage": "boxxy auth client list"
     },
-    "auth clients remove": {
+    "auth client remove": {
       "flags": [
         {
           "field": "client",
@@ -67,34 +67,10 @@
         "required": ["removed"],
         "type": "object"
       },
-      "path": "auth.removeClient",
-      "usage": "boxxy auth clients remove <client>"
+      "path": "auth.client.remove",
+      "usage": "boxxy auth client remove <client>"
     },
-    "auth enroll": {
-      "flags": [],
-      "output": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "additionalProperties": false,
-        "properties": {
-          "link": {
-            "description": "The link that enrolls one passkey, once.",
-            "maxLength": 500,
-            "type": "string"
-          },
-          "token": {
-            "description": "The one-time token the link carries.",
-            "maxLength": 200,
-            "minLength": 1,
-            "type": "string"
-          }
-        },
-        "required": ["token", "link"],
-        "type": "object"
-      },
-      "path": "auth.enroll",
-      "usage": "boxxy auth enroll"
-    },
-    "auth grants list": {
+    "auth grant list": {
       "flags": [],
       "output": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -140,10 +116,10 @@
         "required": ["grants"],
         "type": "object"
       },
-      "path": "auth.listGrants",
-      "usage": "boxxy auth grants list"
+      "path": "auth.grant.list",
+      "usage": "boxxy auth grant list"
     },
-    "auth grants revoke": {
+    "auth grant remove": {
       "flags": [
         {
           "field": "grant",
@@ -166,8 +142,32 @@
         "required": ["revoked"],
         "type": "object"
       },
-      "path": "auth.revokeGrant",
-      "usage": "boxxy auth grants revoke <grant>"
+      "path": "auth.grant.remove",
+      "usage": "boxxy auth grant remove <grant>"
+    },
+    "auth passkey enroll": {
+      "flags": [],
+      "output": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "link": {
+            "description": "The link that enrolls one passkey, once.",
+            "maxLength": 500,
+            "type": "string"
+          },
+          "token": {
+            "description": "The one-time token the link carries.",
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": ["token", "link"],
+        "type": "object"
+      },
+      "path": "auth.passkey.enroll",
+      "usage": "boxxy auth passkey enroll"
     },
     "build": {
       "usage": "boxxy build"
@@ -1512,7 +1512,7 @@
   },
   "skipped": [
     {
-      "path": "auth.addClient",
+      "path": "auth.client.add",
       "reason": "hidden"
     },
     {

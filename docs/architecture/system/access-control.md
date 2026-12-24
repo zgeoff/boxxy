@@ -54,14 +54,15 @@ To let the owner manage the door's sign-in, pass the door to `startServer` as `a
 [auth-oauth README](../../../adapters/auth-oauth/README.md#usage). The server then serves six
 `auth.*` procedures on `/rpc`, and serves none of them as an MCP tool. Run them with the CLI:
 
-| Command                                       | Procedure                                                 |
-| --------------------------------------------- | --------------------------------------------------------- |
-| `boxxy auth enroll`                           | `auth.enroll`                                             |
-| `boxxy auth clients add`, `list` and `remove` | `auth.addClient`, `auth.listClients`, `auth.removeClient` |
-| `boxxy auth grants list` and `revoke`         | `auth.listGrants`, `auth.revokeGrant`                     |
+| Command                                      | Procedure                                                   |
+| -------------------------------------------- | ----------------------------------------------------------- |
+| `boxxy auth passkey enroll`                  | `auth.passkey.enroll`                                       |
+| `boxxy auth client add`, `list` and `remove` | `auth.client.add`, `auth.client.list`, `auth.client.remove` |
+| `boxxy auth grant list` and `remove`         | `auth.grant.list`, `auth.grant.remove`                      |
 
-`boxxy auth enroll` prints a one-time link and token. Open the link in a browser before it expires,
-and enroll one passkey there. Run `boxxy auth --help` for each command's flags.
+`boxxy auth passkey enroll` prints a one-time link and token. Open the link in a browser before it
+expires, and enroll one passkey there. To see a command's flags, run it with `--help`, as in
+`boxxy auth client add --help`.
 
 Run these commands with the install's own owner credential. The server refuses an `auth.*` call and
 writes a `call.refused` fact in these cases:

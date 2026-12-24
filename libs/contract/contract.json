@@ -1,8 +1,8 @@
 {
-  "auth.addClient": {
+  "auth.client.add": {
     "meta": {
       "boxxy": {
-        "name": "auth.addClient",
+        "name": "auth.client.add",
         "effect": "write",
         "localOnly": false
       },
@@ -122,7 +122,7 @@
           "type": "object",
           "properties": {
             "next": {
-              "default": "boxxy auth clients list",
+              "default": "boxxy auth client list",
               "type": "string"
             },
             "family": {
@@ -151,7 +151,7 @@
           "type": "object",
           "properties": {
             "next": {
-              "default": "boxxy auth clients add --help",
+              "default": "boxxy auth client add --help",
               "type": "string"
             },
             "family": {
@@ -233,168 +233,10 @@
       }
     }
   },
-  "auth.enroll": {
+  "auth.client.list": {
     "meta": {
       "boxxy": {
-        "name": "auth.enroll",
-        "effect": "write",
-        "localOnly": false
-      },
-      "~openapi": {
-        "description": "Prints a one-time link and token that enroll one passkey for the public door. Open the link in your browser soon after you run this, and enter the token when it asks: they expire."
-      }
-    },
-    "input": [
-      {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {}
-      }
-    ],
-    "output": [
-      {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "token": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200,
-            "description": "The one-time token the link carries."
-          },
-          "link": {
-            "type": "string",
-            "maxLength": 500,
-            "description": "The link that enrolls one passkey, once."
-          }
-        },
-        "required": ["token", "link"],
-        "additionalProperties": false
-      }
-    ],
-    "errors": {
-      "auth_not_configured": {
-        "message": "This server runs without a public door.",
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "next": {
-              "default": "boxxy --help",
-              "type": "string"
-            },
-            "family": {
-              "default": "unavailable",
-              "type": "string",
-              "const": "unavailable"
-            },
-            "file": {
-              "type": "string"
-            },
-            "line": {
-              "type": "integer",
-              "minimum": -9007199254740991,
-              "maximum": 9007199254740991
-            }
-          },
-          "required": ["next", "family"],
-          "additionalProperties": false
-        },
-        "tool": null
-      },
-      "call_refused": {
-        "message": "The server refused the call.",
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "next": {
-              "default": "boxxy --help",
-              "type": "string"
-            },
-            "family": {
-              "default": "refused",
-              "type": "string",
-              "const": "refused"
-            },
-            "file": {
-              "type": "string"
-            },
-            "line": {
-              "type": "integer",
-              "minimum": -9007199254740991,
-              "maximum": 9007199254740991
-            }
-          },
-          "required": ["next", "family"],
-          "additionalProperties": false
-        },
-        "tool": null
-      },
-      "door_token_refused": {
-        "message": "A token the public door issued can't manage the door's sign-in. Call with the install's owner token.",
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "next": {
-              "default": "boxxy --help",
-              "type": "string"
-            },
-            "family": {
-              "default": "refused",
-              "type": "string",
-              "const": "refused"
-            },
-            "file": {
-              "type": "string"
-            },
-            "line": {
-              "type": "integer",
-              "minimum": -9007199254740991,
-              "maximum": 9007199254740991
-            }
-          },
-          "required": ["next", "family"],
-          "additionalProperties": false
-        },
-        "tool": null
-      },
-      "owner_only": {
-        "message": "Only the owner manages the public door's sign-in.",
-        "data": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {
-            "next": {
-              "default": "boxxy --help",
-              "type": "string"
-            },
-            "family": {
-              "default": "refused",
-              "type": "string",
-              "const": "refused"
-            },
-            "file": {
-              "type": "string"
-            },
-            "line": {
-              "type": "integer",
-              "minimum": -9007199254740991,
-              "maximum": 9007199254740991
-            }
-          },
-          "required": ["next", "family"],
-          "additionalProperties": false
-        },
-        "tool": null
-      }
-    }
-  },
-  "auth.listClients": {
-    "meta": {
-      "boxxy": {
-        "name": "auth.listClients",
+        "name": "auth.client.list",
         "effect": "read",
         "localOnly": false
       },
@@ -566,15 +408,172 @@
       }
     }
   },
-  "auth.listGrants": {
+  "auth.client.remove": {
     "meta": {
       "boxxy": {
-        "name": "auth.listGrants",
+        "name": "auth.client.remove",
+        "effect": "write",
+        "localOnly": false
+      },
+      "~openapi": {
+        "description": "Removes a client and revokes every grant it held. To find a client's ID, run boxxy auth client list."
+      }
+    },
+    "input": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "client": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": ["client"]
+      }
+    ],
+    "output": [
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "removed": {
+            "type": "boolean"
+          }
+        },
+        "required": ["removed"],
+        "additionalProperties": false
+      }
+    ],
+    "errors": {
+      "auth_not_configured": {
+        "message": "This server runs without a public door.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy --help",
+              "type": "string"
+            },
+            "family": {
+              "default": "unavailable",
+              "type": "string",
+              "const": "unavailable"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        },
+        "tool": null
+      },
+      "call_refused": {
+        "message": "The server refused the call.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy --help",
+              "type": "string"
+            },
+            "family": {
+              "default": "refused",
+              "type": "string",
+              "const": "refused"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        },
+        "tool": null
+      },
+      "door_token_refused": {
+        "message": "A token the public door issued can't manage the door's sign-in. Call with the install's owner token.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy --help",
+              "type": "string"
+            },
+            "family": {
+              "default": "refused",
+              "type": "string",
+              "const": "refused"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        },
+        "tool": null
+      },
+      "owner_only": {
+        "message": "Only the owner manages the public door's sign-in.",
+        "data": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "default": "boxxy --help",
+              "type": "string"
+            },
+            "family": {
+              "default": "refused",
+              "type": "string",
+              "const": "refused"
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["next", "family"],
+          "additionalProperties": false
+        },
+        "tool": null
+      }
+    }
+  },
+  "auth.grant.list": {
+    "meta": {
+      "boxxy": {
+        "name": "auth.grant.list",
         "effect": "read",
         "localOnly": false
       },
       "~openapi": {
-        "description": "Lists the grants whose refresh token is still valid, with the scopes and when each was last used. A grant whose refresh token expired is not listed, and its access token may still work until it expires. To cut off all of a client's remaining access, run boxxy auth clients remove."
+        "description": "Lists the grants whose refresh token is still valid, with the scopes and when each was last used. A grant whose refresh token expired is not listed, and its access token may still work until it expires. To cut off all of a client's remaining access, run boxxy auth client remove."
       }
     },
     "input": [
@@ -749,15 +748,15 @@
       }
     }
   },
-  "auth.removeClient": {
+  "auth.grant.remove": {
     "meta": {
       "boxxy": {
-        "name": "auth.removeClient",
+        "name": "auth.grant.remove",
         "effect": "write",
         "localOnly": false
       },
       "~openapi": {
-        "description": "Removes a client and revokes every grant it held. To find a client's ID, run boxxy auth clients list."
+        "description": "Revokes one grant, so its tokens stop working. To find a grant's ID, run boxxy auth grant list."
       }
     },
     "input": [
@@ -765,13 +764,13 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
-          "client": {
+          "grant": {
             "type": "string",
             "minLength": 1,
             "maxLength": 64
           }
         },
-        "required": ["client"]
+        "required": ["grant"]
       }
     ],
     "output": [
@@ -779,11 +778,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
-          "removed": {
+          "revoked": {
             "type": "boolean"
           }
         },
-        "required": ["removed"],
+        "required": ["revoked"],
         "additionalProperties": false
       }
     ],
@@ -906,29 +905,22 @@
       }
     }
   },
-  "auth.revokeGrant": {
+  "auth.passkey.enroll": {
     "meta": {
       "boxxy": {
-        "name": "auth.revokeGrant",
+        "name": "auth.passkey.enroll",
         "effect": "write",
         "localOnly": false
       },
       "~openapi": {
-        "description": "Revokes one grant, so its tokens stop working. To find a grant's ID, run boxxy auth grants list."
+        "description": "Prints a one-time link and token that enroll one passkey for the public door. Open the link in your browser soon after you run this, and enter the token when it asks: they expire."
       }
     },
     "input": [
       {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
-        "properties": {
-          "grant": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 64
-          }
-        },
-        "required": ["grant"]
+        "properties": {}
       }
     ],
     "output": [
@@ -936,11 +928,19 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
-          "revoked": {
-            "type": "boolean"
+          "token": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The one-time token the link carries."
+          },
+          "link": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "The link that enrolls one passkey, once."
           }
         },
-        "required": ["revoked"],
+        "required": ["token", "link"],
         "additionalProperties": false
       }
     ],

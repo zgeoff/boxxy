@@ -612,25 +612,27 @@ test.each([
     },
   ],
   [
-    'auth enroll',
-    ['auth', 'enroll'],
+    'auth passkey enroll',
+    ['auth', 'passkey', 'enroll'],
     (record: (input: unknown) => void) => ({
       auth: {
-        enroll: implement(contract).auth.enroll.handler((options) => {
-          record(options.input);
+        passkey: {
+          enroll: implement(contract).auth.passkey.enroll.handler((options) => {
+            record(options.input);
 
-          return { token: 'tok_91', link: 'https://boxxy.example/enroll?token=tok_91' };
-        }),
+            return { token: 'tok_91', link: 'https://boxxy.example/enroll?token=tok_91' };
+          }),
+        },
       },
     }),
     {},
     { token: 'tok_91', link: 'https://boxxy.example/enroll?token=tok_91' },
   ],
   [
-    'auth clients add',
+    'auth client add',
     [
       'auth',
-      'clients',
+      'client',
       'add',
       'Notes app',
       '--redirect-uri',
@@ -640,11 +642,13 @@ test.each([
     ],
     (record: (input: unknown) => void) => ({
       auth: {
-        addClient: implement(contract).auth.addClient.handler((options) => {
-          record(options.input);
+        client: {
+          add: implement(contract).auth.client.add.handler((options) => {
+            record(options.input);
 
-          return { client: 'cl_3', name: 'Notes app' };
-        }),
+            return { client: 'cl_3', name: 'Notes app' };
+          }),
+        },
       },
     }),
     {
@@ -654,24 +658,26 @@ test.each([
     { client: 'cl_3', name: 'Notes app' },
   ],
   [
-    'auth clients list',
-    ['auth', 'clients', 'list'],
+    'auth client list',
+    ['auth', 'client', 'list'],
     (record: (input: unknown) => void) => ({
       auth: {
-        listClients: implement(contract).auth.listClients.handler((options) => {
-          record(options.input);
+        client: {
+          list: implement(contract).auth.client.list.handler((options) => {
+            record(options.input);
 
-          return {
-            clients: [
-              {
-                client: 'cl_3',
-                name: 'Notes app',
-                redirectURIs: ['https://notes.example/callback'],
-                createdAt: '2026-03-03T10:15:00Z',
-              },
-            ],
-          };
-        }),
+            return {
+              clients: [
+                {
+                  client: 'cl_3',
+                  name: 'Notes app',
+                  redirectURIs: ['https://notes.example/callback'],
+                  createdAt: '2026-03-03T10:15:00Z',
+                },
+              ],
+            };
+          }),
+        },
       },
     }),
     {},
@@ -687,41 +693,45 @@ test.each([
     },
   ],
   [
-    'auth clients remove',
-    ['auth', 'clients', 'remove', 'cl_3'],
+    'auth client remove',
+    ['auth', 'client', 'remove', 'cl_3'],
     (record: (input: unknown) => void) => ({
       auth: {
-        removeClient: implement(contract).auth.removeClient.handler((options) => {
-          record(options.input);
+        client: {
+          remove: implement(contract).auth.client.remove.handler((options) => {
+            record(options.input);
 
-          return { removed: true };
-        }),
+            return { removed: true };
+          }),
+        },
       },
     }),
     { client: 'cl_3' },
     { removed: true },
   ],
   [
-    'auth grants list',
-    ['auth', 'grants', 'list'],
+    'auth grant list',
+    ['auth', 'grant', 'list'],
     (record: (input: unknown) => void) => ({
       auth: {
-        listGrants: implement(contract).auth.listGrants.handler((options) => {
-          record(options.input);
+        grant: {
+          list: implement(contract).auth.grant.list.handler((options) => {
+            record(options.input);
 
-          return {
-            grants: [
-              {
-                grant: 'gr_8',
-                client: 'cl_3',
-                clientName: 'Notes app',
-                scopes: ['read', 'write'],
-                createdAt: '2026-03-03T10:15:00Z',
-                lastUsedAt: null,
-              },
-            ],
-          };
-        }),
+            return {
+              grants: [
+                {
+                  grant: 'gr_8',
+                  client: 'cl_3',
+                  clientName: 'Notes app',
+                  scopes: ['read', 'write'],
+                  createdAt: '2026-03-03T10:15:00Z',
+                  lastUsedAt: null,
+                },
+              ],
+            };
+          }),
+        },
       },
     }),
     {},
@@ -739,15 +749,17 @@ test.each([
     },
   ],
   [
-    'auth grants revoke',
-    ['auth', 'grants', 'revoke', 'gr_8'],
+    'auth grant remove',
+    ['auth', 'grant', 'remove', 'gr_8'],
     (record: (input: unknown) => void) => ({
       auth: {
-        revokeGrant: implement(contract).auth.revokeGrant.handler((options) => {
-          record(options.input);
+        grant: {
+          remove: implement(contract).auth.grant.remove.handler((options) => {
+            record(options.input);
 
-          return { revoked: true };
-        }),
+            return { revoked: true };
+          }),
+        },
       },
     }),
     { grant: 'gr_8' },
@@ -1172,14 +1184,16 @@ test('it gives a person the enrollment link and the token to enter in the browse
 
   const server = startStandInServer({
     auth: {
-      enroll: implement(contract).auth.enroll.handler(() => ({
-        token: 'tok_91',
-        link: 'https://boxxy.example/enroll?token=tok_91',
-      })),
+      passkey: {
+        enroll: implement(contract).auth.passkey.enroll.handler(() => ({
+          token: 'tok_91',
+          link: 'https://boxxy.example/enroll?token=tok_91',
+        })),
+      },
     },
   });
 
-  const result = await ctx.run(['auth', 'enroll', '--human'], server.url);
+  const result = await ctx.run(['auth', 'passkey', 'enroll', '--human'], server.url);
 
   expect(result).toStrictEqual({
     exitCode: 0,
@@ -1194,18 +1208,21 @@ test('it exits with the refused code when a caller other than the owner manages 
 
   const server = startStandInServer({
     auth: {
-      listGrants: implement(contract).auth.listGrants.handler((options) => {
-        throw options.errors.owner_only();
-      }),
+      grant: {
+        list: implement(contract).auth.grant.list.handler((options) => {
+          throw options.errors.owner_only();
+        }),
+      },
     },
   });
 
-  const result = await ctx.run(['auth', 'grants', 'list'], server.url);
+  const result = await ctx.run(['auth', 'grant', 'list'], server.url);
 
   const stderr: unknown = JSON.parse(result.stderr);
 
-  expect({ exitCode: result.exitCode, stderr }).toStrictEqual({
+  expect({ exitCode: result.exitCode, stdout: result.stdout, stderr }).toStrictEqual({
     exitCode: 1,
+    stdout: '',
     stderr: {
       error: {
         code: 'owner_only',

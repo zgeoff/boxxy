@@ -116,30 +116,34 @@ test('it lets the owner register a client and get an enrollment link through the
 
   const added = await ctx.boxxy([
     'auth',
-    'clients',
+    'client',
     'add',
     'Notes app',
     '--redirect-uri',
     'https://notes.example/callback',
   ]);
 
-  const enrolled = await ctx.boxxy(['auth', 'enroll']);
-  const listed = await ctx.boxxy(['auth', 'clients', 'list']);
+  const enrolled = await ctx.boxxy(['auth', 'passkey', 'enroll']);
+  const listed = await ctx.boxxy(['auth', 'client', 'list']);
 
   const doorOrigin = new URL(ctx.server.mcpURL).origin;
 
+  const client = z.object({ client: z.string() }).parse(added).client;
+
   expect({ added, enrolled, listed }).toStrictEqual({
-    added: { client: expect.any(String), name: 'Notes app' },
+    added: { client, name: 'Notes app' },
     enrolled: {
       token: expect.any(String),
       link: expect.toStartWith(`${doorOrigin}/`),
     },
     listed: {
       clients: [
-        expect.objectContaining({
+        {
+          client,
           name: 'Notes app',
           redirectURIs: ['https://notes.example/callback'],
-        }),
+          createdAt: expect.any(String),
+        },
       ],
     },
   });

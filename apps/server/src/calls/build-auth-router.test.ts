@@ -100,7 +100,7 @@ async function setupTest() {
 
 test('it gives the owner a one-time enrollment link on the door', async () => {
   const ctx = await setupTest();
-  const enrollment = await ctx.owner.auth.enroll({});
+  const enrollment = await ctx.owner.auth.passkey.enroll({});
 
   expect(enrollment).toStrictEqual({
     token: expect.stringMatching(/./u),
@@ -123,15 +123,15 @@ test('it gives the owner a one-time enrollment link on the door', async () => {
 test('it lets the owner add a client, list it, and remove it', async () => {
   const ctx = await setupTest();
 
-  const added = await ctx.owner.auth.addClient({
+  const added = await ctx.owner.auth.client.add({
     name: 'Notes app',
     redirectURIs: ['https://notes.example/callback'],
   });
 
-  const listed = await ctx.owner.auth.listClients({});
-  const removed = await ctx.owner.auth.removeClient({ client: added.client });
-  const removedAgain = await ctx.owner.auth.removeClient({ client: added.client });
-  const listedAfter = await ctx.owner.auth.listClients({});
+  const listed = await ctx.owner.auth.client.list({});
+  const removed = await ctx.owner.auth.client.remove({ client: added.client });
+  const removedAgain = await ctx.owner.auth.client.remove({ client: added.client });
+  const listedAfter = await ctx.owner.auth.client.list({});
 
   expect({ added, listed, removed, removedAgain, listedAfter }).toStrictEqual({
     added: { client: expect.any(String), name: 'Notes app' },
@@ -154,31 +154,30 @@ test('it lets the owner add a client, list it, and remove it', async () => {
 test('it lets the owner list a grant and revoke it', async () => {
   const ctx = await setupTest();
   const signedIn = await authorizeTestClient(ctx.door.auth, { scopes: ['read'] });
-  const listed = await ctx.owner.auth.listGrants({});
-
-  const [grant] = listed.grants;
-
-  expect(grant).toBeDefined();
-
-  const revoked = await ctx.owner.auth.revokeGrant({ grant: grant?.grant ?? '' });
-  const revokedAgain = await ctx.owner.auth.revokeGrant({ grant: grant?.grant ?? '' });
-  const listedAfter = await ctx.owner.auth.listGrants({});
+  const listed = await ctx.owner.auth.grant.list({});
+  const revoked = await ctx.owner.auth.grant.remove({ grant: signedIn.grantID });
+  const revokedAgain = await ctx.owner.auth.grant.remove({ grant: signedIn.grantID });
+  const listedAfter = await ctx.owner.auth.grant.list({});
 
   expect({
     token: signedIn.accessToken.length > 0,
-    grant,
+    listed,
     revoked,
     revokedAgain,
     listedAfter,
   }).toStrictEqual({
     token: true,
-    grant: {
-      grant: expect.any(String),
-      client: expect.any(String),
-      clientName: expect.any(String),
-      scopes: ['read'],
-      createdAt: expect.any(String),
-      lastUsedAt: null,
+    listed: {
+      grants: [
+        {
+          grant: signedIn.grantID,
+          client: signedIn.clientID,
+          clientName: expect.any(String),
+          scopes: ['read'],
+          createdAt: expect.any(String),
+          lastUsedAt: null,
+        },
+      ],
     },
     revoked: { revoked: true },
     revokedAgain: { revoked: false },
@@ -187,19 +186,19 @@ test('it lets the owner list a grant and revoke it', async () => {
 });
 
 test.each([
-  ['auth.enroll', (client: Client) => client.auth.enroll({})],
+  ['auth.passkey.enroll', (client: Client) => client.auth.passkey.enroll({})],
   [
-    'auth.addClient',
+    'auth.client.add',
     (client: Client) =>
-      client.auth.addClient({
+      client.auth.client.add({
         name: 'Notes app',
         redirectURIs: ['https://notes.example/callback'],
       }),
   ],
-  ['auth.listClients', (client: Client) => client.auth.listClients({})],
-  ['auth.removeClient', (client: Client) => client.auth.removeClient({ client: 'cl_1' })],
-  ['auth.listGrants', (client: Client) => client.auth.listGrants({})],
-  ['auth.revokeGrant', (client: Client) => client.auth.revokeGrant({ grant: 'gr_1' })],
+  ['auth.client.list', (client: Client) => client.auth.client.list({})],
+  ['auth.client.remove', (client: Client) => client.auth.client.remove({ client: 'cl_1' })],
+  ['auth.grant.list', (client: Client) => client.auth.grant.list({})],
+  ['auth.grant.remove', (client: Client) => client.auth.grant.remove({ grant: 'gr_1' })],
 ])(
   'it refuses %s for a caller other than the owner, and writes the refusal fact',
   async (name, call) => {
@@ -237,12 +236,12 @@ test.each([
 test('it refuses a second client of the same name with client_name_taken', async () => {
   const ctx = await setupTest();
 
-  await ctx.owner.auth.addClient({
+  await ctx.owner.auth.client.add({
     name: 'Notes app',
     redirectURIs: ['https://notes.example/callback'],
   });
 
-  const addAgain = ctx.owner.auth.addClient({
+  const addAgain = ctx.owner.auth.client.add({
     name: 'Notes app',
     redirectURIs: ['https://notes.example/callback'],
   });
@@ -250,7 +249,7 @@ test('it refuses a second client of the same name with client_name_taken', async
   await expect(addAgain).rejects.toMatchObject({
     code: 'client_name_taken',
     message: "A client is already named 'Notes app'. Pick another name.",
-    data: { next: 'boxxy auth clients list', family: 'refused' },
+    data: { next: 'boxxy auth client list', family: 'refused' },
   });
 });
 
@@ -261,28 +260,28 @@ test('it refuses a client with a bad redirect URI with client_refused, and the d
   expect(answer).toStrictEqual({ kind: 'refused', message: expect.any(String) });
 
   await expect(
-    ctx.owner.auth.addClient({ name: 'Notes app', redirectURIs: ['not a uri'] }),
+    ctx.owner.auth.client.add({ name: 'Notes app', redirectURIs: ['not a uri'] }),
   ).rejects.toMatchObject({
     code: 'client_refused',
     message: answer.kind === 'refused' ? answer.message : '',
-    data: { next: 'boxxy auth clients add --help', family: 'usage' },
+    data: { next: 'boxxy auth client add --help', family: 'usage' },
   });
 });
 
 test.each([
-  ['auth.enroll', (client: Client) => client.auth.enroll({})],
+  ['auth.passkey.enroll', (client: Client) => client.auth.passkey.enroll({})],
   [
-    'auth.addClient',
+    'auth.client.add',
     (client: Client) =>
-      client.auth.addClient({
+      client.auth.client.add({
         name: 'Notes app',
         redirectURIs: ['https://notes.example/callback'],
       }),
   ],
-  ['auth.listClients', (client: Client) => client.auth.listClients({})],
-  ['auth.removeClient', (client: Client) => client.auth.removeClient({ client: 'cl_1' })],
-  ['auth.listGrants', (client: Client) => client.auth.listGrants({})],
-  ['auth.revokeGrant', (client: Client) => client.auth.revokeGrant({ grant: 'gr_1' })],
+  ['auth.client.list', (client: Client) => client.auth.client.list({})],
+  ['auth.client.remove', (client: Client) => client.auth.client.remove({ client: 'cl_1' })],
+  ['auth.grant.list', (client: Client) => client.auth.grant.list({})],
+  ['auth.grant.remove', (client: Client) => client.auth.grant.remove({ grant: 'gr_1' })],
 ])(
   'it refuses %s to the owner with door_token_refused when the token is one the door issued',
   async (name, call) => {
@@ -321,25 +320,25 @@ test.each([
 
 test('it answers the owner whose bearer token the door never issued', async () => {
   const ctx = await setupTest();
-  const listed = await ctx.ownerWithToken('owner-token-4821').auth.listClients({});
+  const listed = await ctx.ownerWithToken('owner-token-4821').auth.client.list({});
 
   expect(listed).toStrictEqual({ clients: [] });
 });
 
 test.each([
-  ['auth.enroll', (client: Client) => client.auth.enroll({})],
+  ['auth.passkey.enroll', (client: Client) => client.auth.passkey.enroll({})],
   [
-    'auth.addClient',
+    'auth.client.add',
     (client: Client) =>
-      client.auth.addClient({
+      client.auth.client.add({
         name: 'Notes app',
         redirectURIs: ['https://notes.example/callback'],
       }),
   ],
-  ['auth.listClients', (client: Client) => client.auth.listClients({})],
-  ['auth.removeClient', (client: Client) => client.auth.removeClient({ client: 'cl_1' })],
-  ['auth.listGrants', (client: Client) => client.auth.listGrants({})],
-  ['auth.revokeGrant', (client: Client) => client.auth.revokeGrant({ grant: 'gr_1' })],
+  ['auth.client.list', (client: Client) => client.auth.client.list({})],
+  ['auth.client.remove', (client: Client) => client.auth.client.remove({ client: 'cl_1' })],
+  ['auth.grant.list', (client: Client) => client.auth.grant.list({})],
+  ['auth.grant.remove', (client: Client) => client.auth.grant.remove({ grant: 'gr_1' })],
 ])(
   'it refuses %s with auth_not_configured when the server has no public door',
   async (_name, call) => {
@@ -356,7 +355,7 @@ test.each([
 test('it answers owner_only before auth_not_configured when a lead agent calls a server with no public door', async () => {
   const ctx = await setupTest();
 
-  await expect(ctx.withoutDoor.leadAgent.auth.enroll({})).rejects.toMatchObject({
+  await expect(ctx.withoutDoor.leadAgent.auth.passkey.enroll({})).rejects.toMatchObject({
     code: 'owner_only',
     message: "Only the owner manages the public door's sign-in.",
     data: { next: 'boxxy --help', family: 'refused' },

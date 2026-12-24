@@ -111,12 +111,12 @@ export const tools = {
   },
 
   // null: the owner manages the public door over `/rpc` only, so no procedure gets an MCP tool
-  'auth.enroll': null,
-  'auth.addClient': null,
-  'auth.listClients': null,
-  'auth.removeClient': null,
-  'auth.listGrants': null,
-  'auth.revokeGrant': null,
+  'auth.passkey.enroll': null,
+  'auth.client.add': null,
+  'auth.client.list': null,
+  'auth.client.remove': null,
+  'auth.grant.list': null,
+  'auth.grant.remove': null,
 } as const satisfies {
   readonly [Name in ProcedureName]: ToolEntry<(typeof procedures)[Name]['effect']> | null;
 };

@@ -42,78 +42,84 @@ const ownerErrors = {
 };
 
 export const authContract = {
-  enroll: buildProcedure('auth.enroll')
-    .meta(
-      buildCLIDescription({
-        description:
-          'Prints a one-time link and token that enroll one passkey for the public door. Open the link in your browser soon after you run this, and enter the token when it asks: they expire.',
-      }),
-    )
-    .errors(ownerErrors)
-    .input(emptyInputSchema)
-    .output(
-      z.object({
-        token: z.string().min(1).max(200).describe('The one-time token the link carries.'),
-        link: z.string().max(500).describe('The link that enrolls one passkey, once.'),
-      }),
-    ),
+  passkey: {
+    enroll: buildProcedure('auth.passkey.enroll')
+      .meta(
+        buildCLIDescription({
+          description:
+            'Prints a one-time link and token that enroll one passkey for the public door. Open the link in your browser soon after you run this, and enter the token when it asks: they expire.',
+        }),
+      )
+      .errors(ownerErrors)
+      .input(emptyInputSchema)
+      .output(
+        z.object({
+          token: z.string().min(1).max(200).describe('The one-time token the link carries.'),
+          link: z.string().max(500).describe('The link that enrolls one passkey, once.'),
+        }),
+      ),
+  },
 
-  addClient: buildProcedure('auth.addClient')
-    .meta(
-      buildCLIDescription({
-        description:
-          'Adds a client that may ask the owner for a grant, and returns its client ID. Pass each URI the client may send the owner back to after sign-in.',
-      }),
-    )
-    .errors({
-      ...ownerErrors,
-      client_name_taken: declaredErrors.client_name_taken,
-      client_refused: declaredErrors.client_refused,
-    })
-    .input(addClientInputSchema)
-    .output(z.object({ client: idSchema, name: nameSchema })),
+  client: {
+    add: buildProcedure('auth.client.add')
+      .meta(
+        buildCLIDescription({
+          description:
+            'Adds a client that may ask the owner for a grant, and returns its client ID. Pass each URI the client may send the owner back to after sign-in.',
+        }),
+      )
+      .errors({
+        ...ownerErrors,
+        client_name_taken: declaredErrors.client_name_taken,
+        client_refused: declaredErrors.client_refused,
+      })
+      .input(addClientInputSchema)
+      .output(z.object({ client: idSchema, name: nameSchema })),
 
-  listClients: buildProcedure('auth.listClients')
-    .meta(
-      buildCLIDescription({
-        description:
-          'Lists the clients that may ask the owner for a grant, with their IDs and redirect URIs.',
-      }),
-    )
-    .errors(ownerErrors)
-    .input(emptyInputSchema)
-    .output(z.object({ clients: z.array(clientSchema) })),
+    list: buildProcedure('auth.client.list')
+      .meta(
+        buildCLIDescription({
+          description:
+            'Lists the clients that may ask the owner for a grant, with their IDs and redirect URIs.',
+        }),
+      )
+      .errors(ownerErrors)
+      .input(emptyInputSchema)
+      .output(z.object({ clients: z.array(clientSchema) })),
 
-  removeClient: buildProcedure('auth.removeClient')
-    .meta(
-      buildCLIDescription({
-        description:
-          "Removes a client and revokes every grant it held. To find a client's ID, run boxxy auth clients list.",
-      }),
-    )
-    .errors(ownerErrors)
-    .input(z.object({ client: idSchema }))
-    .output(z.object({ removed: z.boolean() })),
+    remove: buildProcedure('auth.client.remove')
+      .meta(
+        buildCLIDescription({
+          description:
+            "Removes a client and revokes every grant it held. To find a client's ID, run boxxy auth client list.",
+        }),
+      )
+      .errors(ownerErrors)
+      .input(z.object({ client: idSchema }))
+      .output(z.object({ removed: z.boolean() })),
+  },
 
-  listGrants: buildProcedure('auth.listGrants')
-    .meta(
-      buildCLIDescription({
-        description:
-          "Lists the grants whose refresh token is still valid, with the scopes and when each was last used. A grant whose refresh token expired is not listed, and its access token may still work until it expires. To cut off all of a client's remaining access, run boxxy auth clients remove.",
-      }),
-    )
-    .errors(ownerErrors)
-    .input(emptyInputSchema)
-    .output(z.object({ grants: z.array(grantSchema) })),
+  grant: {
+    list: buildProcedure('auth.grant.list')
+      .meta(
+        buildCLIDescription({
+          description:
+            "Lists the grants whose refresh token is still valid, with the scopes and when each was last used. A grant whose refresh token expired is not listed, and its access token may still work until it expires. To cut off all of a client's remaining access, run boxxy auth client remove.",
+        }),
+      )
+      .errors(ownerErrors)
+      .input(emptyInputSchema)
+      .output(z.object({ grants: z.array(grantSchema) })),
 
-  revokeGrant: buildProcedure('auth.revokeGrant')
-    .meta(
-      buildCLIDescription({
-        description:
-          "Revokes one grant, so its tokens stop working. To find a grant's ID, run boxxy auth grants list.",
-      }),
-    )
-    .errors(ownerErrors)
-    .input(z.object({ grant: idSchema }))
-    .output(z.object({ revoked: z.boolean() })),
+    remove: buildProcedure('auth.grant.remove')
+      .meta(
+        buildCLIDescription({
+          description:
+            "Revokes one grant, so its tokens stop working. To find a grant's ID, run boxxy auth grant list.",
+        }),
+      )
+      .errors(ownerErrors)
+      .input(z.object({ grant: idSchema }))
+      .output(z.object({ revoked: z.boolean() })),
+  },
 };
