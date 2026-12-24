@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.14.9](https://github.com/zgeoff/boxxy/compare/@boxxy/contract@0.14.8...@boxxy/contract@0.14.9) (2026-12-24)
+
+### Miscellaneous Chores
+
+- **@boxxy/contract:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/model bumped to 0.14.9
+
 ## [0.14.8](https://github.com/zgeoff/boxxy/compare/@boxxy/contract@0.14.7...@boxxy/contract@0.14.8) (2026-12-24)
 
 ### Miscellaneous Chores
