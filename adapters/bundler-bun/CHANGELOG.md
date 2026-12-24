@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.15.0](https://github.com/zgeoff/boxxy/compare/@boxxy/bundler-bun@0.14.9...@boxxy/bundler-bun@0.15.0) (2026-12-24)
+
+
+### Miscellaneous Chores
+
+* **@boxxy/bundler-bun:** Synchronize boxxy versions
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @boxxy/model bumped to 0.15.0
+  * devDependencies
+    * @boxxy/versions bumped to 0.15.0
+
 ## [0.14.9](https://github.com/zgeoff/boxxy/compare/@boxxy/bundler-bun@0.14.8...@boxxy/bundler-bun@0.14.9) (2026-12-24)
 
 ### Miscellaneous Chores
