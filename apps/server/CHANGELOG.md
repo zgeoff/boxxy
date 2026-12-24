@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.14.9](https://github.com/zgeoff/boxxy/compare/@boxxy/server@0.14.8...@boxxy/server@0.14.9) (2026-12-24)
+
+
+### Bug Fixes
+
+* **server:** keep quiet mcp listen streams open ([#658](https://github.com/zgeoff/boxxy/issues/658)) ([a0f4ecd](https://github.com/zgeoff/boxxy/commit/a0f4ecdb96ccb9707448647128f3b8117b74740b))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @boxxy/auth-oauth bumped to 0.14.9
+    * @boxxy/auth-token bumped to 0.14.9
+    * @boxxy/bundler-bun bumped to 0.14.9
+    * @boxxy/contract bumped to 0.14.9
+    * @boxxy/dispatch bumped to 0.14.9
+    * @boxxy/engine bumped to 0.14.9
+    * @boxxy/evaluator-subprocess bumped to 0.14.9
+    * @boxxy/kit bumped to 0.14.9
+    * @boxxy/model bumped to 0.14.9
+    * @boxxy/store-sqlite bumped to 0.14.9
+    * @boxxy/versions bumped to 0.14.9
+
 ## [0.14.8](https://github.com/zgeoff/boxxy/compare/@boxxy/server@0.14.7...@boxxy/server@0.14.8) (2026-12-24)
 
 ### Miscellaneous Chores
