@@ -1,12 +1,10 @@
 #!/usr/bin/env bun
-import { isRecord } from '@zgeoff/std';
+import { readCLIVersion } from './read-cli-version.ts';
 import { startCLI } from './start-cli.ts';
-
-const manifest: unknown = await Bun.file(new URL('../package.json', import.meta.url)).json();
 
 process.exitCode = await startCLI({
   argv: process.argv.slice(2),
-  version: isRecord(manifest) ? String(manifest['version']) : '0.0.0',
+  version: await readCLIVersion(),
   root: process.cwd(),
   serverURL: process.env['BOXXY_URL'] ?? null,
   serverToken: process.env['BOXXY_TOKEN'] ?? null,

@@ -5,6 +5,7 @@ import { LATEST_PROTOCOL_VERSION } from '@modelcontextprotocol/client';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { z } from 'zod';
+import { runBoxxyInProcess } from './harness/run-boxxy-in-process.ts';
 import { spawnCommand } from './harness/run-boxxy.ts';
 import { startExampleServer } from './harness/start-example-server.ts';
 import { verifyRegistry } from './verify-registry.ts';
@@ -103,10 +104,25 @@ async function setupTest() {
       { intervalMs: 100, label: `${commandPath} to show the end of ${item}` },
     );
 
+  // runs the CLI in the test process, as the owner, for the setup and read-back around the command
+  // under test, and returns the JSON it printed
+  const runBoxxyInTest = async (words: readonly string[]): Promise<unknown> => {
+    const result = await runBoxxyInProcess(server.url, words);
+
+    if (result.exitCode !== 0) {
+      throw new Error(`boxxy ${words.join(' ')} exited ${result.exitCode}: ${result.stderr}`);
+    }
+
+    const printed: unknown = JSON.parse(result.stdout);
+
+    return printed;
+  };
+
   return {
     endpoints,
     runCommand,
     runCheck,
+    runBoxxyInTest,
     readLinesOnceEnded,
   };
 }
@@ -114,24 +130,18 @@ async function setupTest() {
 test('#boxxy wait shows the verdict of a filed essay once its flow settles', async () => {
   const ctx = await setupTest();
 
-  await ctx.runCommand(
-    'boxxy run',
-    {
-      words: [
-        'item',
-        'file',
-        '--type',
-        'essay',
-        '--key',
-        'essay-tides',
-        '--title',
-        'Tides',
-        '--fields',
-        '{"topic":"Tides","words":800}',
-      ],
-    },
-    ctx.endpoints,
-  );
+  await ctx.runBoxxyInTest([
+    'item',
+    'file',
+    '--type',
+    'essay',
+    '--key',
+    'essay-tides',
+    '--title',
+    'Tides',
+    '--fields',
+    '{"topic":"Tides","words":800}',
+  ]);
 
   const answer = await ctx.runCommand('boxxy wait', { item: 'essay-tides' }, ctx.endpoints);
 
@@ -148,32 +158,22 @@ test('#boxxy wait shows the verdict of a filed essay once its flow settles', asy
 test('#boxxy watch shows the memo that awaits approval, and the exit code of the Ctrl-C', async () => {
   const ctx = await setupTest();
 
-  await ctx.runCommand(
-    'boxxy run',
-    {
-      words: [
-        'item',
-        'file',
-        '--type',
-        'memo',
-        '--key',
-        'memo-tides',
-        '--title',
-        'Tides',
-        '--fields',
-        '{"text":"Print the tide tables?"}',
-      ],
-    },
-    ctx.endpoints,
-  );
+  await ctx.runBoxxyInTest([
+    'item',
+    'file',
+    '--type',
+    'memo',
+    '--key',
+    'memo-tides',
+    '--title',
+    'Tides',
+    '--fields',
+    '{"text":"Print the tide tables?"}',
+  ]);
 
   await waitFor(
     async () => {
-      const why = await ctx.runCommand(
-        'boxxy run',
-        { words: ['why', 'memo-tides'] },
-        ctx.endpoints,
-      );
+      const why = await ctx.runBoxxyInTest(['why', 'memo-tides']);
 
       const awaited = z.looseObject({ message: z.literal('approve') });
 
@@ -211,9 +211,7 @@ test('#boxxy watch shows the memo that awaits approval, and the exit code of the
 test('#boxxy watch with ended shows an item that ended after the sequence it is given', async () => {
   const ctx = await setupTest();
 
-  const run = (words: readonly string[]) => ctx.runCommand('boxxy run', { words }, ctx.endpoints);
-
-  await run([
+  await ctx.runBoxxyInTest([
     'item',
     'file',
     '--type',
@@ -226,7 +224,7 @@ test('#boxxy watch with ended shows an item that ended after the sequence it is 
     '{"text":"Print the tide tables?"}',
   ]);
 
-  await run(['item', 'close', '--item', 'memo-tides', '--reason', 'Not needed.']);
+  await ctx.runBoxxyInTest(['item', 'close', '--item', 'memo-tides', '--reason', 'Not needed.']);
 
   const watched = await ctx.runCommand(
     'boxxy watch',
@@ -293,24 +291,18 @@ test("#boxxy run passes the CLI's plain text through as text", async () => {
 test('#boxxy reports shows the published report and the bound end fact of the essay given', async () => {
   const ctx = await setupTest();
 
-  await ctx.runCommand(
-    'boxxy run',
-    {
-      words: [
-        'item',
-        'file',
-        '--type',
-        'essay',
-        '--key',
-        'essay-tides',
-        '--title',
-        'Tides',
-        '--fields',
-        '{"topic":"Tides","words":800}',
-      ],
-    },
-    ctx.endpoints,
-  );
+  await ctx.runBoxxyInTest([
+    'item',
+    'file',
+    '--type',
+    'essay',
+    '--key',
+    'essay-tides',
+    '--title',
+    'Tides',
+    '--fields',
+    '{"topic":"Tides","words":800}',
+  ]);
 
   const lines = await ctx.readLinesOnceEnded('boxxy reports', 'essay-tides');
 
@@ -349,24 +341,18 @@ test('#boxxy reports shows the published report and the bound end fact of the es
 test('#boxxy record keeps only the facts about the item given, its end among them', async () => {
   const ctx = await setupTest();
 
-  await ctx.runCommand(
-    'boxxy run',
-    {
-      words: [
-        'item',
-        'file',
-        '--type',
-        'essay',
-        '--key',
-        'essay-tides',
-        '--title',
-        'Tides',
-        '--fields',
-        '{"topic":"Tides","words":800}',
-      ],
-    },
-    ctx.endpoints,
-  );
+  await ctx.runBoxxyInTest([
+    'item',
+    'file',
+    '--type',
+    'essay',
+    '--key',
+    'essay-tides',
+    '--title',
+    'Tides',
+    '--fields',
+    '{"topic":"Tides","words":800}',
+  ]);
 
   const lines = await ctx.readLinesOnceEnded('boxxy record', 'essay-tides');
 
@@ -458,16 +444,23 @@ test('#boxxy pitch appends the pitch to the file the feed reads, and the source 
     ctx.endpoints,
   );
 
-  // the feed reads the file every 50 ms, so the essay may not exist yet
-  const answer = await waitFor(
-    () => ctx.runCommand('boxxy wait', { item: 'pitch/Tides/p1' }, ctx.endpoints),
-    { intervalMs: 100, label: 'the essay of the pitch' },
+  // the feed reads the file every 50 ms, so the essay may not exist yet, and `why` refuses it
+  const verdict = await waitFor(
+    async () => {
+      const why = await ctx.runBoxxyInTest(['why', 'pitch/Tides/p1']);
+
+      const settled = z.object({ verdict: z.looseObject({ kind: z.string() }) }).parse(why);
+
+      if (settled.verdict.kind === 'waiting') {
+        throw new Error('the essay of the pitch is still waiting');
+      }
+
+      return settled.verdict;
+    },
+    { intervalMs: 100, label: 'the essay of the pitch to settle' },
   );
 
-  expect({
-    printed,
-    verdict: z.looseObject({ verdict: z.unknown() }).parse(answer).verdict,
-  }).toStrictEqual({
+  expect({ printed, verdict }).toStrictEqual({
     printed: { pitchID: 'p1', topic: 'Tides', words: 700 },
     verdict: expect.objectContaining({ kind: 'end', reason: 'published' }),
   });

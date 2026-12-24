@@ -20,7 +20,7 @@ import { reporterJsonl } from '../../../plugins/reporter-jsonl/src/server/index.
 import { sinkJsonl } from '../../../plugins/sink-jsonl/src/server/index.ts';
 import { workerProcess } from '../../../plugins/worker-process/src/server/index.ts';
 import { agentSecret, exampleFolder, ownerToken, readerSecret, repoRoot } from './constants.ts';
-import { runBoxxy, spawnCommand } from './run-boxxy.ts';
+import { runBoxxyInProcess } from './run-boxxy-in-process.ts';
 
 export interface ExampleServer {
   readonly url: string;
@@ -188,7 +188,7 @@ async function startExample(folder: string, door: PublicDoor): Promise<RunningSe
 async function putExample(url: string): Promise<void> {
   const files = await readExampleFiles();
 
-  const put = await runBoxxy(spawnCommand, url, [
+  const put = await runBoxxyInProcess(url, [
     'versions',
     'put',
     '--commit',
