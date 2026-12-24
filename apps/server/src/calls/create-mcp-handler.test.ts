@@ -154,7 +154,7 @@ async function setupTest() {
   };
 }
 
-test('it sends a keepalive into a quiet listen stream every 5 seconds', async () => {
+test('it sends a keepalive into a quiet listen stream within 5 seconds', async () => {
   const ctx = await setupTest();
   const owner = await ctx.signIn(['read']);
 
