@@ -78,6 +78,11 @@ export function buildAttemptCalls(db: Kysely<StoreTables>): AttemptCalls {
     // SQLite never reorders a CROSS JOIN, so the read starts from the index of the attempts still to
     // forget. With an inner join it starts from every ended item.
     readForgettable: async () => {
+      const openItems = db
+        .selectFrom('attempts as open')
+        .select('open.item')
+        .where('open.state', 'in', openAttemptStates);
+
       const rows = await db
         .selectFrom('attempts')
         .crossJoin('items')
@@ -91,16 +96,34 @@ export function buildAttemptCalls(db: Kysely<StoreTables>): AttemptCalls {
         ])
         .whereRef('items.key', '=', 'attempts.item')
         .where('attempts.forgotten_at', 'is', null)
-        .where('items.state', '=', 'ended')
         .where('attempts.state', 'not in', openAttemptStates)
-        .where(
-          'attempts.item',
-          'not in',
-          db
-            .selectFrom('attempts as open')
-            .select('open.item')
-            .where('open.state', 'in', openAttemptStates),
-        )
+        .where((where) => {
+          const newerAttempts = where
+            .selectFrom('attempts as newer')
+            .select('newer.attempt_id')
+            .whereRef('newer.item', '=', 'attempts.item')
+            .whereRef('newer.key', '=', 'attempts.key')
+            .whereRef('newer.attempt', '>', 'attempts.attempt');
+
+          const continuations = where
+            .selectFrom('attempts as continuation')
+            .select('continuation.attempt_id')
+            .whereRef('continuation.item', '=', 'attempts.item')
+            .whereRef('continuation.continues', '=', 'attempts.key');
+
+          const isEnded = where.and([
+            where('items.state', '=', 'ended'),
+            where('attempts.item', 'not in', openItems),
+          ]);
+
+          const isReplaced = where.and([
+            where('attempts.continues', 'is', null),
+            where.exists(newerAttempts),
+            where.not(where.exists(continuations)),
+          ]);
+
+          return where.or([isEnded, isReplaced]);
+        })
         .orderBy('attempts.claimed_at')
         .orderBy('attempts.attempt_id')
         .execute();
