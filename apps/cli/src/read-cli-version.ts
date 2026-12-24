@@ -4,5 +4,15 @@ import { isRecord } from '@zgeoff/std';
 export async function readCLIVersion(): Promise<string> {
   const manifest: unknown = await Bun.file(new URL('../package.json', import.meta.url)).json();
 
-  return isRecord(manifest) ? String(manifest['version']) : '0.0.0';
+  return pickCLIVersion(manifest);
+}
+
+export function pickCLIVersion(manifest: unknown): string {
+  if (!isRecord(manifest)) {
+    return '0.0.0';
+  }
+
+  const version = manifest['version'];
+
+  return typeof version === 'string' && version !== '' ? version : '0.0.0';
 }
