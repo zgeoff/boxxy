@@ -13,6 +13,16 @@ test('it returns the exit code and all the text that the CLI process prints for 
   });
 });
 
+test('it prints the same version as the CLI process', async () => {
+  const spawned = await spawnCommand([process.execPath, cliPath, '--version']);
+  const result = await runBoxxyInProcess('http://127.0.0.1:9', ['--version']);
+
+  expect({ result, spawned }).toStrictEqual({
+    result: { exitCode: 0, stdout: spawned.stdout, stderr: '' },
+    spawned: { exitCode: 0, stdout: expect.stringMatching(/^\d+\.\d+\.\d+\n$/u), stderr: '' },
+  });
+});
+
 test('it returns the exit code and the error the CLI printed to stderr for an unknown command', async () => {
   const result = await runBoxxyInProcess('http://127.0.0.1:9', ['nosuch']);
 

@@ -1,3 +1,4 @@
+import { readCLIVersion } from '../../../apps/cli/src/read-cli-version.ts';
 import { startCLI } from '../../../apps/cli/src/start-cli.ts';
 import { ownerToken, repoRoot } from './constants.ts';
 import type { CommandResult } from './run-boxxy.ts';
@@ -12,7 +13,7 @@ export async function runBoxxyInProcess(
 
   const exitCode = await startCLI({
     argv: words,
-    version: '0.0.0',
+    version: await readCLIVersion(),
     root: repoRoot,
     serverURL: url,
     serverToken: ownerToken,

@@ -188,7 +188,6 @@ async function startExample(folder: string, door: PublicDoor): Promise<RunningSe
 async function putExample(url: string): Promise<void> {
   const files = await readExampleFiles();
 
-  // the put is setup, so it runs the CLI in this process
   const put = await runBoxxyInProcess(url, [
     'versions',
     'put',
