@@ -79,8 +79,7 @@ offered a fact of. See [facts and delivery](records/facts-and-delivery.md).
 The optional OAuth adapter stores credentials and grants in SQLite. The agent worker keeps session
 records and worktrees on disk so it can resume with the same files on a later attempt and account
 for that attempt's [usage](records/attempt-usage.md). It keeps them until dispatch
-[forgets the item's attempts](work/attempts.md#forgetting-an-ended-items-attempts) after the item
-ends.
+[forgets the attempt](work/attempts.md#forgetting-attempts).
 
 The server keeps drafts and try cleanup tracking in memory. It stores each committed version while
 the version is live, an open attempt was claimed under it, or a hosted reporter has yet to be
@@ -95,8 +94,8 @@ The server runs dispatch, delivery, draft expiry, try cleanup and the read for t
 The ended-watch read runs at the dispatch interval. Each loop waits for its current pass to finish
 before scheduling the next one, even after a pass throws. With a live version, dispatch runs refresh
 and claim steps before moving open attempts forward. Then, with or without a live version, it
-[forgets the attempts](work/attempts.md#forgetting-an-ended-items-attempts) of each ended item with
-none open. Last, it reads the items that await a message, for
+[forgets the attempts](work/attempts.md#forgetting-attempts) that nothing can continue. Last, it
+reads the items that await a message, for
 [`item.watch`](work/flow-replay.md#watching-the-items-that-await-a-message). Delivery reads
 committed facts for sinks and sends selected facts to reporters on its own pass, so a sink or
 reporter can get a fact some time after its write.

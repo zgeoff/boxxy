@@ -168,13 +168,18 @@ attempt did may run again. When a cancel committed under the attempt's key, the 
 With no live version, dispatch leaves the attempt alone. The server may still be waiting for its
 first put, and a return would throw away work that a later put of the version can carry on.
 
-## Forgetting an ended item's attempts
+## Forgetting attempts
 
-Dispatch asks each attempt's worker to forget it once the item has ended and none of the item's
-attempts is still open. The worker then frees what it kept for the attempt, such as a session, a
-worktree or a host. Dispatch never forgets an attempt of an open item, so a later run can continue
-any earlier session. It waits for every attempt of the item, because continuations share one session
-and worktree, and an item's end only cancels the attempts still going.
+Dispatch asks an attempt's worker to forget it once nothing can continue its session. The worker
+then frees what it kept for the attempt, such as a session, a worktree or a host, and any work left
+only there is lost.
+
+- Once an item has ended and none of its attempts is still open, dispatch forgets every attempt of
+  the item. It waits for all of them, because continuations share one session and worktree, and an
+  item's end only cancels the attempts still going.
+- Before then, dispatch forgets a closed attempt when a newer attempt of the same run replaces it,
+  because a later run continues only the newest. It keeps the attempt when its run continues another
+  run, or when another run continues its run, because they can share a session.
 
 Each dispatch pass forgets after its ticks, even with no live version. Dispatch stores the worker
 and the worker's function with each claim, so it finds the worker without the claimed version.
