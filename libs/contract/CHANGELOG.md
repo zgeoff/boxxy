@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.15.0](https://github.com/zgeoff/boxxy/compare/@boxxy/contract@0.14.9...@boxxy/contract@0.15.0) (2026-12-24)
+
+### ⚠ BREAKING CHANGES
+
+- **auth:** group sign-in by client, grant and passkey
+  ([#651](https://github.com/zgeoff/boxxy/issues/651))
+
+### Features
+
+- **auth:** group sign-in by client, grant and passkey
+  ([#651](https://github.com/zgeoff/boxxy/issues/651))
+  ([4c9f7d6](https://github.com/zgeoff/boxxy/commit/4c9f7d6aad3768caddaa1e5d31ba829c10114073))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/model bumped to 0.15.0
+
 ## [0.14.9](https://github.com/zgeoff/boxxy/compare/@boxxy/contract@0.14.8...@boxxy/contract@0.14.9) (2026-12-24)
 
 ### Miscellaneous Chores

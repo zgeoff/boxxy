@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.15.0](https://github.com/zgeoff/boxxy/compare/@boxxy/auth-oauth@0.14.9...@boxxy/auth-oauth@0.15.0) (2026-12-24)
+
+### ⚠ BREAKING CHANGES
+
+- **auth:** group sign-in by client, grant and passkey
+  ([#651](https://github.com/zgeoff/boxxy/issues/651))
+
+### Features
+
+- **auth:** group sign-in by client, grant and passkey
+  ([#651](https://github.com/zgeoff/boxxy/issues/651))
+  ([4c9f7d6](https://github.com/zgeoff/boxxy/commit/4c9f7d6aad3768caddaa1e5d31ba829c10114073))
+
 ## [0.14.9](https://github.com/zgeoff/boxxy/compare/@boxxy/auth-oauth@0.14.8...@boxxy/auth-oauth@0.14.9) (2026-12-24)
 
 ### Miscellaneous Chores
