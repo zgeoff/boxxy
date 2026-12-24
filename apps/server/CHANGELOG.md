@@ -2,27 +2,25 @@
 
 ## [0.14.8](https://github.com/zgeoff/boxxy/compare/@boxxy/server@0.14.7...@boxxy/server@0.14.8) (2026-12-24)
 
-
 ### Miscellaneous Chores
 
-* **@boxxy/server:** Synchronize boxxy versions
-
+- **@boxxy/server:** Synchronize boxxy versions
 
 ### Dependencies
 
-* The following workspace dependencies were updated
-  * dependencies
-    * @boxxy/auth-oauth bumped to 0.14.8
-    * @boxxy/auth-token bumped to 0.14.8
-    * @boxxy/bundler-bun bumped to 0.14.8
-    * @boxxy/contract bumped to 0.14.8
-    * @boxxy/dispatch bumped to 0.14.8
-    * @boxxy/engine bumped to 0.14.8
-    * @boxxy/evaluator-subprocess bumped to 0.14.8
-    * @boxxy/kit bumped to 0.14.8
-    * @boxxy/model bumped to 0.14.8
-    * @boxxy/store-sqlite bumped to 0.14.8
-    * @boxxy/versions bumped to 0.14.8
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/auth-oauth bumped to 0.14.8
+    - @boxxy/auth-token bumped to 0.14.8
+    - @boxxy/bundler-bun bumped to 0.14.8
+    - @boxxy/contract bumped to 0.14.8
+    - @boxxy/dispatch bumped to 0.14.8
+    - @boxxy/engine bumped to 0.14.8
+    - @boxxy/evaluator-subprocess bumped to 0.14.8
+    - @boxxy/kit bumped to 0.14.8
+    - @boxxy/model bumped to 0.14.8
+    - @boxxy/store-sqlite bumped to 0.14.8
+    - @boxxy/versions bumped to 0.14.8
 
 ## [0.14.7](https://github.com/zgeoff/boxxy/compare/@boxxy/server@0.14.6...@boxxy/server@0.14.7) (2026-12-23)
 
