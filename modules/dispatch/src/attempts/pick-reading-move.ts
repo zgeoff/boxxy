@@ -1,5 +1,5 @@
 import type { Reading } from '@boxxy/model';
-import { match } from 'ts-pattern';
+import { P, match } from 'ts-pattern';
 import type { StoredAttempt } from '../types.ts';
 import { pickUsage } from './pick-usage.ts';
 import type { AttemptMove } from './types.ts';
@@ -64,10 +64,10 @@ export function pickReadingMove(input: ReadingMoveInput): AttemptMove {
       usage: pickUsage(attempt.usage, failed.usage),
       touched: failed.touched ?? [],
     }))
-    .with({ kind: 'usage-limit' }, (limited) => ({
+    .with({ kind: P.union('usage-limit', 'host-unavailable') }, (stopped) => ({
       kind: 'return',
-      reason: 'usage-limit',
-      usage: pickUsage(attempt.usage, limited.usage),
+      reason: stopped.kind,
+      usage: pickUsage(attempt.usage, stopped.usage),
       backoff: true,
     }))
     .with({ kind: 'gone' }, () => {
@@ -85,7 +85,7 @@ export function pickReadingMove(input: ReadingMoveInput): AttemptMove {
 }
 
 function isFinished(reading: Reading): boolean {
-  return reading.kind === 'done' || reading.kind === 'failed' || reading.kind === 'usage-limit';
+  return reading.kind !== 'going' && reading.kind !== 'gone';
 }
 
 // The time counts from the start, or from the claim while the start's answer is unknown.

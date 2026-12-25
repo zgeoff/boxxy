@@ -184,6 +184,9 @@ export type Reading =
   // the host stopped the attempt at its account's usage limit; not the work's fault
   | { readonly kind: 'usage-limit'; readonly usage: Usage }
 
+  // the host could not run the attempt, though the worker took its start; not the work's fault
+  | { readonly kind: 'host-unavailable'; readonly usage: Usage }
+
   // the worker has no trace of the attempt
   | { readonly kind: 'gone' };
 

@@ -43,6 +43,11 @@ test.each<{ name: string; reading: Reading; move: AttemptMove }>([
     move: { kind: 'return', reason: 'usage-limit', usage: buildMockUsage(), backoff: true },
   },
   {
+    name: 'host-unavailable',
+    reading: { kind: 'host-unavailable', usage: buildMockUsage() },
+    move: { kind: 'return', reason: 'host-unavailable', usage: buildMockUsage(), backoff: true },
+  },
+  {
     name: 'gone',
     reading: { kind: 'gone' },
     move: { kind: 'return', reason: 'lost', usage: null, backoff: false },
@@ -87,6 +92,7 @@ test.each<{ name: string; reading: Reading }>([
   },
   { name: 'failed', reading: { kind: 'failed', reason: 'tests failed', usage: buildMockUsage() } },
   { name: 'usage-limit', reading: { kind: 'usage-limit', usage: buildMockUsage() } },
+  { name: 'host-unavailable', reading: { kind: 'host-unavailable', usage: buildMockUsage() } },
 ])(
   'it starts again a reconciling attempt the worker reports $name, to learn its start answer',
   (row) => {

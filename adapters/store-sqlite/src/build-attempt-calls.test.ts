@@ -1217,6 +1217,13 @@ test.each<{
     facts: ['attempt.claimed', 'attempt.started', 'attempt.returned'],
   },
   {
+    name: 'a host-unavailable reading',
+    start: { kind: 'started', session: 'ses_1', recorded: {} },
+    reading: { kind: 'host-unavailable', usage: buildMockUsage() },
+    readAt: 3000,
+    facts: ['attempt.claimed', 'attempt.started', 'attempt.returned'],
+  },
+  {
     name: 'a start refused for capacity',
     start: { kind: 'refused', cause: 'capacity', reason: 'no free slot' },
     reading: { kind: 'gone' },
