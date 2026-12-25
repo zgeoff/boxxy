@@ -2,23 +2,24 @@
 
 ## [0.15.1](https://github.com/zgeoff/boxxy/compare/@boxxy/store-sqlite@0.15.0...@boxxy/store-sqlite@0.15.1) (2026-12-25)
 
-
 ### Features
 
-* **model:** let a worker report that its host is down ([#663](https://github.com/zgeoff/boxxy/issues/663)) ([2ef7337](https://github.com/zgeoff/boxxy/commit/2ef733725d03b0ddc7434d0bb066854aefcb221e))
-* **model:** let a worker report that its host is unavailable ([2ef7337](https://github.com/zgeoff/boxxy/commit/2ef733725d03b0ddc7434d0bb066854aefcb221e))
-
+- **model:** let a worker report that its host is down
+  ([#663](https://github.com/zgeoff/boxxy/issues/663))
+  ([2ef7337](https://github.com/zgeoff/boxxy/commit/2ef733725d03b0ddc7434d0bb066854aefcb221e))
+- **model:** let a worker report that its host is unavailable
+  ([2ef7337](https://github.com/zgeoff/boxxy/commit/2ef733725d03b0ddc7434d0bb066854aefcb221e))
 
 ### Dependencies
 
-* The following workspace dependencies were updated
-  * dependencies
-    * @boxxy/dispatch bumped to 0.15.1
-    * @boxxy/engine bumped to 0.15.1
-    * @boxxy/kit bumped to 0.15.1
-    * @boxxy/model bumped to 0.15.1
-  * devDependencies
-    * @boxxy/versions bumped to 0.15.1
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/dispatch bumped to 0.15.1
+    - @boxxy/engine bumped to 0.15.1
+    - @boxxy/kit bumped to 0.15.1
+    - @boxxy/model bumped to 0.15.1
+  - devDependencies
+    - @boxxy/versions bumped to 0.15.1
 
 ## [0.15.0](https://github.com/zgeoff/boxxy/compare/@boxxy/store-sqlite@0.14.9...@boxxy/store-sqlite@0.15.0) (2026-12-24)
 
