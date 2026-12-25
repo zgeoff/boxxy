@@ -82,10 +82,10 @@ Dispatch commits the attempt's end, releases its seats, and records the correspo
 transaction. When dispatch settles an attempt, it appends an `attempt` entry to the item's history.
 When dispatch returns an attempt, it records the reason on the attempt and marks the item stale, so
 replay sees the return count without an attempt result. If no cancel has committed, dispatch returns
-the attempt and backs off the pool when the worker hits a usage limit or refuses a start because
-capacity or the host is unavailable. Dispatch skips backoff when it returns a lost attempt. On other
-start refusals, such as a missing process or failed worktree setup, dispatch fails an uncancelled
-attempt.
+the attempt and backs off the pool when the worker hits a usage limit, reports that its host could
+not run an attempt it took, or refuses a start because capacity or the host is unavailable. Dispatch
+skips backoff when it returns a lost attempt. On other start refusals, such as a missing process or
+failed worktree setup, dispatch fails an uncancelled attempt.
 
 ## Cancellation and retry
 
