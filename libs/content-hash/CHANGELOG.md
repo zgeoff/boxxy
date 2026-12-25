@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.15.1](https://github.com/zgeoff/boxxy/compare/@boxxy/content-hash@0.15.0...@boxxy/content-hash@0.15.1) (2026-12-25)
+
+
+### Miscellaneous Chores
+
+* **@boxxy/content-hash:** Synchronize boxxy versions
+
 ## [0.15.0](https://github.com/zgeoff/boxxy/compare/@boxxy/content-hash@0.14.9...@boxxy/content-hash@0.15.0) (2026-12-24)
 
 ### Miscellaneous Chores
