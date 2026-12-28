@@ -10,9 +10,9 @@
 By default, Boxxy starts a fresh session for each run of an agent step. Boxxy runs triage, design,
 build and review only as steps in an item's flow. Boxxy uses one recipe per run and stops the session
 when the run settles. On each retry, Boxxy starts a new attempt for the same run. When a
-worker takes an attempt back with `not-now` after its session started, the run's next attempt on that
-worker continues the session, if the worker can resume one. Otherwise the new attempt starts as any
-other does.
+worker takes an attempt back with `not-now` after its session started, and the run's next attempt
+uses the same worker and function, Boxxy asks the worker to continue the session, if the worker
+supports that. Otherwise the new attempt starts as any other does.
 
 To reuse a session across runs, use `continues` in the flow to name an earlier run of the same step.
 

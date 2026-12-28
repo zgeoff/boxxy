@@ -33,9 +33,9 @@ and ends as `published` once that item ends.
   where `<run>` is the newest folder in `.wringer/runs`. Then list
   `.wringer/runs/<run>/processes/worktrees`, and check that the careful draft's folder is gone.
 - resumed session: when a worker that can continue a session takes a run back with `not-now` part
-  way through, the run's next attempt on that worker carries on the same session, and dispatch
-  forgets it only once the item ends. Can't be driven: the example's steps run on the `fn` worker
-  and the process worker, which continue no session.
+  way through, dispatch asks for the same session in the run's next attempt on that worker and
+  function, and forgets it only once the item ends. Can't be driven: the example's steps run on the
+  `fn` worker and the process worker, which continue no session.
 
 ## How a user reaches it
 
