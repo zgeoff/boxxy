@@ -32,10 +32,10 @@ and ends as `published` once that item ends.
   `bun verify exec -- sqlite3 .wringer/runs/<run>/boxxy.db 'SELECT attempt_id, forgotten_at, forget_failure FROM attempts'`,
   where `<run>` is the newest folder in `.wringer/runs`. Then list
   `.wringer/runs/<run>/processes/worktrees`, and check that the careful draft's folder is gone.
-- resumed session: when a worker takes a run back with `not-now` part way through, the run's next
-  attempt carries on the same session, and dispatch forgets it only once the item ends. Can't be
-  driven: the example's steps run on the `fn` worker and the process worker, which continue no
-  session.
+- resumed session: when a worker that can continue a session takes a run back with `not-now` part
+  way through, the run's next attempt on that worker carries on the same session, and dispatch
+  forgets it only once the item ends. Can't be driven: the example's steps run on the `fn` worker
+  and the process worker, which continue no session.
 
 ## How a user reaches it
 
