@@ -217,8 +217,8 @@ export interface StoreTransaction {
   // sequences, as entries that need no fact of their own. Counts no change.
   readonly writeCopiedHistory: (write: CopiedHistoryWrite) => Promise<void>;
 
-  // Each key's count of attempts returned since its latest `retry` entry, with the newest return's
-  // reason. A key with none is left out.
+  // Each key's count of lost attempts since its latest `retry` entry, with the reason and the detail
+  // of its newest return. A key with no return is left out.
   readonly readReturns: (item: string) => Promise<Readonly<Record<string, KeyReturns>>>;
 
   readonly removeWantedRun: (item: string, key: string) => Promise<void>;
