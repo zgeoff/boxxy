@@ -16,6 +16,16 @@ owner closes the held essay, and it ends with the reason the owner gave.
   hold with `wait`. A throw holds at once. A loop times out each evaluation at the local server's
   raised limit of 2000 ms, and the item holds at the third timeout in a row, within about ten
   seconds.
+- not-now: a run waits when its worker answers `not-now`, and the item doesn't hold however often
+  the worker answers it. `why --human` shows `last returned not-now` beside the run with the
+  worker's reason, and `why` gives the reason as `returnedDetail`. Until the pool's pause ends, each
+  run that waits in the pool, another item's included, shows `pool paused until` in `why --human`
+  and `pausedUntil` in `why`. The pool pauses for one minute after the first `not-now` and two after
+  the second, and the record gains one `attempt.returned` fact for each. The example's workers never
+  answer `not-now`. To drive it, wrap the `proc` host in
+  [start-example-server.ts](../../../../scripts/verify/harness/start-example-server.ts) so its first
+  starts refuse with the cause `not-now`, drop the quick draft from the essay's flow, and run
+  `up --restart`. Undo both edits after the check.
 - close: `item close` ends the held essay, and the record gains its `item.ended` fact with the
   owner's reason.
 - forget: dispatch keeps the held essay's settled outline attempt until the owner closes the essay,

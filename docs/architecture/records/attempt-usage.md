@@ -61,8 +61,8 @@ output validation fails or a committed cancellation changes the outcome. When di
 attempt, it settles with the usage it selected before the stop call. If the worker reports that an
 attempt is gone, dispatch uses the stored snapshot when it ends the attempt. If dispatch has
 selected no usage, it writes `unavailable` in `attempt.settled` and leaves usage as `null` in
-`attempt.returned`. Dispatch can still record measured spend when it returns an attempt at an
-account limit.
+`attempt.returned`. Dispatch can still record measured spend when it returns an attempt whose worker
+answers `not-now` after the attempt ran.
 
 ## Usage in try comparisons
 

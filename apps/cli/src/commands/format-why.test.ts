@@ -10,7 +10,16 @@ test('it names the retry for the key a hold names', () => {
     awaits: [],
     verdict: { kind: 'hold', reason: 'press jammed', key: 'proof' },
     wanted: [
-      { key: 'proof', state: 'used-up', pool: null, ahead: null, limits: [], returned: null },
+      {
+        key: 'proof',
+        state: 'used-up',
+        pool: null,
+        ahead: null,
+        limits: [],
+        returned: null,
+        returnedDetail: null,
+        pausedUntil: null,
+      },
     ],
     faults: [],
   });
@@ -18,7 +27,7 @@ test('it names the retry for the key a hold names', () => {
   expect(output).toStrictEqual('print · hold · press jammed\n\n  proof   held · boxxy run retry');
 });
 
-test('it shows the last returned reason beside a queued run', () => {
+test('it shows the last returned reason and its detail beside a queued run', () => {
   const output = formatWhy({
     flow: 'print',
     version: 'abc',
@@ -33,15 +42,99 @@ test('it shows the last returned reason beside a queued run', () => {
         pool: 'press',
         ahead: 0,
         limits: [],
-        returned: 'host-unavailable',
+        returned: 'not-now',
+        returnedDetail: 'the host is down',
+        pausedUntil: null,
       },
     ],
     faults: [],
   });
 
   expect(output).toStrictEqual(
-    'print · waiting\n\n  proof   queued · 0 ahead · last returned host-unavailable',
+    'print · waiting\n\n  proof   queued · 0 ahead · last returned not-now: the host is down',
   );
+});
+
+test('it shows the last returned reason alone for a return with no detail', () => {
+  const output = formatWhy({
+    flow: 'print',
+    version: 'abc',
+    trigger: 5,
+    reads: [],
+    awaits: [],
+    verdict: { kind: 'waiting' },
+    wanted: [
+      {
+        key: 'proof',
+        state: 'wanted',
+        pool: 'press',
+        ahead: 0,
+        limits: [],
+        returned: 'lost',
+        returnedDetail: null,
+        pausedUntil: null,
+      },
+    ],
+    faults: [],
+  });
+
+  expect(output).toStrictEqual(
+    'print · waiting\n\n  proof   queued · 0 ahead · last returned lost',
+  );
+});
+
+test('it shows when the pause of the pool ends beside a queued run with no return', () => {
+  const output = formatWhy({
+    flow: 'print',
+    version: 'abc',
+    trigger: 5,
+    reads: [],
+    awaits: [],
+    verdict: { kind: 'waiting' },
+    wanted: [
+      {
+        key: 'proof',
+        state: 'wanted',
+        pool: 'press',
+        ahead: 0,
+        limits: [],
+        returned: null,
+        returnedDetail: null,
+        pausedUntil: '2026-03-03T10:15:00.000Z',
+      },
+    ],
+    faults: [],
+  });
+
+  expect(output).toStrictEqual(
+    'print · waiting\n\n  proof   queued · 0 ahead · pool paused until 2026-03-03T10:15:00.000Z',
+  );
+});
+
+test('it keeps a returned detail that holds a newline on its own line', () => {
+  const output = formatWhy({
+    flow: 'print',
+    version: 'abc',
+    trigger: 5,
+    reads: [],
+    awaits: [],
+    verdict: { kind: 'waiting' },
+    wanted: [
+      {
+        key: 'proof',
+        state: 'wanted',
+        pool: 'press',
+        ahead: 0,
+        limits: [],
+        returned: 'not-now',
+        returnedDetail: 'the host is down\nsince noon',
+        pausedUntil: null,
+      },
+    ],
+    faults: [],
+  });
+
+  expect(output.split('\n')).toHaveLength(3);
 });
 
 test('it distinguishes full limits from missing placement, and prints each awaited message with its report', () => {
@@ -67,8 +160,19 @@ test('it distinguishes full limits from missing placement, and prints each await
         ahead: 0,
         limits: [{ name: 'ink', held: 2, max: 2 }],
         returned: null,
+        returnedDetail: null,
+        pausedUntil: null,
       },
-      { key: 'bind', state: 'wanted', pool: null, ahead: null, limits: [], returned: null },
+      {
+        key: 'bind',
+        state: 'wanted',
+        pool: null,
+        ahead: null,
+        limits: [],
+        returned: null,
+        returnedDetail: null,
+        pausedUntil: null,
+      },
     ],
     faults: [],
   });

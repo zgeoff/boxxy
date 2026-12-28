@@ -1782,7 +1782,16 @@ test('it explains an item held on a key whose attempts ran out', async () => {
     verdict: { kind: 'hold', reason: expect.any(String), key: 'stamp/1' },
     awaits: [],
     wanted: [
-      { key: 'stamp/1', state: 'used-up', pool: null, ahead: null, limits: [], returned: null },
+      {
+        key: 'stamp/1',
+        state: 'used-up',
+        pool: null,
+        ahead: null,
+        limits: [],
+        returned: null,
+        returnedDetail: null,
+        pausedUntil: null,
+      },
     ],
     faults: [],
   });
@@ -1836,10 +1845,10 @@ test('it explains an item held by a flow fault with the kind and message of each
   });
 });
 
-test('it names the reason of the newest return beside a run that waits, in item.why', async () => {
+test('it names the reason and the detail of the newest return beside a run that waits, in item.why', async () => {
   const ctx = await setupTest();
 
-  ctx.writerStarts.push({ kind: 'refused', cause: 'host-unavailable', reason: 'the clone failed' });
+  ctx.writerStarts.push({ kind: 'refused', cause: 'not-now', reason: 'the host is down' });
 
   const server = await ctx.start([]);
 
@@ -1855,7 +1864,7 @@ test('it names the reason of the newest return beside a run that waits, in item.
   const why = await waitFor(async () => {
     const read = await owner.item.why({ item: 'note-1' });
 
-    expect(read.wanted[0]?.returned).toBe('host-unavailable');
+    expect(read.wanted[0]?.returned).toBe('not-now');
 
     return read;
   });
@@ -1867,7 +1876,9 @@ test('it names the reason of the newest return beside a run that waits, in item.
       pool: 'all',
       ahead: 0,
       limits: [],
-      returned: 'host-unavailable',
+      returned: 'not-now',
+      returnedDetail: 'the host is down',
+      pausedUntil: expect.toSatisfy((until: string) => Date.parse(until) > Date.now()),
     },
   ]);
 });

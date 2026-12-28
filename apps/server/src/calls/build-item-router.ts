@@ -360,7 +360,12 @@ export function buildItemRouter(
               ? { limits: [], pools: [] }
               : { limits: live.manifest.limits, pools: live.manifest.pools };
 
-          const why = await readWhy({ store, key: options.input.item, policy });
+          const why = await readWhy({
+            store,
+            key: options.input.item,
+            policy,
+            now: dependencies.clock.now(),
+          });
 
           return match(why)
             .with({ kind: 'why' }, (found) => ({
@@ -379,7 +384,12 @@ export function buildItemRouter(
                 kind: fault.kind,
                 message: formatFault(fault),
               })),
-              wanted: found.wanted.map((state) => ({ ...state, limits: [...state.limits] })),
+              wanted: found.wanted.map((state) => ({
+                ...state,
+                limits: [...state.limits],
+                pausedUntil:
+                  state.pausedUntil === null ? null : new Date(state.pausedUntil).toISOString(),
+              })),
             }))
             .with({ kind: 'not-found' }, () => {
               throw options.errors.item_not_found();

@@ -136,7 +136,7 @@ test('it retries a key the stored verdict holds on whose returns alone ran out',
       },
       runs: [],
       attempts: [],
-      returns: { 'build/1': { count: 3, lastReason: 'capacity' } },
+      returns: { 'build/1': { lostCount: 3, lastReason: 'lost', lastDetail: null } },
     }),
   ).toStrictEqual({ kind: 'retry', item });
 });
@@ -174,7 +174,9 @@ test('it refuses a retry of a key whose attempts only returned, before a verdict
       evaluation: null,
       runs: [],
       attempts: [],
-      returns: { 'build/1': { count: 1, lastReason: 'lost' } },
+      returns: {
+        'build/1': { lostCount: 0, lastReason: 'not-now', lastDetail: 'the host is down' },
+      },
     }),
   ).toStrictEqual({ kind: 'not-used-up' });
 });
@@ -197,7 +199,7 @@ test('it retries a key again once its returns ran out after the last retry', () 
       },
       runs: [],
       attempts: [],
-      returns: { 'build/1': { count: 3, lastReason: 'capacity' } },
+      returns: { 'build/1': { lostCount: 3, lastReason: 'lost', lastDetail: null } },
     }),
   ).toStrictEqual({ kind: 'retry', item });
 });

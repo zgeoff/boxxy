@@ -98,7 +98,7 @@ export function buildHistoryCalls(db: Kysely<StoreTables>): HistoryCalls {
 
       const returned = await db
         .selectFrom('attempts')
-        .select(['key', 'history_at_return', 'return_reason'])
+        .select(['key', 'history_at_return', 'return_reason', 'return_detail'])
         .where('item', '=', item)
         .where('state', '=', 'returned')
         .orderBy('attempt')
@@ -115,12 +115,15 @@ export function buildHistoryCalls(db: Kysely<StoreTables>): HistoryCalls {
         );
 
         if (attempt.history_at_return >= retry) {
+          const reason =
+            attempt.return_reason === null ? null : returnReasonSchema.parse(attempt.return_reason);
+
+          const lostBefore = returns.get(attempt.key)?.lostCount ?? 0;
+
           returns.set(attempt.key, {
-            count: (returns.get(attempt.key)?.count ?? 0) + 1,
-            lastReason:
-              attempt.return_reason === null
-                ? null
-                : returnReasonSchema.parse(attempt.return_reason),
+            lostCount: reason === 'lost' ? lostBefore + 1 : lostBefore,
+            lastReason: reason,
+            lastDetail: attempt.return_detail,
           });
         }
       }

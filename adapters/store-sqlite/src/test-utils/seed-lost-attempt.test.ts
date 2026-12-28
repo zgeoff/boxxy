@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test';
 import { createSQLiteStore } from '../create-sqlite-store.ts';
 import { createTestStoreDatabase } from './create-test-store-database.ts';
+import { seedLostAttempt } from './seed-lost-attempt.ts';
 import { seedOpenItems } from './seed-open-items.ts';
-import { seedReturnedAttempt } from './seed-returned-attempt.ts';
 
 async function setupTest() {
   const sqlite = await createTestStoreDatabase();
@@ -16,13 +16,15 @@ async function setupTest() {
   };
 }
 
-test('it returns the claimed attempt of an item with the reason host-unavailable', async () => {
+test('it returns the claimed attempt of an item as lost', async () => {
   const ctx = await setupTest();
 
   await seedOpenItems(ctx.store, { items: 1, wanted: 1 });
-  await seedReturnedAttempt(ctx.store, { nowMs: 2000 });
+  await seedLostAttempt(ctx.store, 2000);
 
   const returns = await ctx.readReturns('bx-0');
 
-  expect(returns).toStrictEqual({ 'build/1': { count: 1, lastReason: 'host-unavailable' } });
+  expect(returns).toStrictEqual({
+    'build/1': { lostCount: 1, lastReason: 'lost', lastDetail: null },
+  });
 });

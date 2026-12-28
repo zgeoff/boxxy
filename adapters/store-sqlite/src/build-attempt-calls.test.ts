@@ -304,7 +304,9 @@ test('it starts a claimed attempt and stores what the worker recorded', async ()
 
 test.each([
   { reading: { kind: 'gone' } as const },
-  { reading: { kind: 'usage-limit', usage: buildMockUsage() } as const },
+  {
+    reading: { kind: 'not-now', reason: 'the host is down', usage: buildMockUsage() } as const,
+  },
 ])(
   'it returns the attempt on a $reading.kind reading, and spends none of the recipe attempts',
   async (row) => {
@@ -395,7 +397,7 @@ test('it frees the seats of a returned attempt and writes no history entry', asy
   expect(stored).toStrictEqual({ seats: new Map(), history: [] });
 });
 
-test('it holds the item naming the newest return reason once its returns reach the recipe returnedMax', async () => {
+test('it holds the item once the worker lost its run as often as the recipe allows, with a not-now return between', async () => {
   const ctx = await setupTest();
   const first = await ctx.seed.runningAttempt('bx-1', 1000);
 
@@ -405,28 +407,36 @@ test('it holds the item naming the newest return reason once its returns reach t
 
   await ctx.tick(
     createScriptedWorker({
-      starts: [{ kind: 'refused', cause: 'host-unavailable', reason: 'the clone failed' }],
+      starts: [{ kind: 'refused', cause: 'not-now', reason: 'the host is down' }],
       readings: [],
     }),
     second,
     4000,
   );
 
+  const third = await ctx.seed.runningAttempt('bx-1', 100_000);
+
+  await ctx.tick(
+    createScriptedWorker({ starts: [], readings: [{ kind: 'gone' }] }),
+    third,
+    101_000,
+  );
+
   const evaluation = await ctx.evaluateItem('bx-1');
 
   expect(evaluation.verdict).toStrictEqual({
     kind: 'hold',
-    reason: 'returns used up: host-unavailable',
+    reason: 'returns used up: lost',
     key: 'build/1',
   });
 });
 
-test('it returns a start refused for capacity, and claims nothing from its pool for a minute', async () => {
+test('it returns a start refused as not-now, and claims nothing from its pool for a minute', async () => {
   const ctx = await setupTest();
   const attemptId = await ctx.seed.claimedAttempt('bx-1', 1000);
 
   const worker = createScriptedWorker({
-    starts: [{ kind: 'refused', cause: 'capacity', reason: 'no free slot' }],
+    starts: [{ kind: 'refused', cause: 'not-now', reason: 'no free slot' }],
     readings: [],
   });
 
@@ -452,7 +462,7 @@ test('it claims from a backed-off pool once its minute has passed', async () => 
   const attemptId = await ctx.seed.claimedAttempt('bx-1', 1000);
 
   const worker = createScriptedWorker({
-    starts: [{ kind: 'refused', cause: 'host-unavailable', reason: 'the host is down' }],
+    starts: [{ kind: 'refused', cause: 'not-now', reason: 'the host is down' }],
     readings: [],
   });
 
@@ -824,14 +834,14 @@ test('it times out a reconciling attempt whose start answer stays unknown', asyn
   });
 });
 
-test('it doubles the back-off of a pool whose attempts reach the usage limit in a row', async () => {
+test('it doubles the back-off of a pool whose attempts return as not-now in a row', async () => {
   const ctx = await setupTest();
   const first = await ctx.seed.runningAttempt('bx-1', 1000);
 
   await ctx.tick(
     createScriptedWorker({
       starts: [],
-      readings: [{ kind: 'usage-limit', usage: buildMockUsage() }],
+      readings: [{ kind: 'not-now', reason: 'the host is down', usage: buildMockUsage() }],
     }),
     first,
     2000,
@@ -842,7 +852,7 @@ test('it doubles the back-off of a pool whose attempts reach the usage limit in 
   await ctx.tick(
     createScriptedWorker({
       starts: [],
-      readings: [{ kind: 'usage-limit', usage: buildMockUsage() }],
+      readings: [{ kind: 'not-now', reason: 'the host is down', usage: buildMockUsage() }],
     }),
     second,
     80_000,
@@ -1141,13 +1151,13 @@ test('it writes attempt.settled with an unavailable usage for an attempt with no
   );
 });
 
-test('it writes attempt.returned with the reason and the usage', async () => {
+test('it writes attempt.returned with the reason, the detail and the usage', async () => {
   const ctx = await setupTest();
   const attemptId = await ctx.seed.runningAttempt('bx-1', 1000);
 
   const worker = createScriptedWorker({
     starts: [],
-    readings: [{ kind: 'usage-limit', usage: buildMockUsage() }],
+    readings: [{ kind: 'not-now', reason: 'the host is down', usage: buildMockUsage() }],
   });
 
   await ctx.tick(worker, attemptId, Date.UTC(2026, 11, 8, 9, 30));
@@ -1169,7 +1179,8 @@ test('it writes attempt.returned with the reason and the usage', async () => {
       attemptId,
       attempt: 1,
     },
-    reason: 'usage-limit',
+    reason: 'not-now',
+    detail: 'the host is down',
     usage: buildMockUsage(),
   });
 });
@@ -1210,22 +1221,15 @@ test.each<{
     facts: ['attempt.claimed', 'attempt.started', 'attempt.returned'],
   },
   {
-    name: 'a usage-limit reading',
+    name: 'a not-now reading',
     start: { kind: 'started', session: 'ses_1', recorded: {} },
-    reading: { kind: 'usage-limit', usage: buildMockUsage() },
+    reading: { kind: 'not-now', reason: 'the host is down', usage: buildMockUsage() },
     readAt: 3000,
     facts: ['attempt.claimed', 'attempt.started', 'attempt.returned'],
   },
   {
-    name: 'a host-unavailable reading',
-    start: { kind: 'started', session: 'ses_1', recorded: {} },
-    reading: { kind: 'host-unavailable', usage: buildMockUsage() },
-    readAt: 3000,
-    facts: ['attempt.claimed', 'attempt.started', 'attempt.returned'],
-  },
-  {
-    name: 'a start refused for capacity',
-    start: { kind: 'refused', cause: 'capacity', reason: 'no free slot' },
+    name: 'a start refused as not-now',
+    start: { kind: 'refused', cause: 'not-now', reason: 'no free slot' },
     reading: { kind: 'gone' },
     readAt: 3000,
     facts: ['attempt.claimed', 'attempt.returned'],

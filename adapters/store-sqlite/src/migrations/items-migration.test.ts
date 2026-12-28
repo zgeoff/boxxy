@@ -5,6 +5,7 @@ import { Kysely } from 'kysely';
 import { createSQLiteStore } from '../create-sqlite-store.ts';
 import { dispatchTablesMigration } from './dispatch-tables-migration.ts';
 import { itemsMigration } from './items-migration.ts';
+import { notNowReturnsMigration } from './not-now-returns-migration.ts';
 import { outboxMigration } from './outbox-migration.ts';
 
 async function setupTest() {
@@ -22,7 +23,13 @@ async function setupTest() {
 
   return {
     sqlite,
-    migrate: () => itemsMigration.up(db),
+
+    // the store reads a column that the later migration adds
+    migrate: async () => {
+      await itemsMigration.up(db);
+      await notNowReturnsMigration.up(db);
+    },
+
     readReturns: (item: string) =>
       createSQLiteStore(sqlite).withTransaction((transaction) => transaction.readReturns(item)),
   };
@@ -42,10 +49,12 @@ test('it counts the returns of an attempt that returned before the migration', a
 
   const returns = await ctx.readReturns('note-1');
 
-  expect(returns).toStrictEqual({ 'draft/1': { count: 1, lastReason: 'lost' } });
+  expect(returns).toStrictEqual({
+    'draft/1': { lostCount: 1, lastReason: 'lost', lastDetail: null },
+  });
 });
 
-test('it counts a return with no recorded reason, and names no reason for it', async () => {
+test('it names no reason for a return with none recorded, and never counts it as lost', async () => {
   const ctx = await setupTest();
 
   ctx.sqlite.run(
@@ -59,7 +68,9 @@ test('it counts a return with no recorded reason, and names no reason for it', a
 
   const returns = await ctx.readReturns('note-1');
 
-  expect(returns).toStrictEqual({ 'draft/1': { count: 1, lastReason: null } });
+  expect(returns).toStrictEqual({
+    'draft/1': { lostCount: 0, lastReason: null, lastDetail: null },
+  });
 });
 
 test('it names no reason for a key whose newest return has none, after a return that has one', async () => {
@@ -78,5 +89,7 @@ test('it names no reason for a key whose newest return has none, after a return 
 
   const returns = await ctx.readReturns('note-1');
 
-  expect(returns).toStrictEqual({ 'draft/1': { count: 2, lastReason: null } });
+  expect(returns).toStrictEqual({
+    'draft/1': { lostCount: 1, lastReason: null, lastDetail: null },
+  });
 });

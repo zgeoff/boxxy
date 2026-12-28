@@ -1,5 +1,5 @@
 import type { Reading } from '@boxxy/model';
-import { P, match } from 'ts-pattern';
+import { match } from 'ts-pattern';
 import type { StoredAttempt } from '../types.ts';
 import { pickUsage } from './pick-usage.ts';
 import type { AttemptMove } from './types.ts';
@@ -64,15 +64,22 @@ export function pickReadingMove(input: ReadingMoveInput): AttemptMove {
       usage: pickUsage(attempt.usage, failed.usage),
       touched: failed.touched ?? [],
     }))
-    .with({ kind: P.union('usage-limit', 'host-unavailable') }, (stopped) => ({
+    .with({ kind: 'not-now' }, (stopped) => ({
       kind: 'return',
-      reason: stopped.kind,
+      reason: 'not-now',
+      detail: stopped.reason,
       usage: pickUsage(attempt.usage, stopped.usage),
       backoff: true,
     }))
     .with({ kind: 'gone' }, () => {
       if (attempt.state !== 'reconciling') {
-        return { kind: 'return', reason: 'lost', usage: attempt.usage, backoff: false };
+        return {
+          kind: 'return',
+          reason: 'lost',
+          detail: null,
+          usage: attempt.usage,
+          backoff: false,
+        };
       }
 
       if (isTimedOut(input)) {

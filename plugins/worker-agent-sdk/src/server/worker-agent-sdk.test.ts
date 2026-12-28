@@ -198,7 +198,7 @@ test("it runs the query in a worktree at the default branch's head and reads its
   expect(head).toBe(startCommit);
 });
 
-test('it reads a result that says the account hit its usage limit as usage-limit', async () => {
+test('it reads a result that says the account hit its usage limit as not-now', async () => {
   const ctx = setupTest();
 
   const worker = ctx.buildWorker([
@@ -218,12 +218,13 @@ test('it reads a result that says the account hit its usage limit as usage-limit
   const reading = await ctx.readEnd(worker.port, { attemptId: 'at_1', session: started.session });
 
   expect(reading).toStrictEqual({
-    kind: 'usage-limit',
+    kind: 'not-now',
+    reason: "usage limit: You've hit your limit · resets 5pm",
     usage: expect.objectContaining({ kind: 'reported' }),
   });
 });
 
-test('it keeps a usage-limit reading when the query throws after its result', async () => {
+test('it keeps a not-now reading when the query throws after its result', async () => {
   const ctx = setupTest();
 
   const worker = ctx.buildWorker([
@@ -243,7 +244,7 @@ test('it keeps a usage-limit reading when the query throws after its result', as
 
   const reading = await ctx.readEnd(worker.port, { attemptId: 'at_1', session: started.session });
 
-  expect(reading).toMatchObject({ kind: 'usage-limit' });
+  expect(reading).toMatchObject({ kind: 'not-now' });
 });
 
 test('it fails the attempt when the query throws a value with no string form', async () => {

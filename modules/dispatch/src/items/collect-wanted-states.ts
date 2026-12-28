@@ -1,6 +1,6 @@
 import type { EvaluationVerdict, KeyReturns } from '@boxxy/engine';
 import type { ReturnReason } from '@boxxy/model';
-import type { Policy, StoredAttempt, StoredWantedRun } from '../types.ts';
+import type { Policy, PoolBackoff, StoredAttempt, StoredWantedRun } from '../types.ts';
 import { collectFullLimits } from '../utils/collect-full-limits.ts';
 import { compareWantedRuns } from '../utils/compare-wanted-runs.ts';
 
@@ -17,6 +17,12 @@ export interface WantedStatesInput {
   // the seats held, by limit name
   readonly seatCounts: ReadonlyMap<string, number>;
   readonly policy: Policy;
+
+  // each pool's back-off, by pool name; one that has ended stays in the store
+  readonly backoffs: ReadonlyMap<string, PoolBackoff>;
+
+  // ms since the epoch
+  readonly now: number;
 
   // each of the item's keys with its attempts returned since its latest `retry` entry
   readonly returns: Readonly<Record<string, KeyReturns>>;
@@ -37,6 +43,13 @@ export interface WantedState {
 
   // the reason of the key's newest return since its latest `retry` entry; null with no return
   readonly returned: ReturnReason | null;
+
+  // the worker's words for that return; null when it gave none
+  readonly returnedDetail: string | null;
+
+  // ms since the epoch: while the pool of a run that waits is paused, when the pause ends at the
+  // latest, since an attempt of the pool that settles ends it sooner; null otherwise
+  readonly pausedUntil: number | null;
 }
 
 // The item's runs as the store holds them: each wanted run, each key with an attempt open, and the
@@ -54,7 +67,9 @@ export function collectWantedStates(input: WantedStatesInput): WantedState[] {
       pool: attempt.pool,
       ahead: null,
       limits: [],
-      returned: findLastReason(input.returns, attempt.key),
+      returned: findLastReturn(input.returns, attempt.key)?.lastReason ?? null,
+      returnedDetail: findLastReturn(input.returns, attempt.key)?.lastDetail ?? null,
+      pausedUntil: null,
     }));
 
   const usedUp: WantedState[] =
@@ -66,7 +81,9 @@ export function collectWantedStates(input: WantedStatesInput): WantedState[] {
             pool: null,
             ahead: null,
             limits: [],
-            returned: findLastReason(input.returns, input.verdict.key),
+            returned: findLastReturn(input.returns, input.verdict.key)?.lastReason ?? null,
+            returnedDetail: findLastReturn(input.returns, input.verdict.key)?.lastDetail ?? null,
+            pausedUntil: null,
           },
         ]
       : [];
@@ -95,20 +112,24 @@ function buildWaiting(input: WantedStatesInput, run: StoredWantedRun): WantedSta
     }),
   );
 
+  const until = run.pool === null ? 0 : (input.backoffs.get(run.pool)?.until ?? 0);
+
   return {
     key: run.key,
     state: 'wanted',
     pool: run.pool,
     ahead,
     limits,
-    returned: findLastReason(input.returns, run.key),
+    returned: findLastReturn(input.returns, run.key)?.lastReason ?? null,
+    returnedDetail: findLastReturn(input.returns, run.key)?.lastDetail ?? null,
+    pausedUntil: until > input.now ? until : null,
   };
 }
 
 // A key is a name the flow chooses, so it may name an inherited property, such as `toString`.
-function findLastReason(
+function findLastReturn(
   returns: Readonly<Record<string, KeyReturns>>,
   key: string,
-): ReturnReason | null {
-  return Object.hasOwn(returns, key) ? (returns[key]?.lastReason ?? null) : null;
+): KeyReturns | undefined {
+  return Object.hasOwn(returns, key) ? returns[key] : undefined;
 }

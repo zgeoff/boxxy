@@ -92,20 +92,20 @@ a fault. Refresh skips a pinned item whose version is unavailable.
 ## Keys and recorded results
 
 Replay starts with the current item, ordered history, open attempts and filings, and each key's
-count of returned attempts with the reason of its newest return. Keep a key tied to the same step
-name, filing or named report across history, open attempts and filings, and calls in the same
-evaluation. If the flow reuses a key for a different effect, replay faults with `key-reused`. If the
-flow repeats a start for the same step and key within one evaluation, replay returns the first
-handle. The flow reads the result through that promise.
+count of lost attempts. Keep a key tied to the same step name, filing or named report across
+history, open attempts and filings, and calls in the same evaluation. If the flow reuses a key for a
+different effect, replay faults with `key-reused`. If the flow repeats a start for the same step and
+key within one evaluation, replay returns the first handle. The flow reads the result through that
+promise.
 
-On replay, clear attempts and cancellation before the latest retry from the run's state. Count
-returns toward the run's budget from that retry. Keep the recorded effect for the key. Replay
-returns the newest completed result since that retry whose outcome the recipe keeps. Replay reuses
-that result even if the flow computes different input. For a run that still needs a result and has
-not been cancelled, replay checks the step input and refuses a continuation unless the worker
-supports it and the target key is already in use for another run of the same step. The kit's race
-helper picks the available result that landed first in history, so promise scheduling cannot change
-the winner on replay.
+On replay, clear attempts and cancellation before the latest retry from the run's state. Count lost
+attempts toward the run's `returnedMax` from that retry. Keep the recorded effect for the key.
+Replay returns the newest completed result since that retry whose outcome the recipe keeps. Replay
+reuses that result even if the flow computes different input. For a run that still needs a result
+and has not been cancelled, replay checks the step input and refuses a continuation unless the
+worker supports it and the target key is already in use for another run of the same step. The kit's
+race helper picks the available result that landed first in history, so promise scheduling cannot
+change the winner on replay.
 
 A flow declares each message it receives as an object, or as a `z.discriminatedUnion` or `z.union`
 of objects. Narrow a union's value on its discriminator.

@@ -35,10 +35,14 @@ export interface EvaluateInput {
 }
 
 export interface KeyReturns {
-  readonly count: number;
+  // the `lost` ones, which alone count against the recipe's `returnedMax`
+  readonly lostCount: number;
 
-  // null for a return the store recorded no reason for
+  // the newest return's; null for a return the store recorded no reason for
   readonly lastReason: ReturnReason | null;
+
+  // the worker's words for the newest return; null when it gave none
+  readonly lastDetail: string | null;
 }
 
 export interface Evaluation {

@@ -97,7 +97,7 @@ async function setupTest() {
             claimedAt: 1000,
           });
 
-          await transaction.writeReturn({ attemptId, reason: 'lost', usage: null });
+          await transaction.writeReturn({ attemptId, reason: 'lost', detail: null, usage: null });
         }),
     },
   };

@@ -69,7 +69,19 @@ const wantedRunSchema = z.object({
   returned: returnReasonSchema
     .nullable()
     .describe(
-      "The reason of the run's newest return since its latest retry, such as `host-unavailable`; null when it has none, or when the store recorded no reason for it.",
+      "The reason of the run's newest return since its latest retry, such as `not-now`; null when it has none, or when the store recorded no reason for it.",
+    ),
+  returnedDetail: z
+    .string()
+    .nullable()
+    .describe(
+      "The worker's own words for that return, such as `usage limit: resets 5pm`; null when the worker gave none.",
+    ),
+  pausedUntil: z.iso
+    .datetime({ offset: true })
+    .nullable()
+    .describe(
+      "When the pause of the run's pool ends at the latest, while the pool is paused after a worker answered `not-now` to any run in it; the pause ends sooner when another attempt from the pool settles. Null when the pool is not paused, or the run is not waiting.",
     ),
 });
 

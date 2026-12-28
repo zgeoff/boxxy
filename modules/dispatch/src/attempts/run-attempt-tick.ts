@@ -75,6 +75,7 @@ export function runAttemptReturn(input: AttemptReturnInput): Promise<AttemptStat
   return writeEnd(input, {
     kind: 'return',
     reason: input.reason,
+    detail: null,
     usage: input.attempt.usage,
     backoff: false,
   });
@@ -253,6 +254,7 @@ type AttemptEnd =
   | {
       readonly kind: 'return';
       readonly reason: ReturnReason;
+      readonly detail: string | null;
       readonly usage: Usage | null;
       readonly backoff: boolean;
     };
@@ -326,6 +328,7 @@ function writeEnd(input: AttemptEndInput, end: AttemptEnd): Promise<AttemptState
         await transaction.writeReturn({
           attemptId: current.attemptId,
           reason: returned.reason,
+          detail: returned.detail,
           usage: returned.usage,
         });
 
@@ -335,6 +338,7 @@ function writeEnd(input: AttemptEndInput, end: AttemptEnd): Promise<AttemptState
             ...toEnvelope(current),
             attempt: toAttemptRef(current),
             reason: returned.reason,
+            detail: returned.detail,
             usage: returned.usage,
           },
           at: input.now,

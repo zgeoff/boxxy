@@ -203,6 +203,7 @@ export function buildAttemptCalls(db: Kysely<StoreTables>): AttemptCalls {
           state: 'returned',
           history_at_return: newest?.sequence ?? 0,
           return_reason: write.reason,
+          return_detail: write.detail,
           usage: write.usage === null ? null : JSON.stringify(write.usage),
         })
         .where('attempt_id', '=', write.attemptId)

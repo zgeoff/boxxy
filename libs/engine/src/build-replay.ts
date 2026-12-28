@@ -12,7 +12,6 @@ import type {
   FlowFault,
   GoingEffect,
   Intent,
-  KeyReturns,
   StartIntent,
 } from './types.ts';
 
@@ -136,7 +135,7 @@ export function buildReplay(input: EvaluateInput): Replay {
       going: goingEffects.has(key),
       spent,
       attempts: recipe.attempts,
-      returned: returns.get(key)?.count ?? 0,
+      lost: returns.get(key)?.lostCount ?? 0,
       returnedMax: recipe.returnedMax,
     });
 
@@ -164,7 +163,9 @@ export function buildReplay(input: EvaluateInput): Replay {
       }
 
       if (runState === 'used-up') {
-        usedUpReasons.set(key, toUsedUpReason(spent >= recipe.attempts, returns.get(key)));
+        const reason = spent >= recipe.attempts ? 'attempts used up' : 'returns used up: lost';
+
+        usedUpReasons.set(key, reason);
       }
 
       starts.push({
@@ -461,10 +462,10 @@ interface RunFacts {
   // the recipe's budget of attempts
   readonly attempts: number;
 
-  // returned attempts since the latest retry
-  readonly returned: number;
+  // attempts the worker lost since the latest retry
+  readonly lost: number;
 
-  // the recipe's budget of returns
+  // the recipe's budget of lost attempts
   readonly returnedMax: number | undefined;
 }
 
@@ -481,7 +482,7 @@ function pickRunState(run: RunFacts): RunState {
     return 'going';
   }
 
-  const returnsUsedUp = run.returnedMax !== undefined && run.returned >= run.returnedMax;
+  const returnsUsedUp = run.returnedMax !== undefined && run.lost >= run.returnedMax;
 
   return run.spent >= run.attempts || returnsUsedUp ? 'used-up' : 'none';
 }
@@ -510,16 +511,6 @@ function collectContinuesFaults(check: ContinuesCheck): FlowFault[] {
   }
 
   return [];
-}
-
-function toUsedUpReason(isAttemptsSpent: boolean, keyReturns: KeyReturns | undefined): string {
-  if (isAttemptsSpent) {
-    return 'attempts used up';
-  }
-
-  const reason = keyReturns?.lastReason ?? null;
-
-  return reason === null ? 'returns used up' : `returns used up: ${reason}`;
 }
 
 // The engine sets this registered key on each handle that holds a result, to the history sequence
