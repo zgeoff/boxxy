@@ -4,6 +4,7 @@ import {
   closeItem,
   runAttemptTick,
   runForgets,
+  runLateStartStop,
   writeCancel,
   writeRetry,
 } from '@boxxy/dispatch';
@@ -291,6 +292,28 @@ async function setupTest() {
         const claimed = await readAttempt(attemptId);
 
         await tickAttempt(worker, claimed, now);
+
+        return attemptId;
+      },
+
+      // an attempt whose start gave no answer, and that the worker returned with `not-now` at its timeout
+      unansweredAttempt: async (item: string, now: number) => {
+        await writeWanted(item);
+
+        const attemptId = await claim(now);
+
+        const worker = createScriptedWorker({
+          starts: [{ kind: 'unknown', reason: 'the start gave no answer' }],
+          readings: [{ kind: 'not-now', reason: 'the host is down', usage: buildMockUsage() }],
+        });
+
+        const claimed = await readAttempt(attemptId);
+
+        await tickAttempt(worker, claimed, now);
+
+        const reconciling = await readAttempt(attemptId);
+
+        await tickAttempt(worker, reconciling, now + 1_800_000);
 
         return attemptId;
       },
@@ -1068,17 +1091,24 @@ test('it looks past refused starts to the returned attempt with a session, after
   ]);
 });
 
-test('it looks past a not-now return whose start answered with a session only afterwards', async () => {
+test("it gives an attempt the run's not-now return whose start answered with a session only afterwards", async () => {
   const ctx = await setupTest();
-  const returned = await ctx.seed.returnedAttempt('bx-1', {}, 1000);
-  const late = await ctx.seed.refusedAttempt('bx-1', 1_000_000);
 
-  await ctx.writeLateSession(late, 'ses_late');
+  const worker = createScriptedWorker({ starts: [], readings: [] });
 
-  const next = await ctx.seed.claimedAttempt('bx-1', 2_000_000);
+  const late = await ctx.seed.unansweredAttempt('bx-1', 1000);
+
+  await runLateStartStop({
+    store: ctx.store,
+    attemptId: late,
+    outcome: { kind: 'started', session: 'ses_late', recorded: {} },
+    findWorker: () => worker,
+  });
+
+  const next = await ctx.seed.claimedAttempt('bx-1', 3_000_000);
   const attempt = await ctx.readAttempt(next);
 
-  expect(attempt.resumable).toStrictEqual({ attemptId: returned, session: 'ses_1' });
+  expect(attempt.resumable).toStrictEqual({ attemptId: late, session: 'ses_late' });
 });
 
 test("it gives an attempt both its run's returned attempt and the attempt its run continues", async () => {

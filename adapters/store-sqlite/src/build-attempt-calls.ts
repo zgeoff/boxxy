@@ -308,8 +308,8 @@ async function readStoredAttempt(
   };
 }
 
-// A session that a late start answer stored has no start time. Dispatch stops that session, so the
-// read looks past its attempt as it does past a refused start.
+// A session that a late start answer stored counts too. Dispatch stops that session, and a stopped
+// session can still be resumed.
 async function readResumable(
   db: Kysely<StoreTables>,
   row: Selectable<StoreTables['attempts']>,
@@ -329,10 +329,7 @@ async function readResumable(
     .where('key', '=', row.key)
     .where('attempt', '<', row.attempt)
     .where((where) =>
-      where.or([
-        where('return_reason', 'is not', 'not-now'),
-        where.and([where('session', 'is not', null), where('started_at', 'is not', null)]),
-      ]),
+      where.or([where('return_reason', 'is not', 'not-now'), where('session', 'is not', null)]),
     )
     .orderBy('attempt', 'desc')
     .executeTakeFirst();
