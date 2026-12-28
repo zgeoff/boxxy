@@ -20,6 +20,7 @@ export function buildMockStoredAttempt(overrides: Partial<StoredAttempt> = {}): 
     session: 'ses_1',
     recorded: {},
     continues: null,
+    resumable: null,
     usage: null,
     claimedAt: 1000,
     startedAt: 1000,

@@ -21,6 +21,7 @@ test('it builds a running attempt with the overrides given', () => {
     session: null,
     recorded: {},
     continues: null,
+    resumable: null,
     usage: null,
     claimedAt: 1000,
     startedAt: 1000,

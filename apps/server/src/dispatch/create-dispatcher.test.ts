@@ -426,6 +426,72 @@ test('it forgets no attempt of an item that is still open, even once the attempt
   });
 });
 
+test('it carries a session through not-now returns and refused starts, and forgets it once the item ends', async () => {
+  const ctx = await setupTest();
+  const version = await ctx.putLive(buildNoteDeployment({ canContinue: true }));
+
+  const worker = createScriptedWorker({
+    starts: [
+      { kind: 'started', session: 'ses_1', recorded: {} },
+      { kind: 'refused', cause: 'not-now', reason: 'the host is down' },
+      { kind: 'refused', cause: 'not-now', reason: 'the host is down' },
+      { kind: 'started', session: 'ses_1', recorded: {} },
+    ],
+    readings: [
+      { kind: 'not-now', reason: 'the host is down', usage: buildMockUsage() },
+      { kind: 'done', outcome: 'drafted', value: { text: 'A draft' }, usage: buildMockUsage() },
+    ],
+  });
+
+  const dispatcher = ctx.startDispatcher(worker);
+
+  await ctx.fileNote('note-1', version.hash);
+  await dispatcher.runPass();
+  await dispatcher.runPass();
+
+  ctx.clock.advance(900_000);
+
+  await dispatcher.runPass();
+
+  ctx.clock.advance(900_000);
+
+  await dispatcher.runPass();
+
+  ctx.clock.advance(900_000);
+
+  await dispatcher.runPass();
+  await dispatcher.runPass();
+  await dispatcher.runPass();
+
+  const [first, second, third, fourth] = worker.requests.map((request) => request.attemptId);
+
+  invariant(first !== undefined, 'the dispatcher started no attempt');
+
+  expect({
+    continues: worker.requests.map((request) => request.continues),
+    calls: worker.calls,
+  }).toStrictEqual({
+    continues: [
+      null,
+      { attemptId: first, session: 'ses_1' },
+      { attemptId: first, session: 'ses_1' },
+      { attemptId: first, session: 'ses_1' },
+    ],
+    calls: [
+      `start ${first}`,
+      `read ${first}`,
+      `start ${second}`,
+      `start ${third}`,
+      `start ${fourth}`,
+      `read ${fourth}`,
+      `forget ${first}`,
+      `forget ${second}`,
+      `forget ${third}`,
+      `forget ${fourth}`,
+    ],
+  });
+});
+
 test('it calls the worker no more once it forgot the attempts of an ended item', async () => {
   const ctx = await setupTest();
   const version = await ctx.putLive();

@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import invariant from 'tiny-invariant';
 import { buildMockStoredAttempt } from '../test-utils/build-mock-stored-attempt.ts';
 import { buildMockStoredItem } from '../test-utils/build-mock-stored-item.ts';
 import { buildMockVersion } from '../test-utils/build-mock-version.ts';
@@ -80,6 +81,45 @@ test("it wraps the step's draft-07 start outcomes, not its contract schemas", ()
     required: ['result'],
     additionalProperties: false,
   });
+});
+
+test.each([
+  {
+    name: "the run's returned attempt on a worker that can continue",
+    canContinue: true,
+    resumable: { attemptId: 'at_2', session: 'ses_2' },
+    continues: { attemptId: 'at_2', session: 'ses_2' },
+  },
+  {
+    name: 'the attempt the flow names when the run has none to resume',
+    canContinue: true,
+    resumable: null,
+    continues: { attemptId: 'at_1', session: 'ses_1' },
+  },
+  {
+    name: 'the attempt the flow names on a worker that continues no session',
+    canContinue: false,
+    resumable: { attemptId: 'at_2', session: 'ses_2' },
+    continues: { attemptId: 'at_1', session: 'ses_1' },
+  },
+])('it continues $name', (row) => {
+  const [recipe] = buildMockVersion().manifest.recipes;
+
+  invariant(recipe, 'the mock version has a recipe');
+
+  const request = buildStartRequest({
+    attempt: buildMockStoredAttempt({
+      attemptId: 'at_3',
+      continues: { attemptId: 'at_1', session: 'ses_1' },
+      resumable: row.resumable,
+    }),
+    item: buildMockStoredItem(),
+    version: buildMockVersion({
+      manifest: { recipes: [{ ...recipe, canContinue: row.canContinue }] },
+    }),
+  });
+
+  expect(request.continues).toStrictEqual(row.continues);
 });
 
 test('it passes the try an item on a draft runs for', () => {

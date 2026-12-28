@@ -39,7 +39,10 @@ export function buildStartRequest(input: StartRequestInput): Omit<StartRequest, 
       title: input.item.title,
       fields: collectTextFields(input.item.fields),
     },
-    continues: attempt.continues,
+
+    // the run's own returned attempt had already picked up the session its flow names
+    continues:
+      recipe.canContinue && attempt.resumable !== null ? attempt.resumable : attempt.continues,
     try: input.item.try === null ? null : { id: input.item.try },
     rerun: copy !== null && copy.at === attempt.key ? copy.rerun : null,
   };

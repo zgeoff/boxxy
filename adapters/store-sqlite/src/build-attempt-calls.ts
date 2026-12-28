@@ -1,5 +1,6 @@
 import type { StoreTransaction, StoredAttempt } from '@boxxy/dispatch';
 import { usageSchema } from '@boxxy/model';
+import type { HostedAttempt } from '@boxxy/model';
 import type { Kysely, Selectable } from 'kysely';
 import { z } from 'zod';
 import { openAttemptStates } from './constants.ts';
@@ -118,6 +119,7 @@ export function buildAttemptCalls(db: Kysely<StoreTables>): AttemptCalls {
 
           const isReplaced = where.and([
             where('attempts.continues', 'is', null),
+            where('attempts.return_reason', 'is not', 'not-now'),
             where.exists(newerAttempts),
             where.not(where.exists(continuations)),
           ]);
@@ -265,6 +267,8 @@ async function readStoredAttempt(
           .orderBy('attempt', 'desc')
           .executeTakeFirst();
 
+  const resumable = await readResumable(db, row);
+
   const cancel = await db
     .selectFrom('history')
     .select('sequence')
@@ -296,9 +300,63 @@ async function readStoredAttempt(
       continued === undefined
         ? null
         : { attemptId: continued.attempt_id, session: continued.session },
+    resumable,
     usage: row.usage === null ? null : usageSchema.parse(parseJSON(row.usage)),
     claimedAt: row.claimed_at,
     startedAt: row.started_at,
     cancelled: cancel !== undefined,
   };
+}
+
+// A session that a late start answer stored has no start time. Dispatch stops that session, so the
+// read looks past its attempt as it does past a refused start.
+async function readResumable(
+  db: Kysely<StoreTables>,
+  row: Selectable<StoreTables['attempts']>,
+): Promise<HostedAttempt | null> {
+  const earlier = await db
+    .selectFrom('attempts')
+    .select([
+      'attempt_id',
+      'session',
+      'worker',
+      'function',
+      'return_reason',
+      'history_at_return',
+      'forgotten_at',
+    ])
+    .where('item', '=', row.item)
+    .where('key', '=', row.key)
+    .where('attempt', '<', row.attempt)
+    .where((where) =>
+      where.or([
+        where('return_reason', 'is not', 'not-now'),
+        where.and([where('session', 'is not', null), where('started_at', 'is not', null)]),
+      ]),
+    )
+    .orderBy('attempt', 'desc')
+    .executeTakeFirst();
+
+  if (
+    earlier === undefined ||
+    earlier.return_reason !== 'not-now' ||
+    earlier.forgotten_at !== null ||
+    earlier.worker === null ||
+    earlier.worker !== row.worker ||
+    earlier.function !== row.function
+  ) {
+    return null;
+  }
+
+  const retry = await db
+    .selectFrom('history')
+    .select('sequence')
+    .where('item', '=', row.item)
+    .where('key', '=', row.key)
+    .where('kind', '=', 'retry')
+    .where('sequence', '>', earlier.history_at_return ?? 0)
+    .where('sequence', '<=', row.history_at_claim)
+    .executeTakeFirst();
+
+  return retry === undefined ? { attemptId: earlier.attempt_id, session: earlier.session } : null;
 }

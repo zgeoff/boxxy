@@ -123,7 +123,9 @@ export interface StartRequest {
   readonly outcomes: unknown;
   readonly context: RunContext;
 
-  // the attempt whose session this one picks up, when the run's `continues` names a run
+  // The attempt whose session this one picks up: the run's own earlier attempt that a `not-now` return
+  // ended with a session, or else the newest attempt of the run that the flow's `continues` names.
+  // Null for a fresh session.
   readonly continues: HostedAttempt | null;
 
   // For an item on a draft, the try it runs for; null for every other item. A worker that writes
