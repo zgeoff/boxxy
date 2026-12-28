@@ -385,6 +385,7 @@ test.each([
           limits: [{ name: 'agent-sessions', max: 7, held: 7 }],
           returned: 'not-now',
           returnedDetail: 'the host is down',
+          pausedUntil: '2026-03-03T10:15:00Z',
         },
       ],
       faults: [],

@@ -10,6 +10,9 @@ export interface WhyInput {
 
   // the live version's limits and pools
   readonly policy: Policy;
+
+  // ms since the epoch
+  readonly now: number;
 }
 
 // An item with no stored evaluation yet answers an empty `version`, its cause as `trigger`, and
@@ -30,8 +33,8 @@ export type Why =
   | { readonly kind: 'not-found' };
 
 // Reads why the item is where it is from stored data alone, in one store transaction: its stored
-// evaluation, the messages it awaits, and each of its runs with the runs ahead of it, each full
-// limit that counts it and its newest return's reason. It evaluates nothing.
+// evaluation, the messages it awaits, and each of its runs with what it waits behind and its
+// newest return's reason. It evaluates nothing.
 export function readWhy(input: WhyInput): Promise<Why> {
   return input.store.withTransaction(async (transaction) => {
     const item = await transaction.readItem(input.key);
@@ -59,6 +62,8 @@ export function readWhy(input: WhyInput): Promise<Why> {
       attempts: await transaction.readOpenAttempts(),
       seatCounts: await transaction.readSeatCounts(),
       policy: input.policy,
+      backoffs: await transaction.readPoolBackoffs(),
+      now: input.now,
       returns: await transaction.readReturns(item.key),
     });
 

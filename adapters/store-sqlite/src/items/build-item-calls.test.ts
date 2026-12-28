@@ -312,7 +312,7 @@ async function setupTest() {
 
     // the item's stored evaluation and faults, as `item.why` reads them
     readWhy: async (key: string) => {
-      const why = await readWhy({ store, key, policy: { limits: [], pools: [] } });
+      const why = await readWhy({ store, key, policy: { limits: [], pools: [] }, now: 0 });
 
       invariant(why.kind === 'why', `the store holds no item ${key}`);
 
@@ -413,7 +413,8 @@ async function setupTest() {
       retryRun({ store, item, key, by: 'owner', live: live.hash, now: nowMs }),
 
     // the whole why of an item, with runs placed in the one pool
-    readPlacedWhy: (item: string) => readWhy({ store, key: item, policy }),
+    readPlacedWhy: (item: string, nowMs: number) =>
+      readWhy({ store, key: item, policy, now: nowMs }),
 
     readEvaluation: (item: string) => read((transaction) => transaction.readEvaluation(item)),
     readOpenAttempts,
@@ -2399,7 +2400,7 @@ test('#readWhy names the reason of the newest return and its detail, on a run th
   await ctx.seed.notNowAttempt(1000);
   await ctx.refreshAll(live, 1000);
 
-  const why = await ctx.readPlacedWhy('note-1');
+  const why = await ctx.readPlacedWhy('note-1', 1000);
 
   expect(why).toStrictEqual({
     kind: 'why',
@@ -2422,9 +2423,26 @@ test('#readWhy names the reason of the newest return and its detail, on a run th
         limits: [],
         returned: 'not-now',
         returnedDetail: 'the host is down',
+        pausedUntil: 61_000,
       },
     ],
     faults: [],
+  });
+});
+
+test('#readWhy gives the end of the pool pause that another item caused', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.putLive();
+
+  await ctx.file(live, { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 });
+  await ctx.file(live, { key: 'note-2', fields: { brief: 'Say bye' }, now: 2000 });
+  await ctx.refreshAll(live, 2000);
+  await ctx.seed.notNowAttempt(3000);
+
+  const why = await ctx.readPlacedWhy('note-2', 4000);
+
+  expect(why).toMatchObject({
+    wanted: [{ key: 'draft/1', ahead: 0, returned: null, pausedUntil: 63_000 }],
   });
 });
 
@@ -2441,7 +2459,7 @@ test('#readWhy names no return for a run with none since its retry', async () =>
   await ctx.retry('note-1', 'draft/1', live, 5_000_000);
   await ctx.refreshAll(live, 5_000_000);
 
-  const why = await ctx.readPlacedWhy('note-1');
+  const why = await ctx.readPlacedWhy('note-1', 5_000_000);
 
   expect(why).toStrictEqual({
     kind: 'why',
@@ -2464,6 +2482,7 @@ test('#readWhy names no return for a run with none since its retry', async () =>
         limits: [],
         returned: null,
         returnedDetail: null,
+        pausedUntil: null,
       },
     ],
     faults: [],

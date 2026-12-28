@@ -18,6 +18,7 @@ test('it names the retry for the key a hold names', () => {
         limits: [],
         returned: null,
         returnedDetail: null,
+        pausedUntil: null,
       },
     ],
     faults: [],
@@ -43,6 +44,7 @@ test('it shows the last returned reason and its detail beside a queued run', () 
         limits: [],
         returned: 'not-now',
         returnedDetail: 'the host is down',
+        pausedUntil: null,
       },
     ],
     faults: [],
@@ -70,6 +72,7 @@ test('it shows the last returned reason alone for a return with no detail', () =
         limits: [],
         returned: 'lost',
         returnedDetail: null,
+        pausedUntil: null,
       },
     ],
     faults: [],
@@ -77,6 +80,34 @@ test('it shows the last returned reason alone for a return with no detail', () =
 
   expect(output).toStrictEqual(
     'print · waiting\n\n  proof   queued · 0 ahead · last returned lost',
+  );
+});
+
+test('it shows when the pause of the pool ends beside a queued run with no return', () => {
+  const output = formatWhy({
+    flow: 'print',
+    version: 'abc',
+    trigger: 5,
+    reads: [],
+    awaits: [],
+    verdict: { kind: 'waiting' },
+    wanted: [
+      {
+        key: 'proof',
+        state: 'wanted',
+        pool: 'press',
+        ahead: 0,
+        limits: [],
+        returned: null,
+        returnedDetail: null,
+        pausedUntil: '2026-03-03T10:15:00.000Z',
+      },
+    ],
+    faults: [],
+  });
+
+  expect(output).toStrictEqual(
+    'print · waiting\n\n  proof   queued · 0 ahead · pool paused until 2026-03-03T10:15:00.000Z',
   );
 });
 
@@ -97,6 +128,7 @@ test('it keeps a returned detail that holds a newline on its own line', () => {
         limits: [],
         returned: 'not-now',
         returnedDetail: 'the host is down\nsince noon',
+        pausedUntil: null,
       },
     ],
     faults: [],
@@ -129,6 +161,7 @@ test('it distinguishes full limits from missing placement, and prints each await
         limits: [{ name: 'ink', held: 2, max: 2 }],
         returned: null,
         returnedDetail: null,
+        pausedUntil: null,
       },
       {
         key: 'bind',
@@ -138,6 +171,7 @@ test('it distinguishes full limits from missing placement, and prints each await
         limits: [],
         returned: null,
         returnedDetail: null,
+        pausedUntil: null,
       },
     ],
     faults: [],

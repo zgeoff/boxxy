@@ -1466,6 +1466,19 @@
                   },
                   "type": "array"
                 },
+                "pausedUntil": {
+                  "anyOf": [
+                    {
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "When the pause of the run's pool ends, while the pool is paused after a worker answered `not-now` to any run in it; no run of the pool starts before then. Null when the pool is not paused, or the run is not waiting."
+                },
                 "pool": {
                   "description": "The pool that takes the run; null when no pool takes it.",
                   "type": ["string", "null"]
@@ -1492,7 +1505,16 @@
                   "type": "string"
                 }
               },
-              "required": ["key", "state", "pool", "ahead", "limits", "returned", "returnedDetail"],
+              "required": [
+                "key",
+                "state",
+                "pool",
+                "ahead",
+                "limits",
+                "returned",
+                "returnedDetail",
+                "pausedUntil"
+              ],
               "type": "object"
             },
             "type": "array"

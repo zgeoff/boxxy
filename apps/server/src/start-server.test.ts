@@ -1790,6 +1790,7 @@ test('it explains an item held on a key whose attempts ran out', async () => {
         limits: [],
         returned: null,
         returnedDetail: null,
+        pausedUntil: null,
       },
     ],
     faults: [],
@@ -1877,6 +1878,7 @@ test('it names the reason and the detail of the newest return beside a run that 
       limits: [],
       returned: 'not-now',
       returnedDetail: 'the host is down',
+      pausedUntil: expect.toSatisfy((until: string) => Date.parse(until) > Date.now()),
     },
   ]);
 });

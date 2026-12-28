@@ -1312,6 +1312,7 @@ test('it shows running and queued steps with --human', async () => {
             limits: [],
             returned: null,
             returnedDetail: null,
+            pausedUntil: null,
           },
           {
             key: 'draft/careful',
@@ -1321,6 +1322,7 @@ test('it shows running and queued steps with --human', async () => {
             limits: [],
             returned: 'not-now',
             returnedDetail: 'the host is down',
+            pausedUntil: null,
           },
         ],
         faults: [],

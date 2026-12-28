@@ -18,9 +18,10 @@ owner closes the held essay, and it ends with the reason the owner gave.
   seconds.
 - not-now: a run whose worker answers `not-now` waits, and never holds the item. `why --human` shows
   `last returned not-now` beside the run with the worker's reason, and `why` gives the reason as
-  `returnedDetail`. The pool backs off for a minute, then two, before each new claim, and the record
-  gains one `attempt.returned` fact per try. The example's workers never answer `not-now`. To drive
-  it, wrap the `proc` host in
+  `returnedDetail`. Until the pool's pause ends, each run that waits in the pool, another item's
+  included, shows `pool paused until` there, and `pausedUntil` in `why`. The pool backs off for a
+  minute, then two, before each new claim, and the record gains one `attempt.returned` fact per try.
+  The example's workers never answer `not-now`. To drive it, wrap the `proc` host in
   [start-example-server.ts](../../../../scripts/verify/harness/start-example-server.ts) so its first
   starts refuse with the cause `not-now`, drop the quick draft from the essay's flow, and run
   `up --restart`. Undo both edits after the check.

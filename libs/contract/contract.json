@@ -3200,7 +3200,7 @@
       },
       "~mcp/tool": {
         "name": "boxxy_item_why",
-        "description": "Says why an item is where it is: the version and flow that evaluated it, the fact that caused that evaluation, the keys it read, its verdict, the faults it found, each message it waits on with the JSON Schema of the value boxxy_item_send takes and the item's newest report before the wait began, and each wanted run with its state, its pool, the runs ahead of it and each full limit it counts in. Use it when an item seems stuck or a run has not started, and to read the question a flow asks before you answer it with boxxy_item_send. To get the item's whole history, use boxxy_history_pull. It reads what boxxy stored when it decided, and evaluates nothing.",
+        "description": "Says why an item is where it is: the version and flow that evaluated it, the fact that caused that evaluation, the keys it read, its verdict, the faults it found, each message it waits on with the JSON Schema of the value boxxy_item_send takes and the item's newest report before the wait began, and each wanted run with its state, its pool, the runs ahead of it, each full limit it counts in and when its pool's pause ends. Use it when an item seems stuck or a run has not started, and to read the question a flow asks before you answer it with boxxy_item_send. To get the item's whole history, use boxxy_history_pull. It reads what boxxy stored when it decided, and evaluates nothing.",
         "annotations": {
           "readOnlyHint": true,
           "openWorldHint": false
@@ -3380,9 +3380,31 @@
                 "returnedDetail": {
                   "description": "The worker's own words for that return, such as `usage limit: resets 5pm`; null when the worker gave none.",
                   "type": ["string", "null"]
+                },
+                "pausedUntil": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "When the pause of the run's pool ends, while the pool is paused after a worker answered `not-now` to any run in it; no run of the pool starts before then. Null when the pool is not paused, or the run is not waiting."
                 }
               },
-              "required": ["key", "state", "pool", "ahead", "limits", "returned", "returnedDetail"],
+              "required": [
+                "key",
+                "state",
+                "pool",
+                "ahead",
+                "limits",
+                "returned",
+                "returnedDetail",
+                "pausedUntil"
+              ],
               "additionalProperties": false
             }
           },

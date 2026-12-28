@@ -77,6 +77,12 @@ const wantedRunSchema = z.object({
     .describe(
       "The worker's own words for that return, such as `usage limit: resets 5pm`; null when the worker gave none.",
     ),
+  pausedUntil: z.iso
+    .datetime({ offset: true })
+    .nullable()
+    .describe(
+      "When the pause of the run's pool ends, while the pool is paused after a worker answered `not-now` to any run in it; no run of the pool starts before then. Null when the pool is not paused, or the run is not waiting.",
+    ),
 });
 
 const whyFaultSchema = z.object({
