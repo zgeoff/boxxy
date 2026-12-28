@@ -1,5 +1,13 @@
-import { expect, spyOn, test } from 'bun:test';
-import { claimNext, closeItem, runAttemptTick, runForgets, writeCancel } from '@boxxy/dispatch';
+import { expect, onTestFinished, spyOn, test } from 'bun:test';
+import {
+  claimNext,
+  closeItem,
+  runAttemptTick,
+  runForgets,
+  runLateStartStop,
+  writeCancel,
+  writeRetry,
+} from '@boxxy/dispatch';
 import type { StoredAttempt, WantedRun } from '@boxxy/dispatch';
 import { buildMockStartRequest } from '@boxxy/dispatch/test-utils/build-mock-start-request';
 import { buildMockStoredEvaluation } from '@boxxy/dispatch/test-utils/build-mock-stored-evaluation';
@@ -21,6 +29,7 @@ import type { Fact, Reading, StartOutcome, WorkerPort } from '@boxxy/model';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { createSQLiteStore } from './create-sqlite-store.ts';
+import { openStoreDatabase } from './open-store-database.ts';
 import { createTestStoreDatabase } from './test-utils/create-test-store-database.ts';
 
 async function setupTest() {
@@ -247,6 +256,68 @@ async function setupTest() {
 
       wantedAgain: writeWanted,
 
+      // an attempt that started the session `ses_1`, and that the worker then returned with `not-now`
+      returnedAttempt: async (item: string, run: Partial<WantedRun>, now: number) => {
+        await writeWanted(item, run);
+
+        const attemptId = await claim(now);
+
+        const worker = createScriptedWorker({
+          starts: [{ kind: 'started', session: 'ses_1', recorded: {} }],
+          readings: [{ kind: 'not-now', reason: 'the host is down', usage: buildMockUsage() }],
+        });
+
+        const claimed = await readAttempt(attemptId);
+
+        await tickAttempt(worker, claimed, now);
+
+        const running = await readAttempt(attemptId);
+
+        await tickAttempt(worker, running, now);
+
+        return attemptId;
+      },
+
+      // an attempt whose start the worker refused with `not-now`
+      refusedAttempt: async (item: string, now: number) => {
+        await writeWanted(item);
+
+        const attemptId = await claim(now);
+
+        const worker = createScriptedWorker({
+          starts: [{ kind: 'refused', cause: 'not-now', reason: 'the host is down' }],
+          readings: [],
+        });
+
+        const claimed = await readAttempt(attemptId);
+
+        await tickAttempt(worker, claimed, now);
+
+        return attemptId;
+      },
+
+      // an attempt whose start gave no answer, and that the worker returned with `not-now` at its timeout
+      unansweredAttempt: async (item: string, now: number) => {
+        await writeWanted(item);
+
+        const attemptId = await claim(now);
+
+        const worker = createScriptedWorker({
+          starts: [{ kind: 'unknown', reason: 'the start gave no answer' }],
+          readings: [{ kind: 'not-now', reason: 'the host is down', usage: buildMockUsage() }],
+        });
+
+        const claimed = await readAttempt(attemptId);
+
+        await tickAttempt(worker, claimed, now);
+
+        const reconciling = await readAttempt(attemptId);
+
+        await tickAttempt(worker, reconciling, now + 1_800_000);
+
+        return attemptId;
+      },
+
       // an open item, as the store holds it once filed
       openItem: (item: string) =>
         store.withTransaction((transaction) =>
@@ -295,6 +366,7 @@ test('it starts a claimed attempt and stores what the worker recorded', async ()
     session: 'ses_9',
     recorded: { startCommit: '9f2c' },
     continues: null,
+    resumable: null,
     usage: null,
     claimedAt: 1000,
     startedAt: 2000,
@@ -985,6 +1057,166 @@ test('it gives an attempt the newest attempt under the key its run continues', a
   expect(attempt.continues).toStrictEqual({ attemptId: first, session: 'ses_1' });
 });
 
+test("it gives an attempt the run's attempt that a not-now return ended with a session", async () => {
+  const ctx = await setupTest();
+  const returned = await ctx.seed.returnedAttempt('bx-1', {}, 1000);
+  const next = await ctx.seed.claimedAttempt('bx-1', 1_000_000);
+  const attempt = await ctx.readAttempt(next);
+
+  expect(attempt.resumable).toStrictEqual({ attemptId: returned, session: 'ses_1' });
+});
+
+test('it looks past refused starts to the returned attempt with a session, after a store reopen too', async () => {
+  const ctx = await setupTest();
+  const returned = await ctx.seed.returnedAttempt('bx-1', {}, 1000);
+
+  await ctx.seed.refusedAttempt('bx-1', 1_000_000);
+  await ctx.seed.refusedAttempt('bx-1', 2_000_000);
+
+  const next = await ctx.seed.claimedAttempt('bx-1', 3_000_000);
+  const attempt = await ctx.readAttempt(next);
+  const reopened = await openStoreDatabase(ctx.sqlite.filename);
+
+  onTestFinished(() => {
+    reopened.close();
+  });
+
+  const reread = await createSQLiteStore(reopened).withTransaction((transaction) =>
+    transaction.readAttempt(next),
+  );
+
+  expect([attempt.resumable, reread?.resumable]).toStrictEqual([
+    { attemptId: returned, session: 'ses_1' },
+    { attemptId: returned, session: 'ses_1' },
+  ]);
+});
+
+test("it gives an attempt the run's not-now return whose start answered with a session only afterwards", async () => {
+  const ctx = await setupTest();
+
+  const worker = createScriptedWorker({ starts: [], readings: [] });
+
+  const late = await ctx.seed.unansweredAttempt('bx-1', 1000);
+
+  await runLateStartStop({
+    store: ctx.store,
+    attemptId: late,
+    outcome: { kind: 'started', session: 'ses_late', recorded: {} },
+    findWorker: () => worker,
+  });
+
+  const next = await ctx.seed.claimedAttempt('bx-1', 3_000_000);
+  const attempt = await ctx.readAttempt(next);
+
+  expect(attempt.resumable).toStrictEqual({ attemptId: late, session: 'ses_late' });
+});
+
+test("it gives an attempt both its run's returned attempt and the attempt its run continues", async () => {
+  const ctx = await setupTest();
+  const first = await ctx.seed.runningAttempt('bx-1', 1000);
+
+  await ctx.tick(createScriptedWorker({ starts: [], readings: [{ kind: 'gone' }] }), first, 1500);
+
+  const returned = await ctx.seed.returnedAttempt(
+    'bx-1',
+    { key: 'build/2', continues: 'build/1' },
+    2000,
+  );
+
+  const next = await ctx.seed.claimedRun(
+    'bx-1',
+    { key: 'build/2', continues: 'build/1' },
+    1_000_000,
+  );
+
+  const attempt = await ctx.readAttempt(next);
+
+  expect({ resumable: attempt.resumable, continues: attempt.continues }).toStrictEqual({
+    resumable: { attemptId: returned, session: 'ses_1' },
+    continues: { attemptId: first, session: 'ses_1' },
+  });
+});
+
+test.each([
+  { end: 'lost', reading: { kind: 'gone' } as const },
+  {
+    end: 'failed',
+    reading: { kind: 'failed', reason: 'the build broke', usage: buildMockUsage() } as const,
+  },
+  {
+    end: 'settled',
+    reading: {
+      kind: 'done',
+      outcome: 'built',
+      value: { sha: '9f2c' },
+      usage: buildMockUsage(),
+    } as const,
+  },
+])(
+  'it gives an attempt none to resume after one that ended as $end, whatever came before',
+  async (row) => {
+    const ctx = await setupTest();
+
+    await ctx.seed.returnedAttempt('bx-1', {}, 1000);
+
+    const ended = await ctx.seed.runningAttempt('bx-1', 1_000_000);
+
+    await ctx.tick(createScriptedWorker({ starts: [], readings: [row.reading] }), ended, 1_000_500);
+
+    const next = await ctx.seed.claimedAttempt('bx-1', 2_000_000);
+    const attempt = await ctx.readAttempt(next);
+
+    expect(attempt.resumable).toBeNull();
+  },
+);
+
+test.each([
+  { change: 'worker', worker: 'script', function: null },
+  { change: 'function', worker: 'agent', function: 'lint' },
+])('it gives an attempt none to resume on another $change', async (row) => {
+  const ctx = await setupTest();
+
+  await ctx.seed.returnedAttempt('bx-1', {}, 1000);
+
+  const next = await ctx.seed.claimedRun(
+    'bx-1',
+    {
+      ranWith: {
+        recipeHash: 'rh-build-2',
+        worker: row.worker,
+        function: row.function,
+        inputs: {},
+      },
+    },
+    1_000_000,
+  );
+
+  const attempt = await ctx.readAttempt(next);
+
+  expect(attempt.resumable).toBeNull();
+});
+
+test('it gives an attempt none to resume once a person retried the run', async () => {
+  const ctx = await setupTest();
+
+  await ctx.seed.returnedAttempt('bx-1', {}, 1000);
+
+  await writeRetry({
+    store: ctx.store,
+    item: 'bx-1',
+    key: 'build/1',
+    by: 'owner',
+    version: 'v-1',
+    try: false,
+    now: 2000,
+  });
+
+  const next = await ctx.seed.claimedAttempt('bx-1', 1_000_000);
+  const attempt = await ctx.readAttempt(next);
+
+  expect(attempt.resumable).toBeNull();
+});
+
 test('it stores the reason of a return', async () => {
   const ctx = await setupTest();
   const attemptId = await ctx.seed.runningAttempt('bx-1', 1000);
@@ -1454,6 +1686,65 @@ test('it reads no replaced attempt of an open item as forgettable when another r
   await ctx.tick(stopper, first, 2000);
   await ctx.seed.claimedRun('bx-1', { key: 'build/2', continues: 'build/1' }, 2500);
   await ctx.seed.claimedRun('bx-1', { key: 'build/1' }, 3000);
+
+  const forgettable = await ctx.readForgettable();
+
+  expect(forgettable).toStrictEqual([]);
+});
+
+test('it reads no not-now return with a session as forgettable while its item is open, before or after the next claim or a reopen', async () => {
+  const ctx = await setupTest();
+
+  await ctx.seed.openItem('bx-1');
+  await ctx.seed.returnedAttempt('bx-1', {}, 1000);
+
+  const waiting = await ctx.readForgettable();
+
+  await ctx.seed.claimedAttempt('bx-1', 1_000_000);
+
+  const claimed = await ctx.readForgettable();
+  const reopened = await openStoreDatabase(ctx.sqlite.filename);
+
+  onTestFinished(() => {
+    reopened.close();
+  });
+
+  const reread = await createSQLiteStore(reopened).withTransaction((transaction) =>
+    transaction.readForgettable(),
+  );
+
+  expect({ waiting, claimed, reread }).toStrictEqual({ waiting: [], claimed: [], reread: [] });
+});
+
+test('it reads a refused start of an open item as forgettable once a newer attempt of its run is claimed', async () => {
+  const ctx = await setupTest();
+
+  await ctx.seed.openItem('bx-1');
+
+  const refused = await ctx.seed.refusedAttempt('bx-1', 1000);
+
+  await ctx.seed.claimedAttempt('bx-1', 1_000_000);
+
+  const forgettable = await ctx.readForgettable();
+
+  expect(forgettable).toStrictEqual([
+    {
+      attemptId: refused,
+      item: 'bx-1',
+      session: null,
+      worker: 'agent',
+      function: null,
+      failure: null,
+    },
+  ]);
+});
+
+test('it reads no replaced not-now return of an open item as forgettable while its start may still answer with a session', async () => {
+  const ctx = await setupTest();
+
+  await ctx.seed.openItem('bx-1');
+  await ctx.seed.unansweredAttempt('bx-1', 1000);
+  await ctx.seed.claimedAttempt('bx-1', 3_000_000);
 
   const forgettable = await ctx.readForgettable();
 

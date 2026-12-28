@@ -64,11 +64,13 @@ reconciling attempt reported as gone. Dispatch can still end the attempt based o
 after the deadline, even if it never recovered the start record.
 
 A start can answer after its attempt has ended, for example after a cancel. Dispatch then stores the
-session, asks the worker to stop it, and asks again on each pass until the stop succeeds. When the
-item has ended, dispatch forgets that session too. Dispatch keeps an unanswered start in memory
-only. When the server restarts before the start answers, dispatch never learns the session, and the
-agent works until its own turn ends. The log names each attempt whose start gave no answer in time,
-so the owner can find the agent on the worker's host and stop it.
+session, asks the worker to stop it, and asks again on each pass until the stop succeeds. When a
+`not-now` return ended the attempt, the run's next attempt can still
+[carry on that session](#agent-sessions). When the item has ended, dispatch forgets that session
+too. Dispatch keeps an unanswered start in memory only. When the server restarts before the start
+answers, dispatch never learns the session, and the agent works until its own turn ends. The log
+names each attempt whose start gave no answer in time, so the owner can find the agent on the
+worker's host and stop it.
 
 ## Settlements and returns
 
@@ -130,11 +132,21 @@ old hold can remain visible after the owner reopens the key.
 
 ## Agent sessions
 
-An agent run normally starts a fresh session. When replay validates a start with `continues`, it
-requires a worker that supports resuming and a key already bound to the same step. Replay accepts a
-predecessor that is still running. When dispatch reads the attempt, the store looks up the newest
-attempt under the named key on the same item. If the newest attempt has no session, use no session
-from an older attempt.
+An agent run normally starts a fresh session. An attempt picks up an earlier session when the worker
+took the run back part way through, or when the flow names an earlier run with `continues`.
+
+When a `not-now` return ends an attempt that has a session, the run's next attempt carries on that
+session, so the work done before the return is kept. Dispatch asks for this only when the worker
+supports resuming and both attempts name the same worker and function. The store looks past a
+`not-now` return with no session, such as a refused start, to the attempt before. When the attempt
+it finds ended without a `not-now` return, or a person has retried the run since, the run has no
+session of its own to carry on. The run's own session comes before the one its flow names, because
+the returned attempt had already picked that one up.
+
+When replay validates a start with `continues`, it requires a worker that supports resuming and a
+key already bound to the same step. Replay accepts a predecessor that is still running. When
+dispatch reads the attempt, the store looks up the newest attempt under the named key on the same
+item. If the newest attempt has no session, use no session from an older attempt.
 
 The agent host resumes only when it has the prior session ID and can find the session record and
 original worktree for the same repo. The host can reuse the first worktree across continuations, and
@@ -184,7 +196,9 @@ only there is lost.
   item's end only cancels the attempts still going.
 - Before then, dispatch forgets a closed attempt when a newer attempt of the same run replaces it,
   because a later run continues only the newest. It keeps the attempt when its run continues another
-  run, or when another run continues its run, because they can share a session.
+  run, or when another run continues its run, because they can share a session. It keeps an attempt
+  that a `not-now` return ended too, because a later attempt of the run can carry on its session. It
+  forgets a start that the worker refused with `not-now`, which has no session.
 
 Each dispatch pass forgets after its ticks, even with no live version. Dispatch stores the worker
 and the worker's function with each claim, so it finds the worker without the claimed version.

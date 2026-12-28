@@ -400,6 +400,45 @@ test('it keeps the totals a session had spent when a later result of it reports 
   });
 });
 
+test('it resumes the session of an attempt that the usage limit cut short, in its worktree', async () => {
+  const ctx = setupTest();
+
+  const worker = ctx.buildWorker([
+    {
+      messages: [
+        buildMockSessionResult({
+          is_error: true,
+          result: "You've hit your limit · resets 5pm",
+        }),
+      ],
+    },
+    { messages: [buildMockSessionResult()] },
+  ]);
+
+  const noRepo = { item: 'bx-1', title: 'Fix', fields: {} };
+
+  const first = await worker.port.start(
+    buildMockStartRequest({ attemptId: 'at_1', context: noRepo }),
+  );
+
+  invariant(first.kind === 'started', 'the first start was refused');
+
+  await ctx.readEnd(worker.port, { attemptId: 'at_1', session: first.session });
+
+  const second = await worker.port.start(
+    buildMockStartRequest({
+      attemptId: 'at_2',
+      context: noRepo,
+      continues: { attemptId: 'at_1', session: first.session },
+    }),
+  );
+
+  expect({ second, options: worker.calls[1]?.options }).toMatchObject({
+    second: { kind: 'started', session: first.session, recorded: { sessionId: first.session } },
+    options: { cwd: getWorktreePath(ctx.root, 'at_1'), resume: first.session },
+  });
+});
+
 test('it resumes the first session of a chain in its worktree when a continue continues a continue', async () => {
   const ctx = setupTest();
 

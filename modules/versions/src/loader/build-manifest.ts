@@ -18,6 +18,7 @@ export function buildManifest(checked: CheckedDeployment): DeploymentManifest {
       step: recipe.step.name,
       worker: recipe.worker.name,
       runs: pickRuns(recipe.worker),
+      canContinue: recipe.worker.can?.continue === true,
       settings: recipe.settings,
       attempts: recipe.attempts,
       returnedMax: recipe.returnedMax ?? null,

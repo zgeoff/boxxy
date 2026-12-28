@@ -20,6 +20,7 @@ export function buildMockVersion(overrides: MockVersionOverrides = {}): Version 
           step: 'build',
           worker: 'agent',
           runs: null,
+          canContinue: false,
           settings: { prompt: 'prompts/build.md' },
           attempts: 2,
           returnedMax: null,
