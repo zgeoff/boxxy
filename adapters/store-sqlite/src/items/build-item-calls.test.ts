@@ -34,7 +34,8 @@ import type { ScriptedAnswer } from '@boxxy/versions/test-utils/create-scripted-
 import invariant from 'tiny-invariant';
 import { createSQLiteStore } from '../create-sqlite-store.ts';
 import { createTestStoreDatabase } from '../test-utils/create-test-store-database.ts';
-import { seedReturnedAttempt } from '../test-utils/seed-returned-attempt.ts';
+import { seedLostAttempt } from '../test-utils/seed-lost-attempt.ts';
+import { seedNotNowAttempt } from '../test-utils/seed-not-now-attempt.ts';
 
 async function setupTest() {
   const sqlite = await createTestStoreDatabase();
@@ -404,8 +405,8 @@ async function setupTest() {
       }),
 
     seed: {
-      lostAttempt: (nowMs: number) => seedReturnedAttempt(store, { nowMs, reason: 'lost' }),
-      notNowAttempt: (nowMs: number) => seedReturnedAttempt(store, { nowMs, reason: 'not-now' }),
+      lostAttempt: (nowMs: number) => seedLostAttempt(store, nowMs),
+      notNowAttempt: (nowMs: number) => seedNotNowAttempt(store, nowMs),
     },
 
     retry: (item: string, key: string, live: Version, nowMs: number) =>
