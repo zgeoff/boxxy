@@ -2,10 +2,9 @@
 
 ## [0.16.0](https://github.com/zgeoff/boxxy/compare/@boxxy/prompt-template@0.15.1...@boxxy/prompt-template@0.16.0) (2026-12-28)
 
-
 ### Miscellaneous Chores
 
-* **@boxxy/prompt-template:** Synchronize boxxy versions
+- **@boxxy/prompt-template:** Synchronize boxxy versions
 
 ## [0.15.1](https://github.com/zgeoff/boxxy/compare/@boxxy/prompt-template@0.15.0...@boxxy/prompt-template@0.15.1) (2026-12-25)
 

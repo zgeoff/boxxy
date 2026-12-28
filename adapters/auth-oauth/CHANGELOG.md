@@ -2,10 +2,9 @@
 
 ## [0.16.0](https://github.com/zgeoff/boxxy/compare/@boxxy/auth-oauth@0.15.1...@boxxy/auth-oauth@0.16.0) (2026-12-28)
 
-
 ### Miscellaneous Chores
 
-* **@boxxy/auth-oauth:** Synchronize boxxy versions
+- **@boxxy/auth-oauth:** Synchronize boxxy versions
 
 ## [0.15.1](https://github.com/zgeoff/boxxy/compare/@boxxy/auth-oauth@0.15.0...@boxxy/auth-oauth@0.15.1) (2026-12-25)
 
