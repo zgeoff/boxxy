@@ -32,7 +32,8 @@ export interface Worker<Name extends string, SettingsSchema extends z.ZodObject>
   readonly name: Name;
   readonly settings: SettingsSchema;
 
-  // continue: a run can pick up the session of an earlier run of the same step
+  // continue: an attempt can pick up the session of an earlier run of the same step, or of its own
+  // run's attempt that the worker took back with `not-now`
   readonly can?: { readonly continue?: boolean };
 
   // `write` when left out; `read` marks a worker that changes nothing outside boxxy

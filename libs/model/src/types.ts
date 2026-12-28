@@ -189,8 +189,15 @@ export type Reading =
 
   // Only for a condition of the host or the account, which stops every run alike and passes without
   // a change to this run, because it pauses the pool and boxxy tries the run again with no cap. Give
-  // `failed` for anything about this one run. boxxy shows `reason` to people, and never reads it.
-  | { readonly kind: 'not-now'; readonly reason: string; readonly usage: Usage }
+  // `failed` for anything about this one run.
+  | {
+      // the run's next attempt continues the session when the worker can, so keep it until `forget`
+      readonly kind: 'not-now';
+
+      // boxxy shows it to people, and never reads it
+      readonly reason: string;
+      readonly usage: Usage;
+    }
 
   // the worker has no trace of the attempt
   | { readonly kind: 'gone' };
