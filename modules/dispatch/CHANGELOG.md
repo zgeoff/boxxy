@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.16.0](https://github.com/zgeoff/boxxy/compare/@boxxy/dispatch@0.15.1...@boxxy/dispatch@0.16.0) (2026-12-28)
+
+### ⚠ BREAKING CHANGES
+
+- the `usage-limit` and `host-unavailable` readings are now `{ kind: 'not-now', reason, usage }`,
+  and the `capacity` and `host-unavailable` causes of a refused start are now `not-now`. A plug-in
+  gives them only for a condition of its host or account that stops every run alike. The
+  `attempt.returned` fact holds `not-now` or `lost` as its reason, and a new `detail`. `item.why`
+  gains `returnedDetail` on each run.
+
+### Features
+
+- let a worker answer not-now without spending a budget
+  ([#671](https://github.com/zgeoff/boxxy/issues/671))
+  ([0aa3ef7](https://github.com/zgeoff/boxxy/commit/0aa3ef79e2859db9e3e7cec78ec639b83a6194a0))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/content-hash bumped to 0.16.0
+    - @boxxy/engine bumped to 0.16.0
+    - @boxxy/kit bumped to 0.16.0
+    - @boxxy/model bumped to 0.16.0
+
 ## [0.15.1](https://github.com/zgeoff/boxxy/compare/@boxxy/dispatch@0.15.0...@boxxy/dispatch@0.15.1) (2026-12-25)
 
 ### Features
