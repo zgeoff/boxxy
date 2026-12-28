@@ -453,6 +453,9 @@ export interface ReturnWrite {
   readonly attemptId: string;
   readonly reason: ReturnReason;
 
+  // the worker's words; null for a lost attempt
+  readonly detail: string | null;
+
   // null when the attempt never started
   readonly usage: Usage | null;
 }

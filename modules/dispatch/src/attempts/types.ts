@@ -44,6 +44,9 @@ export type AttemptMove =
   | {
       readonly kind: 'return';
       readonly reason: ReturnReason;
+
+      // the worker's words; null for a lost attempt
+      readonly detail: string | null;
       readonly usage: Usage | null;
 
       // true when the return starts or lengthens the pool's back-off

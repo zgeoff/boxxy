@@ -69,7 +69,13 @@ const wantedRunSchema = z.object({
   returned: returnReasonSchema
     .nullable()
     .describe(
-      "The reason of the run's newest return since its latest retry, such as `host-unavailable`; null when it has none, or when the store recorded no reason for it.",
+      "The reason of the run's newest return since its latest retry, such as `not-now`; null when it has none, or when the store recorded no reason for it.",
+    ),
+  returnedDetail: z
+    .string()
+    .nullable()
+    .describe(
+      "The worker's own words for that return, such as `usage limit: resets 5pm`; null when the worker gave none.",
     ),
 });
 

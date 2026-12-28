@@ -113,11 +113,12 @@ test.each([
   "You've hit your limit · resets 5pm",
   "You've reached your weekly usage limit",
   "You're out of usage credits",
-])('it reads an error result that says "%s" as usage-limit', (message) => {
+])('it reads an error result that says "%s" as not-now, with its text', (message) => {
   const result = buildMockSessionResult({ is_error: true, result: message });
 
   expect(pickResultReading(result, { models: {}, costUSD: 0 })).toStrictEqual({
-    kind: 'usage-limit',
+    kind: 'not-now',
+    reason: `usage limit: ${message}`,
     usage: expect.objectContaining({ kind: 'reported' }),
   });
 });

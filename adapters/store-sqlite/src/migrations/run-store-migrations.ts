@@ -9,6 +9,7 @@ import { copiesMigration } from './copies-migration.ts';
 import { dispatchTablesMigration } from './dispatch-tables-migration.ts';
 import { forgetsMigration } from './forgets-migration.ts';
 import { itemsMigration } from './items-migration.ts';
+import { notNowReturnsMigration } from './not-now-returns-migration.ts';
 import { outboxMigration } from './outbox-migration.ts';
 import { versionsMigration } from './versions-migration.ts';
 
@@ -47,6 +48,7 @@ const migrations = {
   '0007-awaits-since': awaitsSinceMigration,
   '0008-versions': versionsMigration,
   '0009-cause-pending': causePendingMigration,
+  '0010-not-now-returns': notNowReturnsMigration,
 };
 
 async function runMigrator(db: Kysely<unknown>): Promise<void> {

@@ -157,7 +157,11 @@ export type StartOutcome =
     }
   | {
       readonly kind: 'refused';
-      readonly cause: 'capacity' | 'host-unavailable' | 'other';
+
+      // `not-now`: only for a condition of the host or the account, which stops every run alike and
+      // passes without a change to this run, because it pauses the pool and boxxy tries the run again
+      // with no cap. `other`: for anything about this one run.
+      readonly cause: 'not-now' | 'other';
       readonly reason: string;
     }
 
@@ -181,11 +185,10 @@ export type Reading =
       readonly touched?: Touched;
     }
 
-  // the host stopped the attempt at its account's usage limit; not the work's fault
-  | { readonly kind: 'usage-limit'; readonly usage: Usage }
-
-  // the host could not run the attempt, though the worker took its start; not the work's fault
-  | { readonly kind: 'host-unavailable'; readonly usage: Usage }
+  // Only for a condition of the host or the account, which stops every run alike and passes without
+  // a change to this run, because it pauses the pool and boxxy tries the run again with no cap. Give
+  // `failed` for anything about this one run. boxxy shows `reason` to people, and never reads it.
+  | { readonly kind: 'not-now'; readonly reason: string; readonly usage: Usage }
 
   // the worker has no trace of the attempt
   | { readonly kind: 'gone' };

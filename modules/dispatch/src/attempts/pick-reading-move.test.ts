@@ -38,19 +38,20 @@ test.each<{ name: string; reading: Reading; move: AttemptMove }>([
     },
   },
   {
-    name: 'usage-limit',
-    reading: { kind: 'usage-limit', usage: buildMockUsage() },
-    move: { kind: 'return', reason: 'usage-limit', usage: buildMockUsage(), backoff: true },
-  },
-  {
-    name: 'host-unavailable',
-    reading: { kind: 'host-unavailable', usage: buildMockUsage() },
-    move: { kind: 'return', reason: 'host-unavailable', usage: buildMockUsage(), backoff: true },
+    name: 'not-now',
+    reading: { kind: 'not-now', reason: 'the host is down', usage: buildMockUsage() },
+    move: {
+      kind: 'return',
+      reason: 'not-now',
+      detail: 'the host is down',
+      usage: buildMockUsage(),
+      backoff: true,
+    },
   },
   {
     name: 'gone',
     reading: { kind: 'gone' },
-    move: { kind: 'return', reason: 'lost', usage: null, backoff: false },
+    move: { kind: 'return', reason: 'lost', detail: null, usage: null, backoff: false },
   },
 ])('it moves a running attempt on from a $name reading', (row) => {
   expect(
@@ -91,8 +92,10 @@ test.each<{ name: string; reading: Reading }>([
     reading: { kind: 'done', outcome: 'built', value: { sha: 'abc' }, usage: buildMockUsage() },
   },
   { name: 'failed', reading: { kind: 'failed', reason: 'tests failed', usage: buildMockUsage() } },
-  { name: 'usage-limit', reading: { kind: 'usage-limit', usage: buildMockUsage() } },
-  { name: 'host-unavailable', reading: { kind: 'host-unavailable', usage: buildMockUsage() } },
+  {
+    name: 'not-now',
+    reading: { kind: 'not-now', reason: 'the host is down', usage: buildMockUsage() },
+  },
 ])(
   'it starts again a reconciling attempt the worker reports $name, to learn its start answer',
   (row) => {

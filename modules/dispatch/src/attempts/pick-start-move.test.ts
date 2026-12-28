@@ -10,14 +10,15 @@ test.each<{ name: string; outcome: StartOutcome; move: AttemptMove }>([
     move: { kind: 'start', session: 'ses_1', recorded: { startCommit: '9f2c' } },
   },
   {
-    name: 'a capacity refusal',
-    outcome: { kind: 'refused', cause: 'capacity', reason: 'no free slot' },
-    move: { kind: 'return', reason: 'capacity', usage: null, backoff: true },
-  },
-  {
-    name: 'a host-unavailable refusal',
-    outcome: { kind: 'refused', cause: 'host-unavailable', reason: 'the host is down' },
-    move: { kind: 'return', reason: 'host-unavailable', usage: null, backoff: true },
+    name: 'a not-now refusal',
+    outcome: { kind: 'refused', cause: 'not-now', reason: 'the host is down' },
+    move: {
+      kind: 'return',
+      reason: 'not-now',
+      detail: 'the host is down',
+      usage: null,
+      backoff: true,
+    },
   },
   {
     name: 'any other refusal',

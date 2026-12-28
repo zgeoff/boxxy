@@ -31,7 +31,7 @@ export function pickResultReading(result: SessionResult, before: SessionTotals):
     })
     .with({ subtype: 'success', is_error: true }, (success) =>
       isUsageLimit(success.result)
-        ? { kind: 'usage-limit', usage }
+        ? { kind: 'not-now', reason: `usage limit: ${success.result}`, usage }
         : { kind: 'failed', reason: success.result, usage },
     )
     .with({ subtype: 'error_max_structured_output_retries' }, () => ({

@@ -987,7 +987,7 @@ test('it wants a key with a kept result again after a retry', async () => {
   });
 });
 
-test('it holds naming the newest return reason when a key reaches its recipe returnedMax', async () => {
+test('it holds when the worker lost a key as often as its recipe returnedMax', async () => {
   const ctx = setupTest();
 
   const draftOnce = defineRecipe(ctx.draft, {
@@ -1012,7 +1012,7 @@ test('it holds naming the newest return reason when a key reaches its recipe ret
   const evaluation = await ctx.evaluateFlow({
     flow,
     history: [],
-    returned: { 'draft/1': { count: 1, lastReason: 'host-unavailable' } },
+    returned: { 'draft/1': { lostCount: 1, lastReason: 'lost', lastDetail: null } },
   });
 
   expect(evaluation).toStrictEqual({
@@ -1028,62 +1028,14 @@ test('it holds naming the newest return reason when a key reaches its recipe ret
         fields: {},
       },
     ],
-    verdict: { kind: 'hold', reason: 'returns used up: host-unavailable', key: 'draft/1' },
+    verdict: { kind: 'hold', reason: 'returns used up: lost', key: 'draft/1' },
     reads: ['draft/1'],
     awaits: [],
     faults: [],
   });
 });
 
-test('it holds with returns used up and no reason when the newest return has none recorded', async () => {
-  const ctx = setupTest();
-
-  const draftOnce = defineRecipe(ctx.draft, {
-    name: 'draft-once',
-    worker: ctx.writer,
-    settings: {},
-    attempts: 2,
-    returnedMax: 1,
-    timeoutMinutes: null,
-  });
-
-  const flow = defineFlow({
-    name: 'write',
-    input: z.object({ brief: z.string() }),
-    steps: { draft: ctx.draft },
-    recipes: { draft: draftOnce },
-    async run(item, steps) {
-      await steps.draft.start('draft/1', { brief: item.fields.brief });
-    },
-  });
-
-  const evaluation = await ctx.evaluateFlow({
-    flow,
-    history: [],
-    returned: { 'draft/1': { count: 1, lastReason: null } },
-  });
-
-  expect(evaluation).toStrictEqual({
-    intents: [
-      {
-        kind: 'start',
-        key: 'draft/1',
-        step: 'draft',
-        recipe: 'draft-once',
-        state: 'used-up',
-        input: { brief: 'Say hello' },
-        continues: null,
-        fields: {},
-      },
-    ],
-    verdict: { kind: 'hold', reason: 'returns used up', key: 'draft/1' },
-    reads: ['draft/1'],
-    awaits: [],
-    faults: [],
-  });
-});
-
-test('it wants a key whose returns are below its recipe returnedMax', async () => {
+test('it wants a key whose lost attempts are below its recipe returnedMax', async () => {
   const ctx = setupTest();
 
   const draftTwice = defineRecipe(ctx.draft, {
@@ -1108,7 +1060,9 @@ test('it wants a key whose returns are below its recipe returnedMax', async () =
   const evaluation = await ctx.evaluateFlow({
     flow,
     history: [],
-    returned: { 'draft/1': { count: 1, lastReason: 'capacity' } },
+    returned: {
+      'draft/1': { lostCount: 1, lastReason: 'not-now', lastDetail: 'the host is down' },
+    },
   });
 
   expect(evaluation).toStrictEqual({

@@ -404,7 +404,8 @@ async function setupTest() {
       }),
 
     seed: {
-      returnedAttempt: (nowMs: number) => seedReturnedAttempt(store, { nowMs }),
+      lostAttempt: (nowMs: number) => seedReturnedAttempt(store, { nowMs, reason: 'lost' }),
+      notNowAttempt: (nowMs: number) => seedReturnedAttempt(store, { nowMs, reason: 'not-now' }),
     },
 
     retry: (item: string, key: string, live: Version, nowMs: number) =>
@@ -2277,15 +2278,15 @@ test('#runRefresh keeps a try item held when its draft expires and a message lan
   });
 });
 
-test('#runRefresh holds an item whose run used up its returns, naming the newest return reason', async () => {
+test('#runRefresh holds an item whose worker lost its run as often as the recipe allows', async () => {
   const ctx = await setupTest();
   const live = await ctx.putLive({ returnedMax: 2 });
 
   await ctx.file(live, { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 });
   await ctx.refreshAll(live, 1000);
-  await ctx.seed.returnedAttempt(1000);
+  await ctx.seed.lostAttempt(1000);
   await ctx.refreshAll(live, 1000);
-  await ctx.seed.returnedAttempt(1_000_000);
+  await ctx.seed.lostAttempt(1_000_000);
   await ctx.refreshAll(live, 1_001_000);
 
   const evaluation = await ctx.readEvaluation('note-1');
@@ -2293,7 +2294,7 @@ test('#runRefresh holds an item whose run used up its returns, naming the newest
   const stored = { verdict: evaluation?.verdict, wanted: await ctx.readWantedRuns() };
 
   expect(stored).toStrictEqual({
-    verdict: { kind: 'hold', reason: 'returns used up: host-unavailable', key: 'draft/1' },
+    verdict: { kind: 'hold', reason: 'returns used up: lost', key: 'draft/1' },
     wanted: [],
   });
 });
@@ -2304,9 +2305,9 @@ test('#retryRun reopens a key that used up its returns', async () => {
 
   await ctx.file(live, { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 });
   await ctx.refreshAll(live, 1000);
-  await ctx.seed.returnedAttempt(1000);
+  await ctx.seed.lostAttempt(1000);
   await ctx.refreshAll(live, 1000);
-  await ctx.seed.returnedAttempt(1_000_000);
+  await ctx.seed.lostAttempt(1_000_000);
   await ctx.refreshAll(live, 1_000_000);
 
   const retried = await ctx.retry('note-1', 'draft/1', live, 5_000_000);
@@ -2320,15 +2321,15 @@ test('#retryRun reopens a key whose returns ran out again after an earlier retry
 
   await ctx.file(live, { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 });
   await ctx.refreshAll(live, 1000);
-  await ctx.seed.returnedAttempt(1000);
+  await ctx.seed.lostAttempt(1000);
   await ctx.refreshAll(live, 1000);
-  await ctx.seed.returnedAttempt(1_000_000);
+  await ctx.seed.lostAttempt(1_000_000);
   await ctx.refreshAll(live, 1_000_000);
   await ctx.retry('note-1', 'draft/1', live, 5_000_000);
   await ctx.refreshAll(live, 5_000_000);
-  await ctx.seed.returnedAttempt(10_000_000);
+  await ctx.seed.lostAttempt(10_000_000);
   await ctx.refreshAll(live, 10_000_000);
-  await ctx.seed.returnedAttempt(11_000_000);
+  await ctx.seed.lostAttempt(11_000_000);
   await ctx.refreshAll(live, 11_000_000);
 
   const retried = await ctx.retry('note-1', 'draft/1', live, 20_000_000);
@@ -2342,15 +2343,15 @@ test('#claimNext takes the run of a key reopened after its returns ran out again
 
   await ctx.file(live, { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 });
   await ctx.refreshAll(live, 1000);
-  await ctx.seed.returnedAttempt(1000);
+  await ctx.seed.lostAttempt(1000);
   await ctx.refreshAll(live, 1000);
-  await ctx.seed.returnedAttempt(1_000_000);
+  await ctx.seed.lostAttempt(1_000_000);
   await ctx.refreshAll(live, 1_000_000);
   await ctx.retry('note-1', 'draft/1', live, 5_000_000);
   await ctx.refreshAll(live, 5_000_000);
-  await ctx.seed.returnedAttempt(10_000_000);
+  await ctx.seed.lostAttempt(10_000_000);
   await ctx.refreshAll(live, 10_000_000);
-  await ctx.seed.returnedAttempt(11_000_000);
+  await ctx.seed.lostAttempt(11_000_000);
   await ctx.refreshAll(live, 11_000_000);
   await ctx.retry('note-1', 'draft/1', live, 20_000_000);
   await ctx.refreshAll(live, 20_000_000);
@@ -2366,13 +2367,35 @@ test('#claimNext takes the run of a key reopened after its returns ran out again
   });
 });
 
-test('#readWhy names the reason of the newest return of a run that waits after it', async () => {
+test('#runRefresh wants a run again after more not-now returns than the recipe allows', async () => {
   const ctx = await setupTest();
   const live = await ctx.putLive({ returnedMax: 2 });
 
   await ctx.file(live, { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 });
   await ctx.refreshAll(live, 1000);
-  await ctx.seed.returnedAttempt(1000);
+  await ctx.seed.notNowAttempt(1000);
+  await ctx.refreshAll(live, 1000);
+  await ctx.seed.notNowAttempt(1_000_000);
+  await ctx.refreshAll(live, 1_000_000);
+  await ctx.seed.notNowAttempt(2_000_000);
+  await ctx.refreshAll(live, 2_000_000);
+
+  const evaluation = await ctx.readEvaluation('note-1');
+  const wanted = await ctx.readWantedRuns();
+
+  expect({ verdict: evaluation?.verdict, wanted: wanted.map((run) => run.key) }).toStrictEqual({
+    verdict: { kind: 'waiting' },
+    wanted: ['draft/1'],
+  });
+});
+
+test('#readWhy names the reason of the newest return and its detail, on a run that waits after it', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.putLive({ returnedMax: 2 });
+
+  await ctx.file(live, { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 });
+  await ctx.refreshAll(live, 1000);
+  await ctx.seed.notNowAttempt(1000);
   await ctx.refreshAll(live, 1000);
 
   const why = await ctx.readPlacedWhy('note-1');
@@ -2396,7 +2419,8 @@ test('#readWhy names the reason of the newest return of a run that waits after i
         pool: 'all',
         ahead: 0,
         limits: [],
-        returned: 'host-unavailable',
+        returned: 'not-now',
+        returnedDetail: 'the host is down',
       },
     ],
     faults: [],
@@ -2409,9 +2433,9 @@ test('#readWhy names no return for a run with none since its retry', async () =>
 
   await ctx.file(live, { key: 'note-1', fields: { brief: 'Say hello' }, now: 1000 });
   await ctx.refreshAll(live, 1000);
-  await ctx.seed.returnedAttempt(1000);
+  await ctx.seed.lostAttempt(1000);
   await ctx.refreshAll(live, 1000);
-  await ctx.seed.returnedAttempt(1_000_000);
+  await ctx.seed.lostAttempt(1_000_000);
   await ctx.refreshAll(live, 1_000_000);
   await ctx.retry('note-1', 'draft/1', live, 5_000_000);
   await ctx.refreshAll(live, 5_000_000);
@@ -2431,7 +2455,15 @@ test('#readWhy names no return for a run with none since its retry', async () =>
     },
     awaiting: [],
     wanted: [
-      { key: 'draft/1', state: 'wanted', pool: 'all', ahead: 0, limits: [], returned: null },
+      {
+        key: 'draft/1',
+        state: 'wanted',
+        pool: 'all',
+        ahead: 0,
+        limits: [],
+        returned: null,
+        returnedDetail: null,
+      },
     ],
     faults: [],
   });

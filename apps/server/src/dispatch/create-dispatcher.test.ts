@@ -1192,7 +1192,7 @@ test('it holds each item whose queued run names a worker no plug-in hosts', asyn
 
   const refusal = {
     kind: 'refused',
-    cause: 'host-unavailable',
+    cause: 'not-now',
     reason: 'the host is down',
   } as const;
 
@@ -1417,7 +1417,7 @@ test('it stops nothing for a late start that the worker refused', async () => {
   await ctx.cancelRun('note-1', 'draft/1', late.version.hash);
   await late.dispatcher.runPass();
 
-  late.answer.resolve({ kind: 'refused', cause: 'capacity', reason: 'the host is full' });
+  late.answer.resolve({ kind: 'refused', cause: 'not-now', reason: 'the host is full' });
 
   await late.answer.promise;
 

@@ -1,9 +1,9 @@
 import type { StartOutcome } from '@boxxy/model';
-import { P, match } from 'ts-pattern';
+import { match } from 'ts-pattern';
 import type { AttemptMove } from './types.ts';
 
-// A full host or one that is down returns the run and backs the pool off. A start refused for any
-// other cause fails the attempt.
+// A start refused with `not-now` returns the run and backs the pool off. One refused for any other
+// cause fails the attempt.
 export function pickStartMove(outcome: StartOutcome): AttemptMove {
   return match(outcome)
     .returnType<AttemptMove>()
@@ -18,9 +18,10 @@ export function pickStartMove(outcome: StartOutcome): AttemptMove {
       usage: null,
       touched: [],
     }))
-    .with({ kind: 'refused', cause: P.union('capacity', 'host-unavailable') }, (refused) => ({
+    .with({ kind: 'refused', cause: 'not-now' }, (refused) => ({
       kind: 'return',
-      reason: refused.cause,
+      reason: 'not-now',
+      detail: refused.reason,
       usage: null,
       backoff: true,
     }))

@@ -122,7 +122,8 @@ test.each([
       attemptId: 'attempt-1',
       attempt: 1,
     },
-    reason: 'host-unavailable',
+    reason: 'not-now',
+    detail: 'the host is down',
     usage: null,
   },
   {

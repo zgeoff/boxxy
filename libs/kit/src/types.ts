@@ -111,8 +111,8 @@ export interface Recipe<S extends AnyStep, W extends AnyWorker> {
   // an outcome in `again`. A person's retry of the key allows this many again.
   readonly attempts: number;
 
-  // The most returns under one key: a full host, a usage limit or a lost attempt. Default 10. A
-  // person's retry of the key allows this many again.
+  // The most attempts under one key that the worker loses. Default 10. A person's retry of the key
+  // allows this many again. A worker's `not-now` never counts, however often it answers it.
   readonly returnedMax?: number;
   readonly again?: readonly OutcomeName<S>[];
 

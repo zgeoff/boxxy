@@ -87,7 +87,7 @@ test('it calls endTry once the ended try item has no attempt open', async () => 
     const attemptId = await transaction.writeClaim({ run, seats: [], claimedAt: 3000 });
 
     await transaction.writeItemEnd({ key: 'try/t_1', reason: 'Closed.', value: null });
-    await transaction.writeReturn({ attemptId, reason: 'lost', usage: null });
+    await transaction.writeReturn({ attemptId, reason: 'lost', detail: null, usage: null });
   });
 
   ctx.tryEnds.add('t_1', 'try/t_1');

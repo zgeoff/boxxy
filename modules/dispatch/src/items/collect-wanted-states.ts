@@ -37,6 +37,9 @@ export interface WantedState {
 
   // the reason of the key's newest return since its latest `retry` entry; null with no return
   readonly returned: ReturnReason | null;
+
+  // the worker's words for that return; null when it gave none
+  readonly returnedDetail: string | null;
 }
 
 // The item's runs as the store holds them: each wanted run, each key with an attempt open, and the
@@ -54,7 +57,8 @@ export function collectWantedStates(input: WantedStatesInput): WantedState[] {
       pool: attempt.pool,
       ahead: null,
       limits: [],
-      returned: findLastReason(input.returns, attempt.key),
+      returned: findLastReturn(input.returns, attempt.key)?.lastReason ?? null,
+      returnedDetail: findLastReturn(input.returns, attempt.key)?.lastDetail ?? null,
     }));
 
   const usedUp: WantedState[] =
@@ -66,7 +70,8 @@ export function collectWantedStates(input: WantedStatesInput): WantedState[] {
             pool: null,
             ahead: null,
             limits: [],
-            returned: findLastReason(input.returns, input.verdict.key),
+            returned: findLastReturn(input.returns, input.verdict.key)?.lastReason ?? null,
+            returnedDetail: findLastReturn(input.returns, input.verdict.key)?.lastDetail ?? null,
           },
         ]
       : [];
@@ -101,14 +106,15 @@ function buildWaiting(input: WantedStatesInput, run: StoredWantedRun): WantedSta
     pool: run.pool,
     ahead,
     limits,
-    returned: findLastReason(input.returns, run.key),
+    returned: findLastReturn(input.returns, run.key)?.lastReason ?? null,
+    returnedDetail: findLastReturn(input.returns, run.key)?.lastDetail ?? null,
   };
 }
 
 // A key is a name the flow chooses, so it may name an inherited property, such as `toString`.
-function findLastReason(
+function findLastReturn(
   returns: Readonly<Record<string, KeyReturns>>,
   key: string,
-): ReturnReason | null {
-  return Object.hasOwn(returns, key) ? (returns[key]?.lastReason ?? null) : null;
+): KeyReturns | undefined {
+  return Object.hasOwn(returns, key) ? returns[key] : undefined;
 }

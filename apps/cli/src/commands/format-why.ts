@@ -26,7 +26,13 @@ export function formatWhy(why: Why): string {
 function formatRun(run: Why['wanted'][number]): string {
   const state = formatState(run);
 
-  return run.returned === null ? state : `${state} · last returned ${run.returned}`;
+  if (run.returned === null) {
+    return state;
+  }
+
+  const detail = run.returnedDetail === null ? '' : `: ${formatOneLine(run.returnedDetail)}`;
+
+  return `${state} · last returned ${run.returned}${detail}`;
 }
 
 function formatState(run: Why['wanted'][number]): string {

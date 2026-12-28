@@ -16,13 +16,22 @@ async function setupTest() {
   };
 }
 
-test('it returns the claimed attempt of an item with the reason host-unavailable', async () => {
+test.each([
+  {
+    reason: 'not-now' as const,
+    returns: { lostCount: 0, lastReason: 'not-now' as const, lastDetail: 'the host is down' },
+  },
+  {
+    reason: 'lost' as const,
+    returns: { lostCount: 1, lastReason: 'lost' as const, lastDetail: null },
+  },
+])('it returns the claimed attempt of an item as $reason', async (row) => {
   const ctx = await setupTest();
 
   await seedOpenItems(ctx.store, { items: 1, wanted: 1 });
-  await seedReturnedAttempt(ctx.store, { nowMs: 2000 });
+  await seedReturnedAttempt(ctx.store, { nowMs: 2000, reason: row.reason });
 
   const returns = await ctx.readReturns('bx-0');
 
-  expect(returns).toStrictEqual({ 'build/1': { count: 1, lastReason: 'host-unavailable' } });
+  expect(returns).toStrictEqual({ 'build/1': row.returns });
 });

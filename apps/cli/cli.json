@@ -1473,22 +1473,26 @@
                 "returned": {
                   "anyOf": [
                     {
-                      "description": "Why the attempt ended through no fault of the work.",
-                      "enum": ["capacity", "host-unavailable", "usage-limit", "lost"],
+                      "description": "Why the attempt ended through no fault of the work: `not-now` when the worker said its host or account can run nothing now, or `lost` when the worker lost the attempt.",
+                      "enum": ["not-now", "lost"],
                       "type": "string"
                     },
                     {
                       "type": "null"
                     }
                   ],
-                  "description": "The reason of the run's newest return since its latest retry, such as `host-unavailable`; null when it has none, or when the store recorded no reason for it."
+                  "description": "The reason of the run's newest return since its latest retry, such as `not-now`; null when it has none, or when the store recorded no reason for it."
+                },
+                "returnedDetail": {
+                  "description": "The worker's own words for that return, such as `usage limit: resets 5pm`; null when the worker gave none.",
+                  "type": ["string", "null"]
                 },
                 "state": {
                   "enum": ["wanted", "going", "used-up"],
                   "type": "string"
                 }
               },
-              "required": ["key", "state", "pool", "ahead", "limits", "returned"],
+              "required": ["key", "state", "pool", "ahead", "limits", "returned", "returnedDetail"],
               "type": "object"
             },
             "type": "array"
