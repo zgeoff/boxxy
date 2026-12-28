@@ -198,7 +198,8 @@ only there is lost.
 - Before then, dispatch forgets a closed attempt when a newer attempt of the same run replaces it,
   because a later run continues only the newest. It keeps the attempt when its run continues another
   run, or when another run continues its run, because they can share a session. It keeps an attempt
-  that a `not-now` return ended too, because a later attempt of the run can carry on its session.
+  that a `not-now` return ended too, because a later attempt of the run can carry on its session. It
+  forgets a start that the worker refused with `not-now`, which has no session.
 
 Each dispatch pass forgets after its ticks, even with no live version. Dispatch stores the worker
 and the worker's function with each claim, so it finds the worker without the claimed version.

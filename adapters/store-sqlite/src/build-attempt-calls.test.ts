@@ -1692,7 +1692,7 @@ test('it reads no replaced attempt of an open item as forgettable when another r
   expect(forgettable).toStrictEqual([]);
 });
 
-test('it reads no not-now return of an open item as forgettable, before or after the next claim or a reopen', async () => {
+test('it reads no not-now return with a session as forgettable while its item is open, before or after the next claim or a reopen', async () => {
   const ctx = await setupTest();
 
   await ctx.seed.openItem('bx-1');
@@ -1700,8 +1700,7 @@ test('it reads no not-now return of an open item as forgettable, before or after
 
   const waiting = await ctx.readForgettable();
 
-  await ctx.seed.refusedAttempt('bx-1', 1_000_000);
-  await ctx.seed.claimedAttempt('bx-1', 2_000_000);
+  await ctx.seed.claimedAttempt('bx-1', 1_000_000);
 
   const claimed = await ctx.readForgettable();
   const reopened = await openStoreDatabase(ctx.sqlite.filename);
@@ -1715,6 +1714,41 @@ test('it reads no not-now return of an open item as forgettable, before or after
   );
 
   expect({ waiting, claimed, reread }).toStrictEqual({ waiting: [], claimed: [], reread: [] });
+});
+
+test('it reads a refused start of an open item as forgettable once a newer attempt of its run is claimed', async () => {
+  const ctx = await setupTest();
+
+  await ctx.seed.openItem('bx-1');
+
+  const refused = await ctx.seed.refusedAttempt('bx-1', 1000);
+
+  await ctx.seed.claimedAttempt('bx-1', 1_000_000);
+
+  const forgettable = await ctx.readForgettable();
+
+  expect(forgettable).toStrictEqual([
+    {
+      attemptId: refused,
+      item: 'bx-1',
+      session: null,
+      worker: 'agent',
+      function: null,
+      failure: null,
+    },
+  ]);
+});
+
+test('it reads no replaced not-now return of an open item as forgettable while its start may still answer with a session', async () => {
+  const ctx = await setupTest();
+
+  await ctx.seed.openItem('bx-1');
+  await ctx.seed.unansweredAttempt('bx-1', 1000);
+  await ctx.seed.claimedAttempt('bx-1', 3_000_000);
+
+  const forgettable = await ctx.readForgettable();
+
+  expect(forgettable).toStrictEqual([]);
 });
 
 test('it reads a forgotten attempt as forgettable no more', async () => {

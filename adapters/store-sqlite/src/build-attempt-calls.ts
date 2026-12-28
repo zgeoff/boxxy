@@ -117,9 +117,16 @@ export function buildAttemptCalls(db: Kysely<StoreTables>): AttemptCalls {
             where('attempts.item', 'not in', openItems),
           ]);
 
+          // A refused start stores no usage. A `not-now` reading stores one, and its attempt can still
+          // get a session from a late start answer.
+          const hasNoSessionToResume = where.or([
+            where('attempts.return_reason', 'is not', 'not-now'),
+            where.and([where('attempts.session', 'is', null), where('attempts.usage', 'is', null)]),
+          ]);
+
           const isReplaced = where.and([
             where('attempts.continues', 'is', null),
-            where('attempts.return_reason', 'is not', 'not-now'),
+            hasNoSessionToResume,
             where.exists(newerAttempts),
             where.not(where.exists(continuations)),
           ]);

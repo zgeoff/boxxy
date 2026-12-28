@@ -426,7 +426,7 @@ test('it forgets no attempt of an item that is still open, even once the attempt
   });
 });
 
-test('it carries a session through not-now returns and refused starts, and forgets it once the item ends', async () => {
+test('it carries a session through refused starts, which it forgets once replaced, and forgets the session once the item ends', async () => {
   const ctx = await setupTest();
   const version = await ctx.putLive(buildNoteDeployment({ canContinue: true }));
 
@@ -482,11 +482,11 @@ test('it carries a session through not-now returns and refused starts, and forge
       `read ${first}`,
       `start ${second}`,
       `start ${third}`,
+      `forget ${second}`,
       `start ${fourth}`,
+      `forget ${third}`,
       `read ${fourth}`,
       `forget ${first}`,
-      `forget ${second}`,
-      `forget ${third}`,
       `forget ${fourth}`,
     ],
   });
