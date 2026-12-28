@@ -2,10 +2,11 @@
 
 ## [0.16.1](https://github.com/zgeoff/boxxy/compare/@boxxy/model@0.16.0...@boxxy/model@0.16.1) (2026-12-28)
 
-
 ### Features
 
-* **dispatch:** carry on the same session after a not-now return ([#677](https://github.com/zgeoff/boxxy/issues/677)) ([96ea3a5](https://github.com/zgeoff/boxxy/commit/96ea3a5c82dc5e7f5ae8f4c1da0ee32865f9c0a9))
+- **dispatch:** carry on the same session after a not-now return
+  ([#677](https://github.com/zgeoff/boxxy/issues/677))
+  ([96ea3a5](https://github.com/zgeoff/boxxy/commit/96ea3a5c82dc5e7f5ae8f4c1da0ee32865f9c0a9))
 
 ## [0.16.0](https://github.com/zgeoff/boxxy/compare/@boxxy/model@0.15.1...@boxxy/model@0.16.0) (2026-12-28)
 
