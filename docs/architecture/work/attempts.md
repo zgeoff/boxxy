@@ -81,11 +81,18 @@ a later tick. If the worker no longer has the attempt, dispatch can return it as
 Dispatch commits the attempt's end, releases its seats, and records the corresponding fact in one
 transaction. When dispatch settles an attempt, it appends an `attempt` entry to the item's history.
 When dispatch returns an attempt, it records the reason on the attempt and marks the item stale, so
-replay sees the return count without an attempt result. If no cancel has committed, dispatch returns
-the attempt and backs off the pool when the worker hits a usage limit, reports that its host could
-not run an attempt it took, or refuses a start because capacity or the host is unavailable. Dispatch
-skips backoff when it returns a lost attempt. On other start refusals, such as a missing process or
-failed worktree setup, dispatch fails an uncancelled attempt.
+replay sees the return without an attempt result. If no cancel has committed, dispatch returns the
+attempt and backs off the pool when the worker answers `not-now`, as a refused start or as a reading
+of an attempt it took. Dispatch skips backoff when it returns a lost attempt. On other start
+refusals, such as a missing process or failed worktree setup, dispatch fails an uncancelled attempt.
+
+A worker answers `not-now` only for a condition of its host or its account that stops every run
+alike and passes without a change to the run, such as a full host or an account at its usage limit.
+For anything about one run, the worker refuses the start with `other` or gives a `failed` reading.
+The pool's backoff makes every run in it wait, so a `not-now` about one bad run would hold the
+others back. The worker gives its reason as text. Dispatch stores the text on the attempt and in the
+`detail` of the `attempt.returned` fact for people to read, and never branches on it, so the core
+stays unaware of what limits a worker.
 
 ## Cancellation and retry
 
@@ -103,15 +110,15 @@ Read the attempt again in the end transaction so a cancel that commits first tak
 concurrent result or return. A settlement that commits first stands. Keep the seats until dispatch
 commits the attempt's end.
 
-Replay counts settlements without a kept result toward `attempts` and counts returns against a
-configured `returnedMax`. Once a key's returns reach `returnedMax`, replay stops wanting the run.
-When the flow returns no verdict and has nothing else to wait for, replay holds the item on its
-first used-up key, as [flow replay](./flow-replay.md#verdicts-and-intents) says. A hold on a key
-whose returns ran out names the reason of the key's newest return, such as
-`returns used up: host-unavailable`, so the owner knows what to fix before a retry. When the store
-recorded no reason for that return, the hold reads `returns used up` alone. See
-[scheduling](./scheduling.md#claim-order) for the reason that `item.why` shows while the run still
-waits.
+Replay counts settlements without a kept result toward `attempts` and counts lost attempts against a
+configured `returnedMax`. Once a key's lost attempts reach `returnedMax`, replay stops wanting the
+run. A `not-now` return neither counts nor resets the count, so replay wants the run for as long as
+the worker keeps answering `not-now`, and an outage of any length ends in no hold. When the flow
+returns no verdict and has nothing else to wait for, replay holds the item on its first used-up key,
+as [flow replay](./flow-replay.md#verdicts-and-intents) says. A hold on a key whose worker lost it
+too often reads `returns used up: lost`. A run that waits after a `not-now` never becomes a hold, so
+`item.why` shows the worker's reason while it waits, as [scheduling](./scheduling.md#claim-order)
+says.
 
 To retry a run, you need a stored hold on its key: replay holds on a used-up key, and a flow holds
 on the key it names with `hold(reason, { retry: key })`. In a flow, name the key when a person can
@@ -160,10 +167,10 @@ can stop the attempt, dispatch logs that and returns it.
 
 Once the worker answers the stop, dispatch returns the attempt with the reason `lost`, through the
 same write as every other return: the seats are freed, the item counts as changed so replay wants
-the run again, and the return counts against the recipe's `returnedMax`. The pool takes no backoff.
-The log line and the `attempt.returned` fact both name the attempt's version hash. The work the
-attempt did may run again. When a cancel committed under the attempt's key, the attempt settles as
-`cancelled`.
+the run again, and the lost attempt counts against the recipe's `returnedMax`. The pool takes no
+backoff. The log line and the `attempt.returned` fact both name the attempt's version hash. The work
+the attempt did may run again. When a cancel committed under the attempt's key, the attempt settles
+as `cancelled`.
 
 With no live version, dispatch leaves the attempt alone. The server may still be waiting for its
 first put, and a return would throw away work that a later put of the version can carry on.
