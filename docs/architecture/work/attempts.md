@@ -132,17 +132,16 @@ old hold can remain visible after the owner reopens the key.
 
 ## Agent sessions
 
-An agent run normally starts a fresh session. An attempt picks up an earlier session in two cases:
-the worker took the run back part way through, or the flow names an earlier run with `continues`.
+An agent run normally starts a fresh session. An attempt picks up an earlier session when the worker
+took the run back part way through, or when the flow names an earlier run with `continues`.
 
 When a `not-now` return ends an attempt that has a session, the run's next attempt carries on that
 session, so the work done before the return is kept. Dispatch asks for this only when the worker
-supports resuming and both attempts name the same worker and function. A `not-now` return with no
-session, such as a refused start, changes nothing: the store looks past it to the attempt before.
-When that attempt ended any other way, or a person has retried the run since, the run has no session
-of its own to carry on. The run's own session comes before the one its flow names, because the
-returned attempt had already picked that one up. The store reads all of this from the attempts it
-keeps, so a server restart changes nothing.
+supports resuming and both attempts name the same worker and function. The store looks past a
+`not-now` return with no session, such as a refused start, to the attempt before. When the attempt
+it finds ended without a `not-now` return, or a person has retried the run since, the run has no
+session of its own to carry on. The run's own session comes before the one its flow names, because
+the returned attempt had already picked that one up.
 
 When replay validates a start with `continues`, it requires a worker that supports resuming and a
 key already bound to the same step. Replay accepts a predecessor that is still running. When
