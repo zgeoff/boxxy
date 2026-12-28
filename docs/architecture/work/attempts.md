@@ -88,11 +88,10 @@ refusals, such as a missing process or failed worktree setup, dispatch fails an 
 
 A worker answers `not-now` only for a condition of its host or its account that stops every run
 alike and passes without a change to the run, such as a full host or an account at its usage limit.
-For anything about one run, the worker refuses the start with `other` or gives a `failed` reading.
-The pool's backoff makes every run in it wait, so a `not-now` about one bad run would hold the
-others back. The worker gives its reason as text. Dispatch stores the text on the attempt and in the
-`detail` of the `attempt.returned` fact for people to read, and never branches on it, so the core
-stays unaware of what limits a worker.
+For anything about one run, the worker refuses the start with `other` or gives a `failed` reading. A
+`not-now` about one bad run would back off the pool for every other run in it, and dispatch would
+start the bad run again with no cap. Dispatch stores the worker's reason for people to read and
+never branches on it, so the core stays unaware of what limits a worker.
 
 ## Cancellation and retry
 
@@ -112,13 +111,12 @@ commits the attempt's end.
 
 Replay counts settlements without a kept result toward `attempts` and counts lost attempts against a
 configured `returnedMax`. Once a key's lost attempts reach `returnedMax`, replay stops wanting the
-run. A `not-now` return neither counts nor resets the count, so replay wants the run for as long as
-the worker keeps answering `not-now`, and an outage of any length ends in no hold. When the flow
-returns no verdict and has nothing else to wait for, replay holds the item on its first used-up key,
-as [flow replay](./flow-replay.md#verdicts-and-intents) says. A hold on a key whose worker lost it
-too often reads `returns used up: lost`. A run that waits after a `not-now` never becomes a hold, so
-`item.why` shows the worker's reason while it waits, as [scheduling](./scheduling.md#claim-order)
-says.
+run. A `not-now` return leaves the count as it was, so an outage of any length never uses up a key.
+When the flow returns no verdict and has nothing else to wait for, replay holds the item on its
+first used-up key, as [flow replay](./flow-replay.md#verdicts-and-intents) says. When lost attempts
+used up the key, the hold reads `returns used up: lost`. See
+[scheduling](./scheduling.md#claim-order) for the reason that `item.why` shows while the run still
+waits.
 
 To retry a run, you need a stored hold on its key: replay holds on a used-up key, and a flow holds
 on the key it names with `hold(reason, { retry: key })`. In a flow, name the key when a person can
@@ -127,8 +125,8 @@ fix what caused its result, such as a merge that a repo setting refused. Replay 
 started or a run still going. `run.retry` returns `key_not_used_up` for a known key without an
 eligible hold and `run_not_found` for an unknown key. A retry resets both budgets, keeps earlier
 attempts, and sets aside the key's kept result. If replay wants the run again, the run gets a new
-wanted time when it enters the queue. Check history and return counts as well as the verdict,
-because an old hold can remain visible after the owner reopens the key.
+wanted time when it enters the queue. Check history and returns as well as the verdict, because an
+old hold can remain visible after the owner reopens the key.
 
 ## Agent sessions
 

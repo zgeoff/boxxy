@@ -92,11 +92,11 @@ a fault. Refresh skips a pinned item whose version is unavailable.
 ## Keys and recorded results
 
 Replay starts with the current item, ordered history, open attempts and filings, and each key's
-count of lost attempts with the reason of its newest return. Keep a key tied to the same step name,
-filing or named report across history, open attempts and filings, and calls in the same evaluation.
-If the flow reuses a key for a different effect, replay faults with `key-reused`. If the flow
-repeats a start for the same step and key within one evaluation, replay returns the first handle.
-The flow reads the result through that promise.
+count of lost attempts. Keep a key tied to the same step name, filing or named report across
+history, open attempts and filings, and calls in the same evaluation. If the flow reuses a key for a
+different effect, replay faults with `key-reused`. If the flow repeats a start for the same step and
+key within one evaluation, replay returns the first handle. The flow reads the result through that
+promise.
 
 On replay, clear attempts and cancellation before the latest retry from the run's state. Count lost
 attempts toward the run's `returnedMax` from that retry. Keep the recorded effect for the key.

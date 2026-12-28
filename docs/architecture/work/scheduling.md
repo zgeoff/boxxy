@@ -59,32 +59,31 @@ runs that fit.
 Run `boxxy why <item> --human` to see which steps are running, which are queued and which have used
 up their attempts. You can see full limits beside each queued step, and each message the item awaits
 with the value of the item's report. When a step's attempts came back returned since its latest
-retry, the reason of its newest return shows beside it with the worker's own words, such as
-`last returned not-now: usage limit: resets 5pm`, so a queue that keeps failing to start reads
-differently from a healthy one. While a run's pool is in backoff, `pool paused until` and the
-deadline show beside it, even when the backoff came from another item's run.
+retry, the reason of its newest return shows beside it with any words the worker gave, such as
+`last returned not-now: usage limit: You've hit your limit · resets 5pm`, so a queue that keeps
+failing to start reads differently from a healthy one. While a queued step's pool is in backoff,
+`pool paused until` and the deadline show beside it, even when another item's run caused the
+backoff.
 
 For an item held with `flow fault`, it shows each fault of the stored evaluation as its kind and
 message, such as `timed-out` and `the route passed the 100 ms limit`, one line per fault. The human
-output prints each control character in a return's detail, a message or a report, such as a newline,
-as its `\u` escape, so each fault and each awaited message stays on its line.
+output prints each control character in a reason, a return's detail, a message or a report, such as
+a newline, as its `\u` escape, so each fault and each awaited message stays on its line.
 
 Omit `--human` for the full `item.why` response in JSON, whose `faults` holds the same kinds and
-messages. In that response each run's `returned` holds its newest return reason, `not-now` or
-`lost`. It is null when the run has no return since its latest retry, or when the store recorded no
-reason for its newest return. `returnedDetail` holds the worker's words for that return, and is null
-when the worker gave none. `pausedUntil` holds the backoff deadline of a waiting run's pool, and is
-null once the backoff is over. A settlement can end the backoff before that deadline.
+messages. In that response each run's `returned` holds its newest return reason, `returnedDetail`
+the worker's words for that return, and `pausedUntil` the backoff deadline of a waiting run's pool.
+A settlement can [end the backoff](#pool-backoff) before that deadline.
 
 For a wanted run with a pool, `ahead` counts fresh runs that rank ahead of it in the same pool and
-fit under current limits. Read `ahead` as a count within that pool because it ignores backoff, which
-`pausedUntil` shows, and earlier pools.
+fit under current limits. Read `ahead` as a count within that pool because it ignores backoff and
+earlier pools.
 
 ## Pool backoff
 
-The store records the backoff deadline and the count of qualifying returns under the attempt's pool
+The store records the backoff deadline and the count of `not-now` returns under the attempt's pool
 name. A `not-now` return sets the deadline in the same transaction that frees the attempt's seats.
-With each successive qualifying return, the pause doubles up to a maximum. Until the deadline, the
+With each successive `not-now` return, the pause doubles up to a maximum. Until the deadline, the
 scheduler skips that pool and can claim from later pools. Once the deadline passes, the scheduler
 can claim from the pool again and the count stays the same. A non-cancelled settlement clears the
 count and deadline, even on failure. Cancellation and a return for a lost worker leave the backoff
