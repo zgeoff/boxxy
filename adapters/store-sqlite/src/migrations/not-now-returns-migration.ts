@@ -20,6 +20,12 @@ const statements = [
   sql`UPDATE outbox SET fact = json_set(fact, '$.detail', NULL)
     WHERE json_extract(fact, '$.type') = 'attempt.returned'
       AND json_type(fact, '$.detail') IS NULL`,
+
+  // Such a hold counted every return, and only a lost one counts now. The added change makes the
+  // item stale, so the next refresh evaluates it again and wants its run when the budget allows.
+  sql`UPDATE item_evaluations SET changes = changes + 1
+    WHERE json_extract(verdict, '$.kind') = 'hold'
+      AND json_extract(verdict, '$.reason') LIKE 'returns used up%'`,
 ];
 
 export const notNowReturnsMigration: Migration = {

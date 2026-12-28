@@ -35,8 +35,25 @@ async function setupTest() {
       ),
     readItemFacts: (item: string) =>
       store.withTransaction((transaction) => transaction.readItemFacts(item)),
+    readStaleItems: () => store.withTransaction((transaction) => transaction.readStaleItems()),
 
     seed: {
+      // an open item whose stored evaluation is fresh and holds it for the reason
+      heldItem: (key: string, reason: string) => {
+        sqlite.run(
+          `INSERT INTO items (key, type, title, fields, version, flow, filed_by, filed_at, state)
+          VALUES (?, 'note', 'A note', '{}', '{"kind":"live"}', 'write',
+            '{"by":"person","who":"tester"}', 1000, 'open')`,
+          [key],
+        );
+
+        sqlite.run(
+          `INSERT INTO item_evaluations (item, changes, evaluated_changes, verdict, cause)
+          VALUES (?, 4, 4, ?, 1)`,
+          [key, JSON.stringify({ kind: 'hold', reason, key: 'draft/1' })],
+        );
+      },
+
       // an attempt as an earlier version returned it
       returnedAttempt: (key: string, reason: string | null) => {
         sqlite.run(
@@ -158,4 +175,38 @@ test('it keeps the delivered facts of an item readable', async () => {
     expect.objectContaining({ sequence: 3, reason: 'not-now', detail: 'usage-limit' }),
     expect.objectContaining({ sequence: 4, reason: 'lost', detail: null }),
   ]);
+});
+
+test.each([
+  { reason: 'returns used up: capacity' },
+  { reason: 'returns used up: host-unavailable' },
+  { reason: 'returns used up: usage-limit' },
+
+  // the newest return was lost, and the count can hold returns of the other reasons
+  { reason: 'returns used up: lost' },
+
+  // the store recorded no reason for the newest return
+  { reason: 'returns used up' },
+])('it has an item held with "$reason" evaluated again', async (row) => {
+  const ctx = await setupTest();
+
+  ctx.seed.heldItem('note-1', row.reason);
+
+  await ctx.migrate();
+
+  const stale = await ctx.readStaleItems();
+
+  expect(stale).toStrictEqual(['note-1']);
+});
+
+test('it leaves an item held for another reason as it was', async () => {
+  const ctx = await setupTest();
+
+  ctx.seed.heldItem('note-1', 'attempts used up');
+
+  await ctx.migrate();
+
+  const stale = await ctx.readStaleItems();
+
+  expect(stale).toStrictEqual([]);
 });
