@@ -175,6 +175,9 @@ export interface DeploymentManifest {
 
     // the function or process a `fn` or `proc` recipe runs; null for any other worker
     readonly runs: string | null;
+
+    // true for a worker that can pick up the session of an earlier attempt
+    readonly canContinue: boolean;
     readonly settings: unknown;
     readonly attempts: number;
     readonly returnedMax: number | null;

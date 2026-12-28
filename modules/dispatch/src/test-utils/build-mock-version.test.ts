@@ -16,6 +16,7 @@ test('it builds a version with the overrides given, the manifest merged part by 
           step: 'build',
           worker: 'agent',
           runs: null,
+          canContinue: false,
           settings: { prompt: 'prompts/build.md' },
           attempts: 2,
           returnedMax: null,

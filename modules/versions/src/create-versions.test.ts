@@ -192,6 +192,7 @@ test('it returns the hash and manifest of a commit that builds and passes the ch
             step: 'draft',
             worker: 'writer',
             runs: null,
+            canContinue: false,
             settings: { prompt: 'prompts/draft.md' },
             attempts: 2,
             returnedMax: 10,
@@ -217,6 +218,21 @@ test('it returns the hash and manifest of a commit that builds and passes the ch
       deploymentFiles: [{ recipe: 'draft-v1', path: 'prompts/draft.md' }],
     },
   });
+});
+
+test('it marks a recipe whose worker can continue a session in the manifest', async () => {
+  const ctx = setupTest();
+
+  const files = buildSourceFiles({
+    'deployment.js': buildNoteDeployment({ canContinue: true }),
+    'prompts/draft.md': 'Draft the note.',
+  });
+
+  const put = await ctx.versions.put({ commit: '4be1c0de', files });
+
+  invariant(put.ok, 'the put was refused');
+
+  expect(put.value.manifest.recipes.map((recipe) => recipe.canContinue)).toStrictEqual([true]);
 });
 
 test("it keeps each plug-in's settings in the manifest as the plug-in's schema parsed them", async () => {
