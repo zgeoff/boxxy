@@ -74,7 +74,7 @@ messages. In that response each run's `returned` holds its newest return reason,
 `lost`. It is null when the run has no return since its latest retry, or when the store recorded no
 reason for its newest return. `returnedDetail` holds the worker's words for that return, and is null
 when the worker gave none. `pausedUntil` holds the backoff deadline of a waiting run's pool, and is
-null once that has passed.
+null once the backoff is over. A settlement can end the backoff before that deadline.
 
 For a wanted run with a pool, `ahead` counts fresh runs that rank ahead of it in the same pool and
 fit under current limits. Read `ahead` as a count within that pool because it ignores backoff, which

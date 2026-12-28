@@ -47,8 +47,8 @@ export interface WantedState {
   // the worker's words for that return; null when it gave none
   readonly returnedDetail: string | null;
 
-  // ms since the epoch: while the pool of a run that waits is paused, when the pause ends and the
-  // claim can take from the pool again; null otherwise
+  // ms since the epoch: while the pool of a run that waits is paused, when the pause ends at the
+  // latest, since an attempt of the pool that settles ends it sooner; null otherwise
   readonly pausedUntil: number | null;
 }
 

@@ -81,7 +81,7 @@ const wantedRunSchema = z.object({
     .datetime({ offset: true })
     .nullable()
     .describe(
-      "When the pause of the run's pool ends, while the pool is paused after a worker answered `not-now` to any run in it; no run of the pool starts before then. Null when the pool is not paused, or the run is not waiting.",
+      "When the pause of the run's pool ends at the latest, while the pool is paused after a worker answered `not-now` to any run in it; the pause ends sooner when another attempt from the pool settles. Null when the pool is not paused, or the run is not waiting.",
     ),
 });
 
