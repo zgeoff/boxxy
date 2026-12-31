@@ -28,7 +28,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
-    uses: zgeoff/tools/.github/workflows/bun-checks.yml@412b3d4e375a32998cb598b31946ee7c99687416 # main
+    uses: zgeoff/tools/.github/workflows/bun-checks.yml@2aeefc63293974e7b96495914e2d2649bb0c1afd # main
     with:
       scripts: ${{ vars.BUN_CHECK_SCRIPTS }}
       # the pull request that landed the commits already scanned them
@@ -93,7 +93,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-    uses: zgeoff/tools/.github/workflows/release-please.yml@412b3d4e375a32998cb598b31946ee7c99687416 # main
+    uses: zgeoff/tools/.github/workflows/release-please.yml@2aeefc63293974e7b96495914e2d2649bb0c1afd # main
     with:
       app-id: ${{ vars.RELEASE_APP_ID }}
       # below 1.0 a breaking change is a minor bump, so no release has to hold several
@@ -117,7 +117,7 @@ jobs:
       contents: read
       # npm's trusted publishing takes the job's OIDC token
       id-token: write
-    uses: zgeoff/tools/.github/workflows/npm-publish.yml@412b3d4e375a32998cb598b31946ee7c99687416 # main
+    uses: zgeoff/tools/.github/workflows/npm-publish.yml@2aeefc63293974e7b96495914e2d2649bb0c1afd # main
     with:
       artifact: npm-tarballs
       packed: ${{ needs.pack.outputs.packed }}
