@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.16.2](https://github.com/zgeoff/boxxy/compare/@boxxy/server@0.16.1...@boxxy/server@0.16.2) (2027-01-02)
+
+### Miscellaneous Chores
+
+- **@boxxy/server:** Synchronize boxxy versions
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @boxxy/auth-oauth bumped to 0.16.2
+    - @boxxy/auth-token bumped to 0.16.2
+    - @boxxy/bundler-bun bumped to 0.16.2
+    - @boxxy/contract bumped to 0.16.2
+    - @boxxy/dispatch bumped to 0.16.2
+    - @boxxy/engine bumped to 0.16.2
+    - @boxxy/evaluator-subprocess bumped to 0.16.2
+    - @boxxy/kit bumped to 0.16.2
+    - @boxxy/model bumped to 0.16.2
+    - @boxxy/store-sqlite bumped to 0.16.2
+    - @boxxy/versions bumped to 0.16.2
+
 ## [0.16.1](https://github.com/zgeoff/boxxy/compare/@boxxy/server@0.16.0...@boxxy/server@0.16.1) (2026-12-28)
 
 ### Features

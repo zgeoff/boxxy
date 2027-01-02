@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.16.2](https://github.com/zgeoff/boxxy/compare/@boxxy/auth-oauth@0.16.1...@boxxy/auth-oauth@0.16.2) (2027-01-02)
+
+### Bug Fixes
+
+- **auth-oauth:** keep a shared mcp sign-in alive
+  ([#693](https://github.com/zgeoff/boxxy/issues/693))
+  ([b40fd3f](https://github.com/zgeoff/boxxy/commit/b40fd3fecebf50020d00c22fb09e9963cdd53282))
+
 ## [0.16.1](https://github.com/zgeoff/boxxy/compare/@boxxy/auth-oauth@0.16.0...@boxxy/auth-oauth@0.16.1) (2026-12-28)
 
 ### Miscellaneous Chores
