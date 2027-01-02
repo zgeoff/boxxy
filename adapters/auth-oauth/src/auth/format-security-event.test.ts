@@ -64,6 +64,28 @@ test('it formats an event with no optional field and no request headers', () => 
   });
 });
 
+test('it keeps the reason of a refresh that reopened a replaced token', () => {
+  const line = formatSecurityEvent(
+    {
+      kind: 'token_exchange',
+      outcome: 'succeeded',
+      reason: 'replaced_token',
+      path: '/oauth2/token',
+      requester: { socketAddress: null, connectingIP: null, userAgent: null },
+    },
+    Date.UTC(2026, 9, 14, 12, 0, 0),
+  );
+
+  expect(JSON.parse(line)).toStrictEqual({
+    version: 1,
+    ts: '2026-10-14T12:00:00.000Z',
+    kind: 'token_exchange',
+    outcome: 'succeeded',
+    reason: 'replaced_token',
+    route: '/oauth2/token',
+  });
+});
+
 test('it formats a suppressed event with the dropped kind and count', () => {
   expect(
     formatSecurityEvent(
